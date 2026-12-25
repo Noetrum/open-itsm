@@ -113,7 +113,7 @@ public sealed partial class MetadataService(
         registry.Invalidate();
 
         LogFieldAdded(logger, field.Key, typeKey, field.FieldType);
-        return MetadataResult.Success((await GetTypeAsync(typeKey, cancellationToken))!);
+        return MetadataResult.Success(WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!));
     }
 
     public async Task<MetadataResult<ResolvedTypeDto>> AddRuleAsync(string typeKey, AddRuleRequest request, CancellationToken cancellationToken)
@@ -150,7 +150,7 @@ public sealed partial class MetadataService(
         registry.Invalidate();
 
         LogRuleAdded(logger, rule.RuleKey, rule.Kind, typeKey, OverridesInherited(hierarchy, resolved, rule.RuleKey) is not null, rule.IsDisabled);
-        return MetadataResult.Success((await GetTypeAsync(typeKey, cancellationToken))!);
+        return MetadataResult.Success(WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!));
     }
 
     public async Task<VersionedRule?> GetRuleAsync(string typeKey, string ruleKey, CancellationToken cancellationToken) =>
@@ -190,6 +190,7 @@ public sealed partial class MetadataService(
         }
 
         LogRuleUpdated(logger, ruleKey, typeKey);
+        WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!);
         return MetadataResult.Success((await GetRuleAsync(typeKey, ruleKey, cancellationToken))!);
     }
 
@@ -320,6 +321,17 @@ public sealed partial class MetadataService(
 
         registry.Invalidate();
         return null;
+    }
+
+    /// <summary>Logs configuration warnings after a change so they show up in operations too, not just in the API.</summary>
+    private ResolvedTypeDto WithWarningsLogged(ResolvedTypeDto type)
+    {
+        foreach (var warning in type.Warnings)
+        {
+            LogTypeWarning(logger, type.Key, warning.Code, warning.FieldKey, warning.RuleKey);
+        }
+
+        return type;
     }
 
     private Task<bool> RuleExistsOnTypeAsync(string typeKey, string ruleKey, CancellationToken cancellationToken) =>
@@ -623,6 +635,9 @@ public sealed partial class MetadataService(
 
     [LoggerMessage(EventId = 3205, Level = LogLevel.Information, Message = "Concurrency conflict on rule {RuleKey} of type {TypeKey}")]
     private static partial void LogRuleConflict(ILogger logger, string ruleKey, string typeKey);
+
+    [LoggerMessage(EventId = 3207, Level = LogLevel.Warning, Message = "Type {TypeKey} has configuration warning {Code} on field {FieldKey} (rule {RuleKey})")]
+    private static partial void LogTypeWarning(ILogger logger, string typeKey, string code, string? fieldKey, string? ruleKey);
 
     [LoggerMessage(EventId = 3206, Level = LogLevel.Debug, Message = "Dry run of rules on type {TypeKey} with draft rule {DraftRuleKey}")]
     private static partial void LogDryRun(ILogger logger, string typeKey, string? draftRuleKey);

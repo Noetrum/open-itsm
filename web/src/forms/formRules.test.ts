@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateForm, isEmpty, toCreateRequest, type Field, type FormRecord, type Rule } from "./formRules";
+import { evaluateForm, isEmpty, toCreateRequest, toUpdatePatch, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 
 const field = (overrides: Partial<Field>): Field => ({
   key: "severity",
@@ -125,5 +125,34 @@ describe("toCreateRequest", () => {
   it("omits empty extension values and blank descriptions", () => {
     const request = toCreateRequest(record({ title: " Printer ", description: " ", ext: { severity: "", tags: [], count: 0 } }));
     expect(request).toMatchObject({ title: "Printer", description: null, ext: { count: 0 } });
+  });
+});
+
+describe("withoutHidden", () => {
+  it("drops values of hidden fields only", () => {
+    expect(withoutHidden(record({ ext: { notes: "typed earlier", impact: "high" } }), new Set(["notes"])).ext).toEqual({ impact: "high" });
+  });
+});
+
+describe("toUpdatePatch", () => {
+  const stored = record({ title: "VPN down", description: "Since 9am", priority: 3, ext: { impact: "low", notes: "stored", vendor: "VT-1" } });
+
+  it("contains only what changed and clears emptied visible fields with null", () => {
+    const edited = record({ ...stored, priority: 1, ext: { impact: "high", notes: "stored", vendor: "" } });
+
+    expect(toUpdatePatch(stored, edited, new Set())).toEqual({ priority: 1, ext: { impact: "high", vendor: null } });
+  });
+
+  it("leaves hidden fields out entirely so their stored values are kept", () => {
+    const edited = record({ ...stored, ext: { impact: "high", notes: "", vendor: "VT-2" } });
+
+    const patch = toUpdatePatch(stored, edited, new Set(["notes", "vendor"]));
+
+    expect(patch).toEqual({ ext: { impact: "high" } });
+    expect(patch.ext).not.toHaveProperty("notes");
+  });
+
+  it("is empty when nothing visible changed", () => {
+    expect(toUpdatePatch(stored, record({ ...stored, ext: { ...stored.ext, notes: "changed while hidden" } }), new Set(["notes"]))).toEqual({});
   });
 });

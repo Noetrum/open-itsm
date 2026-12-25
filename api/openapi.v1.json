@@ -3358,7 +3358,8 @@
           "isCore",
           "lineage",
           "fields",
-          "rules"
+          "rules",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -3405,6 +3406,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RuleDto"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypeWarningDto"
             }
           }
         }
@@ -3803,6 +3810,35 @@
           },
           "isCore": {
             "type": "boolean"
+          }
+        }
+      },
+      "TypeWarningDto": {
+        "required": [
+          "code",
+          "message",
+          "fieldKey",
+          "ruleKey"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "fieldKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ruleKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

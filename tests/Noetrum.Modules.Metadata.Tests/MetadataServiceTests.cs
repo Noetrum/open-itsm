@@ -355,4 +355,30 @@ public sealed class MetadataServiceTests : IAsyncDisposable
         Assert.Equal(1, current.Value!.Record["priority"]!.GetValue<int>());
         Assert.Equal(1, (await Service.GetRuleAsync(CoreTypes.Incident, "p1_for_high", Ct))!.Rule.Assignments!["priority"]!.GetValue<int>());
     }
+
+    [Fact]
+    public async Task Hiding_a_required_field_without_a_default_is_reported_as_a_warning_not_an_error()
+    {
+        await CreateSecurityIncidentAsync();
+        await AddIncidentFieldsAsync();
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("reason", "Reason", FieldType.Text, IsRequired: true), Ct);
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("detail", "Detail", FieldType.Text, RequiredWhen: Json("""{"==": [{"var": "priority"}, 1]}""")), Ct);
+        var showWhenHigh = Json("""{"==": [{"var": "ext.impact"}, "high"]}""");
+
+        var added = await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("show_reason", showWhenHigh, FieldKey: "reason", Kind: RuleKind.Visible), Ct);
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("show_detail", showWhenHigh, FieldKey: "detail", Kind: RuleKind.Visible), Ct);
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("show_notes", showWhenHigh, FieldKey: "notes", Kind: RuleKind.Visible), Ct);
+
+        Assert.True(added.IsSuccess);
+        var warning = Assert.Single(added.Value!.Warnings);
+        Assert.Equal((TypeWarnings.HiddenRequiredField, "reason", "show_reason"), (warning.Code, warning.FieldKey, warning.RuleKey));
+
+        // Derived types inherit the warning; a required-when field is reported too; optional "notes" isn't.
+        var derived = (await Service.GetTypeAsync("security_incident", Ct))!;
+        Assert.Equal(["detail", "reason"], derived.Warnings.Select(w => w.FieldKey).Order(StringComparer.Ordinal));
+
+        // A default fills the field on create, which resolves the warning.
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("default_reason", FieldKey: "reason", Kind: RuleKind.Default, Value: JsonValue.Create("n/a")), Ct);
+        Assert.Equal(["detail"], (await Service.GetTypeAsync(CoreTypes.Incident, Ct))!.Warnings.Select(w => w.FieldKey));
+    }
 }

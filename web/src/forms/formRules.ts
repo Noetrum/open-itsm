@@ -1,4 +1,4 @@
-import { createDefaultEvaluator, type JsonLogicEvaluator } from "@noetrum/expressions";
+import { createDefaultEvaluator, deepEquals, type JsonLogicEvaluator } from "@noetrum/expressions";
 import type { Schemas } from "@/api/client";
 import { evaluateFormState, isEmpty, prepareRecord } from "./ruleEngine";
 
@@ -62,6 +62,35 @@ export function evaluateForm(
     ext: prepared.record.ext as Record<string, unknown>,
     errors,
   };
+}
+
+/**
+ * Drops the values of fields the form is hiding, so a value typed before a field was hidden isn't
+ * submitted. Nothing is stored yet on create, so leaving a value out can't change saved data.
+ */
+export function withoutHidden(record: FormRecord, hidden: ReadonlySet<string>): FormRecord {
+  return { ...record, ext: Object.fromEntries(Object.entries(record.ext).filter(([key]) => !hidden.has(key))) };
+}
+
+/**
+ * Builds a JSON Merge Patch for an edit form: only what the user changed, with `null` clearing a
+ * visible field. Hidden fields are left out entirely, never nulled, so their stored values are kept.
+ */
+export function toUpdatePatch(previous: FormRecord, record: FormRecord, hidden: ReadonlySet<string>): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  if (record.title.trim() !== previous.title.trim()) patch.title = record.title.trim();
+  if (record.description.trim() !== previous.description.trim()) patch.description = record.description.trim() === "" ? null : record.description;
+  if (record.priority !== previous.priority && record.priority !== null) patch.priority = record.priority;
+
+  const ext: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(previous.ext), ...Object.keys(record.ext)])) {
+    if (hidden.has(key)) continue;
+    const before = isEmpty(previous.ext[key]) ? null : previous.ext[key];
+    const after = isEmpty(record.ext[key]) ? null : record.ext[key];
+    if (!deepEquals(before, after)) ext[key] = after;
+  }
+  if (Object.keys(ext).length > 0) patch.ext = ext;
+  return patch;
 }
 
 /** Builds the API request, leaving out empty extension values so "not set" stays absent. */

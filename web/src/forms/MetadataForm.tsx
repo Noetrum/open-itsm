@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { evaluateForm, type Field, type FormRecord, type Rule } from "./formRules";
+import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 import { FieldInput } from "./FieldInput";
 
 interface MetadataFormProps {
@@ -44,7 +44,7 @@ export function MetadataForm({ typeKey, fields, rules, submitting = false, serve
     event.preventDefault();
     setAttempted(true);
     setEdited(new Set());
-    if (Object.keys(evaluation.errors).length === 0) onSubmit(record);
+    if (Object.keys(evaluation.errors).length === 0) onSubmit(withoutHidden(record, evaluation.hidden));
   };
 
   const recordError = messageFor("");

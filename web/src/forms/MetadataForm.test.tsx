@@ -92,4 +92,23 @@ describe("MetadataForm", () => {
     const options = Array.from(screen.getByLabelText<HTMLSelectElement>(/Severity/).options, (o) => o.value);
     expect(options).toEqual(["", "high"]);
   });
+
+  it("does not submit values of fields that are hidden", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const notes: Field = { ...severity, key: "notes", label: "Notes", description: null, type: "Text", requiredWhen: null, options: [] };
+    const showNotes: Rule = {
+      ruleKey: "show_notes", declaredOn: "security_incident", kind: "Visible", fieldKey: "notes", condition: { "==": [{ var: "ext.severity" }, "high"] },
+      message: null, priority: 0, value: null, assignments: null, allowedOptions: [],
+    };
+    render(<MetadataForm typeKey="security_incident" fields={[severity, notes]} rules={[showNotes]} onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText(/Title/), "Phishing");
+    await user.selectOptions(screen.getByLabelText(/Severity/), "high");
+    await user.type(screen.getByLabelText("Notes"), "typed while visible");
+    await user.selectOptions(screen.getByLabelText(/Severity/), "low");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ ext: { severity: "low" } }));
+  });
 });

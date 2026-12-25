@@ -752,6 +752,7 @@ export interface components {
             lineage: string[];
             fields: components["schemas"]["FieldDto"][];
             rules: components["schemas"]["RuleDto"][];
+            warnings: components["schemas"]["TypeWarningDto"][];
         };
         RoleAssignmentDto: {
             /** Format: uuid */
@@ -827,6 +828,12 @@ export interface components {
             parentKey: null | string;
             isAbstract: boolean;
             isCore: boolean;
+        };
+        TypeWarningDto: {
+            code: string;
+            message: string;
+            fieldKey: null | string;
+            ruleKey: null | string;
         };
         UpdateRoleRequest: {
             name: null | string;

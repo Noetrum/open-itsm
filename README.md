@@ -86,6 +86,10 @@ evaluate blocks the save rather than being skipped. Changes a rule makes are tag
 the audit trail. `POST /api/v1/types/{key}/rules/dry-run` tries a draft rule on a sample record
 without saving anything.
 
+`GET /api/v1/types/{key}` also lists configuration `warnings`, such as a required field that a
+visibility rule can hide and that has no default. Warnings never block saving. Forms don't submit
+values of hidden fields; edits leave them out of the patch, so stored values are kept.
+
 ## Development
 
 ```bash

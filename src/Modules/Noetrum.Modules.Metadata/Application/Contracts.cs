@@ -123,7 +123,15 @@ public sealed record ResolvedTypeDto(
     bool IsCore,
     IReadOnlyList<string> Lineage,
     IReadOnlyList<FieldDto> Fields,
-    IReadOnlyList<RuleDto> Rules);
+    IReadOnlyList<RuleDto> Rules,
+    IReadOnlyList<TypeWarningDto> Warnings);
+
+/// <summary>
+/// Advice about a type's configuration that doesn't block saving, e.g. a required field a visibility
+/// rule can hide. Recomputed on every read, so it always reflects the current definitions.
+/// </summary>
+/// <param name="Code">Machine-readable, e.g. <c>hidden_required_field</c>.</param>
+public sealed record TypeWarningDto(string Code, string Message, string? FieldKey, string? RuleKey);
 
 public enum MetadataErrorKind
 {
@@ -174,7 +182,8 @@ internal static class Mapping
         resolved.Type.IsCore,
         resolved.Lineage,
         [.. resolved.Fields.Select(f => new FieldDto(f.Key, f.Label, f.Description, f.FieldType, f.TypeKey, f.IsRequired, f.RequiredWhen, f.Options, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed))],
-        [.. resolved.Rules.Select(r => new RuleDto(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Priority, r.Value, r.Assignments, r.AllowedOptions))]);
+        [.. resolved.Rules.Select(r => new RuleDto(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Priority, r.Value, r.Assignments, r.AllowedOptions))],
+        TypeWarnings.For(resolved));
 
     public static RuleDefinitionDto ToDto(this RuleDefinition r) =>
         new(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Value, r.Assignments, r.AllowedOptions, r.Priority, r.IsDisabled);
