@@ -12,12 +12,17 @@ public static class ApiConventionsExtensions
     public const string V1Prefix = "/api/v1";
 
     /// <summary>
-    /// RFC 9457 Problem Details for every error response (with a trace id for support), and enums
-    /// serialized as strings so the public contract doesn't depend on numeric values.
+    /// RFC 9457 Problem Details for every error response (with a trace id for support), enums
+    /// serialized as strings so the public contract doesn't depend on numeric values, and numbers
+    /// accepted only as JSON numbers (the web defaults also accept "3"), which keeps the contract exact.
     /// </summary>
     public static IServiceCollection AddApiConventions(this IServiceCollection services)
     {
-        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        });
         return services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
             context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;

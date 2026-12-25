@@ -31,7 +31,8 @@ public static class NoetrumHostExtensions
         services.AddOpenApi(options => options
             .AddDocumentTransformer<ApiDocumentTransformer>()
             .AddOperationTransformer<IdempotencyKeyOperationTransformer>()
-            .AddOperationTransformer<ProblemResponsesOperationTransformer>());
+            .AddOperationTransformer<ProblemResponsesOperationTransformer>()
+            .AddSchemaTransformer<JsonObjectSchemaTransformer>());
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ServiceDefaultsExtensions.ReadyTag]);
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);
