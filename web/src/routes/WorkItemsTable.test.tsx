@@ -10,7 +10,8 @@ const item: WorkItem = {
   coreTypeKey: "incident",
   title: "<img src=x onerror=alert(1)>",
   description: null,
-  status: "Active",
+  status: "in_progress",
+  statusLabel: "In progress",
   stateCategory: "Active",
   priority: 2,
   requester: { id: "0190f0a0-0000-7000-8000-0000000000aa", displayName: "Uma User" },
@@ -33,6 +34,7 @@ describe("WorkItemsTable", () => {
     const cells = within(row as HTMLElement);
     expect(cells.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(cells.getByText("Service Desk")).toBeInTheDocument();
+    expect(cells.getByText("In progress")).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
   });
 

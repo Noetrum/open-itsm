@@ -10,7 +10,7 @@ public sealed class WorkItemTests
     {
         var item = Actors.Item();
 
-        Assert.Equal(WorkItemLifecycle.New, item.Status);
+        Assert.Equal("new", item.Status);
         Assert.Equal(StateCategory.New, item.StateCategory);
         Assert.Equal(Actors.Now, item.UpdatedAt);
         Assert.Empty(item.Ext);
@@ -23,8 +23,8 @@ public sealed class WorkItemTests
         var resolved = Actors.Now.AddHours(1);
         var closed = Actors.Now.AddDays(3);
 
-        item.SetStatus(WorkItemLifecycle.Resolved, resolved);
-        item.SetStatus(WorkItemLifecycle.Closed, closed);
+        item.SetStatus("resolved", StateCategory.Resolved, resolved);
+        item.SetStatus("closed", StateCategory.Closed, closed);
 
         Assert.Equal(resolved, item.ResolvedAt);
         Assert.Equal(closed, item.ClosedAt);
@@ -35,17 +35,30 @@ public sealed class WorkItemTests
     public void Reopening_clears_the_resolution()
     {
         var item = Actors.Item();
-        item.SetStatus(WorkItemLifecycle.Resolved, Actors.Now);
+        item.SetStatus("resolved", StateCategory.Resolved, Actors.Now);
 
-        item.SetStatus(WorkItemLifecycle.InProgress, Actors.Now.AddHours(1));
+        item.SetStatus("in_progress", StateCategory.Active, Actors.Now.AddHours(1));
 
         Assert.Null(item.ResolvedAt);
         Assert.Equal(StateCategory.Active, item.StateCategory);
     }
 
     [Fact]
-    public void Unknown_status_is_rejected() =>
-        Assert.Throws<ArgumentException>(() => Actors.Item().SetStatus("bogus", Actors.Now));
+    public void Blank_status_is_rejected() =>
+        Assert.Throws<ArgumentException>(() => Actors.Item().SetStatus(" ", StateCategory.Active, Actors.Now));
+
+    [Fact]
+    public void Unknown_category_is_rejected() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Actors.Item().SetStatus("in_progress", (StateCategory)99, Actors.Now));
+
+    [Fact]
+    public void Item_starts_in_the_status_the_lifecycle_gives_it()
+    {
+        var item = WorkItem.Create(Guid.CreateVersion7(Actors.Now), "incident", "incident", "t", null, 3, Ids.Alice, Ids.Alice, Actors.Now, null, "triage", StateCategory.Pending);
+
+        Assert.Equal("triage", item.Status);
+        Assert.Equal(StateCategory.Pending, item.StateCategory);
+    }
 
     [Theory]
     [InlineData("incident", 42, "INC000042")]

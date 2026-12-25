@@ -35,4 +35,24 @@ internal sealed class TypeSchemaService(TypeRegistry registry, RuleEngine rules)
 
         return rules.Prepare(resolved, record, previous);
     }
+
+    public async Task<LifecycleInfo?> GetLifecycleAsync(string typeKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(typeKey);
+
+        var hierarchy = await registry.GetAsync(cancellationToken);
+        if (!hierarchy.TryResolve(typeKey, out var resolved) || resolved.Lifecycle is not { } lifecycle)
+        {
+            return null;
+        }
+
+        // Lifecycle lists are validated to have a category on every value; an uncategorised one (only possible
+        // through a direct database edit) is left out, so it can't be entered.
+        return new LifecycleInfo(
+            lifecycle.InitialStatus,
+            [.. lifecycle.Statuses.Values
+                .Select(v => v.StateCategory is { } category ? new StatusInfo(v.Key, v.Label, category, v.IsActive) : null)
+                .OfType<StatusInfo>()],
+            lifecycle.Transitions);
+    }
 }

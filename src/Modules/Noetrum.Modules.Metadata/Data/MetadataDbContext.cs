@@ -15,6 +15,10 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
 
     public DbSet<RuleDefinition> Rules => Set<RuleDefinition>();
 
+    public DbSet<ValueList> ValueLists => Set<ValueList>();
+
+    public DbSet<LifecycleDefinition> Lifecycles => Set<LifecycleDefinition>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -47,6 +51,7 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             field.Property(f => f.FieldType).HasConversion<string>().HasMaxLength(32);
             field.Property(f => f.RequiredWhen!).HasJsonbConversion();
             field.Property(f => f.ReferenceTypeKey).HasMaxLength(63);
+            field.Property(f => f.ListKey).HasMaxLength(63);
             field.HasIndex(f => new { f.TypeKey, f.Key }).IsUnique();
         });
 
@@ -68,6 +73,43 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             rule.Property(r => r.AllowedOptions).HasDefaultValueSql("'{}'::text[]");
             rule.Property(r => r.Version).IsRowVersion();
             rule.HasIndex(r => new { r.TypeKey, r.RuleKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<ValueList>(list =>
+        {
+            list.ToTable("value_lists");
+            list.HasKey(l => l.Id);
+            list.Property(l => l.Id).ValueGeneratedNever();
+            list.Property(l => l.Key).HasMaxLength(63);
+            list.Property(l => l.Name).HasMaxLength(100);
+            list.Property(l => l.Description).HasMaxLength(1000);
+            list.Property(l => l.Version).IsRowVersion();
+            list.HasIndex(l => l.Key).IsUnique();
+            list.HasMany(l => l.Items).WithOne().HasForeignKey(i => i.ListId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ValueListItem>(item =>
+        {
+            item.ToTable("value_list_items");
+            item.HasKey(i => i.Id);
+            item.Property(i => i.Id).ValueGeneratedNever();
+            item.Property(i => i.Key).HasMaxLength(63);
+            item.Property(i => i.Label).HasMaxLength(100);
+            item.Property(i => i.StateCategory).HasConversion<string>().HasMaxLength(16);
+            item.HasIndex(i => new { i.ListId, i.Key }).IsUnique();
+        });
+
+        modelBuilder.Entity<LifecycleDefinition>(lifecycle =>
+        {
+            lifecycle.ToTable("lifecycles");
+            lifecycle.HasKey(l => l.Id);
+            lifecycle.Property(l => l.Id).ValueGeneratedNever();
+            lifecycle.Property(l => l.TypeKey).HasMaxLength(63);
+            lifecycle.Property(l => l.StatusListKey).HasMaxLength(63);
+            lifecycle.Property(l => l.InitialStatus).HasMaxLength(63);
+            lifecycle.Property(l => l.Transitions).HasJsonbConversion();
+            lifecycle.Property(l => l.Version).IsRowVersion();
+            lifecycle.HasIndex(l => l.TypeKey).IsUnique();
         });
     }
 }

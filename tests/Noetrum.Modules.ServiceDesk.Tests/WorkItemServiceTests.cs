@@ -359,6 +359,102 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         Assert.Equal(WorkItemErrorKind.Validation, unknown.Error?.Kind);
     }
 
+    /// <summary>triage (New) → working (Active) → done (Closed); parked (Pending) is inactive.</summary>
+    private static LifecycleInfo TriageLifecycle(string initial = "triage") => new(
+        initial,
+        [
+            new("triage", "Triage", StateCategory.New, true),
+            new("working", "Working", StateCategory.Active, true),
+            new("parked", "Parked", StateCategory.Pending, false),
+            new("done", "Done", StateCategory.Closed, true),
+        ],
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["triage"] = ["working", "parked"],
+            ["working"] = ["done", "parked"],
+        });
+
+    [Fact]
+    public async Task New_items_start_in_their_types_initial_status()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+
+        var created = await Create(Manager, Incident());
+
+        Assert.Equal("triage", created.Value!.Item.Status);
+        Assert.Equal("Triage", created.Value.Item.StatusLabel);
+        Assert.Equal(StateCategory.New, created.Value.Item.StateCategory);
+    }
+
+    [Fact]
+    public async Task Status_changes_follow_the_types_lifecycle_and_take_its_category()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+        var seeded = await Seed(group: Ids.Network);
+
+        var skip = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(seeded));
+        var working = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"working"}""", ETag(seeded));
+        var done = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(working.Value!));
+
+        Assert.Equal(WorkItemErrorKind.Validation, skip.Error?.Kind);
+        Assert.Contains("Allowed: working", skip.Error!.Detail, StringComparison.Ordinal);
+        Assert.Equal(StateCategory.Active, working.Value!.Item.StateCategory);
+        Assert.Equal(StateCategory.Closed, done.Value!.Item.StateCategory);
+        Assert.Equal("Done", done.Value.Item.StatusLabel);
+        Assert.NotNull(done.Value.Item.ClosedAt);
+    }
+
+    [Fact]
+    public async Task Inactive_statuses_cannot_be_entered_or_offered()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+        var seeded = await Seed(group: Ids.Network);
+        var working = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"working"}""", ETag(seeded));
+
+        var parked = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"parked"}""", ETag(working.Value!));
+        var back = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"triage"}""", ETag(working.Value!));
+
+        Assert.Contains("no longer in use", parked.Error!.Detail, StringComparison.Ordinal);
+        Assert.Contains("Allowed: done.", back.Error!.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Items_in_a_status_their_lifecycle_dropped_can_move_to_any_active_status()
+    {
+        var seeded = await Seed(group: Ids.Network);
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+
+        var listed = await As(Manager, s => s.GetAsync(seeded.Item.Id, Ct));
+        var repaired = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(seeded));
+
+        Assert.Equal("new", listed.Value!.Item.StatusLabel);
+        Assert.Null(repaired.Error);
+        Assert.Equal(StateCategory.Closed, repaired.Value!.Item.StateCategory);
+    }
+
+    [Fact]
+    public async Task Types_without_a_usable_lifecycle_fail_closed()
+    {
+        var seeded = await Seed(group: Ids.Network);
+        _schemas.Lifecycles["incident"] = null;
+
+        var created = await Create(Manager, Incident());
+        var moved = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"in_progress"}""", ETag(seeded));
+
+        Assert.Equal(WorkItemErrorKind.Validation, created.Error?.Kind);
+        Assert.Equal(WorkItemErrorKind.Validation, moved.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task An_inactive_initial_status_blocks_creation()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle(initial: "parked");
+
+        var created = await Create(Manager, Incident());
+
+        Assert.Contains("no usable lifecycle", created.Error!.Detail, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("""{"requesterId":"00000000-0000-0000-0000-00000000a11c"}""", "requesterId")]
     [InlineData("""{"assigneeId":"bob"}""", "assigneeId")]

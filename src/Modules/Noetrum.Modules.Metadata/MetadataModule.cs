@@ -15,7 +15,7 @@ using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Metadata;
 
-/// <summary>Types, fields and business rules: the extensibility model every record-owning module builds on.</summary>
+/// <summary>Types, fields, business rules, value lists and lifecycles: the extensibility model every record-owning module builds on.</summary>
 public static class MetadataModule
 {
     public static IServiceCollection AddMetadataModule(this IServiceCollection services, IConfiguration configuration)
@@ -26,6 +26,8 @@ public static class MetadataModule
         services.TryAddSingleton<RuleEngine>();
         services.TryAddSingleton<TypeRegistry>();
         services.TryAddScoped<MetadataService>();
+        services.TryAddScoped<ValueListService>();
+        services.TryAddScoped<LifecycleService>();
         services.TryAddSingleton<ITypeSchemaService, TypeSchemaService>();
         return services;
     }
@@ -85,6 +87,48 @@ public static class MetadataModule
             .WithName("DryRunRules")
             .WithSummary("Run a type's rules, optionally with an unsaved draft rule, over a sample record. Nothing is saved.")
             .RequirePermission(CorePermissions.RulesManage);
+
+        types.MapGet("/{key}/lifecycle", MetadataEndpoints.GetLifecycle)
+            .WithName("GetLifecycle")
+            .WithSummary("A type's effective lifecycle: its own, an ancestor's, or the built-in default. Has an ETag only when declared on this type.")
+            .AllowAnyAuthenticatedUser();
+
+        types.MapPut("/{key}/lifecycle", MetadataEndpoints.SetLifecycle)
+            .WithName("SetLifecycle")
+            .WithSummary("Give a type its own lifecycle, or replace it (then If-Match is required). Derived types inherit it.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        types.MapDelete("/{key}/lifecycle", MetadataEndpoints.DeleteLifecycle)
+            .WithName("DeleteLifecycle")
+            .WithSummary("Remove a type's own lifecycle so it inherits again. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        var lists = api.MapGroup("/lists").WithTags("Metadata");
+
+        lists.MapGet("/", MetadataEndpoints.ListValueLists)
+            .WithName("ListValueLists")
+            .WithSummary("All built-in and admin-defined value lists.")
+            .AllowAnyAuthenticatedUser();
+
+        lists.MapGet("/{key}", MetadataEndpoints.GetValueList)
+            .WithName("GetValueList")
+            .WithSummary("A value list with its values and where it is used. Admin-defined lists have an ETag.")
+            .AllowAnyAuthenticatedUser();
+
+        lists.MapPost("/", MetadataEndpoints.CreateValueList)
+            .WithName("CreateValueList")
+            .WithSummary("Create a value list for choice fields or lifecycle statuses.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        lists.MapPut("/{key}", MetadataEndpoints.UpdateValueList)
+            .WithName("UpdateValueList")
+            .WithSummary("Replace a list's name, description and values. Values can be relabelled or deactivated, never removed. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        lists.MapDelete("/{key}", MetadataEndpoints.DeleteValueList)
+            .WithName("DeleteValueList")
+            .WithSummary("Delete a value list no field or lifecycle uses. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
 
         return api;
     }

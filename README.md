@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Integrations (allow lists), Metadata (types, fields, rules), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Integrations (allow lists), Metadata (types, fields, rules, value lists, lifecycles), People, ServiceDesk (work items). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -103,6 +103,35 @@ without saving anything.
 `GET /api/v1/types/{key}` also lists configuration `warnings`, such as a required field that a
 visibility rule can hide and that has no default. Warnings never block saving. Forms don't submit
 values of hidden fields; edits leave them out of the patch, so stored values are kept.
+
+## Value lists and lifecycles
+
+Statuses, picklists and similar business vocabularies are value lists, managed by administrators
+with `metadata.manage` through `/api/v1/lists`. Each value has a stable `key` (stored on records), a
+`label` (shown to people), a sort order and an `isActive` flag. Values can be relabelled, reordered
+or deactivated but never removed, and a list that a field or lifecycle uses can't be deleted. Built-in
+lists such as `work_item_status` are read-only: to change one, create your own list and point fields
+or lifecycles at it.
+
+A choice field takes its values from a list (`listKey`) or from inline `options`. A record can keep a
+deactivated value it already has, but can't choose one.
+
+A lifecycle is declared on a type with `PUT /api/v1/types/{key}/lifecycle`:
+
+```json
+{
+  "statusListKey": "security_statuses",
+  "initialStatus": "triage",
+  "transitions": { "triage": ["investigating"], "investigating": ["contained", "closed"] }
+}
+```
+
+Derived types inherit it; `DELETE` reverts to the inherited one. Work item types without a lifecycle
+use the built-in default (new, in progress, on hold, resolved, closed). Every status in a lifecycle's
+list needs a state category (`New`, `Active`, `Pending`, `Resolved`, `Closed`), which SLA, reporting
+and resolution timestamps rely on. Those categories are fixed once a lifecycle uses the list: to
+recategorise a status, add a new one and deactivate the old. A work item left in a status its new
+lifecycle doesn't have can move to any active status, so it can always be repaired.
 
 ## Development
 

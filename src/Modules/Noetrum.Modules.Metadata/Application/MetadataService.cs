@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Expressions;
@@ -8,6 +7,7 @@ using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Modules.Metadata.Rules;
 using Noetrum.Modules.Metadata.Validation;
 using Noetrum.SharedKernel.Concurrency;
+using static Noetrum.Modules.Metadata.Application.MetadataChecks;
 
 namespace Noetrum.Modules.Metadata.Application;
 
@@ -102,6 +102,7 @@ public sealed partial class MetadataService(
             IsRequired = request.IsRequired,
             RequiredWhen = request.RequiredWhen,
             Options = [.. request.Options ?? []],
+            ListKey = request.ListKey,
             ReferenceTypeKey = request.ReferenceTypeKey,
             MaxLength = request.MaxLength,
             IsIndexed = request.IsIndexed,
@@ -431,7 +432,7 @@ public sealed partial class MetadataService(
                     return MetadataError.Conflict(prefix + "fieldKey", $"Set-fields rule '{setter.RuleKey}' already sets '{field.Key}'; a field can't be both calculated and set by a rule.");
                 }
 
-                return kind == RuleKind.AllowedOptions ? ValidateAllowedOptions(field, spec.AllowedOptions, prefix) : null;
+                return kind == RuleKind.AllowedOptions ? ValidateAllowedOptions(resolved, field, spec.AllowedOptions, prefix) : null;
         }
     }
 
@@ -462,7 +463,7 @@ public sealed partial class MetadataService(
         return null;
     }
 
-    private static MetadataError? ValidateAllowedOptions(FieldDefinition field, IReadOnlyList<string> options, string prefix)
+    private static MetadataError? ValidateAllowedOptions(ResolvedType resolved, FieldDefinition field, IReadOnlyList<string> options, string prefix)
     {
         if (field.FieldType is not (FieldType.Choice or FieldType.MultiChoice))
         {
@@ -474,7 +475,8 @@ public sealed partial class MetadataService(
             return MetadataError.Invalid(prefix + "allowedOptions", "List at least one option, each once.");
         }
 
-        var unknown = options.Where(o => !field.Options.Contains(o, StringComparer.Ordinal)).ToList();
+        var choices = resolved.ChoicesFor(field).Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        var unknown = options.Where(o => !choices.Contains(o)).ToList();
         return unknown.Count == 0
             ? null
             : MetadataError.Invalid(prefix + "allowedOptions", $"Not options of '{field.Key}': {string.Join(", ", unknown)}.");
@@ -487,8 +489,6 @@ public sealed partial class MetadataService(
             .Where(r => r.RuleKey != excludingRuleKey)];
 
     private static IEnumerable<string> Targets(RuleDefinition rule) => rule.Assignments?.Select(a => a.Key) ?? [];
-
-    private static (string Field, string Message)? Disallowed(bool present, string field, string message) => present ? (field, message) : null;
 
     /// <summary>The definition fields shared by add and update requests.</summary>
     private sealed record RuleSpec(
@@ -538,11 +538,28 @@ public sealed partial class MetadataService(
         var isChoice = request.Type is FieldType.Choice or FieldType.MultiChoice;
         var options = request.Options ?? [];
 
+        if (request.ListKey is not null)
+        {
+            if (!isChoice)
+            {
+                return ("listKey", "Only choice fields can use a value list.");
+            }
+
+            if (options.Count > 0)
+            {
+                return ("options", "Use either options or listKey, not both.");
+            }
+
+            return hierarchy.TryGetList(request.ListKey, out _)
+                ? ValidateNonChoiceShape(request, hierarchy)
+                : ("listKey", $"Value list '{request.ListKey}' does not exist.");
+        }
+
         if (isChoice)
         {
             if (options.Count == 0 || options.Count > MaxOptions)
             {
-                return ("options", $"Choice fields need between 1 and {MaxOptions} options.");
+                return ("options", $"Choice fields need a listKey or between 1 and {MaxOptions} options.");
             }
 
             if (options.Any(o => string.IsNullOrWhiteSpace(o) || o.Length > MaxOptionLength) || options.Distinct(StringComparer.Ordinal).Count() != options.Count)
@@ -555,6 +572,11 @@ public sealed partial class MetadataService(
             return ("options", "Only choice fields can have options.");
         }
 
+        return ValidateNonChoiceShape(request, hierarchy);
+    }
+
+    private static (string Field, string Message)? ValidateNonChoiceShape(AddFieldRequest request, TypeHierarchy hierarchy)
+    {
         if (request.Type == FieldType.Reference)
         {
             if (request.ReferenceTypeKey is null || !hierarchy.TryGet(request.ReferenceTypeKey, out _))
@@ -588,35 +610,7 @@ public sealed partial class MetadataService(
         return null;
     }
 
-    private static (string Field, string Message)? ValidateKey(string? key, string field) =>
-        key is not null && KeyPattern().IsMatch(key)
-            ? null
-            : (field, "Keys must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter.");
-
-    private static (string Field, string Message)? ValidateText(string? value, string field, int maxLength, bool required)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return required ? (field, $"{field} is required.") : null;
-        }
-
-        return value.Length > maxLength ? (field, $"{field} must be at most {maxLength} characters.") : null;
-    }
-
-    private static MetadataError? Invalid(params (string Field, string Message)?[] checks)
-    {
-        var errors = checks
-            .Where(c => c is not null)
-            .GroupBy(c => c!.Value.Field, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Select(c => c!.Value.Message).ToArray(), StringComparer.Ordinal);
-
-        return errors.Count == 0 ? null : new MetadataError(MetadataErrorKind.Validation, errors);
-    }
-
     private Guid NewId() => Guid.CreateVersion7(timeProvider.GetUtcNow());
-
-    [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]
-    private static partial Regex KeyPattern();
 
     [LoggerMessage(EventId = 3200, Level = LogLevel.Information, Message = "Created type {TypeKey} deriving from {ParentKey}")]
     private static partial void LogTypeCreated(ILogger logger, string typeKey, string parentKey);

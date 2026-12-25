@@ -110,7 +110,7 @@ Safety rules for the engine:
 
 Planned in milestones, roughly in this order:
 
-1. **Field, form and before-save rules** (built, in review)
+1. **Field, form and before-save rules** (done)
    - Rule kinds: default, calculated, read-only-when, visible-when, allowed options (dependent
      picklists) and before-save set fields. Rejecting a save is a validation rule, which runs on
      the final record, after before-save rules.
@@ -124,8 +124,22 @@ Planned in milestones, roughly in this order:
      with milestone 5).
    - Get, update and delete rule endpoints with ETags; dry run with an unsaved draft rule.
    - The browser form runs the same engine live; shared vectors in `spec/rules` keep it in step.
-2. **Per-type lifecycles:** statuses and transitions defined in metadata, inherited by derived
-   types, each status mapped to a state category. Replaces the hard-coded default lifecycle.
+2. **Per-type lifecycles and value lists** (built, in review)
+   - Value lists (`/api/v1/lists`): admin-managed values with a stable key, a label, a sort
+     order, an active flag and an optional state category. Values are relabelled or deactivated,
+     never removed, so stored records stay valid; a list in use can't be deleted. Built-in lists
+     (such as `work_item_status`) are read-only.
+   - Choice fields take their values from a list (`listKey`) or inline options. Records may keep
+     an inactive value they already have but can't pick one anew; forms show labels.
+   - Lifecycles (`/api/v1/types/{key}/lifecycle`): a status list, an initial status and allowed
+     transitions, declared on a type and inherited by derived types. Work item types without one
+     use the built-in default, which replaces the hard-coded lifecycle.
+   - Every status has a state category. Categories of statuses a lifecycle uses can't change,
+     so SLA and reporting stay consistent with stored records; add a status and deactivate the
+     old one instead.
+   - Configuration warnings for unreachable statuses and lifecycles that can never finish.
+   - Business vocabularies (statuses, picklists) are value lists; code vocabularies stay enums
+     that may gain values (see [API compatibility](../README.md#api-compatibility)).
 3. **Automation module:** after-save rules driven by the outbox (create, update, state change),
    core actions (assign, set field, note, notify, create task, webhook), loop guard, run log and
    a visual condition builder in the web app.

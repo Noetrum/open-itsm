@@ -60,7 +60,7 @@ public sealed class MetadataAndAuditTests : IClassFixture<PostgresFixture>, IDis
             tables.Add(reader.GetString(0));
         }
 
-        Assert.Equal(["audit.entries", "metadata.fields", "metadata.rules", "metadata.types"], tables);
+        Assert.Equal(["audit.entries", "metadata.fields", "metadata.lifecycles", "metadata.rules", "metadata.types", "metadata.value_list_items", "metadata.value_lists"], tables);
     }
 
     [Fact]

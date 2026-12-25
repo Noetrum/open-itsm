@@ -43,4 +43,7 @@ public interface ITypeSchemaService
     /// save <see cref="PreparedRecord.Record"/> and re-validate any core field a rule changed.
     /// </summary>
     Task<PreparedRecord> PrepareAsync(string typeKey, JsonObject record, JsonObject? previous, CancellationToken cancellationToken);
+
+    /// <summary>The type's effective lifecycle, or <c>null</c> if the type doesn't exist or its family has none.</summary>
+    Task<LifecycleInfo?> GetLifecycleAsync(string typeKey, CancellationToken cancellationToken);
 }

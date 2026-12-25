@@ -40,10 +40,16 @@ public sealed partial class TypeRegistry(IServiceScopeFactory scopeFactory, Time
             var types = await db.Types.AsNoTracking().ToListAsync(cancellationToken);
             var fields = await db.Fields.AsNoTracking().ToListAsync(cancellationToken);
             var rules = await db.Rules.AsNoTracking().ToListAsync(cancellationToken);
+            var lists = await db.ValueLists.AsNoTracking().Include(l => l.Items).ToListAsync(cancellationToken);
+            var lifecycles = await db.Lifecycles.AsNoTracking().ToListAsync(cancellationToken);
 
-            _hierarchy = new TypeHierarchy(types, fields, rules);
+            _hierarchy = new TypeHierarchy(types, fields, rules, lists, lifecycles);
             _loadedAt = timeProvider.GetUtcNow();
-            LogLoaded(logger, types.Count, fields.Count, rules.Count);
+            LogLoaded(logger, types.Count, fields.Count, rules.Count, lists.Count, lifecycles.Count);
+            foreach (var problem in _hierarchy.Problems)
+            {
+                LogProblem(logger, problem);
+            }
             return _hierarchy;
         }
         finally
@@ -56,6 +62,9 @@ public sealed partial class TypeRegistry(IServiceScopeFactory scopeFactory, Time
 
     public void Dispose() => _gate.Dispose();
 
-    [LoggerMessage(EventId = 3100, Level = LogLevel.Debug, Message = "Loaded metadata: {Types} admin types, {Fields} fields, {Rules} rules")]
-    private static partial void LogLoaded(ILogger logger, int types, int fields, int rules);
+    [LoggerMessage(EventId = 3100, Level = LogLevel.Debug, Message = "Loaded metadata: {Types} admin types, {Fields} fields, {Rules} rules, {Lists} value lists, {Lifecycles} lifecycles")]
+    private static partial void LogLoaded(ILogger logger, int types, int fields, int rules, int lists, int lifecycles);
+
+    [LoggerMessage(EventId = 3101, Level = LogLevel.Warning, Message = "Metadata inconsistency: {Problem}")]
+    private static partial void LogProblem(ILogger logger, string problem);
 }

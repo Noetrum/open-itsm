@@ -319,6 +319,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/types/{key}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A type's effective lifecycle: its own, an ancestor's, or the built-in default. Has an ETag only when declared on this type. */
+        get: operations["GetLifecycle"];
+        /** Give a type its own lifecycle, or replace it (then If-Match is required). Derived types inherit it. */
+        put: operations["SetLifecycle"];
+        post?: never;
+        /** Remove a type's own lifecycle so it inherits again. Requires If-Match. */
+        delete: operations["DeleteLifecycle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All built-in and admin-defined value lists. */
+        get: operations["ListValueLists"];
+        put?: never;
+        /** Create a value list for choice fields or lifecycle statuses. */
+        post: operations["CreateValueList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A value list with its values and where it is used. Admin-defined lists have an ETag. */
+        get: operations["GetValueList"];
+        /** Replace a list's name, description and values. Values can be relabelled or deactivated, never removed. Requires If-Match. */
+        put: operations["UpdateValueList"];
+        post?: never;
+        /** Delete a value list no field or lifecycle uses. Requires If-Match. */
+        delete: operations["DeleteValueList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/people/me": {
         parameters: {
             query?: never;
@@ -491,6 +547,7 @@ export interface components {
              * @default 0
              */
             sortOrder: number;
+            listKey?: null | string;
         };
         AddRuleRequest: {
             ruleKey: string;
@@ -566,6 +623,11 @@ export interface components {
         };
         /** @enum {unknown} */
         BaseFamily: "WorkItem" | "ConfigurationItem" | "Record";
+        ChoiceDto: {
+            key: string;
+            label: string;
+            isActive: boolean;
+        };
         CreateGroupRequest: {
             key: null | string;
             name: null | string;
@@ -586,6 +648,12 @@ export interface components {
             description?: null | string;
             /** @default false */
             isAbstract: boolean;
+        };
+        CreateValueListRequest: {
+            key: string;
+            name: string;
+            description?: null | string;
+            items?: null | components["schemas"]["ValueListItemRequest"][];
         };
         CreateWorkItemRequest: {
             typeKey: null | string;
@@ -614,6 +682,8 @@ export interface components {
             /** Format: int32 */
             maxLength: null | number;
             isIndexed: boolean;
+            listKey: null | string;
+            choices: components["schemas"]["ChoiceDto"][];
         };
         FieldError: {
             path: string;
@@ -686,6 +756,24 @@ export interface components {
         JsonObject: {
             [key: string]: unknown;
         };
+        LifecycleDto: {
+            declaredOn: string;
+            isCore: boolean;
+            statusListKey: string;
+            initialStatus: string;
+            statuses: components["schemas"]["ListValueDto"][];
+            transitions: {
+                [key: string]: string[];
+            };
+        };
+        ListValueDto: {
+            key: string;
+            label: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
+            stateCategory: null | components["schemas"]["StateCategory"];
+        };
         /** @enum {unknown} */
         MembershipSource: "Manual" | "IdentityProvider";
         MeResponse: {
@@ -753,6 +841,7 @@ export interface components {
             fields: components["schemas"]["FieldDto"][];
             rules: components["schemas"]["RuleDto"][];
             warnings: components["schemas"]["TypeWarningDto"][];
+            lifecycle: null | components["schemas"]["LifecycleDto"];
         };
         RoleAssignmentDto: {
             /** Format: uuid */
@@ -818,6 +907,13 @@ export interface components {
         };
         /** @enum {unknown} */
         RuleKind: "Validation" | "Default" | "Calculated" | "ReadOnly" | "Visible" | "AllowedOptions" | "SetFields";
+        SetLifecycleRequest: {
+            statusListKey: string;
+            initialStatus: string;
+            transitions?: null | {
+                [key: string]: string[];
+            };
+        };
         /** @enum {unknown} */
         StateCategory: "New" | "Active" | "Pending" | "Resolved" | "Closed";
         TypeSummaryDto: {
@@ -855,6 +951,11 @@ export interface components {
             assignments?: null | components["schemas"]["JsonObject"];
             allowedOptions?: null | string[];
         };
+        UpdateValueListRequest: {
+            name: string;
+            description?: null | string;
+            items?: null | components["schemas"]["ValueListItemRequest"][];
+        };
         ValidateRecordRequest: {
             record: components["schemas"]["JsonObject"];
             previous?: null | components["schemas"]["JsonObject"];
@@ -866,6 +967,31 @@ export interface components {
             appliedRules: components["schemas"]["RuleApplication"][];
             form: components["schemas"]["FormStateDto"];
         };
+        ValueListDto: {
+            key: string;
+            name: string;
+            description: null | string;
+            isCore: boolean;
+            values: components["schemas"]["ListValueDto"][];
+            usedBy: string[];
+        };
+        ValueListItemRequest: {
+            key: string;
+            label: string;
+            /** Format: int32 */
+            sortOrder?: null | number;
+            /** @default true */
+            isActive: boolean;
+            stateCategory?: null | components["schemas"]["StateCategory"];
+        };
+        ValueListSummaryDto: {
+            key: string;
+            name: string;
+            description: null | string;
+            isCore: boolean;
+            /** Format: int32 */
+            valueCount: number;
+        };
         WorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -875,6 +1001,7 @@ export interface components {
             title: string;
             description: null | string;
             status: string;
+            statusLabel: string;
             stateCategory: components["schemas"]["StateCategory"];
             /** Format: int32 */
             priority: number;
@@ -1966,6 +2093,330 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ValidateRecordResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetLifecycle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteLifecycle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListValueLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueListSummaryDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateValueList: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateValueListRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetValueList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueListDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateValueList: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateValueListRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteValueList: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

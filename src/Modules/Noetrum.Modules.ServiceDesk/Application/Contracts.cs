@@ -28,6 +28,7 @@ public sealed record WorkItemDto(
     string Title,
     string? Description,
     string Status,
+    string StatusLabel,
     StateCategory StateCategory,
     int Priority,
     PersonRefDto Requester,

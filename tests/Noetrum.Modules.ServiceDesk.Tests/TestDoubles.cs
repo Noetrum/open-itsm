@@ -3,6 +3,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Tests;
 
@@ -34,7 +35,7 @@ internal static class Actors
     public static WorkItem Item(Guid? requester = null, Guid? group = null, Guid? assignee = null, Guid? createdBy = null)
     {
         var item = WorkItem.Create(Guid.CreateVersion7(Now), "incident", "incident", "Printer on fire", null, 3,
-            requester ?? Ids.Alice, createdBy ?? requester ?? Ids.Alice, Now, null);
+            requester ?? Ids.Alice, createdBy ?? requester ?? Ids.Alice, Now, null, "new", StateCategory.New);
         item.Assign(group, assignee);
         return item;
     }
@@ -103,6 +104,28 @@ internal sealed class FakeTypeSchemaService : ITypeSchemaService
         ["server"] = new("server", "Server", BaseFamily.ConfigurationItem, false, ["configuration_item", "computer", "server"], "server"),
     };
 
+    /// <summary>Mirrors the Metadata module's built-in work item lifecycle.</summary>
+    public static LifecycleInfo DefaultLifecycle { get; } = new(
+        "new",
+        [
+            new("new", "New", StateCategory.New, true),
+            new("in_progress", "In progress", StateCategory.Active, true),
+            new("on_hold", "On hold", StateCategory.Pending, true),
+            new("resolved", "Resolved", StateCategory.Resolved, true),
+            new("closed", "Closed", StateCategory.Closed, true),
+        ],
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["new"] = ["in_progress", "on_hold", "resolved", "closed"],
+            ["in_progress"] = ["on_hold", "resolved"],
+            ["on_hold"] = ["in_progress", "resolved"],
+            ["resolved"] = ["in_progress", "closed"],
+            ["closed"] = [],
+        });
+
+    /// <summary>Per-type lifecycle overrides; work item types without one use <see cref="DefaultLifecycle"/>.</summary>
+    public Dictionary<string, LifecycleInfo?> Lifecycles { get; } = new(StringComparer.Ordinal);
+
     public List<(string TypeKey, JsonObject Record, JsonObject? Previous)> Validations { get; } = [];
 
     public Task<TypeSchemaInfo?> GetTypeAsync(string typeKey, CancellationToken cancellationToken) =>
@@ -121,4 +144,9 @@ internal sealed class FakeTypeSchemaService : ITypeSchemaService
             : [];
         return Task.FromResult(new PreparedRecord(prepared, errors, applied));
     }
+
+    public Task<LifecycleInfo?> GetLifecycleAsync(string typeKey, CancellationToken cancellationToken) =>
+        Task.FromResult(Lifecycles.TryGetValue(typeKey, out var lifecycle)
+            ? lifecycle
+            : Types.GetValueOrDefault(typeKey)?.Family == BaseFamily.WorkItem ? DefaultLifecycle : null);
 }

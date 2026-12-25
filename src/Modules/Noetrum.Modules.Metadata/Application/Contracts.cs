@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Modules.Metadata.Validation;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.Metadata.Application;
 
@@ -17,7 +18,8 @@ public sealed record AddFieldRequest(
     string? ReferenceTypeKey = null,
     int? MaxLength = null,
     bool IsIndexed = false,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? ListKey = null);
 
 /// <param name="Condition">JSON Logic. Required for validation and visibility rules; optional ("always") otherwise.</param>
 /// <param name="Message">Required for validation rules; not allowed on other kinds.</param>
@@ -99,7 +101,12 @@ public sealed record FieldDto(
     IReadOnlyList<string> Options,
     string? ReferenceTypeKey,
     int? MaxLength,
-    bool IsIndexed);
+    bool IsIndexed,
+    string? ListKey,
+    IReadOnlyList<ChoiceDto> Choices);
+
+/// <summary>A value a choice field accepts. Inactive values are only kept by records that already have them.</summary>
+public sealed record ChoiceDto(string Key, string Label, bool IsActive);
 
 public sealed record RuleDto(
     string RuleKey,
@@ -124,7 +131,44 @@ public sealed record ResolvedTypeDto(
     IReadOnlyList<string> Lineage,
     IReadOnlyList<FieldDto> Fields,
     IReadOnlyList<RuleDto> Rules,
-    IReadOnlyList<TypeWarningDto> Warnings);
+    IReadOnlyList<TypeWarningDto> Warnings,
+    LifecycleDto? Lifecycle);
+
+/// <param name="Key">Stable key stored on records; never changes.</param>
+/// <param name="SortOrder">Display order; when omitted, the value's position in the request.</param>
+/// <param name="StateCategory">Required for lists used as lifecycle statuses.</param>
+public sealed record ValueListItemRequest(string Key, string Label, int? SortOrder = null, bool IsActive = true, StateCategory? StateCategory = null);
+
+public sealed record CreateValueListRequest(string Key, string Name, string? Description = null, IReadOnlyList<ValueListItemRequest>? Items = null);
+
+/// <summary>Replaces a list's name, description and values. Existing values can't be removed; set <c>isActive</c> to false instead.</summary>
+public sealed record UpdateValueListRequest(string Name, string? Description = null, IReadOnlyList<ValueListItemRequest>? Items = null);
+
+public sealed record ValueListSummaryDto(string Key, string Name, string? Description, bool IsCore, int ValueCount);
+
+/// <param name="UsedBy">Fields and lifecycles using the list, e.g. <c>field incident.category</c>.</param>
+public sealed record ValueListDto(string Key, string Name, string? Description, bool IsCore, IReadOnlyList<ListValueDto> Values, IReadOnlyList<string> UsedBy);
+
+public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory);
+
+/// <param name="Version">The ETag version; <c>null</c> for built-in lists, which can't be changed.</param>
+public sealed record VersionedValueList(ValueListDto List, uint? Version);
+
+/// <param name="Transitions">Status key to the statuses it may move to. Statuses without an entry are final.</param>
+public sealed record SetLifecycleRequest(string StatusListKey, string InitialStatus, IReadOnlyDictionary<string, IReadOnlyList<string>>? Transitions = null);
+
+/// <summary>A type's effective lifecycle: its own, the nearest ancestor's, or the built-in default.</summary>
+/// <param name="DeclaredOn">The type that defines it; for the built-in default, <c>work_item</c> with <c>isCore</c> true.</param>
+public sealed record LifecycleDto(
+    string DeclaredOn,
+    bool IsCore,
+    string StatusListKey,
+    string InitialStatus,
+    IReadOnlyList<ListValueDto> Statuses,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Transitions);
+
+/// <param name="Version">The ETag version when the lifecycle is declared on the requested type; otherwise <c>null</c>.</param>
+public sealed record VersionedLifecycle(LifecycleDto Lifecycle, uint? Version);
 
 /// <summary>
 /// Advice about a type's configuration that doesn't block saving, e.g. a required field a visibility
@@ -150,9 +194,9 @@ public sealed record MetadataError(MetadataErrorKind Kind, IReadOnlyDictionary<s
 
     public static MetadataError Conflict(string field, string message) => new(MetadataErrorKind.Conflict, new Dictionary<string, string[]> { [field] = [message] });
 
-    public static MetadataError PreconditionRequired { get; } = new(MetadataErrorKind.PreconditionRequired, new Dictionary<string, string[]> { [string.Empty] = ["Send the rule's ETag in If-Match."] });
+    public static MetadataError PreconditionRequired { get; } = new(MetadataErrorKind.PreconditionRequired, new Dictionary<string, string[]> { [string.Empty] = ["Send the current ETag in If-Match."] });
 
-    public static MetadataError PreconditionFailed { get; } = new(MetadataErrorKind.PreconditionFailed, new Dictionary<string, string[]> { [string.Empty] = ["The rule changed since you read it. Reload it and try again."] });
+    public static MetadataError PreconditionFailed { get; } = new(MetadataErrorKind.PreconditionFailed, new Dictionary<string, string[]> { [string.Empty] = ["It changed since you read it. Reload it and try again."] });
 }
 
 public sealed record MetadataResult<T>(T? Value, MetadataError? Error)
@@ -181,9 +225,27 @@ internal static class Mapping
         resolved.Type.IsAbstract,
         resolved.Type.IsCore,
         resolved.Lineage,
-        [.. resolved.Fields.Select(f => new FieldDto(f.Key, f.Label, f.Description, f.FieldType, f.TypeKey, f.IsRequired, f.RequiredWhen, f.Options, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed))],
+        [.. resolved.Fields.Select(f => new FieldDto(
+            f.Key, f.Label, f.Description, f.FieldType, f.TypeKey, f.IsRequired, f.RequiredWhen, f.Options, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed,
+            f.ListKey, f.FieldType is FieldType.Choice or FieldType.MultiChoice ? [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive))] : []))],
         [.. resolved.Rules.Select(r => new RuleDto(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Priority, r.Value, r.Assignments, r.AllowedOptions))],
-        TypeWarnings.For(resolved));
+        TypeWarnings.For(resolved),
+        resolved.Lifecycle?.ToDto());
+
+    public static LifecycleDto ToDto(this LifecycleSnapshot lifecycle) => new(
+        lifecycle.DeclaredOn,
+        lifecycle.IsCore,
+        lifecycle.Statuses.Key,
+        lifecycle.InitialStatus,
+        [.. lifecycle.Statuses.Values.Select(ToDto)],
+        lifecycle.Transitions.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal));
+
+    public static ListValueDto ToDto(this ListValue value) => new(value.Key, value.Label, value.SortOrder, value.IsActive, value.StateCategory);
+
+    public static ValueListSummaryDto ToSummary(this ListSnapshot list) => new(list.Key, list.Name, list.Description, list.IsCore, list.Values.Count);
+
+    public static ValueListDto ToDto(this ListSnapshot list, IReadOnlyList<string> usedBy) =>
+        new(list.Key, list.Name, list.Description, list.IsCore, [.. list.Values.Select(ToDto)], usedBy);
 
     public static RuleDefinitionDto ToDto(this RuleDefinition r) =>
         new(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Value, r.Assignments, r.AllowedOptions, r.Priority, r.IsDisabled);

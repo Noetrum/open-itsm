@@ -9,7 +9,7 @@ const columns = [
   column.accessor("number", { header: "Number", cell: (info) => <span className="font-mono">{info.getValue()}</span> }),
   column.accessor("title", { header: "Title" }),
   column.accessor("typeKey", { header: "Type" }),
-  column.accessor("status", { header: "Status" }),
+  column.accessor("statusLabel", { header: "Status" }),
   column.accessor("priority", { header: "Priority" }),
   column.accessor((item) => item.assignmentGroup?.name ?? "—", { id: "group", header: "Group" }),
   column.accessor((item) => item.assignee?.displayName ?? "—", { id: "assignee", header: "Assignee" }),

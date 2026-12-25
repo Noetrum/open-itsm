@@ -31,6 +31,7 @@ public static class NoetrumHostExtensions
         services.AddIdempotency(configuration);
         services.AddOpenApi(options => options
             .AddDocumentTransformer<ApiDocumentTransformer>()
+            .AddDocumentTransformer<SharedEnumSchemaTransformer>()
             .AddOperationTransformer<IdempotencyKeyOperationTransformer>()
             .AddOperationTransformer<ProblemResponsesOperationTransformer>()
             .AddSchemaTransformer<JsonObjectSchemaTransformer>());
