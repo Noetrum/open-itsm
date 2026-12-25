@@ -71,6 +71,17 @@ public sealed partial class DeploymentConfigurationTests
     }
 
     [Fact]
+    public void Web_redirects_match_the_apphost_web_port()
+    {
+        var port = AppHostWebPort().Match(AppHost).Groups[1].Value;
+        var web = Client("noetrum-web");
+
+        Assert.NotEmpty(port);
+        Assert.All(web["redirectUris"]!.AsArray(), uri => Assert.StartsWith($"http://localhost:{port}/", uri!.GetValue<string>(), StringComparison.Ordinal));
+        Assert.Contains($"http://localhost:{port}", web["webOrigins"]!.AsArray().Select(o => o!.GetValue<string>()));
+    }
+
+    [Fact]
     public void Integration_sample_is_marked_as_a_service_principal()
     {
         var sample = Client("noetrum-integration-sample");
@@ -115,6 +126,9 @@ public sealed partial class DeploymentConfigurationTests
 
     [GeneratedRegex(@"""Security__GroupRoleMappings__([\w-]+)__0"",\s*""(\w+)""")]
     private static partial Regex AppHostGroupMapping();
+
+    [GeneratedRegex(@"WebPort\s*=\s*(\d+);")]
+    private static partial Regex AppHostWebPort();
 
     [GeneratedRegex(@"^\s*-\s*""([^""]+)""\s*$", RegexOptions.Multiline)]
     private static partial Regex ComposePort();

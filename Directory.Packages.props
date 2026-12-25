@@ -28,6 +28,7 @@
   <ItemGroup Label="Local orchestration (Aspire)">
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
   </ItemGroup>
   <ItemGroup Label="Security pins (transitive)">

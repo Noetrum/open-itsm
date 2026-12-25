@@ -27,9 +27,10 @@ app uses nothing that integrations can't.
 
 You need the .NET 10 SDK, Node.js 24 with corepack, and Docker or Podman.
 
-1. Start PostgreSQL, Keycloak and the API, either with Aspire or with docker compose. Both are
-   described in [`deploy/README.md`](deploy/README.md), along with the sample users.
-2. Start the web app:
+1. Start PostgreSQL, Keycloak and the API, either with Aspire (which also starts the web app) or
+   with docker compose. Both are described in [`deploy/README.md`](deploy/README.md), along with
+   the sample users.
+2. With docker compose, start the web app yourself:
 
    ```bash
    cd web

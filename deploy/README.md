@@ -14,9 +14,10 @@ dotnet user-secrets set Parameters:keycloak-admin-password '<choose one>' --proj
 aspire run --project src/Noetrum.AppHost    # or: dotnet run --project src/Noetrum.AppHost
 ```
 
-The Aspire dashboard shows every resource, its logs, traces and metrics. The API runs on
-<http://localhost:5080> (API reference at `/scalar`); Keycloak is fixed at <http://localhost:8080>
-because token issuers must match the URL browsers use.
+The Aspire dashboard shows every resource, its logs, traces and metrics. The web app runs on
+<http://localhost:5173> (Aspire installs its packages with pnpm, so run `corepack enable` once), the
+API on <http://localhost:5080> (API reference at `/scalar`), and Keycloak is fixed at
+<http://localhost:8080> because token issuers must match the URL browsers use.
 
 ## docker compose
 

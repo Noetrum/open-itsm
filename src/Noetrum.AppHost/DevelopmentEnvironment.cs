@@ -1,7 +1,8 @@
 namespace Noetrum.AppHost;
 
 /// <summary>
-/// Local development environment: Postgres, Keycloak with the sample <c>noetrum</c> realm, Mailpit and the API.
+/// Local development environment: Postgres, Keycloak with the sample <c>noetrum</c> realm, Mailpit,
+/// the API and the web app's Vite dev server (which proxies <c>/api</c> to the API).
 /// The realm and its users are for local use only (see <c>deploy/README.md</c>).
 /// </summary>
 internal static class DevelopmentEnvironment
@@ -10,6 +11,9 @@ internal static class DevelopmentEnvironment
     // must both reach it at the same fixed address.
     public const int KeycloakPort = 8080;
     public const string Realm = "noetrum";
+
+    /// <summary>The web app's address, registered as the noetrum-web client's redirect URI in the realm.</summary>
+    public const int WebPort = 5173;
 
     /// <summary>Fixed id of the realm's <c>admin</c> user, so it can be the bootstrap System Administrator.</summary>
     public const string BootstrapAdminSubject = "2f0c7c52-8b0e-4f4e-9a53-000000000001";
@@ -40,7 +44,7 @@ internal static class DevelopmentEnvironment
             .WithHttpEndpoint(targetPort: 8025, name: "http")
             .WithEndpoint(targetPort: 1025, name: "smtp", scheme: "tcp");
 
-        builder.AddDotnetProject("api", "../Noetrum.Host/Noetrum.Host.csproj")
+        var api = builder.AddDotnetProject("api", "../Noetrum.Host/Noetrum.Host.csproj")
             .WithReference(database)
             .WaitFor(database)
             .WaitFor(keycloak)
@@ -56,6 +60,12 @@ internal static class DevelopmentEnvironment
             .WithEnvironment("Security__GroupRoleMappings__itsm-config-admins__0", "configuration_admin")
             .WithEnvironment("Security__GroupRoleMappings__itsm-auditors__0", "auditor")
             .WithHttpHealthCheck("/health/ready");
+
+        builder.AddViteApp("web", "../../web")
+            .WithPnpm()
+            .WithEndpoint("http", endpoint => endpoint.Port = WebPort)
+            .WithEnvironment("NOETRUM_API_URL", api.GetEndpoint("http"))
+            .WaitFor(api);
 
         return builder;
     }
