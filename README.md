@@ -47,6 +47,20 @@ You need the .NET 10 SDK, Node.js 24 with corepack, and Docker or Podman.
 The API reference is served at <http://localhost:5080/scalar> when `ApiDocs:Enabled` is true
 (the default in development).
 
+## API compatibility
+
+The v1 API only changes in ways existing clients can absorb. CI compares every pull request's
+`api/openapi.v1.json` with the base branch using [oasdiff](https://github.com/oasdiff/oasdiff); a
+breaking change needs a new API version (or, while v1 is pre-release, the `api-breaking-approved`
+label).
+
+**Enums are extensible.** Enum values in responses (for example `RuleKind`, `FieldType`,
+`AuditActorKind`) can gain new members in any release, so clients must accept values they don't
+recognise, for example by treating them as "other" rather than failing. Adding an enum value is
+reported as a warning, not an error (`api/oasdiff-severity-levels.txt`). Removing or renaming one is
+still breaking. Vocabularies that administrators manage, such as statuses and choice options, aren't
+enums at all: they are strings validated against metadata.
+
 ## Integrations and network security
 
 Integrations are first-class: anything the web app does goes through the same public API. Integration

@@ -43,6 +43,10 @@ dotnet format --verify-no-changes
 - Fix analyzer warnings at their cause. Warnings are treated as errors.
 - Changes to the expression language must update the shared vectors in `spec/expressions/`, so that the
   C# and TypeScript evaluators stay in agreement.
+- Response enums are extensible (see "API compatibility" in the README): adding a value is fine, but
+  removing or renaming one, or making a response property nullable, is a breaking change.
+- Changes to the rule engine must update the shared cases in `spec/rules/`, which both the C# engine and
+  the web app's TypeScript engine run.
 - Keep module boundaries: modules talk to each other through public contracts and domain events, never
   through another module's internals or DbContext.
 
