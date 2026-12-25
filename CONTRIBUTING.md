@@ -2,29 +2,26 @@
 
 Thanks for your interest in Noetrum! This guide covers how to get set up and what we expect from contributions.
 
-## Developer Certificate of Origin (DCO)
+## Contributor License Agreement (CLA)
 
-Every commit must be signed off under the [Developer Certificate of Origin 1.1](https://developercertificate.org/).
-By signing off, you certify that you wrote the change, or otherwise have the right to submit it under the
-project's license (GPLv3, see [LICENSE](LICENSE)).
+Before we can merge your first pull request, you need to sign the
+[Noetrum Individual Contributor License Agreement](CLA.md). You keep the copyright in your work. The CLA
+grants the project owner the rights needed to distribute your contribution, under GPLv3 and potentially
+under other licenses as well. In return, every accepted contribution stays available under an open source
+license.
 
-Sign off by adding `-s` when you commit:
+Signing takes one comment and only has to be done once:
 
-```bash
-git commit -s -m "Add business-hours calendar"
-```
+1. Open your pull request. The CLA Assistant bot will comment with a link to the agreement.
+2. Read the [CLA](CLA.md), then reply on the pull request with exactly:
 
-This adds a trailer with your real name and email:
+   ```text
+   I have read the CLA Document and I hereby sign the CLA
+   ```
 
-```text
-Signed-off-by: Jane Doe <jane@example.com>
-```
+3. The CLA check turns green. If it doesn't, comment `recheck`.
 
-Pull requests with unsigned commits can't be merged. To sign off on commits you've already made, run
-`git rebase --signoff main` and force-push your branch.
-
-> **Heads-up:** the project may later adopt a Contributor License Agreement (CLA) for new contributions.
-> If it does, this file will be updated and announced in advance.
+If you're contributing as part of your job, make sure your employer allows it. See section 5 of the CLA.
 
 ## Prerequisites
 
