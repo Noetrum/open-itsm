@@ -16,6 +16,7 @@
     <ProjectReference Include="../Modules/Noetrum.Modules.Automation/Noetrum.Modules.Automation.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.Integrations/Noetrum.Modules.Integrations.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />
+    <ProjectReference Include="../Modules/Noetrum.Modules.Notifications/Noetrum.Modules.Notifications.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.People/Noetrum.Modules.People.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />
   </ItemGroup>

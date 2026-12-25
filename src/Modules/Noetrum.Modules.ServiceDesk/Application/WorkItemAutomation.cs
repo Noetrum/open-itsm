@@ -21,6 +21,12 @@ internal sealed partial class WorkItemAutomation(
         return item is null ? null : Snapshot(item);
     }
 
+    public async Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken)
+    {
+        var note = await db.Notes.AsNoTracking().SingleOrDefaultAsync(n => n.Id == noteId, cancellationToken);
+        return note is null ? null : new NoteSnapshot(note.Id, note.WorkItemId, note.Body, note.Visibility.ToString(), note.AuthorId, note.AuthorRule);
+    }
+
     public async Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patch);

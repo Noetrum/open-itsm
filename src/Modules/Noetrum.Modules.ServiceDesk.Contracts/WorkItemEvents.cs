@@ -16,15 +16,18 @@ public static class WorkItemEvents
     /// <summary>Events about the item's own fields, which automation rules can trigger on.</summary>
     public static IReadOnlyList<string> All { get; } = [Created, Updated, StateChanged];
 
-    public sealed record CreatedPayload(Guid Id, string TypeKey, string CoreTypeKey, EventCause? Cause = null);
+    /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>
+    public sealed record CreatedPayload(Guid Id, string TypeKey, string CoreTypeKey, EventCause? Cause = null, Guid? ActorId = null);
 
-    public sealed record UpdatedPayload(Guid Id, string TypeKey, IReadOnlyList<string> ChangedFields, EventCause? Cause = null);
+    /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>
+    public sealed record UpdatedPayload(Guid Id, string TypeKey, IReadOnlyList<string> ChangedFields, EventCause? Cause = null, Guid? ActorId = null);
 
-    /// <param name="TypeKey">Null only in events recorded before it was added.</param>
     /// <param name="Id">The work item.</param>
     /// <param name="Visibility"><c>Public</c> or <c>Internal</c>.</param>
     /// <param name="AuthorId">The person who wrote it; null when automation did.</param>
     public sealed record NoteAddedPayload(Guid Id, Guid NoteId, string TypeKey, string Visibility, Guid? AuthorId, EventCause? Cause = null);
 
-    public sealed record StateChangedPayload(Guid Id, string FromStatus, string ToStatus, string StateCategory, EventCause? Cause = null, string? TypeKey = null);
+    /// <param name="TypeKey">Null only in events recorded before it was added.</param>
+    /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>
+    public sealed record StateChangedPayload(Guid Id, string FromStatus, string ToStatus, string StateCategory, EventCause? Cause = null, string? TypeKey = null, Guid? ActorId = null);
 }

@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -260,6 +260,40 @@ history from the audit log, newest first.
   notes only. With it (agents on their items, desk managers and auditors on all) you see internal
   notes and every field change, with people, groups and statuses resolved to names.
 - Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
+
+## Notifications
+
+Work item events become notifications through the outbox, so a slow mail server never delays a
+save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the unread count, and
+`POST …/{id}/read` or `…/read-all`); when email is configured they're emailed too.
+
+| Kind | Who | When |
+|------|-----|------|
+| `Received` | Requester | Their item is created |
+| `AssignedToYou` | New assignee | An item is assigned to them |
+| `AssignedToGroup` | Group members | An unassigned item is routed to their group |
+| `Replied` | Requester | Someone else adds a public note |
+| `NoteAdded` | Assignee (or the group, for a requester's note on an unassigned item) | Someone else adds a note |
+| `Resolved` | Requester | Their item reaches a Resolved status |
+
+- Nobody is notified of their own action, people get one notification per event, and repeated
+  delivery of an event never notifies twice. Integrations and inactive people get none.
+- Notifications carry the item's number and title. Public notes include an excerpt (emails the
+  whole note); internal notes never include their text, in the app or by email.
+- Groups with more than `Notifications:MaxGroupRecipients` active members (default 50) aren't
+  notified member by member.
+- `PUT /api/v1/me/notification-preferences` with `{ "emailMuted": ["Received"] }` stops emails of
+  those kinds; they still appear in the app.
+- Notification kinds are a code vocabulary that will grow (SLA warnings, approvals): show unknown
+  kinds by their summary.
+
+Email is off by default. To turn it on, set `Notifications:Email:Enabled`, `AppBaseUrl` (https,
+used for links), `From` and `Smtp:Host` (and `Port`, `Username` and `Password` as needed). Mail is
+sent with STARTTLS; `Smtp:Security: None` is only accepted without a password, for a local relay or
+a mail catcher such as the Mailpit container in `deploy/`. Messages are plain text and marked
+`Auto-Submitted: auto-generated` so other systems don't auto-reply. Failed sends are retried with
+backoff; permanent refusals aren't. Sent emails are deleted after `Email:Retention` (14 days) and
+notifications after `Retention` (90 days).
 
 ## Development
 

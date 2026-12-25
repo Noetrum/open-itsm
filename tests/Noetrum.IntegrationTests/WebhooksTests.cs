@@ -19,6 +19,7 @@ namespace Noetrum.IntegrationTests;
 /// Webhooks and the event feed against real Postgres: thin, signed CloudEvents only for clients holding
 /// events.read, conditions, retries with dead-lettering and redelivery, and the cursor-based feed.
 /// </summary>
+[Collection(OutboxTestGroup.Name)]
 public sealed class WebhooksTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private readonly PostgresFixture _postgres;

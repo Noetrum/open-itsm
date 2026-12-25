@@ -24,6 +24,7 @@ public static class ServiceDeskModule
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.TryAddScoped<WorkItemService>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
+        services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
         services.TryAddScoped<TypeApiDocument>();
         return services;
     }

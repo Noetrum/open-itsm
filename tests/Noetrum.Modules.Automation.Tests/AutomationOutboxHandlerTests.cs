@@ -291,6 +291,8 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
 
         public Task<WorkItemSnapshot?> GetAsync(Guid id, CancellationToken cancellationToken) => inner.GetAsync(id, cancellationToken);
 
+        public Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken) => inner.GetNoteAsync(noteId, cancellationToken);
+
         public Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken) =>
             ++_updates == 2 ? Task.FromResult(new WorkItemCommandResult(id, [], IsConflict: true)) : inner.UpdateAsync(id, patch, cause, cancellationToken);
 

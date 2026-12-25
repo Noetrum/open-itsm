@@ -136,3 +136,64 @@ export function useAddNote(id: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "timeline", id] }),
   });
 }
+
+export type AppNotification = Schemas["NotificationDto"];
+export type NotificationKind = Schemas["NotificationKind"];
+
+export function useNotifications() {
+  return useInfiniteQuery({
+    queryKey: ["notifications", "list"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/me/notifications", { params: { query: { before: pageParam, limit: 30 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+/** The unread count for the header, refreshed every minute while the app is open. */
+export function useUnreadNotificationCount() {
+  return useQuery({
+    queryKey: ["notifications", "unread"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/me/notifications", { params: { query: { unread: true, limit: 1 } }, signal })).unreadCount,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.POST("/api/v1/me/notifications/{id}/read", { params: { path: { id } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const result = await api.POST("/api/v1/me/notifications/read-all");
+      if (!result.response.ok) throw new ApiError(result.response.status, undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+export function useNotificationPreferences() {
+  return useQuery({
+    queryKey: ["notifications", "preferences"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/notification-preferences", { signal })),
+  });
+}
+
+export function useSaveNotificationPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (emailMuted: NotificationKind[]) =>
+      unwrap(await api.PUT("/api/v1/me/notification-preferences", { body: { emailMuted } })),
+    onSuccess: (data) => queryClient.setQueryData(["notifications", "preferences"], data),
+  });
+}

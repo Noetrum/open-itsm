@@ -4,7 +4,7 @@ using Noetrum.Modules.People.Data;
 
 namespace Noetrum.Modules.People.Application;
 
-internal sealed class DirectoryService(PeopleDbContext db) : IDirectory
+internal sealed class DirectoryService(PeopleDbContext db) : IDirectory, IContactDirectory
 {
     public async Task<IReadOnlyDictionary<Guid, PersonInfo>> GetPeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
@@ -62,4 +62,27 @@ internal sealed class DirectoryService(PeopleDbContext db) : IDirectory
 
     public Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking().AnyAsync(m => m.GroupId == groupId && m.PersonId == personId, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, ContactInfo>> GetContactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, ContactInfo>();
+        }
+
+        var wanted = ids.Distinct().ToList();
+        return await db.Persons.AsNoTracking()
+            .Where(p => wanted.Contains(p.Id))
+            .Select(p => new ContactInfo(p.Id, p.DisplayName, p.Email, p.Kind, p.IsActive))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>
+        await db.Memberships.AsNoTracking()
+            .Where(m => m.GroupId == groupId)
+            .Join(db.Persons.Where(p => p.IsActive), m => m.PersonId, p => p.Id, (m, p) => p.Id)
+            .OrderBy(id => id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
 }

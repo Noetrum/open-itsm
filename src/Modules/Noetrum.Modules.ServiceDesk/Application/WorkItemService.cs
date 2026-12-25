@@ -123,7 +123,7 @@ public sealed partial class WorkItemService(
             db.ExternalRefs.Add(new ExternalRef(Guid.CreateVersion7(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
         }
 
-        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause), now);
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -304,11 +304,11 @@ public sealed partial class WorkItemService(
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
         db.EnqueueEvent(WorkItemEvents.Updated,
-            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause), now);
+            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause, actor?.PersonId), now);
         if (item.Status != previousStatus)
         {
             db.EnqueueEvent(WorkItemEvents.StateChanged,
-                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause, item.TypeKey), now);
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause, item.TypeKey, actor?.PersonId), now);
         }
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and

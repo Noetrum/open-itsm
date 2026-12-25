@@ -42,6 +42,8 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
     /// <summary>Reports a conflict on the next N updates.</summary>
     public int Conflicts { get; set; }
 
+    public Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken) => Task.FromResult<NoteSnapshot?>(null);
+
     public Guid Add(string typeKey, string json)
     {
         var id = Guid.NewGuid();

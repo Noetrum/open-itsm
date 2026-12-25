@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { NotificationsPage } from "./NotificationsPage";
 import { RootLayout } from "./RootLayout";
 import { WorkItemPage } from "./WorkItemPage";
 import { WorkItemsPage } from "./WorkItemsPage";
@@ -46,6 +47,8 @@ const workItemRoute = createRoute({
   },
 });
 
+const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage });
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -60,7 +63,7 @@ const automationRuleRoute = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, workItemsRoute, newWorkItemRoute, workItemRoute, automationRoute, newAutomationRuleRoute, automationRuleRoute]),
+  routeTree: rootRoute.addChildren([indexRoute, workItemsRoute, newWorkItemRoute, workItemRoute, notificationsRoute, automationRoute, newAutomationRuleRoute, automationRuleRoute]),
 });
 
 declare module "@tanstack/react-router" {

@@ -1,5 +1,5 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { useMe } from "@/api/queries";
+import { useMe, useUnreadNotificationCount } from "@/api/queries";
 import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
 
@@ -10,6 +10,21 @@ function AutomationLink() {
   return (
     <Link to="/automation" className="text-sm [&.active]:font-semibold">
       Automation
+    </Link>
+  );
+}
+
+function NotificationsLink() {
+  const unread = useUnreadNotificationCount();
+  const count = unread.data ?? 0;
+  return (
+    <Link to="/notifications" className="text-sm [&.active]:font-semibold">
+      Notifications
+      {count > 0 && (
+        <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground" aria-label={`${count} unread`}>
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
     </Link>
   );
 }
@@ -43,6 +58,7 @@ export function RootLayout() {
           <Link to="/work-items" className="text-sm [&.active]:font-semibold">
             Work items
           </Link>
+          <NotificationsLink />
           <AutomationLink />
           <span className="ml-auto text-sm text-muted-foreground">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" onClick={() => void signOut()}>

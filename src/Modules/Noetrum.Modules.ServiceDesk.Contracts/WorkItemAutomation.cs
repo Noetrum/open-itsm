@@ -11,6 +11,21 @@ namespace Noetrum.Modules.ServiceDesk.Contracts;
 /// </param>
 public sealed record WorkItemSnapshot(Guid Id, string TypeKey, Guid RequesterId, JsonObject Record);
 
+/// <summary>
+/// Reads work items for background work in other modules (notifications, SLA). It ignores row-level scope, so
+/// callers must not show what they read to anyone who couldn't read the item themselves.
+/// </summary>
+public interface IWorkItemReader
+{
+    Task<WorkItemSnapshot?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken);
+}
+
+/// <param name="Visibility"><c>Public</c> or <c>Internal</c>.</param>
+/// <param name="AuthorId">The person who wrote it; null when automation did.</param>
+public sealed record NoteSnapshot(Guid Id, Guid WorkItemId, string Body, string Visibility, Guid? AuthorId, string? AuthorRule);
+
 /// <summary>A work item automation creates. The requester is copied from the item that triggered the rule.</summary>
 public sealed record AutomationWorkItemRequest(
     string TypeKey,
@@ -36,10 +51,8 @@ public sealed record WorkItemCommandResult(Guid? WorkItemId, IReadOnlyList<strin
 /// rules, lifecycle transitions and assignment validity. Changes are attributed to the automation rule and
 /// the events they raise carry <paramref name="cause"/> so automation can detect loops.
 /// </summary>
-public interface IWorkItemAutomation
+public interface IWorkItemAutomation : IWorkItemReader
 {
-    Task<WorkItemSnapshot?> GetAsync(Guid id, CancellationToken cancellationToken);
-
     /// <summary>Applies a JSON Merge Patch (<c>title</c>, <c>description</c>, <c>priority</c>, <c>status</c>, <c>assignmentGroupId</c>, <c>assigneeId</c>, <c>ext</c>).</summary>
     Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken);
 

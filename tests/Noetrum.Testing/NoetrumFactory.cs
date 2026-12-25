@@ -35,6 +35,9 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
 
         // Likewise WebhookDeliveryWorker.DeliverBatchAsync.
         ["Integrations:Webhooks:Enabled"] = "false",
+
+        // And EmailDeliveryWorker.DeliverBatchAsync.
+        ["Notifications:Email:RunWorker"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-config-admins:0"] = "configuration_admin",

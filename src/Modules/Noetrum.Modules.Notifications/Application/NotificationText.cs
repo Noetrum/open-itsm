@@ -1,0 +1,69 @@
+using System.Text;
+using Noetrum.Modules.Notifications.Domain;
+
+namespace Noetrum.Modules.Notifications.Application;
+
+/// <summary>The words of notifications and emails. Everything is plain text; nothing is ever rendered as HTML.</summary>
+internal static class NotificationText
+{
+    public static string Summary(NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote) => kind switch
+    {
+        NotificationKind.Received => $"Your request {item.Number} was received",
+        NotificationKind.AssignedToYou => $"{item.Number} was assigned to you",
+        NotificationKind.AssignedToGroup => $"{item.Number} is waiting in the {groupName ?? "group"} queue",
+        NotificationKind.Replied => $"{actorName} replied on {item.Number}",
+        NotificationKind.NoteAdded => publicNote ? $"{actorName} added a note to {item.Number}" : $"{actorName} added an internal note to {item.Number}",
+        NotificationKind.Resolved => $"{item.Number} was resolved",
+        _ => $"{item.Number} was updated",
+    };
+
+    /// <summary>The start of a public note, cut at a word where possible.</summary>
+    public static string Excerpt(string body)
+    {
+        var text = OneLine(body);
+        if (text.Length <= Notification.ExcerptMaxLength)
+        {
+            return text;
+        }
+
+        var cut = text.LastIndexOf(' ', Notification.ExcerptMaxLength - 1);
+        return string.Concat(text.AsSpan(0, cut > Notification.ExcerptMaxLength / 2 ? cut : Notification.ExcerptMaxLength - 1), "…");
+    }
+
+    /// <summary>Subjects can't hold line breaks or control characters (they'd let text inject mail headers).</summary>
+    public static string Subject(Notification notification) =>
+        Truncate(OneLine($"[{notification.WorkItemNumber}] {notification.Summary}"), Domain.EmailMessage.SubjectMaxLength);
+
+    public static string EmailBody(Notification notification, Uri appBaseUrl, string? fullNote)
+    {
+        var link = new Uri(appBaseUrl, $"work-items/{notification.WorkItemId:D}");
+        var body = new StringBuilder()
+            .AppendLine(notification.Summary)
+            .AppendLine()
+            .Append(notification.WorkItemNumber).Append(": ").AppendLine(notification.ItemTitle);
+        if (fullNote is not null)
+        {
+            body.AppendLine().AppendLine(Truncate(fullNote, Domain.EmailMessage.BodyMaxLength / 2));
+        }
+
+        body.AppendLine()
+            .Append("Open it: ").AppendLine(link.ToString())
+            .AppendLine()
+            .AppendLine("-- ")
+            .AppendLine("This is an automatic message from Noetrum. Choose which emails you get in your notification settings.");
+        return Truncate(body.ToString(), Domain.EmailMessage.BodyMaxLength);
+    }
+
+    public static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
+
+    private static string OneLine(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            builder.Append(char.IsControl(c) || c is '\u2028' or '\u2029' ? ' ' : c);
+        }
+
+        return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+}
