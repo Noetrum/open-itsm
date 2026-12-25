@@ -1,0 +1,45 @@
+import { Link, Outlet } from "@tanstack/react-router";
+import { useAuth } from "@/auth/authContext";
+import { Button } from "@/components/ui/button";
+
+export function RootLayout() {
+  const { state, signIn, signOut } = useAuth();
+
+  if (state.status === "loading") return <p className="p-8 text-muted-foreground">Signing in…</p>;
+
+  if (state.status === "signedOut") {
+    return (
+      <main className="grid min-h-screen place-items-center p-8">
+        <div className="grid gap-4 text-center">
+          <h1 className="text-2xl font-semibold">Noetrum</h1>
+          {state.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {state.error}
+            </p>
+          )}
+          <Button onClick={() => void signIn()}>Sign in</Button>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-border">
+        <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
+          <span className="font-semibold">Noetrum</span>
+          <Link to="/work-items" className="text-sm [&.active]:font-semibold">
+            Work items
+          </Link>
+          <span className="ml-auto text-sm text-muted-foreground">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
+          <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </nav>
+      </header>
+      <main className="mx-auto max-w-6xl px-6 py-6">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,38 @@
+using System.Text.Json.Nodes;
+using Noetrum.Modules.Metadata.Validation;
+
+namespace Noetrum.Modules.Metadata.Application;
+
+/// <summary>Public face of the Metadata module for other modules (see <see cref="ITypeSchemaService"/>).</summary>
+internal sealed class TypeSchemaService(TypeRegistry registry, RecordValidator validator) : ITypeSchemaService
+{
+    public async Task<TypeSchemaInfo?> GetTypeAsync(string typeKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(typeKey);
+
+        var hierarchy = await registry.GetAsync(cancellationToken);
+        if (!hierarchy.TryGet(typeKey, out var node))
+        {
+            return null;
+        }
+
+        var lineage = hierarchy.Lineage(typeKey);
+        var coreTypeKey = lineage.Last(key => hierarchy.TryGet(key, out var ancestor) && ancestor.IsCore);
+        return new TypeSchemaInfo(node.Key, node.Name, node.Family, node.IsAbstract, lineage, coreTypeKey);
+    }
+
+    public async Task<IReadOnlyList<FieldError>> ValidateAsync(string typeKey, JsonObject record, JsonObject? previous, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(typeKey);
+        ArgumentNullException.ThrowIfNull(record);
+
+        var hierarchy = await registry.GetAsync(cancellationToken);
+        if (!hierarchy.TryResolve(typeKey, out var resolved))
+        {
+            // Callers look the type up first; reaching here means it was deleted in between. Fail closed.
+            return [new FieldError("typeKey", "unknown_type", $"Type '{typeKey}' does not exist.")];
+        }
+
+        return validator.Validate(resolved, record, previous);
+    }
+}

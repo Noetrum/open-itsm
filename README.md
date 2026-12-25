@@ -1,2 +1,89 @@
-# open-itsm
+# Noetrum ITSM
+
 Coherent, open-source ITSM: more than a few firing neurons.
+
+Noetrum is an open-source IT service management platform: incidents, requests, problems, changes,
+knowledge and a CMDB, built around types that administrators extend and derive from, one business
+rule language everywhere (JSON Logic), least-privilege RBAC, and an API-first design where the web
+app uses nothing that integrations can't.
+
+**Status:** early development (Phase 0, the foundation). Not ready for production use.
+
+## What's here
+
+| Path | Contents |
+|------|----------|
+| `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Integrations (allow lists), Metadata (types, fields, rules), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
+| `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
+| `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
+| `web/` | React web app and `packages/expressions`, the TypeScript twin of the evaluator. |
+| `api/openapi.v1.json` | The committed public API contract. CI rejects unintended changes. |
+| `spec/expressions` | Shared test vectors both evaluators must pass. |
+| `deploy/` | docker-compose environment, Dockerfile and the sample Keycloak realm. |
+
+## Getting started
+
+You need the .NET 10 SDK, Node.js 24 with corepack, and Docker or Podman.
+
+1. Start PostgreSQL, Keycloak and the API, either with Aspire (which also starts the web app) or
+   with docker compose. Both are described in [`deploy/README.md`](deploy/README.md), along with
+   the sample users.
+2. With docker compose, start the web app yourself:
+
+   ```bash
+   cd web
+   corepack enable
+   pnpm install
+   pnpm dev
+   ```
+
+3. Open <http://localhost:5173> and sign in, for example as `agent` (the password is the username;
+   the sample realm is for local use only).
+
+The API reference is served at <http://localhost:5080/scalar> when `ApiDocs:Enabled` is true
+(the default in development).
+
+## Integrations and network security
+
+Integrations are first-class: anything the web app does goes through the same public API. Integration
+Admins (`integrations.manage`) control two allow lists at runtime, through `/api/v1/integrations/*`.
+Every change is audited.
+
+- **Allowed networks, per integration client.** Client-credentials tokens are rejected unless the
+  caller's address is in a range allowed for that client id (`azp`/`appid`/`client_id`). With no ranges,
+  the client can't call at all; `0.0.0.0/0` and `::/0` must be added explicitly to allow any address. An
+  integration can't change its own list. People signing in through the web app aren't affected.
+- **Allowed browser origins (CORS).** Empty by default. Only exact `https://` origins, no wildcards,
+  and callers still need a token and permissions. The web app is served from the API's own origin and
+  never needs an entry.
+
+Behind a reverse proxy, list it in `ForwardedHeaders:TrustedProxies` so the API sees real client
+addresses. `X-Forwarded-For` from anyone else is ignored.
+
+## Development
+
+```bash
+dotnet build
+dotnet test                         # integration tests use Docker, or set NOETRUM_TEST_POSTGRES
+dotnet format --verify-no-changes
+eng/check-migrations.sh             # EF Core models match their migrations (after dotnet build)
+cd web && pnpm lint && pnpm typecheck && pnpm test
+```
+
+- Integration tests need PostgreSQL. They start a Testcontainers container, or use
+  `NOETRUM_TEST_POSTGRES` (a connection string whose user may create databases). Without either
+  they're skipped locally; CI always runs them.
+- Changing the API changes `api/openapi.v1.json`. Regenerate it with
+  `UPDATE_SNAPSHOTS=1 dotnet test --project tests/Noetrum.Host.Tests`, then `pnpm generate:api` in
+  `web/`, and review the diff.
+- Migrations are generated with `dotnet tool run dotnet-ef`, never edited by hand.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require signing the [CLA](CLA.md).
+
+## License
+
+Noetrum is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).

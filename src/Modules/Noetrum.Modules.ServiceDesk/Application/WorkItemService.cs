@@ -1,0 +1,602 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Noetrum.Authorization;
+using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.ServiceDesk.Data;
+using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.SharedKernel.Concurrency;
+
+namespace Noetrum.Modules.ServiceDesk.Application;
+
+/// <summary>
+/// Create, read and update work items. Endpoint policies check the permission exists; this
+/// service enforces its scope on every record (row-level security) and the assignment rules.
+/// </summary>
+public sealed partial class WorkItemService(
+    ServiceDeskDbContext db,
+    ICurrentCaller currentCaller,
+    ICurrentPerson currentPerson,
+    IDirectory directory,
+    ITypeSchemaService schemas,
+    TimeProvider timeProvider,
+    ILogger<WorkItemService> logger)
+{
+    public const int DefaultPageSize = 50;
+    public const int MaxPageSize = 100;
+
+    private static readonly string[] PatchableFields = ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext"];
+    private static readonly string[] ReadOnlyFields =
+        ["id", "number", "typeKey", "coreTypeKey", "stateCategory", "requester", "requesterId", "createdBy", "createdById", "assignmentGroup", "assignee", "createdAt", "updatedAt", "resolvedAt", "closedAt"];
+
+    public async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var actor = await GetActorAsync(cancellationToken);
+        if (actor.PersonId is not { } me)
+        {
+            return WorkItemError.Forbidden("The caller has no person record.");
+        }
+
+        var requester = request.RequesterId ?? me;
+        if (requester != me && !actor.Permissions.Has(CorePermissions.WorkItemsCreateOnBehalf))
+        {
+            LogDenied(logger, "create_on_behalf", null);
+            return WorkItemError.Forbidden("Creating a work item for someone else requires workitems.create_on_behalf.");
+        }
+
+        var group = request.AssignmentGroupId;
+        var assignee = request.AssigneeId;
+        if ((group is not null || assignee is not null) && !WorkItemAccess.CanAssign(actor, current: null, group, assignee))
+        {
+            LogDenied(logger, "assign", null);
+            return WorkItemError.Forbidden("You may not assign work items to that group or person.");
+        }
+
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var title = ValidateTitle(request.Title, errors);
+        ValidateDescription(request.Description, errors);
+        var priority = request.Priority ?? WorkItem.DefaultPriority;
+        ValidatePriority(priority, errors);
+        await ValidateRequesterAsync(requester, me, errors, cancellationToken);
+        await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
+
+        var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
+        if (errors.Count > 0 || type is null)
+        {
+            return Invalid(errors);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var item = WorkItem.Create(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
+            priority, requester, me, now, request.Ext?.DeepClone().AsObject());
+        item.Assign(group, assignee);
+
+        var metadataErrors = await schemas.ValidateAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
+        if (metadataErrors.Count > 0)
+        {
+            return Invalid(metadataErrors);
+        }
+
+        db.WorkItems.Add(item);
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey), now);
+        await db.SaveChangesAsync(cancellationToken);
+        LogCreated(logger, item.Id, item.TypeKey);
+        return await VersionedAsync(item, cancellationToken);
+    }
+
+    public async Task<WorkItemResult<VersionedWorkItem>> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        var item = await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
+
+        return item is null ? WorkItemError.NotFound : await VersionedAsync(item, cancellationToken);
+    }
+
+    public async Task<WorkItemResult<WorkItemPage>> ListAsync(WorkItemQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var limit = query.Limit ?? DefaultPageSize;
+        if (limit is < 1 or > MaxPageSize)
+        {
+            return WorkItemError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
+        }
+
+        var actor = await GetActorAsync(cancellationToken);
+        var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead));
+
+        if (!string.IsNullOrEmpty(query.TypeKey))
+        {
+            items = items.Where(w => w.TypeKey == query.TypeKey);
+        }
+
+        if (!string.IsNullOrEmpty(query.CoreType))
+        {
+            items = items.Where(w => w.CoreTypeKey == query.CoreType);
+        }
+
+        if (!string.IsNullOrEmpty(query.Status))
+        {
+            items = items.Where(w => w.Status == query.Status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Filter))
+        {
+            if (!WorkItemFilter.TryParse(query.Filter, out var predicate, out var filterError))
+            {
+                return WorkItemError.Invalid("filter", filterError!);
+            }
+
+            items = items.Where(predicate!);
+        }
+
+        if (query.Before is { } before)
+        {
+            // UUIDv7 ids sort by creation time, so the id doubles as a stable keyset cursor.
+            items = items.Where(w => w.Id.CompareTo(before) < 0);
+        }
+
+        var page = await items
+            .OrderByDescending(w => w.Id)
+            .Take(limit + 1)
+            .ToListAsync(cancellationToken);
+
+        var hasMore = page.Count > limit;
+        if (hasMore)
+        {
+            page.RemoveAt(page.Count - 1);
+        }
+
+        return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore ? page[^1].Id : null);
+    }
+
+    /// <summary>Applies a JSON Merge Patch. <paramref name="ifMatch"/> must carry the ETag from the caller's last read.</summary>
+    public async Task<WorkItemResult<VersionedWorkItem>> UpdateAsync(Guid id, JsonObject patch, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+        var actor = await GetActorAsync(cancellationToken);
+
+        // Items the caller can't read are reported as missing so their existence isn't revealed.
+        var item = await db.WorkItems
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return WorkItemError.NotFound;
+        }
+
+        if (!WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item))
+        {
+            LogDenied(logger, "update", id);
+            return WorkItemError.Forbidden("You may view this work item but not change it.");
+        }
+
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return WorkItemError.PreconditionRequired;
+        }
+
+        if (!EntityTag.TryParse(ifMatch, out var expectedVersion) || expectedVersion != item.Version)
+        {
+            LogConflict(logger, id);
+            return WorkItemError.PreconditionFailed;
+        }
+
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var changes = ParsePatch(patch, errors);
+        if (errors.Count > 0)
+        {
+            return Invalid(errors);
+        }
+
+        var group = changes.AssignmentGroupId.IsSet ? changes.AssignmentGroupId.Value : item.AssignmentGroupId;
+        var assignee = changes.AssigneeId.IsSet ? changes.AssigneeId.Value : item.AssigneeId;
+        var assignmentChanged = group != item.AssignmentGroupId || assignee != item.AssigneeId;
+        if (assignmentChanged)
+        {
+            if (!WorkItemAccess.CanAssign(actor, item, group, assignee))
+            {
+                LogDenied(logger, "assign", id);
+                return WorkItemError.Forbidden("You may not assign this work item to that group or person.");
+            }
+
+            await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
+            if (errors.Count > 0)
+            {
+                return Invalid(errors);
+            }
+        }
+
+        if (changes.Status is { } status && !string.Equals(status, item.Status, StringComparison.Ordinal))
+        {
+            if (!WorkItemLifecycle.TryGetCategory(status, out _))
+            {
+                return WorkItemError.Invalid("status", $"Unknown status '{status}'. Valid: {string.Join(", ", WorkItemLifecycle.Statuses)}.");
+            }
+
+            if (!WorkItemLifecycle.CanTransition(item.Status, status))
+            {
+                var allowed = WorkItemLifecycle.NextStatuses(item.Status);
+                return WorkItemError.Invalid("status", allowed.Count == 0
+                    ? $"'{item.Status}' is final; the work item can't change status."
+                    : $"Can't move from '{item.Status}' to '{status}'. Allowed: {string.Join(", ", allowed)}.");
+            }
+        }
+
+        var previous = ToRecord(item);
+        var previousStatus = item.Status;
+        var now = timeProvider.GetUtcNow();
+        ApplyChanges(item, changes, group, assignee, now);
+
+        var entry = db.Entry(item);
+        var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
+        if (modified.Count == 0)
+        {
+            return await VersionedAsync(item, cancellationToken);
+        }
+
+        var metadataErrors = await schemas.ValidateAsync(item.TypeKey, ToRecord(item), previous, cancellationToken);
+        if (metadataErrors.Count > 0)
+        {
+            return Invalid(metadataErrors);
+        }
+
+        item.Touch(now);
+        db.EnqueueEvent(WorkItemEvents.Updated,
+            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)]), now);
+        if (item.Status != previousStatus)
+        {
+            db.EnqueueEvent(WorkItemEvents.StateChanged,
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString()), now);
+        }
+
+        // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
+        // this save is detected by the database rather than silently overwritten.
+        entry.Property(w => w.Version).OriginalValue = expectedVersion;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            LogConflict(logger, id);
+            return WorkItemError.PreconditionFailed;
+        }
+
+        LogUpdated(logger, id, modified);
+        return await VersionedAsync(item, cancellationToken);
+    }
+
+    private async Task<Actor> GetActorAsync(CancellationToken cancellationToken)
+    {
+        var caller = await currentCaller.GetAsync(cancellationToken);
+        var person = await currentPerson.GetAsync(cancellationToken);
+        return person is null
+            ? Actor.Nobody with { Permissions = caller.Permissions }
+            : new Actor(person.Id, person.GroupIds, caller.Permissions);
+    }
+
+    private async Task<VersionedWorkItem> VersionedAsync(WorkItem item, CancellationToken cancellationToken) =>
+        new((await ToDtosAsync([item], cancellationToken))[0], item.Version);
+
+    /// <summary>Maps items to DTOs, resolving people and groups to display names in two batched lookups.</summary>
+    private async Task<IReadOnlyList<WorkItemDto>> ToDtosAsync(IReadOnlyList<WorkItem> items, CancellationToken cancellationToken)
+    {
+        var personIds = items.SelectMany(w => new[] { w.RequesterId, w.CreatedById, w.AssigneeId ?? Guid.Empty }).Where(id => id != Guid.Empty).ToHashSet();
+        var groupIds = items.Where(w => w.AssignmentGroupId is not null).Select(w => w.AssignmentGroupId!.Value).ToHashSet();
+        var people = await directory.GetPeopleAsync(personIds, cancellationToken);
+        var groups = await directory.GetGroupsAsync(groupIds, cancellationToken);
+
+        PersonRefDto Person(Guid id) => new(id, people.TryGetValue(id, out var p) ? p.DisplayName : "Unknown person");
+        GroupRefDto? Group(Guid? id) => id is not { } g ? null : groups.TryGetValue(g, out var info) ? new(g, info.Key, info.Name) : new(g, "unknown", "Unknown group");
+
+        return [.. items.Select(w => new WorkItemDto(
+            w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.CoreTypeKey, w.Title, w.Description,
+            w.Status, w.StateCategory, w.Priority, Person(w.RequesterId), Person(w.CreatedById), Group(w.AssignmentGroupId),
+            w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone()))];
+    }
+
+    private async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (requester == me)
+        {
+            return;
+        }
+
+        var people = await directory.GetPeopleAsync([requester], cancellationToken);
+        if (!people.TryGetValue(requester, out var person) || !person.IsActive)
+        {
+            AddError(errors, "requesterId", "Requester must be an active person.");
+        }
+    }
+
+    /// <summary>An assignee needs a group and must belong to it; both must exist.</summary>
+    private async Task ValidateAssignmentAsync(Guid? group, Guid? assignee, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (group is { } groupId && !(await directory.GetGroupsAsync([groupId], cancellationToken)).ContainsKey(groupId))
+        {
+            AddError(errors, "assignmentGroupId", "Assignment group doesn't exist.");
+            return;
+        }
+
+        if (assignee is not { } assigneeId)
+        {
+            return;
+        }
+
+        var people = await directory.GetPeopleAsync([assigneeId], cancellationToken);
+        if (!people.TryGetValue(assigneeId, out var person) || !person.IsActive || person.Kind != PersonKind.Person)
+        {
+            AddError(errors, "assigneeId", "Assignee must be an active person.");
+        }
+        else if (group is not { } assignedGroup)
+        {
+            AddError(errors, "assigneeId", "Set an assignment group when assigning a person.");
+        }
+        else if (!await directory.IsMemberAsync(assignedGroup, assigneeId, cancellationToken))
+        {
+            AddError(errors, "assigneeId", "Assignee must be a member of the assignment group.");
+        }
+    }
+
+    /// <summary>The record shape rule conditions see: core fields at the root, admin fields under <c>ext</c>.</summary>
+    internal static JsonObject ToRecord(WorkItem w) => new()
+    {
+        ["typeKey"] = w.TypeKey,
+        ["title"] = w.Title,
+        ["description"] = w.Description,
+        ["status"] = w.Status,
+        ["stateCategory"] = w.StateCategory.ToString(),
+        ["priority"] = w.Priority,
+        ["requesterId"] = w.RequesterId.ToString(),
+        ["assignmentGroupId"] = w.AssignmentGroupId?.ToString(),
+        ["assigneeId"] = w.AssigneeId?.ToString(),
+        ["ext"] = w.Ext.DeepClone(),
+    };
+
+    private async Task<TypeSchemaInfo?> ResolveTypeAsync(string? typeKey, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(typeKey))
+        {
+            AddError(errors, "typeKey", "Type is required.");
+            return null;
+        }
+
+        var type = await schemas.GetTypeAsync(typeKey, cancellationToken);
+        if (type is null)
+        {
+            AddError(errors, "typeKey", $"Type '{typeKey}' does not exist.");
+        }
+        else if (type.Family != BaseFamily.WorkItem)
+        {
+            AddError(errors, "typeKey", $"'{type.Name}' is not a work item type.");
+        }
+        else if (type.IsAbstract)
+        {
+            AddError(errors, "typeKey", $"'{type.Name}' is abstract; choose a concrete type.");
+        }
+
+        return type;
+    }
+
+    private static void ApplyChanges(WorkItem item, PatchChanges changes, Guid? group, Guid? assignee, DateTimeOffset now)
+    {
+        if (changes.Title is { } title && title != item.Title)
+        {
+            item.SetTitle(title);
+        }
+
+        if (changes.Description.IsSet && changes.Description.Value != item.Description)
+        {
+            item.SetDescription(changes.Description.Value);
+        }
+
+        if (changes.Priority is { } priority && priority != item.Priority)
+        {
+            item.SetPriority(priority);
+        }
+
+        if (changes.Status is { } status && status != item.Status)
+        {
+            item.SetStatus(status, now);
+        }
+
+        if (group != item.AssignmentGroupId || assignee != item.AssigneeId)
+        {
+            item.Assign(group, assignee);
+        }
+
+        if (changes.Ext is { } extPatch)
+        {
+            var merged = extPatch.Value is null ? [] : JsonMergePatch.Apply(item.Ext, extPatch.Value);
+            if (!JsonNode.DeepEquals(merged, item.Ext))
+            {
+                item.SetExt(merged);
+            }
+        }
+    }
+
+    private static PatchChanges ParsePatch(JsonObject patch, Dictionary<string, List<string>> errors)
+    {
+        var changes = new PatchChanges();
+        foreach (var (key, value) in patch)
+        {
+            switch (key)
+            {
+                case "title":
+                    changes = changes with { Title = ValidateTitle(ReadString(key, value, errors, allowNull: false), errors) };
+                    break;
+                case "description":
+                    var description = ReadString(key, value, errors, allowNull: true);
+                    ValidateDescription(description, errors);
+                    changes = changes with { Description = new(NullIfBlank(description)) };
+                    break;
+                case "priority":
+                    if (value is JsonValue number && number.GetValueKind() == JsonValueKind.Number && number.TryGetValue<int>(out var priority))
+                    {
+                        ValidatePriority(priority, errors);
+                        changes = changes with { Priority = priority };
+                    }
+                    else
+                    {
+                        AddError(errors, key, "Priority must be a whole number.");
+                    }
+
+                    break;
+                case "status":
+                    changes = changes with { Status = ReadString(key, value, errors, allowNull: false) };
+                    break;
+                case "assignmentGroupId":
+                case "assigneeId":
+                    var reference = ReadId(key, value, errors);
+                    changes = key == "assigneeId" ? changes with { AssigneeId = new(reference) } : changes with { AssignmentGroupId = new(reference) };
+                    break;
+                case "ext":
+                    if (value is null or JsonObject)
+                    {
+                        changes = changes with { Ext = new Optional<JsonObject?>((JsonObject?)value) };
+                    }
+                    else
+                    {
+                        AddError(errors, key, "Extension data must be an object or null.");
+                    }
+
+                    break;
+                default:
+                    AddError(errors, key, ReadOnlyFields.Contains(key, StringComparer.Ordinal)
+                        ? $"'{key}' can't be changed."
+                        : $"'{key}' isn't a work item field. Patchable fields: {string.Join(", ", PatchableFields)}.");
+                    break;
+            }
+        }
+
+        return changes;
+    }
+
+    private static string? ReadString(string key, JsonNode? value, Dictionary<string, List<string>> errors, bool allowNull)
+    {
+        if (value is null)
+        {
+            if (!allowNull)
+            {
+                AddError(errors, key, $"'{key}' can't be null.");
+            }
+
+            return null;
+        }
+
+        if (value is JsonValue v && v.GetValueKind() == JsonValueKind.String)
+        {
+            return v.GetValue<string>();
+        }
+
+        AddError(errors, key, $"'{key}' must be a string.");
+        return null;
+    }
+
+    private static string? ValidateTitle(string? title, Dictionary<string, List<string>> errors)
+    {
+        var trimmed = title?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            AddError(errors, "title", "Title is required.");
+        }
+        else if (trimmed.Length > WorkItem.TitleMaxLength)
+        {
+            AddError(errors, "title", $"Title must be at most {WorkItem.TitleMaxLength} characters.");
+        }
+
+        return trimmed;
+    }
+
+    private static void ValidateDescription(string? description, Dictionary<string, List<string>> errors)
+    {
+        if (description?.Length > WorkItem.DescriptionMaxLength)
+        {
+            AddError(errors, "description", $"Description must be at most {WorkItem.DescriptionMaxLength} characters.");
+        }
+    }
+
+    private static void ValidatePriority(int priority, Dictionary<string, List<string>> errors)
+    {
+        if (priority is < WorkItem.MinPriority or > WorkItem.MaxPriority)
+        {
+            AddError(errors, "priority", $"Priority must be between {WorkItem.MinPriority} and {WorkItem.MaxPriority}.");
+        }
+    }
+
+    private static Guid? ReadId(string key, JsonNode? value, Dictionary<string, List<string>> errors)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value is JsonValue v && v.GetValueKind() == JsonValueKind.String && Guid.TryParse(v.GetValue<string>(), out var id) && id != Guid.Empty)
+        {
+            return id;
+        }
+
+        AddError(errors, key, $"'{key}' must be an id or null.");
+        return null;
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static void AddError(Dictionary<string, List<string>> errors, string field, string message)
+    {
+        if (!errors.TryGetValue(field, out var list))
+        {
+            errors[field] = list = [];
+        }
+
+        list.Add(message);
+    }
+
+    private static WorkItemError Invalid(Dictionary<string, List<string>> errors) =>
+        WorkItemError.Invalid(errors.ToDictionary(e => e.Key, e => e.Value.ToArray(), StringComparer.Ordinal));
+
+    private static WorkItemError Invalid(IReadOnlyList<FieldError> errors) =>
+        WorkItemError.Invalid(errors
+            .GroupBy(e => e.Path, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray(), StringComparer.Ordinal));
+
+    private readonly record struct Optional<T>(T Value)
+    {
+        public bool IsSet { get; } = true;
+    }
+
+    private sealed record PatchChanges
+    {
+        public string? Title { get; init; }
+
+        public Optional<string?> Description { get; init; }
+
+        public int? Priority { get; init; }
+
+        public string? Status { get; init; }
+
+        public Optional<Guid?> AssignmentGroupId { get; init; }
+
+        public Optional<Guid?> AssigneeId { get; init; }
+
+        public Optional<JsonObject?>? Ext { get; init; }
+    }
+
+    [LoggerMessage(EventId = 4000, Level = LogLevel.Information, Message = "Created work item {WorkItemId} of type {TypeKey}")]
+    private static partial void LogCreated(ILogger logger, Guid workItemId, string typeKey);
+
+    [LoggerMessage(EventId = 4001, Level = LogLevel.Information, Message = "Updated work item {WorkItemId}: {Fields}")]
+    private static partial void LogUpdated(ILogger logger, Guid workItemId, IReadOnlyList<string> fields);
+
+    [LoggerMessage(EventId = 4002, Level = LogLevel.Warning, Message = "Denied {Action} on work item {WorkItemId}")]
+    private static partial void LogDenied(ILogger logger, string action, Guid? workItemId);
+
+    [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Concurrency conflict on work item {WorkItemId}")]
+    private static partial void LogConflict(ILogger logger, Guid workItemId);
+}

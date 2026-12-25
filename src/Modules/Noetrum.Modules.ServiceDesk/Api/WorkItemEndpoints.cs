@@ -1,0 +1,65 @@
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
+using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.SharedKernel.Concurrency;
+
+namespace Noetrum.Modules.ServiceDesk.Api;
+
+internal static class WorkItemEndpoints
+{
+    public static async Task<Results<Created<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Create(CreateWorkItemRequest request, WorkItemService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.CreateAsync(request, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Created<WorkItemDto>>(error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(result.Value!.Version);
+        return TypedResults.Created($"/api/v1/work-items/{result.Value.Item.Id}", result.Value.Item);
+    }
+
+    public static async Task<Results<Ok<WorkItemPage>, ValidationProblem, ProblemHttpResult>> List(
+        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter), cancellationToken);
+        return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
+    }
+
+    public static async Task<Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Get(Guid id, WorkItemService service, HttpResponse response, CancellationToken cancellationToken) =>
+        Versioned(await service.GetAsync(id, cancellationToken), response);
+
+    public static async Task<Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Update(
+        Guid id,
+        [FromBody] JsonObject patch,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        WorkItemService service,
+        HttpResponse response,
+        CancellationToken cancellationToken) =>
+        Versioned(await service.UpdateAsync(id, patch, ifMatch, cancellationToken), response);
+
+    private static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
+    {
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<WorkItemDto>>(error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(result.Value!.Version);
+        response.Headers.CacheControl = CacheControlHeaderValue.NoStoreString;
+        return TypedResults.Ok(result.Value.Item);
+    }
+
+    private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(WorkItemError error)
+        where TSuccess : IResult => error.Kind switch
+        {
+            WorkItemErrorKind.NotFound => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: error.Detail),
+            WorkItemErrorKind.Forbidden => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: error.Detail),
+            WorkItemErrorKind.PreconditionRequired => TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired, detail: error.Detail),
+            WorkItemErrorKind.PreconditionFailed => TypedResults.Problem(statusCode: StatusCodes.Status412PreconditionFailed, detail: error.Detail),
+            _ => TypedResults.ValidationProblem(error.Errors),
+        };
+}

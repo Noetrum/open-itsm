@@ -12,6 +12,12 @@ public sealed class StartupValidationTests
     [InlineData("Oidc:Audience", "")]
     [InlineData("Security:GroupRoleMappings:it-admins:0", "system_administrator")]
     [InlineData("Security:GroupRoleMappings:it-admins:0", "no_such_role")]
+    [InlineData("WebApp:OidcAuthority", "ftp://idp.example.test/realms/noetrum")]
+    [InlineData("WebApp:OidcClientId", "")]
+    [InlineData("ForwardedHeaders:TrustedProxies:0", "proxy.internal")]
+    [InlineData("ForwardedHeaders:ForwardLimit", "0")]
+    [InlineData("Integrations:AllowListRefreshInterval", "00:00:00")]
+    [InlineData("Integrations:AllowListRefreshInterval", "01:00:00")]
     public void Insecure_or_invalid_configuration_stops_startup(string key, string value)
     {
         using var factory = new NoetrumFactory().WithSetting(key, value);

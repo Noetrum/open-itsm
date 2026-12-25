@@ -33,6 +33,13 @@ public sealed partial class PermissionCatalog
 
     public bool TryGet(string name, out PermissionDefinition permission) => _permissions.TryGetValue(name, out permission!);
 
+    /// <summary>Whether any of <paramref name="grants"/> is a privileged permission. Unknown permissions count as privileged (fail closed).</summary>
+    public bool IsPrivileged(IEnumerable<PermissionGrant> grants)
+    {
+        ArgumentNullException.ThrowIfNull(grants);
+        return grants.Any(g => !TryGet(g.Permission, out var permission) || permission.IsPrivileged);
+    }
+
     /// <summary>Throws if <paramref name="role"/> grants an unknown permission or misuses scopes.</summary>
     public void Validate(RoleDefinition role)
     {
@@ -49,6 +56,11 @@ public sealed partial class PermissionCatalog
             {
                 throw new InvalidOperationException($"Role '{role.Key}' grants unscoped permission '{grant.Permission}' with scope {grant.Scope}.");
             }
+        }
+
+        if (IsPrivileged(role.Grants) && !role.IsPrivileged)
+        {
+            throw new InvalidOperationException($"Role '{role.Key}' grants privileged permissions and must be marked privileged.");
         }
     }
 

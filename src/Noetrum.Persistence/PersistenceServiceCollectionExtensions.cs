@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Noetrum.Persistence.Auditing;
+using Noetrum.Persistence.Outbox;
 
 namespace Noetrum.Persistence;
 
@@ -64,6 +65,14 @@ public static class PersistenceServiceCollectionExtensions
         services.TryAddSingleton<IAuditActorAccessor, SystemAuditActorAccessor>();
         services.AddSingleton<AuditingInterceptor>();
         services.AddHostedService<MigrationRunner>();
+
+        services.AddOptions<OutboxOptions>()
+            .Bind(configuration.GetSection(OutboxOptions.SectionName))
+            .Validate(o => o.IsValid(), "Outbox: PollInterval, BatchSize (1-1000), MaxAttempts (1-100) and retry delays must be valid.")
+            .ValidateOnStart();
+        services.AddModuleDbContext<OutboxDbContext>(configuration, OutboxDbContext.SchemaName, migrationOrder: -10);
+        services.AddSingleton<OutboxDispatcher>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboxDispatcher>());
         return services;
     }
 }

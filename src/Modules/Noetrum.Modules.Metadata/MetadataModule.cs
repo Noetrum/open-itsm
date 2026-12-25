@@ -24,6 +24,7 @@ public static class MetadataModule
         services.TryAddSingleton<RecordValidator>();
         services.TryAddSingleton<TypeRegistry>();
         services.TryAddScoped<MetadataService>();
+        services.TryAddSingleton<ITypeSchemaService, TypeSchemaService>();
         return services;
     }
 

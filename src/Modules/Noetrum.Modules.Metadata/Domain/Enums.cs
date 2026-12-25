@@ -1,13 +1,5 @@
 namespace Noetrum.Modules.Metadata.Domain;
 
-/// <summary>The storage family a type belongs to; every type in a lineage shares its root's family.</summary>
-public enum BaseFamily
-{
-    WorkItem = 0,
-    ConfigurationItem = 1,
-    Record = 2,
-}
-
 public enum FieldType
 {
     Text = 0,

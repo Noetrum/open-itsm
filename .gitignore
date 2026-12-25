@@ -424,3 +424,10 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# pnpm (web/)
+.pnpm-store/
+web/dist/
+
+# web/packages/ holds pnpm workspace packages, not NuGet packages (see "**/[Pp]ackages/*" above).
+!web/packages/*

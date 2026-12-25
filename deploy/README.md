@@ -1,0 +1,76 @@
+# Local environments
+
+Two ways to run Noetrum with its dependencies (PostgreSQL, Keycloak, Mailpit) on your machine.
+Both need a container runtime (Docker or Podman). **Neither is a production deployment.**
+
+## .NET Aspire (recommended for development)
+
+Prerequisites: the .NET 10 SDK and a container runtime. The AppHost uses the Aspire CLI bundle
+(dashboard and orchestrator). If the `aspire` command isn't on your PATH, the first build installs
+the version matching the AppHost packages through `dnx`, which ships with the .NET 10 SDK.
+
+```bash
+dotnet user-secrets set Parameters:keycloak-admin-password '<choose one>' --project src/Noetrum.AppHost
+aspire run --project src/Noetrum.AppHost    # or: dotnet run --project src/Noetrum.AppHost
+```
+
+The Aspire dashboard shows every resource, its logs, traces and metrics. The web app runs on
+<http://localhost:5173> (Aspire installs its packages with pnpm, so run `corepack enable` once), the
+API on <http://localhost:5080> (API reference at `/scalar`), and Keycloak is fixed at
+<http://localhost:8080> because token issuers must match the URL browsers use.
+
+## docker compose
+
+```bash
+export POSTGRES_PASSWORD='<choose one>' KEYCLOAK_ADMIN_PASSWORD='<choose one>'
+docker compose -f deploy/docker-compose.yml up --build
+```
+
+| Service  | URL                                   |
+|----------|---------------------------------------|
+| Web app and API | <http://localhost:5080> (`/scalar` for the API reference) |
+| Keycloak | <http://localhost:8080> (admin console: user `admin`, your `KEYCLOAK_ADMIN_PASSWORD`) |
+| Mailpit  | <http://localhost:8025>               |
+
+All ports are bound to `127.0.0.1` only.
+
+The image (`deploy/Dockerfile`) builds `web/` and the API serves it from the same origin, so the app
+needs no CORS. Sign-in settings reach the app at runtime through `/app-config.json`:
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `WebApp__OidcAuthority` | `Oidc__Authority` | Issuer URL as browsers reach it (compose sets `http://localhost:8080/...` because the API itself uses `keycloak:8080`) |
+| `WebApp__OidcClientId` | `noetrum-web` | The public PKCE client the app signs in with |
+| `WebApp__Enabled` | `true` | Set `false` to serve the API only |
+
+## Sample realm
+
+`deploy/keycloak/noetrum-realm.json` is imported into Keycloak on first start. It defines:
+
+- `noetrum-api`: the API audience (bearer-only).
+- `noetrum-web`: the web app, a public client using authorization code + PKCE (S256), redirecting to
+  <http://localhost:5173> (Vite dev server) or <http://localhost:5080> (the API serving the built app). Its access tokens carry `aud: noetrum-api` and a `groups` claim.
+- `noetrum-integration-sample`: a client-credentials service principal (tokens carry `idtyp: app`).
+  Keycloak generates its secret on import; copy it from the admin console. It has no Noetrum
+  permissions by default (deny by default), and the API rejects its calls until an Integration Admin
+  allows its network, for example:
+  `POST /api/v1/integrations/allowed-networks` with `{"clientId": "noetrum-integration-sample", "network": "127.0.0.1"}`.
+  Use the address the API logs when it rejects a call ("Rejected service principal ... calling from ...").
+  Under docker compose that is usually the Docker bridge gateway rather than 127.0.0.1.
+
+Test users. **The password is the username**, so never expose this realm beyond your machine.
+
+| User      | Groups                           | Noetrum roles                         |
+|-----------|----------------------------------|---------------------------------------|
+| `admin`   | –                                | System Administrator (bootstrap only) |
+| `agent`   | `itsm-agents`                    | Agent                                 |
+| `lead`    | `itsm-agents`, `itsm-team-leads` | Agent, Team Lead                      |
+| `manager` | `itsm-desk-managers`             | Service Desk Manager                  |
+| `config`  | `itsm-config-admins`             | Configuration Admin                   |
+| `user`    | –                                | Self-Service only                     |
+
+Everyone also holds Self-Service. `admin` is System Administrator only through
+`Security:BootstrapAdmins` (matched on its fixed Keycloak user id); assign real roles through
+`/api/v1/role-assignments`, then remove the bootstrap entry. Group-to-role mappings never grant
+privileged roles; `tests/Noetrum.Host.Tests/DeploymentConfigurationTests.cs` keeps the realm, the
+compose file and the AppHost consistent with that.

@@ -1,0 +1,47 @@
+import createClient, { type Middleware } from "openapi-fetch";
+import { getAccessToken } from "@/auth/userManager";
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+export type WorkItem = Schemas["WorkItemDto"];
+export type ResolvedType = Schemas["ResolvedTypeDto"];
+
+/** RFC 9457 problem details, with per-field `errors` for validation failures. */
+export interface Problem {
+  status?: number;
+  title?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly problem: Problem;
+
+  constructor(status: number, problem: Problem | undefined) {
+    super(problem?.detail ?? problem?.title ?? `Request failed (${status}).`);
+    this.name = "ApiError";
+    this.status = status;
+    this.problem = problem ?? {};
+  }
+}
+
+const auth: Middleware = {
+  async onRequest({ request }) {
+    const token = await getAccessToken();
+    if (token) request.headers.set("Authorization", `Bearer ${token}`);
+    return request;
+  },
+};
+
+// Same origin: the API serves this app (and the dev server proxies /api).
+export const api = createClient<paths>({ baseUrl: "" });
+api.use(auth);
+
+/** Unwraps an openapi-fetch result, throwing {@link ApiError} for any error response. */
+export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
+  if (result.error !== undefined || result.data === undefined) {
+    throw new ApiError(result.response.status, result.error as Problem | undefined);
+  }
+  return result.data;
+}

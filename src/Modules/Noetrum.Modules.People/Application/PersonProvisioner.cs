@@ -1,0 +1,139 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.People.Data;
+using Noetrum.Modules.People.Domain;
+using Npgsql;
+
+namespace Noetrum.Modules.People.Application;
+
+/// <summary>
+/// Just-in-time provisioning: finds or creates the person for a sign-in, keeps their profile current
+/// and reconciles memberships of IdP-linked groups with the token's group claims.
+/// </summary>
+public sealed partial class PersonProvisioner(
+    PeopleDbContext db,
+    TimeProvider timeProvider,
+    IOptionsMonitor<PeopleOptions> options,
+    ILogger<PersonProvisioner> logger)
+{
+    public async Task<CurrentPerson?> EnsureAsync(SignInProfile profile, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var now = timeProvider.GetUtcNow();
+
+        Person person;
+        try
+        {
+            person = await FindOrCreateAsync(profile, now, cancellationToken);
+            if (!person.IsActive)
+            {
+                LogInactive(logger, person.Id);
+                return null;
+            }
+
+            RefreshProfile(person, profile, now);
+            if (person.ClaimsSyncedAt is null || now - person.ClaimsSyncedAt >= options.CurrentValue.ClaimSyncInterval)
+            {
+                await SyncClaimMembershipsAsync(person, profile, now, cancellationToken);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // A concurrent request for the same person won the race; use what it wrote.
+            LogRace(logger);
+            db.ChangeTracker.Clear();
+            person = await db.Persons.SingleAsync(p => p.Issuer == profile.Issuer && p.Subject == profile.Subject, cancellationToken);
+        }
+
+        var groupIds = await db.Memberships.AsNoTracking()
+            .Where(m => m.PersonId == person.Id)
+            .Select(m => m.GroupId)
+            .ToListAsync(cancellationToken);
+
+        return new CurrentPerson(person.Id, person.Kind, groupIds.ToHashSet());
+    }
+
+    private async Task<Person> FindOrCreateAsync(SignInProfile profile, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var person = await db.Persons.SingleOrDefaultAsync(p => p.Issuer == profile.Issuer && p.Subject == profile.Subject, cancellationToken);
+        if (person is not null)
+        {
+            return person;
+        }
+
+        person = Person.Create(Guid.CreateVersion7(now), profile.Issuer, profile.Subject, profile.Kind, profile.DisplayName, profile.Email, now);
+        db.Persons.Add(person);
+        LogProvisioned(logger, person.Id, person.Kind);
+        return person;
+    }
+
+    private void RefreshProfile(Person person, SignInProfile profile, DateTimeOffset now)
+    {
+        if (person.DisplayName != profile.DisplayName || person.Email != profile.Email)
+        {
+            person.UpdateProfile(profile.DisplayName, profile.Email);
+        }
+
+        if (now - person.LastSeenAt >= options.CurrentValue.ClaimSyncInterval)
+        {
+            person.MarkSeen(now);
+        }
+    }
+
+    private async Task SyncClaimMembershipsAsync(Person person, SignInProfile profile, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!profile.GroupsComplete)
+        {
+            LogGroupOverage(logger, person.Id);
+            return;
+        }
+
+        var claimed = profile.Groups.ToList();
+        var linked = await db.Groups.AsNoTracking()
+            .Where(g => g.ExternalId != null && claimed.Contains(g.ExternalId))
+            .Select(g => g.Id)
+            .ToListAsync(cancellationToken);
+
+        var existing = db.Entry(person).State == EntityState.Added
+            ? []
+            : await db.Memberships.Where(m => m.PersonId == person.Id).ToListAsync(cancellationToken);
+
+        var added = 0;
+        foreach (var groupId in linked.Where(id => existing.All(m => m.GroupId != id)))
+        {
+            db.Memberships.Add(new GroupMembership(Guid.CreateVersion7(now), groupId, person.Id, MembershipSource.IdentityProvider, now));
+            added++;
+        }
+
+        var removed = existing.Where(m => m.Source == MembershipSource.IdentityProvider && !linked.Contains(m.GroupId)).ToList();
+        db.Memberships.RemoveRange(removed);
+
+        person.MarkClaimsSynced(now);
+        if (added > 0 || removed.Count > 0)
+        {
+            LogSynced(logger, person.Id, added, removed.Count);
+        }
+    }
+
+    internal static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    [LoggerMessage(EventId = 5000, Level = LogLevel.Information, Message = "Provisioned {Kind} {PersonId} on first sign-in")]
+    private static partial void LogProvisioned(ILogger logger, Guid personId, PersonKind kind);
+
+    [LoggerMessage(EventId = 5001, Level = LogLevel.Information, Message = "Synced group claims for {PersonId}: {Added} added, {Removed} removed")]
+    private static partial void LogSynced(ILogger logger, Guid personId, int added, int removed);
+
+    [LoggerMessage(EventId = 5002, Level = LogLevel.Warning, Message = "Token for {PersonId} has an incomplete groups claim (overage); group sync skipped")]
+    private static partial void LogGroupOverage(ILogger logger, Guid personId);
+
+    [LoggerMessage(EventId = 5003, Level = LogLevel.Warning, Message = "Inactive person {PersonId} signed in; treated as unknown")]
+    private static partial void LogInactive(ILogger logger, Guid personId);
+
+    [LoggerMessage(EventId = 5004, Level = LogLevel.Debug, Message = "Concurrent provisioning detected; reloaded person")]
+    private static partial void LogRace(ILogger logger);
+}

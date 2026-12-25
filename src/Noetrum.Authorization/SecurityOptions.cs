@@ -29,6 +29,12 @@ public sealed class SecurityOptions
     /// Entra ID app-only tokens (<c>idtyp=app</c>) are always recognized.
     /// </summary>
     public ClaimMatch[] ServicePrincipalClaims { get; set; } = [];
+
+    /// <summary>
+    /// Claims holding a service principal's client (application) id, checked in order: <c>azp</c> (OIDC,
+    /// Entra v2, Keycloak), <c>appid</c> (Entra v1) and <c>client_id</c> (RFC 9068). Values are added to these defaults.
+    /// </summary>
+    public string[] ClientIdClaimTypes { get; set; } = ["azp", "appid", "client_id"];
 }
 
 public sealed record ClaimMatch(string Type, string Value);

@@ -1,0 +1,80 @@
+# Local reference environment without .NET Aspire. Not a production deployment:
+# Keycloak runs in dev mode with the sample realm and well-known test passwords.
+#
+#   export POSTGRES_PASSWORD=... KEYCLOAK_ADMIN_PASSWORD=...
+#   docker compose -f deploy/docker-compose.yml up --build
+#
+# Web app and API: http://localhost:5080 (API reference at /scalar) · Keycloak: http://localhost:8080 · Mailpit: http://localhost:8025
+name: noetrum
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17.12
+    environment:
+      POSTGRES_USER: noetrum
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: noetrum
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noetrum -d noetrum"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Bound to loopback only: reachable from this machine, not the network.
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      # Browsers use localhost; the API calls keycloak:8080. Tokens keep the localhost issuer
+      # while back-channel endpoints (JWKS) answer on whichever host was asked.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  mailpit:
+    image: docker.io/axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__noetrum: Host=postgres;Database=noetrum;Username=noetrum;Password=${POSTGRES_PASSWORD}
+      Database__ApplyMigrationsOnStartup: "true"
+      Oidc__Authority: http://keycloak:8080/realms/noetrum
+      Oidc__Audience: noetrum-api
+      Oidc__RequireHttpsMetadata: "false"
+      # Browsers reach Keycloak on localhost, not on the container network.
+      WebApp__OidcAuthority: http://localhost:8080/realms/noetrum
+      ApiDocs__Enabled: "true"
+      # The realm's "admin" user. Remove once real role assignments exist.
+      Security__BootstrapAdmins__0: 2f0c7c52-8b0e-4f4e-9a53-000000000001
+      Security__GroupRoleMappings__itsm-agents__0: agent
+      Security__GroupRoleMappings__itsm-team-leads__0: team_lead
+      Security__GroupRoleMappings__itsm-desk-managers__0: service_desk_manager
+      Security__GroupRoleMappings__itsm-config-admins__0: configuration_admin
+      Security__GroupRoleMappings__itsm-auditors__0: auditor
+    ports:
+      - "127.0.0.1:5080:8080"
+
+volumes:
+  postgres-data:

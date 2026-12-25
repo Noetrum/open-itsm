@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# Supply-chain guardrails: wait a day before adopting newly published versions, and run no
+# dependency install scripts (none are needed; native tools ship as optional binary packages).
+minimumReleaseAge: 1440

@@ -36,8 +36,12 @@ public static class AuthorizationServiceCollectionExtensions
 
         services.AddHostedService<PermissionCatalogStartupCheck>();
 
-        services.TryAddSingleton<IPermissionResolver, ClaimsPermissionResolver>();
+        // Scoped: role assignment sources read the database per request.
+        services.TryAddSingleton<BootstrapAdminTracker>();
+        services.TryAddScoped<IPermissionResolver, ClaimsPermissionResolver>();
         services.TryAddScoped<RequestPermissions>();
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<ICurrentCaller, HttpCurrentCaller>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         services.AddAuthorization(options =>

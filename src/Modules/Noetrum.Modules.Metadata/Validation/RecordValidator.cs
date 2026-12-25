@@ -8,10 +8,6 @@ using Noetrum.Modules.Metadata.Domain;
 
 namespace Noetrum.Modules.Metadata.Validation;
 
-/// <param name="Path">Record path, e.g. <c>ext.severity</c>; empty for record-level errors.</param>
-/// <param name="Code">Machine-readable code: <c>required</c>, <c>invalid_type</c>, <c>unknown_field</c>, <c>rule</c>, ...</param>
-public sealed record FieldError(string Path, string Code, string Message, string? RuleKey = null);
-
 /// <summary>
 /// Validates a record's extension data and business rules against its resolved type. Rule
 /// conditions see the whole record (core fields at the root, extension fields under <c>ext</c>)

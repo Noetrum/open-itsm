@@ -44,13 +44,34 @@ public sealed class EndpointAuthorizationCoverageTests
     public void Anonymous_endpoints_are_limited_to_an_explicit_allowlist()
     {
         using var factory = new NoetrumFactory().WithSetting("ApiDocs:Enabled", "true");
-        var anonymous = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+
+        Assert.Equal(["/app-config.json", "/health", "/health/live", "/health/ready"], AnonymousRoutes(factory));
+    }
+
+    [Fact]
+    public void Serving_the_web_app_adds_only_its_fallbacks()
+    {
+        var webRoot = Directory.CreateTempSubdirectory("noetrum-web-");
+        try
+        {
+            File.WriteAllText(Path.Combine(webRoot.FullName, "index.html"), "<!doctype html>");
+            using var factory = new NoetrumFactory().WithSetting("WebApp:RootPath", webRoot.FullName);
+
+            Assert.Equal(
+                ["/api/{**path}", "/app-config.json", "/health", "/health/live", "/health/ready", "{*path:nonfile}"],
+                AnonymousRoutes(factory));
+        }
+        finally
+        {
+            webRoot.Delete(recursive: true);
+        }
+    }
+
+    private static List<string> AnonymousRoutes(NoetrumFactory factory) =>
+        [.. factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
             .Select(e => e.RoutePattern.RawText ?? string.Empty)
             .Where(route => !route.StartsWith("/scalar", StringComparison.Ordinal) && !route.StartsWith("/openapi", StringComparison.Ordinal))
-            .ToList();
-
-        Assert.Equal(["/health"], anonymous);
-    }
+            .Order(StringComparer.Ordinal)];
 }

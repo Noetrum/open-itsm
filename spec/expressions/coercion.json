@@ -1,0 +1,13 @@
+[
+  { "description": "cat: large numbers switch to scientific notation at 1e17", "rule": { "cat": [1e16, " ", 1e17] }, "data": null, "expected": "10000000000000000 1E+17" },
+  { "description": "cat: small numbers switch to scientific notation below 1e-4", "rule": { "cat": [0.0001, " ", 0.00001] }, "data": null, "expected": "0.0001 1E-05" },
+  { "description": "cat: negative exponent is zero padded", "rule": { "cat": [-1e-7] }, "data": null, "expected": "-1E-07" },
+  { "description": "+: hex strings are not numbers", "rule": { "+": ["0x10"] }, "data": null, "expected": null },
+  { "description": "+: surrounding whitespace is ignored", "rule": { "+": [" 12 ", 1] }, "data": null, "expected": 13 },
+  { "description": "+: explicit plus sign is accepted", "rule": { "+": ["+5"] }, "data": null, "expected": 5 },
+  { "description": "+: thousands separators are not numbers", "rule": { "+": ["1,000"] }, "data": null, "expected": null },
+  { "description": "==: exponent string equals number", "rule": { "==": ["1e3", 1000] }, "data": null, "expected": true },
+  { "description": "max: picks the largest", "rule": { "max": [1, "7", 3] }, "data": null, "expected": 7 },
+  { "description": "var: numeric path indexes arrays", "rule": { "var": 1 }, "data": ["a", "b"], "expected": "b" },
+  { "description": "var: inherited properties are not data", "rule": { "var": "constructor" }, "data": {}, "expected": null }
+]

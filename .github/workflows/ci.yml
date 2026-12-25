@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: jobs only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  dotnet:
+    name: .NET build, format and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Integration tests create one database per test class on this server. With the variable set,
+      # an unreachable server fails the tests instead of skipping them.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: noetrum
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U noetrum"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      NOETRUM_TEST_POSTGRES: Host=localhost;Port=5432;Username=noetrum;Password=ci-only-password;Database=postgres
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Restore (fails on vulnerable packages via NuGet audit)
+        run: dotnet restore
+      - name: Build
+        run: dotnet build --no-restore -c Release
+      - name: Format
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Test
+        run: dotnet test --no-build -c Release
+      - name: Migrations are up to date with the models
+        run: eng/check-migrations.sh Release
+
+  web:
+    name: Web lint, typecheck, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v6.1.1 (pnpm version comes from web/package.json "packageManager")
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          package_json_file: web/package.json
+      # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Generated API client matches the OpenAPI snapshot
+        run: |
+          pnpm generate:api
+          git diff --exit-code -- src/api/schema.d.ts
+
+  api-compatibility:
+    name: OpenAPI breaking changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Snapshot on the base branch
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git show "origin/${BASE_REF}:api/openapi.v1.json" > "$RUNNER_TEMP/openapi.base.json" 2>/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No api/openapi.v1.json on ${BASE_REF} yet; nothing to compare."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      # v0.2.8. A breaking change needs a new API version, or the "api-breaking-approved" label
+      # while v1 is still pre-release.
+      - uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9
+        if: steps.base.outputs.exists == 'true'
+        with:
+          base: ${{ runner.temp }}/openapi.base.json
+          revision: api/openapi.v1.json
+          fail-on: ${{ !contains(github.event.pull_request.labels.*.name, 'api-breaking-approved') && 'ERR' || '' }}
+
+  container:
+    name: API container image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Lint Dockerfile
+        run: docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/Dockerfile
+      - name: Build image
+        run: docker build -f deploy/Dockerfile -t noetrum-api:ci .
