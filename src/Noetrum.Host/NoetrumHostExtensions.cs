@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Noetrum.Api.Conventions;
+using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Metadata;
@@ -23,7 +24,10 @@ public static class NoetrumHostExtensions
         services.AddHttpContextAccessor();
         services.AddSingleton<IAuditActorAccessor, HttpAuditActorAccessor>();
         services.AddApiConventions();
-        services.AddOpenApi();
+        services.AddIdempotency(configuration);
+        services.AddOpenApi(options => options
+            .AddDocumentTransformer<ApiDocumentTransformer>()
+            .AddOperationTransformer<IdempotencyKeyOperationTransformer>());
         services.AddHealthChecks();
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);
@@ -73,6 +77,7 @@ public static class NoetrumHostExtensions
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseIdempotency();
 
         app.MapHealthChecks("/health").AllowAnonymous();
 
