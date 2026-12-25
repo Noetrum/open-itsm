@@ -4,12 +4,12 @@
 
 <!--
 DRAFT: have a qualified lawyer review this agreement before accepting outside contributions.
-Replace every "[PROJECT OWNER LEGAL NAME]" and "[CONTACT EMAIL]" placeholder before merging.
+Replace every "Jeff Wobbe" and "jjwsoftware@gmail.com" placeholder before merging.
 Adapted from the Apache Software Foundation Individual Contributor License Agreement v2.2.
 -->
 
 Thank you for your interest in Noetrum (the "Project"), which is maintained by
-**[PROJECT OWNER LEGAL NAME]** (the "Project Owner"). This Agreement documents the rights you grant to
+**Jeff Wobbe** (the "Project Owner"). This Agreement documents the rights you grant to
 the Project Owner for the Contributions you make. It protects you, the Project Owner, and the Project's
 users.
 
@@ -81,7 +81,7 @@ If Your employer(s) has rights to intellectual property that You create that inc
 You represent that You have received permission to make Contributions on behalf of that employer, or that
 Your employer has waived such rights for Your Contributions to the Project Owner. If neither is the case,
 Your employer must sign a corporate contributor license agreement with the Project Owner before You
-contribute. Contact [CONTACT EMAIL] to arrange one.
+contribute. Contact jjwsoftware@gmail.com to arrange one.
 
 ## 6. Original Works
 
