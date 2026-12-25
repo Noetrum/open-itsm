@@ -409,6 +409,49 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         Assert.Equal(["workitem.created"], (await Events()).Select(e => e.Type));
     }
 
+    private Task<WorkItemResult<WorkItemPage>> List(Actor actor, string filter) =>
+        As(actor, s => s.ListAsync(new WorkItemQuery(null, null, null, null, null, filter), Ct));
+
+    [Fact]
+    public async Task Filter_narrows_the_list()
+    {
+        var urgent = await Create(Manager, Incident(group: Ids.Network) with { Priority = 1 });
+        await Create(Manager, Incident(group: Ids.Network) with { Priority = 4 });
+
+        var result = await List(Manager, $$"""{"and":[{"<=":[{"var":"priority"},2]},{"==":[{"var":"assignmentGroupId"},"{{Ids.Network}}"]}]}""");
+
+        Assert.Equal([urgent.Value!.Item.Id], result.Value!.Items.Select(i => i.Id));
+    }
+
+    [Fact]
+    public async Task Filter_cannot_widen_row_level_security()
+    {
+        await Seed(requester: Ids.Bob);
+        var alices = await Seed(requester: Ids.Alice);
+
+        var everything = await List(Actors.Person(Ids.Alice), """{"or":[true,{"==":[{"var":"requesterId"},"00000000-0000-0000-0000-000000000b0b"]}]}""");
+
+        Assert.Equal([alices.Item.Id], everything.Value!.Items.Select(i => i.Id));
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"==":[{"var":"ext.secret"},1]}""")]
+    [InlineData("""{"==":[{"var":"priority"},"high"]}""")]
+    [InlineData("""{"cat":["a","b"]}""")]
+    [InlineData("""{"==":[{"var":"requesterId"},"not-a-guid"]}""")]
+    public async Task Invalid_filters_are_rejected(string filter)
+    {
+        var result = await List(Manager, filter);
+
+        Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
+        Assert.True(result.Error!.Errors.ContainsKey("filter"));
+    }
+
+    [Fact]
+    public async Task Overlong_filter_is_rejected() =>
+        Assert.Equal(WorkItemErrorKind.Validation, (await List(Manager, new string(' ', WorkItemFilter.MaxLength) + "true")).Error?.Kind);
+
     [Theory]
     [InlineData("\"12\"", true, 12u)]
     [InlineData(" \"0\" ", true, 0u)]

@@ -43,7 +43,8 @@ public sealed record WorkItemDto(
 /// <param name="NextBefore">Pass as <c>before</c> to fetch the next (older) page; <c>null</c> on the last page.</param>
 public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);
 
-public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit);
+/// <param name="Filter">Optional JSON Logic expression over the fields in <see cref="WorkItemFilter.Fields"/>.</param>
+public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null);
 
 /// <summary>A work item together with its concurrency token (served as the ETag).</summary>
 public sealed record VersionedWorkItem(WorkItemDto Item, uint Version);

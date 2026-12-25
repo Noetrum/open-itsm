@@ -219,6 +219,22 @@ public sealed partial class WorkItemTests : IClassFixture<PostgresFixture>, IDis
     }
 
     [Fact]
+    public async Task Filter_translates_to_sql_including_enums_ids_and_dates()
+    {
+        _postgres.SkipIfUnavailable();
+        var network = await CreateLinkedGroupAsync("network");
+        var (item, etag) = await CreateRoutedIncidentAsync(network);
+        await DeskManager.PatchAsync($"{WorkItems}/{item.Id}", """{"status":"in_progress","priority":1}""", etag);
+        await CreateRoutedIncidentAsync(network);
+
+        var filter = $$"""{"and":[{"==":[{"var":"stateCategory"},"Active"]},{"==":[{"var":"assignmentGroupId"},"{{network.Id}}"]},{">=":[{"var":"createdAt"},"2000-01-01T00:00:00Z"]},{"in":["Switch",{"var":"title"}]}]}""";
+        var page = await DeskManager.GetJsonAsync<WorkItemPage>($"{WorkItems}?filter={Uri.EscapeDataString(filter)}");
+
+        Assert.Equal([item.Id], page.Items.Select(i => i.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.GetAsync($"{WorkItems}?filter={Uri.EscapeDataString("""{"var":"nope"}""")}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Abstract_and_non_work_item_types_are_rejected()
     {
         _postgres.SkipIfUnavailable();

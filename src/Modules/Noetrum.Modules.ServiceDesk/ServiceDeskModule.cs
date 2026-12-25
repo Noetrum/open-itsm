@@ -37,7 +37,7 @@ public static class ServiceDeskModule
 
         items.MapGet("/", WorkItemEndpoints.List)
             .WithName("ListWorkItems")
-            .WithSummary("Work items visible to the caller, newest first. Page with 'before'.")
+            .WithSummary("Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter'.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapGet("/{id:guid}", WorkItemEndpoints.Get)

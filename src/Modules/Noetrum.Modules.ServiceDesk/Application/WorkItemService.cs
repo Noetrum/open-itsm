@@ -124,6 +124,16 @@ public sealed partial class WorkItemService(
             items = items.Where(w => w.Status == query.Status);
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Filter))
+        {
+            if (!WorkItemFilter.TryParse(query.Filter, out var predicate, out var filterError))
+            {
+                return WorkItemError.Invalid("filter", filterError!);
+            }
+
+            items = items.Where(predicate!);
+        }
+
         if (query.Before is { } before)
         {
             // UUIDv7 ids sort by creation time, so the id doubles as a stable keyset cursor.
