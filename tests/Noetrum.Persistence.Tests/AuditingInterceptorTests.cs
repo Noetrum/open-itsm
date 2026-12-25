@@ -80,6 +80,38 @@ public sealed class AuditingInterceptorTests
     }
 
     [Fact]
+    public async Task Changes_attributed_to_a_rule_carry_its_key_once()
+    {
+        var db = Guid.NewGuid().ToString();
+        var widget = new Widget { Id = Guid.NewGuid(), Name = "VPN", Ext = new JsonObject { ["severity"] = "sev2" } };
+        await using (var context = CreateContext(db))
+        {
+            context.Widgets.Add(widget);
+            await context.SaveChangesAsync(Ct);
+
+            widget.Name = "VPN down";
+            widget.Level = Level.High;
+            widget.Ext = new JsonObject { ["severity"] = "sev1", ["impact"] = "high" };
+            context.AttributeToRule(widget, "level", "escalate");
+            context.AttributeToRule(widget, "ext.severity", "derive_severity");
+            await context.SaveChangesAsync(Ct);
+
+            // Attributions are consumed by the save they belong to.
+            widget.Level = Level.Low;
+            await context.SaveChangesAsync(Ct);
+        }
+
+        // Same fake timestamp for every entry, so pick them by content rather than id order.
+        var updates = (await EntriesAsync(db)).Where(e => e.Action == AuditAction.Updated).ToList();
+        var update = updates.Single(e => e.Changes.Count > 1).Changes.ToDictionary(c => c.Path);
+        Assert.Null(update["name"].RuleKey);
+        Assert.Equal("escalate", update["level"].RuleKey);
+        Assert.Equal("derive_severity", update["ext.severity"].RuleKey);
+        Assert.Null(update["ext.impact"].RuleKey);
+        Assert.Null(Assert.Single(updates.Single(e => e.Changes.Count == 1).Changes).RuleKey);
+    }
+
+    [Fact]
     public async Task Create_records_all_values_with_actor_time_and_json_keys()
     {
         var db = Guid.NewGuid().ToString();

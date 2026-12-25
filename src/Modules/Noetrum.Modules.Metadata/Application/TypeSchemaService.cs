@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
-using Noetrum.Modules.Metadata.Validation;
+using Noetrum.Modules.Metadata.Rules;
 
 namespace Noetrum.Modules.Metadata.Application;
 
 /// <summary>Public face of the Metadata module for other modules (see <see cref="ITypeSchemaService"/>).</summary>
-internal sealed class TypeSchemaService(TypeRegistry registry, RecordValidator validator) : ITypeSchemaService
+internal sealed class TypeSchemaService(TypeRegistry registry, RuleEngine rules) : ITypeSchemaService
 {
     public async Task<TypeSchemaInfo?> GetTypeAsync(string typeKey, CancellationToken cancellationToken)
     {
@@ -21,7 +21,7 @@ internal sealed class TypeSchemaService(TypeRegistry registry, RecordValidator v
         return new TypeSchemaInfo(node.Key, node.Name, node.Family, node.IsAbstract, lineage, coreTypeKey);
     }
 
-    public async Task<IReadOnlyList<FieldError>> ValidateAsync(string typeKey, JsonObject record, JsonObject? previous, CancellationToken cancellationToken)
+    public async Task<PreparedRecord> PrepareAsync(string typeKey, JsonObject record, JsonObject? previous, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(typeKey);
         ArgumentNullException.ThrowIfNull(record);
@@ -30,9 +30,9 @@ internal sealed class TypeSchemaService(TypeRegistry registry, RecordValidator v
         if (!hierarchy.TryResolve(typeKey, out var resolved))
         {
             // Callers look the type up first; reaching here means it was deleted in between. Fail closed.
-            return [new FieldError("typeKey", "unknown_type", $"Type '{typeKey}' does not exist.")];
+            return new PreparedRecord(record, [new FieldError("typeKey", "unknown_type", $"Type '{typeKey}' does not exist.")], []);
         }
 
-        return validator.Validate(resolved, record, previous);
+        return rules.Prepare(resolved, record, previous);
     }
 }

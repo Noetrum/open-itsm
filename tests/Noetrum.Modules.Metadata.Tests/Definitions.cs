@@ -18,7 +18,23 @@ internal static class Definitions
 
     public static RuleDefinition Rule(string typeKey, string ruleKey, string condition, string message = "rule failed", Action<RuleDefinition>? configure = null)
     {
-        var rule = new RuleDefinition(Guid.NewGuid(), typeKey, ruleKey, RuleKind.Validation, JsonNode.Parse(condition)!.AsObject(), message);
+        var rule = new RuleDefinition(Guid.NewGuid(), typeKey, ruleKey, RuleKind.Validation)
+        {
+            Condition = JsonNode.Parse(condition)!.AsObject(),
+            Message = message,
+        };
+        configure?.Invoke(rule);
+        return rule;
+    }
+
+    /// <summary>A rule of any kind; <paramref name="condition"/> <c>null</c> means "always".</summary>
+    public static RuleDefinition Rule(string typeKey, string ruleKey, RuleKind kind, string? fieldKey = null, string? condition = null, Action<RuleDefinition>? configure = null)
+    {
+        var rule = new RuleDefinition(Guid.NewGuid(), typeKey, ruleKey, kind)
+        {
+            FieldKey = fieldKey,
+            Condition = condition is null ? null : JsonNode.Parse(condition)!.AsObject(),
+        };
         configure?.Invoke(rule);
         return rule;
     }

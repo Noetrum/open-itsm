@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { evaluateForm, type Field, type FormRecord, type Rule } from "./formRules";
+import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 import { FieldInput } from "./FieldInput";
 
 interface MetadataFormProps {
@@ -18,8 +18,9 @@ interface MetadataFormProps {
 const priorities = [1, 2, 3, 4, 5];
 
 /**
- * A create form rendered from a type's metadata. Required-when and validation rules are evaluated
- * live with the same JSON Logic semantics as the server, which enforces them again on save.
+ * A create form rendered from a type's metadata. Field rules (defaults, calculated values,
+ * required-when, read-only, visibility, allowed options and validation) run live through the same
+ * rule engine as the server, which runs them again, plus before-save rules, on save.
  */
 export function MetadataForm({ typeKey, fields, rules, submitting = false, serverErrors = {}, onSubmit }: MetadataFormProps) {
   const [record, setRecord] = useState<FormRecord>({ typeKey, title: "", description: "", priority: 3, ext: {} });
@@ -43,7 +44,7 @@ export function MetadataForm({ typeKey, fields, rules, submitting = false, serve
     event.preventDefault();
     setAttempted(true);
     setEdited(new Set());
-    if (Object.keys(evaluation.errors).length === 0) onSubmit(record);
+    if (Object.keys(evaluation.errors).length === 0) onSubmit(withoutHidden(record, evaluation.hidden));
   };
 
   const recordError = messageFor("");
@@ -74,23 +75,27 @@ export function MetadataForm({ typeKey, fields, rules, submitting = false, serve
         </Select>
       </FormRow>
 
-      {fields.map((field) => {
-        const path = `ext.${field.key}`;
-        const id = `ext-${field.key}`;
-        const message = messageFor(path);
-        return (
-          <FormRow key={field.key} id={id} label={field.label} hint={field.description} required={evaluation.required.has(field.key)} message={message}>
-            <FieldInput
-              field={field}
-              id={id}
-              value={record.ext[field.key]}
-              invalid={message !== undefined}
-              describedBy={message ? `${id}-message` : undefined}
-              onChange={(value) => setExt(field.key, value)}
-            />
-          </FormRow>
-        );
-      })}
+      {fields
+        .filter((field) => !evaluation.hidden.has(field.key))
+        .map((field) => {
+          const path = `ext.${field.key}`;
+          const id = `ext-${field.key}`;
+          const message = messageFor(path);
+          return (
+            <FormRow key={field.key} id={id} label={field.label} hint={field.description} required={evaluation.required.has(field.key)} message={message}>
+              <FieldInput
+                field={field}
+                id={id}
+                value={evaluation.ext[field.key]}
+                invalid={message !== undefined}
+                describedBy={message ? `${id}-message` : undefined}
+                disabled={evaluation.readOnly.has(field.key)}
+                options={evaluation.allowedOptions.get(field.key)}
+                onChange={(value) => setExt(field.key, value)}
+              />
+            </FormRow>
+          );
+        })}
 
       {recordError && (
         <p role="alert" className="text-sm text-destructive">

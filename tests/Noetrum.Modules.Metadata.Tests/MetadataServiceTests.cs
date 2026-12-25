@@ -6,7 +6,9 @@ using Noetrum.Expressions;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.Metadata.Domain;
+using Noetrum.Modules.Metadata.Rules;
 using Noetrum.Modules.Metadata.Validation;
+using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.Metadata.Tests;
 
@@ -24,6 +26,7 @@ public sealed class MetadataServiceTests : IAsyncDisposable
             .AddDbContext<MetadataDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton(JsonLogicEvaluator.CreateDefault())
             .AddSingleton<RecordValidator>()
+            .AddSingleton<RuleEngine>()
             .AddSingleton<TypeRegistry>()
             .AddScoped<MetadataService>()
             .BuildServiceProvider();
@@ -178,5 +181,204 @@ public sealed class MetadataServiceTests : IAsyncDisposable
 
         Assert.False(result.Value!.IsValid);
         Assert.Contains(result.Value.Errors, e => e.Path == "ext.severity" && e.Code == "required");
+    }
+
+    private async Task AddIncidentFieldsAsync()
+    {
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("impact", "Impact", FieldType.Choice, Options: ["low", "high"]), Ct);
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("score", "Score", FieldType.WholeNumber), Ct);
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("notes", "Notes", FieldType.Text), Ct);
+    }
+
+    public static TheoryData<AddRuleRequest, string> InvalidRules => new()
+    {
+        { new AddRuleRequest("rule_v", Message: "m"), "condition" },
+        { new AddRuleRequest("rule_v", Json("""{"==": [1, 1]}""")), "message" },
+        { new AddRuleRequest("rule_d", Kind: RuleKind.Default, Value: JsonValue.Create("low")), "fieldKey" },
+        { new AddRuleRequest("rule_d", FieldKey: "impact", Kind: RuleKind.Default), "value" },
+        { new AddRuleRequest("rule_d", FieldKey: "impact", Kind: RuleKind.Default, Value: JsonValue.Create("low"), Message: "no"), "message" },
+        { new AddRuleRequest("rule_c", FieldKey: "score", Kind: RuleKind.Calculated, Value: Json("""{"nope": []}""")), "value" },
+        { new AddRuleRequest("rule_r", FieldKey: "ghost", Kind: RuleKind.ReadOnly), "fieldKey" },
+        { new AddRuleRequest("rule_vis", FieldKey: "notes", Kind: RuleKind.Visible), "condition" },
+        { new AddRuleRequest("rule_o", FieldKey: "notes", Kind: RuleKind.AllowedOptions, AllowedOptions: ["x"]), "fieldKey" },
+        { new AddRuleRequest("rule_o", FieldKey: "impact", Kind: RuleKind.AllowedOptions, AllowedOptions: ["medium"]), "allowedOptions" },
+        { new AddRuleRequest("rule_o", FieldKey: "impact", Kind: RuleKind.AllowedOptions), "allowedOptions" },
+        { new AddRuleRequest("rule_s", Kind: RuleKind.SetFields), "assignments" },
+        { new AddRuleRequest("rule_s", Kind: RuleKind.SetFields, Assignments: Json("""{"status": "closed"}""")), "assignments" },
+        { new AddRuleRequest("rule_s", Kind: RuleKind.SetFields, Assignments: Json("""{"ext.ghost": 1}""")), "assignments" },
+        { new AddRuleRequest("rule_s", FieldKey: "notes", Kind: RuleKind.SetFields, Assignments: Json("""{"priority": 1}""")), "fieldKey" },
+        { new AddRuleRequest("rule_s", Kind: RuleKind.SetFields, Assignments: Json("""{"priority": 1}"""), Value: JsonValue.Create(1)), "value" },
+        { new AddRuleRequest("rule_x", Kind: (RuleKind)99), "kind" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidRules))]
+    public async Task Invalid_rule_definitions_are_rejected(AddRuleRequest request, string errorField)
+    {
+        await AddIncidentFieldsAsync();
+
+        var result = await Service.AddRuleAsync(CoreTypes.Incident, request, Ct);
+
+        Assert.Equal(MetadataErrorKind.Validation, result.Error?.Kind);
+        Assert.Contains(errorField, result.Error!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Each_rule_kind_can_be_added_and_is_returned_with_the_type()
+    {
+        await AddIncidentFieldsAsync();
+        AddRuleRequest[] rules =
+        [
+            new("default_impact", FieldKey: "impact", Kind: RuleKind.Default, Value: JsonValue.Create("low")),
+            new("score", FieldKey: "score", Kind: RuleKind.Calculated, Value: Json("""{"if": [{"==": [{"var": "ext.impact"}, "high"]}, 10, 1]}""")),
+            new("lock_notes", Json("""{"==": [{"var": "status"}, "closed"]}"""), FieldKey: "notes", Kind: RuleKind.ReadOnly),
+            new("show_notes", Json("""{"!!": {"var": "ext.impact"}}"""), FieldKey: "notes", Kind: RuleKind.Visible),
+            new("impact_options", FieldKey: "impact", Kind: RuleKind.AllowedOptions, AllowedOptions: ["high"], Condition: Json("""{"==": [{"var": "priority"}, 1]}""")),
+            new("major", Json("""{">=": [{"var": "ext.score"}, 10]}"""), Kind: RuleKind.SetFields, Assignments: Json("""{"priority": 1, "ext.notes": "major"}""")),
+        ];
+
+        foreach (var rule in rules)
+        {
+            var added = await Service.AddRuleAsync(CoreTypes.Incident, rule, Ct);
+            Assert.True(added.IsSuccess, $"{rule.RuleKey}: {string.Join("; ", added.Error?.Errors.SelectMany(e => e.Value) ?? [])}");
+        }
+
+        var type = await Service.GetTypeAsync(CoreTypes.Incident, Ct);
+        Assert.Equal(rules.Select(r => r.RuleKey).Order(StringComparer.Ordinal), type!.Rules.Select(r => r.RuleKey).Order(StringComparer.Ordinal));
+        Assert.Equal(["high"], type.Rules.Single(r => r.RuleKey == "impact_options").AllowedOptions);
+    }
+
+    [Fact]
+    public async Task A_field_cannot_be_both_calculated_and_set_by_a_rule()
+    {
+        await CreateSecurityIncidentAsync();
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync("security_incident", new AddRuleRequest("set_score", Kind: RuleKind.SetFields, Assignments: Json("""{"ext.score": 5}""")), Ct);
+
+        // The setter lives on a descendant, so the conflict is found through the hierarchy.
+        var calculated = await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("score", FieldKey: "score", Kind: RuleKind.Calculated, Value: JsonValue.Create(1)), Ct);
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("calc_notes", FieldKey: "notes", Kind: RuleKind.Calculated, Value: JsonValue.Create("x")), Ct);
+        var setter = await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("set_notes", Kind: RuleKind.SetFields, Assignments: Json("""{"ext.notes": "y"}""")), Ct);
+
+        Assert.Equal(MetadataErrorKind.Conflict, calculated.Error?.Kind);
+        Assert.Equal(MetadataErrorKind.Conflict, setter.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task An_override_must_keep_the_inherited_kind()
+    {
+        await CreateSecurityIncidentAsync();
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("lock_notes", FieldKey: "notes", Kind: RuleKind.ReadOnly), Ct);
+
+        var wrongKind = await Service.AddRuleAsync("security_incident", new AddRuleRequest("lock_notes", Json("""{"==": [1, 1]}"""), "m"), Ct);
+        var sameKind = await Service.AddRuleAsync("security_incident", new AddRuleRequest("lock_notes", Json("""{"==": [{"var": "priority"}, 1]}"""), FieldKey: "notes", Kind: RuleKind.ReadOnly), Ct);
+        var ancestorClash = await Service.AddRuleAsync(CoreTypes.WorkItem, new AddRuleRequest("lock_notes", Json("""{"==": [1, 1]}"""), "m"), Ct);
+
+        Assert.Contains("kind", wrongKind.Error!.Errors.Keys);
+        Assert.True(sameKind.IsSuccess);
+        Assert.Equal(MetadataErrorKind.Conflict, ancestorClash.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Rules_are_updated_and_deleted_with_their_etag()
+    {
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("default_impact", FieldKey: "impact", Kind: RuleKind.Default, Value: JsonValue.Create("low")), Ct);
+        var etag = EntityTag.Format((await Service.GetRuleAsync(CoreTypes.Incident, "default_impact", Ct))!.Version);
+
+        var missing = await Service.UpdateRuleAsync(CoreTypes.Incident, "default_impact", new UpdateRuleRequest(FieldKey: "impact", Value: JsonValue.Create("high")), null, Ct);
+        var stale = await Service.UpdateRuleAsync(CoreTypes.Incident, "default_impact", new UpdateRuleRequest(FieldKey: "impact", Value: JsonValue.Create("high")), "\"999\"", Ct);
+        var invalid = await Service.UpdateRuleAsync(CoreTypes.Incident, "default_impact", new UpdateRuleRequest(FieldKey: "impact"), etag, Ct);
+        var updated = await Service.UpdateRuleAsync(CoreTypes.Incident, "default_impact", new UpdateRuleRequest(FieldKey: "impact", Value: JsonValue.Create("high"), Priority: 5), etag, Ct);
+
+        Assert.Equal(MetadataErrorKind.PreconditionRequired, missing.Error?.Kind);
+        Assert.Equal(MetadataErrorKind.PreconditionFailed, stale.Error?.Kind);
+        Assert.Contains("value", invalid.Error!.Errors.Keys);
+        Assert.True(updated.IsSuccess);
+        Assert.Equal(("high", 5, RuleKind.Default), (updated.Value!.Rule.Value!.GetValue<string>(), updated.Value.Rule.Priority, updated.Value.Rule.Kind));
+        Assert.Equal(5, (await Service.GetTypeAsync(CoreTypes.Incident, Ct))!.Rules.Single().Priority);
+
+        var deleteWithoutEtag = await Service.DeleteRuleAsync(CoreTypes.Incident, "default_impact", null, Ct);
+        var deleted = await Service.DeleteRuleAsync(CoreTypes.Incident, "default_impact", EntityTag.Format(updated.Value.Version), Ct);
+        var again = await Service.DeleteRuleAsync(CoreTypes.Incident, "default_impact", etag, Ct);
+
+        Assert.Equal(MetadataErrorKind.PreconditionRequired, deleteWithoutEtag.Error?.Kind);
+        Assert.True(deleted.IsSuccess);
+        Assert.Equal(MetadataErrorKind.NotFound, again.Error?.Kind);
+        Assert.Empty((await Service.GetTypeAsync(CoreTypes.Incident, Ct))!.Rules);
+    }
+
+    [Fact]
+    public async Task Deleting_an_override_restores_the_inherited_rule()
+    {
+        await CreateSecurityIncidentAsync();
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("default_impact", FieldKey: "impact", Kind: RuleKind.Default, Value: JsonValue.Create("low")), Ct);
+        await Service.AddRuleAsync("security_incident", new AddRuleRequest("default_impact", Kind: RuleKind.Default, IsDisabled: true), Ct);
+        Assert.Empty((await Service.GetTypeAsync("security_incident", Ct))!.Rules);
+
+        var etag = EntityTag.Format((await Service.GetRuleAsync("security_incident", "default_impact", Ct))!.Version);
+        Assert.True((await Service.DeleteRuleAsync("security_incident", "default_impact", etag, Ct)).IsSuccess);
+
+        Assert.Equal(CoreTypes.Incident, Assert.Single((await Service.GetTypeAsync("security_incident", Ct))!.Rules).DeclaredOn);
+    }
+
+    [Fact]
+    public async Task Validate_returns_the_record_after_rules_with_trace_and_form_state()
+    {
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("score", FieldKey: "score", Kind: RuleKind.Calculated, Value: Json("""{"if": [{"==": [{"var": "ext.impact"}, "high"]}, 10, 1]}""")), Ct);
+
+        var result = await Service.ValidateRecordAsync(CoreTypes.Incident, new ValidateRecordRequest(Json("""{"priority": 3, "ext": {"impact": "high"}}""")), Ct);
+
+        Assert.True(result.Value!.IsValid);
+        Assert.Equal(10, result.Value.Record["ext"]!["score"]!.GetValue<int>());
+        Assert.Equal("score", Assert.Single(result.Value.AppliedRules).RuleKey);
+        Assert.Equal(["score"], result.Value.Form.ReadOnly);
+    }
+
+    [Fact]
+    public async Task Dry_run_tries_a_draft_rule_without_saving_it()
+    {
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("p1_for_high", Json("""{"==": [{"var": "ext.impact"}, "high"]}"""), Kind: RuleKind.SetFields, Assignments: Json("""{"priority": 1}""")), Ct);
+        var record = Json("""{"priority": 3, "ext": {"impact": "high"}}""");
+
+        var draft = new AddRuleRequest("p1_for_high", Json("""{"==": [{"var": "ext.impact"}, "high"]}"""), Kind: RuleKind.SetFields, Assignments: Json("""{"priority": 2}"""));
+        var replaced = await Service.DryRunAsync(CoreTypes.Incident, new RuleDryRunRequest(record, DraftRule: draft), Ct);
+        var invalidDraft = await Service.DryRunAsync(CoreTypes.Incident, new RuleDryRunRequest(record, DraftRule: draft with { Assignments = Json("""{"status": "closed"}""") }), Ct);
+        var current = await Service.DryRunAsync(CoreTypes.Incident, new RuleDryRunRequest(record), Ct);
+
+        Assert.Equal(2, replaced.Value!.Record["priority"]!.GetValue<int>());
+        Assert.Contains("draftRule.assignments", invalidDraft.Error!.Errors.Keys);
+        Assert.Equal(1, current.Value!.Record["priority"]!.GetValue<int>());
+        Assert.Equal(1, (await Service.GetRuleAsync(CoreTypes.Incident, "p1_for_high", Ct))!.Rule.Assignments!["priority"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Hiding_a_required_field_without_a_default_is_reported_as_a_warning_not_an_error()
+    {
+        await CreateSecurityIncidentAsync();
+        await AddIncidentFieldsAsync();
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("reason", "Reason", FieldType.Text, IsRequired: true), Ct);
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("detail", "Detail", FieldType.Text, RequiredWhen: Json("""{"==": [{"var": "priority"}, 1]}""")), Ct);
+        var showWhenHigh = Json("""{"==": [{"var": "ext.impact"}, "high"]}""");
+
+        var added = await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("show_reason", showWhenHigh, FieldKey: "reason", Kind: RuleKind.Visible), Ct);
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("show_detail", showWhenHigh, FieldKey: "detail", Kind: RuleKind.Visible), Ct);
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("show_notes", showWhenHigh, FieldKey: "notes", Kind: RuleKind.Visible), Ct);
+
+        Assert.True(added.IsSuccess);
+        var warning = Assert.Single(added.Value!.Warnings);
+        Assert.Equal((TypeWarnings.HiddenRequiredField, "reason", "show_reason"), (warning.Code, warning.FieldKey, warning.RuleKey));
+
+        // Derived types inherit the warning; a required-when field is reported too; optional "notes" isn't.
+        var derived = (await Service.GetTypeAsync("security_incident", Ct))!;
+        Assert.Equal(["detail", "reason"], derived.Warnings.Select(w => w.FieldKey).Order(StringComparer.Ordinal));
+
+        // A default fills the field on create, which resolves the warning.
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("default_reason", FieldKey: "reason", Kind: RuleKind.Default, Value: JsonValue.Create("n/a")), Ct);
+        Assert.Equal(["detail"], (await Service.GetTypeAsync(CoreTypes.Incident, Ct))!.Warnings.Select(w => w.FieldKey));
     }
 }

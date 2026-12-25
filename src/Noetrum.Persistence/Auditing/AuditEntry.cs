@@ -18,7 +18,8 @@ public enum AuditActorKind
 }
 
 /// <summary>One field-level change. JSON properties are expanded to key paths such as <c>ext.severity</c>.</summary>
-public sealed record AuditChange(string Path, JsonNode? Old, JsonNode? New);
+/// <param name="RuleKey">The business rule that set the final value, when a rule (not the actor) made the change.</param>
+public sealed record AuditChange(string Path, JsonNode? Old, JsonNode? New, string? RuleKey = null);
 
 /// <summary>Append-only record of a change to an audited entity, written in the same transaction as the change.</summary>
 public sealed class AuditEntry

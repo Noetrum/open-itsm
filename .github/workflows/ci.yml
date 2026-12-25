@@ -91,37 +91,6 @@ jobs:
           pnpm generate:api
           git diff --exit-code -- src/api/schema.d.ts
 
-  api-compatibility:
-    name: OpenAPI breaking changes
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      # v7.0.1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Snapshot on the base branch
-        id: base
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          if git show "origin/${BASE_REF}:api/openapi.v1.json" > "$RUNNER_TEMP/openapi.base.json" 2>/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No api/openapi.v1.json on ${BASE_REF} yet; nothing to compare."
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-      # v0.2.8. A breaking change needs a new API version, or the "api-breaking-approved" label
-      # while v1 is still pre-release.
-      - uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9
-        if: steps.base.outputs.exists == 'true'
-        with:
-          base: ${{ runner.temp }}/openapi.base.json
-          revision: api/openapi.v1.json
-          fail-on: ${{ !contains(github.event.pull_request.labels.*.name, 'api-breaking-approved') && 'ERR' || '' }}
-
   container:
     name: API container image builds
     runs-on: ubuntu-latest

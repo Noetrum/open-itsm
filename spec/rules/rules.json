@@ -1,0 +1,271 @@
+[
+  {
+    "description": "defaults fill empty fields on create, in priority then key order",
+    "fields": [
+      { "key": "impact", "type": "Choice", "options": ["low", "high"] },
+      { "key": "source", "type": "Text" },
+      { "key": "notes", "type": "Text" }
+    ],
+    "rules": [
+      { "ruleKey": "default_source", "kind": "Default", "fieldKey": "source", "value": "portal" },
+      { "ruleKey": "default_impact", "kind": "Default", "fieldKey": "impact", "value": "high", "condition": { "==": [{ "var": "priority" }, 1] } },
+      { "ruleKey": "default_notes", "kind": "Default", "fieldKey": "notes", "value": "n/a" }
+    ],
+    "record": { "priority": 1, "ext": { "notes": "mine" } },
+    "expected": {
+      "record": { "priority": 1, "ext": { "notes": "mine", "impact": "high", "source": "portal" } },
+      "errors": [],
+      "applied": ["default_impact:ext.impact", "default_source:ext.source"],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "defaults do not apply on update",
+    "fields": [{ "key": "source", "type": "Text" }],
+    "rules": [{ "ruleKey": "default_source", "kind": "Default", "fieldKey": "source", "value": "portal" }],
+    "record": { "priority": 2, "ext": {} },
+    "previous": { "priority": 3, "ext": {} },
+    "expected": {
+      "record": { "priority": 2, "ext": {} },
+      "errors": [],
+      "applied": [],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "a calculated value replaces what the caller sent and is read-only",
+    "fields": [
+      { "key": "impact", "type": "Choice", "options": ["low", "high"] },
+      { "key": "score", "type": "WholeNumber" }
+    ],
+    "rules": [
+      { "ruleKey": "score", "kind": "Calculated", "fieldKey": "score", "value": { "if": [{ "==": [{ "var": "ext.impact" }, "high"] }, 10, 1] } }
+    ],
+    "record": { "ext": { "impact": "high", "score": 99 } },
+    "expected": {
+      "record": { "ext": { "impact": "high", "score": 10 } },
+      "errors": [],
+      "applied": ["score:ext.score"],
+      "form": { "required": [], "readOnly": ["score"], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "set-fields rules see calculated values; calculations rerun afterwards",
+    "fields": [
+      { "key": "impact", "type": "Choice", "options": ["low", "high"] },
+      { "key": "urgency", "type": "Choice", "options": ["low", "high"] },
+      { "key": "score", "type": "WholeNumber" },
+      { "key": "vendor_ticket", "type": "Text" }
+    ],
+    "rules": [
+      { "ruleKey": "escalate_impact", "kind": "SetFields", "priority": -1, "condition": { "==": [{ "var": "ext.vendor_ticket" }, "VT-1"] }, "assignments": { "ext.impact": "high" } },
+      { "ruleKey": "major", "kind": "SetFields", "condition": { ">=": [{ "var": "ext.score" }, 10] }, "assignments": { "priority": 1, "ext.urgency": "high" } },
+      { "ruleKey": "score", "kind": "Calculated", "fieldKey": "score", "value": { "if": [{ "==": [{ "var": "ext.impact" }, "high"] }, 10, 1] } }
+    ],
+    "record": { "priority": 4, "ext": { "impact": "low", "vendor_ticket": "VT-1" } },
+    "expected": {
+      "record": { "priority": 4, "ext": { "impact": "high", "vendor_ticket": "VT-1", "score": 10 } },
+      "errors": [],
+      "applied": ["score:ext.score", "escalate_impact:ext.impact", "score:ext.score"],
+      "form": { "required": [], "readOnly": ["score"], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "assignments in one rule all see the record before that rule",
+    "fields": [
+      { "key": "impact", "type": "Choice", "options": ["low", "high"] },
+      { "key": "urgency", "type": "Choice", "options": ["low", "high"] }
+    ],
+    "rules": [
+      { "ruleKey": "swap", "kind": "SetFields", "assignments": { "ext.impact": { "var": "ext.urgency" }, "ext.urgency": { "var": "ext.impact" } } }
+    ],
+    "record": { "ext": { "impact": "low", "urgency": "high" } },
+    "expected": {
+      "record": { "ext": { "impact": "high", "urgency": "low" } },
+      "errors": [],
+      "applied": ["swap:ext.impact", "swap:ext.urgency"],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "each rule runs once, so rules feeding each other cannot loop",
+    "fields": [{ "key": "notes", "type": "Text" }],
+    "rules": [
+      { "ruleKey": "a", "kind": "SetFields", "priority": 1, "assignments": { "ext.notes": { "cat": [{ "var": "ext.notes" }, "a"] } } },
+      { "ruleKey": "b", "kind": "SetFields", "priority": 2, "assignments": { "ext.notes": { "cat": [{ "var": "ext.notes" }, "b"] } } }
+    ],
+    "record": { "ext": { "notes": "x" } },
+    "expected": {
+      "record": { "ext": { "notes": "xab" } },
+      "errors": [],
+      "applied": ["a:ext.notes", "b:ext.notes"],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "setting null clears an extension field",
+    "fields": [
+      { "key": "source", "type": "Text" },
+      { "key": "vendor_ticket", "type": "Text" }
+    ],
+    "rules": [
+      { "ruleKey": "clear", "kind": "SetFields", "condition": { "==": [{ "var": "ext.source" }, "email"] }, "assignments": { "ext.vendor_ticket": null } }
+    ],
+    "record": { "ext": { "source": "email", "vendor_ticket": "VT-1" } },
+    "expected": {
+      "record": { "ext": { "source": "email" } },
+      "errors": [],
+      "applied": ["clear:ext.vendor_ticket"],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "a read-only field cannot be changed on update",
+    "fields": [{ "key": "vendor_ticket", "type": "Text" }],
+    "rules": [{ "ruleKey": "lock_ticket", "kind": "ReadOnly", "fieldKey": "vendor_ticket", "condition": { "!!": { "var": "ext.vendor_ticket" } } }],
+    "record": { "ext": { "vendor_ticket": "VT-2" } },
+    "previous": { "ext": { "vendor_ticket": "VT-1" } },
+    "expected": {
+      "record": { "ext": { "vendor_ticket": "VT-2" } },
+      "errors": [{ "path": "ext.vendor_ticket", "code": "read_only", "ruleKey": null }],
+      "applied": [],
+      "form": { "required": [], "readOnly": ["vendor_ticket"], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "read-only is judged on the state the caller loaded",
+    "fields": [{ "key": "vendor_ticket", "type": "Text" }],
+    "rules": [{ "ruleKey": "lock_ticket", "kind": "ReadOnly", "fieldKey": "vendor_ticket", "condition": { "!!": { "var": "ext.vendor_ticket" } } }],
+    "record": { "ext": { "vendor_ticket": "VT-1" } },
+    "previous": { "ext": {} },
+    "expected": {
+      "record": { "ext": { "vendor_ticket": "VT-1" } },
+      "errors": [],
+      "applied": [],
+      "form": { "required": [], "readOnly": ["vendor_ticket"], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "an always read-only field rejects a caller value on create but takes its default",
+    "fields": [{ "key": "source", "type": "Text" }],
+    "rules": [
+      { "ruleKey": "lock_source", "kind": "ReadOnly", "fieldKey": "source" },
+      { "ruleKey": "default_source", "kind": "Default", "fieldKey": "source", "value": "agent" }
+    ],
+    "record": { "ext": { "source": "phone" } },
+    "expected": {
+      "record": { "ext": { "source": "phone" } },
+      "errors": [{ "path": "ext.source", "code": "read_only", "ruleKey": null }],
+      "applied": [],
+      "form": { "required": [], "readOnly": ["source"], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "allowed options depend on another field; the first matching rule wins",
+    "fields": [
+      { "key": "category", "type": "Choice", "options": ["hardware", "software", "network"] },
+      { "key": "subcategory", "type": "Choice", "options": ["laptop", "printer", "vpn", "wifi", "office"] }
+    ],
+    "rules": [
+      { "ruleKey": "hardware_subs", "kind": "AllowedOptions", "fieldKey": "subcategory", "priority": 1, "allowedOptions": ["laptop", "printer"], "condition": { "==": [{ "var": "ext.category" }, "hardware"] } },
+      { "ruleKey": "fallback_subs", "kind": "AllowedOptions", "fieldKey": "subcategory", "priority": 3, "allowedOptions": ["office"] }
+    ],
+    "record": { "ext": { "category": "hardware", "subcategory": "vpn" } },
+    "expected": {
+      "record": { "ext": { "category": "hardware", "subcategory": "vpn" } },
+      "errors": [{ "path": "ext.subcategory", "code": "option_not_allowed", "ruleKey": null }],
+      "applied": [],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": { "subcategory": ["laptop", "printer"] } }
+    }
+  },
+  {
+    "description": "multi-choice values must all be allowed",
+    "fields": [{ "key": "tags", "type": "MultiChoice", "options": ["a", "b", "c"] }],
+    "rules": [{ "ruleKey": "only_ab", "kind": "AllowedOptions", "fieldKey": "tags", "allowedOptions": ["a", "b"] }],
+    "record": { "ext": { "tags": ["a", "c"] } },
+    "expected": {
+      "record": { "ext": { "tags": ["a", "c"] } },
+      "errors": [{ "path": "ext.tags", "code": "option_not_allowed", "ruleKey": null }],
+      "applied": [],
+      "form": { "required": [], "readOnly": [], "hidden": [], "allowedOptions": { "tags": ["a", "b"] } }
+    }
+  },
+  {
+    "description": "errors on values a rule produced name the rule",
+    "fields": [{ "key": "notes", "type": "Text", "isRequired": true }],
+    "rules": [{ "ruleKey": "wipe", "kind": "SetFields", "assignments": { "ext.notes": "" } }],
+    "record": { "ext": { "notes": "x" } },
+    "expected": {
+      "record": { "ext": { "notes": "" } },
+      "errors": [{ "path": "ext.notes", "code": "required", "ruleKey": "wipe" }],
+      "applied": ["wipe:ext.notes"],
+      "form": { "required": ["notes"], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "required-when and validation rules are checked on the final record",
+    "fields": [
+      { "key": "impact", "type": "Choice", "options": ["low", "high"] },
+      { "key": "justification", "type": "Text", "requiredWhen": { "==": [{ "var": "ext.impact" }, "high"] } }
+    ],
+    "rules": [
+      { "ruleKey": "high_for_p1", "kind": "SetFields", "condition": { "==": [{ "var": "priority" }, 1] }, "assignments": { "ext.impact": "high" } },
+      { "ruleKey": "p1_needs_title", "kind": "Validation", "condition": { "!=": [{ "var": "title" }, ""] }, "message": "Title required for P1" }
+    ],
+    "record": { "priority": 1, "title": "", "ext": {} },
+    "expected": {
+      "record": { "priority": 1, "title": "", "ext": { "impact": "high" } },
+      "errors": [
+        { "path": "ext.justification", "code": "required", "ruleKey": null },
+        { "path": "", "code": "rule", "ruleKey": "p1_needs_title" }
+      ],
+      "applied": ["high_for_p1:ext.impact"],
+      "form": { "required": ["justification"], "readOnly": [], "hidden": [], "allowedOptions": {} }
+    }
+  },
+  {
+    "description": "rules that cannot be evaluated fail closed",
+    "fields": [
+      { "key": "score", "type": "WholeNumber" },
+      { "key": "notes", "type": "Text" },
+      { "key": "impact", "type": "Choice", "options": ["low", "high"] }
+    ],
+    "rules": [
+      { "ruleKey": "broken_calc", "kind": "Calculated", "fieldKey": "score", "value": { "no_such_op": [1] } },
+      { "ruleKey": "broken_condition", "kind": "SetFields", "condition": { "no_such_op": [1] }, "assignments": { "priority": 1 } },
+      { "ruleKey": "broken_lock", "kind": "ReadOnly", "fieldKey": "notes", "condition": { "no_such_op": [1] } },
+      { "ruleKey": "broken_options", "kind": "AllowedOptions", "fieldKey": "impact", "allowedOptions": ["low"], "condition": { "no_such_op": [1] } }
+    ],
+    "record": { "priority": 3, "ext": { "notes": "x", "impact": "low" } },
+    "expected": {
+      "record": { "priority": 3, "ext": { "notes": "x", "impact": "low" } },
+      "errors": [
+        { "path": "ext.notes", "code": "read_only", "ruleKey": null },
+        { "path": "ext.score", "code": "rule_error", "ruleKey": "broken_calc" },
+        { "path": "", "code": "rule_error", "ruleKey": "broken_condition" },
+        { "path": "ext.impact", "code": "option_not_allowed", "ruleKey": null }
+      ],
+      "applied": [],
+      "form": { "required": [], "readOnly": ["notes", "score"], "hidden": [], "allowedOptions": { "impact": [] } }
+    }
+  },
+  {
+    "description": "visibility is a form hint only; a broken visibility rule shows the field",
+    "fields": [
+      { "key": "source", "type": "Text" },
+      { "key": "vendor_ticket", "type": "Text" },
+      { "key": "notes", "type": "Text" }
+    ],
+    "rules": [
+      { "ruleKey": "show_ticket", "kind": "Visible", "fieldKey": "vendor_ticket", "condition": { "==": [{ "var": "ext.source" }, "vendor"] } },
+      { "ruleKey": "show_notes", "kind": "Visible", "fieldKey": "notes", "condition": { "no_such_op": [] } }
+    ],
+    "record": { "ext": { "source": "phone", "vendor_ticket": "VT-1" } },
+    "expected": {
+      "record": { "ext": { "source": "phone", "vendor_ticket": "VT-1" } },
+      "errors": [],
+      "applied": [],
+      "form": { "required": [], "readOnly": [], "hidden": ["vendor_ticket"], "allowedOptions": {} }
+    }
+  }
+]

@@ -1031,7 +1031,7 @@
         "tags": [
           "Metadata"
         ],
-        "summary": "Dry-run validation of a record against a type\u0027s fields and rules. Nothing is saved.",
+        "summary": "Run a type\u0027s rules over a record and validate the result, as a save would. Nothing is saved.",
         "operationId": "ValidateRecord",
         "parameters": [
           {
@@ -1073,6 +1073,189 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/types/{key}/rules/{ruleKey}": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "A rule as declared on this type (including disabled overrides), with its ETag.",
+        "operationId": "GetRule",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinitionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Replace a rule\u0027s definition. Requires If-Match with the rule\u0027s ETag.",
+        "operationId": "UpdateRule",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefinitionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Delete a rule declared on this type; an inherited rule it overrode applies again. Requires If-Match.",
+        "operationId": "DeleteRule",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad Request",
@@ -1173,7 +1356,7 @@
         "tags": [
           "Metadata"
         ],
-        "summary": "Add, override or disable a validation rule on a type.",
+        "summary": "Add a rule to a type, or override or disable an inherited one.",
         "operationId": "AddRule",
         "parameters": [
           {
@@ -1212,6 +1395,77 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResolvedTypeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/types/{key}/rules/dry-run": {
+      "post": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Run a type\u0027s rules, optionally with an unsaved draft rule, over a sample record. Nothing is saved.",
+        "operationId": "DryRunRules",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleDryRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateRecordResponse"
                 }
               }
             }
@@ -2037,9 +2291,7 @@
       },
       "AddRuleRequest": {
         "required": [
-          "ruleKey",
-          "condition",
-          "message"
+          "ruleKey"
         ],
         "type": "object",
         "properties": {
@@ -2047,10 +2299,20 @@
             "type": "string"
           },
           "condition": {
-            "$ref": "#/components/schemas/JsonObject"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
           },
           "message": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "fieldKey": {
             "type": [
@@ -2066,6 +2328,29 @@
           "isDisabled": {
             "type": "boolean",
             "default": false
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RuleKind"
+          },
+          "value": {},
+          "assignments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "allowedOptions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2187,7 +2472,8 @@
         "required": [
           "path",
           "old",
-          "new"
+          "new",
+          "ruleKey"
         ],
         "type": "object",
         "properties": {
@@ -2212,6 +2498,12 @@
               {
                 "$ref": "#/components/schemas/JsonNode"
               }
+            ]
+          },
+          "ruleKey": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -2587,6 +2879,44 @@
           "Group",
           "Reference"
         ]
+      },
+      "FormStateDto": {
+        "required": [
+          "required",
+          "readOnly",
+          "hidden",
+          "allowedOptions"
+        ],
+        "type": "object",
+        "properties": {
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "readOnly": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowedOptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
       },
       "GrantDto": {
         "required": [
@@ -3028,7 +3358,8 @@
           "isCore",
           "lineage",
           "fields",
-          "rules"
+          "rules",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -3075,6 +3406,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RuleDto"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypeWarningDto"
             }
           }
         }
@@ -3187,6 +3524,156 @@
           }
         }
       },
+      "RuleApplication": {
+        "required": [
+          "ruleKey",
+          "path",
+          "previous",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleKey": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            ]
+          }
+        }
+      },
+      "RuleDefinitionDto": {
+        "required": [
+          "ruleKey",
+          "typeKey",
+          "kind",
+          "condition",
+          "message",
+          "fieldKey",
+          "value",
+          "assignments",
+          "allowedOptions",
+          "priority",
+          "isDisabled"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleKey": {
+            "type": "string"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RuleKind"
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            ]
+          },
+          "assignments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "allowedOptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isDisabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RuleDryRunRequest": {
+        "required": [
+          "record"
+        ],
+        "type": "object",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "draftRule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddRuleRequest"
+              }
+            ]
+          }
+        }
+      },
       "RuleDto": {
         "required": [
           "ruleKey",
@@ -3195,7 +3682,10 @@
           "condition",
           "message",
           "fieldKey",
-          "priority"
+          "priority",
+          "value",
+          "assignments",
+          "allowedOptions"
         ],
         "type": "object",
         "properties": {
@@ -3209,10 +3699,20 @@
             "$ref": "#/components/schemas/RuleKind"
           },
           "condition": {
-            "$ref": "#/components/schemas/JsonObject"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
           },
           "message": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "fieldKey": {
             "type": [
@@ -3223,12 +3723,44 @@
           "priority": {
             "type": "integer",
             "format": "int32"
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            ]
+          },
+          "assignments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "allowedOptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
       "RuleKind": {
         "enum": [
-          "Validation"
+          "Validation",
+          "Default",
+          "Calculated",
+          "ReadOnly",
+          "Visible",
+          "AllowedOptions",
+          "SetFields"
         ]
       },
       "StateCategory": {
@@ -3281,6 +3813,35 @@
           }
         }
       },
+      "TypeWarningDto": {
+        "required": [
+          "code",
+          "message",
+          "fieldKey",
+          "ruleKey"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "fieldKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ruleKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateRoleRequest": {
         "required": [
           "name",
@@ -3312,6 +3873,62 @@
           }
         }
       },
+      "UpdateRuleRequest": {
+        "type": "object",
+        "properties": {
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "isDisabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "value": {},
+          "assignments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "allowedOptions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ValidateRecordRequest": {
         "required": [
           "record"
@@ -3336,7 +3953,10 @@
       "ValidateRecordResponse": {
         "required": [
           "isValid",
-          "errors"
+          "errors",
+          "record",
+          "appliedRules",
+          "form"
         ],
         "type": "object",
         "properties": {
@@ -3348,6 +3968,18 @@
             "items": {
               "$ref": "#/components/schemas/FieldError"
             }
+          },
+          "record": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "appliedRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleApplication"
+            }
+          },
+          "form": {
+            "$ref": "#/components/schemas/FormStateDto"
           }
         }
       },
