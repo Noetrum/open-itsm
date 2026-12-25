@@ -2,16 +2,17 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
 
 export const queryKeys = {
-  workItems: (filter: string | undefined) => ["work-items", { filter }] as const,
+  workItems: (filter: string | undefined, q: string | undefined) => ["work-items", { filter, q }] as const,
   type: (key: string) => ["types", key] as const,
 };
 
-export function useWorkItems(filter: string | undefined) {
+/** Work items visible to the caller, narrowed by a JSON Logic filter and/or full-text search. */
+export function useWorkItems(filter: string | undefined, q?: string) {
   return useInfiniteQuery({
-    queryKey: queryKeys.workItems(filter),
+    queryKey: queryKeys.workItems(filter, q),
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/work-items", { params: { query: { before: pageParam, filter, limit: 50 } }, signal })),
+      unwrap(await api.GET("/api/v1/work-items", { params: { query: { before: pageParam, filter, q, limit: 50 } }, signal })),
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }

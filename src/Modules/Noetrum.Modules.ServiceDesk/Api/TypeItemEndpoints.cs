@@ -12,9 +12,9 @@ namespace Noetrum.Modules.ServiceDesk.Api;
 internal static class TypeItemEndpoints
 {
     public static async Task<Results<Ok<WorkItemPage>, ValidationProblem, ProblemHttpResult>> List(
-        string typeKey, string? status, Guid? before, int? limit, string? filter, WorkItemService service, CancellationToken cancellationToken)
+        string typeKey, string? status, Guid? before, int? limit, string? filter, string? q, WorkItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListByTypeAsync(typeKey, new WorkItemQuery(typeKey, null, status, before, limit, filter), cancellationToken);
+        var result = await service.ListByTypeAsync(typeKey, new WorkItemQuery(typeKey, null, status, before, limit, filter, q), cancellationToken);
         return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
     }
 

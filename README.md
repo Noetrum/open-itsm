@@ -261,6 +261,21 @@ history from the audit log, newest first.
   notes and every field change, with people, groups and statuses resolved to names.
 - Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
 
+## Search
+
+`GET /api/v1/work-items?q=…` and `GET /api/v1/types/{key}/items?q=…` search the title,
+description and notes of the items you can read, combined with any other filters and paged the same
+way (newest first).
+
+- Web-search syntax: words must all match, `"a phrase"` matches in order, `-word` excludes and `or`
+  gives alternatives. Matching ignores case. It doesn't stem words, so `printer` doesn't find
+  `printers`; it behaves the same in every language.
+- An item number (`INC000123`, `INC-123`, `#123` or `123`) also finds that item.
+- Public notes count for anyone who can read the item. Internal notes count only where you have
+  `workitems.read_internal`, so a search never reveals what an internal note says.
+- At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
+  up to date by the database).
+
 ## Notifications
 
 Work item events become notifications through the outbox, so a slow mail server never delays a

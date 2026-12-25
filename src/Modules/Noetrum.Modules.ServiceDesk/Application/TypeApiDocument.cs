@@ -95,7 +95,7 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
         paths[basePath] = new JsonObject
         {
             ["get"] = Operation($"List{name}", tag, $"{type.Name} items visible to the caller, newest first.",
-                [Query("status", Str()), Query("before", Uuid()), Query("limit", new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = WorkItemService.MaxPageSize }), Query("filter", Str())],
+                [Query("status", Str()), Query("before", Uuid()), Query("limit", new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = WorkItemService.MaxPageSize }), Query("filter", Str()), Query("q", Str())],
                 body: null, ("200", Ref($"{name}Page"))),
             ["post"] = Operation($"Create{name}", tag, $"Create a {type.Name} item.", [], Body($"{name}Create", "application/json"), ("201", Ref(name))),
         };

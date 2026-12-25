@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Noetrum.Modules.ServiceDesk.Data;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -90,6 +91,12 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasComputedColumnSql("to_tsvector('simple', body)", true);
+
                     b.Property<string>("Visibility")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -102,6 +109,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_notes");
+
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("ix_notes_search_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
                     b.HasIndex("WorkItemId", "Id")
                         .HasDatabaseName("ix_notes_work_item_id_id");
@@ -169,6 +181,12 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasComputedColumnSql("to_tsvector('simple', title || ' ' || coalesce(description, ''))", true);
+
                     b.Property<string>("StateCategory")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -221,6 +239,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 
                     b.HasIndex("RequesterId")
                         .HasDatabaseName("ix_work_items_requester_id");
+
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("ix_work_items_search_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_work_items_status");

@@ -46,7 +46,7 @@ public sealed record WorkItemDto(
 public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);
 
 /// <param name="Filter">Optional JSON Logic expression over the fields in <see cref="WorkItemFilter.Fields"/>.</param>
-public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null);
+public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null, string? Search = null);
 
 /// <param name="Source">The integration client that linked the id; each integration has its own namespace.</param>
 public sealed record ExternalRefDto(string Source, string ExternalId, DateTimeOffset CreatedAt);

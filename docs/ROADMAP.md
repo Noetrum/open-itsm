@@ -189,7 +189,9 @@ Planned in milestones, roughly in this order:
      it); a worker emitting `sla.warning` and `sla.breached` once per timer, re-checked against the
      current calendar; notifications to the assignee or group; the timers on the work item page,
      behind the item's read access; admin pages for calendars and policies.
-   - Full-text search.
+   - Full-text search (built): `q` on the work item lists matches title, description and notes
+     with web-search syntax (words, quoted phrases, `-exclude`, `or`) and finds items by number;
+     internal notes match only where the caller may read them. Web: a search box on the list.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
    auto-reply loop guard.
 7. **Self-service portal:** submit and track requests.

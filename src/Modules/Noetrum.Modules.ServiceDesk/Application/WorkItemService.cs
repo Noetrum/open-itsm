@@ -185,6 +185,16 @@ public sealed partial class WorkItemService(
             items = items.Where(predicate!);
         }
 
+        if (query.Search?.Trim() is { Length: > 0 } search)
+        {
+            if (search.Length > SearchMaxLength)
+            {
+                return WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters.");
+            }
+
+            items = ApplySearch(items, actor, search);
+        }
+
         if (query.Before is { } before)
         {
             // UUIDv7 ids sort by creation time, so the id doubles as a stable keyset cursor.

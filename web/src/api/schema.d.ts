@@ -855,7 +855,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter'. */
+        /** Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'. */
         get: operations["ListWorkItems"];
         put?: never;
         /** Create a work item of any concrete work item type, including admin-derived types. */
@@ -5085,6 +5085,7 @@ export interface operations {
                 before?: string;
                 limit?: number;
                 filter?: string;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -5432,6 +5433,7 @@ export interface operations {
                 before?: string;
                 limit?: number;
                 filter?: string;
+                q?: string;
             };
             header?: never;
             path: {

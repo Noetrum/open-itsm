@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
+using NpgsqlTypes;
 
 namespace Noetrum.Modules.ServiceDesk.Data;
 
@@ -9,6 +10,9 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 {
     public const string SchemaName = "servicedesk";
     public const string NumberSequence = "work_item_number_seq";
+
+    /// <summary>Shadow property holding the full-text search vector on work items and notes.</summary>
+    public const string SearchVector = "SearchVector";
 
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
 
@@ -75,6 +79,23 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             note.HasIndex(n => new { n.WorkItemId, n.Id });
             note.HasOne<WorkItem>().WithMany().HasForeignKey(n => n.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        // Search text lives in stored generated columns so the domain model stays free of it. Only Postgres
+        // has them; unit tests on the in-memory provider skip search (EF caches a model per provider).
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<WorkItem>(item =>
+            {
+                item.Property<NpgsqlTsVector>(SearchVector)
+                    .HasComputedColumnSql("to_tsvector('simple', title || ' ' || coalesce(description, ''))", stored: true);
+                item.HasIndex(SearchVector).HasMethod("GIN");
+            });
+            modelBuilder.Entity<Note>(note =>
+            {
+                note.Property<NpgsqlTsVector>(SearchVector).HasComputedColumnSql("to_tsvector('simple', body)", stored: true);
+                note.HasIndex(SearchVector).HasMethod("GIN");
+            });
+        }
     }
 }
 

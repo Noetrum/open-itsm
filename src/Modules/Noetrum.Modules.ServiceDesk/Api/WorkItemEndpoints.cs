@@ -23,9 +23,9 @@ internal static class WorkItemEndpoints
     }
 
     public static async Task<Results<Ok<WorkItemPage>, ValidationProblem, ProblemHttpResult>> List(
-        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, WorkItemService service, CancellationToken cancellationToken)
+        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, string? q, WorkItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter), cancellationToken);
+        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter, q), cancellationToken);
         return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
     }
 

@@ -4165,7 +4165,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Work items visible to the caller, newest first. Page with \u0027before\u0027; narrow with a JSON Logic \u0027filter\u0027.",
+        "summary": "Work items visible to the caller, newest first. Page with \u0027before\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027.",
         "operationId": "ListWorkItems",
         "parameters": [
           {
@@ -4207,6 +4207,13 @@
           },
           {
             "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
             "in": "query",
             "schema": {
               "type": "string"
@@ -4668,6 +4675,13 @@
           },
           {
             "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
             "in": "query",
             "schema": {
               "type": "string"
