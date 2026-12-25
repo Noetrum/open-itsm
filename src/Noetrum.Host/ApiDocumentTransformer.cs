@@ -7,6 +7,7 @@ namespace Noetrum.Host;
 internal sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
 {
     public const string SchemeName = "Bearer";
+    public const string LicenseIdentifier = "GPL-3.0-only";
 
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
@@ -16,7 +17,8 @@ internal sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
             Version = "v1",
             Description = "Every capability of the Noetrum web app. Errors are RFC 9457 problem details; lists use cursor pagination; " +
                           "updates use JSON Merge Patch with If-Match.",
-            License = new OpenApiLicense { Name = "GNU General Public License v3.0", Url = new Uri("https://www.gnu.org/licenses/gpl-3.0.html") },
+            // OpenAPI 3.1 makes identifier and url mutually exclusive; the SPDX id is the unambiguous one.
+            License = new OpenApiLicense { Name = "GNU General Public License v3.0 only", Identifier = LicenseIdentifier },
         };
 
         document.Components ??= new OpenApiComponents();

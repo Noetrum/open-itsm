@@ -4,8 +4,8 @@
     "title": "Noetrum ITSM API",
     "description": "Every capability of the Noetrum web app. Errors are RFC 9457 problem details; lists use cursor pagination; updates use JSON Merge Patch with If-Match.",
     "license": {
-      "name": "GNU General Public License v3.0",
-      "url": "https://www.gnu.org/licenses/gpl-3.0.html"
+      "name": "GNU General Public License v3.0 only",
+      "identifier": "GPL-3.0-only"
     },
     "version": "v1"
   },
