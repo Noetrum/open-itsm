@@ -8,6 +8,7 @@ using Noetrum.Modules.Metadata;
 using Noetrum.Modules.People;
 using Noetrum.Modules.ServiceDesk;
 using Noetrum.Persistence.Auditing;
+using Noetrum.ServiceDefaults;
 using Scalar.AspNetCore;
 
 namespace Noetrum.Host;
@@ -20,6 +21,8 @@ public static class NoetrumHostExtensions
         var services = builder.Services;
         var configuration = builder.Configuration;
 
+        builder.AddServiceDefaults();
+
         services.AddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddSingleton<IAuditActorAccessor, HttpAuditActorAccessor>();
@@ -28,7 +31,7 @@ public static class NoetrumHostExtensions
         services.AddOpenApi(options => options
             .AddDocumentTransformer<ApiDocumentTransformer>()
             .AddOperationTransformer<IdempotencyKeyOperationTransformer>());
-        services.AddHealthChecks();
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ServiceDefaultsExtensions.ReadyTag]);
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);
         services.AddOptions<OidcOptions>()
@@ -79,7 +82,7 @@ public static class NoetrumHostExtensions
         app.UseAuthorization();
         app.UseIdempotency();
 
-        app.MapHealthChecks("/health").AllowAnonymous();
+        app.MapDefaultHealthEndpoints();
 
         if (app.Services.GetRequiredService<IOptions<ApiDocsOptions>>().Value.Enabled)
         {

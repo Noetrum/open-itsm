@@ -51,6 +51,6 @@ public sealed class EndpointAuthorizationCoverageTests
             .Where(route => !route.StartsWith("/scalar", StringComparison.Ordinal) && !route.StartsWith("/openapi", StringComparison.Ordinal))
             .ToList();
 
-        Assert.Equal(["/health"], anonymous);
+        Assert.Equal(["/health", "/health/live", "/health/ready"], anonymous);
     }
 }

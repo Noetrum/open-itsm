@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Noetrum.Api.Conventions/Noetrum.Api.Conventions.csproj" />
+    <Project Path="src/Noetrum.AppHost/Noetrum.AppHost.csproj" />
     <Project Path="src/Noetrum.Authorization/Noetrum.Authorization.csproj" />
     <Project Path="src/Noetrum.Expressions/Noetrum.Expressions.csproj" />
     <Project Path="src/Noetrum.Host/Noetrum.Host.csproj" />
     <Project Path="src/Noetrum.Persistence/Noetrum.Persistence.csproj" />
+    <Project Path="src/Noetrum.ServiceDefaults/Noetrum.ServiceDefaults.csproj" />
     <Project Path="src/Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">

@@ -21,7 +21,8 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     {
         ["Oidc:Authority"] = "https://idp.example.test/realms/noetrum",
         ["Oidc:Audience"] = "noetrum-api",
-        ["ConnectionStrings:noetrum"] = "Host=localhost;Database=unused_in_unit_tests",
+        // Port 1 refuses immediately, so nothing a developer runs locally is ever touched.
+        ["ConnectionStrings:noetrum"] = "Host=127.0.0.1;Port=1;Database=unused_in_unit_tests;Timeout=2",
 
         // Tests drive OutboxDispatcher.DispatchBatchAsync themselves, so runs are deterministic.
         ["Outbox:Enabled"] = "false",

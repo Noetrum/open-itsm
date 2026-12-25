@@ -23,7 +23,7 @@ public sealed class OpenApiSnapshotTests : IDisposable
         using var client = _factory.CreateClient();
         var json = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
         var actual = Normalize(json);
-        var directory = Path.Combine(RepositoryRoot(), "api");
+        var directory = Path.Combine(RepositoryPaths.Root, "api");
         var path = Path.Combine(directory, "openapi.v1.json");
 
         if (Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1")
@@ -82,18 +82,5 @@ public sealed class OpenApiSnapshotTests : IDisposable
         }
 
         return "none";
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Noetrum.slnx")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("Could not find the repository root (Noetrum.slnx) above " + AppContext.BaseDirectory);
     }
 }

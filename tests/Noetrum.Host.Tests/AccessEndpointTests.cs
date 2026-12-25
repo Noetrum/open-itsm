@@ -13,11 +13,20 @@ public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Health_is_anonymous()
+    public async Task Liveness_is_anonymous()
     {
-        var response = await _client.SendAsync(TestRequests.Get("/health"), Ct);
+        var response = await _client.SendAsync(TestRequests.Get("/health/live"), Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Readiness_fails_without_a_database_and_reveals_no_details()
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/health/ready"), Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("Unhealthy", await response.Content.ReadAsStringAsync(Ct));
     }
 
     [Theory]
