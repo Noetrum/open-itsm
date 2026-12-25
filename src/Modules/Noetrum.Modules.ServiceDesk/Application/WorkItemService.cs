@@ -81,6 +81,7 @@ public sealed partial class WorkItemService(
         }
 
         db.WorkItems.Add(item);
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -217,6 +218,7 @@ public sealed partial class WorkItemService(
         }
 
         var previous = ToRecord(item);
+        var previousStatus = item.Status;
         var now = timeProvider.GetUtcNow();
         ApplyChanges(item, changes, group, assignee, now);
 
@@ -234,6 +236,13 @@ public sealed partial class WorkItemService(
         }
 
         item.Touch(now);
+        db.EnqueueEvent(WorkItemEvents.Updated,
+            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)]), now);
+        if (item.Status != previousStatus)
+        {
+            db.EnqueueEvent(WorkItemEvents.StateChanged,
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString()), now);
+        }
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
         // this save is detected by the database rather than silently overwritten.

@@ -372,6 +372,43 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         Assert.Equal(Ids.Bob, result.Value!.Item.Assignee?.Id);
     }
 
+    private async Task<List<(string Type, JsonObject Payload)>> Events()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ServiceDeskDbContext>();
+        return [.. (await db.OutboxMessages.AsNoTracking().OrderBy(m => m.Id).ToListAsync(Ct)).Select(m => (m.Type, JsonNode.Parse(m.Payload)!.AsObject()))];
+    }
+
+    [Fact]
+    public async Task Changes_are_published_as_outbox_events()
+    {
+        var created = await Create(Manager, Incident(group: Ids.Network));
+        await Patch(Manager, created.Value!.Item.Id, """{"priority":1,"status":"in_progress"}""", ETag(created.Value));
+
+        // Ids generated within one frozen millisecond don't sort reliably, so look events up by type.
+        var events = (await Events()).ToDictionary(e => e.Type, e => e.Payload);
+
+        Assert.Equal(["workitem.created", "workitem.state_changed", "workitem.updated"], events.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(created.Value.Item.Id.ToString(), events["workitem.created"]["id"]!.GetValue<string>());
+        Assert.Equal(["priority", "stateCategory", "status"],
+            events["workitem.updated"]["changedFields"]!.AsArray().Select(f => f!.GetValue<string>()).Order(StringComparer.Ordinal));
+        var stateChanged = events["workitem.state_changed"];
+        Assert.Equal(("new", "in_progress"), (stateChanged["fromStatus"]!.GetValue<string>(), stateChanged["toStatus"]!.GetValue<string>()));
+        Assert.All(events.Values, payload => Assert.DoesNotContain("VPN", payload.ToJsonString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rejected_or_empty_changes_publish_nothing()
+    {
+        var created = await Create(Manager, Incident(group: Ids.Network));
+
+        await Patch(Manager, created.Value!.Item.Id, """{"title":"VPN is down"}""", ETag(created.Value));
+        await Patch(Manager, created.Value.Item.Id, """{"status":"bogus"}""", ETag(created.Value));
+        await Create(Actors.Person(Ids.Alice), Incident() with { TypeKey = "security_incident" });
+
+        Assert.Equal(["workitem.created"], (await Events()).Select(e => e.Type));
+    }
+
     [Theory]
     [InlineData("\"12\"", true, 12u)]
     [InlineData(" \"0\" ", true, 0u)]

@@ -22,13 +22,24 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         ["Oidc:Authority"] = "https://idp.example.test/realms/noetrum",
         ["Oidc:Audience"] = "noetrum-api",
         ["ConnectionStrings:noetrum"] = "Host=localhost;Database=unused_in_unit_tests",
+
+        // Tests drive OutboxDispatcher.DispatchBatchAsync themselves, so runs are deterministic.
+        ["Outbox:Enabled"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-config-admins:0"] = "configuration_admin",
         ["Security:GroupRoleMappings:itsm-desk-managers:0"] = "service_desk_manager",
     };
 
+    private readonly List<Action<IServiceCollection>> _services = [];
     private bool _usesDatabase;
+
+    /// <summary>Extra service registrations applied after the host's (e.g. test outbox handlers).</summary>
+    public NoetrumFactory WithServices(Action<IServiceCollection> configure)
+    {
+        _services.Add(configure);
+        return this;
+    }
 
     public NoetrumFactory WithSetting(string key, string? value)
     {
@@ -62,6 +73,11 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
                 options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
                 options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
             });
+
+            foreach (var configure in _services)
+            {
+                configure(services);
+            }
         });
     }
 }
