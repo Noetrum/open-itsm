@@ -1,4 +1,5 @@
 using Noetrum.Modules.Metadata.Domain;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.Metadata.Application;
 
@@ -6,6 +7,8 @@ namespace Noetrum.Modules.Metadata.Application;
 internal static class TypeWarnings
 {
     public const string HiddenRequiredField = "hidden_required_field";
+    public const string UnreachableStatus = "unreachable_status";
+    public const string NoFinalStatus = "no_final_status";
 
     public static IReadOnlyList<TypeWarningDto> For(ResolvedType type)
     {
@@ -27,6 +30,34 @@ internal static class TypeWarnings
             }
         }
 
+        if (type.Lifecycle is { } lifecycle)
+        {
+            warnings.AddRange(ForLifecycle(lifecycle));
+        }
+
         return warnings;
+    }
+
+    private static IEnumerable<TypeWarningDto> ForLifecycle(LifecycleSnapshot lifecycle)
+    {
+        var reachable = LifecycleChecks.Reachable(lifecycle);
+        foreach (var status in lifecycle.Statuses.Values.Where(v => v.IsActive && !reachable.Contains(v.Key)))
+        {
+            yield return new TypeWarningDto(
+                UnreachableStatus,
+                $"Status '{status.Label}' can't be reached from '{lifecycle.InitialStatus}' (lifecycle of '{lifecycle.DeclaredOn}'). Add a transition into it, or deactivate it.",
+                "status",
+                null);
+        }
+
+        var canFinish = reachable.Any(k => lifecycle.Statuses.TryGet(k, out var v) && v.StateCategory is StateCategory.Resolved or StateCategory.Closed);
+        if (!canFinish)
+        {
+            yield return new TypeWarningDto(
+                NoFinalStatus,
+                $"No resolved or closed status can be reached from '{lifecycle.InitialStatus}' (lifecycle of '{lifecycle.DeclaredOn}'), so records can never be finished.",
+                "status",
+                null);
+        }
     }
 }

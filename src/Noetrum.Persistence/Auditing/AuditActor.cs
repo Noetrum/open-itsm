@@ -3,6 +3,33 @@ namespace Noetrum.Persistence.Auditing;
 public sealed record AuditActor(string Id, AuditActorKind Kind)
 {
     public static AuditActor System { get; } = new("system", AuditActorKind.System);
+
+    public static AuditActor Automation(string ruleKey) => new($"automation:{ruleKey}", AuditActorKind.Automation);
+}
+
+/// <summary>
+/// Attributes changes saved inside a scope to a specific actor, overriding <see cref="IAuditActorAccessor"/>.
+/// Background work (such as automation) uses it so its changes aren't recorded as plain "system". The
+/// override flows with the async call, so concurrent work in other scopes is unaffected.
+/// </summary>
+public static class AuditActorScope
+{
+    private static readonly AsyncLocal<AuditActor?> Override = new();
+
+    public static AuditActor? Current => Override.Value;
+
+    public static IDisposable Begin(AuditActor actor)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var previous = Override.Value;
+        Override.Value = actor;
+        return new Restore(previous);
+    }
+
+    private sealed class Restore(AuditActor? previous) : IDisposable
+    {
+        public void Dispose() => Override.Value = previous;
+    }
 }
 
 /// <summary>Who is making the current change. The host supplies an HTTP-aware implementation.</summary>

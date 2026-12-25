@@ -107,3 +107,18 @@ export function toCreateRequest(record: FormRecord): Schemas["CreateWorkItemRequ
     ext,
   };
 }
+
+/**
+ * The values to offer: active choices (narrowed by an allowed-options rule, if one applies), plus whatever
+ * the record already holds even if it's inactive or no longer allowed, so the current value stays visible
+ * and the error next to it makes sense. Labels come from the field's value list; unknown keys show as-is.
+ */
+export function choicesFor(field: Field, value: unknown, allowed?: readonly string[]): { key: string; label: string }[] {
+  const all = field.choices.length > 0 ? field.choices : field.options.map((o) => ({ key: o, label: o, isActive: true }));
+  const offered = all.filter((c) => c.isActive && (allowed === undefined || allowed.includes(c.key)));
+  const held = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && v !== "");
+  const extra = held
+    .filter((key) => !offered.some((c) => c.key === key))
+    .map((key) => all.find((c) => c.key === key) ?? { key, label: key });
+  return [...offered, ...extra].map(({ key, label }) => ({ key, label }));
+}

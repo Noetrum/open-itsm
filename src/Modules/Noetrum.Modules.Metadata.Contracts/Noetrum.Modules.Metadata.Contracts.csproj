@@ -2,4 +2,8 @@
 
   <!-- Public surface of the Metadata module. Other modules may reference this assembly, never Metadata itself. -->
 
+  <ItemGroup>
+    <ProjectReference Include="../../Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />
+  </ItemGroup>
+
 </Project>

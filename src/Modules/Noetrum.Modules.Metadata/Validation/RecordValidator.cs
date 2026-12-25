@@ -54,9 +54,10 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
             }
         }
 
+        var previousExt = previous?["ext"] as JsonObject;
         foreach (var field in type.Fields)
         {
-            ValidateField(field, ext[field.Key], context, errors);
+            ValidateField(type, field, ext[field.Key], previousExt?[field.Key], context, errors);
         }
 
         foreach (var rule in type.Rules.Where(r => r.Kind == RuleKind.Validation))
@@ -72,7 +73,7 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
         return errors;
     }
 
-    private void ValidateField(FieldDefinition field, JsonNode? value, EvaluationContext context, List<FieldError> errors)
+    private void ValidateField(ResolvedType type, FieldDefinition field, JsonNode? value, JsonNode? previousValue, EvaluationContext context, List<FieldError> errors)
     {
         var path = $"ext.{field.Key}";
 
@@ -86,11 +87,45 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
             return;
         }
 
-        var problem = CheckType(field, value!);
+        var problem = field.FieldType is FieldType.Choice or FieldType.MultiChoice
+            ? CheckChoice(field, type.ChoicesFor(field), value!, previousValue)
+            : CheckType(field, value!);
         if (problem is not null)
         {
             errors.Add(new FieldError(path, "invalid_type", $"{field.Label} {problem}."));
         }
+    }
+
+    /// <summary>
+    /// A choice must be one of the field's values. A deactivated value is only accepted if the record
+    /// already had it, so existing records stay valid but new selections can't use retired values.
+    /// </summary>
+    private static string? CheckChoice(FieldDefinition field, IReadOnlyList<ListValue> choices, JsonNode value, JsonNode? previousValue)
+    {
+        var byKey = choices.ToDictionary(c => c.Key, StringComparer.Ordinal);
+        var kept = previousValue switch
+        {
+            JsonArray previousItems => previousItems.Select(i => i?.GetValueKind() == JsonValueKind.String ? i.GetValue<string>() : null).OfType<string>().ToHashSet(StringComparer.Ordinal),
+            JsonValue single when single.GetValueKind() == JsonValueKind.String => [single.GetValue<string>()],
+            _ => [],
+        };
+
+        bool Allowed(string? key) => key is not null && byKey.TryGetValue(key, out var choice) && (choice.IsActive || kept.Contains(key));
+
+        if (field.FieldType == FieldType.Choice)
+        {
+            return value.GetValueKind() == JsonValueKind.String && Allowed(value.GetValue<string>()) ? null : "must be one of the allowed options";
+        }
+
+        if (value is not JsonArray items)
+        {
+            return "must be a list of options";
+        }
+
+        var selected = items.Select(i => i?.GetValueKind() == JsonValueKind.String ? i.GetValue<string>() : null).ToList();
+        return selected.All(Allowed) && selected.Distinct(StringComparer.Ordinal).Count() == selected.Count
+            ? null
+            : "must contain distinct allowed options";
     }
 
     /// <summary>Whether the field must have a value: statically, or because its required-when holds (or can't be evaluated).</summary>
@@ -143,23 +178,6 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
                     && DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
                     ? null
                     : "must be an ISO 8601 date-time with a time zone offset";
-
-            case FieldType.Choice:
-                return kind == JsonValueKind.String && field.Options.Contains(value.GetValue<string>(), StringComparer.Ordinal)
-                    ? null
-                    : "must be one of the allowed options";
-
-            case FieldType.MultiChoice:
-                if (value is not JsonArray items)
-                {
-                    return "must be a list of options";
-                }
-
-                var selected = items.Select(i => i?.GetValueKind() == JsonValueKind.String ? i.GetValue<string>() : null).ToList();
-                return selected.All(s => s is not null && field.Options.Contains(s, StringComparer.Ordinal))
-                    && selected.Distinct(StringComparer.Ordinal).Count() == selected.Count
-                    ? null
-                    : "must contain distinct allowed options";
 
             case FieldType.Person:
             case FieldType.Group:

@@ -1,0 +1,44 @@
+import type { Schemas } from "@/api/client";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+type Run = Schemas["AutomationRunDto"];
+
+const statusClass: Readonly<Record<string, string>> = {
+  Succeeded: "text-foreground",
+  Failed: "text-destructive",
+  Skipped: "text-muted-foreground",
+  Running: "text-muted-foreground",
+};
+
+export function RunsTable({ runs, showRule = true }: { runs: readonly Run[]; showRule?: boolean }) {
+  if (runs.length === 0) return <p className="text-sm text-muted-foreground">No runs yet.</p>;
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Started</TableHead>
+          {showRule && <TableHead>Rule</TableHead>}
+          <TableHead>Event</TableHead>
+          <TableHead>Work item</TableHead>
+          <TableHead>Step</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Detail</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {runs.map((run) => (
+          <TableRow key={run.id}>
+            <TableCell className="whitespace-nowrap">{new Date(run.startedAt).toLocaleString()}</TableCell>
+            {showRule && <TableCell>{run.ruleKey}</TableCell>}
+            <TableCell>{run.eventType}</TableCell>
+            <TableCell className="font-mono text-xs">{run.workItemId}</TableCell>
+            <TableCell>{run.depth}</TableCell>
+            {/* Unknown statuses (the set may grow) render as plain text. */}
+            <TableCell className={statusClass[run.status] ?? ""}>{run.status}</TableCell>
+            <TableCell className="text-xs">{run.detail}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}

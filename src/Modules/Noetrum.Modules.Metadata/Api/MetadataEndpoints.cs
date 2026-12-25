@@ -78,6 +78,105 @@ internal static class MetadataEndpoints
         return result.Error is { } error ? ToProblem<Ok<ValidateRecordResponse>>(error) : TypedResults.Ok(result.Value);
     }
 
+    public static async Task<Ok<IReadOnlyList<ValueListSummaryDto>>> ListValueLists(ValueListService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListAsync(cancellationToken));
+
+    public static async Task<Results<Ok<ValueListDto>, NotFound>> GetValueList(
+        string key, ValueListService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        if (await service.GetAsync(key, cancellationToken) is not { } list)
+        {
+            return TypedResults.NotFound();
+        }
+
+        SetETag(response, list.Version);
+        return TypedResults.Ok(list.List);
+    }
+
+    public static async Task<Results<Created<ValueListDto>, ValidationProblem, ProblemHttpResult>> CreateValueList(
+        CreateValueListRequest request, ValueListService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.CreateAsync(request, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Created<ValueListDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Created($"/api/v1/lists/{result.Value.List.Key}", result.Value.List);
+    }
+
+    public static async Task<Results<Ok<ValueListDto>, ValidationProblem, ProblemHttpResult>> UpdateValueList(
+        string key,
+        UpdateValueListRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        ValueListService service,
+        HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateAsync(key, request, ifMatch, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<ValueListDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.List);
+    }
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteValueList(
+        string key, [FromHeader(Name = "If-Match")] string? ifMatch, ValueListService service, CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteAsync(key, ifMatch, cancellationToken);
+        return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
+    }
+
+    public static async Task<Results<Ok<LifecycleDto>, ValidationProblem, ProblemHttpResult>> GetLifecycle(
+        string key, LifecycleService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.GetAsync(key, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<LifecycleDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.Lifecycle);
+    }
+
+    public static async Task<Results<Ok<LifecycleDto>, ValidationProblem, ProblemHttpResult>> SetLifecycle(
+        string key,
+        SetLifecycleRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        LifecycleService service,
+        HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.SetAsync(key, request, ifMatch, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<LifecycleDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.Lifecycle);
+    }
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteLifecycle(
+        string key, [FromHeader(Name = "If-Match")] string? ifMatch, LifecycleService service, CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteAsync(key, ifMatch, cancellationToken);
+        return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
+    }
+
+    private static void SetETag(HttpResponse response, uint? version)
+    {
+        if (version is { } v)
+        {
+            response.Headers.ETag = EntityTag.Format(v);
+        }
+    }
+
     private static Results<Created<T>, ValidationProblem, ProblemHttpResult> ToCreated<T>(MetadataResult<T> result, Func<T, string> location) =>
         result.Error is { } error ? ToProblem<Created<T>>(error) : TypedResults.Created(location(result.Value!), result.Value);
 

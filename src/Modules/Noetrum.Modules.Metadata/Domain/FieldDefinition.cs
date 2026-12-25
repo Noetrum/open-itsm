@@ -36,6 +36,9 @@ public sealed class FieldDefinition
     /// <summary>Allowed values for <see cref="FieldType.Choice"/> and <see cref="FieldType.MultiChoice"/>.</summary>
     public List<string> Options { get; set; } = [];
 
+    /// <summary>Value list supplying the options of a choice field, instead of <see cref="Options"/>.</summary>
+    public string? ListKey { get; set; }
+
     /// <summary>Target type for <see cref="FieldType.Reference"/>.</summary>
     public string? ReferenceTypeKey { get; set; }
 

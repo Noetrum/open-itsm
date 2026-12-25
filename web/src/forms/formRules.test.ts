@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateForm, isEmpty, toCreateRequest, toUpdatePatch, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
+import { choicesFor, evaluateForm, isEmpty, toCreateRequest, toUpdatePatch, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 
 const field = (overrides: Partial<Field>): Field => ({
   key: "severity",
@@ -13,6 +13,11 @@ const field = (overrides: Partial<Field>): Field => ({
   referenceTypeKey: null,
   maxLength: null,
   isIndexed: false,
+  listKey: null,
+  choices: [
+    { key: "low", label: "low", isActive: true },
+    { key: "high", label: "high", isActive: true },
+  ],
   ...overrides,
 });
 
@@ -154,5 +159,41 @@ describe("toUpdatePatch", () => {
 
   it("is empty when nothing visible changed", () => {
     expect(toUpdatePatch(stored, record({ ...stored, ext: { ...stored.ext, notes: "changed while hidden" } }), new Set(["notes"]))).toEqual({});
+  });
+});
+
+describe("choicesFor", () => {
+  const listed = field({
+    options: [],
+    listKey: "severities",
+    choices: [
+      { key: "low", label: "Low", isActive: true },
+      { key: "high", label: "High", isActive: true },
+      { key: "legacy", label: "Legacy", isActive: false },
+    ],
+  });
+
+  it("offers active list values with their labels", () => {
+    expect(choicesFor(listed, null)).toEqual([
+      { key: "low", label: "Low" },
+      { key: "high", label: "High" },
+    ]);
+  });
+
+  it("keeps an inactive value the record already holds", () => {
+    expect(choicesFor(listed, "legacy").map((c) => c.key)).toEqual(["low", "high", "legacy"]);
+    expect(choicesFor(listed, ["legacy"]).at(-1)).toEqual({ key: "legacy", label: "Legacy" });
+  });
+
+  it("narrows to allowed options but keeps the current value", () => {
+    expect(choicesFor(listed, "low", ["high"]).map((c) => c.key)).toEqual(["high", "low"]);
+  });
+
+  it("shows unknown stored keys as-is", () => {
+    expect(choicesFor(listed, "gone").at(-1)).toEqual({ key: "gone", label: "gone" });
+  });
+
+  it("falls back to inline options", () => {
+    expect(choicesFor(field({ choices: [] }), null).map((c) => c.label)).toEqual(["low", "high"]);
   });
 });

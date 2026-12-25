@@ -6,10 +6,12 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
+using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk.Tests;
 
@@ -33,6 +35,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
             .AddSingleton<ITypeSchemaService>(_schemas)
             .AddDbContext<ServiceDeskDbContext>(o => o.UseInMemoryDatabase(database))
             .AddScoped<WorkItemService>()
+            .AddScoped<IWorkItemAutomation, WorkItemAutomation>()
             .BuildServiceProvider();
     }
 
@@ -357,6 +360,172 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         Assert.Equal(WorkItemErrorKind.Validation, reopen.Error?.Kind);
         Assert.Contains("final", reopen.Error!.Detail, StringComparison.Ordinal);
         Assert.Equal(WorkItemErrorKind.Validation, unknown.Error?.Kind);
+    }
+
+    private async Task<T> AsAutomation<T>(Func<IWorkItemAutomation, Task<T>> action)
+    {
+        _identity.Actor = Actor.Nobody;
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<IWorkItemAutomation>());
+    }
+
+    private static readonly EventCause Cause = new("route_p1", 1);
+
+    [Fact]
+    public async Task Automation_updates_any_item_and_tags_its_events_with_the_cause()
+    {
+        var seeded = await Seed();
+
+        var result = await AsAutomation(a => a.UpdateAsync(seeded.Item.Id, JsonNode.Parse($$"""{"priority": 1, "status": "in_progress", "assignmentGroupId": "{{Ids.Hr}}"}""")!.AsObject(), Cause, Ct));
+        var snapshot = await AsAutomation(a => a.GetAsync(seeded.Item.Id, Ct));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal((1, "in_progress", Ids.Hr.ToString()), (snapshot!.Record["priority"]!.GetValue<int>(), snapshot.Record["status"]!.GetValue<string>(), snapshot.Record["assignmentGroupId"]!.GetValue<string>()));
+        Assert.Equal(seeded.Item.Number, snapshot.Record["number"]!.GetValue<string>());
+        var events = await Events();
+        Assert.All(events.Where(e => e.Type != WorkItemEvents.Created), e => Assert.Equal("route_p1", e.Payload["cause"]!["automationRule"]!.GetValue<string>()));
+        Assert.Null(events.Single(e => e.Type == WorkItemEvents.Created).Payload["cause"]);
+    }
+
+    [Fact]
+    public async Task Automation_changes_are_still_validated()
+    {
+        var seeded = await Seed();
+
+        var badTransition = await AsAutomation(a => a.UpdateAsync(seeded.Item.Id, JsonNode.Parse("""{"status": "bogus"}""")!.AsObject(), Cause, Ct));
+        var badAssignee = await AsAutomation(a => a.UpdateAsync(seeded.Item.Id, JsonNode.Parse($$"""{"assignmentGroupId": "{{Ids.Hr}}", "assigneeId": "{{Ids.Bob}}"}""")!.AsObject(), Cause, Ct));
+        var missing = await AsAutomation(a => a.UpdateAsync(Guid.NewGuid(), JsonNode.Parse("""{"priority": 1}""")!.AsObject(), Cause, Ct));
+
+        Assert.Contains(badTransition.Errors, e => e.StartsWith("status:", StringComparison.Ordinal));
+        Assert.Contains(badAssignee.Errors, e => e.StartsWith("assigneeId:", StringComparison.Ordinal));
+        Assert.False(missing.Succeeded);
+    }
+
+    [Fact]
+    public async Task A_rejected_automation_change_is_not_saved_by_a_later_change_in_the_same_scope()
+    {
+        var seeded = (await Create(Manager, Incident(ext: JsonNode.Parse("""{"severity": "high"}""")!.AsObject()) with { TypeKey = "security_incident" })).Value!;
+        _identity.Actor = Actor.Nobody;
+        await using var scope = _services.CreateAsyncScope();
+        var automation = scope.ServiceProvider.GetRequiredService<IWorkItemAutomation>();
+
+        // The patch is applied to the entity before validation rejects it (severity is required).
+        var rejected = await automation.UpdateAsync(seeded.Item.Id, JsonNode.Parse("""{"title": "Sneaky", "ext": {"severity": null}}""")!.AsObject(), Cause, Ct);
+        var created = await automation.CreateAsync(new AutomationWorkItemRequest("incident", "Follow-up", Ids.Alice), Cause, Ct);
+
+        Assert.False(rejected.Succeeded);
+        Assert.True(created.Succeeded);
+        Assert.Equal("VPN is down", (await AsAutomation(a => a.GetAsync(seeded.Item.Id, Ct)))!.Record["title"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Automation_creates_items_for_an_active_requester_in_the_types_initial_status()
+    {
+        var created = await AsAutomation(a => a.CreateAsync(new AutomationWorkItemRequest("incident", "Check backups", Ids.Alice, Priority: 2), Cause, Ct));
+        var inactive = await AsAutomation(a => a.CreateAsync(new AutomationWorkItemRequest("incident", "x", Ids.Gone), Cause, Ct));
+        var abstractType = await AsAutomation(a => a.CreateAsync(new AutomationWorkItemRequest("work_item", "x", Ids.Alice), Cause, Ct));
+
+        var snapshot = await AsAutomation(a => a.GetAsync(created.WorkItemId!.Value, Ct));
+        Assert.Equal(("new", 2, Ids.Alice), (snapshot!.Record["status"]!.GetValue<string>(), snapshot.Record["priority"]!.GetValue<int>(), snapshot.RequesterId));
+        Assert.Equal("route_p1", (await Events()).Single(e => e.Type == WorkItemEvents.Created).Payload["cause"]!["automationRule"]!.GetValue<string>());
+        Assert.Contains(inactive.Errors, e => e.StartsWith("requesterId:", StringComparison.Ordinal));
+        Assert.Contains(abstractType.Errors, e => e.StartsWith("typeKey:", StringComparison.Ordinal));
+    }
+
+    /// <summary>triage (New) → working (Active) → done (Closed); parked (Pending) is inactive.</summary>
+    private static LifecycleInfo TriageLifecycle(string initial = "triage") => new(
+        initial,
+        [
+            new("triage", "Triage", StateCategory.New, true),
+            new("working", "Working", StateCategory.Active, true),
+            new("parked", "Parked", StateCategory.Pending, false),
+            new("done", "Done", StateCategory.Closed, true),
+        ],
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["triage"] = ["working", "parked"],
+            ["working"] = ["done", "parked"],
+        });
+
+    [Fact]
+    public async Task New_items_start_in_their_types_initial_status()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+
+        var created = await Create(Manager, Incident());
+
+        Assert.Equal("triage", created.Value!.Item.Status);
+        Assert.Equal("Triage", created.Value.Item.StatusLabel);
+        Assert.Equal(StateCategory.New, created.Value.Item.StateCategory);
+    }
+
+    [Fact]
+    public async Task Status_changes_follow_the_types_lifecycle_and_take_its_category()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+        var seeded = await Seed(group: Ids.Network);
+
+        var skip = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(seeded));
+        var working = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"working"}""", ETag(seeded));
+        var done = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(working.Value!));
+
+        Assert.Equal(WorkItemErrorKind.Validation, skip.Error?.Kind);
+        Assert.Contains("Allowed: working", skip.Error!.Detail, StringComparison.Ordinal);
+        Assert.Equal(StateCategory.Active, working.Value!.Item.StateCategory);
+        Assert.Equal(StateCategory.Closed, done.Value!.Item.StateCategory);
+        Assert.Equal("Done", done.Value.Item.StatusLabel);
+        Assert.NotNull(done.Value.Item.ClosedAt);
+    }
+
+    [Fact]
+    public async Task Inactive_statuses_cannot_be_entered_or_offered()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+        var seeded = await Seed(group: Ids.Network);
+        var working = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"working"}""", ETag(seeded));
+
+        var parked = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"parked"}""", ETag(working.Value!));
+        var back = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"triage"}""", ETag(working.Value!));
+
+        Assert.Contains("no longer in use", parked.Error!.Detail, StringComparison.Ordinal);
+        Assert.Contains("Allowed: done.", back.Error!.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Items_in_a_status_their_lifecycle_dropped_can_move_to_any_active_status()
+    {
+        var seeded = await Seed(group: Ids.Network);
+        _schemas.Lifecycles["incident"] = TriageLifecycle();
+
+        var listed = await As(Manager, s => s.GetAsync(seeded.Item.Id, Ct));
+        var repaired = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(seeded));
+
+        Assert.Equal("new", listed.Value!.Item.StatusLabel);
+        Assert.Null(repaired.Error);
+        Assert.Equal(StateCategory.Closed, repaired.Value!.Item.StateCategory);
+    }
+
+    [Fact]
+    public async Task Types_without_a_usable_lifecycle_fail_closed()
+    {
+        var seeded = await Seed(group: Ids.Network);
+        _schemas.Lifecycles["incident"] = null;
+
+        var created = await Create(Manager, Incident());
+        var moved = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"in_progress"}""", ETag(seeded));
+
+        Assert.Equal(WorkItemErrorKind.Validation, created.Error?.Kind);
+        Assert.Equal(WorkItemErrorKind.Validation, moved.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task An_inactive_initial_status_blocks_creation()
+    {
+        _schemas.Lifecycles["incident"] = TriageLifecycle(initial: "parked");
+
+        var created = await Create(Manager, Incident());
+
+        Assert.Contains("no usable lifecycle", created.Error!.Detail, StringComparison.Ordinal);
     }
 
     [Theory]

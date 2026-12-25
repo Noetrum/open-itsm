@@ -71,6 +71,7 @@ public sealed class BuiltInRoleTests
     [InlineData("configuration_admin")]
     [InlineData("security_admin")]
     [InlineData("integration_admin")]
+    [InlineData("automation_admin")]
     [InlineData("knowledge_manager")]
     public void Administrative_roles_have_no_ticket_data_access(string key)
     {
@@ -84,6 +85,15 @@ public sealed class BuiltInRoleTests
     public void Configuration_admin_cannot_manage_security()
     {
         Assert.DoesNotContain(BuiltInRoles.ConfigurationAdmin.Grants, g => g.Permission.StartsWith("roles.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Automation_is_privileged_and_separate_from_configuration()
+    {
+        Assert.True(Catalog.All.Single(p => p.Name == AutomationManage).IsPrivileged);
+        Assert.DoesNotContain(BuiltInRoles.ConfigurationAdmin.Grants, g => g.Permission == AutomationManage);
+        Assert.True(BuiltInRoles.AutomationAdmin.IsPrivileged);
+        Assert.Equal([AutomationManage, PeopleRead], BuiltInRoles.AutomationAdmin.Grants.Select(g => g.Permission));
     }
 
     [Fact]

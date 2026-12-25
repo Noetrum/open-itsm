@@ -1,5 +1,5 @@
 import { Input, Select, Textarea } from "@/components/ui/input";
-import type { Field } from "./formRules";
+import { choicesFor, type Field } from "./formRules";
 
 interface FieldInputProps {
   field: Field;
@@ -17,8 +17,7 @@ interface FieldInputProps {
 /** One input per metadata field type. Values use the JSON shapes the server validates. */
 export function FieldInput({ field, id, value, invalid, describedBy, disabled = false, options, onChange }: FieldInputProps) {
   const common = { id, disabled, "aria-invalid": invalid || undefined, "aria-describedby": describedBy };
-  // Keep a current value visible even if a rule no longer allows it, so the error next to it makes sense.
-  const choices = options ? [...options, ...field.options.filter((o) => !options.includes(o) && includesValue(value, o))] : field.options;
+  const choices = choicesFor(field, value, options);
 
   switch (field.type) {
     case "LongText":
@@ -59,9 +58,9 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
       return (
         <Select {...common} value={asString(value)} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
           <option value="">—</option>
-          {choices.map((option) => (
-            <option key={option} value={option}>
-              {option}
+          {choices.map((choice) => (
+            <option key={choice.key} value={choice.key}>
+              {choice.label}
             </option>
           ))}
         </Select>
@@ -76,9 +75,9 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
           value={selected}
           onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))}
         >
-          {choices.map((option) => (
-            <option key={option} value={option}>
-              {option}
+          {choices.map((choice) => (
+            <option key={choice.key} value={choice.key}>
+              {choice.label}
             </option>
           ))}
         </Select>
@@ -88,10 +87,6 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
       // Text, and (until pickers exist) Person/Group/Reference ids.
       return <Input {...common} value={asString(value)} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />;
   }
-}
-
-function includesValue(value: unknown, option: string): boolean {
-  return Array.isArray(value) ? value.includes(option) : value === option;
 }
 
 function asString(value: unknown): string {

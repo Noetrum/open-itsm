@@ -43,6 +43,19 @@ public sealed class OpenApiSnapshotTests : IDisposable
     }
 
     [Fact]
+    public async Task Shared_enums_stay_non_nullable_when_some_uses_are_nullable()
+    {
+        using var client = _factory.CreateClient();
+        var document = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken))!;
+        var schemas = document["components"]!["schemas"]!;
+
+        // ListValueDto.stateCategory is nullable; WorkItemDto.stateCategory is not. Both use the StateCategory schema.
+        Assert.DoesNotContain(null, schemas["StateCategory"]!["enum"]!.AsArray());
+        Assert.Contains(schemas["ListValueDto"]!["properties"]!["stateCategory"]!["oneOf"]!.AsArray(), s => s!["type"]?.GetValue<string>() == "null");
+        Assert.Equal("#/components/schemas/StateCategory", schemas["WorkItemDto"]!["properties"]!["stateCategory"]!["$ref"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Posts_document_the_idempotency_key_header()
     {
         using var client = _factory.CreateClient();

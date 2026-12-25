@@ -54,7 +54,7 @@ internal sealed class AuditingInterceptor(IAuditActorAccessor actorAccessor, Tim
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToList();
 
-        var actor = actorAccessor.Current;
+        var actor = AuditActorScope.Current ?? actorAccessor.Current;
         var now = timeProvider.GetUtcNow();
         var traceId = Activity.Current?.TraceId.ToString();
 

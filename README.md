@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Integrations (allow lists), Metadata (types, fields, rules), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (allow lists), Metadata (types, fields, rules, value lists, lifecycles), People, ServiceDesk (work items). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -46,6 +46,20 @@ You need the .NET 10 SDK, Node.js 24 with corepack, and Docker or Podman.
 
 The API reference is served at <http://localhost:5080/scalar> when `ApiDocs:Enabled` is true
 (the default in development).
+
+## API compatibility
+
+The v1 API only changes in ways existing clients can absorb. CI compares every pull request's
+`api/openapi.v1.json` with the base branch using [oasdiff](https://github.com/oasdiff/oasdiff); a
+breaking change needs a new API version (or, while v1 is pre-release, the `api-breaking-approved`
+label).
+
+**Enums are extensible.** Enum values in responses (for example `RuleKind`, `FieldType`,
+`AuditActorKind`) can gain new members in any release, so clients must accept values they don't
+recognise, for example by treating them as "other" rather than failing. Adding an enum value is
+reported as a warning, not an error (`api/oasdiff-severity-levels.txt`). Removing or renaming one is
+still breaking. Vocabularies that administrators manage, such as statuses and choice options, aren't
+enums at all: they are strings validated against metadata.
 
 ## Integrations and network security
 
@@ -89,6 +103,76 @@ without saving anything.
 `GET /api/v1/types/{key}` also lists configuration `warnings`, such as a required field that a
 visibility rule can hide and that has no default. Warnings never block saving. Forms don't submit
 values of hidden fields; edits leave them out of the patch, so stored values are kept.
+
+## Value lists and lifecycles
+
+Statuses, picklists and similar business vocabularies are value lists, managed by administrators
+with `metadata.manage` through `/api/v1/lists`. Each value has a stable `key` (stored on records), a
+`label` (shown to people), a sort order and an `isActive` flag. Values can be relabelled, reordered
+or deactivated but never removed, and a list that a field or lifecycle uses can't be deleted. Built-in
+lists such as `work_item_status` are read-only: to change one, create your own list and point fields
+or lifecycles at it.
+
+A choice field takes its values from a list (`listKey`) or from inline `options`. A record can keep a
+deactivated value it already has, but can't choose one.
+
+A lifecycle is declared on a type with `PUT /api/v1/types/{key}/lifecycle`:
+
+```json
+{
+  "statusListKey": "security_statuses",
+  "initialStatus": "triage",
+  "transitions": { "triage": ["investigating"], "investigating": ["contained", "closed"] }
+}
+```
+
+Derived types inherit it; `DELETE` reverts to the inherited one. Work item types without a lifecycle
+use the built-in default (new, in progress, on hold, resolved, closed). Every status in a lifecycle's
+list needs a state category (`New`, `Active`, `Pending`, `Resolved`, `Closed`), which SLA, reporting
+and resolution timestamps rely on. Those categories are fixed once a lifecycle uses the list: to
+recategorise a status, add a new one and deactivate the old. A work item left in a status its new
+lifecycle doesn't have can move to any active status, so it can always be repaired.
+
+## Automation
+
+Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never
+blocks the save. They are managed through `/api/v1/automation/rules` and need `automation.manage`.
+That permission is privileged and held only by the built-in Automation Admin role, which has no
+access to ticket data. It's privileged because a rule acts as the system: its changes are
+validated and follow the type's lifecycle, but they aren't limited to what its author can see.
+Like other privileged roles, it's granted as a role assignment with an expiry, not from an IdP group.
+
+```json
+{
+  "key": "escalate_p1",
+  "name": "Escalate P1 incidents",
+  "typeKey": "incident",
+  "triggers": ["workitem.created", "workitem.updated"],
+  "condition": { "and": [{ "==": [{ "var": "priority" }, 1] }, { "!": { "var": "assignmentGroupId" } }] },
+  "actions": [
+    { "kind": "Assign", "assignmentGroupId": "0197f3f0-…" },
+    { "kind": "CreateWorkItem", "typeKey": "task", "title": { "cat": ["Post-incident review: ", { "var": "number" }] } }
+  ]
+}
+```
+
+- **Triggers:** `workitem.created`, `workitem.updated`, `workitem.state_changed`. A rule on a type
+  also applies to its derived types.
+- **Conditions** are JSON Logic over the saved item plus `event` (`type`, `changedFields`,
+  `fromStatus`, `toStatus`). The web app has a visual builder for simple conditions and a JSON view
+  for the rest.
+- **Actions** run in order: `SetFields` (title, description, priority, `ext.*`; values may be
+  expressions), `Assign`, `SetStatus` (the lifecycle must allow it) and `CreateWorkItem` (same
+  requester). Notes, notifications and webhooks arrive with later milestones.
+- **Run log:** `GET /api/v1/automation/runs` records each run that matched: succeeded, failed (with
+  the action and reason) or skipped. The audit trail shows changes as made by `automation:<rule key>`.
+- **Loops:** a rule never reacts to its own change, and a chain of rules triggering each other is
+  stopped after `Automation:MaxChainDepth` steps (default 3) with a skipped run.
+- **Delivery** is at least once. A conflicting edit makes the run retry and resume after the last
+  completed action. If the server stops between an action and recording it, that action can run
+  again on retry, so a `CreateWorkItem` can very rarely create a duplicate.
+- **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
+  record you supply, never a stored item, and shows what it would do without changing anything.
 
 ## Development
 

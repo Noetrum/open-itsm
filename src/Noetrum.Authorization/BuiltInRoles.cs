@@ -85,6 +85,14 @@ public static class BuiltInRoles
         isPrivileged: true,
         new PermissionGrant(IntegrationsManage));
 
+    public static readonly RoleDefinition AutomationAdmin = Role(
+        "automation_admin",
+        "Automation Admin",
+        "Manages automation rules and reads their run log. Privileged because rules change any work item of their type as the system. Has no access to ticket data.",
+        isPrivileged: true,
+        new(AutomationManage),
+        new(PeopleRead));
+
     public static readonly RoleDefinition SecurityAdmin = Role(
         "security_admin",
         "Security Admin",
@@ -126,6 +134,7 @@ public static class BuiltInRoles
         KnowledgeManager,
         ConfigurationAdmin,
         IntegrationAdmin,
+        AutomationAdmin,
         SecurityAdmin,
         Auditor,
         SystemAdministrator,

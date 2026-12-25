@@ -16,6 +16,11 @@ const severity: Field = {
   referenceTypeKey: null,
   maxLength: null,
   isIndexed: false,
+  listKey: null,
+  choices: [
+    { key: "low", label: "low", isActive: true },
+    { key: "high", label: "high", isActive: true },
+  ],
 };
 
 describe("MetadataForm", () => {

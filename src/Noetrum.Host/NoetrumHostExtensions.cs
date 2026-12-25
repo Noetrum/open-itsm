@@ -4,6 +4,7 @@ using Noetrum.Api.Conventions;
 using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
+using Noetrum.Modules.Automation;
 using Noetrum.Modules.Integrations;
 using Noetrum.Modules.Metadata;
 using Noetrum.Modules.People;
@@ -31,6 +32,7 @@ public static class NoetrumHostExtensions
         services.AddIdempotency(configuration);
         services.AddOpenApi(options => options
             .AddDocumentTransformer<ApiDocumentTransformer>()
+            .AddDocumentTransformer<SharedEnumSchemaTransformer>()
             .AddOperationTransformer<IdempotencyKeyOperationTransformer>()
             .AddOperationTransformer<ProblemResponsesOperationTransformer>()
             .AddSchemaTransformer<JsonObjectSchemaTransformer>());
@@ -67,6 +69,7 @@ public static class NoetrumHostExtensions
         // Modules
         services.AddAccessModule(configuration);
         services.AddAuditModule(configuration);
+        services.AddAutomationModule(configuration);
         services.AddIntegrationsModule(configuration);
         services.AddMetadataModule(configuration);
         services.AddPeopleModule(configuration);
@@ -117,6 +120,7 @@ public static class NoetrumHostExtensions
         var api = app.MapApiV1();
         api.MapAccessEndpoints();
         api.MapAuditEndpoints();
+        api.MapAutomationEndpoints();
         api.MapIntegrationsEndpoints();
         api.MapMetadataEndpoints();
         api.MapPeopleEndpoints();

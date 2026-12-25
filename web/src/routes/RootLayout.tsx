@@ -1,6 +1,18 @@
 import { Link, Outlet } from "@tanstack/react-router";
+import { useMe } from "@/api/queries";
 import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
+
+// Only hides the link; the API enforces the permission.
+function AutomationLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "automation.manage")) return null;
+  return (
+    <Link to="/automation" className="text-sm [&.active]:font-semibold">
+      Automation
+    </Link>
+  );
+}
 
 export function RootLayout() {
   const { state, signIn, signOut } = useAuth();
@@ -31,6 +43,7 @@ export function RootLayout() {
           <Link to="/work-items" className="text-sm [&.active]:font-semibold">
             Work items
           </Link>
+          <AutomationLink />
           <span className="ml-auto text-sm text-muted-foreground">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" onClick={() => void signOut()}>
             Sign out

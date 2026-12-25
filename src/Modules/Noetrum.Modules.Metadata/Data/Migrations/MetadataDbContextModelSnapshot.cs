@@ -61,6 +61,11 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("label");
 
+                    b.Property<string>("ListKey")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("list_key");
+
                     b.Property<int?>("MaxLength")
                         .HasColumnType("integer")
                         .HasColumnName("max_length");
@@ -97,6 +102,51 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         .HasDatabaseName("ix_fields_type_key_key");
 
                     b.ToTable("fields", "metadata");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Metadata.Domain.LifecycleDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("InitialStatus")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("initial_status");
+
+                    b.Property<string>("StatusListKey")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("status_list_key");
+
+                    b.Property<string>("Transitions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("transitions");
+
+                    b.Property<string>("TypeKey")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("type_key");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lifecycles");
+
+                    b.HasIndex("TypeKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lifecycles_type_key");
+
+                    b.ToTable("lifecycles", "metadata");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Metadata.Domain.RuleDefinition", b =>
@@ -228,6 +278,90 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                     b.ToTable("types", "metadata");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Metadata.Domain.ValueList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_value_lists");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_value_lists_key");
+
+                    b.ToTable("value_lists", "metadata");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Metadata.Domain.ValueListItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("label");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("StateCategory")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state_category");
+
+                    b.HasKey("Id")
+                        .HasName("pk_value_list_items");
+
+                    b.HasIndex("ListId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_value_list_items_list_id_key");
+
+                    b.ToTable("value_list_items", "metadata");
+                });
+
             modelBuilder.Entity("Noetrum.Persistence.Auditing.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -345,6 +479,21 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Metadata.Domain.ValueListItem", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Metadata.Domain.ValueList", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_value_list_items_value_lists_list_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Metadata.Domain.ValueList", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

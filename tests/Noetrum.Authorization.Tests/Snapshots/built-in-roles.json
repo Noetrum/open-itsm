@@ -85,6 +85,14 @@
     ]
   },
   {
+    "Key": "automation_admin",
+    "IsPrivileged": true,
+    "Grants": [
+      "automation.manage:All",
+      "people.read:All"
+    ]
+  },
+  {
     "Key": "security_admin",
     "IsPrivileged": true,
     "Grants": [
@@ -113,6 +121,7 @@
     "IsPrivileged": true,
     "Grants": [
       "audit.read:All",
+      "automation.manage:All",
       "groups.manage:All",
       "integrations.manage:All",
       "kb.draft:All",

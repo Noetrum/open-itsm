@@ -6,9 +6,11 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -57,11 +59,27 @@ public sealed partial class WorkItemService(
         }
 
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        await ValidateRequesterAsync(requester, me, errors, cancellationToken);
+        return await CreateCoreAsync(
+            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext),
+            errors,
+            cause: null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Validates and saves a new item. Callers have already checked who may create it, for whom and with which
+    /// assignment, and may pass errors they found. Shared by the API and automation.
+    /// </summary>
+    internal async Task<WorkItemResult<VersionedWorkItem>> CreateCoreAsync(
+        NewWorkItem request, Dictionary<string, List<string>> errors, EventCause? cause, CancellationToken cancellationToken)
+    {
         var title = ValidateTitle(request.Title, errors);
         ValidateDescription(request.Description, errors);
         var priority = request.Priority ?? WorkItem.DefaultPriority;
         ValidatePriority(priority, errors);
-        await ValidateRequesterAsync(requester, me, errors, cancellationToken);
+        var group = request.AssignmentGroupId;
+        var assignee = request.AssigneeId;
         await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
 
         var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
@@ -70,9 +88,17 @@ public sealed partial class WorkItemService(
             return Invalid(errors);
         }
 
+        // Metadata guarantees the initial status is an active, open status; check anyway and fail closed.
+        var lifecycle = await schemas.GetLifecycleAsync(type.Key, cancellationToken);
+        if (lifecycle?.Find(lifecycle.InitialStatus) is not { IsActive: true } initial)
+        {
+            LogNoLifecycle(logger, type.Key);
+            return WorkItemError.Invalid("typeKey", $"'{type.Name}' has no usable lifecycle; ask an administrator to check its statuses.");
+        }
+
         var now = timeProvider.GetUtcNow();
         var item = WorkItem.Create(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
-            priority, requester, me, now, request.Ext?.DeepClone().AsObject());
+            priority, request.RequesterId, request.CreatedById, now, request.Ext?.DeepClone().AsObject(), initial.Key, initial.Category);
         item.Assign(group, assignee);
 
         var prepared = await schemas.PrepareAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
@@ -88,7 +114,7 @@ public sealed partial class WorkItemService(
         }
 
         db.WorkItems.Add(item);
-        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey), now);
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -193,6 +219,18 @@ public sealed partial class WorkItemService(
             return WorkItemError.PreconditionFailed;
         }
 
+        return await UpdateCoreAsync(item, patch, expectedVersion, actor, cause: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies a merge patch to a tracked item and saves it if <paramref name="expectedVersion"/> is still current.
+    /// <paramref name="actor"/> limits assignment changes to the caller's scope; automation passes <c>null</c>
+    /// because it acts for the administrator who configured it. Everything else is validated either way.
+    /// </summary>
+    internal async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
+        WorkItem item, JsonObject patch, uint expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken)
+    {
+        var id = item.Id;
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var changes = ParsePatch(patch, errors);
         if (errors.Count > 0)
@@ -205,7 +243,7 @@ public sealed partial class WorkItemService(
         var assignmentChanged = group != item.AssignmentGroupId || assignee != item.AssigneeId;
         if (assignmentChanged)
         {
-            if (!WorkItemAccess.CanAssign(actor, item, group, assignee))
+            if (actor is not null && !WorkItemAccess.CanAssign(actor, item, group, assignee))
             {
                 LogDenied(logger, "assign", id);
                 return WorkItemError.Forbidden("You may not assign this work item to that group or person.");
@@ -218,26 +256,21 @@ public sealed partial class WorkItemService(
             }
         }
 
+        StatusInfo? newStatus = null;
         if (changes.Status is { } status && !string.Equals(status, item.Status, StringComparison.Ordinal))
         {
-            if (!WorkItemLifecycle.TryGetCategory(status, out _))
+            var lifecycle = await schemas.GetLifecycleAsync(item.TypeKey, cancellationToken);
+            (newStatus, var transitionError) = CheckTransition(lifecycle, item, status);
+            if (transitionError is not null)
             {
-                return WorkItemError.Invalid("status", $"Unknown status '{status}'. Valid: {string.Join(", ", WorkItemLifecycle.Statuses)}.");
-            }
-
-            if (!WorkItemLifecycle.CanTransition(item.Status, status))
-            {
-                var allowed = WorkItemLifecycle.NextStatuses(item.Status);
-                return WorkItemError.Invalid("status", allowed.Count == 0
-                    ? $"'{item.Status}' is final; the work item can't change status."
-                    : $"Can't move from '{item.Status}' to '{status}'. Allowed: {string.Join(", ", allowed)}.");
+                return transitionError;
             }
         }
 
         var previous = ToRecord(item);
         var previousStatus = item.Status;
         var now = timeProvider.GetUtcNow();
-        ApplyChanges(item, changes, group, assignee, now);
+        ApplyChanges(item, changes, newStatus, group, assignee, now);
 
         var entry = db.Entry(item);
         if (!entry.Properties.Any(p => p.IsModified))
@@ -262,11 +295,11 @@ public sealed partial class WorkItemService(
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
         db.EnqueueEvent(WorkItemEvents.Updated,
-            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)]), now);
+            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause), now);
         if (item.Status != previousStatus)
         {
             db.EnqueueEvent(WorkItemEvents.StateChanged,
-                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString()), now);
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause), now);
         }
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
@@ -306,16 +339,24 @@ public sealed partial class WorkItemService(
         var people = await directory.GetPeopleAsync(personIds, cancellationToken);
         var groups = await directory.GetGroupsAsync(groupIds, cancellationToken);
 
+        var lifecycles = new Dictionary<string, LifecycleInfo?>(StringComparer.Ordinal);
+        foreach (var typeKey in items.Select(w => w.TypeKey).Distinct(StringComparer.Ordinal))
+        {
+            lifecycles[typeKey] = await schemas.GetLifecycleAsync(typeKey, cancellationToken);
+        }
+
+        // A status the lifecycle no longer has is shown by its key.
+        string StatusLabel(WorkItem w) => lifecycles[w.TypeKey]?.Find(w.Status)?.Label ?? w.Status;
         PersonRefDto Person(Guid id) => new(id, people.TryGetValue(id, out var p) ? p.DisplayName : "Unknown person");
         GroupRefDto? Group(Guid? id) => id is not { } g ? null : groups.TryGetValue(g, out var info) ? new(g, info.Key, info.Name) : new(g, "unknown", "Unknown group");
 
         return [.. items.Select(w => new WorkItemDto(
             w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.CoreTypeKey, w.Title, w.Description,
-            w.Status, w.StateCategory, w.Priority, Person(w.RequesterId), Person(w.CreatedById), Group(w.AssignmentGroupId),
+            w.Status, StatusLabel(w), w.StateCategory, w.Priority, Person(w.RequesterId), Person(w.CreatedById), Group(w.AssignmentGroupId),
             w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone()))];
     }
 
-    private async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    internal async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
     {
         if (requester == me)
         {
@@ -489,6 +530,42 @@ public sealed partial class WorkItemService(
         ["ext"] = w.Ext.DeepClone(),
     };
 
+    /// <summary>Checks a status change against the type's lifecycle and returns the target status when it is allowed.</summary>
+    private (StatusInfo? Target, WorkItemError? Error) CheckTransition(LifecycleInfo? lifecycle, WorkItem item, string status)
+    {
+        if (lifecycle is null)
+        {
+            LogNoLifecycle(logger, item.TypeKey);
+            return (null, WorkItemError.Invalid("status", "This work item's type has no lifecycle, so its status can't change."));
+        }
+
+        var target = lifecycle.Find(status);
+        if (target is null || !target.IsActive)
+        {
+            var valid = lifecycle.Statuses.Where(s => s.IsActive).Select(s => s.Key);
+            return (null, WorkItemError.Invalid("status", target is null
+                ? $"Unknown status '{status}'. Valid: {string.Join(", ", valid)}."
+                : $"Status '{status}' is no longer in use. Valid: {string.Join(", ", valid)}."));
+        }
+
+        if (lifecycle.Find(item.Status) is null)
+        {
+            // The type's lifecycle moved to a different status list; let the item move anywhere active so it can be repaired.
+            LogStatusRepair(logger, item.Id, item.Status, status);
+            return (target, null);
+        }
+
+        if (lifecycle.CanTransition(item.Status, status))
+        {
+            return (target, null);
+        }
+
+        var allowed = lifecycle.NextStatuses(item.Status).Where(s => lifecycle.Find(s) is { IsActive: true }).ToList();
+        return (null, WorkItemError.Invalid("status", allowed.Count == 0
+            ? $"'{item.Status}' is final; the work item can't change status."
+            : $"Can't move from '{item.Status}' to '{status}'. Allowed: {string.Join(", ", allowed)}."));
+    }
+
     private async Task<TypeSchemaInfo?> ResolveTypeAsync(string? typeKey, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(typeKey))
@@ -514,7 +591,7 @@ public sealed partial class WorkItemService(
         return type;
     }
 
-    private static void ApplyChanges(WorkItem item, PatchChanges changes, Guid? group, Guid? assignee, DateTimeOffset now)
+    private static void ApplyChanges(WorkItem item, PatchChanges changes, StatusInfo? newStatus, Guid? group, Guid? assignee, DateTimeOffset now)
     {
         if (changes.Title is { } title && title != item.Title)
         {
@@ -531,9 +608,9 @@ public sealed partial class WorkItemService(
             item.SetPriority(priority);
         }
 
-        if (changes.Status is { } status && status != item.Status)
+        if (newStatus is not null)
         {
-            item.SetStatus(status, now);
+            item.SetStatus(newStatus.Key, newStatus.Category, now);
         }
 
         if (group != item.AssignmentGroupId || assignee != item.AssigneeId)
@@ -696,6 +773,10 @@ public sealed partial class WorkItemService(
             .GroupBy(e => e.Path, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray(), StringComparer.Ordinal));
 
+    /// <summary>A work item to create, after the caller's permission checks.</summary>
+    internal sealed record NewWorkItem(
+        string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext);
+
     private readonly record struct Optional<T>(T Value)
     {
         public bool IsSet { get; } = true;
@@ -729,6 +810,12 @@ public sealed partial class WorkItemService(
 
     [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Concurrency conflict on work item {WorkItemId}")]
     private static partial void LogConflict(ILogger logger, Guid workItemId);
+
+    [LoggerMessage(EventId = 4005, Level = LogLevel.Error, Message = "Work item type {TypeKey} has no usable lifecycle")]
+    private static partial void LogNoLifecycle(ILogger logger, string typeKey);
+
+    [LoggerMessage(EventId = 4006, Level = LogLevel.Warning, Message = "Work item {WorkItemId} is in status {FromStatus}, which its lifecycle no longer has; allowing a move to {ToStatus}")]
+    private static partial void LogStatusRepair(ILogger logger, Guid workItemId, string fromStatus, string toStatus);
 
     [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Rules produced invalid values for work item {WorkItemId}: {Fields}")]
     private static partial void LogRuleResultRejected(ILogger logger, Guid workItemId, IReadOnlyList<string> fields);

@@ -1,0 +1,47 @@
+using System.Text.Json.Nodes;
+using Noetrum.SharedKernel.Outbox;
+
+namespace Noetrum.Modules.ServiceDesk.Contracts;
+
+/// <summary>A work item as rules and automation conditions see it.</summary>
+/// <param name="Record">
+/// Core fields at the root (<c>id</c>, <c>number</c>, <c>typeKey</c>, <c>title</c>, <c>description</c>, <c>status</c>,
+/// <c>stateCategory</c>, <c>priority</c>, <c>requesterId</c>, <c>assignmentGroupId</c>, <c>assigneeId</c>) and
+/// extension fields under <c>ext</c>.
+/// </param>
+public sealed record WorkItemSnapshot(Guid Id, string TypeKey, Guid RequesterId, JsonObject Record);
+
+/// <summary>A work item automation creates. The requester is copied from the item that triggered the rule.</summary>
+public sealed record AutomationWorkItemRequest(
+    string TypeKey,
+    string Title,
+    Guid RequesterId,
+    string? Description = null,
+    int? Priority = null,
+    Guid? AssignmentGroupId = null,
+    Guid? AssigneeId = null,
+    JsonObject? Ext = null);
+
+/// <summary>The outcome of a change automation asked for.</summary>
+/// <param name="Errors">Why the change was rejected (validation, lifecycle, assignment); empty on success.</param>
+/// <param name="IsConflict">Someone changed the item at the same moment; the change can be retried.</param>
+public sealed record WorkItemCommandResult(Guid? WorkItemId, IReadOnlyList<string> Errors, bool IsConflict = false)
+{
+    public bool Succeeded => Errors.Count == 0 && !IsConflict;
+}
+
+/// <summary>
+/// Work item changes on behalf of automation. These bypass the caller's row-level scope (automation acts for
+/// the administrator who configured it), but every other check still applies: field validation, business
+/// rules, lifecycle transitions and assignment validity. Changes are attributed to the automation rule and
+/// the events they raise carry <paramref name="cause"/> so automation can detect loops.
+/// </summary>
+public interface IWorkItemAutomation
+{
+    Task<WorkItemSnapshot?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Applies a JSON Merge Patch (<c>title</c>, <c>description</c>, <c>priority</c>, <c>status</c>, <c>assignmentGroupId</c>, <c>assigneeId</c>, <c>ext</c>).</summary>
+    Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken);
+
+    Task<WorkItemCommandResult> CreateAsync(AutomationWorkItemRequest request, EventCause cause, CancellationToken cancellationToken);
+}

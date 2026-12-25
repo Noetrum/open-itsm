@@ -20,7 +20,7 @@ public sealed class WorkItem
 
     // EF binds this constructor too: parameter names match the mapped properties.
     private WorkItem(Guid id, string typeKey, string coreTypeKey, string title, string? description, int priority,
-        Guid requesterId, Guid createdById, DateTimeOffset createdAt, JsonObject ext)
+        Guid requesterId, Guid createdById, DateTimeOffset createdAt, JsonObject ext, string status, StateCategory stateCategory)
     {
         Id = id;
         TypeKey = typeKey;
@@ -33,8 +33,8 @@ public sealed class WorkItem
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
         Ext = ext;
-        Status = WorkItemLifecycle.Initial;
-        StateCategory = StateCategory.New;
+        Status = status;
+        StateCategory = stateCategory;
     }
 
     public Guid Id { get; private init; }
@@ -81,9 +81,10 @@ public sealed class WorkItem
     [AuditIgnore]
     public uint Version { get; private set; }
 
+    /// <param name="status">The type's initial status; the caller takes it and its category from the type's lifecycle.</param>
     public static WorkItem Create(Guid id, string typeKey, string coreTypeKey, string title, string? description, int priority,
-        Guid requesterId, Guid createdById, DateTimeOffset now, JsonObject? ext) =>
-        new(id, typeKey, coreTypeKey, title, description, priority, requesterId, createdById, now, ext ?? []);
+        Guid requesterId, Guid createdById, DateTimeOffset now, JsonObject? ext, string status, StateCategory stateCategory) =>
+        new(id, typeKey, coreTypeKey, title, description, priority, requesterId, createdById, now, ext ?? [], status, stateCategory);
 
     public void SetTitle(string title) => Title = title;
 
@@ -99,12 +100,16 @@ public sealed class WorkItem
         AssigneeId = assigneeId;
     }
 
-    /// <summary>Moves to <paramref name="status"/>. The caller has already checked the transition is allowed.</summary>
-    public void SetStatus(string status, DateTimeOffset now)
+    /// <summary>
+    /// Moves to <paramref name="status"/>. The caller has already checked the transition against the type's
+    /// lifecycle and passes the status's category from it.
+    /// </summary>
+    public void SetStatus(string status, StateCategory category, DateTimeOffset now)
     {
-        if (!WorkItemLifecycle.TryGetCategory(status, out var category))
+        ArgumentException.ThrowIfNullOrWhiteSpace(status);
+        if (!Enum.IsDefined(category))
         {
-            throw new ArgumentException($"Unknown status '{status}'.", nameof(status));
+            throw new ArgumentOutOfRangeException(nameof(category), category, "Unknown state category.");
         }
 
         Status = status;

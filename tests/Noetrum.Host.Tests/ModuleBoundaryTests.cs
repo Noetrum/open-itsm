@@ -17,7 +17,7 @@ public sealed class ModuleBoundaryTests
     public void Host_composes_the_expected_modules()
     {
         Assert.Equal(
-            ["Noetrum.Modules.Access", "Noetrum.Modules.Audit", "Noetrum.Modules.Integrations", "Noetrum.Modules.Metadata", "Noetrum.Modules.People", "Noetrum.Modules.ServiceDesk"],
+            ["Noetrum.Modules.Access", "Noetrum.Modules.Audit", "Noetrum.Modules.Automation", "Noetrum.Modules.Integrations", "Noetrum.Modules.Metadata", "Noetrum.Modules.People", "Noetrum.Modules.ServiceDesk"],
             LoadModules().Select(a => a.GetName().Name!).Order(StringComparer.Ordinal));
     }
 
