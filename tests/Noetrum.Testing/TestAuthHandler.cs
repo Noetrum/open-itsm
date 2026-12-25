@@ -4,13 +4,13 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Noetrum.Host.Tests;
+namespace Noetrum.Testing;
 
 /// <summary>
 /// Authenticates from test headers so tests don't need a real identity provider:
 /// <c>X-Test-Subject</c>, <c>X-Test-Groups</c> (comma-separated) and <c>X-Test-Claims</c> (<c>type=value;...</c>).
 /// </summary>
-internal sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "Test";
@@ -38,7 +38,7 @@ internal sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOption
     }
 }
 
-internal static class TestRequests
+public static class TestRequests
 {
     public static HttpRequestMessage Get(string url, string? subject = null, string? groups = null, string? claims = null)
     {

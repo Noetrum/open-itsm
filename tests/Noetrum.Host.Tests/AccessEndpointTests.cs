@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using Noetrum.Modules.Access;
 
+using Noetrum.Testing;
+
 namespace Noetrum.Host.Tests;
 
 public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<NoetrumFactory>

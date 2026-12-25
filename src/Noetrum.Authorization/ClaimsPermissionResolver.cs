@@ -32,7 +32,7 @@ internal sealed class ClaimsPermissionResolver(
 
         var subject = principal.FindFirst(settings.SubjectClaimType)?.Value;
 
-        if (IsServicePrincipal(principal, settings))
+        if (ServicePrincipals.IsServicePrincipal(principal, settings))
         {
             return ValueTask.FromResult(ResolveServicePrincipal(principal, subject));
         }
@@ -92,8 +92,4 @@ internal sealed class ClaimsPermissionResolver(
         Log.ServicePrincipalResolved(logger, subject ?? "(none)", granted.Count, requested.Count - granted.Count);
         return new EffectivePermissions(granted, []);
     }
-
-    private static bool IsServicePrincipal(ClaimsPrincipal principal, SecurityOptions settings) =>
-        principal.HasClaim("idtyp", "app")
-        || settings.ServicePrincipalClaims.Any(m => principal.HasClaim(m.Type, m.Value));
 }

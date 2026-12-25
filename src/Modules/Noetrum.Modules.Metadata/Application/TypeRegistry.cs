@@ -1,0 +1,61 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Metadata.Data;
+using Noetrum.Modules.Metadata.Domain;
+
+namespace Noetrum.Modules.Metadata.Application;
+
+/// <summary>
+/// Cached <see cref="TypeHierarchy"/>. Writes in this process invalidate immediately; the short
+/// time-to-live bounds staleness when several instances run.
+/// </summary>
+public sealed partial class TypeRegistry(IServiceScopeFactory scopeFactory, TimeProvider timeProvider, ILogger<TypeRegistry> logger) : IDisposable
+{
+    public static readonly TimeSpan TimeToLive = TimeSpan.FromSeconds(30);
+
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private TypeHierarchy? _hierarchy;
+    private DateTimeOffset _loadedAt;
+
+    public async Task<TypeHierarchy> GetAsync(CancellationToken cancellationToken)
+    {
+        var cached = _hierarchy;
+        if (cached is not null && timeProvider.GetUtcNow() - _loadedAt < TimeToLive)
+        {
+            return cached;
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_hierarchy is not null && timeProvider.GetUtcNow() - _loadedAt < TimeToLive)
+            {
+                return _hierarchy;
+            }
+
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<MetadataDbContext>();
+
+            var types = await db.Types.AsNoTracking().ToListAsync(cancellationToken);
+            var fields = await db.Fields.AsNoTracking().ToListAsync(cancellationToken);
+            var rules = await db.Rules.AsNoTracking().ToListAsync(cancellationToken);
+
+            _hierarchy = new TypeHierarchy(types, fields, rules);
+            _loadedAt = timeProvider.GetUtcNow();
+            LogLoaded(logger, types.Count, fields.Count, rules.Count);
+            return _hierarchy;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public void Invalidate() => _hierarchy = null;
+
+    public void Dispose() => _gate.Dispose();
+
+    [LoggerMessage(EventId = 3100, Level = LogLevel.Debug, Message = "Loaded metadata: {Types} admin types, {Fields} fields, {Rules} rules")]
+    private static partial void LogLoaded(ILogger logger, int types, int fields, int rules);
+}

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Authorization;
 
+using Noetrum.Testing;
+
 namespace Noetrum.Host.Tests;
 
 /// <summary>

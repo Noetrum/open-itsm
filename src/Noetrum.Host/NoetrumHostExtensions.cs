@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Noetrum.Api.Conventions;
 using Noetrum.Modules.Access;
+using Noetrum.Modules.Audit;
+using Noetrum.Modules.Metadata;
+using Noetrum.Persistence.Auditing;
 using Scalar.AspNetCore;
 
 namespace Noetrum.Host;
@@ -15,6 +18,8 @@ public static class NoetrumHostExtensions
         var configuration = builder.Configuration;
 
         services.AddSingleton(TimeProvider.System);
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IAuditActorAccessor, HttpAuditActorAccessor>();
         services.AddApiConventions();
         services.AddOpenApi();
         services.AddHealthChecks();
@@ -41,6 +46,8 @@ public static class NoetrumHostExtensions
 
         // Modules
         services.AddAccessModule(configuration);
+        services.AddAuditModule(configuration);
+        services.AddMetadataModule(configuration);
 
         return builder;
     }
@@ -74,6 +81,8 @@ public static class NoetrumHostExtensions
 
         var api = app.MapApiV1();
         api.MapAccessEndpoints();
+        api.MapAuditEndpoints();
+        api.MapMetadataEndpoints();
 
         return app;
     }

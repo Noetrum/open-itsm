@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 
+using Noetrum.Testing;
+
 namespace Noetrum.Host.Tests;
 
 public sealed class StartupValidationTests

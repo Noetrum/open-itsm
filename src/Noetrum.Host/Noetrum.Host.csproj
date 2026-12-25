@@ -9,7 +9,10 @@
   <ItemGroup>
     <ProjectReference Include="../Noetrum.Api.Conventions/Noetrum.Api.Conventions.csproj" />
     <ProjectReference Include="../Noetrum.Authorization/Noetrum.Authorization.csproj" />
+    <ProjectReference Include="../Noetrum.Persistence/Noetrum.Persistence.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.Access/Noetrum.Modules.Access.csproj" />
+    <ProjectReference Include="../Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj" />
+    <ProjectReference Include="../Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />
   </ItemGroup>
 
 </Project>

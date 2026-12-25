@@ -8,6 +8,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Authorization;
 
+using Noetrum.Testing;
+
 namespace Noetrum.Host.Tests;
 
 /// <summary>Proves the authorization registration fails closed for undeclared or misdeclared endpoints.</summary>
