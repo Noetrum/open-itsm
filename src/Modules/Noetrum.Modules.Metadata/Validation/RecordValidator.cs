@@ -1,0 +1,198 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using Noetrum.Expressions;
+using Noetrum.Modules.Metadata.Domain;
+
+namespace Noetrum.Modules.Metadata.Validation;
+
+/// <param name="Path">Record path, e.g. <c>ext.severity</c>; empty for record-level errors.</param>
+/// <param name="Code">Machine-readable code: <c>required</c>, <c>invalid_type</c>, <c>unknown_field</c>, <c>rule</c>, ...</param>
+public sealed record FieldError(string Path, string Code, string Message, string? RuleKey = null);
+
+/// <summary>
+/// Validates a record's extension data and business rules against its resolved type. Rule
+/// conditions see the whole record (core fields at the root, extension fields under <c>ext</c>)
+/// and, on update, the prior state for <c>changed</c>/<c>previous</c>.
+/// </summary>
+public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogger<RecordValidator> logger)
+{
+    public const int DefaultTextMaxLength = 500;
+    public const int DefaultLongTextMaxLength = 100_000;
+
+    public IReadOnlyList<FieldError> Validate(ResolvedType type, JsonObject record, JsonObject? previous = null)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(record);
+
+        var errors = new List<FieldError>();
+        var context = new EvaluationContext(record, previous);
+
+        if (type.Type.IsAbstract)
+        {
+            errors.Add(new FieldError(string.Empty, "abstract_type", $"'{type.Type.Name}' is abstract; choose a concrete type."));
+        }
+
+        JsonObject ext;
+        switch (record["ext"])
+        {
+            case null:
+                ext = [];
+                break;
+            case JsonObject obj:
+                ext = obj;
+                break;
+            default:
+                errors.Add(new FieldError("ext", "invalid_type", "Extension data must be an object."));
+                return errors;
+        }
+
+        var known = type.Fields.ToDictionary(f => f.Key, StringComparer.Ordinal);
+        foreach (var (key, _) in ext)
+        {
+            if (!known.ContainsKey(key))
+            {
+                errors.Add(new FieldError($"ext.{key}", "unknown_field", $"'{key}' is not a field of '{type.Type.Name}'."));
+            }
+        }
+
+        foreach (var field in type.Fields)
+        {
+            ValidateField(field, ext[field.Key], context, errors);
+        }
+
+        foreach (var rule in type.Rules.Where(r => r.Kind == RuleKind.Validation))
+        {
+            var path = rule.FieldKey is null ? string.Empty : $"ext.{rule.FieldKey}";
+            if (!Passes(rule.Condition, context, rule.RuleKey, valueOnError: false))
+            {
+                errors.Add(new FieldError(path, "rule", rule.Message, rule.RuleKey));
+            }
+        }
+
+        return errors;
+    }
+
+    private void ValidateField(FieldDefinition field, JsonNode? value, EvaluationContext context, List<FieldError> errors)
+    {
+        var path = $"ext.{field.Key}";
+
+        if (IsEmpty(value))
+        {
+            var required = field.IsRequired
+                || (field.RequiredWhen is not null && Passes(field.RequiredWhen, context, $"{field.Key}.requiredWhen", valueOnError: true));
+            if (required)
+            {
+                errors.Add(new FieldError(path, "required", $"{field.Label} is required."));
+            }
+
+            return;
+        }
+
+        var problem = CheckType(field, value!);
+        if (problem is not null)
+        {
+            errors.Add(new FieldError(path, "invalid_type", $"{field.Label} {problem}."));
+        }
+    }
+
+    private static string? CheckType(FieldDefinition field, JsonNode value)
+    {
+        var kind = value.GetValueKind();
+        switch (field.FieldType)
+        {
+            case FieldType.Text:
+            case FieldType.LongText:
+                if (kind != JsonValueKind.String)
+                {
+                    return "must be text";
+                }
+
+                var max = field.MaxLength ?? (field.FieldType == FieldType.Text ? DefaultTextMaxLength : DefaultLongTextMaxLength);
+                return value.GetValue<string>().Length > max ? $"must be at most {max} characters" : null;
+
+            case FieldType.WholeNumber:
+                if (kind != JsonValueKind.Number)
+                {
+                    return "must be a whole number";
+                }
+
+                var number = JsonSemantics.ToNumber(value);
+                return Math.Floor(number) == number && Math.Abs(number) <= 9_007_199_254_740_991 ? null : "must be a whole number";
+
+            case FieldType.Number:
+                return kind == JsonValueKind.Number ? null : "must be a number";
+
+            case FieldType.Boolean:
+                return kind is JsonValueKind.True or JsonValueKind.False ? null : "must be true or false";
+
+            case FieldType.Date:
+                return kind == JsonValueKind.String
+                    && DateOnly.TryParseExact(value.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                    ? null
+                    : "must be a date (YYYY-MM-DD)";
+
+            case FieldType.DateTime:
+                return kind == JsonValueKind.String
+                    && IsoDateTimeWithOffset().IsMatch(value.GetValue<string>())
+                    && DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                    ? null
+                    : "must be an ISO 8601 date-time with a time zone offset";
+
+            case FieldType.Choice:
+                return kind == JsonValueKind.String && field.Options.Contains(value.GetValue<string>(), StringComparer.Ordinal)
+                    ? null
+                    : "must be one of the allowed options";
+
+            case FieldType.MultiChoice:
+                if (value is not JsonArray items)
+                {
+                    return "must be a list of options";
+                }
+
+                var selected = items.Select(i => i?.GetValueKind() == JsonValueKind.String ? i.GetValue<string>() : null).ToList();
+                return selected.All(s => s is not null && field.Options.Contains(s, StringComparer.Ordinal))
+                    && selected.Distinct(StringComparer.Ordinal).Count() == selected.Count
+                    ? null
+                    : "must contain distinct allowed options";
+
+            case FieldType.Person:
+            case FieldType.Group:
+            case FieldType.Reference:
+                return kind == JsonValueKind.String && Guid.TryParse(value.GetValue<string>(), out _) ? null : "must be an identifier";
+
+            default:
+                return "has an unsupported type";
+        }
+    }
+
+    /// <summary>
+    /// Evaluates a condition. On an evaluation error the caller's fail-closed value is used:
+    /// a validation rule counts as failed, a required-when counts as required.
+    /// </summary>
+    private bool Passes(JsonObject condition, EvaluationContext context, string source, bool valueOnError)
+    {
+        try
+        {
+            return evaluator.IsTruthy(condition, context);
+        }
+        catch (JsonLogicException ex)
+        {
+            LogConditionFailed(logger, ex, source);
+            return valueOnError;
+        }
+    }
+
+    private static bool IsEmpty(JsonNode? value) =>
+        value is null
+        || (value.GetValueKind() == JsonValueKind.String && value.GetValue<string>().Length == 0)
+        || (value is JsonArray array && array.Count == 0);
+
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,7})?)?(Z|[+-]\d{2}:\d{2})$")]
+    private static partial Regex IsoDateTimeWithOffset();
+
+    [LoggerMessage(EventId = 3000, Level = LogLevel.Error, Message = "Condition {Source} failed to evaluate; treating it as failed")]
+    private static partial void LogConditionFailed(ILogger logger, Exception exception, string source);
+}

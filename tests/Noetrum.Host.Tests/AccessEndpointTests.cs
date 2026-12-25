@@ -1,0 +1,103 @@
+using System.Net;
+using System.Net.Http.Json;
+using Noetrum.Modules.Access;
+
+using Noetrum.Testing;
+
+namespace Noetrum.Host.Tests;
+
+public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<NoetrumFactory>
+{
+    private readonly HttpClient _client = factory.CreateClient();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Health_is_anonymous()
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/health"), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/roles")]
+    [InlineData("/api/v1/permissions")]
+    public async Task Api_rejects_anonymous_callers(string url)
+    {
+        var response = await _client.SendAsync(TestRequests.Get(url), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task New_user_sees_only_self_service()
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/api/v1/me", "alice"), Ct);
+        response.EnsureSuccessStatusCode();
+        var me = await response.Content.ReadFromJsonAsync<MeResponse>(Ct);
+
+        Assert.Equal("alice", me!.Subject);
+        Assert.Equal(["self_service"], me.Roles);
+        Assert.Contains(me.Permissions, p => p.Permission == "workitems.read" && p.Scopes.SequenceEqual(["Own"]));
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.Forbidden)]
+    [InlineData("itsm-agents", HttpStatusCode.Forbidden)]
+    [InlineData("itsm-auditors", HttpStatusCode.OK)]
+    public async Task Roles_endpoint_requires_roles_read(string? groups, HttpStatusCode expected)
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/api/v1/roles", "bob", groups), Ct);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Roles_endpoint_lists_built_in_roles_with_privilege_flags()
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/api/v1/roles", "carol", "itsm-auditors"), Ct);
+        var roles = await response.Content.ReadFromJsonAsync<List<RoleDto>>(Ct);
+
+        Assert.Contains(roles!, r => r.Key == "system_administrator" && r.IsPrivileged);
+        Assert.Contains(roles!, r => r.Key == "self_service" && !r.IsPrivileged);
+    }
+
+    [Fact]
+    public async Task Service_principal_without_explicit_grant_is_forbidden()
+    {
+        var response = await _client.SendAsync(
+            TestRequests.Get("/api/v1/permissions", "svc-sync", claims: "idtyp=app;roles=workitems.read"), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Service_principal_with_explicit_grant_is_allowed()
+    {
+        var response = await _client.SendAsync(
+            TestRequests.Get("/api/v1/permissions", "svc-audit", claims: "idtyp=app;roles=roles.read"), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Api_responses_carry_security_headers()
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/api/v1/me", "alice"), Ct);
+
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Equal("default-src 'none'; frame-ancestors 'none'", response.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task Api_docs_are_not_exposed_by_default()
+    {
+        var response = await _client.SendAsync(TestRequests.Get("/openapi/v1.json"), Ct);
+
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+}

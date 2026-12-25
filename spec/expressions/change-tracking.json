@@ -1,0 +1,26 @@
+[
+  { "description": "changed: value differs", "rule": { "changed": "priority" }, "data": { "priority": 1 }, "previous": { "priority": 2 }, "expected": true },
+  { "description": "changed: value same", "rule": { "changed": "priority" }, "data": { "priority": 2 }, "previous": { "priority": 2 }, "expected": false },
+  { "description": "changed: numeric equality ignores representation", "rule": { "changed": "n" }, "data": { "n": 1.0 }, "previous": { "n": 1 }, "expected": false },
+  { "description": "changed: nested ext field", "rule": { "changed": "ext.severity" }, "data": { "ext": { "severity": "high" } }, "previous": { "ext": { "severity": "low" } }, "expected": true },
+  { "description": "changed: field cleared", "rule": { "changed": "owner" }, "data": {}, "previous": { "owner": "alice" }, "expected": true },
+  { "description": "changed: object compared structurally", "rule": { "changed": "tags" }, "data": { "tags": { "a": 1, "b": 2 } }, "previous": { "tags": { "b": 2, "a": 1 } }, "expected": false },
+  { "description": "changed: on create, set field counts as changed", "rule": { "changed": "priority" }, "data": { "priority": 1 }, "expected": true },
+  { "description": "changed: on create, unset field is unchanged", "rule": { "changed": "priority" }, "data": {}, "expected": false },
+  { "description": "previous: prior value", "rule": { "previous": "status" }, "data": { "status": "Resolved" }, "previous": { "status": "Active" }, "expected": "Active" },
+  { "description": "previous: default when absent", "rule": { "previous": ["status", "None"] }, "data": { "status": "New" }, "expected": "None" },
+  {
+    "description": "transition rule: Active -> Resolved",
+    "rule": { "and": [{ "changed": "status" }, { "==": [{ "previous": "status" }, "Active"] }, { "==": [{ "var": "status" }, "Resolved"] }] },
+    "data": { "status": "Resolved" },
+    "previous": { "status": "Active" },
+    "expected": true
+  },
+  {
+    "description": "previous is not visible inside map items",
+    "rule": { "map": [{ "var": "xs" }, { "previous": ["x", "none"] }] },
+    "data": { "xs": [{ "x": 1 }] },
+    "previous": { "x": 9 },
+    "expected": ["none"]
+  }
+]

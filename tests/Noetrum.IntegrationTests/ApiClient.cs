@@ -1,0 +1,35 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Noetrum.Testing;
+
+namespace Noetrum.IntegrationTests;
+
+/// <summary>Sends requests as a named test user. Groups map to roles in <see cref="NoetrumFactory"/>.</summary>
+internal sealed class ApiClient(HttpClient http, string subject, string? groups = null)
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    public Task<HttpResponseMessage> GetAsync(string url) => SendAsync(HttpMethod.Get, url, null);
+
+    public Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
+
+    public async Task<T> GetJsonAsync<T>(string url)
+    {
+        var response = await GetAsync(url);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<T>(Json, TestContext.Current.CancellationToken))!;
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)
+    {
+        var request = TestRequests.Get(url, subject, groups);
+        request.Method = method;
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body, options: Json);
+        }
+
+        return http.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+}

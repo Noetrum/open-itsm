@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Noetrum.Api.Conventions/Noetrum.Api.Conventions.csproj" />
+    <Project Path="src/Noetrum.Authorization/Noetrum.Authorization.csproj" />
+    <Project Path="src/Noetrum.Expressions/Noetrum.Expressions.csproj" />
+    <Project Path="src/Noetrum.Host/Noetrum.Host.csproj" />
+    <Project Path="src/Noetrum.Persistence/Noetrum.Persistence.csproj" />
+    <Project Path="src/Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Noetrum.Modules.Access/Noetrum.Modules.Access.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Noetrum.Authorization.Tests/Noetrum.Authorization.Tests.csproj" />
+    <Project Path="tests/Noetrum.Expressions.Tests/Noetrum.Expressions.Tests.csproj" />
+    <Project Path="tests/Noetrum.Host.Tests/Noetrum.Host.Tests.csproj" />
+    <Project Path="tests/Noetrum.IntegrationTests/Noetrum.IntegrationTests.csproj" />
+    <Project Path="tests/Noetrum.Modules.Metadata.Tests/Noetrum.Modules.Metadata.Tests.csproj" />
+    <Project Path="tests/Noetrum.Persistence.Tests/Noetrum.Persistence.Tests.csproj" />
+    <Project Path="tests/Noetrum.SharedKernel.Tests/Noetrum.SharedKernel.Tests.csproj" />
+    <Project Path="tests/Noetrum.Testing/Noetrum.Testing.csproj" />
+  </Folder>
+</Solution>

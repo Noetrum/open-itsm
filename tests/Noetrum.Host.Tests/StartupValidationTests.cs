@@ -1,0 +1,21 @@
+using Microsoft.Extensions.Options;
+
+using Noetrum.Testing;
+
+namespace Noetrum.Host.Tests;
+
+public sealed class StartupValidationTests
+{
+    [Theory]
+    [InlineData("Oidc:Authority", "")]
+    [InlineData("Oidc:Authority", "http://idp.example.test/realms/noetrum")]
+    [InlineData("Oidc:Audience", "")]
+    [InlineData("Security:GroupRoleMappings:it-admins:0", "system_administrator")]
+    [InlineData("Security:GroupRoleMappings:it-admins:0", "no_such_role")]
+    public void Insecure_or_invalid_configuration_stops_startup(string key, string value)
+    {
+        using var factory = new NoetrumFactory().WithSetting(key, value);
+
+        Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+    }
+}

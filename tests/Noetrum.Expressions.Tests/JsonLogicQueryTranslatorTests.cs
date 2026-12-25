@@ -1,0 +1,102 @@
+using System.Text.Json.Nodes;
+using Noetrum.Expressions.Queries;
+
+namespace Noetrum.Expressions.Tests;
+
+public sealed class JsonLogicQueryTranslatorTests
+{
+    private enum Status
+    {
+        New,
+        Active,
+        Resolved,
+    }
+
+    private sealed record Ticket(int Number, int Priority, string Category, string? Title, Status Status, bool IsMajor, DateTimeOffset? DueAt);
+
+    private static readonly DateTimeOffset Noon = new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
+
+    private static readonly Ticket[] Tickets =
+    [
+        new(1, 1, "Network", "VPN down", Status.Active, true, Noon),
+        new(2, 3, "Hardware", "Broken mouse", Status.New, false, null),
+        new(3, 2, "Security", null, Status.Resolved, false, Noon.AddHours(4)),
+        new(4, 4, "Network", "Slow wifi", Status.Resolved, false, Noon.AddHours(-4)),
+    ];
+
+    private static readonly FieldMap<Ticket> Fields = new FieldMap<Ticket>()
+        .Map("priority", t => t.Priority)
+        .Map("category", t => t.Category)
+        .Map("title", t => t.Title)
+        .Map("status", t => t.Status)
+        .Map("isMajor", t => t.IsMajor)
+        .Map("dueAt", t => t.DueAt);
+
+    [Theory]
+    [InlineData("""{"==": [{"var": "priority"}, 1]}""", new[] { 1 })]
+    [InlineData("""{"==": [1, {"var": "priority"}]}""", new[] { 1 })]
+    [InlineData("""{"!=": [{"var": "category"}, "Network"]}""", new[] { 2, 3 })]
+    [InlineData("""{"<=": [{"var": "priority"}, 2]}""", new[] { 1, 3 })]
+    [InlineData("""{"<": [1, {"var": "priority"}, 4]}""", new[] { 2, 3 })]
+    [InlineData("""{">": [{"var": "category"}, "Network"]}""", new[] { 3 })]
+    [InlineData("""{"in": [{"var": "category"}, ["Network", "Security"]]}""", new[] { 1, 3, 4 })]
+    [InlineData("""{"in": ["wifi", {"var": "title"}]}""", new[] { 4 })]
+    [InlineData("""{"==": [{"var": "status"}, "resolved"]}""", new[] { 3, 4 })]
+    [InlineData("""{"==": [{"var": "title"}, null]}""", new[] { 3 })]
+    [InlineData("""{"var": "isMajor"}""", new[] { 1 })]
+    [InlineData("""{"!": {"var": "isMajor"}}""", new[] { 2, 3, 4 })]
+    [InlineData("""{">": [{"var": "dueAt"}, "2026-12-24T12:00:00Z"]}""", new[] { 3 })]
+    [InlineData("""{"and": [{"==": [{"var": "category"}, "Network"]}, {"or": [{"var": "isMajor"}, {">=": [{"var": "priority"}, 4]}]}]}""", new[] { 1, 4 })]
+    [InlineData("""{"and": []}""", new[] { 1, 2, 3, 4 })]
+    [InlineData("true", new[] { 1, 2, 3, 4 })]
+    public void Translated_predicate_filters_rows(string rule, int[] expected)
+    {
+        var predicate = JsonLogicQueryTranslator.ToPredicate(JsonNode.Parse(rule), Fields);
+
+        var actual = Tickets.AsQueryable().Where(predicate).Select(t => t.Number).ToArray();
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData("""{"==": [{"var": "unknown"}, 1]}""", "not queryable")]
+    [InlineData("""{"==": [{"var": "priority"}, "high"]}""", "cannot be converted")]
+    [InlineData("""{"==": [{"var": "category"}, 5]}""", "Expected a string")]
+    [InlineData("""{"==": [1, 1]}""", "at least one field")]
+    [InlineData("""{"cat": ["a", "b"]}""", "cannot be used in queries")]
+    [InlineData("""{"var": "priority"}""", "not a boolean")]
+    [InlineData("""{"==": [{"var": ["priority", 1]}, 1]}""", "default values")]
+    [InlineData("""{"==": [{"var": "priority"}, null]}""", "non-nullable")]
+    public void Untranslatable_rules_report_why(string rule, string expectedError)
+    {
+        var ok = JsonLogicQueryTranslator.CanTranslate(JsonNode.Parse(rule), Fields, out var error);
+
+        Assert.False(ok);
+        Assert.Contains(expectedError, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Fallback_resolver_handles_unmapped_paths()
+    {
+        var fields = new FieldMap<Ticket>().MapFallback((row, path) =>
+            path == "ext.number" ? System.Linq.Expressions.Expression.Property(row, nameof(Ticket.Number)) : null);
+
+        var predicate = JsonLogicQueryTranslator.ToPredicate(JsonNode.Parse("""{">": [{"var": "ext.number"}, 2]}"""), fields);
+
+        Assert.Equal([3, 4], Tickets.AsQueryable().Where(predicate).Select(t => t.Number));
+    }
+
+    [Fact]
+    public void Translation_agrees_with_in_memory_evaluation()
+    {
+        var evaluator = JsonLogicEvaluator.CreateDefault();
+        var rule = JsonNode.Parse("""{"and": [{">=": [{"var": "priority"}, 2]}, {"in": [{"var": "category"}, ["Network", "Hardware"]]}]}""");
+        var predicate = JsonLogicQueryTranslator.ToPredicate(rule, Fields).Compile();
+
+        foreach (var ticket in Tickets)
+        {
+            var data = new JsonObject { ["priority"] = ticket.Priority, ["category"] = ticket.Category };
+            Assert.Equal(predicate(ticket), evaluator.IsTruthy(rule, new EvaluationContext(data)));
+        }
+    }
+}
