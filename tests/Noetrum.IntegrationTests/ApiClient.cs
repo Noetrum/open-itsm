@@ -14,6 +14,20 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
 
     public Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
 
+    /// <summary>JSON Merge Patch (<c>application/merge-patch+json</c>) with an optional If-Match header.</summary>
+    public Task<HttpResponseMessage> PatchAsync(string url, string mergePatch, string? ifMatch)
+    {
+        var request = TestRequests.Get(url, subject, groups);
+        request.Method = HttpMethod.Patch;
+        request.Content = new StringContent(mergePatch, System.Text.Encoding.UTF8, "application/merge-patch+json");
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return http.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     public async Task<T> GetJsonAsync<T>(string url)
     {
         var response = await GetAsync(url);

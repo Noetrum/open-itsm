@@ -1,0 +1,326 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Noetrum.Authorization;
+using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Data;
+using Noetrum.SharedKernel.Domain;
+
+namespace Noetrum.Modules.ServiceDesk.Tests;
+
+/// <summary>Service rules against EF InMemory. Row versions and SQL behaviour are covered by the Postgres integration tests.</summary>
+public sealed class WorkItemServiceTests : IAsyncDisposable
+{
+    private readonly FakeTimeProvider _time = new(Callers.Now);
+    private readonly FakeCurrentCaller _caller = new();
+    private readonly FakeTypeSchemaService _schemas = new();
+    private readonly ServiceProvider _services;
+
+    public WorkItemServiceTests()
+    {
+        var database = Guid.NewGuid().ToString();
+        _services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<TimeProvider>(_time)
+            .AddSingleton<ICurrentCaller>(_caller)
+            .AddSingleton<ITypeSchemaService>(_schemas)
+            .AddDbContext<ServiceDeskDbContext>(o => o.UseInMemoryDatabase(database))
+            .AddScoped<WorkItemService>()
+            .BuildServiceProvider();
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static string ETag(VersionedWorkItem item) => WorkItemService.FormatETag(item.Version);
+
+    public async ValueTask DisposeAsync() => await _services.DisposeAsync();
+
+    // A fresh scope per call, like one HTTP request each.
+    private async Task<T> As<T>(Caller caller, Func<WorkItemService, Task<T>> action)
+    {
+        _caller.Caller = caller;
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<WorkItemService>());
+    }
+
+    private Task<WorkItemResult<VersionedWorkItem>> Create(Caller caller, CreateWorkItemRequest request) =>
+        As(caller, s => s.CreateAsync(request, Ct));
+
+    private Task<WorkItemResult<VersionedWorkItem>> Patch(Caller caller, Guid id, string patch, string? ifMatch) =>
+        As(caller, s => s.UpdateAsync(id, JsonNode.Parse(patch)!.AsObject(), ifMatch, Ct));
+
+    private static CreateWorkItemRequest Incident(string? requester = null, string? group = null, string? assignee = null, JsonObject? ext = null) =>
+        new("incident", "  VPN is down  ", "Since 9am", null, requester, group, assignee, ext);
+
+    private async Task<VersionedWorkItem> Seed(string requester = "alice", string? group = null)
+    {
+        var manager = Callers.Person("mia", BuiltInRoles.ServiceDeskManager);
+        var result = await Create(manager, Incident(requester, group));
+        Assert.Null(result.Error);
+        return result.Value!;
+    }
+
+    [Fact]
+    public async Task Self_service_creates_for_themselves_with_defaults()
+    {
+        var result = await Create(Callers.Person("alice"), Incident());
+
+        Assert.Null(result.Error);
+        var item = result.Value!.Item;
+        Assert.Equal("VPN is down", item.Title);
+        Assert.Equal("alice", item.Requester);
+        Assert.Equal("alice", item.CreatedBy);
+        Assert.Equal(3, item.Priority);
+        Assert.Equal("new", item.Status);
+        Assert.Equal(StateCategory.New, item.StateCategory);
+        Assert.Equal("incident", item.CoreTypeKey);
+        Assert.Equal(Callers.Now, item.CreatedAt);
+    }
+
+    [Fact]
+    public async Task Creating_for_someone_else_requires_create_on_behalf()
+    {
+        var denied = await Create(Callers.Person("alice"), Incident(requester: "bob"));
+        var allowed = await Create(Callers.Person("ann", BuiltInRoles.Agent), Incident(requester: "bob"));
+
+        Assert.Equal(WorkItemErrorKind.Forbidden, denied.Error?.Kind);
+        Assert.Equal("bob", allowed.Value?.Item.Requester);
+        Assert.Equal("ann", allowed.Value?.Item.CreatedBy);
+    }
+
+    [Fact]
+    public async Task Self_service_cannot_route_their_ticket()
+    {
+        var result = await Create(Callers.Person("alice"), Incident(group: "network"));
+
+        Assert.Equal(WorkItemErrorKind.Forbidden, result.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Caller_without_subject_cannot_create()
+    {
+        var result = await Create(Callers.WithoutSubject(BuiltInRoles.ServiceDeskManager), Incident());
+
+        Assert.Equal(WorkItemErrorKind.Forbidden, result.Error?.Kind);
+    }
+
+    [Theory]
+    [InlineData(null, "typeKey")]
+    [InlineData("nope", "typeKey")]
+    [InlineData("work_item", "typeKey")]
+    [InlineData("server", "typeKey")]
+    public async Task Type_must_be_a_concrete_work_item_type(string? typeKey, string field)
+    {
+        var result = await Create(Callers.Person("alice"), Incident() with { TypeKey = typeKey });
+
+        Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
+        Assert.True(result.Error!.Errors.ContainsKey(field));
+    }
+
+    [Fact]
+    public async Task Core_fields_are_validated_together()
+    {
+        var result = await Create(Callers.Person("alice"), new CreateWorkItemRequest("incident", " ", null, 9, null, null, null, null));
+
+        Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
+        Assert.Equal(["priority", "title"], result.Error!.Errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Derived_type_fields_are_validated_by_metadata()
+    {
+        var missing = await Create(Callers.Person("alice"), Incident() with { TypeKey = "security_incident" });
+        var ok = await Create(Callers.Person("alice"), Incident(ext: new JsonObject { ["severity"] = "high" }) with { TypeKey = "security_incident" });
+
+        Assert.Equal(["ext.severity"], missing.Error!.Errors.Keys);
+        Assert.Equal("incident", ok.Value!.Item.CoreTypeKey);
+        Assert.Equal("high", ok.Value.Item.Ext["severity"]!.GetValue<string>());
+
+        var record = _schemas.Validations[^1].Record;
+        Assert.Equal("VPN is down", record["title"]!.GetValue<string>());
+        Assert.Equal("new", record["status"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Items_outside_read_scope_are_not_found()
+    {
+        var seeded = await Seed(requester: "alice");
+
+        var bob = await As(Callers.Person("bob"), s => s.GetAsync(seeded.Item.Id, Ct));
+        var alice = await As(Callers.Person("alice"), s => s.GetAsync(seeded.Item.Id, Ct));
+
+        Assert.Equal(WorkItemErrorKind.NotFound, bob.Error?.Kind);
+        Assert.Null(alice.Error);
+    }
+
+    [Fact]
+    public async Task List_is_filtered_by_scope_and_pages_newest_first()
+    {
+        var first = await Seed(requester: "alice");
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await Seed(requester: "bob");
+        _time.Advance(TimeSpan.FromMinutes(1));
+        var third = await Seed(requester: "alice");
+
+        var page1 = await As(Callers.Person("alice"), s => s.ListAsync(new WorkItemQuery(null, null, null, null, 1), Ct));
+        var page2 = await As(Callers.Person("alice"), s => s.ListAsync(new WorkItemQuery(null, null, null, page1.Value!.NextBefore, 1), Ct));
+
+        Assert.Equal([third.Item.Id], page1.Value!.Items.Select(i => i.Id));
+        Assert.Equal([first.Item.Id], page2.Value!.Items.Select(i => i.Id));
+        Assert.Null(page2.Value.NextBefore);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public async Task List_limit_is_bounded(int limit)
+    {
+        var result = await As(Callers.Person("alice"), s => s.ListAsync(new WorkItemQuery(null, null, null, null, limit), Ct));
+
+        Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Update_requires_if_match()
+    {
+        var seeded = await Seed(group: "network");
+        var agent = Callers.Person("bob", BuiltInRoles.Agent, "network");
+
+        var missing = await Patch(agent, seeded.Item.Id, """{"priority":2}""", null);
+        var stale = await Patch(agent, seeded.Item.Id, """{"priority":2}""", "\"999\"");
+        var wildcard = await Patch(agent, seeded.Item.Id, """{"priority":2}""", "*");
+
+        Assert.Equal(WorkItemErrorKind.PreconditionRequired, missing.Error?.Kind);
+        Assert.Equal(WorkItemErrorKind.PreconditionFailed, stale.Error?.Kind);
+        Assert.Equal(WorkItemErrorKind.PreconditionFailed, wildcard.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Agent_updates_a_group_item()
+    {
+        var seeded = await Seed(group: "network");
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        var result = await Patch(Callers.Person("bob", BuiltInRoles.Agent, "network"), seeded.Item.Id,
+            """{"title":"VPN down for all","priority":1,"status":"in_progress","assignee":"bob"}""", ETag(seeded));
+
+        Assert.Null(result.Error);
+        var item = result.Value!.Item;
+        Assert.Equal("VPN down for all", item.Title);
+        Assert.Equal(1, item.Priority);
+        Assert.Equal(StateCategory.Active, item.StateCategory);
+        Assert.Equal("bob", item.Assignee);
+        Assert.Equal(Callers.Now.AddMinutes(5), item.UpdatedAt);
+        Assert.Equal("new", _schemas.Validations[^1].Previous!["status"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Viewer_without_update_scope_is_forbidden_not_hidden()
+    {
+        var seeded = await Seed(requester: "alice");
+
+        var auditor = await Patch(Callers.Person("aud", BuiltInRoles.Auditor), seeded.Item.Id, """{"priority":1}""", ETag(seeded));
+        var requester = await Patch(Callers.Person("alice", BuiltInRoles.Agent), seeded.Item.Id, """{"priority":1}""", ETag(seeded));
+        var stranger = await Patch(Callers.Person("bob", BuiltInRoles.Agent, "network"), seeded.Item.Id, """{"priority":1}""", ETag(seeded));
+
+        Assert.Equal(WorkItemErrorKind.Forbidden, auditor.Error?.Kind);
+        Assert.Equal(WorkItemErrorKind.Forbidden, requester.Error?.Kind);
+        Assert.Equal(WorkItemErrorKind.NotFound, stranger.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Agent_cannot_reroute_to_another_group()
+    {
+        var seeded = await Seed(group: "network");
+
+        var result = await Patch(Callers.Person("bob", BuiltInRoles.Agent, "network"), seeded.Item.Id, """{"assignmentGroup":"hr"}""", ETag(seeded));
+
+        Assert.Equal(WorkItemErrorKind.Forbidden, result.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Invalid_transitions_and_statuses_are_rejected()
+    {
+        var seeded = await Seed(group: "network");
+        var agent = Callers.Person("bob", BuiltInRoles.Agent, "network");
+        var closed = await Patch(agent, seeded.Item.Id, """{"status":"closed"}""", ETag(seeded));
+
+        var reopen = await Patch(agent, seeded.Item.Id, """{"status":"in_progress"}""", ETag(closed.Value!));
+        var unknown = await Patch(agent, seeded.Item.Id, """{"status":"done"}""", ETag(closed.Value!));
+
+        Assert.Equal(WorkItemErrorKind.Validation, reopen.Error?.Kind);
+        Assert.Contains("final", reopen.Error!.Detail, StringComparison.Ordinal);
+        Assert.Equal(WorkItemErrorKind.Validation, unknown.Error?.Kind);
+    }
+
+    [Theory]
+    [InlineData("""{"requester":"mallory"}""", "requester")]
+    [InlineData("""{"typeKey":"problem"}""", "typeKey")]
+    [InlineData("""{"isAdmin":true}""", "isAdmin")]
+    [InlineData("""{"title":null}""", "title")]
+    [InlineData("""{"title":42}""", "title")]
+    [InlineData("""{"priority":"high"}""", "priority")]
+    [InlineData("""{"priority":0}""", "priority")]
+    [InlineData("""{"ext":[1]}""", "ext")]
+    public async Task Patch_rejects_read_only_unknown_and_malformed_fields(string patch, string field)
+    {
+        var seeded = await Seed(group: "network");
+
+        var result = await Patch(Callers.Person("mia", BuiltInRoles.ServiceDeskManager), seeded.Item.Id, patch, ETag(seeded));
+
+        Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
+        Assert.True(result.Error!.Errors.ContainsKey(field), string.Join(",", result.Error.Errors.Keys));
+    }
+
+    [Fact]
+    public async Task Ext_is_merge_patched()
+    {
+        var manager = Callers.Person("mia", BuiltInRoles.ServiceDeskManager);
+        var created = await Create(manager, Incident(ext: new JsonObject { ["severity"] = "high", ["vector"] = "email" }) with { TypeKey = "security_incident" });
+
+        var patched = await Patch(manager, created.Value!.Item.Id, """{"ext":{"vector":null,"host":"web01"}}""", ETag(created.Value));
+
+        Assert.Null(patched.Error);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"severity":"high","host":"web01"}"""), patched.Value!.Item.Ext));
+    }
+
+    [Fact]
+    public async Task Metadata_errors_block_the_update()
+    {
+        var manager = Callers.Person("mia", BuiltInRoles.ServiceDeskManager);
+        var created = await Create(manager, Incident(ext: new JsonObject { ["severity"] = "high" }) with { TypeKey = "security_incident" });
+
+        var result = await Patch(manager, created.Value!.Item.Id, """{"ext":{"severity":null}}""", ETag(created.Value));
+        var reread = await As(manager, s => s.GetAsync(created.Value.Item.Id, Ct));
+
+        Assert.Equal(["ext.severity"], result.Error!.Errors.Keys);
+        Assert.Equal("high", reread.Value!.Item.Ext["severity"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Empty_patch_changes_nothing()
+    {
+        var seeded = await Seed(group: "network");
+        _time.Advance(TimeSpan.FromHours(1));
+
+        var result = await Patch(Callers.Person("mia", BuiltInRoles.ServiceDeskManager), seeded.Item.Id, """{"title":"VPN is down"}""", ETag(seeded));
+
+        Assert.Equal(Callers.Now, result.Value!.Item.UpdatedAt);
+    }
+
+    [Theory]
+    [InlineData("\"12\"", true, 12u)]
+    [InlineData(" \"0\" ", true, 0u)]
+    [InlineData("W/\"12\"", false, 0u)]
+    [InlineData("12", false, 0u)]
+    [InlineData("\"12\", \"13\"", false, 0u)]
+    [InlineData("\"-1\"", false, 0u)]
+    [InlineData("*", false, 0u)]
+    public void ETag_parsing_is_strict(string header, bool ok, uint expected)
+    {
+        Assert.Equal(ok, WorkItemService.TryParseETag(header, out var version));
+        Assert.Equal(expected, version);
+    }
+}

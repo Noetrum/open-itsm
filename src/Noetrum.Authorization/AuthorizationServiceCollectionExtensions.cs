@@ -38,6 +38,8 @@ public static class AuthorizationServiceCollectionExtensions
 
         services.TryAddSingleton<IPermissionResolver, ClaimsPermissionResolver>();
         services.TryAddScoped<RequestPermissions>();
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<ICurrentCaller, HttpCurrentCaller>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         services.AddAuthorization(options =>

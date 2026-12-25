@@ -2,10 +2,14 @@ using System.Reflection;
 
 namespace Noetrum.Host.Tests;
 
-/// <summary>Modules talk through public contracts and events in shared libraries, never by referencing each other.</summary>
+/// <summary>
+/// Modules talk through public contracts and events, never by referencing each other. A module may
+/// reference another module's <c>.Contracts</c> assembly; contracts assemblies reference no module.
+/// </summary>
 public sealed class ModuleBoundaryTests
 {
     private const string ModulePrefix = "Noetrum.Modules.";
+    private const string ContractsSuffix = ".Contracts";
 
     public static TheoryData<string> Modules => [.. LoadModules().Select(a => a.GetName().Name!)];
 
@@ -13,7 +17,7 @@ public sealed class ModuleBoundaryTests
     public void Host_composes_the_expected_modules()
     {
         Assert.Equal(
-            ["Noetrum.Modules.Access", "Noetrum.Modules.Audit", "Noetrum.Modules.Metadata"],
+            ["Noetrum.Modules.Access", "Noetrum.Modules.Audit", "Noetrum.Modules.Metadata", "Noetrum.Modules.ServiceDesk"],
             LoadModules().Select(a => a.GetName().Name!).Order(StringComparer.Ordinal));
     }
 
@@ -25,14 +29,47 @@ public sealed class ModuleBoundaryTests
 
         var offending = assembly.GetReferencedAssemblies()
             .Select(r => r.Name!)
-            .Where(name => name.StartsWith(ModulePrefix, StringComparison.Ordinal) && name != module)
+            .Where(name => name.StartsWith(ModulePrefix, StringComparison.Ordinal) && name != module && !IsContracts(name))
             .ToList();
 
         Assert.True(offending.Count == 0, $"{module} references {string.Join(", ", offending)}");
     }
 
+    [Fact]
+    public void ServiceDesk_uses_Metadata_only_through_its_contracts()
+    {
+        var references = Assembly.Load("Noetrum.Modules.ServiceDesk").GetReferencedAssemblies().Select(r => r.Name).ToList();
+
+        Assert.Contains("Noetrum.Modules.Metadata.Contracts", references);
+        Assert.DoesNotContain("Noetrum.Modules.Metadata", references);
+    }
+
+    [Fact]
+    public void Contracts_assemblies_reference_no_module()
+    {
+        var contracts = LoadModules()
+            .SelectMany(m => m.GetReferencedAssemblies())
+            .Where(r => IsContracts(r.Name!))
+            .DistinctBy(r => r.Name)
+            .Select(Assembly.Load)
+            .ToList();
+
+        Assert.NotEmpty(contracts);
+        foreach (var assembly in contracts)
+        {
+            var offending = assembly.GetReferencedAssemblies()
+                .Select(r => r.Name!)
+                .Where(name => name.StartsWith(ModulePrefix, StringComparison.Ordinal))
+                .ToList();
+
+            Assert.True(offending.Count == 0, $"{assembly.GetName().Name} references {string.Join(", ", offending)}");
+        }
+    }
+
+    private static bool IsContracts(string name) => name.EndsWith(ContractsSuffix, StringComparison.Ordinal);
+
     private static IEnumerable<Assembly> LoadModules() =>
         typeof(NoetrumHostExtensions).Assembly.GetReferencedAssemblies()
-            .Where(r => r.Name!.StartsWith(ModulePrefix, StringComparison.Ordinal))
+            .Where(r => r.Name!.StartsWith(ModulePrefix, StringComparison.Ordinal) && !IsContracts(r.Name))
             .Select(Assembly.Load);
 }

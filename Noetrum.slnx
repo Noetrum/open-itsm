@@ -10,7 +10,9 @@
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/Noetrum.Modules.Access/Noetrum.Modules.Access.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Metadata.Contracts/Noetrum.Modules.Metadata.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Noetrum.Authorization.Tests/Noetrum.Authorization.Tests.csproj" />
@@ -18,6 +20,7 @@
     <Project Path="tests/Noetrum.Host.Tests/Noetrum.Host.Tests.csproj" />
     <Project Path="tests/Noetrum.IntegrationTests/Noetrum.IntegrationTests.csproj" />
     <Project Path="tests/Noetrum.Modules.Metadata.Tests/Noetrum.Modules.Metadata.Tests.csproj" />
+    <Project Path="tests/Noetrum.Modules.ServiceDesk.Tests/Noetrum.Modules.ServiceDesk.Tests.csproj" />
     <Project Path="tests/Noetrum.Persistence.Tests/Noetrum.Persistence.Tests.csproj" />
     <Project Path="tests/Noetrum.SharedKernel.Tests/Noetrum.SharedKernel.Tests.csproj" />
     <Project Path="tests/Noetrum.Testing/Noetrum.Testing.csproj" />

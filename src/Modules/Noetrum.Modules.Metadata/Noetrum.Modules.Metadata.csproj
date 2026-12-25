@@ -12,6 +12,7 @@
     <ProjectReference Include="../../Noetrum.Authorization/Noetrum.Authorization.csproj" />
     <ProjectReference Include="../../Noetrum.Expressions/Noetrum.Expressions.csproj" />
     <ProjectReference Include="../../Noetrum.Persistence/Noetrum.Persistence.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.Metadata.Contracts/Noetrum.Modules.Metadata.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
