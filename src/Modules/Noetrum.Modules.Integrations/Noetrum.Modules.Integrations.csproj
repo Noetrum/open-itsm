@@ -10,7 +10,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Noetrum.Authorization/Noetrum.Authorization.csproj" />
+    <ProjectReference Include="../../Noetrum.Expressions/Noetrum.Expressions.csproj" />
     <ProjectReference Include="../../Noetrum.Persistence/Noetrum.Persistence.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.ServiceDesk.Contracts/Noetrum.Modules.ServiceDesk.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

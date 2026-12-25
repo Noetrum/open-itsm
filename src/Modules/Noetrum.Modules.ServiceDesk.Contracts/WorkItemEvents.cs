@@ -18,5 +18,6 @@ public static class WorkItemEvents
 
     public sealed record UpdatedPayload(Guid Id, string TypeKey, IReadOnlyList<string> ChangedFields, EventCause? Cause = null);
 
-    public sealed record StateChangedPayload(Guid Id, string FromStatus, string ToStatus, string StateCategory, EventCause? Cause = null);
+    /// <param name="TypeKey">Null only in events recorded before it was added.</param>
+    public sealed record StateChangedPayload(Guid Id, string FromStatus, string ToStatus, string StateCategory, EventCause? Cause = null, string? TypeKey = null);
 }

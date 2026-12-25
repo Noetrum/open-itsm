@@ -163,9 +163,14 @@ Planned in milestones, roughly in this order:
    - API keys (built): shown once, SHA-256 hashed, expiring within a year, revocable, optionally
      narrowed; keys carrying privileged permissions need `roles.assign_privileged` to issue.
    - Rate limiting (built): per client, per person and per address, with 429 and `Retry-After`.
-   - Still to come: generic type endpoints with a live OpenAPI document, external IDs with
-     upsert, outbound webhooks (CloudEvents, HMAC signatures, retries, dead letters, delivery
-     log; webhook actions in automation will only target registered webhooks) and a pull event feed.
+   - Webhooks and event feed (built): thin CloudEvents (ids, types, statuses, changed field
+     names) for clients holding `events.read`; Standard Webhooks HMAC signatures, conditions that
+     fail closed, exponential retries, dead letters, a delivery log with redelivery, and an
+     address check at connect time against server-side request forgery. A cursor-based pull feed
+     serves the same events.
+   - Still to come: generic type endpoints with a live OpenAPI document and external IDs with
+     upsert. Webhook actions in automation (targeting registered webhooks only) come with the
+     notification work in milestone 5.
 5. **Incident handling:** timeline view, notes, notifications through the outbox, SLA with
    business-hours calendars, and full-text search.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an

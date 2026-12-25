@@ -95,7 +95,7 @@ internal static class IntegrationClientEndpoints
         string clientId, Guid id, IntegrationClientService service, CancellationToken cancellationToken) =>
         ToNoContent(await service.RevokeKeyAsync(clientId, id, cancellationToken));
 
-    private static Results<Ok<T>, ValidationProblem, ProblemHttpResult> WithETag<T>(IntegrationsResult<Versioned<T>> result, HttpResponse response)
+    internal static Results<Ok<T>, ValidationProblem, ProblemHttpResult> WithETag<T>(IntegrationsResult<Versioned<T>> result, HttpResponse response)
     {
         if (result.Value is not { } versioned)
         {
@@ -106,10 +106,10 @@ internal static class IntegrationClientEndpoints
         return TypedResults.Ok(versioned.Value);
     }
 
-    private static Results<NoContent, ValidationProblem, ProblemHttpResult> ToNoContent(IntegrationsResult<bool> result) =>
+    internal static Results<NoContent, ValidationProblem, ProblemHttpResult> ToNoContent(IntegrationsResult<bool> result) =>
         result.Error is null ? TypedResults.NoContent() : ToProblem<NoContent>(result.Error);
 
-    private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(IntegrationsError? error)
+    internal static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(IntegrationsError? error)
         where TSuccess : IResult => error?.Kind switch
         {
             IntegrationsErrorKind.NotFound => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: error.Detail),

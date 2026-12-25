@@ -134,7 +134,7 @@ public sealed class IntegrationClientService(
         return new Versioned<IntegrationClientDto>(await ToDtoAsync(client, cancellationToken), client.Version);
     }
 
-    /// <summary>Deletes a client with its API keys and allowed networks. Its audit history is kept.</summary>
+    /// <summary>Deletes a client with its API keys, webhooks and allowed networks. Its audit history is kept.</summary>
     public async Task<IntegrationsResult<bool>> DeleteAsync(string clientId, string? ifMatch, CancellationToken cancellationToken)
     {
         var (client, error) = await FindForWriteAsync(clientId, ifMatch, cancellationToken);
@@ -145,6 +145,7 @@ public sealed class IntegrationClientService(
 
         db.Clients.Remove(client);
         db.ApiKeys.RemoveRange(await db.ApiKeys.Where(k => k.IntegrationClientId == client.Id).ToListAsync(cancellationToken));
+        db.Webhooks.RemoveRange(await db.Webhooks.Where(w => w.IntegrationClientId == client.Id).ToListAsync(cancellationToken));
         db.AllowedNetworks.RemoveRange(await db.AllowedNetworks.Where(n => n.ClientId == client.ClientId).ToListAsync(cancellationToken));
         if (await SaveAsync(client.ClientId, cancellationToken) is { } saveError)
         {
@@ -341,23 +342,10 @@ public sealed class IntegrationClientService(
         }
     }
 
-    private IntegrationsError? SelfChangeError(string clientId)
-    {
-        var user = httpContextAccessor.HttpContext?.User;
-        var settings = securityOptions.CurrentValue;
-        if (user is null || !ServicePrincipals.IsServicePrincipal(user, settings))
-        {
-            return null;
-        }
-
-        // A service principal without a recognizable client id can't prove it isn't changing itself.
-        var callerClientId = ServicePrincipals.GetClientId(user, settings);
-        return callerClientId is null
-            || !AllowListRules.TryNormalizeClientId(callerClientId, out var caller, out _)
-            || string.Equals(caller, clientId, StringComparison.Ordinal)
+    private IntegrationsError? SelfChangeError(string clientId) =>
+        IntegrationCallers.IsSelfOrUnidentified(httpContextAccessor.HttpContext?.User, securityOptions.CurrentValue, clientId)
             ? IntegrationsError.Forbidden("An integration can't change its own client or API keys.")
             : null;
-    }
 
     private IntegrationsError? ValidateDetails(string? name, string? description, int? rateLimitPerMinute)
     {

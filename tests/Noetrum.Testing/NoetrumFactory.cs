@@ -32,6 +32,9 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
 
         // Tests drive OutboxDispatcher.DispatchBatchAsync themselves, so runs are deterministic.
         ["Outbox:Enabled"] = "false",
+
+        // Likewise WebhookDeliveryWorker.DeliverBatchAsync.
+        ["Integrations:Webhooks:Enabled"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-config-admins:0"] = "configuration_admin",

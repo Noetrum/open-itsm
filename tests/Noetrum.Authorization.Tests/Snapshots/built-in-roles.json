@@ -122,6 +122,7 @@
     "Grants": [
       "audit.read:All",
       "automation.manage:All",
+      "events.read:All",
       "groups.manage:All",
       "integrations.manage:All",
       "kb.draft:All",

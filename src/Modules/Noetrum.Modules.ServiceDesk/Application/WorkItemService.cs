@@ -299,7 +299,7 @@ public sealed partial class WorkItemService(
         if (item.Status != previousStatus)
         {
             db.EnqueueEvent(WorkItemEvents.StateChanged,
-                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause), now);
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause, item.TypeKey), now);
         }
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and

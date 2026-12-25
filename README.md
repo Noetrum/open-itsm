@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (allow lists), Metadata (types, fields, rules, value lists, lifecycles), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), People, ServiceDesk (work items). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -89,6 +89,35 @@ is audited.
   default 600, or the client's own limit), per person (`UserPerMinute`, 1200) and per address for
   unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
   answers 429 with `Retry-After`.
+
+### Webhooks and the event feed
+
+Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`) are published
+as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
+names of changed fields, never field values, so receivers fetch what they need through the API
+with their own permissions. Only clients holding `events.read` get events, by either route:
+
+- **Event feed.** `GET /api/v1/events?after=<cursor>&limit=&types=` returns events in order with a
+  `cursor` for the next call (start from 0). Events appear a couple of seconds after they happen
+  (`Integrations:Events:SettleDelay`) so a cursor never skips one that committed late, and are kept
+  for 30 days (`Integrations:Events:Retention`).
+- **Webhooks.** Integration Admins subscribe a client to event types at
+  `/api/v1/integrations/webhooks`, optionally with a JSON Logic condition over the event (`type`,
+  `subject`, `data`). A condition that can't be evaluated sends nothing. Each request is signed in the
+  [Standard Webhooks](https://www.standardwebhooks.com/) format: `webhook-id` (the same on every
+  retry, for de-duplication), `webhook-timestamp` and `webhook-signature` (`v1,` + base64
+  HMAC-SHA256 of `id.timestamp.body`, keyed with the `whsec_` secret shown once at creation or
+  rotation). Check the signature in constant time and reject old timestamps.
+- **Delivery.** Any 2xx is success. Failures are retried with exponential backoff (30 seconds
+  doubling to 6 hours, `Integrations:Webhooks:*`) and dead-lettered after 8 attempts, or at once on
+  410 Gone. `GET .../webhooks/{id}/deliveries` shows each attempt's status and error, and
+  `POST .../deliveries/{deliveryId}/redeliver` sends one again. Pending deliveries stop if the webhook
+  is disabled or the client loses `events.read`.
+- **Server-side request forgery protection.** Webhook URLs must be `https://`, without credentials.
+  Private, loopback, link-local (including cloud metadata), carrier-grade NAT and reserved addresses
+  are refused, checked on the address actually connected to, so DNS can't be used to get around it.
+  Redirects aren't followed and no proxy is used. Operators can allow internal receivers with
+  `Integrations:Webhooks:AllowedPrivateNetworks` (CIDR ranges).
 
 Integration Admins also control two allow lists at runtime, through `/api/v1/integrations/*`:
 

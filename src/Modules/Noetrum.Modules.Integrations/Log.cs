@@ -59,4 +59,19 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 7026, Level = LogLevel.Warning, Message = "Denied issuing a privileged API key for integration client {ClientId}")]
     public static partial void ApiKeyDenied(ILogger logger, string clientId);
+
+    [LoggerMessage(EventId = 7030, Level = LogLevel.Information, Message = "Webhook {WebhookId} of integration client {ClientId} {Change}")]
+    public static partial void WebhookChanged(ILogger logger, Guid webhookId, string clientId, string change);
+
+    [LoggerMessage(EventId = 7031, Level = LogLevel.Warning, Message = "Webhook {WebhookId} won't receive events until integration client {ClientId} is enabled and holds events.read")]
+    public static partial void WebhookNotEntitled(ILogger logger, Guid webhookId, string clientId);
+
+    [LoggerMessage(EventId = 7032, Level = LogLevel.Information, Message = "Webhook {WebhookId} changed concurrently; rejected a stale write")]
+    public static partial void WebhookConflict(ILogger logger, Guid webhookId);
+
+    [LoggerMessage(EventId = 7033, Level = LogLevel.Information, Message = "Queued delivery {DeliveryId} of webhook {WebhookId} for redelivery")]
+    public static partial void WebhookRedelivered(ILogger logger, Guid deliveryId, Guid webhookId);
+
+    [LoggerMessage(EventId = 7034, Level = LogLevel.Debug, Message = "Event feed read after {After}: {Count} events")]
+    public static partial void EventFeedRead(ILogger logger, long after, int count);
 }
