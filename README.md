@@ -1,6 +1,6 @@
 # Noetrum ITSM
 
-Coherent, open-source ITSM: more than a few firing neurons.
+Coherent, open-source ITSM: one codebase, one rule engine, zero Franken-ware.
 
 Noetrum is an open-source IT service management platform: incidents, requests, problems, changes,
 knowledge and a CMDB, built around types that administrators extend and derive from, one business
@@ -253,3 +253,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require signing the [CLA](
 ## License
 
 Noetrum is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+[^1]: *Noetrum* (from Greek **nous**, mind + Latin **-trum**, instrument).
