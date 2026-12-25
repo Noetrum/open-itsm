@@ -1,0 +1,43 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { WorkItem } from "@/api/client";
+import { WorkItemsTable } from "./WorkItemsTable";
+
+const item: WorkItem = {
+  id: "0190f0a0-0000-7000-8000-000000000001",
+  number: "INC-000042",
+  typeKey: "incident",
+  coreTypeKey: "incident",
+  title: "<img src=x onerror=alert(1)>",
+  description: null,
+  status: "Active",
+  stateCategory: "Active",
+  priority: 2,
+  requester: { id: "0190f0a0-0000-7000-8000-0000000000aa", displayName: "Uma User" },
+  createdBy: { id: "0190f0a0-0000-7000-8000-0000000000aa", displayName: "Uma User" },
+  assignmentGroup: { id: "0190f0a0-0000-7000-8000-0000000000bb", key: "service_desk", name: "Service Desk" },
+  assignee: null,
+  createdAt: "2026-12-01T10:00:00Z",
+  updatedAt: "2026-12-01T11:00:00Z",
+  resolvedAt: null,
+  closedAt: null,
+  ext: {},
+};
+
+describe("WorkItemsTable", () => {
+  it("renders one row per work item, with titles as text", () => {
+    render(<WorkItemsTable items={[item]} />);
+
+    const row = screen.getByText("INC-000042").closest("tr");
+    expect(row).not.toBeNull();
+    const cells = within(row as HTMLElement);
+    expect(cells.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
+    expect(cells.getByText("Service Desk")).toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("says so when there is nothing to show", () => {
+    render(<WorkItemsTable items={[]} />);
+    expect(screen.getByText("No work items.")).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,63 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useRef } from "react";
+import { fieldErrors } from "@/api/problems";
+import { useCreateWorkItem, useType } from "@/api/queries";
+import { Card } from "@/components/ui/card";
+import { toCreateRequest, type FormRecord } from "@/forms/formRules";
+import { MetadataForm } from "@/forms/MetadataForm";
+
+export function NewWorkItemPage({ typeKey }: { typeKey: string }) {
+  const type = useType(typeKey);
+  const create = useCreateWorkItem();
+  const navigate = useNavigate();
+  // One key per logical submission: retrying the same content reuses it, so it can't create twice.
+  const pending = useRef<{ body: string; key: string } | null>(null);
+
+  const submit = (record: FormRecord) => {
+    const request = toCreateRequest(record);
+    const body = JSON.stringify(request);
+    if (pending.current?.body !== body) pending.current = { body, key: crypto.randomUUID() };
+    create.mutate(
+      { request, idempotencyKey: pending.current.key },
+      {
+        onSuccess: () => {
+          pending.current = null;
+          void navigate({ to: "/work-items" });
+        },
+      },
+    );
+  };
+
+  if (type.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (type.isError) {
+    return (
+      <p role="alert" className="text-destructive">
+        {type.error.message}
+      </p>
+    );
+  }
+
+  const errors = fieldErrors(create.error);
+  const generalError = create.error && Object.keys(errors).length === 0 ? create.error.message : undefined;
+
+  return (
+    <section className="mx-auto grid max-w-2xl gap-4">
+      <h1 className="text-xl font-semibold">New {type.data.name}</h1>
+      <Card>
+        {generalError && (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            {generalError}
+          </p>
+        )}
+        <MetadataForm
+          typeKey={type.data.key}
+          fields={type.data.fields}
+          rules={type.data.rules}
+          submitting={create.isPending}
+          serverErrors={errors}
+          onSubmit={submit}
+        />
+      </Card>
+    </section>
+  );
+}
