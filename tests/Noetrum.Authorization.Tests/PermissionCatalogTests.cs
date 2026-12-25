@@ -42,4 +42,44 @@ public sealed class PermissionCatalogTests
         Assert.True(effective.Has(CorePermissions.WorkItemsRead, PermissionScope.Own));
         Assert.False(effective.Has(CorePermissions.WorkItemsUpdate));
     }
+
+    [Fact]
+    public void Role_with_privileged_permissions_must_be_marked_privileged()
+    {
+        var catalog = new PermissionCatalog([new CorePermissions()]);
+        var role = new RoleDefinition("sneaky", "Sneaky", "", IsPrivileged: false, false, [new PermissionGrant(CorePermissions.RolesAssign)]);
+
+        Assert.Throws<InvalidOperationException>(() => catalog.Validate(role));
+    }
+
+    [Fact]
+    public void Unknown_permissions_count_as_privileged()
+    {
+        var catalog = new PermissionCatalog([new CorePermissions()]);
+
+        Assert.True(catalog.IsPrivileged([new PermissionGrant("unknown.permission")]));
+        Assert.False(catalog.IsPrivileged([new PermissionGrant(CorePermissions.WorkItemsRead, PermissionScope.Own)]));
+    }
+
+    [Fact]
+    public void Built_in_roles_are_privileged_exactly_when_they_grant_privileged_permissions()
+    {
+        var catalog = new PermissionCatalog([new CorePermissions()]);
+
+        Assert.All(BuiltInRoles.All, role => Assert.Equal(role.IsPrivileged, catalog.IsPrivileged(role.Grants)));
+    }
+
+    [Theory]
+    [InlineData(CorePermissions.RolesManage)]
+    [InlineData(CorePermissions.RolesAssign)]
+    [InlineData(CorePermissions.RolesAssignPrivileged)]
+    [InlineData(CorePermissions.GroupsManage)]
+    [InlineData(CorePermissions.IntegrationsManage)]
+    [InlineData(CorePermissions.SystemManage)]
+    public void Access_granting_permissions_are_privileged(string permission)
+    {
+        var catalog = new PermissionCatalog([new CorePermissions()]);
+
+        Assert.True(catalog.TryGet(permission, out var definition) && definition.IsPrivileged);
+    }
 }

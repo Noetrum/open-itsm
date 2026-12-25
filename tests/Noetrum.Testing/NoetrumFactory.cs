@@ -4,12 +4,16 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Noetrum.Authorization;
 
 namespace Noetrum.Testing;
 
 /// <summary>
 /// Runs the real host in Production mode with header-based test authentication. Group mappings give
 /// tests one IdP group per non-privileged role (e.g. <c>itsm-agents</c> → <c>agent</c>).
+/// Without <see cref="WithDatabase"/>, database-backed role assignments are switched off so
+/// permission checks work from claims alone; endpoints that read the database will fail.
 /// </summary>
 public sealed class NoetrumFactory : WebApplicationFactory<Program>
 {
@@ -24,10 +28,19 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         ["Security:GroupRoleMappings:itsm-desk-managers:0"] = "service_desk_manager",
     };
 
+    private bool _usesDatabase;
+
     public NoetrumFactory WithSetting(string key, string? value)
     {
         _settings[key] = value;
         return this;
+    }
+
+    /// <summary>Uses a real database, migrated on startup, with all modules enabled.</summary>
+    public NoetrumFactory WithDatabase(string connectionString)
+    {
+        _usesDatabase = true;
+        return WithSetting("ConnectionStrings:noetrum", connectionString).WithSetting("Database:ApplyMigrationsOnStartup", "true");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -36,6 +49,11 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(_settings));
         builder.ConfigureTestServices(services =>
         {
+            if (!_usesDatabase)
+            {
+                services.RemoveAll<IRoleAssignmentSource>();
+            }
+
             services.AddAuthentication()
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
             services.PostConfigure<AuthenticationOptions>(options =>

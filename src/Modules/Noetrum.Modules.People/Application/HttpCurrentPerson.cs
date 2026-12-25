@@ -8,7 +8,6 @@ namespace Noetrum.Modules.People.Application;
 /// <summary>Resolves the request's caller once per request.</summary>
 internal sealed class HttpCurrentPerson(
     IHttpContextAccessor httpContextAccessor,
-    ICurrentCaller currentCaller,
     PersonProvisioner provisioner,
     IOptionsMonitor<PeopleOptions> options,
     IOptionsMonitor<SecurityOptions> security) : ICurrentPerson
@@ -24,8 +23,7 @@ internal sealed class HttpCurrentPerson(
         }
 
         var user = httpContextAccessor.HttpContext?.User;
-        var caller = await currentCaller.GetAsync(cancellationToken);
-        var profile = user is null ? null : SignInProfile.From(user, caller, options.CurrentValue, security.CurrentValue);
+        var profile = user is null ? null : SignInProfile.From(user, options.CurrentValue, security.CurrentValue);
 
         _person = profile is null ? null : await provisioner.EnsureAsync(profile, cancellationToken);
         _resolved = true;

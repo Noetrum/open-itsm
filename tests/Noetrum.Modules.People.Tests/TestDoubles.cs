@@ -30,6 +30,4 @@ internal static class Tokens
     public static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(c => new Claim(c.Type, c.Value)), "test"));
 
-    public static Caller CallerFor(string? subject, bool service = false) =>
-        new(subject, service, new HashSet<string>(), EffectivePermissions.None);
 }

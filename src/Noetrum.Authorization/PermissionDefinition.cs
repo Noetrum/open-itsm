@@ -24,6 +24,10 @@ public enum PermissionScope
 /// <c>true</c> when the permission applies to records and must be granted with a <see cref="PermissionScope"/>.
 /// Unscoped permissions (e.g. <c>metadata.manage</c>) are always granted at <see cref="PermissionScope.All"/>.
 /// </param>
-public sealed record PermissionDefinition(string Name, string Description, bool IsScoped);
+/// <param name="IsPrivileged">
+/// <c>true</c> for permissions that can grant access or mint credentials (managing roles, groups,
+/// integrations, the system). Any role containing one is privileged.
+/// </param>
+public sealed record PermissionDefinition(string Name, string Description, bool IsScoped, bool IsPrivileged = false);
 
 public sealed record PermissionGrant(string Permission, PermissionScope Scope = PermissionScope.All);

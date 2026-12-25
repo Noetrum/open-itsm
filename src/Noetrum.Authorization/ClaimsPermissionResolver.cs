@@ -6,41 +6,41 @@ using Microsoft.Extensions.Options;
 namespace Noetrum.Authorization;
 
 /// <summary>
-/// Resolves permissions from token claims and configuration. People get Self-Service plus any
-/// mapped IdP-group roles; service principals get only the permissions explicitly named in their
-/// <c>roles</c>/<c>scope</c> claims. The Access module will replace the configuration-based role
-/// mappings with database-backed assignments.
+/// Resolves permissions. People get Self-Service, roles mapped from IdP groups in configuration,
+/// the bootstrap admin role if configured, and roles from every <see cref="IRoleAssignmentSource"/>
+/// (database-backed assignments). Service principals get only the permissions explicitly named in
+/// their <c>roles</c>/<c>scope</c> claims.
 /// </summary>
 internal sealed class ClaimsPermissionResolver(
     IOptionsMonitor<SecurityOptions> options,
     PermissionCatalog catalog,
+    BootstrapAdminTracker bootstrapTracker,
+    IEnumerable<IRoleAssignmentSource> assignmentSources,
     ILogger<ClaimsPermissionResolver> logger) : IPermissionResolver
 {
     private static readonly string[] ServicePermissionClaimTypes = ["roles", "scope", "scp"];
 
-    private readonly ConcurrentDictionary<string, bool> _bootstrapLogged = new(StringComparer.Ordinal);
-
-    public ValueTask<EffectivePermissions> ResolveAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    public async ValueTask<EffectivePermissions> ResolveAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(principal);
         var settings = options.CurrentValue;
 
         if (principal.Identity?.IsAuthenticated != true)
         {
-            return ValueTask.FromResult(EffectivePermissions.None);
+            return EffectivePermissions.None;
         }
 
         var subject = principal.FindFirst(settings.SubjectClaimType)?.Value;
 
         if (ServicePrincipals.IsServicePrincipal(principal, settings))
         {
-            return ValueTask.FromResult(ResolveServicePrincipal(principal, subject));
+            return ResolveServicePrincipal(principal, subject);
         }
 
         if (string.IsNullOrEmpty(subject))
         {
             Log.MissingSubject(logger, settings.SubjectClaimType);
-            return ValueTask.FromResult(EffectivePermissions.None);
+            return EffectivePermissions.None;
         }
 
         var roles = new List<RoleDefinition> { BuiltInRoles.SelfService };
@@ -65,15 +65,20 @@ internal sealed class ClaimsPermissionResolver(
         if (settings.BootstrapAdmins.Contains(subject, StringComparer.Ordinal))
         {
             roles.Add(BuiltInRoles.SystemAdministrator);
-            if (_bootstrapLogged.TryAdd(subject, true))
+            if (bootstrapTracker.FirstUse(subject))
             {
                 Log.BootstrapAdminUsed(logger, subject);
             }
         }
 
-        var effective = EffectivePermissions.FromRoles(roles.Distinct());
+        foreach (var source in assignmentSources)
+        {
+            roles.AddRange(await source.GetRolesAsync(principal, subject, cancellationToken));
+        }
+
+        var effective = EffectivePermissions.FromRoles(roles.DistinctBy(r => r.Key, StringComparer.Ordinal));
         Log.Resolved(logger, subject, effective.RoleKeys);
-        return ValueTask.FromResult(effective);
+        return effective;
     }
 
     private EffectivePermissions ResolveServicePrincipal(ClaimsPrincipal principal, string? subject)
@@ -92,4 +97,12 @@ internal sealed class ClaimsPermissionResolver(
         Log.ServicePrincipalResolved(logger, subject ?? "(none)", granted.Count, requested.Count - granted.Count);
         return new EffectivePermissions(granted, []);
     }
+}
+
+/// <summary>Remembers which bootstrap admins have been logged so the warning appears once per subject per process.</summary>
+internal sealed class BootstrapAdminTracker
+{
+    private readonly ConcurrentDictionary<string, bool> _seen = new(StringComparer.Ordinal);
+
+    public bool FirstUse(string subject) => _seen.TryAdd(subject, true);
 }

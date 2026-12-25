@@ -15,14 +15,15 @@ public sealed record SignInProfile(
     IReadOnlySet<string> Groups,
     bool GroupsComplete)
 {
-    public static SignInProfile? From(ClaimsPrincipal user, Caller caller, PeopleOptions options, SecurityOptions security)
+    /// <remarks>Reads claims directly (not <see cref="ICurrentCaller"/>) because permission resolution depends on the current person.</remarks>
+    public static SignInProfile? From(ClaimsPrincipal user, PeopleOptions options, SecurityOptions security)
     {
         ArgumentNullException.ThrowIfNull(user);
-        ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(security);
 
-        if (caller.Subject is not { Length: > 0 and <= Person.SubjectMaxLength } subject)
+        if (user.Identity?.IsAuthenticated != true ||
+            user.FindFirst(security.SubjectClaimType)?.Value is not { Length: > 0 and <= Person.SubjectMaxLength } subject)
         {
             return null;
         }
@@ -48,7 +49,7 @@ public sealed record SignInProfile(
         return new SignInProfile(
             issuer,
             subject,
-            caller.IsServicePrincipal ? PersonKind.Service : PersonKind.Person,
+            ServicePrincipals.IsServicePrincipal(user, security) ? PersonKind.Service : PersonKind.Person,
             Truncate(name, Person.DisplayNameMaxLength),
             email,
             user.FindAll(security.GroupClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal),

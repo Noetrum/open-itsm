@@ -47,21 +47,22 @@ public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<
     [InlineData(null, HttpStatusCode.Forbidden)]
     [InlineData("itsm-agents", HttpStatusCode.Forbidden)]
     [InlineData("itsm-auditors", HttpStatusCode.OK)]
-    public async Task Roles_endpoint_requires_roles_read(string? groups, HttpStatusCode expected)
+    public async Task Permissions_endpoint_requires_roles_read(string? groups, HttpStatusCode expected)
     {
-        var response = await _client.SendAsync(TestRequests.Get("/api/v1/roles", "bob", groups), Ct);
+        var response = await _client.SendAsync(TestRequests.Get("/api/v1/permissions", "bob", groups), Ct);
 
         Assert.Equal(expected, response.StatusCode);
     }
 
+    // Listing roles reads custom roles from the database; see the integration tests.
     [Fact]
-    public async Task Roles_endpoint_lists_built_in_roles_with_privilege_flags()
+    public async Task Permissions_endpoint_flags_privileged_permissions()
     {
-        var response = await _client.SendAsync(TestRequests.Get("/api/v1/roles", "carol", "itsm-auditors"), Ct);
-        var roles = await response.Content.ReadFromJsonAsync<List<RoleDto>>(Ct);
+        var response = await _client.SendAsync(TestRequests.Get("/api/v1/permissions", "carol", "itsm-auditors"), Ct);
+        var permissions = await response.Content.ReadFromJsonAsync<List<PermissionDto>>(Ct);
 
-        Assert.Contains(roles!, r => r.Key == "system_administrator" && r.IsPrivileged);
-        Assert.Contains(roles!, r => r.Key == "self_service" && !r.IsPrivileged);
+        Assert.Contains(permissions!, p => p.Name == "roles.assign" && p.IsPrivileged);
+        Assert.Contains(permissions!, p => p.Name == "workitems.read" && !p.IsPrivileged);
     }
 
     [Fact]

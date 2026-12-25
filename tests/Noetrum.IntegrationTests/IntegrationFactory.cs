@@ -9,8 +9,7 @@ internal static class IntegrationFactory
 
     /// <summary>The real host on the fixture's database, migrated on startup, syncing group claims on every request.</summary>
     public static NoetrumFactory Create(string connectionString) => new NoetrumFactory()
-        .WithSetting("ConnectionStrings:noetrum", connectionString)
-        .WithSetting("Database:ApplyMigrationsOnStartup", "true")
+        .WithDatabase(connectionString)
         .WithSetting("Security:BootstrapAdmins:0", RootSubject)
         .WithSetting("People:ClaimSyncInterval", "00:00:00");
 }

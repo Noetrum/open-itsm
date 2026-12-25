@@ -9,8 +9,26 @@ public sealed class SignInProfileTests
     private static readonly PeopleOptions Options = new();
     private static readonly SecurityOptions Security = new();
 
-    private static SignInProfile? Profile(string? subject, bool service = false, params (string, string)[] claims) =>
-        SignInProfile.From(Tokens.User(claims), Tokens.CallerFor(subject, service), Options, Security);
+    private static SignInProfile? Profile(string? subject, bool service = false, params (string, string)[] claims)
+    {
+        var all = claims.ToList();
+        if (subject is not null)
+        {
+            all.Add(("sub", subject));
+        }
+
+        if (service)
+        {
+            // Entra ID marks app-only (client credentials) tokens this way.
+            all.Add(("idtyp", "app"));
+        }
+
+        return SignInProfile.From(Tokens.User([.. all]), Options, Security);
+    }
+
+    [Fact]
+    public void Anonymous_has_no_profile() =>
+        Assert.Null(SignInProfile.From(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()), Options, Security));
 
     [Fact]
     public void Reads_issuer_name_email_and_groups()

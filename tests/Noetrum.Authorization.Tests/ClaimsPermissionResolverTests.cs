@@ -8,10 +8,12 @@ public sealed class ClaimsPermissionResolverTests
 {
     private static readonly PermissionCatalog Catalog = new([new CorePermissions()]);
 
-    private static (ClaimsPermissionResolver Resolver, CapturingLogger<ClaimsPermissionResolver> Logger) Create(SecurityOptions? options = null)
+    private static (ClaimsPermissionResolver Resolver, CapturingLogger<ClaimsPermissionResolver> Logger) Create(
+        SecurityOptions? options = null, params IRoleAssignmentSource[] sources)
     {
         var logger = new CapturingLogger<ClaimsPermissionResolver>();
-        var resolver = new ClaimsPermissionResolver(new StaticOptionsMonitor<SecurityOptions>(options ?? new SecurityOptions()), Catalog, logger);
+        var resolver = new ClaimsPermissionResolver(
+            new StaticOptionsMonitor<SecurityOptions>(options ?? new SecurityOptions()), Catalog, new BootstrapAdminTracker(), sources, logger);
         return (resolver, logger);
     }
 
@@ -112,5 +114,57 @@ public sealed class ClaimsPermissionResolverTests
         var result = await Resolve(principal, options);
 
         Assert.Empty(result.Permissions);
+    }
+
+    private sealed class StaticRoleSource(params RoleDefinition[] roles) : IRoleAssignmentSource
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<IReadOnlyList<RoleDefinition>> GetRolesAsync(ClaimsPrincipal principal, string subject, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return ValueTask.FromResult<IReadOnlyList<RoleDefinition>>(roles);
+        }
+    }
+
+    private sealed class FailingRoleSource : IRoleAssignmentSource
+    {
+        public ValueTask<IReadOnlyList<RoleDefinition>> GetRolesAsync(ClaimsPrincipal principal, string subject, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("database unavailable");
+    }
+
+    [Fact]
+    public async Task Assigned_roles_are_added_for_people()
+    {
+        var source = new StaticRoleSource(BuiltInRoles.Agent, BuiltInRoles.SelfService);
+        var (resolver, _) = Create(null, source);
+
+        var result = await resolver.ResolveAsync(Principals.Person("alice"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(["agent", "self_service"], result.RoleKeys.Order(StringComparer.Ordinal));
+        Assert.True(result.Has(CorePermissions.WorkItemsUpdate, PermissionScope.Group));
+    }
+
+    [Fact]
+    public async Task Assigned_roles_are_not_consulted_for_service_principals_or_anonymous()
+    {
+        var source = new StaticRoleSource(BuiltInRoles.SystemAdministrator);
+        var (resolver, _) = Create(null, source);
+
+        var service = await resolver.ResolveAsync(Principals.Service(new Claim("sub", "app-1"), new Claim("idtyp", "app")), TestContext.Current.CancellationToken);
+        var anonymous = await resolver.ResolveAsync(Principals.Anonymous(), TestContext.Current.CancellationToken);
+
+        Assert.Empty(service.Permissions);
+        Assert.Empty(anonymous.Permissions);
+        Assert.Equal(0, source.Calls);
+    }
+
+    [Fact]
+    public async Task A_failing_source_fails_the_resolution()
+    {
+        var (resolver, _) = Create(null, new FailingRoleSource());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await resolver.ResolveAsync(Principals.Person("alice"), TestContext.Current.CancellationToken));
     }
 }

@@ -21,6 +21,7 @@
     <Project Path="tests/Noetrum.Expressions.Tests/Noetrum.Expressions.Tests.csproj" />
     <Project Path="tests/Noetrum.Host.Tests/Noetrum.Host.Tests.csproj" />
     <Project Path="tests/Noetrum.IntegrationTests/Noetrum.IntegrationTests.csproj" />
+    <Project Path="tests/Noetrum.Modules.Access.Tests/Noetrum.Modules.Access.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.Metadata.Tests/Noetrum.Modules.Metadata.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.People.Tests/Noetrum.Modules.People.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.ServiceDesk.Tests/Noetrum.Modules.ServiceDesk.Tests.csproj" />

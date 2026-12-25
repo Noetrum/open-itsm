@@ -56,7 +56,7 @@ public sealed class CorePermissions : IPermissionSource
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
         new(PeopleManage, "Edit people records.", IsScoped: false),
-        new(GroupsManage, "Create groups and manage membership.", IsScoped: false),
+        new(GroupsManage, "Create groups and manage membership.", IsScoped: false, IsPrivileged: true),
 
         new(ReportsRead, "Run reports and dashboards.", IsScoped: true),
 
@@ -65,14 +65,14 @@ public sealed class CorePermissions : IPermissionSource
         new(SlaManage, "Manage SLAs and business-hours calendars.", IsScoped: false),
         new(QueuesManage, "Manage queues and assignment groups.", IsScoped: false),
 
-        new(IntegrationsManage, "Manage integration clients, API keys and webhooks.", IsScoped: false),
+        new(IntegrationsManage, "Manage integration clients, API keys and webhooks.", IsScoped: false, IsPrivileged: true),
 
         new(RolesRead, "View roles and role assignments.", IsScoped: false),
-        new(RolesManage, "Create and edit custom roles.", IsScoped: false),
-        new(RolesAssign, "Assign non-privileged roles to people and groups.", IsScoped: false),
-        new(RolesAssignPrivileged, "Assign privileged roles (Security Admin, System Administrator).", IsScoped: false),
+        new(RolesManage, "Create and edit custom roles.", IsScoped: false, IsPrivileged: true),
+        new(RolesAssign, "Assign non-privileged roles to people and groups.", IsScoped: false, IsPrivileged: true),
+        new(RolesAssignPrivileged, "Assign privileged roles (Security Admin, System Administrator).", IsScoped: false, IsPrivileged: true),
 
         new(AuditRead, "Read the audit log.", IsScoped: false),
-        new(SystemManage, "Manage system settings.", IsScoped: false),
+        new(SystemManage, "Manage system settings.", IsScoped: false, IsPrivileged: true),
     ];
 }

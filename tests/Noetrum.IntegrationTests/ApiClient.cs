@@ -14,7 +14,7 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
 
     public Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
 
-    public Task<HttpResponseMessage> PutAsync(string url) => SendAsync(HttpMethod.Put, url, null);
+    public Task<HttpResponseMessage> PutAsync(string url, object? body = null) => SendAsync(HttpMethod.Put, url, body);
 
     public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url, null);
 

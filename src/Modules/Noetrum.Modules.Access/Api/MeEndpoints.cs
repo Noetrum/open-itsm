@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 
-namespace Noetrum.Modules.Access;
+namespace Noetrum.Modules.Access.Api;
 
 internal static class MeEndpoints
 {

@@ -23,9 +23,7 @@ public sealed class MetadataAndAuditTests : IClassFixture<PostgresFixture>, IDis
             return;
         }
 
-        _factory = new NoetrumFactory()
-            .WithSetting("ConnectionStrings:noetrum", postgres.ConnectionString)
-            .WithSetting("Database:ApplyMigrationsOnStartup", "true");
+        _factory = IntegrationFactory.Create(postgres.ConnectionString);
         _http = _factory.CreateClient();
     }
 
@@ -163,9 +161,10 @@ public sealed class MetadataAndAuditTests : IClassFixture<PostgresFixture>, IDis
             await actor.PostAsync("/api/v1/types", new { key, name = key, parentKey = "task" });
         }
 
+        // Signing in also audits the person record being created, so look at type changes only.
         var actorId = await ActorIdOf(actor);
-        var first = await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?actorId={actorId}&limit=2");
-        var second = await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?actorId={actorId}&limit=2&before={first.NextBefore}");
+        var first = await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?entityType=metadata.type&actorId={actorId}&limit=2");
+        var second = await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?entityType=metadata.type&actorId={actorId}&limit=2&before={first.NextBefore}");
 
         Assert.Equal(2, first.Items.Count);
         Assert.NotNull(first.NextBefore);
