@@ -7,7 +7,8 @@ knowledge and a CMDB, built around types that administrators extend and derive f
 rule language everywhere (JSON Logic), least-privilege RBAC, and an API-first design where the web
 app uses nothing that integrations can't.
 
-**Status:** early development (Phase 0, the foundation). Not ready for production use.
+**Status:** early development. Phase 0 (the foundation) is complete and Phase 1 (Incident MVP) is in
+progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 
 ## What's here
 
@@ -22,6 +23,7 @@ app uses nothing that integrations can't.
 | `api/openapi.v1.json` | The committed public API contract. CI rejects unintended changes. |
 | `spec/expressions` | Shared test vectors both evaluators must pass. |
 | `deploy/` | docker-compose environment, Dockerfile and the sample Keycloak realm. |
+| `docs/` | Project documentation, including the [roadmap](docs/ROADMAP.md). |
 
 ## Getting started
 

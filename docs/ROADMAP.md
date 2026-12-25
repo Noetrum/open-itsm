@@ -1,0 +1,182 @@
+# Noetrum ITSM roadmap
+
+This document describes where Noetrum is going, what has been built so far, and the design
+decisions that shape the work. It is a living document: phases are updated as they land, and
+the order of work inside a phase can change.
+
+**Current status:** Phase 0 (foundation) is complete. Phase 1 (Incident MVP) is in progress,
+starting with the business rules engine.
+
+## Principles
+
+These apply to every phase and every feature.
+
+- **Security first.** Least privilege, deny by default, fail closed. Every endpoint declares a
+  permission or an explicit anonymous exception, and a test fails the build if one doesn't. A new
+  person gets only the Self-Service role; a new integration gets nothing.
+- **API first.** The web app uses only the public, documented API. Anything the UI can do, an
+  integration can do. The OpenAPI contract is committed and CI rejects unintended changes.
+- **Integrations are first class.** Integration clients, scoped credentials, allow lists,
+  webhooks and an event feed are core features, not add-ons.
+- **Extensible by configuration, not code.** Administrators derive new types from core types,
+  add fields, and attach rules. Derived types inherit fields, rules and lifecycle.
+- **One condition language.** Rules, form logic, filters, views, SLA conditions and webhook
+  subscriptions all use the same JSON Logic expressions, evaluated identically in C# and
+  TypeScript (shared test vectors keep them in step) and translated to SQL where queries need it.
+- **Everything is audited.** Changes to records and to configuration are written to an
+  append-only audit log in the same transaction as the change.
+- **Single tenant per deployment.** One organisation per installation keeps isolation simple.
+
+## Architecture at a glance
+
+| Concern | Choice |
+| --- | --- |
+| Runtime | .NET 10 modular monolith; each module owns a PostgreSQL schema |
+| Database | PostgreSQL via EF Core and Npgsql; JSONB extension data. SQL Server is planned later |
+| Identity | Any OpenID Connect provider (Keycloak in the sample setup). Authorization lives in the app |
+| Frontend | React, TypeScript, Vite, TanStack, with a client generated from the OpenAPI document |
+| Rules | In-house JSON Logic evaluator (C# and TypeScript) plus a SQL translator |
+| Background work | Transactional outbox; Quartz.NET for scheduled jobs and SLA sweeps |
+| Workflows | Elsa 3, evaluated in Phase 3 for approvals and fulfilment |
+| Search | PostgreSQL full-text search behind an interface, so an external engine can be added |
+| Dev and ops | .NET Aspire AppHost, OpenTelemetry, health checks, docker-compose reference deployment |
+
+### Extensibility model
+
+- **Base families** are shipped in code: `WorkItem`, `ConfigurationItem` and `Record`. Each
+  family has one table with typed core columns, a type discriminator and a JSONB `ext` column.
+- **Core types** (Incident, Service Request, Problem, Change, Task, Computer, Server, ...) derive
+  from a family. **Admin-defined types** derive from any core or admin type, to any depth.
+- **Statuses map to fixed state categories** (New, Active, Pending, Resolved, Closed), so SLA,
+  reporting and core logic work with any custom lifecycle.
+- An admin can mark an extension field as indexed; the app then creates a controlled expression
+  index. This is the only runtime DDL.
+
+### Rule kinds
+
+All rules are metadata attached to a type and inherited by derived types. A derived type can
+override or disable an inherited rule by its rule key.
+
+| Kind | When it runs | What it can do | Phase |
+| --- | --- | --- | --- |
+| Field and form rules | Live in the form, and again on save | Default value, calculated value, required-when, read-only-when, visible-when, validation, dependent picklists | 1 |
+| Before-save rules | Synchronously, inside the save transaction | Set fields, or reject the save with a message. No external side effects | 1 |
+| After-save automation | Asynchronously from the outbox | Assign, set a field, add a note, notify, create a task, call a webhook | 1 |
+| Scheduled rules | On a schedule; the condition is translated to SQL | The same actions as after-save automation | 2 |
+| Quick actions | When an agent clicks a button | A predefined list of actions, optionally prompting for input | 3 |
+| Start workflow | From any automation | Hands multi-step, long-running work to a workflow | 3 |
+
+Safety rules for the engine:
+
+- Rules run in a deterministic priority order.
+- A loop guard tags rule-made changes; automation chains have a maximum depth and a rule never
+  re-triggers itself.
+- Every rule that changes a record leaves a trace on the record's timeline, and admins get a
+  per-rule run log.
+- A dry run shows what a rule would change on a record without saving.
+- If a condition can't be evaluated, the rule fails closed: a validation counts as failed, a
+  required-when counts as required, a read-only-when counts as read-only.
+
+## Phases
+
+### Phase 0: Foundation (complete)
+
+- Solution layout, central package management, warnings as errors, analyzers, CI (build, test,
+  format, migrations check, web lint, typecheck and tests, workflow linting).
+- API conventions: `/api/v1`, Problem Details, cursor pagination, ETag and `If-Match` with
+  PostgreSQL `xmin`, JSON Merge Patch, `Idempotency-Key`, OpenAPI document with a committed
+  snapshot and Scalar reference.
+- Expressions: C# JSON Logic evaluator with `changed` and `previous`, the TypeScript twin, shared
+  test vectors and a SQL translator for filters.
+- Persistence: module DbContexts, ordered migrations, audit interceptor with field-level JSON
+  diffs, transactional outbox and dispatcher.
+- Metadata module: types, inheritance, extension fields, required-when, validation rules with
+  override by rule key, and record validation.
+- People module: people and groups, mapped from OIDC claims on first sign-in.
+- ServiceDesk module: work items with row-level security by scope, assignment rules and a
+  default lifecycle.
+- Access module: permission catalog, immutable built-in roles, custom roles with ETags, role
+  assignments to people and groups, mandatory expiry on privileged assignments, separation of
+  duties, bootstrap administrators.
+- Integrations module: admin-managed CORS origin allow list and per-integration network (CIDR)
+  allow lists.
+- Hosting: the API serves the web app from the same origin, with a strict Content Security
+  Policy and runtime configuration; forwarded headers only from configured proxies.
+- Web app: OIDC sign-in, work item list and a form rendered from metadata that evaluates
+  required-when and validation rules in the browser.
+- Local environment: Aspire AppHost and docker-compose with PostgreSQL, Keycloak and Mailpit.
+
+### Phase 1: Incident MVP (in progress)
+
+Planned in milestones, roughly in this order:
+
+1. **Field, form and before-save rules**
+   - New rule kinds: default, calculated, read-only-when, visible-when, allowed options
+     (dependent picklists), and before-save set fields or reject.
+   - One server-side save pipeline: defaults, then calculated values, then before-save rules,
+     then calculated values again, then validation. Before-save rules can't target calculated
+     fields, so the second pass can't undo them.
+   - Rule-made changes are traced on the record's timeline.
+   - Rule update and delete endpoints with ETags; dry run against a draft rule or an existing
+     record.
+   - The browser form runs the same rules live, checked against shared test vectors.
+2. **Per-type lifecycles:** statuses and transitions defined in metadata, inherited by derived
+   types, each status mapped to a state category. Replaces the hard-coded default lifecycle.
+3. **Automation module:** after-save rules driven by the outbox (create, update, state change),
+   core actions (assign, set field, note, notify, create task, webhook), loop guard, run log and
+   a visual condition builder in the web app.
+4. **Integration clients and API:** integration clients with scopes, hashed and expiring API
+   keys, per-client rate limiting, generic type endpoints with a live OpenAPI document, external
+   IDs with upsert, outbound webhooks (CloudEvents, HMAC signatures, retries, dead letters,
+   delivery log) and a pull event feed.
+5. **Incident handling:** timeline view, notes, notifications through the outbox, SLA with
+   business-hours calendars, and full-text search.
+6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
+   auto-reply loop guard.
+7. **Self-service portal:** submit and track requests.
+
+### Phase 2: Knowledge and CMDB core
+
+- Knowledge articles with publish and retire.
+- CI class hierarchy, relationships, linking CIs to tickets, CSV and API import.
+- Scheduled rules and saved views built on the SQL translator.
+- Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
+  JSON) with deduplication and auto-resolve.
+
+### Phase 3: Service catalog and approvals
+
+- Catalog items with dynamic forms.
+- Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
+- Quick actions.
+- Metadata packages: export and import configuration to promote it between environments.
+- Configuration-as-code API and published C# and TypeScript SDKs.
+
+### Phase 4: Problem and change management
+
+- Problem records linked to incidents.
+- Change requests with CAB approvals, a change calendar and risk assessment.
+
+### Phase 5: Reporting and connectors
+
+- Read-only OData feed over reporting views (Power BI, Excel) and dashboards.
+- Importers from other ITSM tools.
+- Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only.
+
+### Phase 6: SQL Server support
+
+- A second migration set and provider-specific query adapters.
+
+## Open items
+
+Decisions that are deferred, to be revisited:
+
+- **Permission cache.** Permissions are resolved per request today. A cache with invalidation
+  will be considered when load requires it.
+- **Removing inherited fields.** Proposal: derived types can't remove inherited fields, only
+  hide them on forms.
+- **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
+
+## Contributing
+
+If you want to help with an item on this roadmap, open an issue first so the design can be
+agreed before work starts. See [CONTRIBUTING.md](../CONTRIBUTING.md).
