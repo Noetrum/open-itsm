@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Noetrum.Expressions/Noetrum.Expressions.csproj" />
+    <Project Path="src/Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Noetrum.Expressions.Tests/Noetrum.Expressions.Tests.csproj" />
+    <Project Path="tests/Noetrum.SharedKernel.Tests/Noetrum.SharedKernel.Tests.csproj" />
+  </Folder>
+</Solution>
