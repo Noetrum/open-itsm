@@ -54,6 +54,21 @@ public static class ServiceDeskModule
             .Accepts<JsonObject>(MergePatchContentType)
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
+        items.MapPost("/{id:guid}/notes", WorkItemEndpoints.AddNote)
+            .WithName("AddWorkItemNote")
+            .WithSummary("Add a Public or Internal note. Notes are append-only. Internal notes need workitems.read_internal on the item.")
+            .RequirePermission(CorePermissions.WorkItemsComment);
+
+        items.MapGet("/{id:guid}/notes", WorkItemEndpoints.ListNotes)
+            .WithName("ListWorkItemNotes")
+            .WithSummary("Notes on a work item, newest first. Internal notes are included only with workitems.read_internal.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapGet("/{id:guid}/timeline", WorkItemEndpoints.Timeline)
+            .WithName("GetWorkItemTimeline")
+            .WithSummary("Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapGet("/{id:guid}/external-refs", TypeItemEndpoints.ListExternalRefs)
             .WithName("ListWorkItemExternalRefs")
             .WithSummary("Ids of this work item in other systems, by the integration that linked them.")

@@ -65,6 +65,50 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("external_refs", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Note", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("AuthorRule")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("author_rule");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notes");
+
+                    b.HasIndex("WorkItemId", "Id")
+                        .HasDatabaseName("ix_notes_work_item_id_id");
+
+                    b.ToTable("notes", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.WorkItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -314,6 +358,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_external_refs_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Note", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notes_work_items_work_item_id");
                 });
 #pragma warning restore 612, 618
         }

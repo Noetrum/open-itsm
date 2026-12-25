@@ -136,6 +136,20 @@ public sealed class PublicEventsTests
         Assert.Equal("escalate", evt.Data["automationRule"]!.GetValue<string>());
     }
 
+    [Fact]
+    public void Note_events_never_carry_the_note_text()
+    {
+        var id = Guid.NewGuid();
+        var noteId = Guid.NewGuid();
+        var message = new OutboxMessage(Guid.NewGuid(), "workitem.note_added",
+            $$$"""{"id":"{{{id}}}","noteId":"{{{noteId}}}","typeKey":"incident","visibility":"Internal","authorId":"{{{Guid.NewGuid()}}}","body":"Secret"}""", Now);
+
+        var evt = PublicEvents.From(message, Now);
+
+        Assert.NotNull(evt);
+        Assert.Equal(["id", "typeKey", "noteId", "visibility"], evt.Data.Select(p => p.Key));
+    }
+
     [Theory]
     [InlineData("workitem.deleted", """{"id":"6f9619ff-8b86-d011-b42d-00cf4fc964ff"}""")]
     [InlineData("workitem.created", """not json""")]

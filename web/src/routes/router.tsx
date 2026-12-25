@@ -3,6 +3,7 @@ import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage"
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
 import { RootLayout } from "./RootLayout";
+import { WorkItemPage } from "./WorkItemPage";
 import { WorkItemsPage } from "./WorkItemsPage";
 
 const rootRoute = createRootRoute({ component: RootLayout });
@@ -31,6 +32,20 @@ const newWorkItemRoute = createRoute({
   },
 });
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const workItemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/work-items/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/work-items" });
+  },
+  component: function WorkItemRoute() {
+    const { id } = workItemRoute.useParams();
+    return <WorkItemPage id={id} />;
+  },
+});
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -45,7 +60,7 @@ const automationRuleRoute = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, workItemsRoute, newWorkItemRoute, automationRoute, newAutomationRuleRoute, automationRuleRoute]),
+  routeTree: rootRoute.addChildren([indexRoute, workItemsRoute, newWorkItemRoute, workItemRoute, automationRoute, newAutomationRuleRoute, automationRuleRoute]),
 });
 
 declare module "@tanstack/react-router" {

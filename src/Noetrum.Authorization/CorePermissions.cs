@@ -12,6 +12,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsCreateOnBehalf = "workitems.create_on_behalf";
     public const string WorkItemsUpdate = "workitems.update";
     public const string WorkItemsComment = "workitems.comment";
+    public const string WorkItemsReadInternal = "workitems.read_internal";
     public const string WorkItemsAssign = "workitems.assign";
     public const string WorkItemsDelete = "workitems.delete";
 
@@ -48,7 +49,8 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsCreate, "Create work items with yourself as the requester.", IsScoped: false),
         new(WorkItemsCreateOnBehalf, "Create work items for another requester.", IsScoped: false),
         new(WorkItemsUpdate, "Edit work items.", IsScoped: true),
-        new(WorkItemsComment, "Add comments to work items.", IsScoped: true),
+        new(WorkItemsComment, "Add notes to work items. Internal notes also need workitems.read_internal.", IsScoped: true),
+        new(WorkItemsReadInternal, "See internal notes and the full change history of work items. Requesters see only public notes and status changes.", IsScoped: true),
         new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
         new(WorkItemsDelete, "Delete work items.", IsScoped: true),
 

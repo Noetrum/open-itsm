@@ -108,8 +108,8 @@ is audited.
 
 ### Webhooks and the event feed
 
-Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`) are published
-as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
+Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
+`workitem.note_added`) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
 with their own permissions. Only clients holding `events.read` get events, by either route:
 
@@ -243,6 +243,23 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   again on retry, so a `CreateWorkItem` can very rarely create a duplicate.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
   record you supply, never a stored item, and shows what it would do without changing anything.
+
+## Notes and the timeline
+
+Each work item has a journal of notes and a timeline that merges notes with the item's change
+history from the audit log, newest first.
+
+- `POST /api/v1/work-items/{id}/notes` with `{ "body": "…", "visibility": "Public" | "Internal" }`.
+  Visibility is required. Notes are plain text (at most 32,000 characters), never rendered as HTML,
+  and append-only: they can't be edited or deleted. Adding a note doesn't change the item's ETag,
+  so it never invalidates someone's pending edit.
+- Adding any note needs `workitems.comment` on the item; an internal note also needs
+  `workitems.read_internal` on it. Requesters (Self-Service) can reply publicly to their own items.
+- `GET /api/v1/work-items/{id}/timeline` and `GET /api/v1/work-items/{id}/notes` page with `before`.
+  Without `workitems.read_internal` on the item you see its creation, its status changes and public
+  notes only. With it (agents on their items, desk managers and auditors on all) you see internal
+  notes and every field change, with people, groups and statuses resolved to names.
+- Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
 
 ## Development
 

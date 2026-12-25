@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { WorkItem } from "@/api/client";
+import { renderWithRouter } from "@/test/renderWithRouter";
 import { WorkItemsTable } from "./WorkItemsTable";
 
 const item: WorkItem = {
@@ -26,10 +27,12 @@ const item: WorkItem = {
 };
 
 describe("WorkItemsTable", () => {
-  it("renders one row per work item, with titles as text", () => {
-    render(<WorkItemsTable items={[item]} />);
+  it("renders one row per work item, with titles as text", async () => {
+    renderWithRouter(<WorkItemsTable items={[item]} />);
 
-    const row = screen.getByText("INC-000042").closest("tr");
+    const number = await screen.findByText("INC-000042");
+    expect(number.closest("a")).toHaveAttribute("href", `/work-items/${item.id}`);
+    const row = number.closest("tr");
     expect(row).not.toBeNull();
     const cells = within(row as HTMLElement);
     expect(cells.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
@@ -38,8 +41,8 @@ describe("WorkItemsTable", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
-  it("says so when there is nothing to show", () => {
-    render(<WorkItemsTable items={[]} />);
-    expect(screen.getByText("No work items.")).toBeInTheDocument();
+  it("says so when there is nothing to show", async () => {
+    renderWithRouter(<WorkItemsTable items={[]} />);
+    expect(await screen.findByText("No work items.")).toBeInTheDocument();
   });
 });

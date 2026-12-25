@@ -798,6 +798,41 @@ export interface paths {
         patch: operations["UpdateWorkItem"];
         trace?: never;
     };
+    "/api/v1/work-items/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notes on a work item, newest first. Internal notes are included only with workitems.read_internal. */
+        get: operations["ListWorkItemNotes"];
+        put?: never;
+        /** Add a Public or Internal note. Notes are append-only. Internal notes need workitems.read_internal on the item. */
+        post: operations["AddWorkItemNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown. */
+        get: operations["GetWorkItemTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/external-refs": {
         parameters: {
             query?: never;
@@ -904,6 +939,10 @@ export interface components {
              */
             sortOrder: number;
             listKey?: null | string;
+        };
+        AddNoteRequest: {
+            body: null | string;
+            visibility: null | components["schemas"]["NoteVisibility"];
         };
         AddRuleRequest: {
             ruleKey: string;
@@ -1314,6 +1353,24 @@ export interface components {
             id: string;
             name: string;
         };
+        NoteDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            body: string;
+            visibility: components["schemas"]["NoteVisibility"];
+            author: components["schemas"]["TimelineActorDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NotePage: {
+            items: components["schemas"]["NoteDto"][];
+            /** Format: uuid */
+            nextBefore: null | string;
+        };
+        /** @enum {unknown} */
+        NoteVisibility: "Internal" | "Public";
         PermissionDto: {
             name: string;
             description: string;
@@ -1452,6 +1509,40 @@ export interface components {
         };
         /** @enum {unknown} */
         StateCategory: "New" | "Active" | "Pending" | "Resolved" | "Closed";
+        TimelineActorDto: {
+            kind: components["schemas"]["TimelineActorKind"];
+            /** Format: uuid */
+            personId: null | string;
+            displayName: string;
+            automationRule: null | string;
+        };
+        /** @enum {unknown} */
+        TimelineActorKind: "Person" | "Integration" | "Automation" | "System";
+        TimelineChangeDto: {
+            field: string;
+            old: null | components["schemas"]["JsonNode"];
+            new: null | components["schemas"]["JsonNode"];
+            oldDisplay: null | string;
+            newDisplay: null | string;
+            ruleKey: null | string;
+        };
+        TimelineEntryDto: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["TimelineEntryKind"];
+            /** Format: date-time */
+            occurredAt: string;
+            actor: components["schemas"]["TimelineActorDto"];
+            changes: components["schemas"]["TimelineChangeDto"][];
+            note: null | components["schemas"]["NoteDto"];
+        };
+        /** @enum {unknown} */
+        TimelineEntryKind: "Created" | "Changed" | "Note";
+        TimelinePage: {
+            items: components["schemas"]["TimelineEntryDto"][];
+            /** Format: uuid */
+            nextBefore: null | string;
+        };
         TypeSummaryDto: {
             key: string;
             name: string;
@@ -4606,6 +4697,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListWorkItemNotes: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddWorkItemNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemTimeline: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinePage"];
                 };
             };
             /** @description Bad Request */

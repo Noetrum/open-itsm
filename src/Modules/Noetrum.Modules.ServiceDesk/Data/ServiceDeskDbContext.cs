@@ -14,6 +14,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<ExternalRef> ExternalRefs => Set<ExternalRef>();
 
+    public DbSet<Note> Notes => Set<Note>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -58,6 +60,20 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             reference.HasIndex(r => new { r.Source, r.ExternalId }).IsUnique();
             reference.HasIndex(r => new { r.WorkItemId, r.Source }).IsUnique();
             reference.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Note>(note =>
+        {
+            note.ToTable("notes");
+            note.HasKey(n => n.Id);
+            note.Property(n => n.Id).ValueGeneratedNever();
+            note.Property(n => n.Body).HasMaxLength(Note.BodyMaxLength);
+            note.Property(n => n.Visibility).HasConversion<string>().HasMaxLength(32);
+            note.Property(n => n.AuthorRule).HasMaxLength(Note.RuleKeyMaxLength);
+
+            // Ids are UUIDv7, so (work item, id) serves the journal newest first.
+            note.HasIndex(n => new { n.WorkItemId, n.Id });
+            note.HasOne<WorkItem>().WithMany().HasForeignKey(n => n.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

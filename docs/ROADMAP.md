@@ -173,8 +173,12 @@ Planned in milestones, roughly in this order:
      integration client (safe under concurrent upserts).
    - Webhook actions in automation (targeting registered webhooks only) come with the
      notification work in milestone 5.
-5. **Incident handling:** timeline view, notes, notifications through the outbox, SLA with
-   business-hours calendars, and full-text search.
+5. **Incident handling** (in progress)
+   - Notes and timeline (built): append-only Public and Internal notes; a timeline merging notes with
+     the audit history. Requesters see public notes and status changes; `workitems.read_internal`
+     adds internal notes and every field change. Web: a work item page with the timeline and a
+     note form that starts staff on Internal.
+   - Notifications through the outbox, SLA with business-hours calendars, and full-text search.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
    auto-reply loop guard.
 7. **Self-service portal:** submit and track requests.

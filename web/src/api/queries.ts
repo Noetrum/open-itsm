@@ -20,6 +20,7 @@ export function useType(key: string) {
   return useQuery({
     queryKey: queryKeys.type(key),
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
+    enabled: key !== "",
     staleTime: 5 * 60_000,
   });
 }
@@ -105,5 +106,33 @@ export function useDeleteAutomationRule() {
 export function useTestAutomationRule() {
   return useMutation({
     mutationFn: async (request: Schemas["AutomationTestRequest"]) => unwrap(await api.POST("/api/v1/automation/rules/test", { body: request })),
+  });
+}
+
+export type TimelineEntry = Schemas["TimelineEntryDto"];
+
+export function useWorkItem(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "item", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useTimeline(id: string) {
+  return useInfiniteQuery({
+    queryKey: ["work-items", "timeline", id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/work-items/{id}/timeline", { params: { path: { id }, query: { before: pageParam, limit: 50 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+export function useAddNote(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["AddNoteRequest"]) =>
+      unwrap(await api.POST("/api/v1/work-items/{id}/notes", { params: { path: { id } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "timeline", id] }),
   });
 }

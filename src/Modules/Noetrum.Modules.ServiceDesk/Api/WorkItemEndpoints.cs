@@ -41,6 +41,29 @@ internal static class WorkItemEndpoints
         CancellationToken cancellationToken) =>
         Versioned(await service.UpdateAsync(id, patch, ifMatch, cancellationToken), response);
 
+    public static async Task<Results<Created<NoteDto>, ValidationProblem, ProblemHttpResult>> AddNote(
+        Guid id, AddNoteRequest request, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.AddNoteAsync(id, request, cancellationToken);
+        return result.Value is { } note
+            ? TypedResults.Created($"/api/v1/work-items/{id}/notes/{note.Id}", note)
+            : ToProblem<Created<NoteDto>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<Ok<NotePage>, ValidationProblem, ProblemHttpResult>> ListNotes(
+        Guid id, Guid? before, int? limit, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListNotesAsync(id, before, limit, cancellationToken);
+        return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<NotePage>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<Ok<TimelinePage>, ValidationProblem, ProblemHttpResult>> Timeline(
+        Guid id, Guid? before, int? limit, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.GetTimelineAsync(id, before, limit, cancellationToken);
+        return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<TimelinePage>>(result.Error ?? WorkItemError.NotFound);
+    }
+
     internal static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
     {
         if (result.Error is { } error)

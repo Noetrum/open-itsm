@@ -56,6 +56,9 @@ internal sealed class FakeDirectory : IDirectory
         [Ids.Security] = new(Ids.Security, "security", "Security"),
     };
 
+    public Task<IReadOnlyDictionary<string, PersonInfo>> GetPeopleBySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, PersonInfo>>(new Dictionary<string, PersonInfo>(StringComparer.Ordinal));
+
     public Task<IReadOnlyDictionary<Guid, PersonInfo>> GetPeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, PersonInfo>>(ids.Where(People.ContainsKey).Distinct().ToDictionary(id => id, id => People[id]));
 

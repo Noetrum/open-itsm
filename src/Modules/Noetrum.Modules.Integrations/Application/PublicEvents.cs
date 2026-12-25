@@ -17,6 +17,7 @@ public static class PublicEvents
         [WorkItemEvents.Created] = ["id", "typeKey", "coreTypeKey"],
         [WorkItemEvents.Updated] = ["id", "typeKey", "changedFields"],
         [WorkItemEvents.StateChanged] = ["id", "typeKey", "fromStatus", "toStatus", "stateCategory"],
+        [WorkItemEvents.NoteAdded] = ["id", "typeKey", "noteId", "visibility"],
     };
 
     public static IReadOnlyCollection<string> Types => Fields.Keys;

@@ -1,0 +1,99 @@
+import { Link } from "@tanstack/react-router";
+import { useMe, useTimeline, useType, useWorkItem } from "@/api/queries";
+import type { WorkItem } from "@/api/client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { AddNoteForm } from "@/workItems/AddNoteForm";
+import { Timeline } from "@/workItems/Timeline";
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </div>
+  );
+}
+
+function Summary({ item }: { item: WorkItem }) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Detail label="Status">{item.statusLabel}</Detail>
+      <Detail label="Priority">{item.priority}</Detail>
+      <Detail label="Requester">{item.requester.displayName}</Detail>
+      <Detail label="Created">{dateFormat.format(new Date(item.createdAt))}</Detail>
+      <Detail label="Assignment group">{item.assignmentGroup?.name ?? "—"}</Detail>
+      <Detail label="Assignee">{item.assignee?.displayName ?? "—"}</Detail>
+      <Detail label="Type">{item.typeKey}</Detail>
+      <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
+    </dl>
+  );
+}
+
+export function WorkItemPage({ id }: { id: string }) {
+  const item = useWorkItem(id);
+  const timeline = useTimeline(id);
+  const type = useType(item.data?.typeKey ?? "");
+  const me = useMe();
+
+  if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (item.isError) {
+    return (
+      <p role="alert" className="text-destructive">
+        {item.error.message}
+      </p>
+    );
+  }
+
+  // Only shapes the form; the server decides per item whether the caller may write internal notes.
+  const permissions = me.data?.permissions.map((p) => p.permission) ?? [];
+  const canComment = permissions.includes("workitems.comment");
+  const canWriteInternal = canComment && permissions.includes("workitems.read_internal");
+  const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
+
+  return (
+    <section className="grid gap-6">
+      <div>
+        <Link to="/work-items" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+          ← Work items
+        </Link>
+        <h1 className="mt-1 text-xl font-semibold">
+          <span className="mr-2 font-mono text-muted-foreground">{item.data.number}</span>
+          {item.data.title}
+        </h1>
+      </div>
+
+      <Card className="grid gap-4">
+        <Summary item={item.data} />
+        {item.data.description && <p className="whitespace-pre-wrap text-sm">{item.data.description}</p>}
+      </Card>
+
+      <div className="grid gap-3">
+        <h2 className="font-semibold">Timeline</h2>
+        {canComment && (
+          <Card>
+            <AddNoteForm workItemId={id} canWriteInternal={canWriteInternal} />
+          </Card>
+        )}
+        {timeline.isError ? (
+          <p role="alert" className="text-destructive">
+            {timeline.error.message}
+          </p>
+        ) : timeline.isPending ? (
+          <p className="text-muted-foreground">Loading…</p>
+        ) : (
+          <>
+            <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} />
+            {timeline.hasNextPage && (
+              <Button variant="outline" onClick={() => void timeline.fetchNextPage()} disabled={timeline.isFetchingNextPage}>
+                {timeline.isFetchingNextPage ? "Loading…" : "Load older"}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
