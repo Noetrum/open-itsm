@@ -1,0 +1,175 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { ResolvedType } from "@/api/client";
+import type { AutomationRule } from "@/api/queries";
+import { emptyDraft } from "./actionModel";
+import { RuleForm } from "./RuleForm";
+import { buildRequest } from "./ruleModel";
+
+const incident: ResolvedType = {
+  key: "incident",
+  name: "Incident",
+  description: null,
+  family: "WorkItem",
+  parentKey: "work_item",
+  isAbstract: false,
+  isCore: true,
+  lineage: ["work_item", "incident"],
+  fields: [],
+  rules: [],
+  warnings: [],
+  lifecycle: {
+    declaredOn: "work_item",
+    isCore: true,
+    statusListKey: "work_item_status",
+    initialStatus: "new",
+    statuses: [
+      { key: "new", label: "New", stateCategory: "New", sortOrder: 0, isActive: true },
+      { key: "in_progress", label: "In progress", stateCategory: "Active", sortOrder: 1, isActive: true },
+      { key: "retired", label: "Retired", stateCategory: "Closed", sortOrder: 2, isActive: false },
+    ],
+    transitions: {},
+  },
+};
+
+const base = {
+  key: "escalate_p1",
+  name: "Escalate P1",
+  description: "",
+  typeKey: "incident",
+  triggers: ["workitem.created"],
+  isEnabled: true,
+  order: "",
+  condition: null,
+  conditionValid: true,
+  drafts: [{ ...emptyDraft("SetStatus"), status: "in_progress" }],
+};
+
+describe("buildRequest", () => {
+  it("builds the request a valid form describes", () => {
+    expect(buildRequest(base)).toEqual({
+      request: {
+        key: "escalate_p1",
+        name: "Escalate P1",
+        description: null,
+        typeKey: "incident",
+        triggers: ["workitem.created"],
+        condition: null,
+        actions: [{ kind: "SetStatus", status: "in_progress" }],
+        isEnabled: true,
+        order: 0,
+      },
+    });
+  });
+
+  it.each([
+    [{ key: "x" }, "Key must be 2-63"],
+    [{ key: "Escalate" }, "Key must be 2-63"],
+    [{ name: " " }, "Name is required."],
+    [{ triggers: [] }, "Choose at least one trigger."],
+    [{ conditionValid: false }, "Fix the condition first."],
+    [{ drafts: [] }, "Add at least one action."],
+    [{ drafts: [{ ...emptyDraft("SetFields"), assignments: "nope" }] }, "Action 1: Assignments must be a JSON object."],
+    [{ order: "1.5" }, "Order must be a whole number."],
+  ])("refuses %j", (change, message) => {
+    const result = buildRequest({ ...base, ...change });
+    expect("error" in result && result.error).toContain(message);
+  });
+});
+
+describe("RuleForm", () => {
+  it("creates a rule from the condition builder and action editor", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<RuleForm type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Key"), "start_work");
+    await user.type(screen.getByLabelText("Name"), "Start work on urgent items");
+    await user.click(screen.getByLabelText("Updated"));
+    await user.click(screen.getByRole("button", { name: "Add condition" }));
+    await user.selectOptions(screen.getByLabelText("Condition 1 field"), "priority");
+    await user.selectOptions(screen.getByLabelText("Condition 1 operator"), "<=");
+    await user.type(screen.getByLabelText("Condition 1 value"), "2");
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.selectOptions(screen.getByLabelText("Action 1 kind"), "SetStatus");
+
+    // Inactive statuses aren't offered.
+    expect(screen.queryByRole("option", { name: "Retired" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Status"), "in_progress");
+    await user.click(screen.getByRole("button", { name: "Create rule" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      key: "start_work",
+      name: "Start work on urgent items",
+      description: null,
+      typeKey: "incident",
+      triggers: ["workitem.created", "workitem.updated"],
+      condition: { "<=": [{ var: "priority" }, 2] },
+      actions: [{ kind: "SetStatus", status: "in_progress" }],
+      isEnabled: true,
+      order: 0,
+    });
+  });
+
+  it("explains why it won't submit, and shows server errors by path", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <RuleForm
+        type={incident}
+        onTypeKeyChange={vi.fn()}
+        submitting={false}
+        serverErrors={{ "actions[0].status": "Status 'gone' isn't in the lifecycle." }}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Create rule" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Key must be 2-63");
+    expect(screen.getByRole("alert")).toHaveTextContent("actions[0].status: Status 'gone' isn't in the lifecycle.");
+  });
+
+  it("edits an existing rule without changing its key, and keeps complex conditions as JSON", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const rule: AutomationRule = {
+      key: "nested",
+      name: "Nested",
+      description: "Keeps its condition",
+      isEnabled: false,
+      typeKey: "incident",
+      triggers: ["workitem.updated"],
+      condition: { and: [{ or: [{ "==": [{ var: "priority" }, 1] }, { "==": [{ var: "priority" }, 2] }] }] },
+      actions: [{ kind: "Assign", assignmentGroupId: "0197f3f0-0000-7000-8000-000000000001", assigneeId: null }],
+      order: 5,
+    };
+    render(<RuleForm initial={rule} type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+
+    expect(screen.getByLabelText("Key")).toBeDisabled();
+    expect(screen.getByLabelText("Condition (JSON Logic)")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Renamed");
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ ...rule, name: "Renamed" });
+  });
+
+  it("hands the tester the current draft, or nothing while it's invalid", async () => {
+    const user = userEvent.setup();
+    const renderTester = vi.fn(() => null);
+    render(<RuleForm type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={vi.fn()} renderTester={renderTester} />);
+
+    expect(renderTester).toHaveBeenLastCalledWith(undefined);
+
+    await user.type(screen.getByLabelText("Key"), "ok_rule");
+    await user.type(screen.getByLabelText("Name"), "OK");
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.click(screen.getByLabelText("Fields to set"));
+    await user.paste('{"priority": 1}');
+
+    expect(renderTester).toHaveBeenLastCalledWith(expect.objectContaining({ key: "ok_rule", actions: [{ kind: "SetFields", assignments: { priority: 1 } }] }));
+  });
+});

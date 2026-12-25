@@ -140,9 +140,21 @@ Planned in milestones, roughly in this order:
    - Configuration warnings for unreachable statuses and lifecycles that can never finish.
    - Business vocabularies (statuses, picklists) are value lists; code vocabularies stay enums
      that may gain values (see [API compatibility](../README.md#api-compatibility)).
-3. **Automation module:** after-save rules driven by the outbox (create, update, state change),
-   core actions (assign, set field, note, notify, create task, webhook), loop guard, run log and
-   a visual condition builder in the web app.
+3. **Automation module** (built, in review)
+   - After-save rules driven by the outbox on create, update and state change; a rule on a type
+     applies to derived types. Conditions see the saved item and the event (changed fields,
+     from and to status).
+   - Actions: set fields (values may be expressions), assign, set status (through the
+     lifecycle) and create a work item. Notes and notifications arrive with milestone 5,
+     webhooks with milestone 4; webhook actions will only target webhooks an Integration Admin
+     has registered.
+   - Rules act as the system and are audited as `automation:<rule>`. Managing them needs the
+     privileged `automation.manage` permission (built-in Automation Admin role), separate from
+     the Configuration Admin's `rules.manage`.
+   - Loop guard: a rule ignores its own changes, and chains stop after a configurable depth.
+   - A run log per rule and work item; conflicts retry and resume after the last completed
+     action. Testing runs against a sample record, never stored data.
+   - Web: automation pages with a visual condition builder, an action editor and a tester.
 4. **Integration clients and API:** integration clients with scopes, hashed and expiring API
    keys, per-client rate limiting, generic type endpoints with a live OpenAPI document, external
    IDs with upsert, outbound webhooks (CloudEvents, HMAC signatures, retries, dead letters,

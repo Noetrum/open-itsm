@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Api;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Persistence;
 
@@ -22,6 +23,7 @@ public static class ServiceDeskModule
     {
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.TryAddScoped<WorkItemService>();
+        services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         return services;
     }
 

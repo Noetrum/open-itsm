@@ -6,9 +6,11 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -57,11 +59,27 @@ public sealed partial class WorkItemService(
         }
 
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        await ValidateRequesterAsync(requester, me, errors, cancellationToken);
+        return await CreateCoreAsync(
+            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext),
+            errors,
+            cause: null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Validates and saves a new item. Callers have already checked who may create it, for whom and with which
+    /// assignment, and may pass errors they found. Shared by the API and automation.
+    /// </summary>
+    internal async Task<WorkItemResult<VersionedWorkItem>> CreateCoreAsync(
+        NewWorkItem request, Dictionary<string, List<string>> errors, EventCause? cause, CancellationToken cancellationToken)
+    {
         var title = ValidateTitle(request.Title, errors);
         ValidateDescription(request.Description, errors);
         var priority = request.Priority ?? WorkItem.DefaultPriority;
         ValidatePriority(priority, errors);
-        await ValidateRequesterAsync(requester, me, errors, cancellationToken);
+        var group = request.AssignmentGroupId;
+        var assignee = request.AssigneeId;
         await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
 
         var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
@@ -80,7 +98,7 @@ public sealed partial class WorkItemService(
 
         var now = timeProvider.GetUtcNow();
         var item = WorkItem.Create(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
-            priority, requester, me, now, request.Ext?.DeepClone().AsObject(), initial.Key, initial.Category);
+            priority, request.RequesterId, request.CreatedById, now, request.Ext?.DeepClone().AsObject(), initial.Key, initial.Category);
         item.Assign(group, assignee);
 
         var prepared = await schemas.PrepareAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
@@ -96,7 +114,7 @@ public sealed partial class WorkItemService(
         }
 
         db.WorkItems.Add(item);
-        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey), now);
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -201,6 +219,18 @@ public sealed partial class WorkItemService(
             return WorkItemError.PreconditionFailed;
         }
 
+        return await UpdateCoreAsync(item, patch, expectedVersion, actor, cause: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies a merge patch to a tracked item and saves it if <paramref name="expectedVersion"/> is still current.
+    /// <paramref name="actor"/> limits assignment changes to the caller's scope; automation passes <c>null</c>
+    /// because it acts for the administrator who configured it. Everything else is validated either way.
+    /// </summary>
+    internal async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
+        WorkItem item, JsonObject patch, uint expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken)
+    {
+        var id = item.Id;
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var changes = ParsePatch(patch, errors);
         if (errors.Count > 0)
@@ -213,7 +243,7 @@ public sealed partial class WorkItemService(
         var assignmentChanged = group != item.AssignmentGroupId || assignee != item.AssigneeId;
         if (assignmentChanged)
         {
-            if (!WorkItemAccess.CanAssign(actor, item, group, assignee))
+            if (actor is not null && !WorkItemAccess.CanAssign(actor, item, group, assignee))
             {
                 LogDenied(logger, "assign", id);
                 return WorkItemError.Forbidden("You may not assign this work item to that group or person.");
@@ -265,11 +295,11 @@ public sealed partial class WorkItemService(
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
         db.EnqueueEvent(WorkItemEvents.Updated,
-            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)]), now);
+            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause), now);
         if (item.Status != previousStatus)
         {
             db.EnqueueEvent(WorkItemEvents.StateChanged,
-                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString()), now);
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause), now);
         }
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
@@ -326,7 +356,7 @@ public sealed partial class WorkItemService(
             w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone()))];
     }
 
-    private async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    internal async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
     {
         if (requester == me)
         {
@@ -742,6 +772,10 @@ public sealed partial class WorkItemService(
         WorkItemError.Invalid(errors
             .GroupBy(e => e.Path, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray(), StringComparer.Ordinal));
+
+    /// <summary>A work item to create, after the caller's permission checks.</summary>
+    internal sealed record NewWorkItem(
+        string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext);
 
     private readonly record struct Optional<T>(T Value)
     {

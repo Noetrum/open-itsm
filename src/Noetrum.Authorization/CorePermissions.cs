@@ -27,6 +27,7 @@ public sealed class CorePermissions : IPermissionSource
 
     public const string MetadataManage = "metadata.manage";
     public const string RulesManage = "rules.manage";
+    public const string AutomationManage = "automation.manage";
     public const string SlaManage = "sla.manage";
     public const string QueuesManage = "queues.manage";
 
@@ -61,7 +62,8 @@ public sealed class CorePermissions : IPermissionSource
         new(ReportsRead, "Run reports and dashboards.", IsScoped: true),
 
         new(MetadataManage, "Manage types, fields, forms and lifecycles.", IsScoped: false),
-        new(RulesManage, "Manage business rules and automation.", IsScoped: false),
+        new(RulesManage, "Manage form and validation rules on types.", IsScoped: false),
+        new(AutomationManage, "Manage automation rules and read their run log. Rules change work items as the system, beyond the author's own access.", IsScoped: false, IsPrivileged: true),
         new(SlaManage, "Manage SLAs and business-hours calendars.", IsScoped: false),
         new(QueuesManage, "Manage queues and assignment groups.", IsScoped: false),
 

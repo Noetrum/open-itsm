@@ -15,6 +15,9 @@ public enum AuditActorKind
     Service = 1,
     System = 2,
     Rule = 3,
+
+    /// <summary>An automation rule acting after a save; the actor id is <c>automation:&lt;rule key&gt;</c>.</summary>
+    Automation = 4,
 }
 
 /// <summary>One field-level change. JSON properties are expanded to key paths such as <c>ext.severity</c>.</summary>
