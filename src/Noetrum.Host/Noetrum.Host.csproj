@@ -13,6 +13,7 @@
     <ProjectReference Include="../Noetrum.ServiceDefaults/Noetrum.ServiceDefaults.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.Access/Noetrum.Modules.Access.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj" />
+    <ProjectReference Include="../Modules/Noetrum.Modules.Integrations/Noetrum.Modules.Integrations.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.People/Noetrum.Modules.People.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />

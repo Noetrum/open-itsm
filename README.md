@@ -14,7 +14,7 @@ app uses nothing that integrations can't.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Metadata (types, fields, rules), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Integrations (allow lists), Metadata (types, fields, rules), People, ServiceDesk (work items). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -44,6 +44,23 @@ You need the .NET 10 SDK, Node.js 24 with corepack, and Docker or Podman.
 
 The API reference is served at <http://localhost:5080/scalar> when `ApiDocs:Enabled` is true
 (the default in development).
+
+## Integrations and network security
+
+Integrations are first-class: anything the web app does goes through the same public API. Integration
+Admins (`integrations.manage`) control two allow lists at runtime, through `/api/v1/integrations/*`.
+Every change is audited.
+
+- **Allowed networks, per integration client.** Client-credentials tokens are rejected unless the
+  caller's address is in a range allowed for that client id (`azp`/`appid`/`client_id`). With no ranges,
+  the client can't call at all; `0.0.0.0/0` and `::/0` must be added explicitly to allow any address. An
+  integration can't change its own list. People signing in through the web app aren't affected.
+- **Allowed browser origins (CORS).** Empty by default. Only exact `https://` origins, no wildcards,
+  and callers still need a token and permissions. The web app is served from the API's own origin and
+  never needs an entry.
+
+Behind a reverse proxy, list it in `ForwardedHeaders:TrustedProxies` so the API sees real client
+addresses. `X-Forwarded-For` from anyone else is ignored.
 
 ## Development
 

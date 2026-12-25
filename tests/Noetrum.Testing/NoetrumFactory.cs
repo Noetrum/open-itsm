@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Noetrum.Authorization;
+using Noetrum.Modules.Integrations.Application;
 
 namespace Noetrum.Testing;
 
@@ -13,7 +14,9 @@ namespace Noetrum.Testing;
 /// Runs the real host in Production mode with header-based test authentication. Group mappings give
 /// tests one IdP group per non-privileged role (e.g. <c>itsm-agents</c> → <c>agent</c>).
 /// Without <see cref="WithDatabase"/>, database-backed role assignments are switched off so
-/// permission checks work from claims alone; endpoints that read the database will fail.
+/// permission checks work from claims alone; endpoints that read the database will fail. Allow lists
+/// then come from <see cref="WithAllowedNetwork"/> and <see cref="WithAllowedOrigin"/>.
+/// Requests come from 127.0.0.1 unless they send <c>X-Test-Remote-IP</c>.
 /// </summary>
 public sealed class NoetrumFactory : WebApplicationFactory<Program>
 {
@@ -33,6 +36,8 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     };
 
     private readonly List<Action<IServiceCollection>> _services = [];
+    private readonly List<string> _origins = [];
+    private readonly List<KeyValuePair<string, string>> _networks = [];
     private bool _usesDatabase;
 
     /// <summary>Extra service registrations applied after the host's (e.g. test outbox handlers).</summary>
@@ -45,6 +50,20 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     public NoetrumFactory WithSetting(string key, string? value)
     {
         _settings[key] = value;
+        return this;
+    }
+
+    /// <summary>Without a database: lets a service principal (by client id) call from <paramref name="network"/> (CIDR).</summary>
+    public NoetrumFactory WithAllowedNetwork(string clientId, string network)
+    {
+        _networks.Add(KeyValuePair.Create(clientId, network));
+        return this;
+    }
+
+    /// <summary>Without a database: allows a browser origin (CORS).</summary>
+    public NoetrumFactory WithAllowedOrigin(string origin)
+    {
+        _origins.Add(origin);
         return this;
     }
 
@@ -61,9 +80,16 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(_settings));
         builder.ConfigureTestServices(services =>
         {
+            services.AddSingleton<IStartupFilter, TestRemoteAddressStartupFilter>();
             if (!_usesDatabase)
             {
                 services.RemoveAll<IRoleAssignmentSource>();
+                services.RemoveAll<IAllowListStore>();
+                services.AddSingleton<IAllowListStore>(new InMemoryAllowListStore([.. _origins], [.. _networks]));
+            }
+            else if (_origins.Count > 0 || _networks.Count > 0)
+            {
+                throw new InvalidOperationException("With a database, add allow-list entries through the API.");
             }
 
             services.AddAuthentication()

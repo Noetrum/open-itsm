@@ -14,6 +14,9 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
 
     public Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
 
+    public Task<HttpResponseMessage> PostAsync(string url, object body, string idempotencyKey) =>
+        SendAsync(HttpMethod.Post, url, body, idempotencyKey);
+
     public Task<HttpResponseMessage> PutAsync(string url, object? body = null) => SendAsync(HttpMethod.Put, url, body);
 
     public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url, null);
@@ -42,10 +45,15 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
         return (await response.Content.ReadFromJsonAsync<T>(Json, TestContext.Current.CancellationToken))!;
     }
 
-    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)
+    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body, string? idempotencyKey = null)
     {
         var request = TestRequests.Get(url, subject, groups, claims);
         request.Method = method;
+        if (idempotencyKey is not null)
+        {
+            request.Headers.Add("Idempotency-Key", idempotencyKey);
+        }
+
         if (body is not null)
         {
             request.Content = JsonContent.Create(body, options: Json);

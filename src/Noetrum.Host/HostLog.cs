@@ -16,4 +16,7 @@ internal static partial class HostLog
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Web app hosting is disabled (WebApp:Enabled=false)")]
     public static partial void WebAppDisabled(ILogger logger);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Trusting X-Forwarded-For/Proto from proxies {TrustedProxies}")]
+    public static partial void TrustingProxies(ILogger logger, string[] trustedProxies);
 }

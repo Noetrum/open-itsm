@@ -52,7 +52,11 @@ needs no CORS. Sign-in settings reach the app at runtime through `/app-config.js
   <http://localhost:5173> (Vite dev server) or <http://localhost:5080> (the API serving the built app). Its access tokens carry `aud: noetrum-api` and a `groups` claim.
 - `noetrum-integration-sample`: a client-credentials service principal (tokens carry `idtyp: app`).
   Keycloak generates its secret on import; copy it from the admin console. It has no Noetrum
-  permissions by default (deny by default); Integration Clients arrive in Phase 1.
+  permissions by default (deny by default), and the API rejects its calls until an Integration Admin
+  allows its network, for example:
+  `POST /api/v1/integrations/allowed-networks` with `{"clientId": "noetrum-integration-sample", "network": "127.0.0.1"}`.
+  Use the address the API logs when it rejects a call ("Rejected service principal ... calling from ...").
+  Under docker compose that is usually the Docker bridge gateway rather than 127.0.0.1.
 
 Test users. **The password is the username**, so never expose this realm beyond your machine.
 

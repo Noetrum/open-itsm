@@ -77,8 +77,11 @@ public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<
     [Fact]
     public async Task Service_principal_without_explicit_grant_is_forbidden()
     {
-        var response = await _client.SendAsync(
-            TestRequests.Get("/api/v1/permissions", "svc-sync", claims: "idtyp=app;roles=workitems.read"), Ct);
+        using var factory = new NoetrumFactory().WithAllowedNetwork("svc-sync", "127.0.0.1/32");
+        using var client = factory.CreateClient();
+
+        var response = await client.SendAsync(
+            TestRequests.Get("/api/v1/permissions", "svc-sync", claims: "idtyp=app;azp=svc-sync;roles=workitems.read"), Ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -86,8 +89,11 @@ public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<
     [Fact]
     public async Task Service_principal_with_explicit_grant_is_allowed()
     {
-        var response = await _client.SendAsync(
-            TestRequests.Get("/api/v1/permissions", "svc-audit", claims: "idtyp=app;roles=roles.read"), Ct);
+        using var factory = new NoetrumFactory().WithAllowedNetwork("svc-audit", "127.0.0.1/32");
+        using var client = factory.CreateClient();
+
+        var response = await client.SendAsync(
+            TestRequests.Get("/api/v1/permissions", "svc-audit", claims: "idtyp=app;azp=svc-audit;roles=roles.read"), Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }

@@ -4,6 +4,7 @@ using Noetrum.Api.Conventions;
 using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
+using Noetrum.Modules.Integrations;
 using Noetrum.Modules.Metadata;
 using Noetrum.Modules.People;
 using Noetrum.Modules.ServiceDesk;
@@ -36,6 +37,10 @@ public static class NoetrumHostExtensions
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ServiceDefaultsExtensions.ReadyTag]);
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);
+        services.AddOptions<ForwardedHeadersSettings>()
+            .BindConfiguration(ForwardedHeadersSettings.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddOptions<WebAppOptions>()
             .BindConfiguration(WebAppOptions.SectionName)
             .ValidateDataAnnotations()
@@ -62,6 +67,7 @@ public static class NoetrumHostExtensions
         // Modules
         services.AddAccessModule(configuration);
         services.AddAuditModule(configuration);
+        services.AddIntegrationsModule(configuration);
         services.AddMetadataModule(configuration);
         services.AddPeopleModule(configuration);
         services.AddServiceDeskModule(configuration);
@@ -76,6 +82,14 @@ public static class NoetrumHostExtensions
         var oidc = app.Services.GetRequiredService<IOptions<OidcOptions>>().Value;
         HostLog.Starting(app.Logger, app.Environment.EnvironmentName, oidc.Authority, oidc.Audience);
 
+        // First, so everything after sees the real client address (only from trusted proxies).
+        var forwarded = app.Services.GetRequiredService<IOptions<ForwardedHeadersSettings>>().Value;
+        if (forwarded.TrustedProxies.Length > 0)
+        {
+            app.UseForwardedHeaders(forwarded.ToOptions());
+            HostLog.TrustingProxies(app.Logger, forwarded.TrustedProxies);
+        }
+
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         if (!app.Environment.IsDevelopment())
@@ -85,7 +99,9 @@ public static class NoetrumHostExtensions
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseNoetrumWebApp();
+        app.UseIntegrationsCors();
         app.UseAuthentication();
+        app.UseIntegrationNetworkRules();
         app.UseAuthorization();
         app.UseIdempotency();
 
@@ -101,6 +117,7 @@ public static class NoetrumHostExtensions
         var api = app.MapApiV1();
         api.MapAccessEndpoints();
         api.MapAuditEndpoints();
+        api.MapIntegrationsEndpoints();
         api.MapMetadataEndpoints();
         api.MapPeopleEndpoints();
         api.MapServiceDeskEndpoints();
