@@ -37,7 +37,7 @@ These apply to every phase and every feature.
 | Frontend | React, TypeScript, Vite, TanStack, with a client generated from the OpenAPI document |
 | Rules | In-house JSON Logic evaluator (C# and TypeScript) plus a SQL translator |
 | Background work | Transactional outbox; Quartz.NET for scheduled jobs and SLA sweeps |
-| Workflows | Elsa 3, evaluated in Phase 3 for approvals and fulfilment |
+| Workflows | Elsa 3, evaluated in Phase 4 for approvals and fulfilment |
 | Search | PostgreSQL full-text search behind an interface, so an external engine can be added |
 | Dev and ops | .NET Aspire AppHost, OpenTelemetry, health checks, docker-compose reference deployment |
 
@@ -185,7 +185,31 @@ Planned in milestones, roughly in this order:
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
   JSON) with deduplication and auto-resolve.
 
-### Phase 3: Service catalog and approvals
+### Phase 3: Asset discovery
+
+Discovery keeps the CMDB current without manual entry. Customer environments differ (on-prem
+networks, cloud-only fleets, segmented or air-gapped sites), so collection can be deployed in
+several ways and mixed per environment:
+
+- **On-prem collectors:** a service that runs inside the customer's network and scans it agentlessly
+  (SNMP, WinRM/WMI, SSH, hypervisor and storage APIs). It only makes outbound connections to Noetrum,
+  so no inbound firewall rules are needed, and can relay for networks that can't reach the server.
+- **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
+  and configuration from the device itself, directly or through a collector. They suit laptops that
+  are rarely on the corporate network.
+- **API connectors:** no agent at all, for fleets already managed elsewhere (Intune, Entra, Jamf,
+  Configuration Manager, AWS, Azure, GCP, VMware).
+- **Security:** every collector and agent is a registered integration client with its own
+  credential, network allow list and a narrow discovery permission. Scan credentials stay on
+  premises and are never sent to the server. Agent builds and updates are signed, and the
+  administrator controls when updates roll out.
+- **Reconciliation:** identification rules (serial number, MAC address, cloud resource id) match
+  findings to existing CIs through external ids and upsert. Source precedence decides which source
+  owns which attribute, and CIs that stop being seen are flagged as stale rather than deleted.
+- Everything is built on the public API and event feed, so customers and partners can write their
+  own collectors.
+
+### Phase 4: Service catalog and approvals
 
 - Catalog items with dynamic forms.
 - Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
@@ -193,18 +217,18 @@ Planned in milestones, roughly in this order:
 - Metadata packages: export and import configuration to promote it between environments.
 - Configuration-as-code API and published C# and TypeScript SDKs.
 
-### Phase 4: Problem and change management
+### Phase 5: Problem and change management
 
 - Problem records linked to incidents.
 - Change requests with CAB approvals, a change calendar and risk assessment.
 
-### Phase 5: Reporting and connectors
+### Phase 6: Reporting and connectors
 
 - Read-only OData feed over reporting views (Power BI, Excel) and dashboards.
 - Importers from other ITSM tools.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only.
 
-### Phase 6: SQL Server support
+### Phase 7: SQL Server support
 
 - A second migration set and provider-specific query adapters.
 
@@ -217,6 +241,9 @@ Decisions that are deferred, to be revisited:
 - **Removing inherited fields.** Proposal: derived types can't remove inherited fields, only
   hide them on forms.
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
+- **Discovery agent technology.** Proposal: .NET single-file, cross-platform builds for the collector
+  and agents, sharing one discovery protocol over the public API. To be settled when Phase 3 starts,
+  along with packaging (MSI, pkg, deb/rpm, container) and update channels.
 
 ## Contributing
 
