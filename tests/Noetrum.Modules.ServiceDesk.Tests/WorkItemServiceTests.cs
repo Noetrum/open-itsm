@@ -241,11 +241,23 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Agent_cannot_reroute_to_another_group()
+    public async Task Agent_routes_to_another_team_unassigned()
     {
         var seeded = await Seed(group: Ids.Network);
 
         var result = await Patch(NetworkAgent, seeded.Item.Id, $$"""{"assignmentGroupId":"{{Ids.Hr}}"}""", ETag(seeded));
+
+        Assert.Null(result.Error);
+        Assert.Equal(Ids.Hr, result.Value!.Item.AssignmentGroup?.Id);
+        Assert.Null(result.Value.Item.Assignee);
+    }
+
+    [Fact]
+    public async Task Agent_cannot_pick_the_person_in_another_team()
+    {
+        var seeded = await Seed(group: Ids.Network);
+
+        var result = await Patch(NetworkAgent, seeded.Item.Id, $$"""{"assignmentGroupId":"{{Ids.Hr}}","assigneeId":"{{Ids.Carol}}"}""", ETag(seeded));
 
         Assert.Equal(WorkItemErrorKind.Forbidden, result.Error?.Kind);
     }

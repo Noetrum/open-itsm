@@ -62,7 +62,8 @@ public static class WorkItemAccess
     /// <remarks>
     /// Without <c>All</c> scope on <c>workitems.assign</c>:
     /// <list type="bullet">
-    /// <item>A new group must be one the actor belongs to, the item must be in their assign scope, and they need <c>Group</c> scope or be taking the item themselves.</item>
+    /// <item>Routing: anyone with an assign scope who can update the item (or is creating it) may hand it to any group, unassigned. The receiving team picks the person.</item>
+    /// <item>Otherwise a new group must be one the actor belongs to, the item must be in their assign scope, and they need <c>Group</c> scope or be taking the item themselves.</item>
     /// <item>Anyone with an assign scope may take an item they can already update, or hand back their own assignment.</item>
     /// <item>Assigning someone else needs <c>Group</c> scope and membership of the resulting group.</item>
     /// </list>
@@ -87,9 +88,18 @@ public static class WorkItemAccess
         var memberOfResultingGroup = newGroup is { } g && actor.GroupIds.Contains(g);
         var takingIt = newAssignee == me;
 
-        if (newGroup != current?.AssignmentGroupId && !(inAssignScope && memberOfResultingGroup && (groupScope || takingIt)))
+        if (newGroup != current?.AssignmentGroupId)
         {
-            return false;
+            var canWorkOnIt = current is null || inAssignScope || Allows(actor, CorePermissions.WorkItemsUpdate, current);
+            if (newGroup is not null && newAssignee is null && canWorkOnIt)
+            {
+                return true;
+            }
+
+            if (!(inAssignScope && memberOfResultingGroup && (groupScope || takingIt)))
+            {
+                return false;
+            }
         }
 
         if (newAssignee == current?.AssigneeId)

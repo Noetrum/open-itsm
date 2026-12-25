@@ -72,25 +72,53 @@ public sealed class WorkItemAccessTests
     }
 
     [Fact]
-    public void Agent_takes_and_releases_but_does_not_route()
+    public void Agent_takes_and_releases_items()
     {
         var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network, Ids.Database);
 
         Assert.True(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Network, Ids.Bob));
         Assert.True(WorkItemAccess.CanAssign(bob, AssignedToBob, Ids.Database, null));
         Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Network, Ids.Carol));
-        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Hr, null));
-        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Database, null));
         Assert.False(WorkItemAccess.CanAssign(bob, AlicesItem, null, Ids.Bob));
     }
 
     [Fact]
-    public void Agent_may_create_items_in_their_group_assigned_to_themselves_only()
+    public void Agent_routes_items_they_can_work_on_to_any_team_unassigned()
+    {
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network, Ids.Database);
+
+        Assert.True(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Hr, null));
+        Assert.True(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Database, null));
+        Assert.True(WorkItemAccess.CanAssign(bob, AssignedToBob, Ids.Hr, null));
+    }
+
+    [Fact]
+    public void Routing_never_picks_the_receiving_teams_person_or_drops_the_team()
+    {
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network);
+
+        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Hr, Ids.Carol));
+        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Hr, Ids.Bob));
+        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, null, null));
+    }
+
+    [Fact]
+    public void Agent_cannot_route_items_they_cannot_work_on()
+    {
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network);
+
+        Assert.False(WorkItemAccess.CanAssign(bob, AlicesItem, Ids.Hr, null));
+        Assert.False(WorkItemAccess.CanAssign(bob, FiledForAlice, Ids.Hr, null));
+    }
+
+    [Fact]
+    public void Agent_creates_items_routed_to_any_team_or_assigned_to_themselves()
     {
         var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network);
 
         Assert.True(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, Ids.Bob));
-        Assert.False(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, null));
+        Assert.True(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, null));
+        Assert.True(WorkItemAccess.CanAssign(bob, current: null, Ids.Hr, null));
         Assert.False(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, Ids.Carol));
         Assert.False(WorkItemAccess.CanAssign(bob, current: null, Ids.Hr, Ids.Bob));
     }
@@ -103,7 +131,8 @@ public sealed class WorkItemAccessTests
         Assert.True(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Network, Ids.Bob));
         Assert.True(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Database, null));
         Assert.True(WorkItemAccess.CanAssign(lee, current: null, Ids.Network, Ids.Bob));
-        Assert.False(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Hr, null));
+        Assert.True(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Hr, null));
+        Assert.False(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Hr, Ids.Carol));
         Assert.False(WorkItemAccess.CanAssign(lee, NetworkItem, null, null));
         Assert.False(WorkItemAccess.CanAssign(lee, AlicesItem, Ids.Network, null));
     }
