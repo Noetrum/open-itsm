@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { Field } from "./formRules";
+import type { Field, Rule } from "./formRules";
 import { MetadataForm } from "./MetadataForm";
 
 const severity: Field = {
@@ -66,5 +66,30 @@ describe("MetadataForm", () => {
     expect(screen.getByText("Severity must be one of the allowed options.")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(/Severity/), "low");
     expect(screen.queryByText("Severity must be one of the allowed options.")).toBeNull();
+  });
+
+  it("applies field rules live: hides, disables, calculates and narrows options", async () => {
+    const user = userEvent.setup();
+    const notes: Field = { ...severity, key: "notes", label: "Notes", description: null, type: "Text", requiredWhen: null, options: [] };
+    const score: Field = { ...notes, key: "score", label: "Score", type: "WholeNumber" };
+    const base = { declaredOn: "security_incident", condition: null, message: null, fieldKey: null, priority: 0, value: null, assignments: null, allowedOptions: [] };
+    const rules: Rule[] = [
+      { ...base, ruleKey: "show_notes", kind: "Visible", fieldKey: "notes", condition: { "==": [{ var: "ext.severity" }, "high"] } },
+      { ...base, ruleKey: "score", kind: "Calculated", fieldKey: "score", value: { if: [{ "==": [{ var: "ext.severity" }, "high"] }, 10, 1] } },
+      { ...base, ruleKey: "p1_high_only", kind: "AllowedOptions", fieldKey: "severity", allowedOptions: ["high"], condition: { "==": [{ var: "priority" }, 1] } },
+    ];
+    render(<MetadataForm typeKey="security_incident" fields={[severity, notes, score]} rules={rules} onSubmit={vi.fn()} />);
+
+    expect(screen.queryByLabelText("Notes")).toBeNull();
+    expect(screen.getByLabelText("Score")).toBeDisabled();
+    expect(screen.getByLabelText("Score")).toHaveValue(1);
+
+    await user.selectOptions(screen.getByLabelText(/Severity/), "high");
+    expect(screen.getByLabelText("Notes")).toBeInTheDocument();
+    expect(screen.getByLabelText("Score")).toHaveValue(10);
+
+    await user.selectOptions(screen.getByLabelText("Priority"), "1");
+    const options = Array.from(screen.getByLabelText<HTMLSelectElement>(/Severity/).options, (o) => o.value);
+    expect(options).toEqual(["", "high"]);
   });
 });

@@ -18,6 +18,22 @@ public static class JsonObjectPropertyExtensions
         value => value.ToJsonString(null).GetHashCode(StringComparison.Ordinal),
         value => (JsonObject)value.DeepClone());
 
+    private static readonly ValueConverter<JsonNode, string> NodeConverter = new(
+        value => value.ToJsonString(null),
+        json => JsonNode.Parse(json, null, default)!);
+
+    private static readonly ValueComparer<JsonNode> NodeComparer = new(
+        (a, b) => JsonNode.DeepEquals(a, b),
+        value => value.ToJsonString(null).GetHashCode(StringComparison.Ordinal),
+        value => value.DeepClone());
+
+    /// <summary>Stores any JSON value (object, array or literal) in a <c>jsonb</c> column with structural change tracking.</summary>
+    public static PropertyBuilder<JsonNode> HasJsonbConversion(this PropertyBuilder<JsonNode> property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.HasConversion(NodeConverter, NodeComparer).HasColumnType("jsonb");
+    }
+
     /// <summary>Stores a <see cref="JsonObject"/> in a <c>jsonb</c> column with structural change tracking.</summary>
     public static PropertyBuilder<JsonObject> HasJsonbConversion(this PropertyBuilder<JsonObject> property)
     {

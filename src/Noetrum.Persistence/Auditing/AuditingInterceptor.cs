@@ -77,6 +77,11 @@ internal sealed class AuditingInterceptor(IAuditActorAccessor actorAccessor, Tim
             }
 
             var changes = BuildChanges(entry);
+            if (context is ModuleDbContext module && module.TakeRuleAttributions(entry.Entity) is { } attributions)
+            {
+                changes = AttributeToRules(changes, attributions);
+            }
+
             if (entry.State == EntityState.Modified && changes.Count == 0)
             {
                 continue;
@@ -131,6 +136,21 @@ internal sealed class AuditingInterceptor(IAuditActorAccessor actorAccessor, Tim
 
         return changes;
     }
+
+    /// <summary>Tags each change whose path is, or lies under, a rule-attributed path.</summary>
+    private static List<AuditChange> AttributeToRules(List<AuditChange> changes, IReadOnlyDictionary<string, string> attributions) =>
+        [.. changes.Select(change =>
+        {
+            foreach (var (path, ruleKey) in attributions)
+            {
+                if (change.Path == path || change.Path.StartsWith(path + ".", StringComparison.Ordinal))
+                {
+                    return change with { RuleKey = ruleKey };
+                }
+            }
+
+            return change;
+        })];
 
     private static JsonNode? ToJson(object? value) => value switch
     {

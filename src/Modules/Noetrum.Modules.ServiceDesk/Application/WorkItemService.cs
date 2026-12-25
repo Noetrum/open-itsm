@@ -75,10 +75,16 @@ public sealed partial class WorkItemService(
             priority, requester, me, now, request.Ext?.DeepClone().AsObject());
         item.Assign(group, assignee);
 
-        var metadataErrors = await schemas.ValidateAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
-        if (metadataErrors.Count > 0)
+        var prepared = await schemas.PrepareAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
+        if (!prepared.IsValid)
         {
-            return Invalid(metadataErrors);
+            return Invalid(prepared.Errors);
+        }
+
+        var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
+        if (ruleErrors.Count > 0)
+        {
+            return Invalid(ruleErrors);
         }
 
         db.WorkItems.Add(item);
@@ -234,18 +240,26 @@ public sealed partial class WorkItemService(
         ApplyChanges(item, changes, group, assignee, now);
 
         var entry = db.Entry(item);
-        var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
-        if (modified.Count == 0)
+        if (!entry.Properties.Any(p => p.IsModified))
         {
             return await VersionedAsync(item, cancellationToken);
         }
 
-        var metadataErrors = await schemas.ValidateAsync(item.TypeKey, ToRecord(item), previous, cancellationToken);
-        if (metadataErrors.Count > 0)
+        var prepared = await schemas.PrepareAsync(item.TypeKey, ToRecord(item), previous, cancellationToken);
+        if (!prepared.IsValid)
         {
-            return Invalid(metadataErrors);
+            return Invalid(prepared.Errors);
         }
 
+        var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
+        if (ruleErrors.Count > 0)
+        {
+            return Invalid(ruleErrors);
+        }
+
+        // Entry() runs change detection again, so the event lists rule-made changes too.
+        entry = db.Entry(item);
+        var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
         db.EnqueueEvent(WorkItemEvents.Updated,
             new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)]), now);
@@ -342,6 +356,122 @@ public sealed partial class WorkItemService(
         {
             AddError(errors, "assigneeId", "Assignee must be a member of the assignment group.");
         }
+    }
+
+    /// <summary>
+    /// Copies rule-made changes from the prepared record onto the item. Core values a rule produced are
+    /// validated exactly as if a caller had sent them, except that rules act for the administrator who
+    /// configured them, so a rule-made assignment isn't limited by the caller's assignment scope.
+    /// </summary>
+    private async Task<Dictionary<string, List<string>>> ApplyRuleResultsAsync(WorkItem item, PreparedRecord prepared, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        if (prepared.AppliedRules.Count == 0)
+        {
+            return errors;
+        }
+
+        var setBy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var applied in prepared.AppliedRules)
+        {
+            setBy[applied.Path] = applied.RuleKey;
+        }
+
+        var record = prepared.Record;
+        var group = item.AssignmentGroupId;
+        var assignee = item.AssigneeId;
+        foreach (var (path, ruleKey) in setBy)
+        {
+            var ruleErrors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            switch (path)
+            {
+                case var extPath when extPath.StartsWith("ext.", StringComparison.Ordinal):
+                    break;
+                case "title":
+                    if (ValidateTitle(ReadString(path, record[path], ruleErrors, allowNull: false), ruleErrors) is { } title && ruleErrors.Count == 0)
+                    {
+                        item.SetTitle(title);
+                    }
+
+                    break;
+                case "description":
+                    var description = ReadString(path, record[path], ruleErrors, allowNull: true);
+                    ValidateDescription(description, ruleErrors);
+                    if (ruleErrors.Count == 0)
+                    {
+                        item.SetDescription(NullIfBlank(description));
+                    }
+
+                    break;
+                case "priority":
+                    if (record[path] is JsonValue number && number.GetValueKind() == JsonValueKind.Number && number.TryGetValue<int>(out var priority))
+                    {
+                        ValidatePriority(priority, ruleErrors);
+                        if (ruleErrors.Count == 0)
+                        {
+                            item.SetPriority(priority);
+                        }
+                    }
+                    else
+                    {
+                        AddError(ruleErrors, path, "Priority must be a whole number.");
+                    }
+
+                    break;
+                case "assignmentGroupId":
+                    group = ReadId(path, record[path], ruleErrors);
+                    break;
+                case "assigneeId":
+                    assignee = ReadId(path, record[path], ruleErrors);
+                    break;
+                default:
+                    // Metadata allowed a path this module doesn't know how to store; refuse rather than drop it.
+                    AddError(ruleErrors, path, $"Rules can't set '{path}' on work items.");
+                    break;
+            }
+
+            foreach (var (field, messages) in ruleErrors)
+            {
+                foreach (var message in messages)
+                {
+                    AddError(errors, field, $"{message} (set by rule '{ruleKey}')");
+                }
+            }
+
+            db.AttributeToRule(item, path, ruleKey);
+        }
+
+        if (group != item.AssignmentGroupId || assignee != item.AssigneeId)
+        {
+            var assignmentErrors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            await ValidateAssignmentAsync(group, assignee, assignmentErrors, cancellationToken);
+            foreach (var (field, messages) in assignmentErrors)
+            {
+                var source = setBy.GetValueOrDefault(field) ?? setBy.GetValueOrDefault("assignmentGroupId") ?? setBy.GetValueOrDefault("assigneeId");
+                foreach (var message in messages)
+                {
+                    AddError(errors, field, $"{message} (set by rule '{source}')");
+                }
+            }
+
+            if (assignmentErrors.Count == 0)
+            {
+                item.Assign(group, assignee);
+            }
+        }
+
+        var ext = record["ext"] as JsonObject ?? [];
+        if (!JsonNode.DeepEquals(ext, item.Ext))
+        {
+            item.SetExt((JsonObject)ext.DeepClone());
+        }
+
+        if (errors.Count > 0)
+        {
+            LogRuleResultRejected(logger, item.Id, [.. errors.Keys]);
+        }
+
+        return errors;
     }
 
     /// <summary>The record shape rule conditions see: core fields at the root, admin fields under <c>ext</c>.</summary>
@@ -599,4 +729,7 @@ public sealed partial class WorkItemService(
 
     [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Concurrency conflict on work item {WorkItemId}")]
     private static partial void LogConflict(ILogger logger, Guid workItemId);
+
+    [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Rules produced invalid values for work item {WorkItemId}: {Fields}")]
+    private static partial void LogRuleResultRejected(ILogger logger, Guid workItemId, IReadOnlyList<string> fields);
 }

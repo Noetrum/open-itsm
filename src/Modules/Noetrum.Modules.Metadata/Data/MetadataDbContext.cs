@@ -58,9 +58,15 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             rule.Property(r => r.TypeKey).HasMaxLength(63);
             rule.Property(r => r.RuleKey).HasMaxLength(63);
             rule.Property(r => r.Kind).HasConversion<string>().HasMaxLength(32);
-            rule.Property(r => r.Condition).HasJsonbConversion();
+            // The jsonb converters are declared on the non-nullable node types; EF stores a null property as SQL NULL.
+            rule.Property(r => r.Condition!).HasJsonbConversion();
             rule.Property(r => r.Message).HasMaxLength(500);
             rule.Property(r => r.FieldKey).HasMaxLength(63);
+            rule.Property(r => r.Value!).HasJsonbConversion();
+            rule.Property(r => r.Assignments!).HasJsonbConversion();
+            // Rules existing before allowed options were introduced get an empty list.
+            rule.Property(r => r.AllowedOptions).HasDefaultValueSql("'{}'::text[]");
+            rule.Property(r => r.Version).IsRowVersion();
             rule.HasIndex(r => new { r.TypeKey, r.RuleKey }).IsUnique();
         });
     }

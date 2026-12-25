@@ -25,6 +25,18 @@ const record = (overrides: Partial<FormRecord> = {}): FormRecord => ({
   ...overrides,
 });
 
+const rule = (overrides: Partial<Rule> & Pick<Rule, "ruleKey" | "kind">): Rule => ({
+  declaredOn: "security_incident",
+  condition: null,
+  message: null,
+  fieldKey: null,
+  priority: 0,
+  value: null,
+  assignments: null,
+  allowedOptions: [],
+  ...overrides,
+});
+
 const requiredWhenUrgent = field({ requiredWhen: { "<=": [{ var: "priority" }, 2] } });
 
 describe("evaluateForm", () => {
@@ -49,8 +61,8 @@ describe("evaluateForm", () => {
 
   it("reports failed validation rules on their field or the record", () => {
     const rules: Rule[] = [
-      { ruleKey: "high_needs_detail", declaredOn: "x", kind: "Validation", condition: { "!=": [{ var: "ext.severity" }, "high"] }, message: "High severity needs review.", fieldKey: "severity", priority: 0 },
-      { ruleKey: "broken", declaredOn: "x", kind: "Validation", condition: { nope: [] }, message: "Record rule failed.", fieldKey: null, priority: 0 },
+      rule({ ruleKey: "high_needs_detail", kind: "Validation", condition: { "!=": [{ var: "ext.severity" }, "high"] }, message: "High severity needs review.", fieldKey: "severity" }),
+      rule({ ruleKey: "broken", kind: "Validation", condition: { nope: [] }, message: "Record rule failed." }),
     ];
 
     const result = evaluateForm([field({})], rules, record({ ext: { severity: "high" } }));
@@ -58,6 +70,49 @@ describe("evaluateForm", () => {
     expect(result.errors["ext.severity"]).toBe("High severity needs review.");
     // Unknown operators fail closed for validation rules too.
     expect(result.errors[""]).toBe("Record rule failed.");
+  });
+});
+
+describe("evaluateForm with field rules", () => {
+  const impact = field({ key: "impact", label: "Impact", options: ["low", "high"] });
+  const score = field({ key: "score", label: "Score", type: "WholeNumber", options: [] });
+  const notes = field({ key: "notes", label: "Notes", type: "Text", options: [] });
+
+  it("shows defaults and calculated values without changing the user's input", () => {
+    const rules = [
+      rule({ ruleKey: "default_impact", kind: "Default", fieldKey: "impact", value: "low" }),
+      rule({ ruleKey: "score", kind: "Calculated", fieldKey: "score", value: { if: [{ "==": [{ var: "ext.impact" }, "high"] }, 10, 1] } }),
+    ];
+    const input = record({ ext: {} });
+
+    const result = evaluateForm([impact, score], rules, input);
+
+    expect(result.ext).toEqual({ impact: "low", score: 1 });
+    expect(result.readOnly.has("score")).toBe(true);
+    expect(input.ext).toEqual({});
+    expect(evaluateForm([impact, score], rules, record({ ext: { impact: "high" } })).ext.score).toBe(10);
+  });
+
+  it("hides fields whose visibility rules don't hold", () => {
+    const rules = [rule({ ruleKey: "show_notes", kind: "Visible", fieldKey: "notes", condition: { "==": [{ var: "ext.impact" }, "high"] } })];
+
+    expect(evaluateForm([impact, notes], rules, record({ ext: { impact: "low" } })).hidden.has("notes")).toBe(true);
+    expect(evaluateForm([impact, notes], rules, record({ ext: { impact: "high" } })).hidden.has("notes")).toBe(false);
+  });
+
+  it("narrows choice options and reports a value that is no longer allowed", () => {
+    const rules = [rule({ ruleKey: "p1_high_only", kind: "AllowedOptions", fieldKey: "impact", allowedOptions: ["high"], condition: { "==": [{ var: "priority" }, 1] } })];
+
+    const result = evaluateForm([impact], rules, record({ priority: 1, ext: { impact: "low" } }));
+
+    expect(result.allowedOptions.get("impact")).toEqual(["high"]);
+    expect(result.errors["ext.impact"]).toBe("Impact must be one of: high.");
+  });
+
+  it("leaves before-save rules to the server", () => {
+    const rules = [rule({ ruleKey: "p1", kind: "SetFields", assignments: { "ext.notes": "set on save" } })];
+
+    expect(evaluateForm([notes], rules, record()).ext).toEqual({});
   });
 });
 

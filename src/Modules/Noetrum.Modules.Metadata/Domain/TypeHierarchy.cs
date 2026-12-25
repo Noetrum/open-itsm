@@ -81,6 +81,9 @@ public sealed class TypeHierarchy
         return lineage;
     }
 
+    /// <summary>Rules declared directly on a type, including disabled overrides.</summary>
+    public IReadOnlyList<RuleDefinition> DeclaredRules(string key) => _rulesByType.GetValueOrDefault(key, []);
+
     public bool TryResolve(string key, out ResolvedType resolved)
     {
         if (!_nodes.TryGetValue(key, out var node))

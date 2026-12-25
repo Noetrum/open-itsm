@@ -9,6 +9,7 @@ using Noetrum.Expressions;
 using Noetrum.Modules.Metadata.Api;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.Metadata.Data;
+using Noetrum.Modules.Metadata.Rules;
 using Noetrum.Modules.Metadata.Validation;
 using Noetrum.Persistence;
 
@@ -22,6 +23,7 @@ public static class MetadataModule
         services.AddModuleDbContext<MetadataDbContext>(configuration, MetadataDbContext.SchemaName, migrationOrder: 10);
         services.TryAddSingleton(_ => JsonLogicEvaluator.CreateDefault());
         services.TryAddSingleton<RecordValidator>();
+        services.TryAddSingleton<RuleEngine>();
         services.TryAddSingleton<TypeRegistry>();
         services.TryAddScoped<MetadataService>();
         services.TryAddSingleton<ITypeSchemaService, TypeSchemaService>();
@@ -45,7 +47,12 @@ public static class MetadataModule
 
         types.MapPost("/{key}/validate", MetadataEndpoints.ValidateRecord)
             .WithName("ValidateRecord")
-            .WithSummary("Dry-run validation of a record against a type's fields and rules. Nothing is saved.")
+            .WithSummary("Run a type's rules over a record and validate the result, as a save would. Nothing is saved.")
+            .AllowAnyAuthenticatedUser();
+
+        types.MapGet("/{key}/rules/{ruleKey}", MetadataEndpoints.GetRule)
+            .WithName("GetRule")
+            .WithSummary("A rule as declared on this type (including disabled overrides), with its ETag.")
             .AllowAnyAuthenticatedUser();
 
         types.MapPost("/", MetadataEndpoints.CreateType)
@@ -60,7 +67,23 @@ public static class MetadataModule
 
         types.MapPost("/{key}/rules", MetadataEndpoints.AddRule)
             .WithName("AddRule")
-            .WithSummary("Add, override or disable a validation rule on a type.")
+            .WithSummary("Add a rule to a type, or override or disable an inherited one.")
+            .RequirePermission(CorePermissions.RulesManage);
+
+        types.MapPut("/{key}/rules/{ruleKey}", MetadataEndpoints.UpdateRule)
+            .WithName("UpdateRule")
+            .WithSummary("Replace a rule's definition. Requires If-Match with the rule's ETag.")
+            .RequirePermission(CorePermissions.RulesManage);
+
+        types.MapDelete("/{key}/rules/{ruleKey}", MetadataEndpoints.DeleteRule)
+            .WithName("DeleteRule")
+            .WithSummary("Delete a rule declared on this type; an inherited rule it overrode applies again. Requires If-Match.")
+            .RequirePermission(CorePermissions.RulesManage);
+
+        // Draft rules are admin-authored expressions, so trying one needs the same permission as saving it.
+        types.MapPost("/{key}/rules/dry-run", MetadataEndpoints.DryRunRules)
+            .WithName("DryRunRules")
+            .WithSummary("Run a type's rules, optionally with an unsaved draft rule, over a sample record. Nothing is saved.")
             .RequirePermission(CorePermissions.RulesManage);
 
         return api;

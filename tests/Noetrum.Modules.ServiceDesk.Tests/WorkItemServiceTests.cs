@@ -71,6 +71,87 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         return result.Value!;
     }
 
+    /// <summary>Makes the fake schema service behave like a set-fields rule writing <paramref name="values"/>.</summary>
+    private void RuleSets(string ruleKey, params (string Path, JsonNode? Value)[] values) =>
+        _schemas.Rules = (record, _) =>
+        {
+            var applied = new List<RuleApplication>();
+            foreach (var (path, value) in values)
+            {
+                var (parent, key) = path.StartsWith("ext.", StringComparison.Ordinal) ? (record["ext"]!.AsObject(), path[4..]) : (record, path);
+                applied.Add(new RuleApplication(ruleKey, path, parent[key]?.DeepClone(), value?.DeepClone()));
+                parent[key] = value?.DeepClone();
+            }
+
+            return applied;
+        };
+
+    [Fact]
+    public async Task Rules_act_for_the_administrator_so_they_can_route_a_self_service_ticket()
+    {
+        RuleSets("route_vpn", ("priority", 2), ("assignmentGroupId", Ids.Network.ToString()), ("assigneeId", Ids.Bob.ToString()), ("ext.source", "portal"));
+
+        var result = await Create(Actors.Person(Ids.Alice), Incident());
+
+        Assert.Null(result.Error);
+        var item = result.Value!.Item;
+        Assert.Equal(2, item.Priority);
+        Assert.Equal(Ids.Network, item.AssignmentGroup?.Id);
+        Assert.Equal(Ids.Bob, item.Assignee?.Id);
+        Assert.Equal("portal", item.Ext["source"]!.GetValue<string>());
+    }
+
+    public static TheoryData<string, string, string> InvalidRuleOutputs => new()
+    {
+        { "priority", "9", "priority" },
+        { "priority", "\"high\"", "priority" },
+        { "title", "\"\"", "title" },
+        { "assigneeId", $"\"{Ids.Carol}\"", "assigneeId" },
+        { "assignmentGroupId", "\"not-a-guid\"", "assignmentGroupId" },
+        { "status", "\"closed\"", "status" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidRuleOutputs))]
+    public async Task Values_a_rule_produces_are_validated_like_caller_input(string path, string json, string errorField)
+    {
+        // Carol isn't in Network, so assigning her there is invalid even though a rule did it.
+        RuleSets("bad_rule", ("assignmentGroupId", Ids.Network.ToString()), (path, JsonNode.Parse(json)));
+
+        var result = await Create(Manager, Incident());
+
+        Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
+        var messages = result.Error!.Errors![errorField];
+        Assert.All(messages, m => Assert.EndsWith("(set by rule 'bad_rule')", m, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rule_changes_on_update_are_saved_and_listed_in_the_event()
+    {
+        var seeded = await Seed();
+        RuleSets("escalate", ("priority", 1));
+
+        var result = await Patch(Manager, seeded.Item.Id, """{"title": "VPN down for everyone"}""", ETag(seeded));
+
+        Assert.Null(result.Error);
+        Assert.Equal(1, result.Value!.Item.Priority);
+        var updated = (await Events()).Last(e => e.Type == WorkItemEvents.Updated).Payload;
+        Assert.Equal(["priority", "title"], updated["changedFields"]!.AsArray().Select(f => f!.GetValue<string>()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Rules_do_not_run_when_the_caller_changes_nothing()
+    {
+        var seeded = await Seed();
+        RuleSets("escalate", ("priority", 1));
+        var validations = _schemas.Validations.Count;
+
+        var result = await Patch(Manager, seeded.Item.Id, """{"title": "VPN is down"}""", ETag(seeded));
+
+        Assert.Equal(3, result.Value!.Item.Priority);
+        Assert.Equal(validations, _schemas.Validations.Count);
+    }
+
     [Fact]
     public async Task Self_service_creates_for_themselves_with_defaults()
     {

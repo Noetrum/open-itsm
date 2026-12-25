@@ -62,9 +62,10 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
         foreach (var rule in type.Rules.Where(r => r.Kind == RuleKind.Validation))
         {
             var path = rule.FieldKey is null ? string.Empty : $"ext.{rule.FieldKey}";
-            if (!Passes(rule.Condition, context, rule.RuleKey, valueOnError: false))
+            // Validation rules always have a condition; a missing one fails closed.
+            if (rule.Condition is null || !Passes(rule.Condition, context, rule.RuleKey, valueOnError: false))
             {
-                errors.Add(new FieldError(path, "rule", rule.Message, rule.RuleKey));
+                errors.Add(new FieldError(path, "rule", rule.Message ?? $"Rule '{rule.RuleKey}' failed.", rule.RuleKey));
             }
         }
 
@@ -77,9 +78,7 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
 
         if (IsEmpty(value))
         {
-            var required = field.IsRequired
-                || (field.RequiredWhen is not null && Passes(field.RequiredWhen, context, $"{field.Key}.requiredWhen", valueOnError: true));
-            if (required)
+            if (IsRequired(field, context))
             {
                 errors.Add(new FieldError(path, "required", $"{field.Label} is required."));
             }
@@ -92,6 +91,14 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
         {
             errors.Add(new FieldError(path, "invalid_type", $"{field.Label} {problem}."));
         }
+    }
+
+    /// <summary>Whether the field must have a value: statically, or because its required-when holds (or can't be evaluated).</summary>
+    public bool IsRequired(FieldDefinition field, EvaluationContext context)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.IsRequired
+            || (field.RequiredWhen is not null && Passes(field.RequiredWhen, context, $"{field.Key}.requiredWhen", valueOnError: true));
     }
 
     private static string? CheckType(FieldDefinition field, JsonNode value)
@@ -181,7 +188,8 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
         }
     }
 
-    private static bool IsEmpty(JsonNode? value) =>
+    /// <summary>Missing, null, an empty string or an empty list.</summary>
+    public static bool IsEmpty(JsonNode? value) =>
         value is null
         || (value.GetValueKind() == JsonValueKind.String && value.GetValue<string>().Length == 0)
         || (value is JsonArray array && array.Count == 0);

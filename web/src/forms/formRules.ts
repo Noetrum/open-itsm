@@ -1,5 +1,6 @@
-import { createDefaultEvaluator, JsonLogicError, type JsonLogicEvaluator } from "@noetrum/expressions";
+import { createDefaultEvaluator, type JsonLogicEvaluator } from "@noetrum/expressions";
 import type { Schemas } from "@/api/client";
+import { evaluateFormState, isEmpty, prepareRecord } from "./ruleEngine";
 
 export type Field = Schemas["FieldDto"];
 export type Rule = Schemas["RuleDto"];
@@ -16,35 +17,26 @@ export interface FormRecord {
 export interface FormEvaluation {
   /** Keys of extension fields that are required right now (static or required-when). */
   required: ReadonlySet<string>;
-  /** Messages by path (`title`, `ext.<key>`, or `""` for record-level rules). */
+  /** Keys of extension fields the user can't change (read-only rules and calculated fields). */
+  readOnly: ReadonlySet<string>;
+  /** Keys of extension fields to hide. */
+  hidden: ReadonlySet<string>;
+  /** Choice fields restricted by an allowed-options rule, with the options currently allowed. */
+  allowedOptions: ReadonlyMap<string, readonly string[]>;
+  /** Extension values to display: the user's input plus defaults and calculated values. */
+  ext: Readonly<Record<string, unknown>>;
+  /** Messages by path (`title`, `ext.<key>`, or `""` for record-level rules); the first per path. */
   errors: Readonly<Record<string, string>>;
 }
 
 const defaultEvaluator = createDefaultEvaluator();
 
-/** Same emptiness as the server: missing, null, empty string or empty list. */
-export function isEmpty(value: unknown): boolean {
-  return value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
-}
+export { isEmpty };
 
 /**
- * Evaluates a condition the way the server does. If it can't be evaluated (for example it uses an
- * operator this client doesn't know), the caller's fail-closed value is used: required-when counts
- * as required and a validation rule counts as failed. The server re-checks everything on save.
- */
-function passes(evaluator: JsonLogicEvaluator, condition: unknown, record: FormRecord, valueOnError: boolean): boolean {
-  try {
-    return evaluator.isTruthy(condition, { data: record });
-  } catch (error) {
-    if (error instanceof JsonLogicError) return valueOnError;
-    throw error;
-  }
-}
-
-/**
- * Live form state for a metadata-defined type: which fields are required and which messages to show.
- * Mirrors `RecordValidator` on the server for required, required-when and validation rules, so the
- * user sees the same outcome before submitting.
+ * Live form state for a metadata-defined type, computed by the same rule engine the server runs
+ * (see `ruleEngine.ts`). Set-fields rules are left to the server: they run on save, and the saved
+ * record shows their effect. The server re-checks everything.
  */
 export function evaluateForm(
   fields: readonly Field[],
@@ -52,24 +44,24 @@ export function evaluateForm(
   record: FormRecord,
   evaluator: JsonLogicEvaluator = defaultEvaluator,
 ): FormEvaluation {
-  const required = new Set<string>();
+  const formRules = rules.filter((r) => r.kind !== "SetFields");
+  const prepared = prepareRecord(fields, formRules, { ...record }, null, evaluator);
+  const state = evaluateFormState(fields, formRules, prepared.record, null, evaluator);
+
   const errors: Record<string, string> = {};
-
   if (record.title.trim().length === 0) errors.title = "Title is required.";
-
-  for (const field of fields) {
-    const isRequired = field.isRequired || (field.requiredWhen !== null && passes(evaluator, field.requiredWhen, record, true));
-    if (isRequired) required.add(field.key);
-    if (isRequired && isEmpty(record.ext[field.key])) errors[`ext.${field.key}`] = `${field.label} is required.`;
+  for (const error of prepared.errors) {
+    if (!(error.path in errors)) errors[error.path] = error.message;
   }
 
-  for (const rule of rules) {
-    if (rule.kind !== "Validation") continue;
-    const path = rule.fieldKey === null ? "" : `ext.${rule.fieldKey}`;
-    if (!(path in errors) && !passes(evaluator, rule.condition, record, false)) errors[path] = rule.message;
-  }
-
-  return { required, errors };
+  return {
+    required: state.required,
+    readOnly: state.readOnly,
+    hidden: state.hidden,
+    allowedOptions: state.allowedOptions,
+    ext: prepared.record.ext as Record<string, unknown>,
+    errors,
+  };
 }
 
 /** Builds the API request, leaving out empty extension values so "not set" stays absent. */

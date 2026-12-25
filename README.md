@@ -64,6 +64,28 @@ Every change is audited.
 Behind a reverse proxy, list it in `ForwardedHeaders:TrustedProxies` so the API sees real client
 addresses. `X-Forwarded-For` from anyone else is ignored.
 
+## Business rules
+
+Administrators with `rules.manage` attach rules to a type through `/api/v1/types/{key}/rules`;
+derived types inherit them and can override or disable one by its rule key. Conditions and values
+are JSON Logic.
+
+| Kind | Effect |
+| --- | --- |
+| `Validation` | The save is rejected with `message` unless the condition holds. |
+| `Default` | On create, fills an empty field with `value`. |
+| `Calculated` | The field is always `value`; callers can't set it. |
+| `ReadOnly` | While the condition holds, callers can't change the field. |
+| `Visible` | Form hint: show the field while the condition holds. Not a security control. |
+| `AllowedOptions` | While the condition holds, a choice field accepts only `allowedOptions`. |
+| `SetFields` | Before save, sets each path in `assignments` (e.g. `priority`, `ext.severity`). |
+
+Every save runs them in a fixed order (read-only check, defaults, calculated, set fields,
+calculated, validation), each rule at most once, so rules can't loop. A rule that fails to
+evaluate blocks the save rather than being skipped. Changes a rule makes are tagged with its key in
+the audit trail. `POST /api/v1/types/{key}/rules/dry-run` tries a draft rule on a sample record
+without saving anything.
+
 ## Development
 
 ```bash

@@ -108,12 +108,17 @@ internal sealed class FakeTypeSchemaService : ITypeSchemaService
     public Task<TypeSchemaInfo?> GetTypeAsync(string typeKey, CancellationToken cancellationToken) =>
         Task.FromResult(Types.GetValueOrDefault(typeKey));
 
-    public Task<IReadOnlyList<FieldError>> ValidateAsync(string typeKey, JsonObject record, JsonObject? previous, CancellationToken cancellationToken)
+    /// <summary>Simulates rules: receives a copy of the record and the previous state, mutates the copy, returns what it set.</summary>
+    public Func<JsonObject, JsonObject?, IReadOnlyList<RuleApplication>>? Rules { get; set; }
+
+    public Task<PreparedRecord> PrepareAsync(string typeKey, JsonObject record, JsonObject? previous, CancellationToken cancellationToken)
     {
         Validations.Add((typeKey, record, previous));
-        IReadOnlyList<FieldError> errors = typeKey == "security_incident" && record["ext"]?["severity"] is null
+        var prepared = record.DeepClone().AsObject();
+        var applied = Rules?.Invoke(prepared, previous) ?? [];
+        IReadOnlyList<FieldError> errors = typeKey == "security_incident" && prepared["ext"]?["severity"] is null
             ? [new FieldError("ext.severity", "required", "Severity is required.")]
             : [];
-        return Task.FromResult(errors);
+        return Task.FromResult(new PreparedRecord(prepared, errors, applied));
     }
 }

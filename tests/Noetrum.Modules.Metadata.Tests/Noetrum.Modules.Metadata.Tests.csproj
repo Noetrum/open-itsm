@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../spec/rules/*.json" LinkBase="rule-vectors" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />
   </ItemGroup>
 

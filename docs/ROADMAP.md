@@ -110,16 +110,20 @@ Safety rules for the engine:
 
 Planned in milestones, roughly in this order:
 
-1. **Field, form and before-save rules**
-   - New rule kinds: default, calculated, read-only-when, visible-when, allowed options
-     (dependent picklists), and before-save set fields or reject.
-   - One server-side save pipeline: defaults, then calculated values, then before-save rules,
-     then calculated values again, then validation. Before-save rules can't target calculated
-     fields, so the second pass can't undo them.
-   - Rule-made changes are traced on the record's timeline.
-   - Rule update and delete endpoints with ETags; dry run against a draft rule or an existing
-     record.
-   - The browser form runs the same rules live, checked against shared test vectors.
+1. **Field, form and before-save rules** (built, in review)
+   - Rule kinds: default, calculated, read-only-when, visible-when, allowed options (dependent
+     picklists) and before-save set fields. Rejecting a save is a validation rule, which runs on
+     the final record, after before-save rules.
+   - One server-side save pipeline: read-only check, defaults (create only), calculated values,
+     before-save rules, calculated values again, then validation. A field can't be both
+     calculated and set by a rule, so the second pass can't undo a rule.
+   - Before-save rules may set extension fields and the work item's title, description,
+     priority, assignment group and assignee (never status). Values are validated as if a caller
+     sent them; rules act for the administrator, so they can route tickets the caller couldn't.
+   - Rule-made changes are tagged with the rule in the audit trail (the timeline view arrives
+     with milestone 5).
+   - Get, update and delete rule endpoints with ETags; dry run with an unsaved draft rule.
+   - The browser form runs the same engine live; shared vectors in `spec/rules` keep it in step.
 2. **Per-type lifecycles:** statuses and transitions defined in metadata, inherited by derived
    types, each status mapped to a state category. Replaces the hard-coded default lifecycle.
 3. **Automation module:** after-save rules driven by the outbox (create, update, state change),

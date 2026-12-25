@@ -241,9 +241,28 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Dry-run validation of a record against a type's fields and rules. Nothing is saved. */
+        /** Run a type's rules over a record and validate the result, as a save would. Nothing is saved. */
         post: operations["ValidateRecord"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/types/{key}/rules/{ruleKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A rule as declared on this type (including disabled overrides), with its ETag. */
+        get: operations["GetRule"];
+        /** Replace a rule's definition. Requires If-Match with the rule's ETag. */
+        put: operations["UpdateRule"];
+        post?: never;
+        /** Delete a rule declared on this type; an inherited rule it overrode applies again. Requires If-Match. */
+        delete: operations["DeleteRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -275,8 +294,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add, override or disable a validation rule on a type. */
+        /** Add a rule to a type, or override or disable an inherited one. */
         post: operations["AddRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/types/{key}/rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a type's rules, optionally with an unsaved draft rule, over a sample record. Nothing is saved. */
+        post: operations["DryRunRules"];
         delete?: never;
         options?: never;
         head?: never;
@@ -458,8 +494,8 @@ export interface components {
         };
         AddRuleRequest: {
             ruleKey: string;
-            condition: components["schemas"]["JsonObject"];
-            message: string;
+            condition?: null | components["schemas"]["JsonObject"];
+            message?: null | string;
             fieldKey?: null | string;
             /**
              * Format: int32
@@ -468,6 +504,10 @@ export interface components {
             priority: number;
             /** @default false */
             isDisabled: boolean;
+            kind?: components["schemas"]["RuleKind"];
+            value?: unknown;
+            assignments?: null | components["schemas"]["JsonObject"];
+            allowedOptions?: null | string[];
         };
         AllowedNetworkDto: {
             /** Format: uuid */
@@ -504,6 +544,7 @@ export interface components {
             path: string;
             old: null | components["schemas"]["JsonNode"];
             new: null | components["schemas"]["JsonNode"];
+            ruleKey: null | string;
         };
         AuditEntryDto: {
             /** Format: uuid */
@@ -582,6 +623,14 @@ export interface components {
         };
         /** @enum {unknown} */
         FieldType: "Text" | "LongText" | "WholeNumber" | "Number" | "Boolean" | "Date" | "DateTime" | "Choice" | "MultiChoice" | "Person" | "Group" | "Reference";
+        FormStateDto: {
+            required: string[];
+            readOnly: string[];
+            hidden: string[];
+            allowedOptions: {
+                [key: string]: string[];
+            };
+        };
         GrantDto: {
             permission: string;
             scope: null | string;
@@ -728,18 +777,46 @@ export interface components {
             isBuiltIn: boolean;
             grants: components["schemas"]["GrantDto"][];
         };
+        RuleApplication: {
+            ruleKey: string;
+            path: string;
+            previous: null | components["schemas"]["JsonNode"];
+            value: null | components["schemas"]["JsonNode"];
+        };
+        RuleDefinitionDto: {
+            ruleKey: string;
+            typeKey: string;
+            kind: components["schemas"]["RuleKind"];
+            condition: null | components["schemas"]["JsonObject"];
+            message: null | string;
+            fieldKey: null | string;
+            value: null | components["schemas"]["JsonNode"];
+            assignments: null | components["schemas"]["JsonObject"];
+            allowedOptions: string[];
+            /** Format: int32 */
+            priority: number;
+            isDisabled: boolean;
+        };
+        RuleDryRunRequest: {
+            record: components["schemas"]["JsonObject"];
+            previous?: null | components["schemas"]["JsonObject"];
+            draftRule?: null | components["schemas"]["AddRuleRequest"];
+        };
         RuleDto: {
             ruleKey: string;
             declaredOn: string;
             kind: components["schemas"]["RuleKind"];
-            condition: components["schemas"]["JsonObject"];
-            message: string;
+            condition: null | components["schemas"]["JsonObject"];
+            message: null | string;
             fieldKey: null | string;
             /** Format: int32 */
             priority: number;
+            value: null | components["schemas"]["JsonNode"];
+            assignments: null | components["schemas"]["JsonObject"];
+            allowedOptions: string[];
         };
         /** @enum {unknown} */
-        RuleKind: "Validation";
+        RuleKind: "Validation" | "Default" | "Calculated" | "ReadOnly" | "Visible" | "AllowedOptions" | "SetFields";
         /** @enum {unknown} */
         StateCategory: "New" | "Active" | "Pending" | "Resolved" | "Closed";
         TypeSummaryDto: {
@@ -756,6 +833,21 @@ export interface components {
             description: null | string;
             grants: null | components["schemas"]["GrantDto"][];
         };
+        UpdateRuleRequest: {
+            condition?: null | components["schemas"]["JsonObject"];
+            message?: null | string;
+            fieldKey?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            priority: number;
+            /** @default false */
+            isDisabled: boolean;
+            value?: unknown;
+            assignments?: null | components["schemas"]["JsonObject"];
+            allowedOptions?: null | string[];
+        };
         ValidateRecordRequest: {
             record: components["schemas"]["JsonObject"];
             previous?: null | components["schemas"]["JsonObject"];
@@ -763,6 +855,9 @@ export interface components {
         ValidateRecordResponse: {
             isValid: boolean;
             errors: components["schemas"]["FieldError"][];
+            record: components["schemas"]["JsonObject"];
+            appliedRules: components["schemas"]["RuleApplication"][];
+            form: components["schemas"]["FormStateDto"];
         };
         WorkItemDto: {
             /** Format: uuid */
@@ -1617,6 +1712,133 @@ export interface operations {
             };
         };
     };
+    GetRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                ruleKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinitionDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+                ruleKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefinitionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+                ruleKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     AddField: {
         parameters: {
             query?: never;
@@ -1689,6 +1911,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedTypeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DryRunRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleDryRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateRecordResponse"];
                 };
             };
             /** @description Bad Request */

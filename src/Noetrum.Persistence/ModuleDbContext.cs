@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Noetrum.Persistence.Auditing;
@@ -13,6 +14,8 @@ namespace Noetrum.Persistence;
 public abstract class ModuleDbContext(DbContextOptions options) : DbContext(options)
 {
     private static readonly JsonSerializerOptions EventJson = new(JsonSerializerDefaults.Web);
+
+    private readonly ConditionalWeakTable<object, Dictionary<string, string>> _ruleAttributions = [];
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -32,6 +35,22 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
         ArgumentNullException.ThrowIfNull(payload);
         OutboxMessages.Add(new OutboxMessage(Guid.CreateVersion7(occurredAt), type, JsonSerializer.Serialize(payload, payload.GetType(), EventJson), occurredAt));
     }
+
+    /// <summary>
+    /// Records that a business rule set <paramref name="path"/> (e.g. <c>priority</c> or <c>ext.severity</c>)
+    /// on <paramref name="entity"/>. The next <c>SaveChanges</c> tags the matching audit changes with the rule.
+    /// </summary>
+    public void AttributeToRule(object entity, string path, string ruleKey)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentException.ThrowIfNullOrEmpty(ruleKey);
+        _ruleAttributions.GetOrCreateValue(entity)[path] = ruleKey;
+    }
+
+    /// <summary>Returns and forgets the rule attributions for <paramref name="entity"/>.</summary>
+    internal IReadOnlyDictionary<string, string>? TakeRuleAttributions(object entity) =>
+        _ruleAttributions.TryGetValue(entity, out var attributions) && _ruleAttributions.Remove(entity) ? attributions : null;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
