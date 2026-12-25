@@ -21,6 +21,8 @@
     <Project Path="src/Modules/Noetrum.Modules.People/Noetrum.Modules.People.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.ServiceDesk.Contracts/Noetrum.Modules.ServiceDesk.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Sla.Contracts/Noetrum.Modules.Sla.Contracts.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Sla/Noetrum.Modules.Sla.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Noetrum.Authorization.Tests/Noetrum.Authorization.Tests.csproj" />
@@ -34,6 +36,7 @@
     <Project Path="tests/Noetrum.Modules.Notifications.Tests/Noetrum.Modules.Notifications.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.People.Tests/Noetrum.Modules.People.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.ServiceDesk.Tests/Noetrum.Modules.ServiceDesk.Tests.csproj" />
+    <Project Path="tests/Noetrum.Modules.Sla.Tests/Noetrum.Modules.Sla.Tests.csproj" />
     <Project Path="tests/Noetrum.Persistence.Tests/Noetrum.Persistence.Tests.csproj" />
     <Project Path="tests/Noetrum.SharedKernel.Tests/Noetrum.SharedKernel.Tests.csproj" />
     <Project Path="tests/Noetrum.Testing/Noetrum.Testing.csproj" />

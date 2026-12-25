@@ -4,6 +4,9 @@ import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
 import { NotificationsPage } from "./NotificationsPage";
 import { RootLayout } from "./RootLayout";
+import { NewSlaCalendarPage, SlaCalendarPage } from "./SlaCalendarPage";
+import { SlaPage } from "./SlaPage";
+import { NewSlaPolicyPage, SlaPolicyPage } from "./SlaPolicyPage";
 import { WorkItemPage } from "./WorkItemPage";
 import { WorkItemsPage } from "./WorkItemsPage";
 
@@ -62,8 +65,46 @@ const automationRuleRoute = createRoute({
   },
 });
 
+const slaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla", component: SlaPage });
+
+const newSlaCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla/calendars/new", component: NewSlaCalendarPage });
+
+const slaCalendarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sla/calendars/$key",
+  component: function SlaCalendarRoute() {
+    const { key } = slaCalendarRoute.useParams();
+    return <SlaCalendarPage calendarKey={key} />;
+  },
+});
+
+const newSlaPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla/policies/new", component: NewSlaPolicyPage });
+
+const slaPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sla/policies/$key",
+  component: function SlaPolicyRoute() {
+    const { key } = slaPolicyRoute.useParams();
+    return <SlaPolicyPage policyKey={key} />;
+  },
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, workItemsRoute, newWorkItemRoute, workItemRoute, notificationsRoute, automationRoute, newAutomationRuleRoute, automationRuleRoute]),
+  routeTree: rootRoute.addChildren([
+    indexRoute,
+    workItemsRoute,
+    newWorkItemRoute,
+    workItemRoute,
+    notificationsRoute,
+    automationRoute,
+    newAutomationRuleRoute,
+    automationRuleRoute,
+    slaRoute,
+    newSlaCalendarRoute,
+    slaCalendarRoute,
+    newSlaPolicyRoute,
+    slaPolicyRoute,
+  ]),
 });
 
 declare module "@tanstack/react-router" {

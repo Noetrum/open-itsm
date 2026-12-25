@@ -1,6 +1,7 @@
 using Noetrum.Modules.Notifications.Application;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Modules.Sla.Contracts;
 
 namespace Noetrum.Modules.Notifications.Tests;
 
@@ -96,6 +97,24 @@ public sealed class NotificationPlannerTests
         Assert.Null(NotificationPlanner.Plan(Event(WorkItemEvents.NoteAdded, Agent, note: agentNote), Item(group: Group)).GroupKind);
     }
 
+    [Theory]
+    [InlineData(SlaEvents.Warning, NotificationKind.SlaWarning)]
+    [InlineData(SlaEvents.Breached, NotificationKind.SlaBreached)]
+    public void Sla_alerts_go_to_the_assignee_or_else_the_group_never_the_requester(string type, NotificationKind kind)
+    {
+        var assigned = NotificationPlanner.Plan(Event(type, actor: null), Item(assignee: Agent, group: Group));
+        Assert.Equal([(Agent, kind)], People(assigned));
+        Assert.Null(assigned.GroupKind);
+
+        var queued = NotificationPlanner.Plan(Event(type, actor: null), Item(group: Group));
+        Assert.Empty(queued.People);
+        Assert.Equal(kind, queued.GroupKind);
+
+        var nowhere = NotificationPlanner.Plan(Event(type, actor: null), Item());
+        Assert.Empty(nowhere.People);
+        Assert.Null(nowhere.GroupKind);
+    }
+
     [Fact]
     public void Someone_who_is_both_requester_and_assignee_hears_once()
     {
@@ -144,6 +163,13 @@ public sealed class NotificationTextTests
     [InlineData(NotificationKind.Received, "Your request INC000042 was received")]
     public void Summaries_name_the_item(NotificationKind kind, string expected) =>
         Assert.Equal(expected, NotificationText.Summary(kind, new ItemFacts(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null), "Nina", "Network", publicNote: true));
+
+    [Theory]
+    [InlineData(NotificationKind.SlaWarning, "Response", "INC000042 is close to its response target")]
+    [InlineData(NotificationKind.SlaBreached, "Resolution", "INC000042 missed its resolution target")]
+    [InlineData(NotificationKind.SlaBreached, "SomethingNew", "INC000042 missed its SLA target")]
+    public void Sla_summaries_name_the_target(NotificationKind kind, string timer, string expected) =>
+        Assert.Equal(expected, NotificationText.Summary(kind, new ItemFacts(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null), "Someone", null, publicNote: false, timer));
 }
 
 public sealed class EmailOptionsTests

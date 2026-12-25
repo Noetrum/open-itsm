@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useMe, useTimeline, useType, useWorkItem } from "@/api/queries";
+import { useMe, useTimeline, useType, useWorkItem, useWorkItemSla } from "@/api/queries";
 import type { WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SlaTimers } from "@/sla/SlaTimers";
 import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { Timeline } from "@/workItems/Timeline";
 
@@ -35,6 +36,7 @@ function Summary({ item }: { item: WorkItem }) {
 export function WorkItemPage({ id }: { id: string }) {
   const item = useWorkItem(id);
   const timeline = useTimeline(id);
+  const sla = useWorkItemSla(id);
   const type = useType(item.data?.typeKey ?? "");
   const me = useMe();
 
@@ -69,6 +71,13 @@ export function WorkItemPage({ id }: { id: string }) {
         <Summary item={item.data} />
         {item.data.description && <p className="whitespace-pre-wrap text-sm">{item.data.description}</p>}
       </Card>
+
+      {sla.data && sla.data.timers.length > 0 && (
+        <Card className="grid gap-3">
+          <h2 className="font-semibold">SLA</h2>
+          <SlaTimers sla={sla.data} />
+        </Card>
+      )}
 
       <div className="grid gap-3">
         <h2 className="font-semibold">Timeline</h2>

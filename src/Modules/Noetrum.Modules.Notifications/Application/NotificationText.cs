@@ -6,7 +6,7 @@ namespace Noetrum.Modules.Notifications.Application;
 /// <summary>The words of notifications and emails. Everything is plain text; nothing is ever rendered as HTML.</summary>
 internal static class NotificationText
 {
-    public static string Summary(NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote) => kind switch
+    public static string Summary(NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null) => kind switch
     {
         NotificationKind.Received => $"Your request {item.Number} was received",
         NotificationKind.AssignedToYou => $"{item.Number} was assigned to you",
@@ -14,6 +14,8 @@ internal static class NotificationText
         NotificationKind.Replied => $"{actorName} replied on {item.Number}",
         NotificationKind.NoteAdded => publicNote ? $"{actorName} added a note to {item.Number}" : $"{actorName} added an internal note to {item.Number}",
         NotificationKind.Resolved => $"{item.Number} was resolved",
+        NotificationKind.SlaWarning => $"{item.Number} is close to its {TargetName(slaTimer)} target",
+        NotificationKind.SlaBreached => $"{item.Number} missed its {TargetName(slaTimer)} target",
         _ => $"{item.Number} was updated",
     };
 
@@ -53,6 +55,13 @@ internal static class NotificationText
             .AppendLine("This is an automatic message from Noetrum. Choose which emails you get in your notification settings.");
         return Truncate(body.ToString(), Domain.EmailMessage.BodyMaxLength);
     }
+
+    private static string TargetName(string? slaTimer) => slaTimer switch
+    {
+        "Response" => "response",
+        "Resolution" => "resolution",
+        _ => "SLA",
+    };
 
     public static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 

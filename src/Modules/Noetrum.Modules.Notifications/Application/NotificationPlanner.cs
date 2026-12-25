@@ -1,5 +1,6 @@
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Modules.Sla.Contracts;
 
 namespace Noetrum.Modules.Notifications.Application;
 
@@ -10,7 +11,8 @@ internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string 
 
 /// <param name="ActorId">Who caused the event; they aren't notified about their own action.</param>
 /// <param name="StateCategory">The new state category, for state changes.</param>
-internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note);
+/// <param name="SlaTimer">For SLA events: <c>Response</c> or <c>Resolution</c>.</param>
+internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null);
 
 internal sealed record PlannedNotification(Guid RecipientId, NotificationKind Kind);
 
@@ -24,6 +26,7 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>Assignment changed: the new assignee, or (when unassigned) the new group.</item>
 /// <item>Resolved: the requester.</item>
 /// <item>Note: a public note reaches the requester; any note reaches the assignee; a requester's note on an unassigned item reaches the group.</item>
+/// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
 /// </list>
 /// Nobody is notified of their own action, and each person gets at most one notification per event.
 /// </summary>
@@ -73,9 +76,29 @@ internal static class NotificationPlanner
                 }
 
                 break;
+
+            case SlaEvents.Warning:
+                Escalate(NotificationKind.SlaWarning);
+                break;
+
+            case SlaEvents.Breached:
+                Escalate(NotificationKind.SlaBreached);
+                break;
         }
 
         return new NotificationPlan(people, groupKind);
+
+        void Escalate(NotificationKind kind)
+        {
+            if (item.AssigneeId is not null)
+            {
+                Add(item.AssigneeId, kind);
+            }
+            else if (item.GroupId is not null)
+            {
+                groupKind = kind;
+            }
+        }
 
         void RoutedTo(NotificationKind assigneeKind)
         {

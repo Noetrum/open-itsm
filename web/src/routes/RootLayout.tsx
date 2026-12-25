@@ -14,6 +14,16 @@ function AutomationLink() {
   );
 }
 
+function SlaLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
+  return (
+    <Link to="/sla" className="text-sm [&.active]:font-semibold">
+      SLAs
+    </Link>
+  );
+}
+
 function NotificationsLink() {
   const unread = useUnreadNotificationCount();
   const count = unread.data ?? 0;
@@ -60,6 +70,7 @@ export function RootLayout() {
           </Link>
           <NotificationsLink />
           <AutomationLink />
+          <SlaLink />
           <span className="ml-auto text-sm text-muted-foreground">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" onClick={() => void signOut()}>
             Sign out

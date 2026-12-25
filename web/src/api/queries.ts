@@ -197,3 +197,101 @@ export function useSaveNotificationPreferences() {
     onSuccess: (data) => queryClient.setQueryData(["notifications", "preferences"], data),
   });
 }
+
+export type WorkItemSla = Schemas["WorkItemSlaDto"];
+export type SlaTimer = Schemas["SlaTimerDto"];
+export type SlaCalendar = Schemas["SlaCalendarDto"];
+export type SlaCalendarRequest = Schemas["CreateSlaCalendarRequest"];
+export type SlaPolicy = Schemas["SlaPolicyDto"];
+export type SlaPolicyRequest = Schemas["CreateSlaPolicyRequest"];
+
+/** The item's SLA timers, refreshed every minute so elapsed and remaining time stay current. */
+export function useWorkItemSla(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "sla", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/sla", { params: { path: { id } }, signal })),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useSlaCalendars() {
+  return useQuery({
+    queryKey: ["sla", "calendars"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/sla/calendars", { signal })),
+  });
+}
+
+/** A calendar with the ETag to send back as If-Match when saving or deleting it. */
+export function useSlaCalendar(key: string) {
+  return useQuery({
+    queryKey: ["sla", "calendars", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/sla/calendars/{key}", { params: { path: { key } }, signal });
+      return { calendar: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveSlaCalendar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: SlaCalendarRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/sla/calendars", { body: request }));
+      const { key, ...update } = request;
+      return unwrap(await api.PUT("/api/v1/sla/calendars/{key}", { params: { path: { key }, header: { "If-Match": existing.etag } }, body: update }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export function useDeleteSlaCalendar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/sla/calendars/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export function useSlaPolicies() {
+  return useQuery({
+    queryKey: ["sla", "policies"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/sla/policies", { signal })),
+  });
+}
+
+/** A policy with the ETag to send back as If-Match when saving or deleting it. */
+export function useSlaPolicy(key: string) {
+  return useQuery({
+    queryKey: ["sla", "policies", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/sla/policies/{key}", { params: { path: { key } }, signal });
+      return { policy: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveSlaPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: SlaPolicyRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/sla/policies", { body: request }));
+      const { key, ...update } = request;
+      return unwrap(await api.PUT("/api/v1/sla/policies/{key}", { params: { path: { key }, header: { "If-Match": existing.etag } }, body: update }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export function useDeleteSlaPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/sla/policies/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}

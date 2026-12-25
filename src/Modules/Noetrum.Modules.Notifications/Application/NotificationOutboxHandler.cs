@@ -7,6 +7,7 @@ using Noetrum.Modules.Notifications.Data;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Modules.Sla.Contracts;
 using Noetrum.SharedKernel.Outbox;
 using Npgsql;
 
@@ -29,6 +30,7 @@ internal sealed partial class NotificationOutboxHandler(
     private static readonly HashSet<string> Handled = new(StringComparer.Ordinal)
     {
         WorkItemEvents.Created, WorkItemEvents.Updated, WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded,
+        SlaEvents.Warning, SlaEvents.Breached,
     };
 
     public bool CanHandle(string eventType) => Handled.Contains(eventType);
@@ -103,7 +105,7 @@ internal sealed partial class NotificationOutboxHandler(
         foreach (var (recipient, kind) in planned)
         {
             var notification = new Notification(Guid.CreateVersion7(now), recipient, kind, item.Id, item.Number,
-                NotificationText.Summary(kind, item, actorName, groupName, publicNote),
+                NotificationText.Summary(kind, item, actorName, groupName, publicNote, evt.SlaTimer),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
                 publicNote ? NotificationText.Excerpt(evt.Note!.Body) : null,
                 message.Id, now);
@@ -201,7 +203,8 @@ internal sealed partial class NotificationOutboxHandler(
             : [];
         var actor = message.Type == WorkItemEvents.NoteAdded ? ReadGuid(payload["authorId"]) : ReadGuid(payload["actorId"]);
         var category = payload["stateCategory"] is JsonValue c && c.TryGetValue<string>(out var text) ? text : null;
-        evt = new EventFacts(message.Type, actor, changed, category, Note: null);
+        var timer = payload["timer"] is JsonValue t && t.TryGetValue<string>(out var timerText) ? timerText : null;
+        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer);
         return true;
     }
 

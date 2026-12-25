@@ -123,7 +123,7 @@ public sealed partial class WorkItemService(
             db.ExternalRefs.Add(new ExternalRef(Guid.CreateVersion7(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
         }
 
-        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null), now);
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null, item.StateCategory.ToString()), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -137,6 +137,15 @@ public sealed partial class WorkItemService(
             .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
 
         return item is null ? WorkItemError.NotFound : await VersionedAsync(item, cancellationToken);
+    }
+
+    /// <summary>Whether the caller may read the item (see <see cref="IWorkItemVisibility"/>).</summary>
+    public async Task<bool> CanReadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        return await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .AnyAsync(w => w.Id == id, cancellationToken);
     }
 
     public async Task<WorkItemResult<WorkItemPage>> ListAsync(WorkItemQuery query, CancellationToken cancellationToken)

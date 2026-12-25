@@ -17,7 +17,8 @@ public static class WorkItemEvents
     public static IReadOnlyList<string> All { get; } = [Created, Updated, StateChanged];
 
     /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>
-    public sealed record CreatedPayload(Guid Id, string TypeKey, string CoreTypeKey, EventCause? Cause = null, Guid? ActorId = null);
+    /// <param name="StateCategory">The state category of the item's initial status; null in events recorded before it was added.</param>
+    public sealed record CreatedPayload(Guid Id, string TypeKey, string CoreTypeKey, EventCause? Cause = null, Guid? ActorId = null, string? StateCategory = null);
 
     /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>
     public sealed record UpdatedPayload(Guid Id, string TypeKey, IReadOnlyList<string> ChangedFields, EventCause? Cause = null, Guid? ActorId = null);

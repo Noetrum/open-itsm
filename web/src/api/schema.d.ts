@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The work item's SLA timers: target, business time used and left, paused, met or breached. */
+        get: operations["GetWorkItemSla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -973,6 +990,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sla/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All business-hours calendars, by key. */
+        get: operations["ListSlaCalendars"];
+        put?: never;
+        /** Create a business-hours calendar: working hours in an IANA time zone and holidays, or 24x7. */
+        post: operations["CreateSlaCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sla/calendars/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A business-hours calendar with its ETag. */
+        get: operations["GetSlaCalendar"];
+        /** Replace a calendar's definition. Requires If-Match. Running timers use it from their next check. */
+        put: operations["UpdateSlaCalendar"];
+        post?: never;
+        /** Delete a calendar no policy or timer uses. Requires If-Match. */
+        delete: operations["DeleteSlaCalendar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sla/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All SLA policies, in the order they're tried. */
+        get: operations["ListSlaPolicies"];
+        put?: never;
+        /** Create an SLA policy: which new work items it applies to, its targets and its calendar. */
+        post: operations["CreateSlaPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sla/policies/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An SLA policy with its ETag. */
+        get: operations["GetSlaPolicy"];
+        /** Replace a policy's definition. Requires If-Match. Items already created keep their targets. */
+        put: operations["UpdateSlaPolicy"];
+        post?: never;
+        /** Delete an SLA policy. Requires If-Match. Items it applies to keep their timers. */
+        delete: operations["DeleteSlaPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1242,6 +1333,35 @@ export interface components {
             grants: null | components["schemas"]["GrantDto"][];
             cloneFrom: null | string;
         };
+        CreateSlaCalendarRequest: {
+            key: string;
+            name: string;
+            timeZone: string;
+            /** @default false */
+            alwaysOpen: boolean;
+            hours?: null | components["schemas"]["WorkingHoursDto"][];
+            holidays?: null | components["schemas"]["HolidayDto"][];
+            description?: null | string;
+        };
+        CreateSlaPolicyRequest: {
+            key: string;
+            name: string;
+            typeKey: string;
+            calendarKey: string;
+            /** Format: int32 */
+            responseMinutes?: null | number;
+            /** Format: int32 */
+            resolutionMinutes?: null | number;
+            condition?: null | components["schemas"]["JsonObject"];
+            description?: null | string;
+            /** @default true */
+            isEnabled: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+        };
         CreateTypeRequest: {
             key: string;
             name: string;
@@ -1277,6 +1397,8 @@ export interface components {
             assigneeId: null | string;
             ext: null | components["schemas"]["JsonObject"];
         };
+        /** @enum {unknown} */
+        DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
         EventPage: {
             events: components["schemas"]["CloudEventDto"][];
             /** Format: int64 */
@@ -1359,6 +1481,11 @@ export interface components {
             id: string;
             key: string;
             name: string;
+        };
+        HolidayDto: {
+            /** Format: date */
+            date: string;
+            name?: null | string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -1456,7 +1583,7 @@ export interface components {
             readAt: null | string;
         };
         /** @enum {unknown} */
-        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved";
+        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached";
         NotificationPage: {
             items: components["schemas"]["NotificationDto"][];
             /** Format: uuid */
@@ -1604,6 +1731,53 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        SlaCalendarDto: {
+            key: string;
+            name: string;
+            description: null | string;
+            timeZone: string;
+            alwaysOpen: boolean;
+            hours: components["schemas"]["WorkingHoursDto"][];
+            holidays: components["schemas"]["HolidayDto"][];
+        };
+        SlaPolicyDto: {
+            key: string;
+            name: string;
+            description: null | string;
+            isEnabled: boolean;
+            typeKey: string;
+            condition: null | components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            order: number;
+            /** Format: int32 */
+            responseMinutes: null | number;
+            /** Format: int32 */
+            resolutionMinutes: null | number;
+            calendarKey: string;
+        };
+        SlaTimerDto: {
+            kind: components["schemas"]["SlaTimerKind"];
+            status: components["schemas"]["SlaTimerStatus"];
+            /** Format: int32 */
+            targetMinutes: number;
+            /** Format: int32 */
+            elapsedMinutes: number;
+            /** Format: int32 */
+            remainingMinutes: number;
+            isBreached: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            dueAt: null | string;
+            /** Format: date-time */
+            metAt: null | string;
+            calendarKey: string;
+            calendarName: string;
+        };
+        /** @enum {unknown} */
+        SlaTimerKind: "Response" | "Resolution";
+        /** @enum {unknown} */
+        SlaTimerStatus: "Running" | "Paused" | "Met";
         /** @enum {unknown} */
         StateCategory: "New" | "Active" | "Pending" | "Resolved" | "Closed";
         TimelineActorDto: {
@@ -1701,6 +1875,33 @@ export interface components {
             assignments?: null | components["schemas"]["JsonObject"];
             allowedOptions?: null | string[];
         };
+        UpdateSlaCalendarRequest: {
+            name: string;
+            timeZone: string;
+            /** @default false */
+            alwaysOpen: boolean;
+            hours?: null | components["schemas"]["WorkingHoursDto"][];
+            holidays?: null | components["schemas"]["HolidayDto"][];
+            description?: null | string;
+        };
+        UpdateSlaPolicyRequest: {
+            name: string;
+            typeKey: string;
+            calendarKey: string;
+            /** Format: int32 */
+            responseMinutes?: null | number;
+            /** Format: int32 */
+            resolutionMinutes?: null | number;
+            condition?: null | components["schemas"]["JsonObject"];
+            description?: null | string;
+            /** @default true */
+            isEnabled: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+        };
         UpdateValueListRequest: {
             name: string;
             description?: null | string;
@@ -1790,6 +1991,11 @@ export interface components {
         WebhookSecretDto: {
             secret: string;
         };
+        WorkingHoursDto: {
+            day: components["schemas"]["DayOfWeek"];
+            start: string;
+            end: string;
+        };
         WorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -1821,6 +2027,13 @@ export interface components {
             items: components["schemas"]["WorkItemDto"][];
             /** Format: uuid */
             nextBefore: null | string;
+        };
+        WorkItemSlaDto: {
+            /** Format: uuid */
+            workItemId: string;
+            policyKey: null | string;
+            policyName: null | string;
+            timers: components["schemas"]["SlaTimerDto"][];
         };
     };
     responses: never;
@@ -1992,6 +2205,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JsonObject"];
                 };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemSlaDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
             default: {
@@ -5431,6 +5682,402 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSlaCalendars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCalendarDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSlaCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSlaCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCalendarDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSlaCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCalendarDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSlaCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSlaCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaCalendarDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSlaCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSlaPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSlaPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSlaPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

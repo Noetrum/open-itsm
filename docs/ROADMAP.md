@@ -182,7 +182,14 @@ Planned in milestones, roughly in this order:
      notifications and plain-text email over SMTP (STARTTLS), with per-kind email opt-out, retries
      and retention. Internal note text never leaves the system. Web: a notifications page with an
      unread count in the header.
-   - SLA with business-hours calendars, and full-text search.
+   - SLA with business-hours calendars (built): calendars in IANA time zones with several working
+     intervals a day, holidays and a 24x7 option; policies chosen at creation by type (including
+     derived types), order and a JSON Logic condition that fails closed; response and resolution
+     timers replayed from work item events (resolution pauses while Pending, reopening resumes
+     it); a worker emitting `sla.warning` and `sla.breached` once per timer, re-checked against the
+     current calendar; notifications to the assignee or group; the timers on the work item page,
+     behind the item's read access; admin pages for calendars and policies.
+   - Full-text search.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
    auto-reply loop guard.
 7. **Self-service portal:** submit and track requests.

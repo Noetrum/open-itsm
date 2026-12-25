@@ -25,6 +25,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<WorkItemService>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
+        services.TryAddScoped<IWorkItemVisibility, WorkItemVisibility>();
         services.TryAddScoped<TypeApiDocument>();
         return services;
     }

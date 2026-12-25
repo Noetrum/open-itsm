@@ -11,6 +11,7 @@ using Noetrum.Modules.Metadata;
 using Noetrum.Modules.Notifications;
 using Noetrum.Modules.People;
 using Noetrum.Modules.ServiceDesk;
+using Noetrum.Modules.Sla;
 using Noetrum.Persistence.Auditing;
 using Noetrum.ServiceDefaults;
 using Scalar.AspNetCore;
@@ -83,6 +84,7 @@ public static class NoetrumHostExtensions
         services.AddNotificationsModule(configuration);
         services.AddPeopleModule(configuration);
         services.AddServiceDeskModule(configuration);
+        services.AddSlaModule(configuration);
 
         return builder;
     }
@@ -136,6 +138,7 @@ public static class NoetrumHostExtensions
         api.MapNotificationsEndpoints();
         api.MapPeopleEndpoints();
         api.MapServiceDeskEndpoints();
+        api.MapSlaEndpoints();
 
         return app;
     }

@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -275,6 +275,8 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `Replied` | Requester | Someone else adds a public note |
 | `NoteAdded` | Assignee (or the group, for a requester's note on an unassigned item) | Someone else adds a note |
 | `Resolved` | Requester | Their item reaches a Resolved status |
+| `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
+| `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
 
 - Nobody is notified of their own action, people get one notification per event, and repeated
   delivery of an event never notifies twice. Integrations and inactive people get none.
@@ -284,8 +286,8 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
   notified member by member.
 - `PUT /api/v1/me/notification-preferences` with `{ "emailMuted": ["Received"] }` stops emails of
   those kinds; they still appear in the app.
-- Notification kinds are a code vocabulary that will grow (SLA warnings, approvals): show unknown
-  kinds by their summary.
+- Notification kinds are a code vocabulary that will grow (approvals and more): show unknown kinds
+  by their summary.
 
 Email is off by default. To turn it on, set `Notifications:Email:Enabled`, `AppBaseUrl` (https,
 used for links), `From` and `Smtp:Host` (and `Port`, `Username` and `Password` as needed). Mail is
@@ -294,6 +296,52 @@ a mail catcher such as the Mailpit container in `deploy/`. Messages are plain te
 `Auto-Submitted: auto-generated` so other systems don't auto-reply. Failed sends are retried with
 backoff; permanent refusals aren't. Sent emails are deleted after `Email:Retention` (14 days) and
 notifications after `Retention` (90 days).
+
+## Service levels (SLA)
+
+SLA timers measure how long work items take to get a first response and to be resolved, in business
+time. Calendars and policies are managed through `/api/v1/sla/calendars` and `/api/v1/sla/policies`
+with `sla.manage` (Configuration Admin and Service Desk Manager); updates and deletes need `If-Match`.
+
+```json
+{ "key": "uk_office", "name": "UK office", "timeZone": "Europe/London",
+  "hours": [{ "day": "Monday", "start": "09:00", "end": "17:30" }],
+  "holidays": [{ "date": "2027-12-27", "name": "Christmas (substitute day)" }] }
+```
+
+```json
+{ "key": "p1_incidents", "name": "P1 incidents", "typeKey": "incident", "calendarKey": "uk_office",
+  "condition": { "==": [{ "var": "priority" }, 1] }, "responseMinutes": 30, "resolutionMinutes": 240, "order": 1 }
+```
+
+- **Calendars:** weekly working hours as local times in an IANA time zone (several intervals a day;
+  `24:00` ends a day; overnight hours are two intervals), and holidays as whole local days. Or
+  `alwaysOpen: true` for 24x7. Hours follow daylight saving time: a bound in the skipped hour moves to
+  the moment clocks change, a bound in the repeated hour means its first occurrence. A calendar used
+  by a policy or a timer can't be deleted.
+- **Policies:** when a work item is created, the first enabled policy (by `order`, then key) whose
+  type is the item's type or an ancestor, and whose JSON Logic condition holds for the new item,
+  starts its timers. A condition that fails to evaluate doesn't match. Priority targets are several
+  policies with conditions. The policy is chosen once: later changes to the item, or to the policy,
+  don't change targets already running.
+- **Response** is met by the first public note from someone other than the requester (automation's
+  and internal notes don't count), or the first move out of the New state category. **Resolution**
+  runs in New and Active, pauses in Pending and is met in Resolved or Closed. Reopening resumes it
+  with the time already used, and the next resolution becomes its met time. Meeting a target exactly
+  on time is in time.
+- **Warnings and breaches:** a worker checks every `Sla:PollInterval` (30 seconds) and emits
+  `sla.warning` once a running timer has used `Sla:WarningPercent` of its target (75; 0 turns
+  warnings off) and `sla.breached` once it passes it. Each timer warns and breaches at most once; a
+  timer met late is recorded as breached without an alert. Before deciding, the worker recomputes the
+  timer against the calendar as it is now, so an added holiday never causes a false breach (a removed
+  one takes effect at the item's next event or check). Notifications tell the assignee, or the group
+  when the item is unassigned.
+- `GET /api/v1/work-items/{id}/sla` shows the policy and each timer: target, business minutes used
+  and left (negative when overdue), status (`Running`, `Paused`, `Met`), whether it's breached, and
+  when it's due or was met. It follows the item's read access: an item you can't read is 404. Timer
+  kinds and statuses are code vocabularies that may grow.
+- Timers are replayed from the item's events, so repeated or out-of-order delivery gives the same
+  result, and work on one item is serialized with an advisory lock.
 
 ## Development
 

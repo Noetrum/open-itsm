@@ -1,7 +1,7 @@
 namespace Noetrum.Modules.Notifications.Domain;
 
 /// <summary>Why someone was notified.</summary>
-/// <remarks>A code vocabulary: new kinds will be added (SLA warnings, approvals), so clients should show unknown kinds by their summary.</remarks>
+/// <remarks>A code vocabulary: new kinds will be added (approvals and more), so clients should show unknown kinds by their summary.</remarks>
 public enum NotificationKind
 {
     /// <summary>To the requester: their item was raised.</summary>
@@ -21,6 +21,12 @@ public enum NotificationKind
 
     /// <summary>To the requester: their item was resolved.</summary>
     Resolved = 5,
+
+    /// <summary>To the assignee (or, when unassigned, the group): an SLA target is close.</summary>
+    SlaWarning = 6,
+
+    /// <summary>To the assignee (or, when unassigned, the group): an SLA target was missed.</summary>
+    SlaBreached = 7,
 }
 
 /// <summary>

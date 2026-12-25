@@ -19,6 +19,7 @@
     <ProjectReference Include="../Modules/Noetrum.Modules.Notifications/Noetrum.Modules.Notifications.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.People/Noetrum.Modules.People.csproj" />
     <ProjectReference Include="../Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />
+    <ProjectReference Include="../Modules/Noetrum.Modules.Sla/Noetrum.Modules.Sla.csproj" />
   </ItemGroup>
 
   <ItemGroup>
