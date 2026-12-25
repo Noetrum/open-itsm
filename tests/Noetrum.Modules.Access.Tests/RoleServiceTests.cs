@@ -199,10 +199,10 @@ public sealed class RoleServiceTests : IAsyncDisposable
     [Fact]
     public async Task Privileged_roles_need_assign_privileged_to_assign_and_revoke()
     {
-        var granted = await Assign("security_admin", person: Ids.Alice);
+        var granted = await Assign("security_admin", person: Ids.Alice, expires: Later);
         _identity.Set(Ids.Admin, roles: RoleManager);
 
-        var assign = await Assign("system_administrator", person: Ids.Bob);
+        var assign = await Assign("system_administrator", person: Ids.Bob, expires: Later);
         var revoke = await Run(s => s.RevokeAsync(granted.Value!.Id, Ct));
         var ordinary = await Assign("agent", person: Ids.Bob);
 
@@ -280,5 +280,54 @@ public sealed class RoleServiceTests : IAsyncDisposable
 
         Assert.Equal([new GrantDto(CorePermissions.RolesAssign, "All"), new GrantDto(CorePermissions.WorkItemsRead, "Group")], role.Grants.OrderBy(g => g.Permission, StringComparer.Ordinal));
         Assert.True(role.IsPrivileged);
+    }
+
+    private static DateTimeOffset Later => Now.AddYears(10);
+
+    [Theory]
+    [InlineData("system_administrator")]
+    [InlineData("security_admin")]
+    [InlineData("integration_admin")]
+    public async Task Privileged_assignments_must_expire_for_people_and_groups(string roleKey)
+    {
+        var toPerson = await Assign(roleKey, person: Ids.Alice);
+        var toGroup = await Assign(roleKey, group: Ids.Network);
+        var dated = await Assign(roleKey, person: Ids.Alice, expires: Later);
+
+        Assert.Equal(AccessErrorKind.Validation, toPerson.Error?.Kind);
+        Assert.Contains("expiresAt", toPerson.Error!.Errors.Keys);
+        Assert.Equal(AccessErrorKind.Validation, toGroup.Error?.Kind);
+        Assert.Null(dated.Error);
+    }
+
+    [Fact]
+    public async Task Ordinary_assignments_may_be_open_ended()
+    {
+        Assert.Null((await Assign("agent", person: Ids.Alice)).Error);
+    }
+
+    [Fact]
+    public async Task A_role_with_open_ended_assignments_cannot_become_privileged()
+    {
+        await Run(s => s.CreateRoleAsync(new CreateRoleRequest("helpers", "Helpers", null, AgentLike, null), Ct));
+        await Assign("helpers", person: Ids.Alice);
+        var escalated = AgentLike.Append(new GrantDto(CorePermissions.GroupsManage, null)).ToList();
+
+        var blocked = await Run(s => s.UpdateRoleAsync("helpers", new UpdateRoleRequest("Helpers", null, escalated), Ct));
+
+        Assert.Equal(AccessErrorKind.Conflict, blocked.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task A_role_whose_assignments_all_expire_can_become_privileged()
+    {
+        await Run(s => s.CreateRoleAsync(new CreateRoleRequest("leads", "Leads", null, AgentLike, null), Ct));
+        await Assign("leads", person: Ids.Alice, expires: Later);
+        var escalated = AgentLike.Append(new GrantDto(CorePermissions.GroupsManage, null)).ToList();
+
+        var updated = await Run(s => s.UpdateRoleAsync("leads", new UpdateRoleRequest("Leads", null, escalated), Ct));
+
+        Assert.Null(updated.Error);
+        Assert.True(updated.Value!.IsPrivileged);
     }
 }

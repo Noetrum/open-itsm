@@ -16,7 +16,7 @@ public sealed record CreateRoleRequest(string? Key, string? Name, string? Descri
 
 public sealed record UpdateRoleRequest(string? Name, string? Description, IReadOnlyList<GrantDto>? Grants);
 
-/// <summary>Set exactly one of <paramref name="PersonId"/> and <paramref name="GroupId"/>.</summary>
+/// <summary>Set exactly one of <paramref name="PersonId"/> and <paramref name="GroupId"/>. <paramref name="ExpiresAt"/> is required for privileged roles.</summary>
 public sealed record AssignRoleRequest(string? RoleKey, Guid? PersonId, Guid? GroupId, DateTimeOffset? ExpiresAt, string? Reason);
 
 public sealed record NamedRefDto(Guid Id, string Name);

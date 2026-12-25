@@ -112,7 +112,7 @@ public sealed class AccessTests : IClassFixture<PostgresFixture>, IDisposable
             grants = new[] { new { permission = "roles.read" }, new { permission = "roles.manage" }, new { permission = "roles.assign" } },
         })).StatusCode);
         var manager = User(Unique("mgr"));
-        await AssignAsync(Root, new { roleKey = managerRole, personId = await manager.PersonIdAsync() });
+        await AssignAsync(Root, new { roleKey = managerRole, personId = await manager.PersonIdAsync(), expiresAt = DateTimeOffset.UtcNow.AddDays(1) });
         var target = await User(Unique("u")).PersonIdAsync();
 
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsync("/api/v1/role-assignments", new { roleKey = "system_administrator", personId = target })).StatusCode);
@@ -164,4 +164,17 @@ public sealed class AccessTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(IntegrationFactory.RootSubject, entry["actorId"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Privileged_assignments_must_expire()
+    {
+        _postgres.SkipIfUnavailable();
+        var target = await User(Unique("u")).PersonIdAsync();
+
+        var openEnded = await Root.PostAsync("/api/v1/role-assignments", new { roleKey = "security_admin", personId = target });
+        var dated = await Root.PostAsync("/api/v1/role-assignments", new { roleKey = "security_admin", personId = target, expiresAt = DateTimeOffset.UtcNow.AddYears(5) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, openEnded.StatusCode);
+        Assert.Contains("expiresAt", await openEnded.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Created, dated.StatusCode);
+    }
 }

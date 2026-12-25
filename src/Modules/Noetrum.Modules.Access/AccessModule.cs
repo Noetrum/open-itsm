@@ -78,7 +78,7 @@ public static class AccessModule
 
         assignments.MapPost("/", RoleEndpoints.Assign)
             .WithName("AssignRole")
-            .WithSummary("Assign a role to a person or group, optionally until a given time. Privileged roles need roles.assign_privileged.")
+            .WithSummary("Assign a role to a person or group, optionally until a given time. Privileged roles need roles.assign_privileged and an expiry.")
             .RequirePermission(CorePermissions.RolesAssign);
 
         assignments.MapDelete("/{id:guid}", RoleEndpoints.Revoke)

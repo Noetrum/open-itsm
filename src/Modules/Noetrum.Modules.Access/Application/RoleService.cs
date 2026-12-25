@@ -13,6 +13,7 @@ namespace Noetrum.Modules.Access.Application;
 /// <list type="bullet">
 /// <item>Built-in roles are immutable; clone them instead.</item>
 /// <item>Anything touching a privileged role (one granting a privileged permission) needs <c>roles.assign_privileged</c>.</item>
+/// <item>Privileged assignments must expire, so standing admin access is always a deliberate, dated decision.</item>
 /// <item>Separation of duties: nobody assigns or revokes roles for themselves or a group they belong to, or edits a role they hold.</item>
 /// <item>Only active people (not integrations) and existing groups can receive roles.</item>
 /// </list>
@@ -129,6 +130,12 @@ public sealed partial class RoleService(
         }
 
         var privileged = permissions.IsPrivileged(grants!);
+        if (privileged && !role!.IsPrivileged && await HasOpenEndedAssignmentsAsync(key, cancellationToken))
+        {
+            return AccessError.Conflict(
+                $"Role '{key}' would become privileged, but it has assignments without an expiry. Revoke them and reassign with an expiry first.");
+        }
+
         role!.Update(request.Name!.Trim(), request.Description?.Trim() ?? string.Empty, CustomRole.ToJson(grants!), privileged, timeProvider.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         LogRoleChanged(logger, "Updated", key, privileged);
@@ -217,6 +224,11 @@ public sealed partial class RoleService(
             return AccessError.Invalid("expiresAt", "Expiry must be in the future.");
         }
 
+        if (role.IsPrivileged && request.ExpiresAt is null)
+        {
+            return AccessError.Invalid("expiresAt", $"Role '{role.Key}' is privileged; its assignments must have an expiry.");
+        }
+
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         if (reason?.Length > RoleAssignment.ReasonMaxLength)
         {
@@ -280,6 +292,9 @@ public sealed partial class RoleService(
         LogRevoked(logger, assignment.RoleKey, id, me.Id);
         return true;
     }
+
+    private async Task<bool> HasOpenEndedAssignmentsAsync(string roleKey, CancellationToken cancellationToken) =>
+        await db.Assignments.AnyAsync(a => a.RoleKey == roleKey && a.ExpiresAt == null, cancellationToken);
 
     private async Task<AccessError?> GuardAsync(RoleDefinition role, Guid? personId, Guid? groupId, CurrentPerson me, string action, CancellationToken cancellationToken)
     {

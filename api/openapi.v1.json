@@ -471,7 +471,7 @@
         "tags": [
           "Access"
         ],
-        "summary": "Assign a role to a person or group, optionally until a given time. Privileged roles need roles.assign_privileged.",
+        "summary": "Assign a role to a person or group, optionally until a given time. Privileged roles need roles.assign_privileged and an expiry.",
         "operationId": "AssignRole",
         "parameters": [
           {
