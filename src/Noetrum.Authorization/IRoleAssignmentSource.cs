@@ -4,7 +4,7 @@ namespace Noetrum.Authorization;
 
 /// <summary>
 /// Supplies extra roles for a signed-in person, e.g. database-backed role assignments (Access module).
-/// Not consulted for service principals, whose permissions come only from their token. A source that
+/// Not consulted for service principals, whose permissions come from their integration client. A source that
 /// fails throws, so the request fails rather than running with partial permissions.
 /// </summary>
 public interface IRoleAssignmentSource

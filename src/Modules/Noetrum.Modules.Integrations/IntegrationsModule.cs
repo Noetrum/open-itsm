@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -15,8 +16,8 @@ using Noetrum.Persistence;
 namespace Noetrum.Modules.Integrations;
 
 /// <summary>
-/// Integration controls managed by Integration Admins at runtime: which websites may call the API from a
-/// browser (CORS) and which networks each integration client may call from. Both deny by default.
+/// Integrations: registered clients (the only source of service principal permissions), API keys, rate
+/// limits, and the allow lists for browser origins (CORS) and client networks. All deny by default.
 /// </summary>
 public static class IntegrationsModule
 {
@@ -27,12 +28,20 @@ public static class IntegrationsModule
         services.AddOptions<IntegrationsOptions>()
             .BindConfiguration(IntegrationsOptions.SectionName)
             .Validate(o => o.IsValid(), "Integrations:AllowListRefreshInterval must be between 1 second and 10 minutes.")
+            .Validate(
+                o => o.RateLimits is { ClientPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, UserPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, AnonymousPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute },
+                "Integrations:RateLimits limits must be between 1 and 1000000 requests per minute.")
             .ValidateOnStart();
 
         services.AddHttpContextAccessor();
         services.TryAddSingleton<AllowListCache>();
         services.TryAddScoped<IAllowListStore, DatabaseAllowListStore>();
         services.TryAddScoped<AllowListService>();
+        services.TryAddScoped<IntegrationClientService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IServiceClientSource, DatabaseServiceClientSource>());
+
+        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthentication.SchemeName, configureOptions: null);
+        services.AddRateLimiter(RateLimiting.Configure);
 
         services.AddCors();
         services.RemoveAll<ICorsPolicyProvider>();
@@ -46,9 +55,64 @@ public static class IntegrationsModule
     /// <summary>Network allow lists for service principals. Call right after authentication.</summary>
     public static IApplicationBuilder UseIntegrationNetworkRules(this IApplicationBuilder app) => app.UseMiddleware<ClientNetworkMiddleware>();
 
+    /// <summary>Per-caller rate limits. Call after <see cref="UseIntegrationNetworkRules"/>, which identifies the client.</summary>
+    public static IApplicationBuilder UseIntegrationRateLimits(this IApplicationBuilder app) => app.UseRateLimiter();
+
     public static IEndpointRouteBuilder MapIntegrationsEndpoints(this IEndpointRouteBuilder api)
     {
         var integrations = api.MapGroup("/integrations").WithTags("Integrations");
+        var clients = integrations.MapGroup("/clients");
+
+        clients.MapGet("/", IntegrationClientEndpoints.List)
+            .WithName("ListIntegrationClients")
+            .WithSummary("Registered integration clients. Only registered, enabled clients' tokens and API keys are accepted.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapPost("/", IntegrationClientEndpoints.Create)
+            .WithName("CreateIntegrationClient")
+            .WithSummary("Register an integration client by its OAuth client id (or a name, for API keys only). It starts with no permissions.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapGet("/{clientId}", IntegrationClientEndpoints.Get)
+            .WithName("GetIntegrationClient")
+            .WithSummary("An integration client with its ETag.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapPut("/{clientId}", IntegrationClientEndpoints.Update)
+            .WithName("UpdateIntegrationClient")
+            .WithSummary("Rename, enable or disable a client, or set its rate limit. Requires If-Match. Disabling stops its tokens and keys at once.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapDelete("/{clientId}", IntegrationClientEndpoints.Delete)
+            .WithName("DeleteIntegrationClient")
+            .WithSummary("Delete a client with its API keys and allowed networks. Requires If-Match. Its audit history is kept.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        // Granting permissions is a role assignment, so it's for Security Admins, not Integration Admins.
+        clients.MapGet("/{clientId}/permissions", IntegrationClientEndpoints.GetPermissions)
+            .WithName("GetIntegrationClientPermissions")
+            .WithSummary("The permissions granted to an integration client, with its ETag.")
+            .RequirePermission(CorePermissions.RolesAssign);
+
+        clients.MapPut("/{clientId}/permissions", IntegrationClientEndpoints.SetPermissions)
+            .WithName("SetIntegrationClientPermissions")
+            .WithSummary("Replace a client's permissions (held at scope All). Requires If-Match; privileged permissions also need roles.assign_privileged.")
+            .RequirePermission(CorePermissions.RolesAssign);
+
+        clients.MapGet("/{clientId}/api-keys", IntegrationClientEndpoints.ListKeys)
+            .WithName("ListApiKeys")
+            .WithSummary("A client's API keys (never their secrets).")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapPost("/{clientId}/api-keys", IntegrationClientEndpoints.CreateKey)
+            .WithName("CreateApiKey")
+            .WithSummary("Issue an API key, shown once. Keys expire within 365 days; send them as 'Authorization: Bearer nk_...'.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapDelete("/{clientId}/api-keys/{id:guid}", IntegrationClientEndpoints.RevokeKey)
+            .WithName("RevokeApiKey")
+            .WithSummary("Revoke an API key immediately. Revoked keys stay listed for the record.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
 
         integrations.MapGet("/allowed-origins", AllowListEndpoints.ListOrigins)
             .WithName("ListAllowedOrigins")

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
@@ -7,9 +8,10 @@ using Noetrum.Modules.Integrations.Application;
 namespace Noetrum.Modules.Integrations.Web;
 
 /// <summary>
-/// Service principals (client-credentials tokens) may only call from the networks allowed for their client
-/// id; with none configured they are rejected. People signing in through the web app are unaffected.
-/// Runs right after authentication, before permissions and idempotency, so a rejected call leaves no trace.
+/// Service principals (client-credentials tokens and API keys) must belong to a registered, enabled integration
+/// client and may only call from the networks allowed for it; otherwise they are rejected. People signing in
+/// through the web app are unaffected. Runs right after authentication, before rate limiting, permissions and
+/// idempotency, so a rejected call leaves no trace.
 /// </summary>
 internal sealed class ClientNetworkMiddleware(
     RequestDelegate next,
@@ -43,17 +45,47 @@ internal sealed class ClientNetworkMiddleware(
             reason = "the address isn't in the client's allowed networks";
         }
 
-        if (reason is null)
+        if (reason is not null || clientId is null)
         {
-            await next(context);
+            Log.ClientNetworkDenied(logger, clientId, address, reason ?? "the token has no client id claim");
+            await TypedResults.Problem(
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Network not allowed",
+                    detail: "This integration client isn't allowed to call the API from this network address. An Integration Admin can allow it.")
+                .ExecuteAsync(context);
             return;
         }
 
-        Log.ClientNetworkDenied(logger, clientId, address, reason);
-        await TypedResults.Problem(
-                statusCode: StatusCodes.Status403Forbidden,
-                title: "Network not allowed",
-                detail: "This integration client isn't allowed to call the API from this network address. An Integration Admin can allow it.")
-            .ExecuteAsync(context);
+        var client = await FindClientAsync(context, clientId);
+        if (client is null)
+        {
+            Log.ClientNotRegistered(logger, clientId);
+            await TypedResults.Problem(
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Integration client not registered",
+                    detail: "This integration client isn't registered or is disabled. An Integration Admin can register it.")
+                .ExecuteAsync(context);
+            return;
+        }
+
+        context.Features.Set(new IntegrationClientFeature(client));
+        await next(context);
+    }
+
+    private static async ValueTask<ServiceClient?> FindClientAsync(HttpContext context, string clientId)
+    {
+        foreach (var source in context.RequestServices.GetServices<IServiceClientSource>())
+        {
+            if (await source.FindAsync(clientId, context.RequestAborted) is { } client)
+            {
+                return client;
+            }
+        }
+
+        return null;
     }
 }
+
+/// <summary>The calling integration client, once the network check has passed. Read by the rate limiter.</summary>
+internal sealed record IntegrationClientFeature(ServiceClient Client);
+

@@ -8,14 +8,17 @@ namespace Noetrum.Authorization;
 /// <summary>
 /// Resolves permissions. People get Self-Service, roles mapped from IdP groups in configuration,
 /// the bootstrap admin role if configured, and roles from every <see cref="IRoleAssignmentSource"/>
-/// (database-backed assignments). Service principals get only the permissions explicitly named in
-/// their <c>roles</c>/<c>scope</c> claims.
+/// (database-backed assignments). Service principals get the permissions granted to their registered
+/// integration client (<see cref="IServiceClientSource"/>); an unregistered or disabled client gets none.
+/// A token that names catalog permissions in its <c>roles</c>/<c>scope</c> claims narrows that grant to
+/// the overlap, so a token can be down-scoped but never widened.
 /// </summary>
 internal sealed class ClaimsPermissionResolver(
     IOptionsMonitor<SecurityOptions> options,
     PermissionCatalog catalog,
     BootstrapAdminTracker bootstrapTracker,
     IEnumerable<IRoleAssignmentSource> assignmentSources,
+    IEnumerable<IServiceClientSource> clientSources,
     ILogger<ClaimsPermissionResolver> logger) : IPermissionResolver
 {
     private static readonly string[] ServicePermissionClaimTypes = ["roles", "scope", "scp"];
@@ -34,7 +37,7 @@ internal sealed class ClaimsPermissionResolver(
 
         if (ServicePrincipals.IsServicePrincipal(principal, settings))
         {
-            return ResolveServicePrincipal(principal, subject);
+            return await ResolveServicePrincipalAsync(principal, settings, cancellationToken);
         }
 
         if (string.IsNullOrEmpty(subject))
@@ -81,21 +84,47 @@ internal sealed class ClaimsPermissionResolver(
         return effective;
     }
 
-    private EffectivePermissions ResolveServicePrincipal(ClaimsPrincipal principal, string? subject)
+    private async ValueTask<EffectivePermissions> ResolveServicePrincipalAsync(ClaimsPrincipal principal, SecurityOptions settings, CancellationToken cancellationToken)
     {
+        var clientId = ServicePrincipals.GetClientId(principal, settings);
+        if (clientId is null)
+        {
+            Log.ServicePrincipalWithoutClientId(logger);
+            return EffectivePermissions.None;
+        }
+
+        ServiceClient? client = null;
+        foreach (var source in clientSources)
+        {
+            client = await source.FindAsync(clientId, cancellationToken);
+            if (client is not null)
+            {
+                break;
+            }
+        }
+
+        // No source (or no registration) fails closed: the IdP alone can't grant Noetrum permissions.
+        if (client is null)
+        {
+            Log.ServiceClientNotRegistered(logger, clientId);
+            return EffectivePermissions.None;
+        }
+
+        var granted = client.Permissions.Where(name => catalog.TryGet(name, out _)).Distinct(StringComparer.Ordinal).ToList();
         var requested = principal.Claims
             .Where(c => ServicePermissionClaimTypes.Contains(c.Type, StringComparer.Ordinal))
             .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        var granted = requested
             .Where(name => catalog.TryGet(name, out _))
-            .Select(name => new PermissionGrant(name, PermissionScope.All))
-            .ToList();
+            .ToHashSet(StringComparer.Ordinal);
 
-        Log.ServicePrincipalResolved(logger, subject ?? "(none)", granted.Count, requested.Count - granted.Count);
-        return new EffectivePermissions(granted, []);
+        var narrowed = requested.Count > 0;
+        if (narrowed)
+        {
+            granted = [.. granted.Where(requested.Contains)];
+        }
+
+        Log.ServicePrincipalResolved(logger, clientId, granted.Count, client.Permissions.Count, narrowed);
+        return new EffectivePermissions([.. granted.Select(name => new PermissionGrant(name, PermissionScope.All))], []);
     }
 }
 

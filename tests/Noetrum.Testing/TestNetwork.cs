@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Application;
 
 namespace Noetrum.Testing;
@@ -33,4 +34,11 @@ internal sealed class InMemoryAllowListStore(IReadOnlyList<string> origins, IRea
 {
     public Task<AllowListSnapshot> LoadAsync(CancellationToken cancellationToken) =>
         Task.FromResult(new AllowListSnapshot(origins, networks.Select(n => KeyValuePair.Create(n.Key, IPNetwork.Parse(n.Value)))));
+}
+
+/// <summary>Registered integration clients for tests without a database.</summary>
+internal sealed class InMemoryServiceClientSource(IReadOnlyList<ServiceClient> clients) : IServiceClientSource
+{
+    public ValueTask<ServiceClient?> FindAsync(string clientId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(clients.FirstOrDefault(c => string.Equals(c.ClientId, clientId, StringComparison.Ordinal)));
 }

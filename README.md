@@ -63,9 +63,34 @@ enums at all: they are strings validated against metadata.
 
 ## Integrations and network security
 
-Integrations are first-class: anything the web app does goes through the same public API. Integration
-Admins (`integrations.manage`) control two allow lists at runtime, through `/api/v1/integrations/*`.
-Every change is audited.
+Integrations are first-class: anything the web app does goes through the same public API. Every
+integration is a registered **integration client** (`/api/v1/integrations/clients`), and every change
+is audited.
+
+- **Clients and permissions.** A service principal gets Noetrum permissions only from its registered,
+  enabled client; an unregistered or disabled client gets none, whatever its token says. Clients start
+  with no permissions. Integration Admins (`integrations.manage`) register, disable and delete clients and
+  set their rate limits, but granting permissions is a role assignment: `PUT
+  /api/v1/integrations/clients/{clientId}/permissions` needs `roles.assign`, plus
+  `roles.assign_privileged` to add or remove a privileged permission (a Security Admin holds both). If a
+  token names Noetrum permissions in its `scope` or `roles` claims, only the overlap with the client's
+  grant applies, so tokens can be down-scoped but never widened.
+- **OAuth client credentials.** Register the client by the id its tokens carry (`azp`, `appid` or
+  `client_id`). Changes it makes are audited under its token subject.
+- **API keys** for tools that can't do OAuth: `POST /api/v1/integrations/clients/{clientId}/api-keys`
+  returns the key once (`nk_<prefix>_<secret>`); only a hash is stored. Send it as `Authorization: Bearer
+  nk_...`. Keys must expire within 365 days, can be revoked at once, and can be limited to some of the
+  client's permissions. A key acts as its client (same permissions, networks and rate limit) and is audited
+  as `client:<clientId>`. Issuing a key for a client with privileged permissions needs
+  `roles.assign_privileged`, because whoever holds the key can use them.
+- **No self-service.** An integration can't change its own client, network list or keys, so a leaked
+  credential can't widen or renew itself. (It may revoke its own keys.)
+- **Rate limits.** Requests to `/api` are limited per minute: per client (`Integrations:RateLimits:ClientPerMinute`,
+  default 600, or the client's own limit), per person (`UserPerMinute`, 1200) and per address for
+  unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
+  answers 429 with `Retry-After`.
+
+Integration Admins also control two allow lists at runtime, through `/api/v1/integrations/*`:
 
 - **Allowed networks, per integration client.** Client-credentials tokens are rejected unless the
   caller's address is in a range allowed for that client id (`azp`/`appid`/`client_id`). With no ranges,

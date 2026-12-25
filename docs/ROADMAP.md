@@ -155,10 +155,17 @@ Planned in milestones, roughly in this order:
    - A run log per rule and work item; conflicts retry and resume after the last completed
      action. Testing runs against a sample record, never stored data.
    - Web: automation pages with a visual condition builder, an action editor and a tester.
-4. **Integration clients and API:** integration clients with scopes, hashed and expiring API
-   keys, per-client rate limiting, generic type endpoints with a live OpenAPI document, external
-   IDs with upsert, outbound webhooks (CloudEvents, HMAC signatures, retries, dead letters,
-   delivery log) and a pull event feed.
+4. **Integration clients and API** (in progress)
+   - Integration clients (built): registered clients are the only source of service principal
+     permissions; unregistered or disabled clients get none, and token claims can only narrow a
+     client's grant. Granting permissions needs `roles.assign` (Security Admin); Integration Admins
+     manage clients, networks, keys and rate limits. An integration can't change itself.
+   - API keys (built): shown once, SHA-256 hashed, expiring within a year, revocable, optionally
+     narrowed; keys carrying privileged permissions need `roles.assign_privileged` to issue.
+   - Rate limiting (built): per client, per person and per address, with 429 and `Retry-After`.
+   - Still to come: generic type endpoints with a live OpenAPI document, external IDs with
+     upsert, outbound webhooks (CloudEvents, HMAC signatures, retries, dead letters, delivery
+     log; webhook actions in automation will only target registered webhooks) and a pull event feed.
 5. **Incident handling:** timeline view, notes, notifications through the outbox, SLA with
    business-hours calendars, and full-text search.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
