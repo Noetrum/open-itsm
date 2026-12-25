@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Noetrum.Authorization;
 using Noetrum.Modules.Access.Application;
+using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.Access.Api;
 
@@ -10,22 +12,35 @@ internal static class RoleEndpoints
     public static async Task<Ok<IReadOnlyList<RoleDto>>> ListRoles(RoleService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListRolesAsync(cancellationToken));
 
-    public static async Task<Results<Ok<RoleDto>, ValidationProblem, ProblemHttpResult>> GetRole(string key, RoleService service, CancellationToken cancellationToken) =>
-        ToResult(await service.GetRoleAsync(key, cancellationToken));
+    public static async Task<Results<Ok<RoleDto>, ValidationProblem, ProblemHttpResult>> GetRole(
+        string key, RoleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        Versioned(await service.GetRoleAsync(key, cancellationToken), response);
 
     public static async Task<Results<Created<RoleDto>, ValidationProblem, ProblemHttpResult>> CreateRole(
-        CreateRoleRequest request, RoleService service, CancellationToken cancellationToken)
+        CreateRoleRequest request, RoleService service, HttpResponse response, CancellationToken cancellationToken)
     {
         var result = await service.CreateRoleAsync(request, cancellationToken);
-        return result.Error is { } error ? ToProblem<Created<RoleDto>>(error) : TypedResults.Created($"/api/v1/roles/{result.Value!.Key}", result.Value);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Created<RoleDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Created($"/api/v1/roles/{result.Value.Role.Key}", result.Value.Role);
     }
 
     public static async Task<Results<Ok<RoleDto>, ValidationProblem, ProblemHttpResult>> UpdateRole(
-        string key, UpdateRoleRequest request, RoleService service, CancellationToken cancellationToken) =>
-        ToResult(await service.UpdateRoleAsync(key, request, cancellationToken));
+        string key,
+        UpdateRoleRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        RoleService service,
+        HttpResponse response,
+        CancellationToken cancellationToken) =>
+        Versioned(await service.UpdateRoleAsync(key, request, ifMatch, cancellationToken), response);
 
-    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteRole(string key, RoleService service, CancellationToken cancellationToken) =>
-        ToNoContent(await service.DeleteRoleAsync(key, cancellationToken));
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteRole(
+        string key, [FromHeader(Name = "If-Match")] string? ifMatch, RoleService service, CancellationToken cancellationToken) =>
+        ToNoContent(await service.DeleteRoleAsync(key, ifMatch, cancellationToken));
 
     public static async Task<Ok<IReadOnlyList<RoleAssignmentDto>>> ListAssignments(
         string? roleKey, Guid? personId, Guid? groupId, bool? includeExpired, RoleService service, CancellationToken cancellationToken) =>
@@ -48,8 +63,24 @@ internal static class RoleEndpoints
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Select(p => new PermissionDto(p.Name, p.Description, p.IsScoped, p.IsPrivileged));
 
-    private static Results<Ok<T>, ValidationProblem, ProblemHttpResult> ToResult<T>(AccessResult<T> result) =>
-        result.Error is { } error ? ToProblem<Ok<T>>(error) : TypedResults.Ok(result.Value);
+    private static Results<Ok<RoleDto>, ValidationProblem, ProblemHttpResult> Versioned(AccessResult<VersionedRole> result, HttpResponse response)
+    {
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<RoleDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.Role);
+    }
+
+    private static void SetETag(HttpResponse response, uint? version)
+    {
+        if (version is { } v)
+        {
+            response.Headers.ETag = EntityTag.Format(v);
+        }
+    }
 
     private static Results<NoContent, ValidationProblem, ProblemHttpResult> ToNoContent(AccessResult<bool> result) =>
         result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
@@ -60,6 +91,8 @@ internal static class RoleEndpoints
             AccessErrorKind.NotFound => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: error.Detail),
             AccessErrorKind.Forbidden => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: error.Detail),
             AccessErrorKind.Conflict => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: error.Detail),
+            AccessErrorKind.PreconditionRequired => TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired, detail: error.Detail),
+            AccessErrorKind.PreconditionFailed => TypedResults.Problem(statusCode: StatusCodes.Status412PreconditionFailed, detail: error.Detail),
             _ => TypedResults.ValidationProblem(error.Errors),
         };
 }

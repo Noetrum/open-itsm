@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.ServiceDesk.Api;
 
@@ -17,7 +18,7 @@ internal static class WorkItemEndpoints
             return ToProblem<Created<WorkItemDto>>(error);
         }
 
-        response.Headers.ETag = WorkItemService.FormatETag(result.Value!.Version);
+        response.Headers.ETag = EntityTag.Format(result.Value!.Version);
         return TypedResults.Created($"/api/v1/work-items/{result.Value.Item.Id}", result.Value.Item);
     }
 
@@ -47,7 +48,7 @@ internal static class WorkItemEndpoints
             return ToProblem<Ok<WorkItemDto>>(error);
         }
 
-        response.Headers.ETag = WorkItemService.FormatETag(result.Value!.Version);
+        response.Headers.ETag = EntityTag.Format(result.Value!.Version);
         response.Headers.CacheControl = CacheControlHeaderValue.NoStoreString;
         return TypedResults.Ok(result.Value.Item);
     }

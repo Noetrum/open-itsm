@@ -8,6 +8,7 @@ using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Tests;
@@ -37,7 +38,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string ETag(VersionedWorkItem item) => WorkItemService.FormatETag(item.Version);
+    private static string ETag(VersionedWorkItem item) => EntityTag.Format(item.Version);
 
     public async ValueTask DisposeAsync() => await _services.DisposeAsync();
 
@@ -463,18 +464,4 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
     [Fact]
     public async Task Overlong_filter_is_rejected() =>
         Assert.Equal(WorkItemErrorKind.Validation, (await List(Manager, new string(' ', WorkItemFilter.MaxLength) + "true")).Error?.Kind);
-
-    [Theory]
-    [InlineData("\"12\"", true, 12u)]
-    [InlineData(" \"0\" ", true, 0u)]
-    [InlineData("W/\"12\"", false, 0u)]
-    [InlineData("12", false, 0u)]
-    [InlineData("\"12\", \"13\"", false, 0u)]
-    [InlineData("\"-1\"", false, 0u)]
-    [InlineData("*", false, 0u)]
-    public void ETag_parsing_is_strict(string header, bool ok, uint expected)
-    {
-        Assert.Equal(ok, WorkItemService.TryParseETag(header, out var version));
-        Assert.Equal(expected, version);
-    }
 }

@@ -9,6 +9,9 @@ public sealed record RoleDto(string Key, string Name, string Description, bool I
 /// <param name="Scope"><c>Own</c>, <c>Assigned</c>, <c>Group</c> or <c>All</c>. Unscoped permissions only accept <c>All</c> (the default).</param>
 public sealed record GrantDto(string Permission, string? Scope);
 
+/// <summary>A role with its concurrency token (served as the ETag). Built-in roles have none: they can't be edited.</summary>
+public sealed record VersionedRole(RoleDto Role, uint? Version);
+
 public sealed record PermissionDto(string Name, string Description, bool IsScoped, bool IsPrivileged);
 
 /// <param name="CloneFrom">Copy grants from this role when <paramref name="Grants"/> is omitted.</param>
@@ -40,6 +43,8 @@ public enum AccessErrorKind
     NotFound,
     Forbidden,
     Conflict,
+    PreconditionRequired,
+    PreconditionFailed,
 }
 
 public sealed record AccessError(AccessErrorKind Kind, IReadOnlyDictionary<string, string[]> Errors)
@@ -53,6 +58,12 @@ public sealed record AccessError(AccessErrorKind Kind, IReadOnlyDictionary<strin
     public static AccessError Forbidden(string message) => Single(AccessErrorKind.Forbidden, message);
 
     public static AccessError Conflict(string message) => Single(AccessErrorKind.Conflict, message);
+
+    public static AccessError PreconditionRequired { get; } =
+        Single(AccessErrorKind.PreconditionRequired, "Send If-Match with the ETag from your last read of this role.");
+
+    public static AccessError PreconditionFailed { get; } =
+        Single(AccessErrorKind.PreconditionFailed, "The role changed since you read it. Re-read it and try again.");
 
     private static AccessError Single(AccessErrorKind kind, string message) => new(kind, new Dictionary<string, string[]> { [string.Empty] = [message] });
 }

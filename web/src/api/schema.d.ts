@@ -82,10 +82,10 @@ export interface paths {
         };
         /** A role and its grants. */
         get: operations["GetRole"];
-        /** Replace a custom role's name, description and grants. Built-in roles and roles you hold can't be changed. */
+        /** Replace a custom role's name, description and grants. Needs If-Match with the ETag from your last read. Built-in roles and roles you hold can't be changed. */
         put: operations["UpdateRole"];
         post?: never;
-        /** Delete a custom role that has no assignments. */
+        /** Delete a custom role that has no assignments. Needs If-Match with the ETag from your last read. */
         delete: operations["DeleteRole"];
         options?: never;
         head?: never;
@@ -102,7 +102,7 @@ export interface paths {
         /** Role assignments, filtered by role, person or group. Expired ones only with includeExpired. */
         get: operations["ListRoleAssignments"];
         put?: never;
-        /** Assign a role to a person or group, optionally until a given time. Privileged roles need roles.assign_privileged. */
+        /** Assign a role to a person or group, optionally until a given time. Privileged roles need roles.assign_privileged and an expiry. */
         post: operations["AssignRole"];
         delete?: never;
         options?: never;
@@ -1023,7 +1023,9 @@ export interface operations {
     UpdateRole: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string;
+            };
             path: {
                 key: string;
             };
@@ -1067,7 +1069,9 @@ export interface operations {
     DeleteRole: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string;
+            };
             path: {
                 key: string;
             };

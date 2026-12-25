@@ -61,12 +61,12 @@ public static class AccessModule
 
         roles.MapPut("/{key}", RoleEndpoints.UpdateRole)
             .WithName("UpdateRole")
-            .WithSummary("Replace a custom role's name, description and grants. Built-in roles and roles you hold can't be changed.")
+            .WithSummary("Replace a custom role's name, description and grants. Needs If-Match with the ETag from your last read. Built-in roles and roles you hold can't be changed.")
             .RequirePermission(CorePermissions.RolesManage);
 
         roles.MapDelete("/{key}", RoleEndpoints.DeleteRole)
             .WithName("DeleteRole")
-            .WithSummary("Delete a custom role that has no assignments.")
+            .WithSummary("Delete a custom role that has no assignments. Needs If-Match with the ETag from your last read.")
             .RequirePermission(CorePermissions.RolesManage);
 
         var assignments = api.MapGroup("/role-assignments").WithTags("Access");

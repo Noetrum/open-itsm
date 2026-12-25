@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Access.Data;
 using Noetrum.Modules.Access.Domain;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.Access.Application;
 
@@ -33,10 +34,18 @@ public sealed partial class RoleService(
     public async Task<IReadOnlyList<RoleDto>> ListRolesAsync(CancellationToken cancellationToken) =>
         [.. (await roles.AllAsync(cancellationToken)).Select(ToDto)];
 
-    public async Task<AccessResult<RoleDto>> GetRoleAsync(string key, CancellationToken cancellationToken) =>
-        await roles.FindAsync(key, cancellationToken) is { } role ? ToDto(role) : AccessError.NotFound($"Role '{key}' not found.");
+    public async Task<AccessResult<VersionedRole>> GetRoleAsync(string key, CancellationToken cancellationToken)
+    {
+        if (BuiltInRoles.TryGet(key, out var builtIn))
+        {
+            return new VersionedRole(ToDto(builtIn), null);
+        }
 
-    public async Task<AccessResult<RoleDto>> CreateRoleAsync(CreateRoleRequest request, CancellationToken cancellationToken)
+        var custom = await db.Roles.AsNoTracking().SingleOrDefaultAsync(r => r.Key == key, cancellationToken);
+        return custom is null ? AccessError.NotFound($"Role '{key}' not found.") : Versioned(custom);
+    }
+
+    public async Task<AccessResult<VersionedRole>> CreateRoleAsync(CreateRoleRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -94,10 +103,11 @@ public sealed partial class RoleService(
         db.Roles.Add(role);
         await db.SaveChangesAsync(cancellationToken);
         LogRoleChanged(logger, "Created", key, privileged);
-        return ToDto(roles.ToDefinition(role));
+        return Versioned(role);
     }
 
-    public async Task<AccessResult<RoleDto>> UpdateRoleAsync(string key, UpdateRoleRequest request, CancellationToken cancellationToken)
+    /// <summary>Replaces a custom role. <paramref name="ifMatch"/> must carry the ETag from the caller's last read.</summary>
+    public async Task<AccessResult<VersionedRole>> UpdateRoleAsync(string key, UpdateRoleRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -136,13 +146,23 @@ public sealed partial class RoleService(
                 $"Role '{key}' would become privileged, but it has assignments without an expiry. Revoke them and reassign with an expiry first.");
         }
 
+        if (CheckIfMatch(role!, ifMatch) is { } preconditionError)
+        {
+            return preconditionError;
+        }
+
         role!.Update(request.Name!.Trim(), request.Description?.Trim() ?? string.Empty, CustomRole.ToJson(grants!), privileged, timeProvider.GetUtcNow());
-        await db.SaveChangesAsync(cancellationToken);
+        if (!await TrySaveVersionedAsync(key, cancellationToken))
+        {
+            return AccessError.PreconditionFailed;
+        }
+
         LogRoleChanged(logger, "Updated", key, privileged);
-        return ToDto(roles.ToDefinition(role));
+        return Versioned(role);
     }
 
-    public async Task<AccessResult<bool>> DeleteRoleAsync(string key, CancellationToken cancellationToken)
+    /// <summary>Deletes a custom role with no assignments. <paramref name="ifMatch"/> must carry the ETag from the caller's last read.</summary>
+    public async Task<AccessResult<bool>> DeleteRoleAsync(string key, string? ifMatch, CancellationToken cancellationToken)
     {
         var (role, error) = await LoadEditableRoleAsync(key, cancellationToken);
         if (error is not null)
@@ -155,8 +175,17 @@ public sealed partial class RoleService(
             return AccessError.Conflict("The role still has assignments. Revoke them first.");
         }
 
+        if (CheckIfMatch(role!, ifMatch) is { } preconditionError)
+        {
+            return preconditionError;
+        }
+
         db.Roles.Remove(role!);
-        await db.SaveChangesAsync(cancellationToken);
+        if (!await TrySaveVersionedAsync(key, cancellationToken))
+        {
+            return AccessError.PreconditionFailed;
+        }
+
         LogRoleChanged(logger, "Deleted", key, role!.IsPrivileged);
         return true;
     }
@@ -292,6 +321,37 @@ public sealed partial class RoleService(
         LogRevoked(logger, assignment.RoleKey, id, me.Id);
         return true;
     }
+
+    private static AccessError? CheckIfMatch(CustomRole role, string? ifMatch)
+    {
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return AccessError.PreconditionRequired;
+        }
+
+        return EntityTag.TryParse(ifMatch, out var expected) && expected == role.Version ? null : AccessError.PreconditionFailed;
+    }
+
+    /// <summary>
+    /// The role was loaded (tracked) with the version If-Match named, so the UPDATE/DELETE carries
+    /// "WHERE xmin = &lt;that version&gt;": a write landing in between is caught by the database instead of
+    /// being silently overwritten. False on such a conflict.
+    /// </summary>
+    private async Task<bool> TrySaveVersionedAsync(string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            LogConcurrencyConflict(logger, key);
+            return false;
+        }
+    }
+
+    private VersionedRole Versioned(CustomRole role) => new(ToDto(roles.ToDefinition(role)), role.Version);
 
     private async Task<bool> HasOpenEndedAssignmentsAsync(string roleKey, CancellationToken cancellationToken) =>
         await db.Assignments.AnyAsync(a => a.RoleKey == roleKey && a.ExpiresAt == null, cancellationToken);
@@ -468,6 +528,9 @@ public sealed partial class RoleService(
 
     [LoggerMessage(EventId = 6103, Level = LogLevel.Information, Message = "Revoked role {RoleKey} assignment {AssignmentId} by {ActorId}")]
     private static partial void LogRevoked(ILogger logger, string roleKey, Guid assignmentId, Guid actorId);
+
+    [LoggerMessage(EventId = 6105, Level = LogLevel.Information, Message = "Role {RoleKey} changed concurrently; rejected the stale write")]
+    private static partial void LogConcurrencyConflict(ILogger logger, string roleKey);
 
     [LoggerMessage(EventId = 6104, Level = LogLevel.Warning, Message = "Denied {Action} for role {RoleKey}")]
     private static partial void LogDenied(ILogger logger, string action, string roleKey);

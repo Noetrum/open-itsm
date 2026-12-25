@@ -177,4 +177,40 @@ public sealed class AccessTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Contains("expiresAt", await openEnded.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Created, dated.StatusCode);
     }
+
+    [Fact]
+    public async Task Role_edits_are_conditional_on_the_etag()
+    {
+        _postgres.SkipIfUnavailable();
+        var key = Unique("etag");
+        var created = await Root.PostAsync("/api/v1/roles", new { key, name = "Tagged", cloneFrom = "agent" });
+        var createdTag = created.Headers.ETag?.Tag;
+        var read = await Root.GetAsync($"/api/v1/roles/{key}");
+        var update = new { name = "Renamed", grants = new[] { new { permission = "workitems.read", scope = "Group" } } };
+
+        Assert.NotNull(createdTag);
+        Assert.Equal(createdTag, read.Headers.ETag?.Tag);
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await Root.PutAsync($"/api/v1/roles/{key}", update)).StatusCode);
+
+        var first = await Root.SendIfMatchAsync(HttpMethod.Put, $"/api/v1/roles/{key}", update, createdTag!);
+        var second = await Root.SendIfMatchAsync(HttpMethod.Put, $"/api/v1/roles/{key}", update, createdTag!);
+        var staleDelete = await Root.SendIfMatchAsync(HttpMethod.Delete, $"/api/v1/roles/{key}", null, createdTag!);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.NotEqual(createdTag, first.Headers.ETag?.Tag);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, second.StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, staleDelete.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Root.SendIfMatchAsync(HttpMethod.Delete, $"/api/v1/roles/{key}", null, first.Headers.ETag!.Tag)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Built_in_roles_are_served_without_an_etag()
+    {
+        _postgres.SkipIfUnavailable();
+
+        var response = await Root.GetAsync("/api/v1/roles/agent");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(response.Headers.ETag);
+    }
 }

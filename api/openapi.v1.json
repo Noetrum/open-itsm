@@ -304,13 +304,20 @@
         "tags": [
           "Access"
         ],
-        "summary": "Replace a custom role\u0027s name, description and grants. Built-in roles and roles you hold can\u0027t be changed.",
+        "summary": "Replace a custom role\u0027s name, description and grants. Needs If-Match with the ETag from your last read. Built-in roles and roles you hold can\u0027t be changed.",
         "operationId": "UpdateRole",
         "parameters": [
           {
             "name": "key",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -363,13 +370,20 @@
         "tags": [
           "Access"
         ],
-        "summary": "Delete a custom role that has no assignments.",
+        "summary": "Delete a custom role that has no assignments. Needs If-Match with the ETag from your last read.",
         "operationId": "DeleteRole",
         "parameters": [
           {
             "name": "key",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
             "schema": {
               "type": "string"
             }

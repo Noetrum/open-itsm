@@ -8,6 +8,7 @@ using Noetrum.Modules.Access.Application;
 using Noetrum.Modules.Access.Data;
 using Noetrum.Modules.Access.Domain;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.Access.Tests;
 
@@ -70,6 +71,21 @@ public sealed class RoleServiceTests : IAsyncDisposable
         }
     }
 
+    private async Task<string> CurrentTag(string key) =>
+        EntityTag.Format((await Run(s => s.GetRoleAsync(key, Ct))).Value?.Version ?? 0);
+
+    private async Task<AccessResult<VersionedRole>> Update(string key, UpdateRoleRequest request)
+    {
+        var tag = await CurrentTag(key);
+        return await Run(s => s.UpdateRoleAsync(key, request, tag, Ct));
+    }
+
+    private async Task<AccessResult<bool>> Delete(string key)
+    {
+        var tag = await CurrentTag(key);
+        return await Run(s => s.DeleteRoleAsync(key, tag, Ct));
+    }
+
     private Task<AccessResult<RoleAssignmentDto>> Assign(string roleKey, Guid? person = null, Guid? group = null, DateTimeOffset? expires = null) =>
         Run(s => s.AssignAsync(new AssignRoleRequest(roleKey, person, group, expires, "test"), Ct));
 
@@ -89,7 +105,7 @@ public sealed class RoleServiceTests : IAsyncDisposable
     {
         var clone = await Run(s => s.CreateRoleAsync(new CreateRoleRequest("my_agent", "My agent", null, null, "agent"), Ct));
 
-        Assert.Equal(BuiltInRoles.Agent.Grants.Count, clone.Value!.Grants.Count);
+        Assert.Equal(BuiltInRoles.Agent.Grants.Count, clone.Value!.Role.Grants.Count);
     }
 
     [Theory]
@@ -123,18 +139,18 @@ public sealed class RoleServiceTests : IAsyncDisposable
 
         var create = await Run(s => s.CreateRoleAsync(new CreateRoleRequest("sneaky", "Sneaky", null, [new GrantDto(CorePermissions.SystemManage, null)], null), Ct));
         await Run(s => s.CreateRoleAsync(new CreateRoleRequest("plain", "Plain", null, AgentLike, null), Ct));
-        var escalate = await Run(s => s.UpdateRoleAsync("plain", new UpdateRoleRequest("Plain", null, [.. AgentLike, new GrantDto(CorePermissions.RolesAssign, null)]), Ct));
+        var escalate = await Update("plain", new UpdateRoleRequest("Plain", null, [.. AgentLike, new GrantDto(CorePermissions.RolesAssign, null)]));
 
         Assert.Equal(AccessErrorKind.Forbidden, create.Error?.Kind);
         Assert.Equal(AccessErrorKind.Forbidden, escalate.Error?.Kind);
-        Assert.False((await Run(s => s.GetRoleAsync("plain", Ct))).Value!.IsPrivileged);
+        Assert.False((await Run(s => s.GetRoleAsync("plain", Ct))).Value!.Role.IsPrivileged);
     }
 
     [Fact]
     public async Task Built_in_roles_are_immutable()
     {
-        var update = await Run(s => s.UpdateRoleAsync("agent", new UpdateRoleRequest("Agent", null, AgentLike), Ct));
-        var delete = await Run(s => s.DeleteRoleAsync("agent", Ct));
+        var update = await Update("agent", new UpdateRoleRequest("Agent", null, AgentLike));
+        var delete = await Delete("agent");
 
         Assert.Equal(AccessErrorKind.Conflict, update.Error?.Kind);
         Assert.Equal(AccessErrorKind.Conflict, delete.Error?.Kind);
@@ -147,8 +163,8 @@ public sealed class RoleServiceTests : IAsyncDisposable
         var held = new RoleDefinition("desk_lite", "Desk lite", "", false, false, []);
         _identity.Set(Ids.Admin, roles: [BuiltInRoles.SecurityAdmin, held]);
 
-        var update = await Run(s => s.UpdateRoleAsync("desk_lite", new UpdateRoleRequest("More", null, [new GrantDto(CorePermissions.WorkItemsRead, "All")]), Ct));
-        var delete = await Run(s => s.DeleteRoleAsync("desk_lite", Ct));
+        var update = await Update("desk_lite", new UpdateRoleRequest("More", null, [new GrantDto(CorePermissions.WorkItemsRead, "All")]));
+        var delete = await Delete("desk_lite");
 
         Assert.Equal(AccessErrorKind.Forbidden, update.Error?.Kind);
         Assert.Equal(AccessErrorKind.Forbidden, delete.Error?.Kind);
@@ -160,7 +176,7 @@ public sealed class RoleServiceTests : IAsyncDisposable
         await Run(s => s.CreateRoleAsync(new CreateRoleRequest("desk_lite", "Desk lite", null, AgentLike, null), Ct));
         await Assign("desk_lite", person: Ids.Alice);
 
-        Assert.Equal(AccessErrorKind.Conflict, (await Run(s => s.DeleteRoleAsync("desk_lite", Ct))).Error?.Kind);
+        Assert.Equal(AccessErrorKind.Conflict, (await Delete("desk_lite")).Error?.Kind);
     }
 
     [Fact]
@@ -276,7 +292,7 @@ public sealed class RoleServiceTests : IAsyncDisposable
             await db.SaveChangesAsync(Ct);
         }
 
-        var role = (await Run(s => s.GetRoleAsync("tampered", Ct))).Value!;
+        var role = (await Run(s => s.GetRoleAsync("tampered", Ct))).Value!.Role;
 
         Assert.Equal([new GrantDto(CorePermissions.RolesAssign, "All"), new GrantDto(CorePermissions.WorkItemsRead, "Group")], role.Grants.OrderBy(g => g.Permission, StringComparer.Ordinal));
         Assert.True(role.IsPrivileged);
@@ -313,7 +329,7 @@ public sealed class RoleServiceTests : IAsyncDisposable
         await Assign("helpers", person: Ids.Alice);
         var escalated = AgentLike.Append(new GrantDto(CorePermissions.GroupsManage, null)).ToList();
 
-        var blocked = await Run(s => s.UpdateRoleAsync("helpers", new UpdateRoleRequest("Helpers", null, escalated), Ct));
+        var blocked = await Update("helpers", new UpdateRoleRequest("Helpers", null, escalated));
 
         Assert.Equal(AccessErrorKind.Conflict, blocked.Error?.Kind);
     }
@@ -325,9 +341,44 @@ public sealed class RoleServiceTests : IAsyncDisposable
         await Assign("leads", person: Ids.Alice, expires: Later);
         var escalated = AgentLike.Append(new GrantDto(CorePermissions.GroupsManage, null)).ToList();
 
-        var updated = await Run(s => s.UpdateRoleAsync("leads", new UpdateRoleRequest("Leads", null, escalated), Ct));
+        var updated = await Update("leads", new UpdateRoleRequest("Leads", null, escalated));
 
         Assert.Null(updated.Error);
-        Assert.True(updated.Value!.IsPrivileged);
+        Assert.True(updated.Value!.Role.IsPrivileged);
+    }
+
+    [Fact]
+    public async Task Role_edits_need_the_current_etag()
+    {
+        await Run(s => s.CreateRoleAsync(new CreateRoleRequest("tagged", "Tagged", null, AgentLike, null), Ct));
+        var request = new UpdateRoleRequest("Renamed", null, AgentLike);
+
+        var missing = await Run(s => s.UpdateRoleAsync("tagged", request, null, Ct));
+        var wildcard = await Run(s => s.UpdateRoleAsync("tagged", request, "*", Ct));
+        var stale = await Run(s => s.UpdateRoleAsync("tagged", request, "\"999999\"", Ct));
+        var deleteMissing = await Run(s => s.DeleteRoleAsync("tagged", null, Ct));
+
+        Assert.Equal(AccessErrorKind.PreconditionRequired, missing.Error?.Kind);
+        Assert.Equal(AccessErrorKind.PreconditionFailed, wildcard.Error?.Kind);
+        Assert.Equal(AccessErrorKind.PreconditionFailed, stale.Error?.Kind);
+        Assert.Equal(AccessErrorKind.PreconditionRequired, deleteMissing.Error?.Kind);
+        Assert.Null((await Update("tagged", request)).Error);
+        Assert.Equal("Renamed", (await Run(s => s.GetRoleAsync("tagged", Ct))).Value!.Role.Name);
+    }
+
+    [Fact]
+    public async Task Permission_errors_come_before_precondition_errors()
+    {
+        var update = await Run(s => s.UpdateRoleAsync("agent", new UpdateRoleRequest("Agent", null, AgentLike), null, Ct));
+        var missing = await Run(s => s.UpdateRoleAsync("nope", new UpdateRoleRequest("Nope", null, AgentLike), null, Ct));
+
+        Assert.Equal(AccessErrorKind.Conflict, update.Error?.Kind);
+        Assert.Equal(AccessErrorKind.NotFound, missing.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Built_in_roles_have_no_etag()
+    {
+        Assert.Null((await Run(s => s.GetRoleAsync("agent", Ct))).Value!.Version);
     }
 }

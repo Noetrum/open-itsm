@@ -8,6 +8,7 @@ using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -180,7 +181,7 @@ public sealed partial class WorkItemService(
             return WorkItemError.PreconditionRequired;
         }
 
-        if (!TryParseETag(ifMatch, out var expectedVersion) || expectedVersion != item.Version)
+        if (!EntityTag.TryParse(ifMatch, out var expectedVersion) || expectedVersion != item.Version)
         {
             LogConflict(logger, id);
             return WorkItemError.PreconditionFailed;
@@ -269,17 +270,6 @@ public sealed partial class WorkItemService(
 
         LogUpdated(logger, id, modified);
         return await VersionedAsync(item, cancellationToken);
-    }
-
-    public static string FormatETag(uint version) => string.Create(CultureInfo.InvariantCulture, $"\"{version}\"");
-
-    /// <summary>Accepts one strong entity tag. <c>*</c>, lists and weak tags are rejected so every write is conditional on a specific version.</summary>
-    public static bool TryParseETag(string value, out uint version)
-    {
-        version = 0;
-        var trimmed = value.Trim();
-        return trimmed.Length >= 3 && trimmed[0] == '"' && trimmed[^1] == '"' &&
-            uint.TryParse(trimmed.AsSpan(1, trimmed.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out version);
     }
 
     private async Task<Actor> GetActorAsync(CancellationToken cancellationToken)

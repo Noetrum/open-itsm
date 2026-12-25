@@ -21,6 +21,20 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
 
     public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url, null);
 
+    /// <summary>A request with an <c>If-Match</c> header (optimistic concurrency).</summary>
+    public Task<HttpResponseMessage> SendIfMatchAsync(HttpMethod method, string url, object? body, string ifMatch)
+    {
+        var request = TestRequests.Get(url, subject, groups, claims);
+        request.Method = method;
+        request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body, options: Json);
+        }
+
+        return http.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     /// <summary>The caller's person id; signing in for the first time provisions the person.</summary>
     public async Task<Guid> PersonIdAsync() => (await GetJsonAsync<System.Text.Json.Nodes.JsonObject>("/api/v1/people/me"))["id"]!.GetValue<Guid>();
 

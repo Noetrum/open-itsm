@@ -28,6 +28,7 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
             role.Property(r => r.Name).HasMaxLength(CustomRole.NameMaxLength);
             role.Property(r => r.Description).HasMaxLength(CustomRole.DescriptionMaxLength);
             role.Property(r => r.Grants).HasJsonbConversion();
+            role.Property(r => r.Version).IsRowVersion();
             role.HasIndex(r => r.Key).IsUnique();
         });
 
