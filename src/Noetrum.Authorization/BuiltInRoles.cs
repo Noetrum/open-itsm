@@ -1,0 +1,141 @@
+using System.Collections.Frozen;
+using static Noetrum.Authorization.CorePermissions;
+using Scope = Noetrum.Authorization.PermissionScope;
+
+namespace Noetrum.Authorization;
+
+/// <summary>
+/// Immutable roles shipped with Noetrum, designed for least privilege. Roles are additive and every
+/// person also holds <see cref="SelfService"/>, so other roles don't repeat its grants. To customize
+/// a built-in role, clone it into a custom role.
+/// </summary>
+public static class BuiltInRoles
+{
+    public static readonly RoleDefinition SelfService = Role(
+        "self_service",
+        "Self-Service User",
+        "Default for every person: raise requests and follow their own tickets.",
+        isPrivileged: false,
+        new(WorkItemsCreate),
+        new(WorkItemsRead, Scope.Own),
+        new(WorkItemsComment, Scope.Own),
+        new(KnowledgeRead));
+
+    public static readonly RoleDefinition Agent = Role(
+        "agent",
+        "Agent",
+        "Works tickets assigned to them or their groups.",
+        isPrivileged: false,
+        new(WorkItemsRead, Scope.Assigned),
+        new(WorkItemsRead, Scope.Group),
+        new(WorkItemsUpdate, Scope.Assigned),
+        new(WorkItemsUpdate, Scope.Group),
+        new(WorkItemsComment, Scope.Assigned),
+        new(WorkItemsComment, Scope.Group),
+        new(WorkItemsAssign, Scope.Assigned),
+        new(WorkItemsCreateOnBehalf),
+        new(PeopleRead),
+        new(KnowledgeDraft));
+
+    public static readonly RoleDefinition TeamLead = Role(
+        "team_lead",
+        "Team Lead",
+        "Agent permissions plus assignment and reporting within their groups.",
+        isPrivileged: false,
+        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group)]);
+
+    public static readonly RoleDefinition ServiceDeskManager = Role(
+        "service_desk_manager",
+        "Service Desk Manager",
+        "Oversees all tickets, queues and SLAs.",
+        isPrivileged: false,
+        new(WorkItemsRead, Scope.All),
+        new(WorkItemsUpdate, Scope.All),
+        new(WorkItemsComment, Scope.All),
+        new(WorkItemsAssign, Scope.All),
+        new(WorkItemsCreateOnBehalf),
+        new(PeopleRead),
+        new(ReportsRead, Scope.All),
+        new(QueuesManage),
+        new(SlaManage),
+        new(KnowledgeDraft));
+
+    public static readonly RoleDefinition KnowledgeManager = Role(
+        "knowledge_manager",
+        "Knowledge Manager",
+        "Reviews, publishes and retires knowledge articles.",
+        isPrivileged: false,
+        new(KnowledgeDraft),
+        new(KnowledgePublish));
+
+    public static readonly RoleDefinition ConfigurationAdmin = Role(
+        "configuration_admin",
+        "Configuration Admin",
+        "Configures types, forms, rules, SLAs and queues. Has no access to ticket data.",
+        isPrivileged: false,
+        new(MetadataManage),
+        new(RulesManage),
+        new(SlaManage),
+        new(QueuesManage));
+
+    public static readonly RoleDefinition IntegrationAdmin = Role(
+        "integration_admin",
+        "Integration Admin",
+        "Manages integration clients, API keys and webhooks. Privileged because it can mint credentials.",
+        isPrivileged: true,
+        new PermissionGrant(IntegrationsManage));
+
+    public static readonly RoleDefinition SecurityAdmin = Role(
+        "security_admin",
+        "Security Admin",
+        "Manages roles, role assignments and groups, and reads the audit log. Has no access to ticket data.",
+        isPrivileged: true,
+        new(RolesRead),
+        new(RolesManage),
+        new(RolesAssign),
+        new(RolesAssignPrivileged),
+        new(GroupsManage),
+        new(PeopleRead),
+        new(AuditRead));
+
+    public static readonly RoleDefinition Auditor = Role(
+        "auditor",
+        "Auditor",
+        "Read-only access to all tickets, reports, roles and the audit log.",
+        isPrivileged: false,
+        new(WorkItemsRead, Scope.All),
+        new(ReportsRead, Scope.All),
+        new(RolesRead),
+        new(PeopleRead),
+        new(AuditRead));
+
+    /// <summary>Break-glass role holding every core permission. Keep assignments rare, time-bound and monitored.</summary>
+    public static readonly RoleDefinition SystemAdministrator = Role(
+        "system_administrator",
+        "System Administrator",
+        "Break-glass access to everything. Assignments are flagged and alerted.",
+        isPrivileged: true,
+        [.. new CorePermissions().GetPermissions().Select(p => new PermissionGrant(p.Name, Scope.All))]);
+
+    public static IReadOnlyList<RoleDefinition> All { get; } =
+    [
+        SelfService,
+        Agent,
+        TeamLead,
+        ServiceDeskManager,
+        KnowledgeManager,
+        ConfigurationAdmin,
+        IntegrationAdmin,
+        SecurityAdmin,
+        Auditor,
+        SystemAdministrator,
+    ];
+
+    private static readonly FrozenDictionary<string, RoleDefinition> ByKey =
+        All.ToFrozenDictionary(r => r.Key, StringComparer.Ordinal);
+
+    public static bool TryGet(string key, out RoleDefinition role) => ByKey.TryGetValue(key, out role!);
+
+    private static RoleDefinition Role(string key, string name, string description, bool isPrivileged, params PermissionGrant[] grants) =>
+        new(key, name, description, isPrivileged, IsBuiltIn: true, grants.Distinct().ToArray());
+}

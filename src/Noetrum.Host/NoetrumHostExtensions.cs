@@ -1,0 +1,80 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
+using Noetrum.Api.Conventions;
+using Noetrum.Modules.Access;
+using Scalar.AspNetCore;
+
+namespace Noetrum.Host;
+
+public static class NoetrumHostExtensions
+{
+    public static WebApplicationBuilder AddNoetrum(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var services = builder.Services;
+        var configuration = builder.Configuration;
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddApiConventions();
+        services.AddOpenApi();
+        services.AddHealthChecks();
+
+        services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);
+        services.AddOptions<OidcOptions>()
+            .BindConfiguration(OidcOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<OidcOptions>>((jwt, oidc) =>
+            {
+                jwt.Authority = oidc.Value.Authority?.ToString();
+                jwt.Audience = oidc.Value.Audience;
+                jwt.RequireHttpsMetadata = oidc.Value.RequireHttpsMetadata;
+                // Keep raw claim names ("sub", "groups", "roles") instead of legacy SOAP URIs.
+                jwt.MapInboundClaims = false;
+                jwt.TokenValidationParameters.NameClaimType = "name";
+                jwt.TokenValidationParameters.RoleClaimType = "roles";
+                jwt.TokenValidationParameters.ClockSkew = TimeSpan.FromMinutes(1);
+            });
+
+        // Modules
+        services.AddAccessModule(configuration);
+
+        return builder;
+    }
+
+    public static WebApplication UseNoetrum(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var oidc = app.Services.GetRequiredService<IOptions<OidcOptions>>().Value;
+        HostLog.Starting(app.Logger, app.Environment.EnvironmentName, oidc.Authority, oidc.Audience);
+
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHsts();
+        }
+
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapHealthChecks("/health").AllowAnonymous();
+
+        if (app.Services.GetRequiredService<IOptions<ApiDocsOptions>>().Value.Enabled)
+        {
+            HostLog.DocsExposed(app.Logger);
+            app.MapOpenApi().AllowAnonymous();
+            app.MapScalarApiReference().AllowAnonymous();
+        }
+
+        var api = app.MapApiV1();
+        api.MapAccessEndpoints();
+
+        return app;
+    }
+}

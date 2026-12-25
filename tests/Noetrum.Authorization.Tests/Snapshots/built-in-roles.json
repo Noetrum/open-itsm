@@ -1,0 +1,142 @@
+[
+  {
+    "Key": "self_service",
+    "IsPrivileged": false,
+    "Grants": [
+      "kb.read:All",
+      "workitems.comment:Own",
+      "workitems.create:All",
+      "workitems.read:Own"
+    ]
+  },
+  {
+    "Key": "agent",
+    "IsPrivileged": false,
+    "Grants": [
+      "kb.draft:All",
+      "people.read:All",
+      "workitems.assign:Assigned",
+      "workitems.comment:Assigned",
+      "workitems.comment:Group",
+      "workitems.create_on_behalf:All",
+      "workitems.read:Assigned",
+      "workitems.read:Group",
+      "workitems.update:Assigned",
+      "workitems.update:Group"
+    ]
+  },
+  {
+    "Key": "team_lead",
+    "IsPrivileged": false,
+    "Grants": [
+      "kb.draft:All",
+      "people.read:All",
+      "reports.read:Group",
+      "workitems.assign:Assigned",
+      "workitems.assign:Group",
+      "workitems.comment:Assigned",
+      "workitems.comment:Group",
+      "workitems.create_on_behalf:All",
+      "workitems.read:Assigned",
+      "workitems.read:Group",
+      "workitems.update:Assigned",
+      "workitems.update:Group"
+    ]
+  },
+  {
+    "Key": "service_desk_manager",
+    "IsPrivileged": false,
+    "Grants": [
+      "kb.draft:All",
+      "people.read:All",
+      "queues.manage:All",
+      "reports.read:All",
+      "sla.manage:All",
+      "workitems.assign:All",
+      "workitems.comment:All",
+      "workitems.create_on_behalf:All",
+      "workitems.read:All",
+      "workitems.update:All"
+    ]
+  },
+  {
+    "Key": "knowledge_manager",
+    "IsPrivileged": false,
+    "Grants": [
+      "kb.draft:All",
+      "kb.publish:All"
+    ]
+  },
+  {
+    "Key": "configuration_admin",
+    "IsPrivileged": false,
+    "Grants": [
+      "metadata.manage:All",
+      "queues.manage:All",
+      "rules.manage:All",
+      "sla.manage:All"
+    ]
+  },
+  {
+    "Key": "integration_admin",
+    "IsPrivileged": true,
+    "Grants": [
+      "integrations.manage:All"
+    ]
+  },
+  {
+    "Key": "security_admin",
+    "IsPrivileged": true,
+    "Grants": [
+      "audit.read:All",
+      "groups.manage:All",
+      "people.read:All",
+      "roles.assign:All",
+      "roles.assign_privileged:All",
+      "roles.manage:All",
+      "roles.read:All"
+    ]
+  },
+  {
+    "Key": "auditor",
+    "IsPrivileged": false,
+    "Grants": [
+      "audit.read:All",
+      "people.read:All",
+      "reports.read:All",
+      "roles.read:All",
+      "workitems.read:All"
+    ]
+  },
+  {
+    "Key": "system_administrator",
+    "IsPrivileged": true,
+    "Grants": [
+      "audit.read:All",
+      "groups.manage:All",
+      "integrations.manage:All",
+      "kb.draft:All",
+      "kb.publish:All",
+      "kb.read:All",
+      "metadata.manage:All",
+      "people.manage:All",
+      "people.read:All",
+      "queues.manage:All",
+      "reports.read:All",
+      "roles.assign:All",
+      "roles.assign_privileged:All",
+      "roles.manage:All",
+      "roles.read:All",
+      "rules.manage:All",
+      "sla.manage:All",
+      "system.manage:All",
+      "workitems.assign:All",
+      "workitems.comment:All",
+      "workitems.create:All",
+      "workitems.create_on_behalf:All",
+      "workitems.delete:All",
+      "workitems.read:All",
+      "workitems.update:All"
+    ]
+  }
+]

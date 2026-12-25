@@ -1,0 +1,78 @@
+namespace Noetrum.Authorization;
+
+/// <summary>
+/// Permissions referenced by the built-in roles. Modules may publish additional permissions
+/// through their own <see cref="IPermissionSource"/>; those are never granted by built-in roles
+/// unless added here.
+/// </summary>
+public sealed class CorePermissions : IPermissionSource
+{
+    public const string WorkItemsRead = "workitems.read";
+    public const string WorkItemsCreate = "workitems.create";
+    public const string WorkItemsCreateOnBehalf = "workitems.create_on_behalf";
+    public const string WorkItemsUpdate = "workitems.update";
+    public const string WorkItemsComment = "workitems.comment";
+    public const string WorkItemsAssign = "workitems.assign";
+    public const string WorkItemsDelete = "workitems.delete";
+
+    public const string KnowledgeRead = "kb.read";
+    public const string KnowledgeDraft = "kb.draft";
+    public const string KnowledgePublish = "kb.publish";
+
+    public const string PeopleRead = "people.read";
+    public const string PeopleManage = "people.manage";
+    public const string GroupsManage = "groups.manage";
+
+    public const string ReportsRead = "reports.read";
+
+    public const string MetadataManage = "metadata.manage";
+    public const string RulesManage = "rules.manage";
+    public const string SlaManage = "sla.manage";
+    public const string QueuesManage = "queues.manage";
+
+    public const string IntegrationsManage = "integrations.manage";
+
+    public const string RolesRead = "roles.read";
+    public const string RolesManage = "roles.manage";
+    public const string RolesAssign = "roles.assign";
+    public const string RolesAssignPrivileged = "roles.assign_privileged";
+
+    public const string AuditRead = "audit.read";
+    public const string SystemManage = "system.manage";
+
+    public IEnumerable<PermissionDefinition> GetPermissions() =>
+    [
+        new(WorkItemsRead, "View work items (incidents, requests, changes, tasks).", IsScoped: true),
+        new(WorkItemsCreate, "Create work items with yourself as the requester.", IsScoped: false),
+        new(WorkItemsCreateOnBehalf, "Create work items for another requester.", IsScoped: false),
+        new(WorkItemsUpdate, "Edit work items.", IsScoped: true),
+        new(WorkItemsComment, "Add comments to work items.", IsScoped: true),
+        new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
+        new(WorkItemsDelete, "Delete work items.", IsScoped: true),
+
+        new(KnowledgeRead, "Read published knowledge articles.", IsScoped: false),
+        new(KnowledgeDraft, "Write and edit draft knowledge articles.", IsScoped: false),
+        new(KnowledgePublish, "Publish and retire knowledge articles.", IsScoped: false),
+
+        new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
+        new(PeopleManage, "Edit people records.", IsScoped: false),
+        new(GroupsManage, "Create groups and manage membership.", IsScoped: false),
+
+        new(ReportsRead, "Run reports and dashboards.", IsScoped: true),
+
+        new(MetadataManage, "Manage types, fields, forms and lifecycles.", IsScoped: false),
+        new(RulesManage, "Manage business rules and automation.", IsScoped: false),
+        new(SlaManage, "Manage SLAs and business-hours calendars.", IsScoped: false),
+        new(QueuesManage, "Manage queues and assignment groups.", IsScoped: false),
+
+        new(IntegrationsManage, "Manage integration clients, API keys and webhooks.", IsScoped: false),
+
+        new(RolesRead, "View roles and role assignments.", IsScoped: false),
+        new(RolesManage, "Create and edit custom roles.", IsScoped: false),
+        new(RolesAssign, "Assign non-privileged roles to people and groups.", IsScoped: false),
+        new(RolesAssignPrivileged, "Assign privileged roles (Security Admin, System Administrator).", IsScoped: false),
+
+        new(AuditRead, "Read the audit log.", IsScoped: false),
+        new(SystemManage, "Manage system settings.", IsScoped: false),
+    ];
+}
