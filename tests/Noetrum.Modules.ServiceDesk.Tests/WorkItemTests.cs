@@ -8,20 +8,20 @@ public sealed class WorkItemTests
     [Fact]
     public void New_item_starts_in_the_initial_status()
     {
-        var item = Callers.Item();
+        var item = Actors.Item();
 
         Assert.Equal(WorkItemLifecycle.New, item.Status);
         Assert.Equal(StateCategory.New, item.StateCategory);
-        Assert.Equal(Callers.Now, item.UpdatedAt);
+        Assert.Equal(Actors.Now, item.UpdatedAt);
         Assert.Empty(item.Ext);
     }
 
     [Fact]
     public void Resolving_then_closing_keeps_the_resolution_time()
     {
-        var item = Callers.Item();
-        var resolved = Callers.Now.AddHours(1);
-        var closed = Callers.Now.AddDays(3);
+        var item = Actors.Item();
+        var resolved = Actors.Now.AddHours(1);
+        var closed = Actors.Now.AddDays(3);
 
         item.SetStatus(WorkItemLifecycle.Resolved, resolved);
         item.SetStatus(WorkItemLifecycle.Closed, closed);
@@ -34,10 +34,10 @@ public sealed class WorkItemTests
     [Fact]
     public void Reopening_clears_the_resolution()
     {
-        var item = Callers.Item();
-        item.SetStatus(WorkItemLifecycle.Resolved, Callers.Now);
+        var item = Actors.Item();
+        item.SetStatus(WorkItemLifecycle.Resolved, Actors.Now);
 
-        item.SetStatus(WorkItemLifecycle.InProgress, Callers.Now.AddHours(1));
+        item.SetStatus(WorkItemLifecycle.InProgress, Actors.Now.AddHours(1));
 
         Assert.Null(item.ResolvedAt);
         Assert.Equal(StateCategory.Active, item.StateCategory);
@@ -45,7 +45,7 @@ public sealed class WorkItemTests
 
     [Fact]
     public void Unknown_status_is_rejected() =>
-        Assert.Throws<ArgumentException>(() => Callers.Item().SetStatus("bogus", Callers.Now));
+        Assert.Throws<ArgumentException>(() => Actors.Item().SetStatus("bogus", Actors.Now));
 
     [Theory]
     [InlineData("incident", 42, "INC000042")]

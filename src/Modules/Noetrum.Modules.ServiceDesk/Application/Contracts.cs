@@ -3,17 +3,22 @@ using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
-/// <param name="Requester">OIDC subject of the requester; defaults to the caller. Anyone else needs <c>workitems.create_on_behalf</c>.</param>
+/// <param name="RequesterId">Person id of the requester; defaults to the caller. Anyone else needs <c>workitems.create_on_behalf</c>.</param>
+/// <param name="AssigneeId">Requires <paramref name="AssignmentGroupId"/>, and the assignee must be a member of that group.</param>
 /// <param name="Ext">Values for admin-defined fields of the type and its ancestors.</param>
 public sealed record CreateWorkItemRequest(
     string? TypeKey,
     string? Title,
     string? Description,
     int? Priority,
-    string? Requester,
-    string? AssignmentGroup,
-    string? Assignee,
+    Guid? RequesterId,
+    Guid? AssignmentGroupId,
+    Guid? AssigneeId,
     JsonObject? Ext);
+
+public sealed record PersonRefDto(Guid Id, string DisplayName);
+
+public sealed record GroupRefDto(Guid Id, string Key, string Name);
 
 public sealed record WorkItemDto(
     Guid Id,
@@ -25,10 +30,10 @@ public sealed record WorkItemDto(
     string Status,
     StateCategory StateCategory,
     int Priority,
-    string Requester,
-    string CreatedBy,
-    string? AssignmentGroup,
-    string? Assignee,
+    PersonRefDto Requester,
+    PersonRefDto CreatedBy,
+    GroupRefDto? AssignmentGroup,
+    PersonRefDto? Assignee,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ResolvedAt,

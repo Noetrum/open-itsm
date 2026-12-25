@@ -1,0 +1,61 @@
+using System.Security.Claims;
+using Noetrum.Authorization;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.People.Domain;
+
+namespace Noetrum.Modules.People.Application;
+
+/// <summary>What the token says about the caller, bounded to the column sizes we store.</summary>
+public sealed record SignInProfile(
+    string Issuer,
+    string Subject,
+    PersonKind Kind,
+    string DisplayName,
+    string? Email,
+    IReadOnlySet<string> Groups,
+    bool GroupsComplete)
+{
+    public static SignInProfile? From(ClaimsPrincipal user, Caller caller, PeopleOptions options, SecurityOptions security)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(security);
+
+        if (caller.Subject is not { Length: > 0 and <= Person.SubjectMaxLength } subject)
+        {
+            return null;
+        }
+
+        var issuer = user.FindFirst(options.IssuerClaimType)?.Value ?? string.Empty;
+        if (issuer.Length > Person.IssuerMaxLength)
+        {
+            return null;
+        }
+
+        var name = FirstNonBlank(user.FindFirst(options.DisplayNameClaimType)?.Value, user.FindFirst("preferred_username")?.Value, subject)!;
+        var email = FirstNonBlank(user.FindFirst(options.EmailClaimType)?.Value);
+        if (email is not null && (email.Length > Person.EmailMaxLength || !email.Contains('@', StringComparison.Ordinal)))
+        {
+            email = null;
+        }
+
+        // Entra ID replaces the groups claim with a pointer once a user is in too many groups ("overage").
+        // Reconciling against a truncated list would wrongly remove memberships, so sync is skipped.
+        var overage = user.HasClaim(c => c.Type == "hasgroups") ||
+            user.FindAll("_claim_names").Any(c => c.Value.Contains("groups", StringComparison.Ordinal));
+
+        return new SignInProfile(
+            issuer,
+            subject,
+            caller.IsServicePrincipal ? PersonKind.Service : PersonKind.Person,
+            Truncate(name, Person.DisplayNameMaxLength),
+            email,
+            user.FindAll(security.GroupClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal),
+            GroupsComplete: !overage);
+    }
+
+    private static string? FirstNonBlank(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
+}

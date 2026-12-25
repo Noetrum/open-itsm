@@ -8,10 +8,7 @@ namespace Noetrum.Modules.ServiceDesk.Domain;
 /// One row of the work item family: incidents, requests, problems, changes, tasks and every
 /// admin-derived type. Core fields are columns; admin-defined fields live in <see cref="Ext"/>.
 /// </summary>
-/// <remarks>
-/// People and groups are stored as OIDC subject and group identifiers until the People module
-/// provides directory-backed references.
-/// </remarks>
+/// <remarks>People and groups are ids from the People module; no cross-schema foreign keys.</remarks>
 [Audited("servicedesk.work_item")]
 public sealed class WorkItem
 {
@@ -20,11 +17,10 @@ public sealed class WorkItem
     public const int MinPriority = 1;
     public const int MaxPriority = 5;
     public const int DefaultPriority = 3;
-    public const int SubjectMaxLength = 255;
 
     // EF binds this constructor too: parameter names match the mapped properties.
     private WorkItem(Guid id, string typeKey, string coreTypeKey, string title, string? description, int priority,
-        string requesterSubject, string createdBySubject, DateTimeOffset createdAt, JsonObject ext)
+        Guid requesterId, Guid createdById, DateTimeOffset createdAt, JsonObject ext)
     {
         Id = id;
         TypeKey = typeKey;
@@ -32,8 +28,8 @@ public sealed class WorkItem
         Title = title;
         Description = description;
         Priority = priority;
-        RequesterSubject = requesterSubject;
-        CreatedBySubject = createdBySubject;
+        RequesterId = requesterId;
+        CreatedById = createdById;
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
         Ext = ext;
@@ -62,13 +58,13 @@ public sealed class WorkItem
 
     public int Priority { get; private set; }
 
-    public string RequesterSubject { get; private init; }
+    public Guid RequesterId { get; private init; }
 
-    public string CreatedBySubject { get; private init; }
+    public Guid CreatedById { get; private init; }
 
-    public string? AssigneeSubject { get; private set; }
+    public Guid? AssigneeId { get; private set; }
 
-    public string? AssignmentGroup { get; private set; }
+    public Guid? AssignmentGroupId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private init; }
 
@@ -86,8 +82,8 @@ public sealed class WorkItem
     public uint Version { get; private set; }
 
     public static WorkItem Create(Guid id, string typeKey, string coreTypeKey, string title, string? description, int priority,
-        string requesterSubject, string createdBySubject, DateTimeOffset now, JsonObject? ext) =>
-        new(id, typeKey, coreTypeKey, title, description, priority, requesterSubject, createdBySubject, now, ext ?? []);
+        Guid requesterId, Guid createdById, DateTimeOffset now, JsonObject? ext) =>
+        new(id, typeKey, coreTypeKey, title, description, priority, requesterId, createdById, now, ext ?? []);
 
     public void SetTitle(string title) => Title = title;
 
@@ -97,10 +93,10 @@ public sealed class WorkItem
 
     public void SetExt(JsonObject ext) => Ext = ext;
 
-    public void Assign(string? assignmentGroup, string? assigneeSubject)
+    public void Assign(Guid? assignmentGroupId, Guid? assigneeId)
     {
-        AssignmentGroup = assignmentGroup;
-        AssigneeSubject = assigneeSubject;
+        AssignmentGroupId = assignmentGroupId;
+        AssigneeId = assigneeId;
     }
 
     /// <summary>Moves to <paramref name="status"/>. The caller has already checked the transition is allowed.</summary>

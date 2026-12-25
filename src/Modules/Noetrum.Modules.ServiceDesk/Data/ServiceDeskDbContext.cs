@@ -32,20 +32,16 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.Property(w => w.Description).HasMaxLength(WorkItem.DescriptionMaxLength);
             item.Property(w => w.Status).HasMaxLength(63);
             item.Property(w => w.StateCategory).HasConversion<string>().HasMaxLength(32);
-            item.Property(w => w.RequesterSubject).HasMaxLength(WorkItem.SubjectMaxLength);
-            item.Property(w => w.CreatedBySubject).HasMaxLength(WorkItem.SubjectMaxLength);
-            item.Property(w => w.AssigneeSubject).HasMaxLength(WorkItem.SubjectMaxLength);
-            item.Property(w => w.AssignmentGroup).HasMaxLength(WorkItem.SubjectMaxLength);
             item.Property(w => w.Ext).HasJsonbConversion();
             item.Property(w => w.Version).IsRowVersion();
 
             item.HasIndex(w => w.Number).IsUnique();
             item.HasIndex(w => w.TypeKey);
             item.HasIndex(w => w.Status);
-            item.HasIndex(w => w.RequesterSubject);
-            item.HasIndex(w => w.CreatedBySubject);
-            item.HasIndex(w => w.AssigneeSubject);
-            item.HasIndex(w => w.AssignmentGroup);
+            item.HasIndex(w => w.RequesterId);
+            item.HasIndex(w => w.CreatedById);
+            item.HasIndex(w => w.AssigneeId);
+            item.HasIndex(w => w.AssignmentGroupId);
         });
     }
 }

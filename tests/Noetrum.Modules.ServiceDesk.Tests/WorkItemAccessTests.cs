@@ -5,26 +5,26 @@ namespace Noetrum.Modules.ServiceDesk.Tests;
 
 public sealed class WorkItemAccessTests
 {
-    private static readonly WorkItem AlicesItem = Callers.Item(requester: "alice", createdBy: "alice");
-    private static readonly WorkItem NetworkItem = Callers.Item(requester: "carol", createdBy: "carol", group: "network");
-    private static readonly WorkItem AssignedToBob = Callers.Item(requester: "carol", createdBy: "carol", group: "database", assignee: "bob");
-    private static readonly WorkItem FiledForAlice = Callers.Item(requester: "alice", createdBy: "bob");
+    private static readonly WorkItem AlicesItem = Actors.Item(requester: Ids.Alice);
+    private static readonly WorkItem NetworkItem = Actors.Item(requester: Ids.Carol, group: Ids.Network);
+    private static readonly WorkItem AssignedToBob = Actors.Item(requester: Ids.Carol, group: Ids.Database, assignee: Ids.Bob);
+    private static readonly WorkItem FiledForAlice = Actors.Item(requester: Ids.Alice, createdBy: Ids.Bob);
     private static readonly WorkItem[] All = [AlicesItem, NetworkItem, AssignedToBob, FiledForAlice];
 
-    private static WorkItem[] Visible(Caller caller, string permission = CorePermissions.WorkItemsRead) =>
-        [.. All.AsQueryable().Where(WorkItemAccess.Filter(caller, permission))];
+    private static WorkItem[] Visible(Actor actor, string permission = CorePermissions.WorkItemsRead) =>
+        [.. All.AsQueryable().Where(WorkItemAccess.Filter(actor, permission))];
 
     [Fact]
     public void Self_service_sees_items_they_requested_or_created()
     {
-        Assert.Equal([AlicesItem, FiledForAlice], Visible(Callers.Person("alice")));
-        Assert.Equal([FiledForAlice], Visible(Callers.Person("bob")));
+        Assert.Equal([AlicesItem, FiledForAlice], Visible(Actors.Person(Ids.Alice)));
+        Assert.Equal([FiledForAlice], Visible(Actors.Person(Ids.Bob)));
     }
 
     [Fact]
     public void Agent_sees_own_group_and_assigned_items()
     {
-        var bob = Callers.Person("bob", BuiltInRoles.Agent, "network");
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network);
 
         Assert.Equal([NetworkItem, AssignedToBob, FiledForAlice], Visible(bob));
     }
@@ -32,102 +32,88 @@ public sealed class WorkItemAccessTests
     [Fact]
     public void Agent_cannot_update_items_they_only_created()
     {
-        var bob = Callers.Person("bob", BuiltInRoles.Agent, "network");
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network);
 
         Assert.Equal([NetworkItem, AssignedToBob], Visible(bob, CorePermissions.WorkItemsUpdate));
     }
 
     [Fact]
-    public void Group_membership_is_exact_and_case_sensitive()
-    {
-        var bob = Callers.Person("zed", BuiltInRoles.Agent, "Network", "net");
-
-        Assert.Empty(Visible(bob));
-    }
-
-    [Fact]
     public void Desk_manager_and_auditor_see_everything()
     {
-        Assert.Equal(All, Visible(Callers.Person("mia", BuiltInRoles.ServiceDeskManager)));
-        Assert.Equal(All, Visible(Callers.Person("aud", BuiltInRoles.Auditor)));
+        Assert.Equal(All, Visible(Actors.Person(Ids.Mia, BuiltInRoles.ServiceDeskManager)));
+        Assert.Equal(All, Visible(Actors.Person(Ids.Mia, BuiltInRoles.Auditor)));
     }
 
     [Fact]
     public void Configuration_and_security_admins_have_no_record_access_beyond_self_service()
     {
-        Assert.Empty(Visible(Callers.Person("cfg", BuiltInRoles.ConfigurationAdmin)));
-        Assert.Empty(Visible(Callers.Person("sec", BuiltInRoles.SecurityAdmin)));
+        Assert.Empty(Visible(Actors.Person(Ids.Lee, BuiltInRoles.ConfigurationAdmin, Ids.Network)));
+        Assert.Empty(Visible(Actors.Person(Ids.Lee, BuiltInRoles.SecurityAdmin, Ids.Network)));
     }
 
     [Fact]
-    public void Caller_without_subject_sees_nothing_unless_scope_is_all()
+    public void Actor_without_person_sees_nothing_unless_scope_is_all()
     {
-        Assert.Empty(Visible(Callers.WithoutSubject(BuiltInRoles.Agent)));
-        Assert.Equal(All, Visible(Callers.WithoutSubject(BuiltInRoles.ServiceDeskManager)));
+        Assert.Empty(Visible(Actors.WithoutPerson(BuiltInRoles.Agent)));
+        Assert.Equal(All, Visible(Actors.WithoutPerson(BuiltInRoles.ServiceDeskManager)));
     }
 
     [Fact]
-    public void Anonymous_sees_nothing() => Assert.Empty(Visible(Caller.Anonymous));
+    public void Nobody_sees_nothing() => Assert.Empty(Visible(Actor.Nobody));
 
     [Fact]
     public void Self_service_cannot_assign_at_all()
     {
-        var alice = Callers.Person("alice");
+        var alice = Actors.Person(Ids.Alice, groups: Ids.Network);
 
-        Assert.False(WorkItemAccess.CanAssign(alice, current: null, "network", null));
-        Assert.False(WorkItemAccess.CanAssign(alice, current: null, null, "alice"));
-        Assert.False(WorkItemAccess.CanAssign(alice, AlicesItem, null, "alice"));
+        Assert.False(WorkItemAccess.CanAssign(alice, current: null, Ids.Network, null));
+        Assert.False(WorkItemAccess.CanAssign(alice, current: null, Ids.Network, Ids.Alice));
+        Assert.False(WorkItemAccess.CanAssign(alice, AlicesItem, null, Ids.Alice));
     }
 
     [Fact]
-    public void Agent_can_take_items_assigned_to_them_but_not_route_to_groups()
+    public void Agent_takes_and_releases_but_does_not_route()
     {
-        var bob = Callers.Person("bob", BuiltInRoles.Agent, "database");
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network, Ids.Database);
 
-        Assert.True(WorkItemAccess.CanAssign(bob, AssignedToBob, "database", null));
-        Assert.False(WorkItemAccess.CanAssign(bob, AssignedToBob, "network", "bob"));
-        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, "network", "bob"));
-        Assert.False(WorkItemAccess.CanAssign(bob, current: null, "database", null));
+        Assert.True(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Network, Ids.Bob));
+        Assert.True(WorkItemAccess.CanAssign(bob, AssignedToBob, Ids.Database, null));
+        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Network, Ids.Carol));
+        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Hr, null));
+        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, Ids.Database, null));
+        Assert.False(WorkItemAccess.CanAssign(bob, AlicesItem, null, Ids.Bob));
     }
 
     [Fact]
-    public void Agent_can_take_an_unassigned_item_from_their_group_queue()
+    public void Agent_may_create_items_in_their_group_assigned_to_themselves_only()
     {
-        var bob = Callers.Person("bob", BuiltInRoles.Agent, "network");
+        var bob = Actors.Person(Ids.Bob, BuiltInRoles.Agent, Ids.Network);
 
-        Assert.True(WorkItemAccess.CanAssign(bob, NetworkItem, "network", "bob"));
-        Assert.False(WorkItemAccess.CanAssign(bob, NetworkItem, "network", "carol"));
-        Assert.False(WorkItemAccess.CanAssign(bob, AlicesItem, null, "bob"));
-    }
-
-    [Fact]
-    public void Agent_may_create_items_assigned_to_themselves_only()
-    {
-        var bob = Callers.Person("bob", BuiltInRoles.Agent, "database");
-
-        Assert.True(WorkItemAccess.CanAssign(bob, current: null, null, "bob"));
-        Assert.False(WorkItemAccess.CanAssign(bob, current: null, null, "carol"));
+        Assert.True(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, Ids.Bob));
+        Assert.False(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, null));
+        Assert.False(WorkItemAccess.CanAssign(bob, current: null, Ids.Network, Ids.Carol));
+        Assert.False(WorkItemAccess.CanAssign(bob, current: null, Ids.Hr, Ids.Bob));
     }
 
     [Fact]
     public void Team_lead_assigns_within_their_groups()
     {
-        var lead = Callers.Person("lee", BuiltInRoles.TeamLead, "network", "database");
+        var lee = Actors.Person(Ids.Lee, BuiltInRoles.TeamLead, Ids.Network, Ids.Database);
 
-        Assert.True(WorkItemAccess.CanAssign(lead, NetworkItem, "network", "anyone"));
-        Assert.True(WorkItemAccess.CanAssign(lead, NetworkItem, "database", null));
-        Assert.True(WorkItemAccess.CanAssign(lead, current: null, "network", "anyone"));
-        Assert.False(WorkItemAccess.CanAssign(lead, NetworkItem, "hr", null));
-        Assert.False(WorkItemAccess.CanAssign(lead, NetworkItem, null, null));
-        Assert.False(WorkItemAccess.CanAssign(lead, AlicesItem, "network", null));
+        Assert.True(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Network, Ids.Bob));
+        Assert.True(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Database, null));
+        Assert.True(WorkItemAccess.CanAssign(lee, current: null, Ids.Network, Ids.Bob));
+        Assert.False(WorkItemAccess.CanAssign(lee, NetworkItem, Ids.Hr, null));
+        Assert.False(WorkItemAccess.CanAssign(lee, NetworkItem, null, null));
+        Assert.False(WorkItemAccess.CanAssign(lee, AlicesItem, Ids.Network, null));
     }
 
     [Fact]
     public void Desk_manager_assigns_anything()
     {
-        var mia = Callers.Person("mia", BuiltInRoles.ServiceDeskManager);
+        var mia = Actors.Person(Ids.Mia, BuiltInRoles.ServiceDeskManager);
 
-        Assert.True(WorkItemAccess.CanAssign(mia, AlicesItem, "hr", "zed"));
+        Assert.True(WorkItemAccess.CanAssign(mia, AlicesItem, Ids.Hr, Ids.Carol));
         Assert.True(WorkItemAccess.CanAssign(mia, current: null, null, null));
     }
 }

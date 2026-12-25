@@ -17,7 +17,7 @@ public sealed class ModuleBoundaryTests
     public void Host_composes_the_expected_modules()
     {
         Assert.Equal(
-            ["Noetrum.Modules.Access", "Noetrum.Modules.Audit", "Noetrum.Modules.Metadata", "Noetrum.Modules.ServiceDesk"],
+            ["Noetrum.Modules.Access", "Noetrum.Modules.Audit", "Noetrum.Modules.Metadata", "Noetrum.Modules.People", "Noetrum.Modules.ServiceDesk"],
             LoadModules().Select(a => a.GetName().Name!).Order(StringComparer.Ordinal));
     }
 
@@ -35,13 +35,15 @@ public sealed class ModuleBoundaryTests
         Assert.True(offending.Count == 0, $"{module} references {string.Join(", ", offending)}");
     }
 
-    [Fact]
-    public void ServiceDesk_uses_Metadata_only_through_its_contracts()
+    [Theory]
+    [InlineData("Noetrum.Modules.Metadata")]
+    [InlineData("Noetrum.Modules.People")]
+    public void ServiceDesk_uses_other_modules_only_through_their_contracts(string module)
     {
         var references = Assembly.Load("Noetrum.Modules.ServiceDesk").GetReferencedAssemblies().Select(r => r.Name).ToList();
 
-        Assert.Contains("Noetrum.Modules.Metadata.Contracts", references);
-        Assert.DoesNotContain("Noetrum.Modules.Metadata", references);
+        Assert.Contains($"{module}.Contracts", references);
+        Assert.DoesNotContain(module, references);
     }
 
     [Fact]

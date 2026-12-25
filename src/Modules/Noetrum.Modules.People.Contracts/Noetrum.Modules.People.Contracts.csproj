@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public surface of the People module. Other modules may reference this assembly, never People itself. -->
+
+</Project>

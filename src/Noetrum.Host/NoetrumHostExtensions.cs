@@ -4,6 +4,7 @@ using Noetrum.Api.Conventions;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Metadata;
+using Noetrum.Modules.People;
 using Noetrum.Modules.ServiceDesk;
 using Noetrum.Persistence.Auditing;
 using Scalar.AspNetCore;
@@ -49,6 +50,7 @@ public static class NoetrumHostExtensions
         services.AddAccessModule(configuration);
         services.AddAuditModule(configuration);
         services.AddMetadataModule(configuration);
+        services.AddPeopleModule(configuration);
         services.AddServiceDeskModule(configuration);
 
         return builder;
@@ -85,6 +87,7 @@ public static class NoetrumHostExtensions
         api.MapAccessEndpoints();
         api.MapAuditEndpoints();
         api.MapMetadataEndpoints();
+        api.MapPeopleEndpoints();
         api.MapServiceDeskEndpoints();
 
         return app;

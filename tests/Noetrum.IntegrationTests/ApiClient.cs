@@ -6,7 +6,7 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>Sends requests as a named test user. Groups map to roles in <see cref="NoetrumFactory"/>.</summary>
-internal sealed class ApiClient(HttpClient http, string subject, string? groups = null)
+internal sealed class ApiClient(HttpClient http, string subject, string? groups = null, string? claims = null)
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -14,10 +14,17 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
 
     public Task<HttpResponseMessage> PostAsync(string url, object body) => SendAsync(HttpMethod.Post, url, body);
 
+    public Task<HttpResponseMessage> PutAsync(string url) => SendAsync(HttpMethod.Put, url, null);
+
+    public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url, null);
+
+    /// <summary>The caller's person id; signing in for the first time provisions the person.</summary>
+    public async Task<Guid> PersonIdAsync() => (await GetJsonAsync<System.Text.Json.Nodes.JsonObject>("/api/v1/people/me"))["id"]!.GetValue<Guid>();
+
     /// <summary>JSON Merge Patch (<c>application/merge-patch+json</c>) with an optional If-Match header.</summary>
     public Task<HttpResponseMessage> PatchAsync(string url, string mergePatch, string? ifMatch)
     {
-        var request = TestRequests.Get(url, subject, groups);
+        var request = TestRequests.Get(url, subject, groups, claims);
         request.Method = HttpMethod.Patch;
         request.Content = new StringContent(mergePatch, System.Text.Encoding.UTF8, "application/merge-patch+json");
         if (ifMatch is not null)
@@ -37,7 +44,7 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body)
     {
-        var request = TestRequests.Get(url, subject, groups);
+        var request = TestRequests.Get(url, subject, groups, claims);
         request.Method = method;
         if (body is not null)
         {

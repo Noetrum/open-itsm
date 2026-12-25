@@ -3,102 +3,110 @@ using Noetrum.Authorization;
 
 namespace Noetrum.Modules.ServiceDesk.Domain;
 
+/// <summary>Who is acting: their person id, the groups they belong to (from the directory) and their permissions.</summary>
+public sealed record Actor(Guid? PersonId, IReadOnlySet<Guid> GroupIds, EffectivePermissions Permissions)
+{
+    public static Actor Nobody { get; } = new(null, new HashSet<Guid>(), EffectivePermissions.None);
+}
+
 /// <summary>
-/// Row-level security for work items: turns a caller's scopes for one permission into a predicate
+/// Row-level security for work items: turns an actor's scopes for one permission into a predicate
 /// that EF translates to SQL and that also runs in memory against a loaded item.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><c>Own</c>: the caller is the requester or the creator.</item>
-/// <item><c>Assigned</c>: the caller is the assignee.</item>
-/// <item><c>Group</c>: the assignment group is one of the caller's groups.</item>
+/// <item><c>Own</c>: the actor is the requester or the creator.</item>
+/// <item><c>Assigned</c>: the actor is the assignee.</item>
+/// <item><c>Group</c>: the assignment group is one the actor belongs to.</item>
 /// <item><c>All</c>: every item.</item>
 /// </list>
-/// A caller with no scopes, or with no subject and no <c>All</c> scope, matches nothing.
+/// An actor with no scopes, or with no person record and no <c>All</c> scope, matches nothing.
 /// </remarks>
 public static class WorkItemAccess
 {
-    public static Expression<Func<WorkItem, bool>> Filter(Caller caller, string permission)
+    public static Expression<Func<WorkItem, bool>> Filter(Actor actor, string permission)
     {
-        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(actor);
 
-        var scopes = caller.Permissions.ScopesFor(permission);
+        var scopes = actor.Permissions.ScopesFor(permission);
         if (scopes.Contains(PermissionScope.All))
         {
             return _ => true;
         }
 
-        var subject = caller.Subject;
-        if (subject is null || scopes.Count == 0)
+        if (actor.PersonId is not { } me || scopes.Count == 0)
         {
             return _ => false;
         }
 
         var own = scopes.Contains(PermissionScope.Own);
         var assigned = scopes.Contains(PermissionScope.Assigned);
-        var inGroup = scopes.Contains(PermissionScope.Group) && caller.Groups.Count > 0;
-        var groups = caller.Groups.ToList();
+        var inGroup = scopes.Contains(PermissionScope.Group) && actor.GroupIds.Count > 0;
+
+        // List<T>.Contains keeps EF (and C# 14 span overload resolution) on the translatable path.
+        var groups = actor.GroupIds.ToList();
 
         return w =>
-            (own && (w.RequesterSubject == subject || w.CreatedBySubject == subject)) ||
-            (assigned && w.AssigneeSubject == subject) ||
-            (inGroup && w.AssignmentGroup != null && groups.Contains(w.AssignmentGroup));
+            (own && (w.RequesterId == me || w.CreatedById == me)) ||
+            (assigned && w.AssigneeId == me) ||
+            (inGroup && w.AssignmentGroupId != null && groups.Contains(w.AssignmentGroupId.Value));
     }
 
-    public static bool Allows(Caller caller, string permission, WorkItem item) => Filter(caller, permission).Compile()(item);
+    public static bool Allows(Actor actor, string permission, WorkItem item) => Filter(actor, permission).Compile()(item);
 
     /// <summary>
-    /// Whether the caller may move an item from its current assignment to the proposed one.
-    /// <paramref name="current"/> is <c>null</c> on create.
+    /// Whether the actor may move an item from its current assignment to the proposed one.
+    /// <paramref name="current"/> is <c>null</c> on create. Whether the assignee belongs to the group
+    /// is a validation concern checked separately.
     /// </summary>
     /// <remarks>
     /// Without <c>All</c> scope on <c>workitems.assign</c>:
     /// <list type="bullet">
-    /// <item>A new group must be one the caller holds <c>Group</c> scope over, and the item must already be in their assign scope.</item>
+    /// <item>A new group must be one the actor belongs to, the item must be in their assign scope, and they need <c>Group</c> scope or be taking the item themselves.</item>
     /// <item>Anyone with an assign scope may take an item they can already update, or hand back their own assignment.</item>
-    /// <item>Assigning someone else needs <c>Group</c> scope over the resulting group.</item>
+    /// <item>Assigning someone else needs <c>Group</c> scope and membership of the resulting group.</item>
     /// </list>
-    /// Group membership of the assignee isn't checked until the People module exists.
     /// </remarks>
-    public static bool CanAssign(Caller caller, WorkItem? current, string? newGroup, string? newAssignee)
+    public static bool CanAssign(Actor actor, WorkItem? current, Guid? newGroup, Guid? newAssignee)
     {
-        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(actor);
 
-        var scopes = caller.Permissions.ScopesFor(CorePermissions.WorkItemsAssign);
+        var scopes = actor.Permissions.ScopesFor(CorePermissions.WorkItemsAssign);
         if (scopes.Contains(PermissionScope.All))
         {
             return true;
         }
 
-        var subject = caller.Subject;
-        if (scopes.Count == 0 || subject is null)
+        if (scopes.Count == 0 || actor.PersonId is not { } me)
         {
             return false;
         }
 
-        var inAssignScope = current is null || Allows(caller, CorePermissions.WorkItemsAssign, current);
-        var ownsResultingGroup = newGroup is not null && scopes.Contains(PermissionScope.Group) && caller.Groups.Contains(newGroup);
+        var inAssignScope = current is null || Allows(actor, CorePermissions.WorkItemsAssign, current);
+        var groupScope = scopes.Contains(PermissionScope.Group);
+        var memberOfResultingGroup = newGroup is { } g && actor.GroupIds.Contains(g);
+        var takingIt = newAssignee == me;
 
-        if (!string.Equals(newGroup, current?.AssignmentGroup, StringComparison.Ordinal) && !(ownsResultingGroup && inAssignScope))
+        if (newGroup != current?.AssignmentGroupId && !(inAssignScope && memberOfResultingGroup && (groupScope || takingIt)))
         {
             return false;
         }
 
-        if (string.Equals(newAssignee, current?.AssigneeSubject, StringComparison.Ordinal))
+        if (newAssignee == current?.AssigneeId)
         {
             return true;
         }
 
-        if (string.Equals(newAssignee, subject, StringComparison.Ordinal))
+        if (takingIt)
         {
-            return current is null || inAssignScope || Allows(caller, CorePermissions.WorkItemsUpdate, current);
+            return current is null || inAssignScope || Allows(actor, CorePermissions.WorkItemsUpdate, current);
         }
 
-        if (newAssignee is null && string.Equals(current?.AssigneeSubject, subject, StringComparison.Ordinal))
+        if (newAssignee is null && current?.AssigneeId == me)
         {
             return true;
         }
 
-        return inAssignScope && ownsResultingGroup;
+        return inAssignScope && groupScope && memberOfResultingGroup;
     }
 }

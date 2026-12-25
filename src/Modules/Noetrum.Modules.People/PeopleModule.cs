@@ -1,0 +1,83 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Noetrum.Authorization;
+using Noetrum.Modules.People.Api;
+using Noetrum.Modules.People.Application;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.People.Data;
+using Noetrum.Persistence;
+
+namespace Noetrum.Modules.People;
+
+/// <summary>People and groups: who callers are, which teams they belong to, provisioned from sign-ins.</summary>
+public static class PeopleModule
+{
+    public static IServiceCollection AddPeopleModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<PeopleDbContext>(configuration, PeopleDbContext.SchemaName, migrationOrder: 15);
+        services.AddOptions<PeopleOptions>()
+            .Bind(configuration.GetSection(PeopleOptions.SectionName))
+            .Validate(o => o.IsValid(), "People: ClaimSyncInterval must be between 0 and 1 day and claim types must be set.")
+            .ValidateOnStart();
+
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<PersonProvisioner>();
+        services.TryAddScoped<ICurrentPerson, HttpCurrentPerson>();
+        services.TryAddScoped<IDirectory, DirectoryService>();
+        services.TryAddScoped<PeopleService>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapPeopleEndpoints(this IEndpointRouteBuilder api)
+    {
+        var people = api.MapGroup("/people").WithTags("People");
+
+        people.MapGet("/me", PeopleEndpoints.Me)
+            .WithName("GetMyPerson")
+            .WithSummary("The caller's person record and groups. Created on first sign-in.")
+            .AllowAnyAuthenticatedUser();
+
+        people.MapGet("/", PeopleEndpoints.Search)
+            .WithName("SearchPeople")
+            .WithSummary("Search people by display name.")
+            .RequirePermission(CorePermissions.PeopleRead);
+
+        people.MapGet("/{id:guid}", PeopleEndpoints.GetPerson)
+            .WithName("GetPerson")
+            .WithSummary("A person and their groups.")
+            .RequirePermission(CorePermissions.PeopleRead);
+
+        var groups = api.MapGroup("/groups").WithTags("People");
+
+        groups.MapGet("/", PeopleEndpoints.ListGroups)
+            .WithName("ListGroups")
+            .WithSummary("All groups.")
+            .RequirePermission(CorePermissions.PeopleRead);
+
+        groups.MapGet("/{id:guid}", PeopleEndpoints.GetGroup)
+            .WithName("GetGroup")
+            .WithSummary("A group and its members.")
+            .RequirePermission(CorePermissions.PeopleRead);
+
+        groups.MapPost("/", PeopleEndpoints.CreateGroup)
+            .WithName("CreateGroup")
+            .WithSummary("Create a group, optionally linked to an identity provider group.")
+            .RequirePermission(CorePermissions.GroupsManage);
+
+        groups.MapPut("/{id:guid}/members/{personId:guid}", PeopleEndpoints.AddMember)
+            .WithName("AddGroupMember")
+            .WithSummary("Add a person to a group. Idempotent.")
+            .RequirePermission(CorePermissions.GroupsManage);
+
+        groups.MapDelete("/{id:guid}/members/{personId:guid}", PeopleEndpoints.RemoveMember)
+            .WithName("RemoveGroupMember")
+            .WithSummary("Remove a manually added member.")
+            .RequirePermission(CorePermissions.GroupsManage);
+
+        return api;
+    }
+}

@@ -32,10 +32,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     status = table.Column<string>(type: "character varying(63)", maxLength: 63, nullable: false),
                     state_category = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                     priority = table.Column<int>(type: "integer", nullable: false),
-                    requester_subject = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
-                    created_by_subject = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
-                    assignee_subject = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
-                    assignment_group = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                    requester_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    created_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    assignee_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    assignment_group_id = table.Column<Guid>(type: "uuid", nullable: true),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     resolved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -49,22 +49,22 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "ix_work_items_assignee_subject",
+                name: "ix_work_items_assignee_id",
                 schema: "servicedesk",
                 table: "work_items",
-                column: "assignee_subject");
+                column: "assignee_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_work_items_assignment_group",
+                name: "ix_work_items_assignment_group_id",
                 schema: "servicedesk",
                 table: "work_items",
-                column: "assignment_group");
+                column: "assignment_group_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_work_items_created_by_subject",
+                name: "ix_work_items_created_by_id",
                 schema: "servicedesk",
                 table: "work_items",
-                column: "created_by_subject");
+                column: "created_by_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_work_items_number",
@@ -74,10 +74,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "ix_work_items_requester_subject",
+                name: "ix_work_items_requester_id",
                 schema: "servicedesk",
                 table: "work_items",
-                column: "requester_subject");
+                column: "requester_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_work_items_status",

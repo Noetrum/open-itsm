@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 
@@ -17,6 +18,8 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 public sealed partial class WorkItemService(
     ServiceDeskDbContext db,
     ICurrentCaller currentCaller,
+    ICurrentPerson currentPerson,
+    IDirectory directory,
     ITypeSchemaService schemas,
     TimeProvider timeProvider,
     ILogger<WorkItemService> logger)
@@ -24,29 +27,29 @@ public sealed partial class WorkItemService(
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
 
-    private static readonly string[] PatchableFields = ["title", "description", "priority", "status", "assignmentGroup", "assignee", "ext"];
+    private static readonly string[] PatchableFields = ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext"];
     private static readonly string[] ReadOnlyFields =
-        ["id", "number", "typeKey", "coreTypeKey", "stateCategory", "requester", "createdBy", "createdAt", "updatedAt", "resolvedAt", "closedAt"];
+        ["id", "number", "typeKey", "coreTypeKey", "stateCategory", "requester", "requesterId", "createdBy", "createdById", "assignmentGroup", "assignee", "createdAt", "updatedAt", "resolvedAt", "closedAt"];
 
     public async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var caller = await currentCaller.GetAsync(cancellationToken);
-        if (caller.Subject is null)
+        var actor = await GetActorAsync(cancellationToken);
+        if (actor.PersonId is not { } me)
         {
-            return WorkItemError.Forbidden("The caller's token has no subject.");
+            return WorkItemError.Forbidden("The caller has no person record.");
         }
 
-        var requester = string.IsNullOrWhiteSpace(request.Requester) ? caller.Subject : request.Requester.Trim();
-        if (!string.Equals(requester, caller.Subject, StringComparison.Ordinal) && !caller.Permissions.Has(CorePermissions.WorkItemsCreateOnBehalf))
+        var requester = request.RequesterId ?? me;
+        if (requester != me && !actor.Permissions.Has(CorePermissions.WorkItemsCreateOnBehalf))
         {
             LogDenied(logger, "create_on_behalf", null);
             return WorkItemError.Forbidden("Creating a work item for someone else requires workitems.create_on_behalf.");
         }
 
-        var group = NullIfBlank(request.AssignmentGroup);
-        var assignee = NullIfBlank(request.Assignee);
-        if ((group is not null || assignee is not null) && !WorkItemAccess.CanAssign(caller, current: null, group, assignee))
+        var group = request.AssignmentGroupId;
+        var assignee = request.AssigneeId;
+        if ((group is not null || assignee is not null) && !WorkItemAccess.CanAssign(actor, current: null, group, assignee))
         {
             LogDenied(logger, "assign", null);
             return WorkItemError.Forbidden("You may not assign work items to that group or person.");
@@ -57,9 +60,8 @@ public sealed partial class WorkItemService(
         ValidateDescription(request.Description, errors);
         var priority = request.Priority ?? WorkItem.DefaultPriority;
         ValidatePriority(priority, errors);
-        ValidateSubject("requester", requester, errors);
-        ValidateSubject("assignmentGroup", group, errors);
-        ValidateSubject("assignee", assignee, errors);
+        await ValidateRequesterAsync(requester, me, errors, cancellationToken);
+        await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
 
         var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
         if (errors.Count > 0 || type is null)
@@ -69,7 +71,7 @@ public sealed partial class WorkItemService(
 
         var now = timeProvider.GetUtcNow();
         var item = WorkItem.Create(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
-            priority, requester, caller.Subject, now, request.Ext?.DeepClone().AsObject());
+            priority, requester, me, now, request.Ext?.DeepClone().AsObject());
         item.Assign(group, assignee);
 
         var metadataErrors = await schemas.ValidateAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
@@ -81,17 +83,17 @@ public sealed partial class WorkItemService(
         db.WorkItems.Add(item);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
-        return new VersionedWorkItem(ToDto(item), item.Version);
+        return await VersionedAsync(item, cancellationToken);
     }
 
     public async Task<WorkItemResult<VersionedWorkItem>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var caller = await currentCaller.GetAsync(cancellationToken);
+        var actor = await GetActorAsync(cancellationToken);
         var item = await db.WorkItems.AsNoTracking()
-            .Where(WorkItemAccess.Filter(caller, CorePermissions.WorkItemsRead))
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
             .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
 
-        return item is null ? WorkItemError.NotFound : new VersionedWorkItem(ToDto(item), item.Version);
+        return item is null ? WorkItemError.NotFound : await VersionedAsync(item, cancellationToken);
     }
 
     public async Task<WorkItemResult<WorkItemPage>> ListAsync(WorkItemQuery query, CancellationToken cancellationToken)
@@ -103,8 +105,8 @@ public sealed partial class WorkItemService(
             return WorkItemError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
         }
 
-        var caller = await currentCaller.GetAsync(cancellationToken);
-        var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(caller, CorePermissions.WorkItemsRead));
+        var actor = await GetActorAsync(cancellationToken);
+        var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead));
 
         if (!string.IsNullOrEmpty(query.TypeKey))
         {
@@ -130,10 +132,6 @@ public sealed partial class WorkItemService(
         var page = await items
             .OrderByDescending(w => w.Id)
             .Take(limit + 1)
-            .Select(w => new WorkItemDto(
-                w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.CoreTypeKey, w.Title, w.Description,
-                w.Status, w.StateCategory, w.Priority, w.RequesterSubject, w.CreatedBySubject, w.AssignmentGroup,
-                w.AssigneeSubject, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, w.Ext))
             .ToListAsync(cancellationToken);
 
         var hasMore = page.Count > limit;
@@ -142,25 +140,25 @@ public sealed partial class WorkItemService(
             page.RemoveAt(page.Count - 1);
         }
 
-        return new WorkItemPage(page, hasMore ? page[^1].Id : null);
+        return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore ? page[^1].Id : null);
     }
 
     /// <summary>Applies a JSON Merge Patch. <paramref name="ifMatch"/> must carry the ETag from the caller's last read.</summary>
     public async Task<WorkItemResult<VersionedWorkItem>> UpdateAsync(Guid id, JsonObject patch, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patch);
-        var caller = await currentCaller.GetAsync(cancellationToken);
+        var actor = await GetActorAsync(cancellationToken);
 
         // Items the caller can't read are reported as missing so their existence isn't revealed.
         var item = await db.WorkItems
-            .Where(WorkItemAccess.Filter(caller, CorePermissions.WorkItemsRead))
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
             .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
         if (item is null)
         {
             return WorkItemError.NotFound;
         }
 
-        if (!WorkItemAccess.Allows(caller, CorePermissions.WorkItemsUpdate, item))
+        if (!WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item))
         {
             LogDenied(logger, "update", id);
             return WorkItemError.Forbidden("You may view this work item but not change it.");
@@ -184,14 +182,22 @@ public sealed partial class WorkItemService(
             return Invalid(errors);
         }
 
-        var group = changes.AssignmentGroup.IsSet ? changes.AssignmentGroup.Value : item.AssignmentGroup;
-        var assignee = changes.Assignee.IsSet ? changes.Assignee.Value : item.AssigneeSubject;
-        var assignmentChanged = !string.Equals(group, item.AssignmentGroup, StringComparison.Ordinal) ||
-            !string.Equals(assignee, item.AssigneeSubject, StringComparison.Ordinal);
-        if (assignmentChanged && !WorkItemAccess.CanAssign(caller, item, group, assignee))
+        var group = changes.AssignmentGroupId.IsSet ? changes.AssignmentGroupId.Value : item.AssignmentGroupId;
+        var assignee = changes.AssigneeId.IsSet ? changes.AssigneeId.Value : item.AssigneeId;
+        var assignmentChanged = group != item.AssignmentGroupId || assignee != item.AssigneeId;
+        if (assignmentChanged)
         {
-            LogDenied(logger, "assign", id);
-            return WorkItemError.Forbidden("You may not assign this work item to that group or person.");
+            if (!WorkItemAccess.CanAssign(actor, item, group, assignee))
+            {
+                LogDenied(logger, "assign", id);
+                return WorkItemError.Forbidden("You may not assign this work item to that group or person.");
+            }
+
+            await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
+            if (errors.Count > 0)
+            {
+                return Invalid(errors);
+            }
         }
 
         if (changes.Status is { } status && !string.Equals(status, item.Status, StringComparison.Ordinal))
@@ -218,7 +224,7 @@ public sealed partial class WorkItemService(
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         if (modified.Count == 0)
         {
-            return new VersionedWorkItem(ToDto(item), item.Version);
+            return await VersionedAsync(item, cancellationToken);
         }
 
         var metadataErrors = await schemas.ValidateAsync(item.TypeKey, ToRecord(item), previous, cancellationToken);
@@ -243,7 +249,7 @@ public sealed partial class WorkItemService(
         }
 
         LogUpdated(logger, id, modified);
-        return new VersionedWorkItem(ToDto(item), item.Version);
+        return await VersionedAsync(item, cancellationToken);
     }
 
     public static string FormatETag(uint version) => string.Create(CultureInfo.InvariantCulture, $"\"{version}\"");
@@ -257,10 +263,77 @@ public sealed partial class WorkItemService(
             uint.TryParse(trimmed.AsSpan(1, trimmed.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out version);
     }
 
-    internal static WorkItemDto ToDto(WorkItem w) => new(
-        w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.CoreTypeKey, w.Title, w.Description,
-        w.Status, w.StateCategory, w.Priority, w.RequesterSubject, w.CreatedBySubject, w.AssignmentGroup,
-        w.AssigneeSubject, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone());
+    private async Task<Actor> GetActorAsync(CancellationToken cancellationToken)
+    {
+        var caller = await currentCaller.GetAsync(cancellationToken);
+        var person = await currentPerson.GetAsync(cancellationToken);
+        return person is null
+            ? Actor.Nobody with { Permissions = caller.Permissions }
+            : new Actor(person.Id, person.GroupIds, caller.Permissions);
+    }
+
+    private async Task<VersionedWorkItem> VersionedAsync(WorkItem item, CancellationToken cancellationToken) =>
+        new((await ToDtosAsync([item], cancellationToken))[0], item.Version);
+
+    /// <summary>Maps items to DTOs, resolving people and groups to display names in two batched lookups.</summary>
+    private async Task<IReadOnlyList<WorkItemDto>> ToDtosAsync(IReadOnlyList<WorkItem> items, CancellationToken cancellationToken)
+    {
+        var personIds = items.SelectMany(w => new[] { w.RequesterId, w.CreatedById, w.AssigneeId ?? Guid.Empty }).Where(id => id != Guid.Empty).ToHashSet();
+        var groupIds = items.Where(w => w.AssignmentGroupId is not null).Select(w => w.AssignmentGroupId!.Value).ToHashSet();
+        var people = await directory.GetPeopleAsync(personIds, cancellationToken);
+        var groups = await directory.GetGroupsAsync(groupIds, cancellationToken);
+
+        PersonRefDto Person(Guid id) => new(id, people.TryGetValue(id, out var p) ? p.DisplayName : "Unknown person");
+        GroupRefDto? Group(Guid? id) => id is not { } g ? null : groups.TryGetValue(g, out var info) ? new(g, info.Key, info.Name) : new(g, "unknown", "Unknown group");
+
+        return [.. items.Select(w => new WorkItemDto(
+            w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.CoreTypeKey, w.Title, w.Description,
+            w.Status, w.StateCategory, w.Priority, Person(w.RequesterId), Person(w.CreatedById), Group(w.AssignmentGroupId),
+            w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone()))];
+    }
+
+    private async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (requester == me)
+        {
+            return;
+        }
+
+        var people = await directory.GetPeopleAsync([requester], cancellationToken);
+        if (!people.TryGetValue(requester, out var person) || !person.IsActive)
+        {
+            AddError(errors, "requesterId", "Requester must be an active person.");
+        }
+    }
+
+    /// <summary>An assignee needs a group and must belong to it; both must exist.</summary>
+    private async Task ValidateAssignmentAsync(Guid? group, Guid? assignee, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (group is { } groupId && !(await directory.GetGroupsAsync([groupId], cancellationToken)).ContainsKey(groupId))
+        {
+            AddError(errors, "assignmentGroupId", "Assignment group doesn't exist.");
+            return;
+        }
+
+        if (assignee is not { } assigneeId)
+        {
+            return;
+        }
+
+        var people = await directory.GetPeopleAsync([assigneeId], cancellationToken);
+        if (!people.TryGetValue(assigneeId, out var person) || !person.IsActive || person.Kind != PersonKind.Person)
+        {
+            AddError(errors, "assigneeId", "Assignee must be an active person.");
+        }
+        else if (group is not { } assignedGroup)
+        {
+            AddError(errors, "assigneeId", "Set an assignment group when assigning a person.");
+        }
+        else if (!await directory.IsMemberAsync(assignedGroup, assigneeId, cancellationToken))
+        {
+            AddError(errors, "assigneeId", "Assignee must be a member of the assignment group.");
+        }
+    }
 
     /// <summary>The record shape rule conditions see: core fields at the root, admin fields under <c>ext</c>.</summary>
     internal static JsonObject ToRecord(WorkItem w) => new()
@@ -271,9 +344,9 @@ public sealed partial class WorkItemService(
         ["status"] = w.Status,
         ["stateCategory"] = w.StateCategory.ToString(),
         ["priority"] = w.Priority,
-        ["requester"] = w.RequesterSubject,
-        ["assignmentGroup"] = w.AssignmentGroup,
-        ["assignee"] = w.AssigneeSubject,
+        ["requesterId"] = w.RequesterId.ToString(),
+        ["assignmentGroupId"] = w.AssignmentGroupId?.ToString(),
+        ["assigneeId"] = w.AssigneeId?.ToString(),
         ["ext"] = w.Ext.DeepClone(),
     };
 
@@ -302,7 +375,7 @@ public sealed partial class WorkItemService(
         return type;
     }
 
-    private static void ApplyChanges(WorkItem item, PatchChanges changes, string? group, string? assignee, DateTimeOffset now)
+    private static void ApplyChanges(WorkItem item, PatchChanges changes, Guid? group, Guid? assignee, DateTimeOffset now)
     {
         if (changes.Title is { } title && title != item.Title)
         {
@@ -324,7 +397,7 @@ public sealed partial class WorkItemService(
             item.SetStatus(status, now);
         }
 
-        if (group != item.AssignmentGroup || assignee != item.AssigneeSubject)
+        if (group != item.AssignmentGroupId || assignee != item.AssigneeId)
         {
             item.Assign(group, assignee);
         }
@@ -369,11 +442,10 @@ public sealed partial class WorkItemService(
                 case "status":
                     changes = changes with { Status = ReadString(key, value, errors, allowNull: false) };
                     break;
-                case "assignmentGroup":
-                case "assignee":
-                    var subject = NullIfBlank(ReadString(key, value, errors, allowNull: true));
-                    ValidateSubject(key, subject, errors);
-                    changes = key == "assignee" ? changes with { Assignee = new(subject) } : changes with { AssignmentGroup = new(subject) };
+                case "assignmentGroupId":
+                case "assigneeId":
+                    var reference = ReadId(key, value, errors);
+                    changes = key == "assigneeId" ? changes with { AssigneeId = new(reference) } : changes with { AssignmentGroupId = new(reference) };
                     break;
                 case "ext":
                     if (value is null or JsonObject)
@@ -449,12 +521,20 @@ public sealed partial class WorkItemService(
         }
     }
 
-    private static void ValidateSubject(string field, string? value, Dictionary<string, List<string>> errors)
+    private static Guid? ReadId(string key, JsonNode? value, Dictionary<string, List<string>> errors)
     {
-        if (value?.Length > WorkItem.SubjectMaxLength)
+        if (value is null)
         {
-            AddError(errors, field, $"'{field}' must be at most {WorkItem.SubjectMaxLength} characters.");
+            return null;
         }
+
+        if (value is JsonValue v && v.GetValueKind() == JsonValueKind.String && Guid.TryParse(v.GetValue<string>(), out var id) && id != Guid.Empty)
+        {
+            return id;
+        }
+
+        AddError(errors, key, $"'{key}' must be an id or null.");
+        return null;
     }
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -492,9 +572,9 @@ public sealed partial class WorkItemService(
 
         public string? Status { get; init; }
 
-        public Optional<string?> AssignmentGroup { get; init; }
+        public Optional<Guid?> AssignmentGroupId { get; init; }
 
-        public Optional<string?> Assignee { get; init; }
+        public Optional<Guid?> AssigneeId { get; init; }
 
         public Optional<JsonObject?>? Ext { get; init; }
     }

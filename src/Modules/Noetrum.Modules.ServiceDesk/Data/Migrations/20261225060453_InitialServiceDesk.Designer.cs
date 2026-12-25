@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 {
     [DbContext(typeof(ServiceDeskDbContext))]
-    [Migration("20261225054818_InitialServiceDesk")]
+    [Migration("20261225060453_InitialServiceDesk")]
     partial class InitialServiceDesk
     {
         /// <inheritdoc />
@@ -34,15 +34,13 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("AssigneeSubject")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("assignee_subject");
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
 
-                    b.Property<string>("AssignmentGroup")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("assignment_group");
+                    b.Property<Guid?>("AssignmentGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_group_id");
 
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
@@ -58,11 +56,9 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<string>("CreatedBySubject")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("created_by_subject");
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
 
                     b.Property<string>("Description")
                         .HasMaxLength(32000)
@@ -84,11 +80,9 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("priority");
 
-                    b.Property<string>("RequesterSubject")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("requester_subject");
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
@@ -131,21 +125,21 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_work_items");
 
-                    b.HasIndex("AssigneeSubject")
-                        .HasDatabaseName("ix_work_items_assignee_subject");
+                    b.HasIndex("AssigneeId")
+                        .HasDatabaseName("ix_work_items_assignee_id");
 
-                    b.HasIndex("AssignmentGroup")
-                        .HasDatabaseName("ix_work_items_assignment_group");
+                    b.HasIndex("AssignmentGroupId")
+                        .HasDatabaseName("ix_work_items_assignment_group_id");
 
-                    b.HasIndex("CreatedBySubject")
-                        .HasDatabaseName("ix_work_items_created_by_subject");
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_work_items_created_by_id");
 
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_work_items_number");
 
-                    b.HasIndex("RequesterSubject")
-                        .HasDatabaseName("ix_work_items_requester_subject");
+                    b.HasIndex("RequesterId")
+                        .HasDatabaseName("ix_work_items_requester_id");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_work_items_status");
