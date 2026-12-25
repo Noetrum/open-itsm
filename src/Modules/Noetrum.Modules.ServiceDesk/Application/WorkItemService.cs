@@ -34,7 +34,10 @@ public sealed partial class WorkItemService(
     private static readonly string[] ReadOnlyFields =
         ["id", "number", "typeKey", "coreTypeKey", "stateCategory", "requester", "requesterId", "createdBy", "createdById", "assignmentGroup", "assignee", "createdAt", "updatedAt", "resolvedAt", "closedAt"];
 
-    public async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken)
+    public Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken) =>
+        CreateAsync(request, externalRef: null, cancellationToken);
+
+    private async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var actor = await GetActorAsync(cancellationToken);
@@ -61,7 +64,7 @@ public sealed partial class WorkItemService(
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         await ValidateRequesterAsync(requester, me, errors, cancellationToken);
         return await CreateCoreAsync(
-            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext),
+            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext) { ExternalRef = externalRef },
             errors,
             cause: null,
             cancellationToken);
@@ -114,6 +117,12 @@ public sealed partial class WorkItemService(
         }
 
         db.WorkItems.Add(item);
+        if (request.ExternalRef is { } externalRef)
+        {
+            // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
+            db.ExternalRefs.Add(new ExternalRef(Guid.CreateVersion7(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
+        }
+
         db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
@@ -775,7 +784,12 @@ public sealed partial class WorkItemService(
 
     /// <summary>A work item to create, after the caller's permission checks.</summary>
     internal sealed record NewWorkItem(
-        string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext);
+        string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext)
+    {
+        public NewExternalRef? ExternalRef { get; init; }
+    }
+
+    internal sealed record NewExternalRef(string Source, string ExternalId);
 
     private readonly record struct Optional<T>(T Value)
     {

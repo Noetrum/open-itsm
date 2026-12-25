@@ -41,7 +41,7 @@ internal static class WorkItemEndpoints
         CancellationToken cancellationToken) =>
         Versioned(await service.UpdateAsync(id, patch, ifMatch, cancellationToken), response);
 
-    private static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
+    internal static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
     {
         if (result.Error is { } error)
         {
@@ -53,13 +53,14 @@ internal static class WorkItemEndpoints
         return TypedResults.Ok(result.Value.Item);
     }
 
-    private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(WorkItemError error)
+    internal static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(WorkItemError error)
         where TSuccess : IResult => error.Kind switch
         {
             WorkItemErrorKind.NotFound => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: error.Detail),
             WorkItemErrorKind.Forbidden => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: error.Detail),
             WorkItemErrorKind.PreconditionRequired => TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired, detail: error.Detail),
             WorkItemErrorKind.PreconditionFailed => TypedResults.Problem(statusCode: StatusCodes.Status412PreconditionFailed, detail: error.Detail),
+            WorkItemErrorKind.Conflict => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: error.Detail),
             _ => TypedResults.ValidationProblem(error.Errors),
         };
 }

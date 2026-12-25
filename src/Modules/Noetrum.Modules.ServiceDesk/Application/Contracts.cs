@@ -47,6 +47,12 @@ public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBe
 /// <param name="Filter">Optional JSON Logic expression over the fields in <see cref="WorkItemFilter.Fields"/>.</param>
 public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null);
 
+/// <param name="Source">The integration client that linked the id; each integration has its own namespace.</param>
+public sealed record ExternalRefDto(string Source, string ExternalId, DateTimeOffset CreatedAt);
+
+/// <summary>The outcome of an upsert by external id.</summary>
+public sealed record UpsertedWorkItem(VersionedWorkItem Item, bool Created);
+
 /// <summary>A work item together with its concurrency token (served as the ETag).</summary>
 public sealed record VersionedWorkItem(WorkItemDto Item, uint Version);
 
@@ -57,6 +63,7 @@ public enum WorkItemErrorKind
     Forbidden,
     PreconditionRequired,
     PreconditionFailed,
+    Conflict,
 }
 
 public sealed record WorkItemError(WorkItemErrorKind Kind, IReadOnlyDictionary<string, string[]> Errors)
@@ -76,6 +83,12 @@ public sealed record WorkItemError(WorkItemErrorKind Kind, IReadOnlyDictionary<s
 
     public static WorkItemError PreconditionFailed { get; } =
         Single(WorkItemErrorKind.PreconditionFailed, "The work item changed since you read it. Re-read it and try again.");
+
+    public static WorkItemError Conflict(string message) => Single(WorkItemErrorKind.Conflict, message);
+
+    public static WorkItemError Missing(string message) => Single(WorkItemErrorKind.NotFound, message);
+
+    public static WorkItemError PreconditionFailedBecause(string message) => Single(WorkItemErrorKind.PreconditionFailed, message);
 
     private static WorkItemError Single(WorkItemErrorKind kind, string message) =>
         new(kind, new Dictionary<string, string[]> { [string.Empty] = [message] });

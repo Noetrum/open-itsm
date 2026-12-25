@@ -90,6 +90,22 @@ is audited.
   unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
   answers 429 with `Retry-After`.
 
+### Typed endpoints, external ids and the live OpenAPI document
+
+- **Per-type endpoints.** `/api/v1/types/{typeKey}/items` lists, creates, reads and merge-patches work
+  items of exactly that type, with the same permission and row-level checks as `/api/v1/work-items`.
+- **Live OpenAPI.** `GET /api/v1/openapi/types.json` (signed-in users) is an OpenAPI 3.1 document
+  generated from this installation's types: each type's extension fields with their JSON types,
+  choices as enums, and lifecycle statuses. Point a client generator at it to get typed models; it
+  changes when administrators add types or fields.
+- **External ids and upsert.** `PUT /api/v1/types/{typeKey}/items/external/{externalId}` creates the
+  item linked to an id from another system (201) or merge-patches it (200), so a sync job can send
+  the whole record every time. Ids are namespaced by the calling integration client, so one
+  integration can't claim or overwrite another's links, and only integrations can use them.
+  `If-None-Match: *` only creates; `If-Match` only updates that version. Concurrent upserts of one id
+  create one item. `GET .../external/{externalId}` finds it again, and
+  `GET /api/v1/work-items/{id}/external-refs` lists an item's links.
+
 ### Webhooks and the event feed
 
 Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`) are published

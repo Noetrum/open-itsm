@@ -155,7 +155,7 @@ Planned in milestones, roughly in this order:
    - A run log per rule and work item; conflicts retry and resume after the last completed
      action. Testing runs against a sample record, never stored data.
    - Web: automation pages with a visual condition builder, an action editor and a tester.
-4. **Integration clients and API** (in progress)
+4. **Integration clients and API** (built)
    - Integration clients (built): registered clients are the only source of service principal
      permissions; unregistered or disabled clients get none, and token claims can only narrow a
      client's grant. Granting permissions needs `roles.assign` (Security Admin); Integration Admins
@@ -168,8 +168,10 @@ Planned in milestones, roughly in this order:
      fail closed, exponential retries, dead letters, a delivery log with redelivery, and an
      address check at connect time against server-side request forgery. A cursor-based pull feed
      serves the same events.
-   - Still to come: generic type endpoints with a live OpenAPI document and external IDs with
-     upsert. Webhook actions in automation (targeting registered webhooks only) come with the
+   - Typed endpoints and external ids (built): `/types/{key}/items` per type, a live OpenAPI 3.1
+     document generated from current metadata, and upsert by external id namespaced per
+     integration client (safe under concurrent upserts).
+   - Webhook actions in automation (targeting registered webhooks only) come with the
      notification work in milestone 5.
 5. **Incident handling:** timeline view, notes, notifications through the outbox, SLA with
    business-hours calendars, and full-text search.

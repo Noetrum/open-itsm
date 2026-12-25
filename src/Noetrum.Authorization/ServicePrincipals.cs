@@ -24,4 +24,12 @@ public static class ServicePrincipals
             .Select(type => principal.FindFirst(type)?.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
     }
+
+    /// <summary>Trimmed, with GUID client ids (Entra) in their canonical lowercase form, as integration clients are registered.</summary>
+    public static string NormalizeClientId(string clientId)
+    {
+        ArgumentNullException.ThrowIfNull(clientId);
+        var trimmed = clientId.Trim();
+        return Guid.TryParse(trimmed, out var guid) ? guid.ToString("D") : trimmed;
+    }
 }

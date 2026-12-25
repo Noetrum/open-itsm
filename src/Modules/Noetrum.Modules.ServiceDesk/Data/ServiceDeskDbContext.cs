@@ -12,6 +12,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
 
+    public DbSet<ExternalRef> ExternalRefs => Set<ExternalRef>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -42,6 +44,20 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);
+        });
+
+        modelBuilder.Entity<ExternalRef>(reference =>
+        {
+            reference.ToTable("external_refs");
+            reference.HasKey(r => r.Id);
+            reference.Property(r => r.Id).ValueGeneratedNever();
+            reference.Property(r => r.Source).HasMaxLength(ExternalRef.SourceMaxLength);
+            reference.Property(r => r.ExternalId).HasMaxLength(ExternalRef.ExternalIdMaxLength);
+
+            // One item per id in each source, and one id per source on each item.
+            reference.HasIndex(r => new { r.Source, r.ExternalId }).IsUnique();
+            reference.HasIndex(r => new { r.WorkItemId, r.Source }).IsUnique();
+            reference.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

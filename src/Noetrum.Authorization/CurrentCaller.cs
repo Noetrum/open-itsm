@@ -5,7 +5,8 @@ using Microsoft.Extensions.Options;
 namespace Noetrum.Authorization;
 
 /// <summary>Who is calling, what groups they're in, and what they may do. Used for record-level (row) checks.</summary>
-public sealed record Caller(string? Subject, bool IsServicePrincipal, IReadOnlySet<string> Groups, EffectivePermissions Permissions)
+/// <param name="ClientId">For service principals, the normalized client id of the integration; otherwise null.</param>
+public sealed record Caller(string? Subject, bool IsServicePrincipal, IReadOnlySet<string> Groups, EffectivePermissions Permissions, string? ClientId = null)
 {
     public static Caller Anonymous { get; } = new(null, false, new HashSet<string>(StringComparer.Ordinal), EffectivePermissions.None);
 }
@@ -32,10 +33,12 @@ internal sealed class HttpCurrentCaller(
         var permissions = await requestPermissions.GetAsync(user, cancellationToken);
         var groups = user.FindAll(settings.GroupClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
 
+        var isServicePrincipal = ServicePrincipals.IsServicePrincipal(user, settings);
         return new Caller(
             user.FindFirst(settings.SubjectClaimType)?.Value,
-            ServicePrincipals.IsServicePrincipal(user, settings),
+            isServicePrincipal,
             groups,
-            permissions);
+            permissions,
+            isServicePrincipal && ServicePrincipals.GetClientId(user, settings) is { } clientId ? ServicePrincipals.NormalizeClientId(clientId) : null);
     }
 }
