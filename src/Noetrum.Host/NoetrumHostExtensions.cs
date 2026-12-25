@@ -30,7 +30,8 @@ public static class NoetrumHostExtensions
         services.AddIdempotency(configuration);
         services.AddOpenApi(options => options
             .AddDocumentTransformer<ApiDocumentTransformer>()
-            .AddOperationTransformer<IdempotencyKeyOperationTransformer>());
+            .AddOperationTransformer<IdempotencyKeyOperationTransformer>()
+            .AddOperationTransformer<ProblemResponsesOperationTransformer>());
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ServiceDefaultsExtensions.ReadyTag]);
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);

@@ -59,6 +59,26 @@ public sealed class OpenApiSnapshotTests : IDisposable
             p => p!["name"]!.GetValue<string>() == "Idempotency-Key" && p["in"]!.GetValue<string>() == "header"));
     }
 
+    [Fact]
+    public async Task Every_operation_documents_its_success_body_and_problem_responses()
+    {
+        using var client = _factory.CreateClient();
+        var document = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken))!;
+
+        var operations = document["paths"]!.AsObject()
+            .SelectMany(path => path.Value!.AsObject().Select(op => (Name: $"{op.Key.ToUpperInvariant()} {path.Key}", Responses: op.Value!["responses"]!.AsObject())))
+            .ToList();
+
+        Assert.NotEmpty(operations);
+        Assert.All(operations, op =>
+        {
+            var success = op.Responses.Where(r => r.Key.StartsWith('2')).ToList();
+            Assert.True(success.Count > 0, $"{op.Name} documents no success response.");
+            Assert.All(success.Where(r => r.Key != "204"), r => Assert.True(r.Value!["content"] is not null, $"{op.Name} {r.Key} has no response schema."));
+            Assert.True(op.Responses["default"]?["content"]?["application/problem+json"] is not null, $"{op.Name} doesn't document problem details.");
+        });
+    }
+
     /// <summary>Drops the per-run server URL and fixes formatting so the snapshot is stable across machines.</summary>
     private static string Normalize(string json)
     {
