@@ -28,11 +28,20 @@ docker compose -f deploy/docker-compose.yml up --build
 
 | Service  | URL                                   |
 |----------|---------------------------------------|
-| API      | <http://localhost:5080> (`/scalar` for the API reference) |
+| Web app and API | <http://localhost:5080> (`/scalar` for the API reference) |
 | Keycloak | <http://localhost:8080> (admin console: user `admin`, your `KEYCLOAK_ADMIN_PASSWORD`) |
 | Mailpit  | <http://localhost:8025>               |
 
 All ports are bound to `127.0.0.1` only.
+
+The image (`deploy/Dockerfile`) builds `web/` and the API serves it from the same origin, so the app
+needs no CORS. Sign-in settings reach the app at runtime through `/app-config.json`:
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `WebApp__OidcAuthority` | `Oidc__Authority` | Issuer URL as browsers reach it (compose sets `http://localhost:8080/...` because the API itself uses `keycloak:8080`) |
+| `WebApp__OidcClientId` | `noetrum-web` | The public PKCE client the app signs in with |
+| `WebApp__Enabled` | `true` | Set `false` to serve the API only |
 
 ## Sample realm
 
@@ -40,7 +49,7 @@ All ports are bound to `127.0.0.1` only.
 
 - `noetrum-api`: the API audience (bearer-only).
 - `noetrum-web`: the web app, a public client using authorization code + PKCE (S256), redirecting to
-  <http://localhost:5173>. Its access tokens carry `aud: noetrum-api` and a `groups` claim.
+  <http://localhost:5173> (Vite dev server) or <http://localhost:5080> (the API serving the built app). Its access tokens carry `aud: noetrum-api` and a `groups` claim.
 - `noetrum-integration-sample`: a client-credentials service principal (tokens carry `idtyp: app`).
   Keycloak generates its secret on import; copy it from the admin console. It has no Noetrum
   permissions by default (deny by default); Integration Clients arrive in Phase 1.

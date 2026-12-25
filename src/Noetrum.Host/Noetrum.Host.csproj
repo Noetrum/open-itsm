@@ -18,4 +18,8 @@
     <ProjectReference Include="../Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noetrum.Host.Tests" />
+  </ItemGroup>
+
 </Project>

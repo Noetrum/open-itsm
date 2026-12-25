@@ -1,6 +1,9 @@
 namespace Noetrum.Host;
 
-/// <summary>Defensive response headers. API responses get a locked-down CSP since they never render HTML.</summary>
+/// <summary>
+/// Defensive response headers. API responses get a locked-down CSP since they never render HTML; the web
+/// app's files get their own policy (see <see cref="WebAppHosting"/>).
+/// </summary>
 internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
 {
     public Task InvokeAsync(HttpContext context)
@@ -9,7 +12,12 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
         {
             var headers = context.Response.Headers;
             headers.XContentTypeOptions = "nosniff";
-            headers.XFrameOptions = "DENY";
+            // The web app's static files set their own (SAMEORIGIN, for silent sign-in renewal).
+            if (!headers.ContainsKey("X-Frame-Options"))
+            {
+                headers.XFrameOptions = "DENY";
+            }
+
             headers["Referrer-Policy"] = "no-referrer";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
 

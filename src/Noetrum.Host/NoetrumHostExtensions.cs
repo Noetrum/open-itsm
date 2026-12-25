@@ -36,6 +36,10 @@ public static class NoetrumHostExtensions
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ServiceDefaultsExtensions.ReadyTag]);
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);
+        services.AddOptions<WebAppOptions>()
+            .BindConfiguration(WebAppOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddOptions<OidcOptions>()
             .BindConfiguration(OidcOptions.SectionName)
             .ValidateDataAnnotations()
@@ -80,6 +84,7 @@ public static class NoetrumHostExtensions
         }
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseNoetrumWebApp();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseIdempotency();

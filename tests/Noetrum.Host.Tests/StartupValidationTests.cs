@@ -12,6 +12,8 @@ public sealed class StartupValidationTests
     [InlineData("Oidc:Audience", "")]
     [InlineData("Security:GroupRoleMappings:it-admins:0", "system_administrator")]
     [InlineData("Security:GroupRoleMappings:it-admins:0", "no_such_role")]
+    [InlineData("WebApp:OidcAuthority", "ftp://idp.example.test/realms/noetrum")]
+    [InlineData("WebApp:OidcClientId", "")]
     public void Insecure_or_invalid_configuration_stops_startup(string key, string value)
     {
         using var factory = new NoetrumFactory().WithSetting(key, value);

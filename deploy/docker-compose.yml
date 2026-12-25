@@ -4,7 +4,7 @@
 #   export POSTGRES_PASSWORD=... KEYCLOAK_ADMIN_PASSWORD=...
 #   docker compose -f deploy/docker-compose.yml up --build
 #
-# API: http://localhost:5080 (reference docs at /scalar) · Keycloak: http://localhost:8080 · Mailpit: http://localhost:8025
+# Web app and API: http://localhost:5080 (API reference at /scalar) · Keycloak: http://localhost:8080 · Mailpit: http://localhost:8025
 name: noetrum
 
 services:
@@ -63,6 +63,8 @@ services:
       Oidc__Authority: http://keycloak:8080/realms/noetrum
       Oidc__Audience: noetrum-api
       Oidc__RequireHttpsMetadata: "false"
+      # Browsers reach Keycloak on localhost, not on the container network.
+      WebApp__OidcAuthority: http://localhost:8080/realms/noetrum
       ApiDocs__Enabled: "true"
       # The realm's "admin" user. Remove once real role assignments exist.
       Security__BootstrapAdmins__0: 2f0c7c52-8b0e-4f4e-9a53-000000000001

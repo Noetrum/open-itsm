@@ -1,6 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { getAccessToken } from "@/auth/userManager";
-import { config } from "@/config";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -35,7 +34,8 @@ const auth: Middleware = {
   },
 };
 
-export const api = createClient<paths>({ baseUrl: config.apiBaseUrl });
+// Same origin: the API serves this app (and the dev server proxies /api).
+export const api = createClient<paths>({ baseUrl: "" });
 api.use(auth);
 
 /** Unwraps an openapi-fetch result, throwing {@link ApiError} for any error response. */

@@ -2,12 +2,13 @@ import type { User } from "oidc-client-ts";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AuthContext, type AuthState } from "./authContext";
 import { safeReturnPath } from "./returnPath";
-import { callbackPath, userManager } from "./userManager";
+import { callbackPath, getUserManager } from "./userManager";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
 
   useEffect(() => {
+    const userManager = getUserManager();
     let active = true;
     const set = (next: AuthState): void => {
       if (active) setState(next);
@@ -46,10 +47,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(
-    () => userManager.signinRedirect({ state: window.location.pathname + window.location.search }),
+    () => getUserManager().signinRedirect({ state: window.location.pathname + window.location.search }),
     [],
   );
-  const signOut = useCallback(() => userManager.signoutRedirect(), []);
+  const signOut = useCallback(() => getUserManager().signoutRedirect(), []);
   const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -70,15 +70,29 @@ public sealed partial class DeploymentConfigurationTests
         AssertMapper(web, "oidc-group-membership-mapper", "claim.name", "groups");
     }
 
+    /// <summary>
+    /// The app signs in from two origins: the Vite dev server (AppHost) and the API serving the built app
+    /// (docker-compose). The realm allows exactly those, and nothing else.
+    /// </summary>
     [Fact]
-    public void Web_redirects_match_the_apphost_web_port()
+    public void Web_redirects_match_the_dev_server_and_compose_origins()
     {
-        var port = AppHostWebPort().Match(AppHost).Groups[1].Value;
+        var devPort = AppHostWebPort().Match(AppHost).Groups[1].Value;
+        var composePort = ComposeApiPort().Match(Compose).Groups[1].Value;
         var web = Client("noetrum-web");
+        string[] origins = [$"http://localhost:{devPort}", $"http://localhost:{composePort}"];
 
-        Assert.NotEmpty(port);
-        Assert.All(web["redirectUris"]!.AsArray(), uri => Assert.StartsWith($"http://localhost:{port}/", uri!.GetValue<string>(), StringComparison.Ordinal));
-        Assert.Contains($"http://localhost:{port}", web["webOrigins"]!.AsArray().Select(o => o!.GetValue<string>()));
+        Assert.NotEmpty(devPort);
+        Assert.NotEmpty(composePort);
+        Assert.Equal(origins.Select(o => o + "/*"), web["redirectUris"]!.AsArray().Select(u => u!.GetValue<string>()));
+        Assert.Equal(origins, web["webOrigins"]!.AsArray().Select(o => o!.GetValue<string>()));
+        Assert.Equal(string.Join("##", origins.Select(o => o + "/*")), web["attributes"]!["post.logout.redirect.uris"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Compose_gives_the_web_app_the_browser_facing_authority()
+    {
+        Assert.Matches(@"WebApp__OidcAuthority:\s*http://localhost:8080/realms/noetrum\b", Compose);
     }
 
     [Fact]
@@ -126,6 +140,10 @@ public sealed partial class DeploymentConfigurationTests
 
     [GeneratedRegex(@"""Security__GroupRoleMappings__([\w-]+)__0"",\s*""(\w+)""")]
     private static partial Regex AppHostGroupMapping();
+
+    // The host port published by the "api" service (the first port mapping after "  api:").
+    [GeneratedRegex(@"^  api:\s*$[\s\S]*?^\s*-\s*""127\.0\.0\.1:(\d+):8080""", RegexOptions.Multiline)]
+    private static partial Regex ComposeApiPort();
 
     [GeneratedRegex(@"WebPort\s*=\s*(\d+);")]
     private static partial Regex AppHostWebPort();
