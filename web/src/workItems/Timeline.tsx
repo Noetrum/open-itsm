@@ -33,7 +33,7 @@ function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labe
   if (entry.kind === "Note" && entry.note) {
     const internal = entry.note.visibility !== "Public";
     return (
-      <li className={internal ? "rounded-md border border-amber-300 bg-amber-50 p-3" : "rounded-md border border-border p-3"}>
+      <li className={internal ? "rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-700/60 dark:bg-amber-950/40" : "rounded-md border border-border bg-background p-3"}>
         <div className="mb-1 flex flex-wrap items-center gap-2 text-sm">
           {who}
           <span className="text-muted-foreground">{internal ? "added an internal note" : "replied"}</span>

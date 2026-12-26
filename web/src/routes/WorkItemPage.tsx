@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useMe, useTimeline, useType, useWorkItem, useWorkItemSla } from "@/api/queries";
 import type { ResolvedType, WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { WorkItemCis } from "@/cmdb/WorkItemCis";
 import { SlaTimers } from "@/sla/SlaTimers";
 import { AddNoteForm } from "@/workItems/AddNoteForm";
-import { displayItil, itilValuesOf, portalPaths, type CoreField } from "@/workItems/itilModel";
+import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
+import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { Timeline } from "@/workItems/Timeline";
 
@@ -17,13 +19,20 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
   );
 }
 
 const formatDate = (iso: string) => dateFormat.format(new Date(iso));
+
+function ItilValueText({ item, field, value }: { item: WorkItem; field: CoreField; value: ItilValue }) {
+  if (field.path === "severity" && typeof value === "number") return <SeverityBadge severity={value} label={displayItil(field, value) ?? ""} />;
+  if (field.kind === "Person") return <>{item.itil.requestedFor?.displayName ?? "—"}</>;
+  const text = displayItil(field, value, formatDate) ?? "—";
+  return field.kind === "LongText" ? <span className="whitespace-pre-wrap">{text}</span> : <>{text}</>;
+}
 
 /** The built-in ITIL values, labelled from the type's lists; unset ones show as a dash. */
 function ItilDetails({ item, fields }: { item: WorkItem; fields: readonly CoreField[] }) {
@@ -32,11 +41,7 @@ function ItilDetails({ item, fields }: { item: WorkItem; fields: readonly CoreFi
     <>
       {fields.map((field) => (
         <Detail key={field.path} label={field.label}>
-          {field.kind === "Person"
-            ? (item.itil.requestedFor?.displayName ?? "—")
-            : field.kind === "LongText"
-              ? <span className="whitespace-pre-wrap">{displayItil(field, values[field.path]) ?? "—"}</span>
-              : (displayItil(field, values[field.path], formatDate) ?? "—")}
+          <ItilValueText item={item} field={field} value={values[field.path] ?? null} />
         </Detail>
       ))}
     </>
@@ -47,7 +52,9 @@ function ItilDetails({ item, fields }: { item: WorkItem; fields: readonly CoreFi
 function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <Detail label="Status">{item.statusLabel}</Detail>
+      <Detail label="Status">
+        <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
+      </Detail>
       <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
       <Detail label="Raised">{formatDate(item.createdAt)}</Detail>
       <Detail label="Updated">{formatDate(item.updatedAt)}</Detail>
@@ -59,8 +66,12 @@ function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | un
 function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <Detail label="Status">{item.statusLabel}</Detail>
-      <Detail label="Priority">{item.priority}</Detail>
+      <Detail label="Status">
+        <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
+      </Detail>
+      <Detail label="Priority">
+        <PriorityBadge priority={item.priority} />
+      </Detail>
       <Detail label="Requester">{item.requester.displayName}</Detail>
       <Detail label="Created">{dateFormat.format(new Date(item.createdAt))}</Detail>
       <Detail label="Assignment group">{item.assignmentGroup?.name ?? "—"}</Detail>
@@ -118,9 +129,11 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
             ← Work items
           </Link>
         )}
-        <h1 className="mt-1 text-xl font-semibold">
-          <span className="mr-2 font-mono text-muted-foreground">{workItem.number}</span>
-          {workItem.title}
+        <h1 className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold">
+          <span className="font-mono text-primary">{workItem.number}</span>
+          <span>{workItem.title}</span>
+          <StatusBadge label={workItem.statusLabel} stateCategory={workItem.stateCategory} />
+          {workItem.itil.majorIncident && <Badge tone="danger">Major incident</Badge>}
         </h1>
       </div>
 

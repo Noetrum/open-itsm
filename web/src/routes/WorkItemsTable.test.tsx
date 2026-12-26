@@ -50,7 +50,8 @@ describe("WorkItemsTable", () => {
     const cells = within(row as HTMLElement);
     expect(cells.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(cells.getByText("Service Desk")).toBeInTheDocument();
-    expect(cells.getByText("In progress")).toBeInTheDocument();
+    expect(cells.getByText("In progress")).toHaveAttribute("data-tone", "accent");
+    expect(cells.getByText("P2")).toHaveAttribute("data-tone", "caution");
     expect(document.querySelector("img")).toBeNull();
   });
 

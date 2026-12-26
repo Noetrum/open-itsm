@@ -1,18 +1,46 @@
 @import "tailwindcss";
 
+/*
+ * "Colorful, calm": neutral surfaces on a faintly tinted page, an indigo accent, and color kept for
+ * meaning (status, priority, severity, SLA). Dark mode follows the operating system.
+ */
 @theme {
-  --color-background: oklch(0.99 0 0);
-  --color-foreground: oklch(0.2 0.02 260);
-  --color-muted: oklch(0.96 0.005 260);
-  --color-muted-foreground: oklch(0.5 0.02 260);
-  --color-border: oklch(0.91 0.01 260);
-  --color-primary: oklch(0.45 0.15 260);
+  --color-page: oklch(0.975 0.006 265);
+  --color-background: oklch(0.995 0.002 265);
+  --color-foreground: oklch(0.22 0.025 265);
+  --color-muted: oklch(0.955 0.01 265);
+  --color-muted-foreground: oklch(0.5 0.025 265);
+  --color-border: oklch(0.9 0.015 265);
+  --color-primary: oklch(0.5 0.17 268);
   --color-primary-foreground: oklch(0.99 0 0);
+  --color-accent: oklch(0.95 0.03 268);
+  --color-accent-foreground: oklch(0.38 0.15 268);
+  --color-nav: oklch(0.36 0.13 270);
+  --color-nav-foreground: oklch(0.97 0.01 270);
   --color-destructive: oklch(0.55 0.2 27);
   --radius-md: 0.5rem;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: oklch(0.17 0.015 265);
+    --color-background: oklch(0.21 0.018 265);
+    --color-foreground: oklch(0.94 0.01 265);
+    --color-muted: oklch(0.26 0.02 265);
+    --color-muted-foreground: oklch(0.7 0.02 265);
+    --color-border: oklch(0.32 0.025 265);
+    --color-primary: oklch(0.68 0.15 268);
+    --color-primary-foreground: oklch(0.16 0.02 268);
+    --color-accent: oklch(0.3 0.06 268);
+    --color-accent-foreground: oklch(0.88 0.06 268);
+    --color-nav: oklch(0.25 0.07 270);
+    --color-nav-foreground: oklch(0.95 0.01 270);
+    --color-destructive: oklch(0.68 0.19 25);
+    color-scheme: dark;
+  }
+}
+
 body {
-  @apply bg-background text-foreground antialiased;
+  @apply bg-page text-foreground antialiased;
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
