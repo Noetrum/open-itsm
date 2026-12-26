@@ -304,6 +304,21 @@ public sealed partial class ApprovalService(
                     return ([], $"{stage.Name} is given by the change's team: assign the change to a group first.");
                 }
 
+                if (stage.ApproverGroupSuffix is { } suffix)
+                {
+                    // The team's approvers group, by key: only its members decide, not everyone on the team.
+                    var team = (await directory.GetGroupsAsync([groupId], cancellationToken)).GetValueOrDefault(groupId);
+                    var approversKey = team is null ? null : team.Key + suffix;
+                    if (approversKey is null || await directory.FindGroupByKeyAsync(approversKey, cancellationToken) is not { } approversGroup)
+                    {
+                        return ([], $"{stage.Name} is given by the team's approvers group '{approversKey}', which doesn't exist. Ask an administrator to create it and add the team's approvers.");
+                    }
+
+                    candidates = await PeopleOnlyAsync(await contacts.GetActiveMemberIdsAsync(approversGroup.Id, Approval.MaxApproversPerStage + excluded.Count, cancellationToken), cancellationToken);
+                    from = $"the group '{approversGroup.Name}'";
+                    break;
+                }
+
                 candidates = await PeopleOnlyAsync(await contacts.GetActiveMemberIdsAsync(groupId, Approval.MaxApproversPerStage + excluded.Count, cancellationToken), cancellationToken);
                 from = "the assigned group";
                 break;

@@ -2094,6 +2094,7 @@ export interface components {
             groupKey?: null | string;
             /** Format: uuid */
             personId?: null | string;
+            approverGroupSuffix?: null | string;
         };
         ApprovalStageDto: {
             key: string;

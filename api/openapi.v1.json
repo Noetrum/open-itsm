@@ -10556,6 +10556,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "approverGroupSuffix": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

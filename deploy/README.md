@@ -83,4 +83,5 @@ Admin (privileged, so it needs an expiry) to `config` as `admin`.
 
 To try change approval, sign in once as `cab` (people exist after their first sign-in), then as
 `admin` create a group with key `cab` (and `ecab` for emergency changes) and add `cab` to it.
-The team stage is given by members of the change's assignment group other than its assignee.
+The team stage is given by the change's team's approvers group: for a change assigned to group
+`network`, create `network-approvers` and add its approvers (other than the assignee) to it.

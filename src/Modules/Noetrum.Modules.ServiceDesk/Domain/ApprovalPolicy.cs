@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Noetrum.SharedKernel.Auditing;
 
 namespace Noetrum.Modules.ServiceDesk.Domain;
@@ -6,7 +7,10 @@ namespace Noetrum.Modules.ServiceDesk.Domain;
 /// <remarks>Extensible: clients should tolerate kinds added later.</remarks>
 public enum ApproverSource
 {
-    /// <summary>Members of the work item's assignment group: the team doing the work.</summary>
+    /// <summary>
+    /// The team doing the work: members of the work item's assignment group, or of that team's approvers group when
+    /// the stage names one by suffix.
+    /// </summary>
     AssignmentGroup = 0,
 
     /// <summary>Members of a named group, such as a change advisory board.</summary>
@@ -19,7 +23,24 @@ public enum ApproverSource
 /// <summary>One step of an approval. Any one of its approvers approves it; any rejection rejects the whole request.</summary>
 /// <param name="GroupKey">For <see cref="ApproverSource.Group"/>: the group's key, resolved when approval is requested.</param>
 /// <param name="PersonId">For <see cref="ApproverSource.Person"/>.</param>
-public sealed record ApprovalStage(string Key, string Name, ApproverSource Source, string? GroupKey = null, Guid? PersonId = null);
+/// <param name="ApproverGroupSuffix">
+/// For <see cref="ApproverSource.AssignmentGroup"/>: approvers are the members of the team's approvers group, whose key
+/// is the team's key followed by this (for example <c>-approvers</c>). Without it, any team member approves.
+/// </param>
+public sealed record ApprovalStage(
+    string Key,
+    string Name,
+    ApproverSource Source,
+    string? GroupKey = null,
+    Guid? PersonId = null,
+    // Left out when unset, so stages stored before it existed (and the seeded policies) serialize as they did.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ApproverGroupSuffix = null)
+{
+    public const int SuffixMaxLength = 30;
+
+    /// <summary>The suffix the seeded team stages use.</summary>
+    public const string DefaultApproverGroupSuffix = "-approvers";
+}
 
 /// <summary>
 /// Which work items need approval before work starts, and the stages that approval goes through. A policy applies

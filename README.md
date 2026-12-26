@@ -342,12 +342,17 @@ an integration that can update changes can't remove the approval they need. The 
 | Change type | Approval |
 |-------------|----------|
 | `standard` | None: standard changes are pre-authorized |
-| `normal` | The team doing the work (members of the change's assignment group), then the change advisory board (group `cab`) |
+| `normal` | The team doing the work (members of the assignment group's approvers group, keyed `{team}-approvers`), then the change advisory board (group `cab`) |
 | `emergency` | The emergency change advisory board (group `ecab`) |
 
-Create the `cab` and `ecab` groups (or edit the policies) before requesting approval. A stage's
-approvers are the members of the item's assignment group, the members of a named group, or one named
-person. A policy can have up to 5 stages, and only one active policy may cover each change type,
+Create the `cab` and `ecab` groups, and an approvers group for each team that makes normal changes
+(`network-approvers` for the `network` team), or edit the policies, before requesting approval. A stage's
+approvers are the members of a named group, one named person, or the team doing the work: with an
+`approverGroupSuffix` (such as `-approvers`), the members of the group whose key is the assignment group's
+key plus the suffix, so only the people each team chooses decide; without one, any member of the
+assignment group. A team with no such group can't be asked (the request is refused and names the group to
+create). The seeded normal change policy moves to `-approvers` at startup unless an administrator already
+edited it. A policy can have up to 5 stages, and only one active policy may cover each change type,
 which must be an active value of the `change_type` list. Anyone who can update a change can route it to
 another group before asking for approval, so an assignment-group stage lets the requester choose its
 approvers: give high-risk change types a named group or person stage too (the defaults end with the

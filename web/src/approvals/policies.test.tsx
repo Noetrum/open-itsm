@@ -10,7 +10,7 @@ vi.mock("@/api/queries", () => ({
 }));
 
 const personId = "6f9619ff-8b86-d011-b42d-00cf4fc964ff";
-const stage = (overrides: Partial<StageRow> = {}): StageRow => ({ key: "cab", name: "CAB", source: "Group", groupKey: "cab", personId: "", ...overrides });
+const stage = (overrides: Partial<StageRow> = {}): StageRow => ({ key: "cab", name: "CAB", source: "Group", groupKey: "cab", personId: "", approverGroupSuffix: "-approvers", ...overrides });
 const input = (overrides: Partial<PolicyInput> = {}): PolicyInput => ({
   key: "normal_change",
   name: " Normal change ",
@@ -54,9 +54,9 @@ describe("approval policy model", () => {
         changeType: "normal",
         isActive: true,
         stages: [
-          { key: "cab", name: "CAB", source: "Group", groupKey: "cab", personId: null },
-          { key: "owner", name: "Owner", source: "Person", groupKey: null, personId },
-          { key: "team", name: "CAB", source: "AssignmentGroup", groupKey: null, personId: null },
+          { key: "cab", name: "CAB", source: "Group", groupKey: "cab", personId: null, approverGroupSuffix: null },
+          { key: "owner", name: "Owner", source: "Person", groupKey: null, personId, approverGroupSuffix: null },
+          { key: "team", name: "CAB", source: "AssignmentGroup", groupKey: null, personId: null, approverGroupSuffix: "-approvers" },
         ],
       },
     });
@@ -71,6 +71,7 @@ describe("approval policy model", () => {
     [{ stages: [stage({ groupKey: "" })] }, /Stage 1: choose the approving group/],
     [{ stages: [stage(), stage({ key: "owner", source: "Person", personId: "not-an-id" })] }, /Stage 2: choose the approving person/],
     [{ stages: [stage(), stage()] }, /own key/],
+    [{ stages: [stage({ source: "AssignmentGroup", approverGroupSuffix: "Team Approvers" })] }, /Stage 1: the approvers group suffix/],
   ] satisfies [Partial<PolicyInput>, RegExp][])("refuses %o", (overrides, message) => {
     const built = buildApprovalPolicyRequest(input(overrides));
     expect("error" in built && built.error).toMatch(message);
@@ -86,8 +87,15 @@ describe("approval policy model", () => {
   it("describes who approves, by group name when known", () => {
     expect(describeStage({ source: "Group", groupKey: "cab" }, new Map([["cab", "Change advisory board"]]))).toBe("Members of Change advisory board");
     expect(describeStage({ source: "Group", groupKey: "ecab" })).toBe("Members of group 'ecab'");
-    expect(describeStage({ source: "AssignmentGroup" })).toMatch(/assignment group/);
-    expect(toRows(policy.stages)[1]).toEqual({ key: "owner", name: "Service owner", source: "Person", groupKey: "", personId });
+    expect(describeStage({ source: "AssignmentGroup" })).toBe("Members of the change's assignment group");
+    expect(describeStage({ source: "AssignmentGroup", approverGroupSuffix: "-approvers" })).toMatch(/approvers group \(its key \+ '-approvers'\)/);
+    expect(toRows(policy.stages)[0]?.approverGroupSuffix).toBe("");
+    expect(toRows(policy.stages)[1]).toEqual({ key: "owner", name: "Service owner", source: "Person", groupKey: "", personId, approverGroupSuffix: "-approvers" });
+  });
+
+  it("lets a team stage go back to any team member by clearing the suffix", () => {
+    const built = buildApprovalPolicyRequest(input({ stages: [stage({ key: "team", source: "AssignmentGroup", approverGroupSuffix: " " })] }));
+    expect("request" in built && built.request.stages?.[0]?.approverGroupSuffix).toBeNull();
   });
 });
 
@@ -117,7 +125,7 @@ describe("PolicyForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
 
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "emergency_change", changeType: "emergency", stages: [{ key: "stage_1", name: "ECAB", source: "Group", groupKey: "cab", personId: null }] }),
+      expect.objectContaining({ key: "emergency_change", changeType: "emergency", stages: [{ key: "stage_1", name: "ECAB", source: "Group", groupKey: "cab", personId: null, approverGroupSuffix: null }] }),
     );
   });
 
@@ -130,7 +138,24 @@ describe("PolicyForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move stage 2 up" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove stage 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ changeType: "major", stages: [{ key: "owner", name: "Service owner", source: "Person", groupKey: null, personId }] }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ changeType: "major", stages: [{ key: "owner", name: "Service owner", source: "Person", groupKey: null, personId, approverGroupSuffix: null }] }));
+  });
+
+  it("starts team stages on each team's approvers group", () => {
+    render(<PolicyForm changeTypes={changeTypes} groups={[]} canReadPeople submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Name", { selector: "input[placeholder='Normal change']" }), { target: { value: "Normal change" } });
+    fireEvent.change(screen.getByLabelText("Key", { selector: "input[placeholder='normal_change']" }), { target: { value: "normal_change" } });
+    fireEvent.change(screen.getByLabelText("Change type"), { target: { value: "normal" } });
+    const first = firstStage();
+    fireEvent.change(first.getByLabelText("Name"), { target: { value: "Team" } });
+    fireEvent.change(first.getByLabelText("Approved by"), { target: { value: "AssignmentGroup" } });
+    expect(first.getByLabelText("Approvers group suffix")).toHaveValue("-approvers");
+    expect(first.getByText(/for example network-approvers/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ stages: [{ key: "stage_1", name: "Team", source: "AssignmentGroup", groupKey: null, personId: null, approverGroupSuffix: "-approvers" }] }),
+    );
   });
 
   it("asks for group keys and person ids when the directory can't be read", () => {

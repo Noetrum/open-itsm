@@ -251,6 +251,8 @@ public sealed partial class ApprovalPolicyService(
         { Source: var source } when !Enum.IsDefined(source) => "Source must be AssignmentGroup, Group or Person.",
         { Source: ApproverSource.Group, GroupKey: var groupKey } when groupKey is null || groupKey.Length > 63 => "Name the approving group by its key.",
         { Source: ApproverSource.Person, PersonId: null } => "Name the approving person by their id.",
+        { Source: ApproverSource.AssignmentGroup, ApproverGroupSuffix: { } suffix } when !SuffixPattern().IsMatch(suffix)
+            => $"The approvers group suffix must be 1 to {ApprovalStage.SuffixMaxLength} lowercase letters, digits, hyphens and underscores, such as '{ApprovalStage.DefaultApproverGroupSuffix}'.",
         _ => null,
     };
 
@@ -260,6 +262,7 @@ public sealed partial class ApprovalPolicyService(
         Name = stage.Name.Trim(),
         GroupKey = stage.Source == ApproverSource.Group ? stage.GroupKey : null,
         PersonId = stage.Source == ApproverSource.Person ? stage.PersonId : null,
+        ApproverGroupSuffix = stage.Source == ApproverSource.AssignmentGroup ? stage.ApproverGroupSuffix : null,
     };
 
     private static ApprovalPolicyDto ToDto(ApprovalPolicy p) =>
@@ -267,6 +270,9 @@ public sealed partial class ApprovalPolicyService(
 
     [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]
     private static partial Regex KeyPattern();
+
+    [GeneratedRegex("^[a-z0-9_-]{1,30}$")]
+    private static partial Regex SuffixPattern();
 
     [LoggerMessage(EventId = 4080, Level = LogLevel.Information, Message = "Created approval policy {PolicyKey} for change type {ChangeType} with {StageCount} stages")]
     private static partial void LogCreated(ILogger logger, string policyKey, string? changeType, int stageCount);

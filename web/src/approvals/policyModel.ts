@@ -2,11 +2,16 @@ import type { ApprovalPolicyRequest, ApprovalPolicyStage, ApproverSource } from 
 
 // Matches the server: 2-63 lowercase letters, digits and underscores, starting with a letter.
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
+// Matches the server: 1-30 lowercase letters, digits, hyphens and underscores.
+const suffixPattern = /^[a-z0-9_-]{1,30}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const maxStages = 5;
 export const nameMaxLength = 100;
 export const descriptionMaxLength = 1000;
+
+/** The suffix new team stages start with, so only each team's approvers group decides (least privilege). */
+export const defaultApproverGroupSuffix = "-approvers";
 
 export const sources: readonly { value: ApproverSource; label: string }[] = [
   { value: "AssignmentGroup", label: "The change's assignment group" },
@@ -21,17 +26,26 @@ export interface StageRow {
   source: ApproverSource;
   groupKey: string;
   personId: string;
+  /** For team stages: approvers are the group keyed team key + this; empty lets any team member approve. */
+  approverGroupSuffix: string;
 }
 
 export function toRows(stages: readonly ApprovalPolicyStage[]): StageRow[] {
-  return stages.map((s) => ({ key: s.key, name: s.name, source: s.source, groupKey: s.groupKey ?? "", personId: s.personId ?? "" }));
+  return stages.map((s) => ({
+    key: s.key,
+    name: s.name,
+    source: s.source,
+    groupKey: s.groupKey ?? "",
+    personId: s.personId ?? "",
+    approverGroupSuffix: s.source === "AssignmentGroup" ? (s.approverGroupSuffix ?? "") : defaultApproverGroupSuffix,
+  }));
 }
 
 /** A blank stage with a key no other stage uses. */
 export function newStage(rows: readonly StageRow[]): StageRow {
   let n = rows.length + 1;
   while (rows.some((r) => r.key === `stage_${n}`)) n++;
-  return { key: `stage_${n}`, name: "", source: "Group", groupKey: "", personId: "" };
+  return { key: `stage_${n}`, name: "", source: "Group", groupKey: "", personId: "", approverGroupSuffix: defaultApproverGroupSuffix };
 }
 
 /** Moves the stage at `index` up (-1) or down (+1); out-of-range moves return the rows unchanged. */
@@ -42,10 +56,15 @@ export function moveStage(rows: readonly StageRow[], index: number, delta: -1 | 
 }
 
 /** Who approves a stage, in words. Sources added later are shown by name. */
-export function describeStage(stage: Pick<ApprovalPolicyStage, "source" | "groupKey" | "personId">, groupNames?: ReadonlyMap<string, string>): string {
+export function describeStage(
+  stage: Pick<ApprovalPolicyStage, "source" | "groupKey" | "personId" | "approverGroupSuffix">,
+  groupNames?: ReadonlyMap<string, string>,
+): string {
   switch (stage.source) {
     case "AssignmentGroup":
-      return "Members of the change's assignment group";
+      return stage.approverGroupSuffix
+        ? `Members of the assignment group's approvers group (its key + '${stage.approverGroupSuffix}')`
+        : "Members of the change's assignment group";
     case "Group":
       return `Members of ${stage.groupKey ? (groupNames?.get(stage.groupKey) ?? `group '${stage.groupKey}'`) : "a group"}`;
     case "Person":
@@ -71,6 +90,9 @@ function stageError(stage: StageRow, position: number): string | null {
   if (stage.name.trim().length > nameMaxLength) return `${label}: the name can be at most ${nameMaxLength} characters.`;
   if (stage.source === "Group" && stage.groupKey.trim() === "") return `${label}: choose the approving group.`;
   if (stage.source === "Person" && !uuidPattern.test(stage.personId.trim())) return `${label}: choose the approving person.`;
+  const suffix = stage.approverGroupSuffix.trim();
+  if (stage.source === "AssignmentGroup" && suffix !== "" && !suffixPattern.test(suffix))
+    return `${label}: the approvers group suffix must be 1 to 30 lowercase letters, digits, hyphens and underscores, such as '${defaultApproverGroupSuffix}'.`;
   return null;
 }
 
@@ -105,6 +127,7 @@ export function buildApprovalPolicyRequest(input: PolicyInput): { request: Appro
         source: s.source,
         groupKey: s.source === "Group" ? s.groupKey.trim() : null,
         personId: s.source === "Person" ? s.personId.trim() : null,
+        approverGroupSuffix: s.source === "AssignmentGroup" && s.approverGroupSuffix.trim() !== "" ? s.approverGroupSuffix.trim() : null,
       })),
     },
   };

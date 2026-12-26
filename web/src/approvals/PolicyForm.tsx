@@ -115,7 +115,21 @@ function StageEditor({
           </div>
         )}
         {row.source === "AssignmentGroup" && (
-          <p className="text-xs text-muted-foreground sm:col-span-3">Any member of the group the change is assigned to, other than its assignee, when approval is requested.</p>
+          <div className="grid gap-1.5 sm:col-span-3">
+            <Label htmlFor={`${id}-suffix`}>Approvers group suffix</Label>
+            <Input
+              id={`${id}-suffix`}
+              value={row.approverGroupSuffix}
+              onChange={(e) => onChange({ ...row, approverGroupSuffix: e.target.value })}
+              placeholder="-approvers"
+              className="font-mono"
+            />
+            <p className="text-xs text-muted-foreground">
+              {row.approverGroupSuffix.trim() === ""
+                ? "Any member of the group the change is assigned to, other than its assignee, approves. Add a suffix to limit this to each team's approvers group."
+                : `Members of the group keyed after the change's team plus '${row.approverGroupSuffix.trim()}' (for example network${row.approverGroupSuffix.trim()}) approve, other than the assignee. Requests are refused until a team has that group.`}
+            </p>
+          </div>
         )}
       </div>
     </li>

@@ -6,7 +6,9 @@ namespace Noetrum.Modules.ServiceDesk.Data;
 /// Starting approval policies following ITIL change enablement. Standard changes are pre-authorized, so they have no
 /// policy. Normal changes are approved by the team doing the work, then by the change advisory board. Emergency
 /// changes go to a smaller emergency board so they can move quickly. Administrators edit or replace these; the
-/// <c>cab</c> and <c>ecab</c> groups have to exist before approval can be requested.
+/// <c>cab</c> and <c>ecab</c> groups have to exist before approval can be requested. <see cref="ApprovalPolicyUpgrades"/>
+/// then moves the normal change's team stage, while unedited, to each team's approvers group; the seed stays as it
+/// was so no migration rewrites a policy an administrator changed.
 /// </summary>
 internal static class ApprovalPolicySeed
 {

@@ -78,19 +78,26 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         return ((await created.Content.ReadFromJsonAsync<JsonObject>(Ct))!["id"]!.GetValue<Guid>(), $"idp-{key}");
     }
 
-    private sealed record Cast(Guid TeamId, ApiClient Lead, Guid LeadId, ApiClient Cab, Guid CabId);
+    /// <param name="ApproverClaims">Sign-in groups that put someone in the team and its approvers group.</param>
+    private sealed record Cast(Guid TeamId, string TeamKey, string ApproverClaims, ApiClient Lead, Guid LeadId, ApiClient Cab, Guid CabId);
 
-    /// <summary>A team with one lead, and the CAB group (key <c>cab</c>, created once per database) with one member.</summary>
+    /// <summary>
+    /// A team and its approvers group (<c>{team}-approvers</c>, which the seeded team stage uses) with one lead in both,
+    /// and the CAB group (key <c>cab</c>, created once per database) with one member.
+    /// </summary>
     private async Task<Cast> CastAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var team = await GroupAsync($"team-{suffix}");
+        var teamKey = $"team-{suffix}";
+        var team = await GroupAsync(teamKey);
+        var approvers = await GroupAsync($"{teamKey}-approvers");
         var cabGroup = (await Root.GetJsonAsync<JsonArray>("/api/v1/groups")).Any(g => g!["key"]!.GetValue<string>() == "cab")
             ? (Guid.Empty, "idp-cab")
             : await GroupAsync("cab");
-        var lead = User($"lead-{suffix}", $"itsm-team-leads,{team.ExternalId}");
+        var approverClaims = $"{team.ExternalId},{approvers.ExternalId}";
+        var lead = User($"lead-{suffix}", $"itsm-team-leads,{approverClaims}");
         var cab = User($"cab-{suffix}", $"itsm-change-approvers,{cabGroup.Item2}");
-        return new Cast(team.Id, lead, await lead.PersonIdAsync(), cab, await cab.PersonIdAsync());
+        return new Cast(team.Id, teamKey, approverClaims, lead, await lead.PersonIdAsync(), cab, await cab.PersonIdAsync());
     }
 
     private async Task<(WorkItemDto Item, string ETag)> ChangeAsync(object body)
@@ -335,13 +342,43 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Team_approval_comes_from_the_teams_approvers_group_not_the_whole_team()
+    {
+        _postgres.SkipIfUnavailable();
+        var cast = await CastAsync();
+        await GrantPolicyAdminAsync();
+        var seeded = await PolicyAdmin.GetJsonAsync<ApprovalPolicyDto>("/api/v1/approval-policies/normal_change");
+        Assert.Equal(("team", ApproverSource.AssignmentGroup, "-approvers"), (seeded.Stages[0].Key, seeded.Stages[0].Source, seeded.Stages[0].ApproverGroupSuffix));
+
+        // A team member outside the approvers group is never asked.
+        var member = User($"member-{Guid.NewGuid():N}"[..16], $"itsm-team-leads,{(await Root.GetJsonAsync<JsonObject>($"/api/v1/groups/{cast.TeamId}"))["externalId"]!.GetValue<string>()}");
+        var memberId = await member.PersonIdAsync();
+        var (change, _) = await ChangeAsync(new { typeKey = "change", title = "Patch the router", changeType = "normal", assignmentGroupId = cast.TeamId });
+        var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        Assert.Equal([cast.LeadId], approval.Stages[0].Approvers.Select(a => a.Id));
+        Assert.DoesNotContain(memberId, approval.Stages[0].Approvers.Select(a => a.Id));
+        Assert.NotEqual(HttpStatusCode.OK, (await member.PostAsync($"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions", new { verdict = "Approved" })).StatusCode);
+
+        // A team without an approvers group can't be asked: approval fails closed and says which group to create.
+        var lone = await GroupAsync($"lone-{Guid.NewGuid():N}"[..13]);
+        var (orphan, _) = await ChangeAsync(new { typeKey = "change", title = "Lone change", changeType = "normal", assignmentGroupId = lone.Id });
+        var refused = await DeskManager.PostAsync($"{WorkItems}/{orphan.Id}/approvals", new { });
+        Assert.NotEqual(HttpStatusCode.Created, refused.StatusCode);
+        Assert.Contains("-approvers", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // Suffixes are validated.
+        var stages = new object[] { new { key = "team", name = "Team", source = "AssignmentGroup", approverGroupSuffix = "Bad Suffix!" } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await PolicyAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad_suffix", name = "Bad", changeType = "minor", stages })).StatusCode);
+    }
+
+    [Fact]
     public async Task One_person_decides_one_stage_and_whoever_works_the_change_cannot_approve_it()
     {
         _postgres.SkipIfUnavailable();
         var cast = await CastAsync();
 
         // Someone in both the team and the CAB approves the team stage, then has to leave the CAB stage to others.
-        var both = User($"both-{Guid.NewGuid():N}"[..14], $"itsm-team-leads,idp-cab,{(await Root.GetJsonAsync<JsonObject>($"/api/v1/groups/{cast.TeamId}"))["externalId"]!.GetValue<string>()}");
+        var both = User($"both-{Guid.NewGuid():N}"[..14], $"itsm-team-leads,idp-cab,{cast.ApproverClaims}");
         var bothId = await both.PersonIdAsync();
         var (change, _) = await ChangeAsync(new { typeKey = "change", title = "Rotate certificates", changeType = "normal", assignmentGroupId = cast.TeamId });
         var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { comment = "Expiring Friday" }), HttpStatusCode.Created);
