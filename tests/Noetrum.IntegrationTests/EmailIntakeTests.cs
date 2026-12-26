@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.EmailIntake;
+using Noetrum.Modules.EmailIntake.Api;
 using Noetrum.Modules.EmailIntake.Application;
 using Noetrum.Modules.EmailIntake.Data;
 using Noetrum.Modules.EmailIntake.Domain;
@@ -269,6 +270,35 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
         Assert.Equal(new string('s', 198) + "…", item.Title);
         Assert.Equal("Body with  NUL and  lone surrogate", item.Description);
+    }
+
+    [Fact]
+    public async Task Auditors_read_the_intake_log_and_desk_managers_cannot()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var token = Guid.NewGuid().ToString("N")[..8];
+        var created = Mail(pat.Email, $"Created {token}", "x");
+        var rejected = Mail($"stranger-{token}@contoso.test", $"Rejected {token}", "x");
+        _mailbox.Deliver(created);
+        _mailbox.Deliver(rejected);
+        await PollAsync();
+
+        var page = await Auditor.GetJsonAsync<IntakeMessagePage>("/api/v1/email-intake/messages?mailbox=desk&outcome=Rejected&limit=200");
+        var entry = Assert.Single(page.Items, m => m.Subject == $"Rejected {token}");
+        Assert.Equal(($"stranger-{token}@contoso.test", IntakeOutcome.Rejected, (Guid?)null), (entry.Sender, entry.Outcome, entry.WorkItemId));
+        Assert.NotNull(entry.Reason);
+        Assert.DoesNotContain(page.Items, m => m.Subject == $"Created {token}");
+
+        var all = await Auditor.GetJsonAsync<IntakeMessagePage>("/api/v1/email-intake/messages?limit=1");
+        Assert.Single(all.Items);
+        Assert.NotNull(all.NextBefore);
+        var next = await Auditor.GetJsonAsync<IntakeMessagePage>($"/api/v1/email-intake/messages?limit=1&before={all.NextBefore}");
+        Assert.True(next.Items[0].Id.CompareTo(all.Items[0].Id) < 0);
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await Auditor.GetAsync("/api/v1/email-intake/messages?limit=0")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await DeskManager.GetAsync("/api/v1/email-intake/messages")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await pat.Client.GetAsync("/api/v1/email-intake/messages")).StatusCode);
     }
 
     private sealed class ExplodingContacts(IContactDirectory inner) : IContactDirectory

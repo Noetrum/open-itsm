@@ -1050,3 +1050,17 @@ export function useDeleteIdentificationRules(typeKey: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "identification"] }),
   });
 }
+
+export type IntakeMessage = Schemas["IntakeMessageDto"];
+export type IntakeOutcome = IntakeMessage["outcome"];
+
+/** The email intake processing log, newest first (audit.read). */
+export function useIntakeMessages(outcome: IntakeOutcome | undefined) {
+  return useInfiniteQuery({
+    queryKey: ["email-intake", "messages", { outcome }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/email-intake/messages", { params: { query: { outcome, before: pageParam } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}

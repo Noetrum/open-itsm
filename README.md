@@ -865,7 +865,10 @@ bounce mail at third parties or to probe which addresses are known.
 
 **Processing log.** Every message is marked read and recorded once with its outcome (`Created`,
 `Replied`, `Ignored`, `Rejected` or `Failed`). Reading a message again changes nothing. The log
-holds sender addresses and subjects, and is deleted after `Retention` (30 days).
+holds sender addresses and subjects, and is deleted after `Retention` (30 days). Those with
+`audit.read` (Auditors and Security Admins) read it at `GET /api/v1/email-intake/messages`
+(`mailbox`, `outcome`, paged with `before`) or on the web app's "Email intake log", linked from the
+audit log, to see why a message did or didn't become a ticket.
 
 **Failures.**
 

@@ -6,6 +6,7 @@ import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from 
 import { ApprovalsPage } from "./ApprovalsPage";
 import { ChangeCalendarPage } from "./ChangeCalendarPage";
 import { AuditLogPage } from "./AuditLogPage";
+import { EmailIntakePage } from "./EmailIntakePage";
 import { GroupPage, GroupsPage } from "./GroupsPage";
 import { RoleAssignmentsPage } from "./RoleAssignmentsPage";
 import { NewRolePage, RolePage, RolesPage } from "./RolesPage";
@@ -147,6 +148,7 @@ const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: "/da
 const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/quick-actions", component: QuickActionsPage });
 const metadataPackageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/metadata-package", component: MetadataPackagePage });
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditLogPage });
+const emailIntakeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/email-intake", component: EmailIntakePage });
 
 const rolesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles", component: RolesPage });
 
@@ -284,6 +286,7 @@ export const router = createRouter({
     quickActionsRoute,
     metadataPackageRoute,
     auditRoute,
+    emailIntakeRoute,
     rolesRoute,
     groupsRoute,
     groupRoute,

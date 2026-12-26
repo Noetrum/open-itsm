@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email-intake/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Processed inbound messages, newest first: what each became (created, replied, ignored, rejected, failed) and why. Kept for the retention period (EmailIntake:Retention). */
+        get: operations["ListEmailIntakeMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -2759,6 +2776,30 @@ export interface components {
             /** @default false */
             dryRun: boolean;
         };
+        IntakeMessageDto: {
+            /** Format: uuid */
+            id: string;
+            mailboxKey: string;
+            sender: null | string;
+            /** Format: uuid */
+            personId: null | string;
+            subject: string;
+            outcome: components["schemas"]["IntakeOutcome"];
+            reason: null | string;
+            /** Format: uuid */
+            workItemId: null | string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            processedAt: string;
+        };
+        IntakeMessagePage: {
+            items: components["schemas"]["IntakeMessageDto"][];
+            /** Format: uuid */
+            nextBefore: null | string;
+        };
+        /** @enum {unknown} */
+        IntakeOutcome: "Created" | "Replied" | "Ignored" | "Rejected" | "Failed";
         IntegrationClientDto: {
             clientId: string;
             name: string;
@@ -3622,6 +3663,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEmailIntakeMessages: {
+        parameters: {
+            query?: {
+                mailbox?: string;
+                outcome?: components["schemas"]["IntakeOutcome"];
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeMessagePage"];
                 };
             };
             /** @description Bad Request */

@@ -1,6 +1,11 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Noetrum.Authorization;
+using Noetrum.Modules.EmailIntake.Api;
 using Noetrum.Modules.EmailIntake.Application;
 using Noetrum.Modules.EmailIntake.Data;
 using Noetrum.Persistence;
@@ -25,5 +30,18 @@ public static class EmailIntakeModule
         services.TryAddSingleton<EmailIntakeWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<EmailIntakeWorker>());
         return services;
+    }
+
+    public static IEndpointRouteBuilder MapEmailIntakeEndpoints(this IEndpointRouteBuilder api)
+    {
+        // The log holds senders and subjects, so it's for those who already read the audit trail.
+        api.MapGet("/email-intake/messages", EmailIntakeEndpoints.List)
+            .WithName("ListEmailIntakeMessages")
+            .WithTags("Email intake")
+            .WithSummary("Processed inbound messages, newest first: what each became (created, replied, ignored, rejected, failed) and why. "
+                + "Kept for the retention period (EmailIntake:Retention).")
+            .RequirePermission(CorePermissions.AuditRead);
+
+        return api;
     }
 }

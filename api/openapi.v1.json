@@ -171,6 +171,79 @@
         }
       }
     },
+    "/api/v1/email-intake/messages": {
+      "get": {
+        "tags": [
+          "Email intake"
+        ],
+        "summary": "Processed inbound messages, newest first: what each became (created, replied, ignored, rejected, failed) and why. Kept for the retention period (EmailIntake:Retention).",
+        "operationId": "ListEmailIntakeMessages",
+        "parameters": [
+          {
+            "name": "mailbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/IntakeOutcome"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeMessagePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -13417,6 +13490,101 @@
           }
         }
       },
+      "IntakeMessageDto": {
+        "required": [
+          "id",
+          "mailboxKey",
+          "sender",
+          "personId",
+          "subject",
+          "outcome",
+          "reason",
+          "workItemId",
+          "receivedAt",
+          "processedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mailboxKey": {
+            "type": "string"
+          },
+          "sender": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/IntakeOutcome"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "processedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IntakeMessagePage": {
+        "required": [
+          "items",
+          "nextBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeMessageDto"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "IntakeOutcome": {
+        "enum": [
+          "Created",
+          "Replied",
+          "Ignored",
+          "Rejected",
+          "Failed"
+        ]
+      },
       "IntegrationClientDto": {
         "required": [
           "clientId",
@@ -16744,6 +16912,9 @@
     },
     {
       "name": "Audit"
+    },
+    {
+      "name": "Email intake"
     },
     {
       "name": "Events"

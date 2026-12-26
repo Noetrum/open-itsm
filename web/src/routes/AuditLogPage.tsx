@@ -114,9 +114,14 @@ export function AuditLogPage() {
 
   return (
     <section className="grid gap-4">
-      <div>
-        <h1 className="text-xl font-semibold">Audit log</h1>
-        <p className="text-sm text-muted-foreground">Every change to audited records, with who made it and how. Times are in your time zone.</p>
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold">Audit log</h1>
+          <p className="text-sm text-muted-foreground">Every change to audited records, with who made it and how. Times are in your time zone.</p>
+        </div>
+        <Link to="/email-intake" className="text-sm underline-offset-4 hover:underline">
+          Email intake log
+        </Link>
       </div>
 
       <Card>
