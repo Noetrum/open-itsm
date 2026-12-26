@@ -226,7 +226,7 @@ Planned in milestones, roughly in this order:
   with a filter bar on the Work items page, and automation rules that run every few minutes to hours on the items
   a filter matches, once per change. Filters can use relative dates (`ago`, `fromNow`).
 - Inbound alert ingestion (built): Alertmanager, Azure Monitor, Datadog and generic JSON open incidents, one per
-  firing episode, and resolve them when the alert clears. Bulk upsert jobs are next.
+  firing episode, and resolve them when the alert clears. Integrations also upsert work items in batches of 100.
 
 - ITIL fields per type (built): incidents and service requests have category and subcategory
   (editable, dependent lists), channel, resolution code and notes; incidents add severity, impact,

@@ -98,7 +98,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. 'type' picks the incident type (default incident). */
+        /** Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. 'type' picks the incident type (default incident); 'resolutionCode' is set when an alert resolves an incident that has none. */
         post: operations["IngestAlerts"];
         delete?: never;
         options?: never;
@@ -1621,6 +1621,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/types/{typeKey}/items/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: upsert up to 100 items by external id in one call, each as PUT .../external/{externalId} without preconditions would. Entries succeed or fail independently; the response says which. */
+        post: operations["UpsertWorkItemsByExternalId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sla/calendars": {
         parameters: {
             query?: never;
@@ -2101,6 +2118,27 @@ export interface components {
         };
         /** @enum {unknown} */
         BaseFamily: "WorkItem" | "ConfigurationItem" | "Record";
+        BatchUpsertEntry: {
+            externalId: string;
+            item: components["schemas"]["JsonObject"];
+        };
+        /** @enum {unknown} */
+        BatchUpsertOutcome: "Created" | "Updated" | "Failed";
+        BatchUpsertRequest: {
+            items: components["schemas"]["BatchUpsertEntry"][];
+        };
+        BatchUpsertResponse: {
+            items: components["schemas"]["BatchUpsertResult"][];
+        };
+        BatchUpsertResult: {
+            externalId: string;
+            outcome: components["schemas"]["BatchUpsertOutcome"];
+            /** Format: uuid */
+            workItemId: null | string;
+            errors?: null | {
+                [key: string]: string[];
+            };
+        };
         ChoiceDto: {
             key: string;
             label: string;
@@ -3347,6 +3385,7 @@ export interface operations {
         parameters: {
             query?: {
                 type?: string;
+                resolutionCode?: string;
             };
             header?: {
                 /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
@@ -9097,6 +9136,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpsertWorkItemsByExternalId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchUpsertResponse"];
                 };
             };
             /** @description Bad Request */

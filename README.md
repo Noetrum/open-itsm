@@ -105,6 +105,10 @@ is audited.
   `If-None-Match: *` only creates; `If-Match` only updates that version. Concurrent upserts of one id
   create one item. `GET .../external/{externalId}` finds it again, and
   `GET /api/v1/work-items/{id}/external-refs` lists an item's links.
+- **Batch upsert.** `POST /api/v1/types/{typeKey}/items/external` with `{"items": [{"externalId", "item"}]}`
+  upserts up to 100 items at once, each as the `PUT` above without preconditions. Entries succeed or fail on their
+  own and the 200 response gives each one's outcome (`Created`, `Updated`, or `Failed` with errors by field), so a
+  sync job retries only the failures. An external id may appear once per batch.
 
 ### Webhooks and the event feed
 

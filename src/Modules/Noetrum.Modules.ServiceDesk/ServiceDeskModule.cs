@@ -209,6 +209,11 @@ public static class ServiceDeskModule
             .WithSummary("The work item the calling integration linked to this external id.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        typed.MapPost("/external", TypeItemEndpoints.UpsertBatch)
+            .WithName("UpsertWorkItemsByExternalId")
+            .WithSummary("Integrations only: upsert up to 100 items by external id in one call, each as PUT .../external/{externalId} without preconditions would. Entries succeed or fail independently; the response says which.")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
+
         typed.MapPut("/external/{externalId}", TypeItemEndpoints.Upsert)
             .WithName("UpsertWorkItemByExternalId")
             .WithSummary("Integrations only: create the work item linked to this external id (201) or merge-patch it (200). Ids are per integration. If-None-Match: * only creates; If-Match only updates that version.")
