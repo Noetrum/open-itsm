@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
-import { useCreateIntegrationClient, useIntegrationClients } from "@/api/integrations";
+import { useAddAllowedOrigin, useAllowedOrigins, useCreateIntegrationClient, useIntegrationClients, useRemoveAllowedOrigin } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,6 +53,80 @@ function NewClientForm({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </form>
+    </Card>
+  );
+}
+
+/** Websites allowed to call the API from a browser (CORS). */
+function OriginsCard() {
+  const origins = useAllowedOrigins();
+  const add = useAddAllowedOrigin();
+  const remove = useRemoveAllowedOrigin();
+  const [origin, setOrigin] = useState("");
+  const [description, setDescription] = useState("");
+  const errors = fieldErrors(add.error);
+  const failure = add.error && Object.keys(errors).length === 0 ? add.error.message : (remove.error?.message ?? null);
+
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-medium">Allowed websites</h2>
+      <p className="text-sm text-muted-foreground">
+        Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.
+      </p>
+      {origins.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : origins.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {origins.error.message}
+        </p>
+      ) : origins.data.length === 0 ? (
+        <p className="text-sm">None.</p>
+      ) : (
+        <ul className="grid gap-1">
+          {origins.data.map((o) => (
+            <li key={o.id} className="flex items-center gap-3 text-sm">
+              <code>{o.origin}</code>
+              <span className="text-muted-foreground">{o.description}</span>
+              <Button size="sm" variant="ghost" className="ml-auto" disabled={remove.isPending} onClick={() => remove.mutate(o.id)}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate(
+            { origin: origin.trim(), description: description.trim() },
+            {
+              onSuccess: () => {
+                setOrigin("");
+                setDescription("");
+              },
+            },
+          );
+        }}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="origin">Origin</Label>
+          <Input id="origin" value={origin} required placeholder="https://portal.example.com" onChange={(e) => setOrigin(e.target.value)} />
+          {errors.origin && <p className="text-xs text-destructive">{errors.origin}</p>}
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="origin-description">Description</Label>
+          <Input id="origin-description" value={description} required onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <Button type="submit" variant="outline" disabled={add.isPending}>
+          Allow
+        </Button>
+      </form>
+      {failure && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
     </Card>
   );
 }
@@ -116,6 +190,8 @@ export function IntegrationsPage() {
           </TableBody>
         </Table>
       )}
+
+      <OriginsCard />
     </section>
   );
 }

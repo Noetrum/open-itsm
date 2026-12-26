@@ -90,7 +90,8 @@ is audited.
   unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
   answers 429 with `Retry-After`.
 - **In the web app.** Integration Admins manage all of this on the **Integrations** page. That covers
-  clients, allowed networks and API keys, and permissions for people who also hold `roles.assign`. The
+  clients, allowed networks, allowed websites and API keys. It also covers permissions, for people who
+  also hold `roles.assign`. The
   page also covers webhooks, with their delivery log and redelivery. New API keys and webhook secrets are
   shown once, then never again.
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dateInputValue, keyExpiry, parseCondition, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
 import { IntegrationClientPage } from "@/routes/IntegrationClientPage";
+import { IntegrationsPage } from "@/routes/IntegrationsPage";
 import { WebhookPage } from "@/routes/WebhooksPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
@@ -59,7 +60,11 @@ vi.mock("@/api/queries", () => ({
 
 vi.mock("@/api/integrations", () => ({
   useIntegrationClient: () => ({ isPending: false, isError: false, data: { client, etag: '"3"' } }),
-  useIntegrationClients: () => ({ data: [client] }),
+  useIntegrationClients: () => ({ isPending: false, isError: false, data: [client] }),
+  useCreateIntegrationClient: () => call("createClient"),
+  useAllowedOrigins: () => ({ isPending: false, isError: false, data: [{ id: "o1", origin: "https://portal.example", description: "Portal", createdAt: "" }] }),
+  useAddAllowedOrigin: () => call("addOrigin"),
+  useRemoveAllowedOrigin: () => call("removeOrigin"),
   useUpdateIntegrationClient: () => call("update"),
   useDeleteIntegrationClient: () => call("delete"),
   useClientPermissions: () => ({ isPending: false, data: { permissions: client.permissions, etag: '"4"' } }),
@@ -190,5 +195,21 @@ describe("WebhookPage", () => {
     expect(etag).toBe('"9"');
     options.onSuccess({ secret: "whsec_new" });
     expect(await screen.findByText("whsec_new")).toBeInTheDocument();
+  });
+});
+
+describe("IntegrationsPage", () => {
+  beforeEach(() => {
+    state.calls = {};
+  });
+
+  it("lists clients and allowed websites and adds a website", async () => {
+    await renderWithRouter(<IntegrationsPage />);
+    expect(await screen.findByRole("link", { name: "ERP" })).toHaveAttribute("href", "/integrations/clients/erp");
+    expect(screen.getByText("https://portal.example")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Origin"), "https://other.example");
+    await userEvent.type(screen.getByLabelText("Description"), "Other");
+    await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(call("addOrigin").mutate.mock.calls[0][0]).toEqual({ origin: "https://other.example", description: "Other" });
   });
 });

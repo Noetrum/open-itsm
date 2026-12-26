@@ -221,3 +221,27 @@ export function useRedeliver(id: string) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...webhookKeys.one(id), "deliveries"] }),
   });
 }
+
+export function useAllowedOrigins() {
+  return useQuery({
+    queryKey: ["integrations", "origins"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/integrations/allowed-origins", { signal })),
+  });
+}
+
+export function useAddAllowedOrigin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ origin, description }: { origin: string; description: string }) =>
+      unwrap(await api.POST("/api/v1/integrations/allowed-origins", { body: { origin, description } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["integrations", "origins"] }),
+  });
+}
+
+export function useRemoveAllowedOrigin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/integrations/allowed-origins/{id}", { params: { path: { id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["integrations", "origins"] }),
+  });
+}
