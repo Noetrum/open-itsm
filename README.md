@@ -109,7 +109,8 @@ is audited.
 ### Webhooks and the event feed
 
 Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
-`workitem.note_added`) and automation calls (`automation.webhook`, sent only to the webhook a rule
+`workitem.note_added`, and `workitem.approval_requested`, `workitem.approval_decided` and
+`workitem.approval_completed` with the approval id, status and stage but not who approves) and automation calls (`automation.webhook`, sent only to the webhook a rule
 names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
 with their own permissions. Only clients holding `events.read` get events, by either route.

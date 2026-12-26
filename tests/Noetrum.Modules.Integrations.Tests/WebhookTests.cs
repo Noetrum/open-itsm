@@ -151,6 +151,24 @@ public sealed class PublicEventsTests
     }
 
     [Theory]
+    [InlineData("workitem.approval_requested")]
+    [InlineData("workitem.approval_decided")]
+    [InlineData("workitem.approval_completed")]
+    public void Approval_events_never_carry_who_approves_or_asked(string type)
+    {
+        var id = Guid.NewGuid();
+        var approvalId = Guid.NewGuid();
+        var message = new OutboxMessage(Guid.NewGuid(), type,
+            $$$"""{"id":"{{{id}}}","approvalId":"{{{approvalId}}}","typeKey":"change","status":"Pending","stage":1,"approverIds":["{{{Guid.NewGuid()}}}"],"actorId":"{{{Guid.NewGuid()}}}","requestedById":"{{{Guid.NewGuid()}}}"}""", Now);
+
+        var evt = PublicEvents.From(message, Now);
+
+        Assert.NotNull(evt);
+        Assert.Equal($"workitems/{id:D}", evt.Subject);
+        Assert.Equal(["id", "typeKey", "approvalId", "status", "stage"], evt.Data.Select(p => p.Key));
+    }
+
+    [Theory]
     [InlineData("workitem.deleted", """{"id":"6f9619ff-8b86-d011-b42d-00cf4fc964ff"}""")]
     [InlineData("workitem.created", """not json""")]
     [InlineData("workitem.created", """{"typeKey":"incident"}""")]
