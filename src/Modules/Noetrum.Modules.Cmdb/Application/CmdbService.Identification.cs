@@ -219,10 +219,27 @@ public sealed partial class CmdbService
             return (null, null, false);
         }
 
+        // Stored items went through the type's rules (defaults, derived fields), so compare against what this request
+        // becomes after them too. An invalid request matches nothing; creating it then reports why.
+        var prepared = await schemas.PrepareAsync(type.Key, new JsonObject
+        {
+            ["typeKey"] = type.Key,
+            ["name"] = request.Name?.Trim(),
+            ["description"] = request.Description,
+            ["status"] = (request.Status ?? CiStatus.Active).ToString(),
+            ["ownerGroupId"] = request.OwnerGroupId?.ToString(),
+            ["ext"] = request.Ext?.DeepClone() ?? new JsonObject(),
+        }, previous: null, cancellationToken);
+        if (!prepared.IsValid)
+        {
+            return (null, null, false);
+        }
+
+        var compared = request with { Ext = prepared.Record["ext"] as JsonObject ?? [] };
         var rules = set.Parse();
         for (var i = 0; i < rules.Count; i++)
         {
-            if (ProbeFor(rules[i], request) is not { } probe)
+            if (ProbeFor(rules[i], compared) is not { } probe)
             {
                 continue;
             }

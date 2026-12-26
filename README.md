@@ -615,8 +615,9 @@ the items they're about.
     `cmdb.manage`: the rules decide which items a sync may take over.
   - When a sync's upsert finds nothing linked to its external id, the rules are tried in order. A rule
     applies only if the sync sends a value (text, number or true/false) for each of its fields, and
-    matches items of the same type with exactly those values as sent, before the type's rules run
-    (case and format matter, for the name too: normalize MAC addresses and serial numbers in the sync).
+    matches items of the same type with exactly those values, after the type's rules (defaults, derived
+    fields) have run on what was sent (case and format matter, for the name too: normalize MAC addresses
+    and serial numbers in the sync).
   - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
     `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
     or another integration), are refused with 409 rather than merged; the message doesn't reveal

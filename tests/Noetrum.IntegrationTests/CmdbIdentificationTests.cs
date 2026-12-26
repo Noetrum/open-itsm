@@ -192,6 +192,23 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
     }
 
     [Fact]
+    public async Task Rules_compare_what_the_types_rules_make_of_the_sent_fields()
+    {
+        _postgres.SkipIfUnavailable();
+        var (type, _) = await TypesAsync();
+        var site = Unique("site");
+        var created = await ConfigAdmin.PostAsync($"/api/v1/types/{type}/rules", new { ruleKey = "default_site", kind = "Default", fieldKey = "mac", value = site });
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.OK, (await Manager.PutAsync($"{Rules}/{type}", Body("mac,name"))).StatusCode);
+
+        // People made it without a MAC, so the default filled one in; the sync sends none either, and still matches.
+        var manual = await ManualAsync(type, "kiosk-1", new { });
+        var discovery = await RegisterAsync();
+        var linked = await ItemAsync(await discovery.PutAsync($"{Items}/external/k-{site}", new { typeKey = type, name = "kiosk-1" }), HttpStatusCode.OK);
+        Assert.Equal(manual, linked.Id);
+    }
+
+    [Fact]
     public async Task Concurrent_syncs_claim_an_item_once()
     {
         _postgres.SkipIfUnavailable();
