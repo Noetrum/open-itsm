@@ -68,6 +68,12 @@ public static class CmdbModule
                 + "If-Match is optional; the type can't change (409).")
             .RequirePermission(CorePermissions.CmdbManage);
 
+        cmdb.MapPost("/items/external", CmdbEndpoints.UpsertBatch)
+            .WithName("UpsertConfigurationItemsByExternalId")
+            .WithSummary("Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. "
+                + "Entries are independent; each result is created, updated or failed (with errors).")
+            .RequirePermission(CorePermissions.CmdbManage);
+
         cmdb.MapGet("/items/{id:guid}/relationships", CmdbEndpoints.ListRelationships)
             .WithName("ListConfigurationItemRelationships")
             .WithSummary("The item's relationships in both directions, with the item at the other end.")

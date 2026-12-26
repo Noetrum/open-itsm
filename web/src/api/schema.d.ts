@@ -371,6 +371,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Entries are independent; each result is created, updated or failed (with errors). */
+        post: operations["UpsertConfigurationItemsByExternalId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/items/{id}/relationships": {
         parameters: {
             query?: never;
@@ -2144,6 +2161,27 @@ export interface components {
             label: string;
             isActive: boolean;
             parentKey?: null | string;
+        };
+        CiBatchUpsertEntry: {
+            externalId: string;
+            item: components["schemas"]["CreateConfigurationItemRequest"];
+        };
+        /** @enum {unknown} */
+        CiBatchUpsertOutcome: "Created" | "Updated" | "Failed";
+        CiBatchUpsertRequest: {
+            items: components["schemas"]["CiBatchUpsertEntry"][];
+        };
+        CiBatchUpsertResponse: {
+            items: components["schemas"]["CiBatchUpsertResult"][];
+        };
+        CiBatchUpsertResult: {
+            externalId: string;
+            outcome: components["schemas"]["CiBatchUpsertOutcome"];
+            /** Format: uuid */
+            itemId: null | string;
+            errors?: null | {
+                [key: string]: string[];
+            };
         };
         CiGroupDto: {
             /** Format: uuid */
@@ -4421,6 +4459,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpsertConfigurationItemsByExternalId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiBatchUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBatchUpsertResponse"];
                 };
             };
             /** @description Bad Request */

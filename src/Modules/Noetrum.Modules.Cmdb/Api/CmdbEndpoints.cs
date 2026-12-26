@@ -129,6 +129,13 @@ internal static class CmdbEndpoints
         return result.Value is { } imported ? TypedResults.Ok(imported) : ToProblem<Ok<CiImportResult>>(result.Error);
     }
 
+    public static async Task<Results<Ok<CiBatchUpsertResponse>, ValidationProblem, ProblemHttpResult>> UpsertBatch(
+        CiBatchUpsertRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.UpsertBatchAsync(request, cancellationToken);
+        return result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<CiBatchUpsertResponse>>(result.Error);
+    }
+
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)
         where TSuccess : IResult => error?.Kind switch

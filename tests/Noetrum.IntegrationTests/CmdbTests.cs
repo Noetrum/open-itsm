@@ -206,6 +206,55 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Integrations_sync_many_items_in_one_batch()
+    {
+        _postgres.SkipIfUnavailable();
+        var discovery = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var path = $"{Items}/external";
+        var (a, b, c) = ($"host-{Token()}", $"host-{Token()}", $"host-{Token()}");
+
+        var first = await discovery.PostAsync(path, new
+        {
+            items = new object[]
+            {
+                new { externalId = a, item = new { typeKey = "server", name = "web-01" } },
+                new { externalId = b, item = new { typeKey = "server", name = " " } },
+                new { externalId = c, item = new { typeKey = "server", name = "web-02" } },
+            },
+        });
+        Assert.True(first.StatusCode == HttpStatusCode.OK, await first.Content.ReadAsStringAsync(Ct));
+        var results = (await first.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items;
+        Assert.Equal([CiBatchUpsertOutcome.Created, CiBatchUpsertOutcome.Failed, CiBatchUpsertOutcome.Created], results.Select(r => r.Outcome));
+        Assert.Contains("name", results[1].Errors!.Keys);
+
+        // A failed entry (fields its type rejects, after the item was loaded) leaves nothing behind for the next entry to save.
+        var second = await discovery.PostAsync(path, new
+        {
+            items = new object[]
+            {
+                new { externalId = c, item = (object)new { name = "mutated", ext = new { notAField = 1 } } },
+                new { externalId = a, item = (object)new { name = "web-01.corp" } },
+                new { externalId = $"host-{Token()}", item = (object)new { typeKey = "application", name = "app" } },
+            },
+        });
+        var again = (await second.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items;
+        Assert.Equal([CiBatchUpsertOutcome.Failed, CiBatchUpsertOutcome.Updated, CiBatchUpsertOutcome.Created], again.Select(r => r.Outcome));
+        Assert.Equal(results[0].ItemId, again[1].ItemId);
+        Assert.Equal("web-02", (await ReadAsync(await Manager.GetAsync($"{Items}/{results[2].ItemId}"))).Item.Name);
+        Assert.Equal("web-01.corp", (await ReadAsync(await Manager.GetAsync($"{Items}/{results[0].ItemId}"))).Item.Name);
+        var typeChange = await discovery.PostAsync(path, new { items = new object[] { new { externalId = c, item = new { typeKey = "application", name = "x" } } } });
+        Assert.Equal(CiBatchUpsertOutcome.Failed, Assert.Single((await typeChange.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items).Outcome);
+
+        var one = new { items = new object[] { new { externalId = a, item = new { name = "x" } } } };
+        var repeated = new { items = new object[] { new { externalId = a, item = new { name = "x" } }, new { externalId = a, item = new { name = "y" } } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PostAsync(path, repeated)).StatusCode);
+        var tooMany = new { items = Enumerable.Range(0, 101).Select(i => new { externalId = $"n-{i}", item = new { typeKey = "server", name = "x" } }).ToArray() };
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PostAsync(path, tooMany)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Manager.PostAsync(path, one)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await RegisterAsync("cmdb.read")).PostAsync(path, one)).StatusCode);
+    }
+
+    [Fact]
     public async Task Only_integrations_with_cmdb_manage_sync_valid_ids()
     {
         _postgres.SkipIfUnavailable();

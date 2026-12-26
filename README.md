@@ -514,6 +514,9 @@ the items they're about.
   - The web app says which integration syncs an item, since its next sync replaces manual edits.
     Other integrations can't change it through `PUT /api/v1/cmdb/items/{id}` (403); people with
     `cmdb.manage` can.
+  - `POST /api/v1/cmdb/items/external` with `{"items": [{"externalId", "item"}]}` syncs up to 100
+    items at once, each as the `PUT` above without `If-Match`. Entries succeed or fail on their own;
+    the 200 response gives each one's outcome (`Created`, `Updated`, or `Failed` with errors by field).
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
   and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
   with 409.
