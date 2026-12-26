@@ -28,6 +28,7 @@ public static class MetadataModule
         services.TryAddScoped<MetadataService>();
         services.TryAddScoped<ValueListService>();
         services.TryAddScoped<LifecycleService>();
+        services.TryAddScoped<MetadataPackageService>();
         services.TryAddSingleton<ITypeSchemaService, TypeSchemaService>();
         services.TryAddSingleton<ITypeCatalog, TypeCatalog>();
         services.TryAddSingleton<IValueListReader, ValueListReader>();
@@ -103,6 +104,18 @@ public static class MetadataModule
         types.MapDelete("/{key}/lifecycle", MetadataEndpoints.DeleteLifecycle)
             .WithName("DeleteLifecycle")
             .WithSummary("Remove a type's own lifecycle so it inherits again. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        var packages = api.MapGroup("/metadata/package").WithTags("Metadata");
+
+        packages.MapGet("/", MetadataEndpoints.ExportPackage)
+            .WithName("ExportMetadataPackage")
+            .WithSummary("Admin-defined value lists, types, fields, rules and lifecycles, to import into another environment.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        packages.MapPost("/import", MetadataEndpoints.ImportPackage)
+            .WithName("ImportMetadataPackage")
+            .WithSummary("Add a package's metadata: all of it or, if anything conflicts or is invalid, none. With dryRun=true, only report what would happen.")
             .RequirePermission(CorePermissions.MetadataManage);
 
         var lists = api.MapGroup("/lists").WithTags("Metadata");

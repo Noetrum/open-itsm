@@ -226,6 +226,26 @@ and resolution timestamps rely on. Those categories are fixed once a lifecycle u
 recategorise a status, add a new one and deactivate the old. A work item left in a status its new
 lifecycle doesn't have can move to any active status, so it can always be repaired.
 
+## Metadata packages
+
+Metadata Admins can copy configuration between environments, such as from test to production.
+`GET /api/v1/metadata/package` exports the admin-defined value lists and types, with the fields, rules
+and lifecycles declared on them, including those added to built-in types. The export is a JSON package.
+`POST /api/v1/metadata/package/import` imports one; add `?dryRun=true` to only see what would happen.
+The web app's **Packages** page does both.
+
+Imports only add things:
+
+- New lists, types, fields, rules and lifecycles are created.
+- Lists the target already has gain new values and take the package's labels. Values are never removed.
+- An entry that exists with a different definition is a conflict and is never overwritten.
+
+Each entry is checked as the API call that creates it would be, against the metadata as it will be after
+the entries before it. Types are checked after their parents, wherever they appear in the package. The
+report lists every entry as created, updated, unchanged, conflicting or invalid. If any entry conflicts or
+is invalid, nothing is imported and the response is 422 with the same report. Otherwise everything is
+saved in one transaction. A package holds at most 200 lists, 500 types, 2,000 fields and 2,000 rules.
+
 ## ITIL fields
 
 Incidents, service requests, problems and changes have built-in fields beyond title, description and

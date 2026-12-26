@@ -44,26 +44,15 @@ public sealed partial class ValueListService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (Invalid(ValidateKey(request.Key, "key"), ValidateText(request.Name, "name", 100, required: true), ValidateText(request.Description, "description", 1000, required: false)) is { } invalid)
+        var planned = PlanList(request, await registry.GetAsync(cancellationToken));
+        if (planned.Value is not { } list)
         {
-            return invalid;
+            return planned.Error!;
         }
 
-        if (ValidateItems(request.Items, existingKeys: []) is { } badItems)
+        if (await db.ValueLists.AnyAsync(l => l.Key == request.Key, cancellationToken))
         {
-            return badItems;
-        }
-
-        var hierarchy = await registry.GetAsync(cancellationToken);
-        if (hierarchy.TryGetList(request.Key, out _) || await db.ValueLists.AnyAsync(l => l.Key == request.Key, cancellationToken))
-        {
-            return MetadataError.Conflict("key", $"A value list with key '{request.Key}' already exists.");
-        }
-
-        var list = new ValueList(NewId(), request.Key, request.Name.Trim()) { Description = request.Description?.Trim() };
-        foreach (var (item, index) in request.Items!.Select((item, index) => (item, index)))
-        {
-            list.Items.Add(NewItem(list.Id, item, index));
+            return ListExists(request.Key);
         }
 
         db.ValueLists.Add(list);
@@ -79,7 +68,7 @@ public sealed partial class ValueListService(
                 throw;
             }
 
-            return MetadataError.Conflict("key", $"A value list with key '{request.Key}' already exists.");
+            return ListExists(request.Key);
         }
 
         registry.Invalidate();
@@ -88,29 +77,48 @@ public sealed partial class ValueListService(
         return MetadataResult.Success((await GetAsync(list.Key, cancellationToken))!);
     }
 
-    public async Task<MetadataResult<VersionedValueList>> UpdateAsync(string key, UpdateValueListRequest request, string? ifMatch, CancellationToken cancellationToken)
+    /// <summary>Validates a new list against <paramref name="hierarchy"/> and builds it, without saving.</summary>
+    internal MetadataResult<ValueList> PlanList(CreateValueListRequest request, TypeHierarchy hierarchy)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var (list, error) = await FindForWriteAsync(key, ifMatch, cancellationToken);
-        if (error is not null)
+        if (Invalid(ValidateKey(request.Key, "key"), ValidateText(request.Name, "name", 100, required: true), ValidateText(request.Description, "description", 1000, required: false)) is { } invalid)
         {
-            return error;
+            return invalid;
         }
 
+        if (ValidateItems(request.Items, existingKeys: []) is { } badItems)
+        {
+            return badItems;
+        }
+
+        if (hierarchy.TryGetList(request.Key, out _))
+        {
+            return ListExists(request.Key);
+        }
+
+        var list = new ValueList(NewId(), request.Key, request.Name.Trim()) { Description = request.Description?.Trim() };
+        foreach (var (item, index) in request.Items!.Select((item, index) => (item, index)))
+        {
+            list.Items.Add(NewItem(list.Id, item, index));
+        }
+
+        return MetadataResult.Success(list);
+    }
+
+    /// <summary>Validates new contents for a tracked list against <paramref name="hierarchy"/> and applies them, without saving.</summary>
+    internal MetadataError? ApplyUpdate(ValueList list, UpdateValueListRequest request, TypeHierarchy hierarchy)
+    {
         if (Invalid(ValidateText(request.Name, "name", 100, required: true), ValidateText(request.Description, "description", 1000, required: false)) is { } invalid)
         {
             return invalid;
         }
 
-        if (ValidateItems(request.Items, [.. list!.Items.Select(i => i.Key)]) is { } badItems)
+        if (ValidateItems(request.Items, [.. list.Items.Select(i => i.Key)]) is { } badItems)
         {
             return badItems;
         }
 
-        var candidate = new ListSnapshot(key, request.Name.Trim(), request.Description?.Trim(), isCore: false,
+        var candidate = new ListSnapshot(list.Key, request.Name.Trim(), request.Description?.Trim(), isCore: false,
             request.Items!.Select((i, index) => new ListValue(i.Key, i.Label.Trim(), SortOrderOf(i, index), i.IsActive, i.StateCategory, i.ParentKey)));
-        var hierarchy = await registry.GetAsync(cancellationToken);
         if (CheckLifecyclesStillValid(hierarchy, list.Items, candidate) is { } broken)
         {
             return broken;
@@ -133,6 +141,26 @@ public sealed partial class ValueListService(
             {
                 list.Items.Add(NewItem(list.Id, item, index));
             }
+        }
+
+        return null;
+    }
+
+    private static MetadataError ListExists(string key) => MetadataError.Conflict("key", $"A value list with key '{key}' already exists.");
+
+    public async Task<MetadataResult<VersionedValueList>> UpdateAsync(string key, UpdateValueListRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var (found, error) = await FindForWriteAsync(key, ifMatch, cancellationToken);
+        if (found is not { } list)
+        {
+            return error!;
+        }
+
+        if (ApplyUpdate(list, request, await registry.GetAsync(cancellationToken)) is { } invalid)
+        {
+            return invalid;
         }
 
         // Item changes don't touch the list row, so force an UPDATE of it: that is what moves the ETag and
@@ -357,7 +385,7 @@ public sealed partial class ValueListService(
         return null;
     }
 
-    private static int SortOrderOf(ValueListItemRequest item, int index) => item.SortOrder ?? (index + 1) * 10;
+    internal static int SortOrderOf(ValueListItemRequest item, int index) => item.SortOrder ?? (index + 1) * 10;
 
     private ValueListItem NewItem(Guid listId, ValueListItemRequest item, int index) =>
         new(NewId(), listId, item.Key, item.Label.Trim())

@@ -5,6 +5,7 @@ import { NewWorkItemPage } from "./NewWorkItemPage";
 import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from "./ApprovalPoliciesPage";
 import { ApprovalsPage } from "./ApprovalsPage";
 import { ChangeCalendarPage } from "./ChangeCalendarPage";
+import { MetadataPackagePage } from "./MetadataPackagePage";
 import { QuickActionsPage } from "./QuickActionsPage";
 import { DashboardPage } from "./DashboardPage";
 import { CmdbImportPage } from "./CmdbImportPage";
@@ -135,6 +136,7 @@ const approvalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ap
 const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: DashboardPage });
 
 const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/quick-actions", component: QuickActionsPage });
+const metadataPackageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/metadata-package", component: MetadataPackagePage });
 
 const changeCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change-calendar", component: ChangeCalendarPage });
 
@@ -209,6 +211,7 @@ export const router = createRouter({
     approvalsRoute,
     changeCalendarRoute,
     quickActionsRoute,
+    metadataPackageRoute,
     dashboardRoute,
     approvalPoliciesRoute,
     newApprovalPolicyRoute,

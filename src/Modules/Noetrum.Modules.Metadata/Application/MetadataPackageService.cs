@@ -1,0 +1,473 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Metadata.Data;
+using Noetrum.Modules.Metadata.Domain;
+
+namespace Noetrum.Modules.Metadata.Application;
+
+/// <summary>
+/// Exports admin-defined metadata as a package and imports packages. An import only adds: new lists, types,
+/// fields, rules and lifecycles, and new or relabelled values on existing lists. Anything else that differs is
+/// a conflict. Every entry is checked as the API call that creates it would check it, against the metadata as it
+/// will be after the entries before it, and the whole package is saved in one transaction or not at all.
+/// </summary>
+public sealed partial class MetadataPackageService(
+    MetadataDbContext db,
+    TypeRegistry registry,
+    MetadataService metadata,
+    ValueListService valueLists,
+    LifecycleService lifecycles,
+    ILogger<MetadataPackageService> logger)
+{
+    public const int MaxLists = 200;
+    public const int MaxTypes = 500;
+    public const int MaxFields = 2000;
+    public const int MaxRules = 2000;
+
+    public async Task<MetadataPackage> ExportAsync(CancellationToken cancellationToken)
+    {
+        var state = await LoadAsync(tracked: false, cancellationToken);
+        var hierarchy = state.Hierarchy();
+
+        var declaring = state.Fields.Select(f => f.TypeKey)
+            .Concat(state.Rules.Select(r => r.TypeKey))
+            .Concat(state.Lifecycles.Select(l => l.TypeKey))
+            .Concat(state.Types.Select(t => t.Key))
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Parents before children, so the package imports in order.
+        var types = hierarchy.Types
+            .Where(t => declaring.Contains(t.Key))
+            .OrderBy(t => hierarchy.Lineage(t.Key).Count)
+            .ThenBy(t => t.Key, StringComparer.Ordinal)
+            .Select(t => new PackageType(
+                t.Key,
+                t.IsCore ? null : t.Name,
+                t.IsCore ? null : t.ParentKey,
+                t.IsCore ? null : t.Description,
+                !t.IsCore && t.IsAbstract,
+                [.. hierarchy.TryResolve(t.Key, out var resolved) ? resolved.Fields.Where(f => f.TypeKey == t.Key).Select(ToRequest) : []],
+                [.. hierarchy.DeclaredRules(t.Key).OrderBy(r => r.RuleKey, StringComparer.Ordinal).Select(ToRequest)],
+                hierarchy.TryGetDeclaredLifecycle(t.Key, out var lifecycle) ? ToRequest(lifecycle) : null))
+            .ToList();
+
+        var lists = state.Lists.OrderBy(l => l.Key, StringComparer.Ordinal).Select(ToRequest).ToList();
+        LogExported(logger, lists.Count, types.Count);
+        return new MetadataPackage(MetadataPackage.CurrentFormatVersion, lists, types);
+    }
+
+    public async Task<MetadataResult<MetadataImportResult>> ImportAsync(MetadataPackage package, bool dryRun, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        if (CheckShape(package) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var state = await LoadAsync(tracked: true, cancellationToken);
+        var knownProblems = state.Hierarchy().Problems.ToHashSet(StringComparer.Ordinal);
+        var results = new List<PackageItemResult>();
+
+        foreach (var list in package.ValueLists ?? [])
+        {
+            results.Add(ImportList(state, list));
+        }
+
+        foreach (var type in OrderTypes(package.Types ?? [], state))
+        {
+            results.Add(ImportType(state, type));
+        }
+
+        foreach (var type in package.Types ?? [])
+        {
+            results.AddRange((type.Fields ?? []).Select(field => ImportField(state, type.Key, field)));
+        }
+
+        foreach (var type in package.Types ?? [])
+        {
+            results.AddRange((type.Rules ?? []).Select(rule => ImportRule(state, type.Key, rule)));
+        }
+
+        foreach (var type in package.Types ?? [])
+        {
+            if (type.Lifecycle is { } lifecycle)
+            {
+                results.Add(ImportLifecycle(state, type.Key, lifecycle));
+            }
+        }
+
+        // The per-entry checks should catch everything; this is the backstop against a combination they miss.
+        results.AddRange(state.Hierarchy().Problems
+            .Where(p => !knownProblems.Contains(p))
+            .Select(p => new PackageItemResult("package", string.Empty, PackageOutcome.Invalid, [p])));
+
+        var failed = results.Count(r => r.Outcome is PackageOutcome.Conflict or PackageOutcome.Invalid);
+        var changes = results.Count(r => r.Outcome is PackageOutcome.Created or PackageOutcome.Updated);
+        if (dryRun || failed > 0)
+        {
+            db.ChangeTracker.Clear();
+            LogNotApplied(logger, dryRun, changes, failed);
+            return MetadataResult.Success(new MetadataImportResult(Applied: false, dryRun, results));
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            // A unique key or a list's version: someone changed metadata while the package was checked.
+            LogImportRaced(logger, ex);
+            return MetadataError.Conflict(string.Empty, "Metadata changed while the package was being imported. Try again.");
+        }
+        finally
+        {
+            registry.Invalidate();
+        }
+
+        LogImported(logger, changes);
+        return MetadataResult.Success(new MetadataImportResult(Applied: true, DryRun: false, results));
+    }
+
+    private static MetadataError? CheckShape(MetadataPackage package)
+    {
+        if (package.FormatVersion != MetadataPackage.CurrentFormatVersion)
+        {
+            return MetadataError.Invalid("formatVersion", $"Only format version {MetadataPackage.CurrentFormatVersion} is supported.");
+        }
+
+        var lists = package.ValueLists ?? [];
+        var types = package.Types ?? [];
+        if (lists.Any(l => l is null) || types.Any(t => t is null || (t.Fields?.Any(f => f is null) ?? false) || (t.Rules?.Any(r => r is null) ?? false)))
+        {
+            return MetadataError.Invalid("package", "Entries can't be null.");
+        }
+
+        if (lists.Count > MaxLists || types.Count > MaxTypes
+            || types.Sum(t => t.Fields?.Count ?? 0) > MaxFields || types.Sum(t => t.Rules?.Count ?? 0) > MaxRules)
+        {
+            return MetadataError.Invalid("package", $"A package holds at most {MaxLists} lists, {MaxTypes} types, {MaxFields} fields and {MaxRules} rules.");
+        }
+
+        if (Duplicate(lists.Select(l => l.Key)) is { } list)
+        {
+            return MetadataError.Invalid("valueLists", $"Value list '{list}' appears more than once.");
+        }
+
+        if (Duplicate(types.Select(t => t.Key)) is { } type)
+        {
+            return MetadataError.Invalid("types", $"Type '{type}' appears more than once.");
+        }
+
+        return null;
+    }
+
+    private static string? Duplicate(IEnumerable<string> keys) =>
+        keys.GroupBy(k => k, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1)?.Key;
+
+    /// <summary>New types after the existing or packaged types they derive from; the rest keep package order.</summary>
+    private static List<PackageType> OrderTypes(IReadOnlyList<PackageType> types, PackageState state)
+    {
+        var hierarchy = state.Hierarchy();
+        var placed = new HashSet<string>(StringComparer.Ordinal);
+        var ordered = new List<PackageType>();
+        var pending = types.ToList();
+        while (pending.Count > 0)
+        {
+            var ready = pending.Where(t => t.ParentKey is null || hierarchy.TryGet(t.Key, out _) || hierarchy.TryGet(t.ParentKey, out _) || placed.Contains(t.ParentKey)).ToList();
+            if (ready.Count == 0)
+            {
+                // Missing or circular parents: left for the type checks to report.
+                ordered.AddRange(pending);
+                break;
+            }
+
+            ordered.AddRange(ready);
+            placed.UnionWith(ready.Select(t => t.Key));
+            pending.RemoveAll(ready.Contains);
+        }
+
+        return ordered;
+    }
+
+    private PackageItemResult ImportList(PackageState state, CreateValueListRequest request)
+    {
+        const string Kind = "valueList";
+        var key = request.Key ?? string.Empty;
+        if (CoreValueLists.All.Any(l => l.Key == key))
+        {
+            return Result(Kind, key, PackageOutcome.Conflict, $"'{key}' is a built-in list.");
+        }
+
+        if (state.Lists.FirstOrDefault(l => l.Key == key) is not { } existing)
+        {
+            var planned = valueLists.PlanList(request, state.Hierarchy());
+            if (planned.Value is not { } list)
+            {
+                return Failed(Kind, key, planned.Error!);
+            }
+
+            db.ValueLists.Add(list);
+            state.Lists.Add(list);
+            return Result(Kind, key, PackageOutcome.Created);
+        }
+
+        var items = request.Items ?? [];
+        var differs = !SameText(existing.Name, request.Name) || !SameText(existing.Description, request.Description)
+            || items.Select((item, index) => (item, index)).Any(p => existing.Items.FirstOrDefault(i => i.Key == p.item?.Key) is not { } current || !SameValue(current, p.item, p.index));
+        if (!differs)
+        {
+            return Result(Kind, key, PackageOutcome.Unchanged);
+        }
+
+        // Values only the target has stay, after the packaged ones: values are never removed.
+        var packaged = items.Select(i => i?.Key).ToHashSet(StringComparer.Ordinal);
+        var kept = existing.Items.Where(i => !packaged.Contains(i.Key)).OrderBy(i => i.SortOrder)
+            .Select(i => new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey));
+        var merged = new UpdateValueListRequest(request.Name, request.Description, [.. items, .. kept]);
+        if (valueLists.ApplyUpdate(existing, merged, state.Hierarchy()) is { } error)
+        {
+            return Failed(Kind, key, error);
+        }
+
+        // Item changes alone don't touch the list row; updating it moves the ETag and catches a concurrent edit.
+        db.Entry(existing).Property(l => l.Name).IsModified = true;
+        return Result(Kind, key, PackageOutcome.Updated);
+    }
+
+    private PackageItemResult ImportType(PackageState state, PackageType type)
+    {
+        const string Kind = "type";
+        var hierarchy = state.Hierarchy();
+        if (hierarchy.TryGet(type.Key ?? string.Empty, out var existing))
+        {
+            if (type.Name is null && type.ParentKey is null)
+            {
+                return Result(Kind, type.Key!, PackageOutcome.Unchanged);
+            }
+
+            var differences = new List<string>();
+            AddIf(differences, !SameText(existing.Name, type.Name), "name");
+            AddIf(differences, existing.ParentKey != type.ParentKey, "parentKey");
+            AddIf(differences, !existing.IsCore && !SameText(existing.Description, type.Description), "description");
+            AddIf(differences, existing.IsAbstract != type.IsAbstract, "isAbstract");
+            return differences.Count == 0
+                ? Result(Kind, type.Key!, PackageOutcome.Unchanged)
+                : Result(Kind, type.Key!, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.");
+        }
+
+        if (type.Name is null || type.ParentKey is null)
+        {
+            return Result(Kind, type.Key ?? string.Empty, PackageOutcome.Invalid, "This environment has no such type, so the package must give its name and parentKey.");
+        }
+
+        var planned = metadata.PlanType(new CreateTypeRequest(type.Key!, type.Name, type.ParentKey, type.Description, type.IsAbstract), hierarchy);
+        if (planned.Value is not { } created)
+        {
+            return Failed(Kind, type.Key ?? string.Empty, planned.Error!);
+        }
+
+        db.Types.Add(created);
+        state.Types.Add(created);
+        return Result(Kind, type.Key!, PackageOutcome.Created);
+    }
+
+    private PackageItemResult ImportField(PackageState state, string typeKey, AddFieldRequest request)
+    {
+        const string Kind = "field";
+        var key = $"{typeKey}.{request.Key}";
+        if (state.Fields.FirstOrDefault(f => f.TypeKey == typeKey && f.Key == request.Key) is { } existing)
+        {
+            return Compared(Kind, key, FieldDifferences(ToRequest(existing), request));
+        }
+
+        var planned = metadata.PlanField(typeKey, request, state.Hierarchy());
+        if (planned.Value is not { } field)
+        {
+            return Failed(Kind, key, planned.Error!);
+        }
+
+        db.Fields.Add(field);
+        state.Fields.Add(field);
+        return Result(Kind, key, PackageOutcome.Created);
+    }
+
+    private PackageItemResult ImportRule(PackageState state, string typeKey, AddRuleRequest request)
+    {
+        const string Kind = "rule";
+        var key = $"{typeKey}.{request.RuleKey}";
+        if (state.Rules.FirstOrDefault(r => r.TypeKey == typeKey && r.RuleKey == request.RuleKey) is { } existing)
+        {
+            return Compared(Kind, key, RuleDifferences(ToRequest(existing), request));
+        }
+
+        var planned = metadata.PlanRule(typeKey, request, state.Hierarchy());
+        if (planned.Value is not { } rule)
+        {
+            return Failed(Kind, key, planned.Error!);
+        }
+
+        db.Rules.Add(rule);
+        state.Rules.Add(rule);
+        return Result(Kind, key, PackageOutcome.Created);
+    }
+
+    private PackageItemResult ImportLifecycle(PackageState state, string typeKey, SetLifecycleRequest request)
+    {
+        const string Kind = "lifecycle";
+        var hierarchy = state.Hierarchy();
+        if (hierarchy.TryGetDeclaredLifecycle(typeKey, out var existing))
+        {
+            var current = ToRequest(existing);
+            var differences = new List<string>();
+            AddIf(differences, current.StatusListKey != request.StatusListKey, "statusListKey");
+            AddIf(differences, current.InitialStatus != request.InitialStatus, "initialStatus");
+            AddIf(differences, !SameTransitions(current.Transitions!, request.Transitions), "transitions");
+            return Compared(Kind, typeKey, differences);
+        }
+
+        var planned = lifecycles.PlanNew(typeKey, request, hierarchy);
+        if (planned.Value is not { } lifecycle)
+        {
+            return Failed(Kind, typeKey, planned.Error!);
+        }
+
+        db.Lifecycles.Add(lifecycle);
+        state.Lifecycles.Add(lifecycle);
+        return Result(Kind, typeKey, PackageOutcome.Created);
+    }
+
+    private static List<string> FieldDifferences(AddFieldRequest current, AddFieldRequest packaged)
+    {
+        var differences = new List<string>();
+        AddIf(differences, !SameText(current.Label, packaged.Label), "label");
+        AddIf(differences, current.Type != packaged.Type, "type");
+        AddIf(differences, !SameText(current.Description, packaged.Description), "description");
+        AddIf(differences, current.IsRequired != packaged.IsRequired, "isRequired");
+        AddIf(differences, !JsonNode.DeepEquals(current.RequiredWhen, packaged.RequiredWhen), "requiredWhen");
+        AddIf(differences, !(current.Options ?? []).SequenceEqual(packaged.Options ?? [], StringComparer.Ordinal), "options");
+        AddIf(differences, current.ReferenceTypeKey != packaged.ReferenceTypeKey, "referenceTypeKey");
+        AddIf(differences, current.MaxLength != packaged.MaxLength, "maxLength");
+        AddIf(differences, current.IsIndexed != packaged.IsIndexed, "isIndexed");
+        AddIf(differences, current.SortOrder != packaged.SortOrder, "sortOrder");
+        AddIf(differences, current.ListKey != packaged.ListKey, "listKey");
+        return differences;
+    }
+
+    private static List<string> RuleDifferences(AddRuleRequest current, AddRuleRequest packaged)
+    {
+        var differences = new List<string>();
+        AddIf(differences, current.Kind != packaged.Kind, "kind");
+        AddIf(differences, !JsonNode.DeepEquals(current.Condition, packaged.Condition), "condition");
+        AddIf(differences, !SameText(current.Message, packaged.Message), "message");
+        AddIf(differences, current.FieldKey != packaged.FieldKey, "fieldKey");
+        AddIf(differences, current.Priority != packaged.Priority, "priority");
+        AddIf(differences, current.IsDisabled != packaged.IsDisabled, "isDisabled");
+        AddIf(differences, !JsonNode.DeepEquals(current.Value, packaged.Value), "value");
+        AddIf(differences, !JsonNode.DeepEquals(current.Assignments, packaged.Assignments), "assignments");
+        AddIf(differences, !(current.AllowedOptions ?? []).SequenceEqual(packaged.AllowedOptions ?? [], StringComparer.Ordinal), "allowedOptions");
+        return differences;
+    }
+
+    private static bool SameTransitions(IReadOnlyDictionary<string, IReadOnlyList<string>> current, IReadOnlyDictionary<string, IReadOnlyList<string>>? packaged)
+    {
+        // A status without targets is final either way, whether it is listed with none or left out.
+        static Dictionary<string, HashSet<string>> Normalize(IReadOnlyDictionary<string, IReadOnlyList<string>>? transitions) =>
+            (transitions ?? new Dictionary<string, IReadOnlyList<string>>())
+                .Where(t => t.Value is { Count: > 0 })
+                .ToDictionary(t => t.Key, t => t.Value.ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
+
+        var a = Normalize(current);
+        var b = Normalize(packaged);
+        return a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var targets) && targets.SetEquals(t.Value));
+    }
+
+    private static bool SameValue(ValueListItem current, ValueListItemRequest? packaged, int index) =>
+        packaged is not null
+        && SameText(current.Label, packaged.Label)
+        && current.SortOrder == ValueListService.SortOrderOf(packaged, index)
+        && current.IsActive == packaged.IsActive
+        && current.StateCategory == packaged.StateCategory
+        && current.ParentKey == packaged.ParentKey;
+
+    private static bool SameText(string? current, string? packaged) =>
+        string.Equals(Blank(current), Blank(packaged), StringComparison.Ordinal);
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static void AddIf(List<string> differences, bool differs, string name)
+    {
+        if (differs)
+        {
+            differences.Add(name);
+        }
+    }
+
+    private static PackageItemResult Compared(string kind, string key, List<string> differences) =>
+        differences.Count == 0
+            ? Result(kind, key, PackageOutcome.Unchanged)
+            : Result(kind, key, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.");
+
+    private static PackageItemResult Failed(string kind, string key, MetadataError error) =>
+        new(kind, key, error.Kind == MetadataErrorKind.Conflict ? PackageOutcome.Conflict : PackageOutcome.Invalid,
+            [.. error.Errors.SelectMany(e => e.Value.Select(m => e.Key.Length == 0 ? m : $"{e.Key}: {m}"))]);
+
+    private static PackageItemResult Result(string kind, string key, PackageOutcome outcome, params string[] messages) => new(kind, key, outcome, messages);
+
+    private static CreateValueListRequest ToRequest(ValueList list) => new(
+        list.Key,
+        list.Name,
+        list.Description,
+        [.. list.Items.OrderBy(i => i.SortOrder).ThenBy(i => i.Key, StringComparer.Ordinal)
+            .Select(i => new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey))]);
+
+    private static AddFieldRequest ToRequest(FieldDefinition f) => new(
+        f.Key, f.Label, f.FieldType, f.Description, f.IsRequired, (JsonObject?)f.RequiredWhen?.DeepClone(),
+        f.Options.Count == 0 ? null : [.. f.Options], f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.SortOrder, f.ListKey);
+
+    private static AddRuleRequest ToRequest(RuleDefinition r) => new(
+        r.RuleKey, (JsonObject?)r.Condition?.DeepClone(), r.Message, r.FieldKey, r.Priority, r.IsDisabled, r.Kind,
+        r.Value?.DeepClone(), (JsonObject?)r.Assignments?.DeepClone(), r.AllowedOptions.Count == 0 ? null : [.. r.AllowedOptions]);
+
+    private static SetLifecycleRequest ToRequest(LifecycleSnapshot l) => new(
+        l.Statuses.Key,
+        l.InitialStatus,
+        l.Transitions.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal));
+
+    private async Task<PackageState> LoadAsync(bool tracked, CancellationToken cancellationToken)
+    {
+        IQueryable<T> Query<T>(IQueryable<T> source)
+            where T : class => tracked ? source : source.AsNoTracking();
+
+        return new PackageState(
+            await Query(db.Types).ToListAsync(cancellationToken),
+            await Query(db.Fields).ToListAsync(cancellationToken),
+            await Query(db.Rules).ToListAsync(cancellationToken),
+            await Query(db.ValueLists.Include(l => l.Items)).ToListAsync(cancellationToken),
+            await Query(db.Lifecycles).ToListAsync(cancellationToken));
+    }
+
+    /// <summary>The metadata as it will be once the entries checked so far are saved.</summary>
+    private sealed record PackageState(
+        List<TypeDefinition> Types,
+        List<FieldDefinition> Fields,
+        List<RuleDefinition> Rules,
+        List<ValueList> Lists,
+        List<LifecycleDefinition> Lifecycles)
+    {
+        public TypeHierarchy Hierarchy() => new(Types, Fields, Rules, Lists, Lifecycles);
+    }
+
+    [LoggerMessage(EventId = 3230, Level = LogLevel.Information, Message = "Exported a metadata package with {Lists} value lists and {Types} types")]
+    private static partial void LogExported(ILogger logger, int lists, int types);
+
+    [LoggerMessage(EventId = 3231, Level = LogLevel.Information, Message = "Imported a metadata package: {Changes} changes")]
+    private static partial void LogImported(ILogger logger, int changes);
+
+    [LoggerMessage(EventId = 3232, Level = LogLevel.Information, Message = "Metadata package not applied (dry run {DryRun}): {Changes} changes, {Failed} conflicting or invalid entries")]
+    private static partial void LogNotApplied(ILogger logger, bool dryRun, int changes, int failed);
+
+    [LoggerMessage(EventId = 3233, Level = LogLevel.Warning, Message = "Metadata package import lost a race with another change")]
+    private static partial void LogImportRaced(ILogger logger, Exception exception);
+}

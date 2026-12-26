@@ -187,6 +187,26 @@ internal static class MetadataEndpoints
         return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
     }
 
+    public static async Task<Ok<MetadataPackage>> ExportPackage(MetadataPackageService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ExportAsync(cancellationToken));
+
+    /// <summary>200 when applied or for a dry run; 422 with the same report when the package was refused.</summary>
+    public static async Task<Results<Ok<MetadataImportResult>, UnprocessableEntity<MetadataImportResult>, ValidationProblem, ProblemHttpResult>> ImportPackage(
+        MetadataPackage package, MetadataPackageService service, CancellationToken cancellationToken, bool dryRun = false)
+    {
+        var result = await service.ImportAsync(package, dryRun, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return error.Kind switch
+            {
+                MetadataErrorKind.Conflict => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: error.Errors.Values.First()[0]),
+                _ => TypedResults.ValidationProblem(error.Errors),
+            };
+        }
+
+        return result.Value!.Applied || dryRun ? TypedResults.Ok(result.Value) : TypedResults.UnprocessableEntity(result.Value);
+    }
+
     private static void SetETag(HttpResponse response, uint? version)
     {
         if (version is { } v)

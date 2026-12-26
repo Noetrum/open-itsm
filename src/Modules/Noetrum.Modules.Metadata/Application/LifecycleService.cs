@@ -50,27 +50,13 @@ public sealed partial class LifecycleService(
         ArgumentNullException.ThrowIfNull(request);
 
         var hierarchy = await registry.GetAsync(cancellationToken);
-        if (!hierarchy.TryResolve(typeKey, out var resolved))
-        {
-            return MetadataError.NotFound($"Type '{typeKey}' does not exist.");
-        }
-
-        if (resolved.Type.Family != BaseFamily.WorkItem)
-        {
-            return MetadataError.Invalid("typeKey", $"Only work item types have lifecycles; '{typeKey}' is a {resolved.Type.Family} type.");
-        }
-
-        if (request.StatusListKey is null || !hierarchy.TryGetList(request.StatusListKey, out var statuses))
-        {
-            return MetadataError.Invalid("statusListKey", $"Value list '{request.StatusListKey}' does not exist.");
-        }
-
-        var transitions = request.Transitions ?? new Dictionary<string, IReadOnlyList<string>>();
-        if (Invalid(LifecycleChecks.Validate(statuses, request.InitialStatus, transitions)) is { } invalid)
+        if (Check(typeKey, request, hierarchy) is { } invalid)
         {
             return invalid;
         }
 
+        hierarchy.TryGetList(request.StatusListKey, out var statuses);
+        var transitions = request.Transitions ?? new Dictionary<string, IReadOnlyList<string>>();
         var existing = await db.Lifecycles.SingleOrDefaultAsync(l => l.TypeKey == typeKey, cancellationToken);
         var stored = ToJson(transitions);
         if (existing is null)
@@ -104,6 +90,43 @@ public sealed partial class LifecycleService(
         LogLifecycleSet(logger, typeKey, statuses.Key, existing is null);
         LogWarnings(typeKey, await registry.GetAsync(cancellationToken));
         return await GetAsync(typeKey, cancellationToken);
+    }
+
+    /// <summary>Validates a lifecycle for a type that has none of its own and builds it, without saving.</summary>
+    internal MetadataResult<LifecycleDefinition> PlanNew(string typeKey, SetLifecycleRequest request, TypeHierarchy hierarchy)
+    {
+        if (Check(typeKey, request, hierarchy) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (hierarchy.TryGetDeclaredLifecycle(typeKey, out _))
+        {
+            return MetadataError.Conflict("lifecycle", $"Type '{typeKey}' already has its own lifecycle.");
+        }
+
+        hierarchy.TryGetList(request.StatusListKey, out var statuses);
+        return MetadataResult.Success(new LifecycleDefinition(NewId(), typeKey, statuses!.Key, request.InitialStatus, ToJson(request.Transitions ?? new Dictionary<string, IReadOnlyList<string>>())));
+    }
+
+    private static MetadataError? Check(string typeKey, SetLifecycleRequest request, TypeHierarchy hierarchy)
+    {
+        if (!hierarchy.TryResolve(typeKey, out var resolved))
+        {
+            return MetadataError.NotFound($"Type '{typeKey}' does not exist.");
+        }
+
+        if (resolved.Type.Family != BaseFamily.WorkItem)
+        {
+            return MetadataError.Invalid("typeKey", $"Only work item types have lifecycles; '{typeKey}' is a {resolved.Type.Family} type.");
+        }
+
+        if (request.StatusListKey is null || !hierarchy.TryGetList(request.StatusListKey, out var statuses))
+        {
+            return MetadataError.Invalid("statusListKey", $"Value list '{request.StatusListKey}' does not exist.");
+        }
+
+        return Invalid(LifecycleChecks.Validate(statuses, request.InitialStatus, request.Transitions ?? new Dictionary<string, IReadOnlyList<string>>()));
     }
 
     /// <summary>Deletes the type's own lifecycle; it then inherits its ancestor's or the default again.</summary>

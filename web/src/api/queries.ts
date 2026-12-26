@@ -963,3 +963,28 @@ export function useDeleteView() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["saved-views"] }),
   });
 }
+
+export type MetadataPackage = Schemas["MetadataPackage"];
+export type MetadataImportResult = Schemas["MetadataImportResult"];
+
+export async function exportMetadataPackage(): Promise<MetadataPackage> {
+  return unwrap(await api.GET("/api/v1/metadata/package"));
+}
+
+/** Imports a package, or with dryRun only reports what would happen. A refused package (422) resolves with its report. */
+export function useImportMetadataPackage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ pkg, dryRun }: { pkg: MetadataPackage; dryRun: boolean }) => {
+      const result = await api.POST("/api/v1/metadata/package/import", { params: { query: { dryRun } }, body: pkg });
+      if (result.response.status === 422 && result.error) return result.error as MetadataImportResult;
+      return unwrap(result);
+    },
+    onSuccess: (result) => {
+      if (result.applied) {
+        void queryClient.invalidateQueries({ queryKey: ["types"] });
+        void queryClient.invalidateQueries({ queryKey: ["lists"] });
+      }
+    },
+  });
+}
