@@ -841,6 +841,9 @@ cd web && pnpm lint && pnpm typecheck && pnpm test
   `UPDATE_SNAPSHOTS=1 dotnet test --project tests/Noetrum.Host.Tests`, then `pnpm generate:api` in
   `web/`, and review the diff.
 - Migrations are generated with `dotnet tool run dotnet-ef`, never edited by hand.
+- Console logs are JSON outside Development (one object per line, with control characters escaped), so a
+  line break in a mail subject or alert field can't forge log entries. Development keeps the plain
+  formatter (`Logging:Console:FormatterName`).
 
 ## Contributing
 
