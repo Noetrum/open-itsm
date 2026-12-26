@@ -368,6 +368,19 @@ weeks at a time, day by day, with windows that overlap each other flagged as pos
 reads the work item list with a filter (`coreTypeKey` is `change`, the window overlaps the range), so
 staff see only the changes their access allows.
 
+### Risk assessment
+
+A change's risk can come from answers instead of a guess. Add the questions as choice fields on a change
+type, then add a set-fields rule that assigns `risk` from them. The rule runs on every save, so the risk
+follows the answers and overrides any value the requester picks. For example:
+
+```json
+{"risk": {"if": [
+  {"and": [{"==": [{"var": "ext.outage"}, "yes"]}, {"==": [{"var": "ext.tested"}, "no"]}]}, 1,
+  {"or": [{"==": [{"var": "ext.outage"}, "yes"]}, {"==": [{"var": "ext.tested"}, "no"]}]}, 2,
+  3]}}
+```
+
 ## Automation
 
 Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never

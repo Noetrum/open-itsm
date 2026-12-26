@@ -283,7 +283,8 @@ several ways and mixed per environment:
 
 - Problem records linked to incidents.
 - Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
-  overlapping windows) and risk assessment.
+  overlapping windows) and risk assessment (built: questions as fields, scored by a
+  set-fields rule).
 
 ### Phase 6: Reporting and connectors
 

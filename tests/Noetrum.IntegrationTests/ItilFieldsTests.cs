@@ -208,4 +208,48 @@ public sealed class ItilFieldsTests : IClassFixture<PostgresFixture>, IDisposabl
         var (byPerson, _) = await ReadAsync(await DeskManager.PostAsync(WorkItems, new { typeKey = "incident", title = "Printer jam" }), HttpStatusCode.Created);
         Assert.Null(byPerson.Itil.Channel);
     }
+
+    private static readonly string[] YesNo = ["yes", "no"];
+
+    [Fact]
+    public async Task Change_risk_is_assessed_from_questions_by_a_set_fields_rule()
+    {
+        _postgres.SkipIfUnavailable();
+        var admin = new ApiClient(_http!, "itil-cfg", "itsm-config-admins");
+        var type = $"risky_{Guid.NewGuid():N}"[..24];
+        async Task Created(string url, object body)
+        {
+            var response = await admin.PostAsync(url, body);
+            Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        }
+
+        await Created("/api/v1/types", new { key = type, name = "Assessed change", parentKey = "change" });
+        await Created($"/api/v1/types/{type}/fields", new { key = "outage", label = "Causes an outage?", type = "Choice", options = YesNo, isRequired = true });
+        await Created($"/api/v1/types/{type}/fields", new { key = "tested", label = "Tested in staging?", type = "Choice", options = YesNo, isRequired = true });
+        await Created($"/api/v1/types/{type}/rules", new
+        {
+            ruleKey = "assess_risk",
+            kind = "SetFields",
+            assignments = JsonNode.Parse("""
+                {"risk": {"if": [
+                  {"and": [{"==": [{"var": "ext.outage"}, "yes"]}, {"==": [{"var": "ext.tested"}, "no"]}]}, 1,
+                  {"or": [{"==": [{"var": "ext.outage"}, "yes"]}, {"==": [{"var": "ext.tested"}, "no"]}]}, 2,
+                  3]}}
+                """),
+        });
+
+        // The answers decide the risk, whatever the requester picked.
+        var (change, etag) = await ReadAsync(await DeskManager.PostAsync(WorkItems, new
+        {
+            typeKey = type,
+            title = "Upgrade the database",
+            changeType = "normal",
+            risk = 3,
+            ext = new { outage = "yes", tested = "yes" },
+        }), HttpStatusCode.Created);
+        Assert.Equal(2, change.Itil.Risk);
+
+        var (untested, _) = await ReadAsync(await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"ext":{"tested":"no"}}""", etag));
+        Assert.Equal(1, untested.Itil.Risk);
+    }
 }
