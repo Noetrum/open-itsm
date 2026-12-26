@@ -6,6 +6,9 @@ import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from 
 import { ApprovalsPage } from "./ApprovalsPage";
 import { ChangeCalendarPage } from "./ChangeCalendarPage";
 import { AuditLogPage } from "./AuditLogPage";
+import { IntegrationClientPage } from "./IntegrationClientPage";
+import { IntegrationsPage } from "./IntegrationsPage";
+import { WebhookPage, WebhooksPage } from "./WebhooksPage";
 import { MetadataPackagePage } from "./MetadataPackagePage";
 import { QuickActionsPage } from "./QuickActionsPage";
 import { DashboardPage } from "./DashboardPage";
@@ -140,6 +143,28 @@ const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const metadataPackageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/metadata-package", component: MetadataPackagePage });
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditLogPage });
 
+const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: IntegrationsPage });
+
+const integrationClientRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/integrations/clients/$clientId",
+  component: function IntegrationClientRoute() {
+    const { clientId } = integrationClientRoute.useParams();
+    return <IntegrationClientPage key={clientId} clientId={clientId} />;
+  },
+});
+
+const webhooksRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations/webhooks", component: WebhooksPage });
+
+const webhookRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/integrations/webhooks/$id",
+  component: function WebhookRoute() {
+    const { id } = webhookRoute.useParams();
+    return <WebhookPage key={id} id={id} />;
+  },
+});
+
 const changeCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change-calendar", component: ChangeCalendarPage });
 
 const approvalPoliciesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies", component: ApprovalPoliciesPage });
@@ -215,6 +240,10 @@ export const router = createRouter({
     quickActionsRoute,
     metadataPackageRoute,
     auditRoute,
+    integrationsRoute,
+    integrationClientRoute,
+    webhooksRoute,
+    webhookRoute,
     dashboardRoute,
     approvalPoliciesRoute,
     newApprovalPolicyRoute,
