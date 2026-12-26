@@ -96,5 +96,8 @@ export function parseFilter(filter: string, meId: string | undefined): ViewCrite
   const criteria = { ...emptyCriteria };
   if (rule === matchAll) return criteria;
   const conditions = isRecord(rule) && Object.keys(rule).length === 1 && Array.isArray(rule.and) ? (rule.and as unknown[]) : [rule];
+  // Each control holds one value, so two conditions on one field can't be shown.
+  const fields = conditions.map((c) => (isRecord(c) && Array.isArray(c["=="]) && isRecord(c["=="][0]) ? c["=="][0].var : undefined));
+  if (new Set(fields).size !== fields.length) return null;
   return conditions.every((c) => readCondition(c, criteria, meId)) ? criteria : null;
 }

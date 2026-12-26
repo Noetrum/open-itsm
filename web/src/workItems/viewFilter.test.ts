@@ -49,6 +49,7 @@ describe("parseFilter", () => {
     JSON.stringify({ "==": [{ var: "title" }, "x"] }),
     JSON.stringify({ or: [{ "==": [{ var: "priority" }, 1] }] }),
     JSON.stringify({ "!=": [{ var: "priority" }, 1] }),
+    JSON.stringify({ and: [{ "==": [{ var: "priority" }, 1] }, { "==": [{ var: "priority" }, 2] }] }),
     JSON.stringify({ "==": [{ var: "priority" }, 9] }),
     JSON.stringify({ "==": [{ var: "assigneeId" }, "0190f000-0000-7000-8000-000000000099"] }),
   ])("is null for filters the page can't show: %s", (filter) => {
