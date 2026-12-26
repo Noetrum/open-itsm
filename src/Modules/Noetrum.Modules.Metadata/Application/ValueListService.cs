@@ -385,7 +385,7 @@ public sealed partial class ValueListService(
         return null;
     }
 
-    internal static int SortOrderOf(ValueListItemRequest item, int index) => item.SortOrder ?? (index + 1) * 10;
+    private static int SortOrderOf(ValueListItemRequest item, int index) => item.SortOrder ?? (index + 1) * 10;
 
     private ValueListItem NewItem(Guid listId, ValueListItemRequest item, int index) =>
         new(NewId(), listId, item.Key, item.Label.Trim())

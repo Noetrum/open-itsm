@@ -6,7 +6,7 @@ type Outcome = MetadataImportResult["items"][number]["outcome"];
 
 export const outcomeLabels: Record<Outcome, string> = {
   Created: "Will be added",
-  Updated: "New or changed values",
+  Updated: "New values or labels",
   Unchanged: "Already the same",
   Conflict: "Differs here; not overwritten",
   Invalid: "Invalid",

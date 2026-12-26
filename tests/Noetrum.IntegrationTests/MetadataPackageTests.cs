@@ -172,7 +172,13 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal(HttpStatusCode.NotFound, (await ConfigAdmin.GetAsync($"/api/v1/lists/{extra}")).StatusCode);
         Assert.Equal("Network", (await ConfigAdmin.GetJsonAsync<ValueListDto>($"/api/v1/lists/{list}")).Values.Single(v => v.Key == "net").Label);
 
-        // Without the conflicting edit the rest applies; the value the package leaves out stays where it was.
+        // Deactivating a value isn't imported either: it changes what records may hold.
+        areas["items"]![1]!["isActive"] = false;
+        var deactivated = (await ImportAsync(package, dryRun: true)).Result.Items.Single(i => i.Key == list);
+        Assert.Equal(PackageOutcome.Conflict, deactivated.Outcome);
+        Assert.Contains("value app", deactivated.Messages[0], StringComparison.Ordinal);
+
+        // Without the conflicting edits the rest applies; the value the package leaves out stays where it was.
         package["types"]![0]!["fields"]!.AsArray().Single(f => (string?)f!["key"] == "impact")!["label"] = "Impact";
         areas["items"]!.AsArray().RemoveAt(1);
         var (appliedStatus, applied) = await ImportAsync(package);
@@ -193,7 +199,8 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
             {
               "formatVersion": 1,
               "types": [
-                { "key": "{{type}}_child", "name": "Child", "parentKey": "{{type}}" },
+                { "key": "{{type}}_child", "name": "Child", "parentKey": "{{type}}",
+                  "rules": [ { "ruleKey": "needs_size", "kind": "Validation", "isDisabled": true } ] },
                 { "key": "{{type}}", "name": "Parent", "parentKey": "incident",
                   "fields": [ { "key": "size", "label": "Size", "type": "WholeNumber" } ],
                   "rules": [
@@ -210,12 +217,16 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal($"{type}.bad", invalid.Key);
         Assert.Contains("missing", invalid.Messages[0], StringComparison.Ordinal);
 
-        // The child is listed before its parent but still checked after it.
+        // The child is listed before its parent but still checked after it, so it can disable the parent's rule.
         Assert.Equal(PackageOutcome.Created, dry.Items.Single(i => i.Key == $"{type}_child").Outcome);
+        Assert.Equal(PackageOutcome.Created, dry.Items.Single(i => i.Key == $"{type}_child.needs_size").Outcome);
 
         var (status, _) = await ImportAsync(package);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
         Assert.Equal(HttpStatusCode.NotFound, (await ConfigAdmin.GetAsync($"/api/v1/types/{type}")).StatusCode);
+
+        var keyless = JsonNode.Parse("""{"formatVersion": 1, "types": [{"name": "x", "parentKey": "incident"}]}""")!;
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/metadata/package/import", keyless)).StatusCode);
 
         package["formatVersion"] = 2;
         Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/metadata/package/import", package)).StatusCode);

@@ -245,7 +245,8 @@ The web app's **Packages** page does both.
 Imports only add things:
 
 - New lists, types, fields, rules and lifecycles are created.
-- Lists the target already has gain new values and take the package's labels. Values are never removed.
+- Lists the target already has gain new values and take the package's labels. Nothing else about an
+  existing list or value changes: values are never removed, deactivated, moved or recategorized.
 - An entry that exists with a different definition is a conflict and is never overwritten.
 
 Each entry is checked as the API call that creates it would be, against the metadata as it will be after

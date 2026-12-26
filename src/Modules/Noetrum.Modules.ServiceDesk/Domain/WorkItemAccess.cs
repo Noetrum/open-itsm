@@ -68,6 +68,25 @@ public static class WorkItemAccess
     /// <item>Assigning someone else needs <c>Group</c> scope and membership of the resulting group.</item>
     /// </list>
     /// </remarks>
+    /// <summary>
+    /// Whether some assignment change to the item could be allowed by <see cref="CanAssign"/>: any change with an
+    /// All scope, otherwise at least taking or routing an item the actor may assign or work on. Which change is
+    /// allowed is still decided by <see cref="CanAssign"/> when it is made.
+    /// </summary>
+    public static bool MayChangeAssignment(Actor actor, WorkItem item)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var scopes = actor.Permissions.ScopesFor(CorePermissions.WorkItemsAssign);
+        if (scopes.Contains(PermissionScope.All))
+        {
+            return true;
+        }
+
+        return scopes.Count > 0 && actor.PersonId is not null
+            && (Allows(actor, CorePermissions.WorkItemsAssign, item) || Allows(actor, CorePermissions.WorkItemsUpdate, item));
+    }
+
     public static bool CanAssign(Actor actor, WorkItem? current, Guid? newGroup, Guid? newAssignee)
     {
         ArgumentNullException.ThrowIfNull(actor);

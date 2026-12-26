@@ -26,7 +26,8 @@ function download(pkg: MetadataPackage) {
   link.href = url;
   link.download = packageFileName(new Date());
   link.click();
-  URL.revokeObjectURL(url);
+  // Revoking at once can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function Summary({ result }: { result: MetadataImportResult }) {
@@ -111,8 +112,8 @@ export function MetadataPackagePage() {
       <Card className="grid gap-2">
         <h2 className="font-medium">Import</h2>
         <p className="text-sm text-muted-foreground">
-          The package is checked first and nothing changes until you import it. Imports only add: new lists, types, fields, rules and lifecycles, and new or
-          relabelled values on existing lists. Values are never removed. If anything differs here, nothing is imported.
+          The package is checked first and nothing changes until you import it. Imports only add: new lists, types, fields, rules and lifecycles, and new
+          values and labels on existing lists. Values are never removed or deactivated. If anything else differs here, nothing is imported.
         </p>
         <Label htmlFor="package-file">Package file</Label>
         <input
@@ -172,14 +173,15 @@ export function MetadataPackagePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {report.items.map((item) => (
-                <TableRow key={`${item.kind}:${item.key}`}>
+              {report.items.map((item, i) => (
+                // Keys can repeat (several package-level problems), so the position keeps rows apart.
+                <TableRow key={`${i}:${item.kind}:${item.key}`}>
                   <TableCell>{kindLabels[item.kind] ?? item.kind}</TableCell>
                   <TableCell>
                     <code className="text-xs">{item.key}</code>
                   </TableCell>
                   <TableCell className={outcomeStyles[item.outcome]}>
-                    {done?.applied && item.outcome === "Created" ? "Added" : done?.applied && item.outcome === "Updated" ? "Values added or changed" : outcomeLabels[item.outcome]}
+                    {done?.applied && item.outcome === "Created" ? "Added" : done?.applied && item.outcome === "Updated" ? "Values or labels added" : outcomeLabels[item.outcome]}
                     {item.messages.map((m) => (
                       <span key={m} className="block text-xs">
                         {m}

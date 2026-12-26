@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.Metadata.Domain;
+using Npgsql;
 
 namespace Noetrum.Modules.Metadata.Application;
 
@@ -71,25 +72,31 @@ public sealed partial class MetadataPackageService(
 
         foreach (var list in package.ValueLists ?? [])
         {
+            cancellationToken.ThrowIfCancellationRequested();
             results.Add(ImportList(state, list));
         }
 
-        foreach (var type in OrderTypes(package.Types ?? [], state))
+        // Parents first in every pass: a child's fields, rules and lifecycle can depend on its parent's.
+        var types = OrderTypes(package.Types ?? [], state);
+        foreach (var type in types)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             results.Add(ImportType(state, type));
         }
 
-        foreach (var type in package.Types ?? [])
+        foreach (var type in types)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             results.AddRange((type.Fields ?? []).Select(field => ImportField(state, type.Key, field)));
         }
 
-        foreach (var type in package.Types ?? [])
+        foreach (var type in types)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             results.AddRange((type.Rules ?? []).Select(rule => ImportRule(state, type.Key, rule)));
         }
 
-        foreach (var type in package.Types ?? [])
+        foreach (var type in types)
         {
             if (type.Lifecycle is { } lifecycle)
             {
@@ -115,7 +122,7 @@ public sealed partial class MetadataPackageService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // A unique key or a list's version: someone changed metadata while the package was checked.
             LogImportRaced(logger, ex);
@@ -148,6 +155,13 @@ public sealed partial class MetadataPackageService(
             || types.Sum(t => t.Fields?.Count ?? 0) > MaxFields || types.Sum(t => t.Rules?.Count ?? 0) > MaxRules)
         {
             return MetadataError.Invalid("package", $"A package holds at most {MaxLists} lists, {MaxTypes} types, {MaxFields} fields and {MaxRules} rules.");
+        }
+
+        // Keys index everything below; their format is checked with each entry.
+        if (lists.Any(l => string.IsNullOrWhiteSpace(l.Key)) || types.Any(t => string.IsNullOrWhiteSpace(t.Key)
+                || (t.Fields?.Any(f => string.IsNullOrWhiteSpace(f.Key)) ?? false) || (t.Rules?.Any(r => string.IsNullOrWhiteSpace(r.RuleKey)) ?? false)))
+        {
+            return MetadataError.Invalid("package", "Every list, type, field and rule needs a key.");
         }
 
         if (Duplicate(lists.Select(l => l.Key)) is { } list)
@@ -213,19 +227,49 @@ public sealed partial class MetadataPackageService(
             return Result(Kind, key, PackageOutcome.Created);
         }
 
+        // Only new values and new labels are imported. Anything else about the list or its values decides how
+        // stored records are read (a status's state category, a value being offered), so it isn't overwritten.
         var items = request.Items ?? [];
-        var differs = !SameText(existing.Name, request.Name) || !SameText(existing.Description, request.Description)
-            || items.Select((item, index) => (item, index)).Any(p => existing.Items.FirstOrDefault(i => i.Key == p.item?.Key) is not { } current || !SameValue(current, p.item, p.index));
-        if (!differs)
+        if (items.Any(i => i is null))
+        {
+            return Result(Kind, key, PackageOutcome.Invalid, "items: Values can't be null.");
+        }
+
+        if (Duplicate(items.Select(i => i.Key ?? string.Empty)) is { } repeated)
+        {
+            return Result(Kind, key, PackageOutcome.Invalid, $"items: Value '{repeated}' appears more than once.");
+        }
+
+        var byKey = existing.Items.ToDictionary(i => i.Key, StringComparer.Ordinal);
+        var differences = new List<string>();
+        AddIf(differences, !SameText(existing.Name, request.Name), "name");
+        AddIf(differences, !SameText(existing.Description, request.Description), "description");
+        differences.AddRange(items
+            .Where(i => i.Key is not null && byKey.TryGetValue(i.Key, out var current) && !SameAttributes(current, i))
+            .Select(i => $"value {i.Key}"));
+        if (differences.Count > 0)
+        {
+            return Result(Kind, key, PackageOutcome.Conflict,
+                $"Differs from this environment's: {string.Join(", ", differences)}. Only new values and labels are imported.");
+        }
+
+        var added = items.Where(i => i.Key is null || !byKey.ContainsKey(i.Key)).ToList();
+        var labels = items.Where(i => i.Key is not null && byKey.ContainsKey(i.Key)).ToDictionary(i => i.Key, i => i.Label, StringComparer.Ordinal);
+        if (added.Count == 0 && labels.All(l => SameText(byKey[l.Key].Label, l.Value)))
         {
             return Result(Kind, key, PackageOutcome.Unchanged);
         }
 
-        // Values only the target has stay, after the packaged ones: values are never removed.
-        var packaged = items.Select(i => i?.Key).ToHashSet(StringComparer.Ordinal);
-        var kept = existing.Items.Where(i => !packaged.Contains(i.Key)).OrderBy(i => i.SortOrder)
-            .Select(i => new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey));
-        var merged = new UpdateValueListRequest(request.Name, request.Description, [.. items, .. kept]);
+        // Existing values keep everything but their label; new values follow them unless the package orders them.
+        var last = existing.Items.Count == 0 ? 0 : existing.Items.Max(i => i.SortOrder);
+        var merged = new UpdateValueListRequest(
+            existing.Name,
+            existing.Description,
+            [
+                .. existing.Items.OrderBy(i => i.SortOrder).Select(i =>
+                    new ValueListItemRequest(i.Key, labels.GetValueOrDefault(i.Key, i.Label), i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)),
+                .. added.Select((i, n) => i with { SortOrder = i.SortOrder ?? last + ((n + 1) * 10) }),
+            ]);
         if (valueLists.ApplyUpdate(existing, merged, state.Hierarchy()) is { } error)
         {
             return Failed(Kind, key, error);
@@ -383,10 +427,9 @@ public sealed partial class MetadataPackageService(
         return a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var targets) && targets.SetEquals(t.Value));
     }
 
-    private static bool SameValue(ValueListItem current, ValueListItemRequest? packaged, int index) =>
-        packaged is not null
-        && SameText(current.Label, packaged.Label)
-        && current.SortOrder == ValueListService.SortOrderOf(packaged, index)
+    /// <summary>Everything about a value but its label; a value the package doesn't order keeps its place.</summary>
+    private static bool SameAttributes(ValueListItem current, ValueListItemRequest packaged) =>
+        (packaged.SortOrder is null || current.SortOrder == packaged.SortOrder)
         && current.IsActive == packaged.IsActive
         && current.StateCategory == packaged.StateCategory
         && current.ParentKey == packaged.ParentKey;

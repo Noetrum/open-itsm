@@ -28,7 +28,7 @@ public enum PackageOutcome
     /// <summary>The target doesn't have it; importing adds it.</summary>
     Created,
 
-    /// <summary>A value list the target has, gaining values or changed labels. Values are never removed.</summary>
+    /// <summary>A value list the target has, gaining values or new labels. Nothing else about its values changes.</summary>
     Updated,
 
     /// <summary>The target already has it exactly as packaged.</summary>

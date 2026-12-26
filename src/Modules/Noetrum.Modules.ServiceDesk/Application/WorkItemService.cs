@@ -185,10 +185,11 @@ public sealed partial class WorkItemService(
             return WorkItemError.NotFound;
         }
 
-        var comment = WorkItemAccess.Allows(actor, CorePermissions.WorkItemsComment, item);
+        // Notes are written as a person, so an actor without a person record can't add one.
+        var comment = actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsComment, item);
         return new WorkItemCapabilities(
             WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item),
-            WorkItemAccess.Allows(actor, CorePermissions.WorkItemsAssign, item),
+            WorkItemAccess.MayChangeAssignment(actor, item),
             comment,
             comment && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item));
     }

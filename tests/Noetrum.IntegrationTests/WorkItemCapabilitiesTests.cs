@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Testing;
 
@@ -47,5 +48,30 @@ public sealed class WorkItemCapabilitiesTests : IClassFixture<PostgresFixture>, 
         // Someone who can't read the item learns nothing about it.
         Assert.Equal(HttpStatusCode.NotFound, (await new ApiClient(_http!, "cap-other").GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await new ApiClient(_http!, "cap-agent", "itsm-agents").GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Agents_may_take_unassigned_items_in_their_group_queue()
+    {
+        _postgres.SkipIfUnavailable();
+        var key = $"cap{Guid.NewGuid():N}"[..20];
+        var group = await new ApiClient(_http!, IntegrationFactory.RootSubject).PostAsync("/api/v1/groups", new { key, name = key, externalId = $"idp-{key}" });
+        Assert.True(group.StatusCode == HttpStatusCode.Created, await group.Content.ReadAsStringAsync(Ct));
+        var groupId = (await group.Content.ReadFromJsonAsync<JsonObject>(Ct))!["id"]!.GetValue<Guid>();
+        var agent = new ApiClient(_http!, $"cap-ag-{key}", $"itsm-agents,idp-{key}");
+        var me = await agent.PersonIdAsync();
+
+        var created = await new ApiClient(_http!, "cap-desk", "itsm-desk-managers").PostAsync("/api/v1/work-items", new { typeKey = "incident", title = "Queue item", assignmentGroupId = groupId });
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var id = (await created.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Id;
+
+        var capabilities = await agent.GetJsonAsync<WorkItemCapabilities>($"/api/v1/work-items/{id}/capabilities");
+        Assert.True(capabilities.CanUpdate);
+        Assert.True(capabilities.CanAssign);
+
+        // The server agrees: the agent takes it.
+        var read = await agent.GetAsync($"/api/v1/work-items/{id}");
+        var take = await agent.PatchAsync($"/api/v1/work-items/{id}", $$"""{"assigneeId": "{{me}}"}""", read.Headers.ETag!.ToString());
+        Assert.True(take.IsSuccessStatusCode, await take.Content.ReadAsStringAsync(Ct));
     }
 }
