@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.SharedKernel.Concurrency;
 
@@ -192,8 +193,15 @@ internal static class MetadataEndpoints
 
     /// <summary>200 when applied or for a dry run; 422 with the same report when the package was refused.</summary>
     public static async Task<Results<Ok<MetadataImportResult>, UnprocessableEntity<MetadataImportResult>, ValidationProblem, ProblemHttpResult>> ImportPackage(
-        MetadataPackage package, MetadataPackageService service, CancellationToken cancellationToken, bool dryRun = false)
+        MetadataPackage package, MetadataPackageService service, ICurrentCaller currentCaller, CancellationToken cancellationToken, bool dryRun = false)
     {
+        // Rules run on every save, so adding, overriding or disabling them needs rules.manage, as on the rules endpoints.
+        if (package.Types?.Any(t => t?.Rules is { Count: > 0 }) == true
+            && !(await currentCaller.GetAsync(cancellationToken)).Permissions.Has(CorePermissions.RulesManage))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "The package has business rules; importing them needs rules.manage.");
+        }
+
         var result = await service.ImportAsync(package, dryRun, cancellationToken);
         if (result.Error is { } error)
         {

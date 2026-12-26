@@ -260,7 +260,8 @@ Metadata Admins can copy configuration between environments, such as from test t
 `GET /api/v1/metadata/package` exports the admin-defined value lists and types, with the fields, rules
 and lifecycles declared on them, including those added to built-in types. The export is a JSON package.
 `POST /api/v1/metadata/package/import` imports one; add `?dryRun=true` to only see what would happen.
-The web app's **Packages** page does both.
+A package with business rules also needs `rules.manage` (403 otherwise, dry runs included), as adding
+or disabling rules does elsewhere. The web app's **Packages** page does both.
 
 Imports only add things:
 
@@ -334,7 +335,8 @@ approved. This is enforced on every save, including rules and automation. Closin
 never needs approval.
 
 **Policies** (`/api/v1/approval-policies`, `approvals.manage`: Configuration Admins) say which change
-types need approval and the stages it goes through. The defaults follow ITIL change enablement:
+types need approval and the stages it goes through. Only people change them (integrations get 403), so
+an integration that can update changes can't remove the approval they need. The defaults follow ITIL change enablement:
 
 | Change type | Approval |
 |-------------|----------|

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Application;
 using static Noetrum.Modules.ServiceDesk.Api.WorkItemEndpoints;
 
@@ -16,8 +17,15 @@ internal static class AlertEndpoints
     private static readonly JsonDocumentOptions DocumentOptions = new() { MaxDepth = 32 };
 
     public static async Task<Results<Ok<AlertIngestResult>, ValidationProblem, ProblemHttpResult>> Ingest(
-        string format, string? type, string? resolutionCode, HttpRequest request, WorkItemService service, CancellationToken cancellationToken)
+        string format, string? type, string? resolutionCode, HttpRequest request, WorkItemService service, ICurrentCaller currentCaller,
+        CancellationToken cancellationToken)
     {
+        // Only integrations send alerts; refuse people before reading (up to 1 MB of) the body. The service checks again.
+        if (!(await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Alerts come from integrations: call with an integration client's token or API key.");
+        }
+
         if (request.ContentLength > MaxBodyBytes)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: $"Alert payloads are at most {MaxBodyBytes} bytes.");

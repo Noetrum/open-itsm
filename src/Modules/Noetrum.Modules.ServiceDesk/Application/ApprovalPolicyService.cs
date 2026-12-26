@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -14,9 +15,19 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// Manages approval policies (<c>approvals.manage</c>). Approvals already requested keep the stages they started
 /// with, so editing or deleting a policy only affects later requests.
 /// </summary>
-public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, ITypeCatalog catalog, TimeProvider timeProvider, ILogger<ApprovalPolicyService> logger)
+public sealed partial class ApprovalPolicyService(
+    ServiceDeskDbContext db, ITypeCatalog catalog, ICurrentCaller currentCaller, TimeProvider timeProvider, ILogger<ApprovalPolicyService> logger)
 {
     /// <summary>The core types approval policies can cover.</summary>
+    /// <summary>
+    /// Policies decide who must approve changes before work starts, so only people change them: an integration that
+    /// can also update changes could otherwise remove the approval its own changes need.
+    /// </summary>
+    private async Task<WorkItemError?> RefuseIntegrationsAsync(CancellationToken cancellationToken) =>
+        (await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal
+            ? WorkItemError.Forbidden("Approval policies are managed by people, not integrations.")
+            : null;
+
     public static readonly IReadOnlySet<string> SupportedCoreTypes = new HashSet<string>(StringComparer.Ordinal) { "change" };
 
     public async Task<IReadOnlyList<ApprovalPolicyDto>> ListAsync(CancellationToken cancellationToken) =>
@@ -30,6 +41,11 @@ public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, IType
     public async Task<WorkItemResult<VersionedApprovalPolicy>> CreateAsync(CreateApprovalPolicyRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (await RefuseIntegrationsAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var coreType = request.CoreTypeKey ?? "change";
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (request.Key is null || !KeyPattern().IsMatch(request.Key))
@@ -74,6 +90,11 @@ public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, IType
     public async Task<WorkItemResult<VersionedApprovalPolicy>> UpdateAsync(string key, UpdateApprovalPolicyRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (await RefuseIntegrationsAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var (policy, error) = await FindForWriteAsync(key, ifMatch, cancellationToken);
         if (error is not null)
         {
@@ -105,6 +126,11 @@ public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, IType
 
     public async Task<WorkItemError?> DeleteAsync(string key, string? ifMatch, CancellationToken cancellationToken)
     {
+        if (await RefuseIntegrationsAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var (policy, error) = await FindForWriteAsync(key, ifMatch, cancellationToken);
         if (error is not null)
         {
