@@ -5,6 +5,7 @@ import { fieldErrors } from "@/api/problems";
 import {
   useAutomationRule,
   useAutomationRuns,
+  useAutomationWebhookTargets,
   useDeleteAutomationRule,
   useSaveAutomationRule,
   useTestAutomationRule,
@@ -27,6 +28,7 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
   const navigate = useNavigate();
   const [typeKey, setTypeKey] = useState(existing?.rule.typeKey ?? "incident");
   const type = useType(typeKey);
+  const webhookTargets = useAutomationWebhookTargets();
   const save = useSaveAutomationRule();
   const remove = useDeleteAutomationRule();
   const test = useTestAutomationRule();
@@ -65,6 +67,7 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
         <RuleForm
           initial={existing?.rule}
           type={type.data}
+          webhookTargets={webhookTargets.data}
           onTypeKeyChange={setTypeKey}
           submitting={save.isPending}
           serverErrors={fieldErrors(save.error)}

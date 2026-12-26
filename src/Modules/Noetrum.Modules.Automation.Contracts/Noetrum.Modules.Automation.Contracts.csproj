@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public surface of the Automation module: the requests its actions send to other modules. Other modules may reference this assembly, never Automation itself. -->
+
+  <ItemGroup>
+    <ProjectReference Include="../../Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

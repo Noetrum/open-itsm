@@ -6,8 +6,9 @@ namespace Noetrum.Modules.Notifications.Application;
 /// <summary>The words of notifications and emails. Everything is plain text; nothing is ever rendered as HTML.</summary>
 internal static class NotificationText
 {
-    public static string Summary(NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null) => kind switch
+    public static string Summary(NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null) => kind switch
     {
+        NotificationKind.Automation => Truncate(OneLine($"{ruleName ?? "Automation"} on {item.Number}"), Notification.SummaryMaxLength),
         NotificationKind.Received => $"Your request {item.Number} was received",
         NotificationKind.AssignedToYou => $"{item.Number} was assigned to you",
         NotificationKind.AssignedToGroup => $"{item.Number} is waiting in the {groupName ?? "group"} queue",

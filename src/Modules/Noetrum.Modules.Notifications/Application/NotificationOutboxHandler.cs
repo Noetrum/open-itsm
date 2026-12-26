@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Notifications.Data;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
@@ -30,7 +31,7 @@ internal sealed partial class NotificationOutboxHandler(
     private static readonly HashSet<string> Handled = new(StringComparer.Ordinal)
     {
         WorkItemEvents.Created, WorkItemEvents.Updated, WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded,
-        SlaEvents.Warning, SlaEvents.Breached,
+        SlaEvents.Warning, SlaEvents.Breached, AutomationEvents.Notify,
     };
 
     public bool CanHandle(string eventType) => Handled.Contains(eventType);
@@ -98,6 +99,9 @@ internal sealed partial class NotificationOutboxHandler(
             : evt.ActorId is { } actor && people.TryGetValue(actor, out var who) ? who.DisplayName
             : "Someone";
         var publicNote = evt.Note?.IsPublic == true;
+
+        // Text shown with the notification: a public note's words, or an automation rule's message. Internal notes never.
+        var shownText = publicNote ? evt.Note!.Body : evt.Automation?.Message;
         var settings = options.CurrentValue.Email;
         var muted = settings.Enabled ? await MutedAsync([.. planned.Select(p => p.RecipientId)], cancellationToken) : [];
         var now = timeProvider.GetUtcNow();
@@ -105,9 +109,9 @@ internal sealed partial class NotificationOutboxHandler(
         foreach (var (recipient, kind) in planned)
         {
             var notification = new Notification(Guid.CreateVersion7(now), recipient, kind, item.Id, item.Number,
-                NotificationText.Summary(kind, item, actorName, groupName, publicNote, evt.SlaTimer),
+                NotificationText.Summary(kind, item, actorName, groupName, publicNote, evt.SlaTimer, evt.Automation?.RuleName),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
-                publicNote ? NotificationText.Excerpt(evt.Note!.Body) : null,
+                shownText is null ? null : NotificationText.Excerpt(shownText),
                 message.Id, now);
             db.Notifications.Add(notification);
 
@@ -115,7 +119,7 @@ internal sealed partial class NotificationOutboxHandler(
                 && !(muted.TryGetValue(recipient, out var kinds) && kinds.Contains(kind)))
             {
                 db.Emails.Add(new EmailMessage(Guid.CreateVersion7(now), notification.Id, recipient, address,
-                    NotificationText.Subject(notification), NotificationText.EmailBody(notification, baseUrl, publicNote ? evt.Note!.Body : null), now));
+                    NotificationText.Subject(notification), NotificationText.EmailBody(notification, baseUrl, shownText), now));
                 emails++;
             }
         }
@@ -204,9 +208,30 @@ internal sealed partial class NotificationOutboxHandler(
         var actor = message.Type == WorkItemEvents.NoteAdded ? ReadGuid(payload["authorId"]) : ReadGuid(payload["actorId"]);
         var category = payload["stateCategory"] is JsonValue c && c.TryGetValue<string>(out var text) ? text : null;
         var timer = payload["timer"] is JsonValue t && t.TryGetValue<string>(out var timerText) ? timerText : null;
-        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer);
+        AutomationNotice? notice = null;
+        if (message.Type == AutomationEvents.Notify)
+        {
+            try
+            {
+                var request = payload.Deserialize<AutomationEvents.NotifyPayload>(PayloadJson);
+                if (request is null || string.IsNullOrWhiteSpace(request.Message) || request.Recipients is null)
+                {
+                    return false;
+                }
+
+                notice = new AutomationNotice(request.Recipients, request.Message, request.RuleName);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer, notice);
         return true;
     }
+
+    private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
 
     private static Guid? ReadGuid(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) && Guid.TryParse(text, out var id) ? id : null;

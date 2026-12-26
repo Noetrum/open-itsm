@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Domain;
 
 namespace Noetrum.Modules.Automation.Application;
@@ -13,6 +14,11 @@ namespace Noetrum.Modules.Automation.Application;
 /// <param name="Description">CreateWorkItem: JSON Logic expression or literal for the description.</param>
 /// <param name="Priority">CreateWorkItem: the new item's priority (default 3).</param>
 /// <param name="Ext">CreateWorkItem: extension field to JSON Logic expression or literal.</param>
+/// <param name="Body">AddNote: JSON Logic expression or literal for the note's text.</param>
+/// <param name="Visibility">AddNote: <c>Public</c> (the requester sees it) or <c>Internal</c>.</param>
+/// <param name="Recipients">Notify: who to tell.</param>
+/// <param name="Message">Notify: JSON Logic expression or literal for the message: plain text, shown up to 500 characters in the app and in full by email.</param>
+/// <param name="WebhookId">CallWebhook: a webhook from <c>GET /api/v1/automation/webhook-targets</c>.</param>
 public sealed record AutomationActionDto(
     ActionKind Kind,
     JsonObject? Assignments = null,
@@ -23,7 +29,12 @@ public sealed record AutomationActionDto(
     JsonNode? Title = null,
     JsonNode? Description = null,
     int? Priority = null,
-    JsonObject? Ext = null);
+    JsonObject? Ext = null,
+    JsonNode? Body = null,
+    string? Visibility = null,
+    IReadOnlyList<NotifyRecipient>? Recipients = null,
+    JsonNode? Message = null,
+    Guid? WebhookId = null);
 
 /// <param name="TypeKey">The rule applies to this work item type and every type derived from it.</param>
 /// <param name="Triggers">Event types: <c>workitem.created</c>, <c>workitem.updated</c>, <c>workitem.state_changed</c>.</param>

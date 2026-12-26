@@ -1,3 +1,4 @@
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Notifications.Application;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
@@ -26,6 +27,32 @@ public sealed class NotificationPlannerTests
 
         Assert.Equal([(Requester, NotificationKind.Received), (Agent, NotificationKind.AssignedToYou)], People(plan));
         Assert.Null(plan.GroupKind);
+    }
+
+    private static EventFacts Notify(params NotifyRecipient[] recipients) =>
+        new(AutomationEvents.Notify, null, [], null, null, Automation: new AutomationNotice(recipients, "Please check the VPN.", "VPN watch"));
+
+    [Fact]
+    public void Automation_notifies_only_the_chosen_recipients()
+    {
+        Assert.Equal([(Requester, NotificationKind.Automation)], People(NotificationPlanner.Plan(Notify(NotifyRecipient.Requester), Item(assignee: Agent, group: Group))));
+        Assert.Null(NotificationPlanner.Plan(Notify(NotifyRecipient.Requester), Item(group: Group)).GroupKind);
+
+        var staff = NotificationPlanner.Plan(Notify(NotifyRecipient.Assignee, NotifyRecipient.AssignmentGroup), Item(assignee: Agent, group: Group));
+        Assert.Equal([(Agent, NotificationKind.Automation)], People(staff));
+        Assert.Equal(NotificationKind.Automation, staff.GroupKind);
+
+        // Nobody to tell: no assignee and no group.
+        var empty = NotificationPlanner.Plan(Notify(NotifyRecipient.Assignee, NotifyRecipient.AssignmentGroup), Item());
+        Assert.Empty(empty.People);
+        Assert.Null(empty.GroupKind);
+    }
+
+    [Fact]
+    public void Automation_summaries_name_the_rule_on_one_line()
+    {
+        var summary = NotificationText.Summary(NotificationKind.Automation, Item(), "Someone", null, publicNote: false, ruleName: "VPN\r\nwatch");
+        Assert.Equal("VPN watch on INC000042", summary);
     }
 
     [Fact]

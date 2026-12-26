@@ -36,6 +36,8 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
 
     public List<(AutomationWorkItemRequest Request, EventCause Cause)> Creates { get; } = [];
 
+    public List<(Guid Id, string Body, string Visibility, EventCause Cause)> Notes { get; } = [];
+
     /// <summary>Rejects the next update with these errors.</summary>
     public Queue<string[]> UpdateErrors { get; } = new();
 
@@ -100,4 +102,19 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
         var id = Add(request.TypeKey, $$"""{"title": "{{request.Title}}"}""");
         return Task.FromResult(new WorkItemCommandResult(id, []));
     }
+
+    public Task<WorkItemCommandResult> AddNoteAsync(Guid id, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
+    {
+        Notes.Add((id, body, visibility, cause));
+        return Task.FromResult(new WorkItemCommandResult(id, []));
+    }
+}
+
+/// <summary>Webhooks that accept automation calls.</summary>
+internal sealed class FakeWebhookTargets : Noetrum.Modules.Integrations.Contracts.IWebhookTargets
+{
+    public static readonly Guid Active = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
+
+    public Task<IReadOnlyList<Noetrum.Modules.Integrations.Contracts.WebhookTarget>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Noetrum.Modules.Integrations.Contracts.WebhookTarget>>([new(Active, "Ops bridge", true)]);
 }

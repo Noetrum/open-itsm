@@ -79,6 +79,15 @@ export function useAutomationRuns(ruleKey: string | undefined) {
   });
 }
 
+/** Webhooks whose owners let automation call them (no URLs or secrets). */
+export function useAutomationWebhookTargets() {
+  return useQuery({
+    queryKey: ["automation", "webhook-targets"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/automation/webhook-targets", { signal })),
+    staleTime: 60_000,
+  });
+}
+
 export function useSaveAutomationRule() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -9,4 +9,5 @@ export const kindLabels: Record<NotificationKind, string> = {
   Resolved: "My request was resolved",
   SlaWarning: "An item assigned to me (or my group) is close to its SLA target",
   SlaBreached: "An item assigned to me (or my group) missed its SLA target",
+  Automation: "An automation rule sent me a message",
 };

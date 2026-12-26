@@ -1121,6 +1121,40 @@
         }
       }
     },
+    "/api/v1/automation/webhook-targets": {
+      "get": {
+        "tags": [
+          "Automation"
+        ],
+        "summary": "Webhooks that CallWebhook actions may use: those subscribed to automation.webhook by their owners. No URLs or secrets.",
+        "operationId": "ListAutomationWebhookTargets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookTarget"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations/clients": {
       "get": {
         "tags": [
@@ -5592,7 +5626,10 @@
           "SetFields",
           "Assign",
           "SetStatus",
-          "CreateWorkItem"
+          "CreateWorkItem",
+          "AddNote",
+          "Notify",
+          "CallWebhook"
         ]
       },
       "AddAllowedNetworkRequest": {
@@ -6157,6 +6194,30 @@
                 "$ref": "#/components/schemas/JsonObject"
               }
             ]
+          },
+          "body": {},
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipients": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NotifyRecipient"
+            }
+          },
+          "message": {},
+          "webhookId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -7744,7 +7805,8 @@
           "NoteAdded",
           "Resolved",
           "SlaWarning",
-          "SlaBreached"
+          "SlaBreached",
+          "Automation"
         ]
       },
       "NotificationPage": {
@@ -7791,6 +7853,13 @@
             "type": "boolean"
           }
         }
+      },
+      "NotifyRecipient": {
+        "enum": [
+          "Requester",
+          "Assignee",
+          "AssignmentGroup"
+        ]
       },
       "PermissionDto": {
         "required": [
@@ -9550,6 +9619,26 @@
         "properties": {
           "secret": {
             "type": "string"
+          }
+        }
+      },
+      "WebhookTarget": {
+        "required": [
+          "id",
+          "name",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       },

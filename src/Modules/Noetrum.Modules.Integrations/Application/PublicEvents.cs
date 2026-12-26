@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Integrations.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.SharedKernel.Outbox;
@@ -18,7 +19,32 @@ public static class PublicEvents
         [WorkItemEvents.Updated] = ["id", "typeKey", "changedFields"],
         [WorkItemEvents.StateChanged] = ["id", "typeKey", "fromStatus", "toStatus", "stateCategory"],
         [WorkItemEvents.NoteAdded] = ["id", "typeKey", "noteId", "visibility"],
+
+        // Sent by a CallWebhook action to one webhook (webhookId stays private); the rule appears as automationRule.
+        [AutomationEvents.Webhook] = ["id", "typeKey"],
     };
+
+    /// <summary>The single webhook a targeted event goes to, or null when every subscribed webhook gets it.</summary>
+    public static Guid? TargetWebhook(OutboxMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (message.Type != AutomationEvents.Webhook)
+        {
+            return null;
+        }
+
+        // A targeted event that names no readable webhook goes nowhere rather than to every subscriber.
+        try
+        {
+            return JsonNode.Parse(message.Payload)?["webhookId"] is JsonValue v && v.TryGetValue<string>(out var text) && Guid.TryParse(text, out var id)
+                ? id
+                : Guid.Empty;
+        }
+        catch (JsonException)
+        {
+            return Guid.Empty;
+        }
+    }
 
     public static IReadOnlyCollection<string> Types => Fields.Keys;
 

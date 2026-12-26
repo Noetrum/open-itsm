@@ -2,12 +2,23 @@ import type { Schemas } from "@/api/client";
 
 export type AutomationAction = Schemas["AutomationActionDto"];
 export type ActionKind = Schemas["ActionKind"];
+export type NotifyRecipient = Schemas["NotifyRecipient"];
+export type WebhookTarget = Schemas["WebhookTarget"];
 
 export const actionKinds: readonly { kind: ActionKind; label: string }[] = [
   { kind: "SetFields", label: "Set fields" },
   { kind: "Assign", label: "Assign" },
   { kind: "SetStatus", label: "Set status" },
   { kind: "CreateWorkItem", label: "Create work item" },
+  { kind: "AddNote", label: "Add note" },
+  { kind: "Notify", label: "Notify" },
+  { kind: "CallWebhook", label: "Call webhook" },
+];
+
+export const notifyRecipients: readonly { value: NotifyRecipient; label: string }[] = [
+  { value: "Requester", label: "Requester" },
+  { value: "Assignee", label: "Assignee" },
+  { value: "AssignmentGroup", label: "Assignment group members" },
 ];
 
 /** An action as the editor holds it: every input as text, so half-typed values survive re-renders. */
@@ -22,10 +33,31 @@ export interface ActionDraft {
   description: string;
   priority: string;
   ext: string;
+  body: string;
+  visibility: string;
+  recipients: NotifyRecipient[];
+  message: string;
+  webhookId: string;
 }
 
 export function emptyDraft(kind: ActionKind): ActionDraft {
-  return { kind, assignments: "", assignmentGroupId: "", assigneeId: "", status: "", typeKey: "", title: "", description: "", priority: "", ext: "" };
+  return {
+    kind,
+    assignments: "",
+    assignmentGroupId: "",
+    assigneeId: "",
+    status: "",
+    typeKey: "",
+    title: "",
+    description: "",
+    priority: "",
+    ext: "",
+    body: "",
+    visibility: "",
+    recipients: [],
+    message: "",
+    webhookId: "",
+  };
 }
 
 /**
@@ -77,6 +109,11 @@ export function toDraft(action: AutomationAction): ActionDraft {
     description: formatValueOrExpression(action.description),
     priority: action.priority?.toString() ?? "",
     ext: action.ext ? JSON.stringify(action.ext, null, 2) : "",
+    body: formatValueOrExpression(action.body),
+    visibility: action.visibility ?? "",
+    recipients: [...(action.recipients ?? [])],
+    message: formatValueOrExpression(action.message),
+    webhookId: action.webhookId ?? "",
   };
 }
 
@@ -105,6 +142,18 @@ export function fromDraft(draft: ActionDraft): { action: AutomationAction } | { 
       if (priority !== null && !Number.isInteger(priority)) return { error: "Priority must be a whole number." };
       return { action: { kind: "CreateWorkItem", typeKey: orNull(draft.typeKey), title: title.value, description: description.value, priority, ext: ext.value } };
     }
+    case "AddNote": {
+      const body = parseValueOrExpression(draft.body);
+      if ("error" in body) return { error: `Note: ${body.error}` };
+      return { action: { kind: "AddNote", body: body.value, visibility: orNull(draft.visibility) } };
+    }
+    case "Notify": {
+      const message = parseValueOrExpression(draft.message);
+      if ("error" in message) return { error: `Message: ${message.error}` };
+      return { action: { kind: "Notify", recipients: draft.recipients, message: message.value } };
+    }
+    case "CallWebhook":
+      return { action: { kind: "CallWebhook", webhookId: orNull(draft.webhookId) } };
     default:
       return { error: `Unknown action kind '${String(draft.kind)}'.` };
   }

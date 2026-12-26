@@ -3,8 +3,10 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Expressions;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
+using Noetrum.Modules.Integrations.Contracts;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.SharedKernel.Concurrency;
@@ -15,6 +17,7 @@ namespace Noetrum.Modules.Automation.Application;
 public sealed partial class AutomationRuleService(
     AutomationDbContext db,
     ITypeSchemaService schemas,
+    IWebhookTargets webhookTargets,
     JsonLogicEvaluator evaluator,
     TimeProvider timeProvider,
     ILogger<AutomationRuleService> logger)
@@ -315,6 +318,9 @@ public sealed partial class AutomationRuleService(
             ActionKind.SetFields => new[] { nameof(action.Assignments) },
             ActionKind.Assign => [nameof(action.AssignmentGroupId), nameof(action.AssigneeId)],
             ActionKind.SetStatus => [nameof(action.Status)],
+            ActionKind.AddNote => [nameof(action.Body), nameof(action.Visibility)],
+            ActionKind.Notify => [nameof(action.Recipients), nameof(action.Message)],
+            ActionKind.CallWebhook => [nameof(action.WebhookId)],
             _ => [nameof(action.TypeKey), nameof(action.Title), nameof(action.Description), nameof(action.Priority), nameof(action.AssignmentGroupId), nameof(action.AssigneeId), nameof(action.Ext)],
         };
         var present = new (string Name, bool IsSet)[]
@@ -328,6 +334,11 @@ public sealed partial class AutomationRuleService(
             (nameof(action.Description), action.Description is not null),
             (nameof(action.Priority), action.Priority is not null),
             (nameof(action.Ext), action.Ext is not null),
+            (nameof(action.Body), action.Body is not null),
+            (nameof(action.Visibility), action.Visibility is not null),
+            (nameof(action.Recipients), action.Recipients is not null),
+            (nameof(action.Message), action.Message is not null),
+            (nameof(action.WebhookId), action.WebhookId is not null),
         };
         if (present.FirstOrDefault(p => p.IsSet && !expected.Contains(p.Name)) is { Name: { } extra })
         {
@@ -368,6 +379,35 @@ public sealed partial class AutomationRuleService(
 
             case ActionKind.SetStatus:
                 return string.IsNullOrWhiteSpace(action.Status) || action.Status.Length > 63 ? (field + ".status", "SetStatus actions need a status key.") : null;
+
+            case ActionKind.AddNote:
+                if (action.Body is null)
+                {
+                    return (field + ".body", "AddNote actions need a body.");
+                }
+
+                return action.Visibility is "Public" or "Internal"
+                    ? ValidateCondition(action.Body, field + ".body")
+                    : (field + ".visibility", "Visibility must be Public or Internal.");
+
+            case ActionKind.Notify:
+                if (action.Recipients is not { Count: > 0 } recipients || recipients.Any(r => !Enum.IsDefined(r)))
+                {
+                    return (field + ".recipients", "Choose who to notify: Requester, Assignee and/or AssignmentGroup.");
+                }
+
+                return action.Message is null ? (field + ".message", "Notify actions need a message.") : ValidateCondition(action.Message, field + ".message");
+
+            case ActionKind.CallWebhook:
+                if (action.WebhookId is not { } webhookId)
+                {
+                    return (field + ".webhookId", "CallWebhook actions need a webhook.");
+                }
+
+                var targets = await webhookTargets.ListAsync(cancellationToken);
+                return targets.Any(t => t.Id == webhookId)
+                    ? null
+                    : (field + ".webhookId", "No such webhook accepts automation calls. Its owner must subscribe it to automation.webhook.");
 
             default:
                 if (await ValidateWorkItemTypeAsync(action.TypeKey, field + ".typeKey", allowAbstract: false, cancellationToken) is { } badType)

@@ -42,8 +42,13 @@ internal sealed partial class EventLogOutboxHandler(
             db.Events.Add(evt);
         }
 
-        var subscriptions = await db.Webhooks.AsNoTracking()
-            .Where(w => w.IsEnabled && w.EventTypes.Contains(evt.Type))
+        var webhooks = db.Webhooks.AsNoTracking().Where(w => w.IsEnabled && w.EventTypes.Contains(evt.Type));
+        if (PublicEvents.TargetWebhook(message) is { } target)
+        {
+            webhooks = webhooks.Where(w => w.Id == target);
+        }
+
+        var subscriptions = await webhooks
             .Join(db.Clients.Where(c => c.IsEnabled && c.Permissions.Contains(CorePermissions.EventsRead)), w => w.IntegrationClientId, c => c.Id, (w, c) => new { w.Id, w.Condition })
             .ToListAsync(cancellationToken);
         var queued = (await db.WebhookDeliveries.AsNoTracking()

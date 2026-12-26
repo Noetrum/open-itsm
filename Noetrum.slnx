@@ -12,7 +12,9 @@
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/Noetrum.Modules.Access/Noetrum.Modules.Access.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Automation.Contracts/Noetrum.Modules.Automation.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Automation/Noetrum.Modules.Automation.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Integrations.Contracts/Noetrum.Modules.Integrations.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Integrations/Noetrum.Modules.Integrations.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Metadata.Contracts/Noetrum.Modules.Metadata.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj" />

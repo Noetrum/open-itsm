@@ -4,7 +4,7 @@ import type { AutomationRule, AutomationRuleRequest } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toDraft, type ActionDraft } from "./actionModel";
+import { toDraft, type ActionDraft, type WebhookTarget } from "./actionModel";
 import { ActionsEditor } from "./ActionsEditor";
 import { ConditionBuilder, type Condition } from "./ConditionBuilder";
 import { builderFields } from "./conditionModel";
@@ -18,11 +18,13 @@ interface Props {
   submitting: boolean;
   serverErrors: Readonly<Record<string, string>>;
   onSubmit: (request: AutomationRuleRequest) => void;
+  /** Webhooks CallWebhook actions may use. */
+  webhookTargets?: readonly WebhookTarget[];
   /** Renders the tester under the form with the current draft (undefined while the draft is invalid). */
   renderTester?: (draft: AutomationRuleRequest | undefined) => React.ReactNode;
 }
 
-export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErrors, onSubmit, renderTester }: Props) {
+export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErrors, onSubmit, renderTester, webhookTargets }: Props) {
   const [key, setKey] = useState(initial?.key ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -106,7 +108,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
 
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Then</legend>
-          <ActionsEditor drafts={drafts} statuses={statuses} onChange={setDrafts} />
+          <ActionsEditor drafts={drafts} statuses={statuses} webhookTargets={webhookTargets} onChange={setDrafts} />
         </fieldset>
 
         <label className="flex items-center gap-2 text-sm">

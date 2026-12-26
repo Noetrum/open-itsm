@@ -1,3 +1,4 @@
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.Sla.Contracts;
@@ -12,7 +13,11 @@ internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string 
 /// <param name="ActorId">Who caused the event; they aren't notified about their own action.</param>
 /// <param name="StateCategory">The new state category, for state changes.</param>
 /// <param name="SlaTimer">For SLA events: <c>Response</c> or <c>Resolution</c>.</param>
-internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null);
+/// <param name="Automation">For an automation rule's Notify action: who to tell and what to say.</param>
+internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null,
+    AutomationNotice? Automation = null);
+
+internal sealed record AutomationNotice(IReadOnlyList<NotifyRecipient> Recipients, string Message, string RuleName);
 
 internal sealed record PlannedNotification(Guid RecipientId, NotificationKind Kind);
 
@@ -27,6 +32,7 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>Resolved: the requester.</item>
 /// <item>Note: a public note reaches the requester; any note reaches the assignee; a requester's note on an unassigned item reaches the group.</item>
 /// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
+/// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
 /// </list>
 /// Nobody is notified of their own action, and each person gets at most one notification per event.
 /// </summary>
@@ -83,6 +89,24 @@ internal static class NotificationPlanner
 
             case SlaEvents.Breached:
                 Escalate(NotificationKind.SlaBreached);
+                break;
+
+            case AutomationEvents.Notify when evt.Automation is { } notice:
+                if (notice.Recipients.Contains(NotifyRecipient.Requester))
+                {
+                    Add(item.RequesterId, NotificationKind.Automation);
+                }
+
+                if (notice.Recipients.Contains(NotifyRecipient.Assignee))
+                {
+                    Add(item.AssigneeId, NotificationKind.Automation);
+                }
+
+                if (notice.Recipients.Contains(NotifyRecipient.AssignmentGroup) && item.GroupId is not null)
+                {
+                    groupKind = NotificationKind.Automation;
+                }
+
                 break;
         }
 

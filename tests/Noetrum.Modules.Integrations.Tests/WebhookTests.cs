@@ -160,6 +160,24 @@ public sealed class PublicEventsTests
         Assert.Null(PublicEvents.From(new OutboxMessage(Guid.NewGuid(), type, payload, Now), Now));
 
     [Fact]
+    public void Automation_calls_go_to_their_webhook_and_never_to_every_subscriber()
+    {
+        var webhook = Guid.NewGuid();
+        var call = new OutboxMessage(Guid.NewGuid(), "automation.webhook",
+            $$$"""{"id":"{{{Guid.NewGuid()}}}","typeKey":"incident","webhookId":"{{{webhook}}}","cause":{"automationRule":"tell_ops","depth":1}}""", Now);
+
+        Assert.Equal(webhook, PublicEvents.TargetWebhook(call));
+        var evt = PublicEvents.From(call, Now);
+        Assert.NotNull(evt);
+        Assert.Equal(["id", "typeKey", "automationRule"], evt.Data.Select(p => p.Key));
+
+        // Unreadable targets match no webhook rather than all of them; other events have no target.
+        Assert.Equal(Guid.Empty, PublicEvents.TargetWebhook(new OutboxMessage(Guid.NewGuid(), "automation.webhook", """{"id":"x"}""", Now)));
+        Assert.Equal(Guid.Empty, PublicEvents.TargetWebhook(new OutboxMessage(Guid.NewGuid(), "automation.webhook", "not json", Now)));
+        Assert.Null(PublicEvents.TargetWebhook(new OutboxMessage(Guid.NewGuid(), "workitem.created", $$$"""{"webhookId":"{{{webhook}}}"}""", Now)));
+    }
+
+    [Fact]
     public void Events_become_cloud_events()
     {
         var evt = new PublishedEvent(Guid.NewGuid(), "workitem.created", "workitems/x", Now, Now, new System.Text.Json.Nodes.JsonObject { ["id"] = "x" });

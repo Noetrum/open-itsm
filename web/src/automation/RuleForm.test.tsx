@@ -112,6 +112,45 @@ describe("RuleForm", () => {
     });
   });
 
+  it("edits note, notify and webhook actions", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const targets = [
+      { id: "0197f3f0-0000-7000-8000-0000000000a1", name: "Ops bridge", isActive: true },
+      { id: "0197f3f0-0000-7000-8000-0000000000a2", name: "Old pager", isActive: false },
+    ];
+    render(<RuleForm type={incident} webhookTargets={targets} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Key"), "tell_people");
+    await user.type(screen.getByLabelText("Name"), "Tell people");
+    for (const kind of ["AddNote", "Notify", "CallWebhook"]) {
+      await user.click(screen.getByRole("button", { name: "Add action" }));
+      const n = screen.getAllByLabelText(/Action \d kind/).length;
+      await user.selectOptions(screen.getByLabelText(`Action ${n} kind`), kind);
+    }
+
+    await user.selectOptions(screen.getByLabelText("Visibility"), "Public");
+    await user.type(screen.getByLabelText("Note"), "We have your request");
+    await user.click(screen.getByLabelText("Requester"));
+    await user.click(screen.getByLabelText("Assignment group members"));
+    await user.click(screen.getByLabelText("Requester"));
+    await user.click(screen.getByLabelText("Assignee"));
+    await user.type(screen.getByLabelText("Message"), "Heads up");
+    expect(screen.getByRole("option", { name: "Old pager (inactive)" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Webhook"), "Ops bridge");
+    await user.click(screen.getByRole("button", { name: "Create rule" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actions: [
+          { kind: "AddNote", body: "We have your request", visibility: "Public" },
+          { kind: "Notify", recipients: ["AssignmentGroup", "Assignee"], message: "Heads up" },
+          { kind: "CallWebhook", webhookId: targets[0].id },
+        ],
+      }),
+    );
+  });
+
   it("explains why it won't submit, and shows server errors by path", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

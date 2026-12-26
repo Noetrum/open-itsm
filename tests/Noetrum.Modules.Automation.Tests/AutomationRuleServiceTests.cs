@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Noetrum.Expressions;
 using Noetrum.Modules.Automation.Application;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
@@ -26,6 +27,7 @@ public sealed class AutomationRuleServiceTests : IAsyncDisposable
             .AddSingleton<TimeProvider>(_time)
             .AddDbContext<AutomationDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton<ITypeSchemaService, FakeSchemas>()
+            .AddSingleton<Noetrum.Modules.Integrations.Contracts.IWebhookTargets, FakeWebhookTargets>()
             .AddSingleton(JsonLogicEvaluator.CreateDefault())
             .AddSingleton<AutomationEngine>()
             .AddScoped<AutomationRuleService>()
@@ -115,7 +117,38 @@ public sealed class AutomationRuleServiceTests : IAsyncDisposable
         { Rule(actions: [new(ActionKind.CreateWorkItem, TypeKey: "task", Title: JsonValue.Create("x"), Priority: 9)]), "actions[0].priority" },
         { Rule(actions: [new(ActionKind.CreateWorkItem, TypeKey: "task", Title: JsonValue.Create("x"), Ext: Json("""{"Bad": 1}"""))]), "actions[0].ext" },
         { Rule(actions: [new((ActionKind)42)]), "actions[0]" },
+        { Rule(actions: [new(ActionKind.AddNote, Visibility: "Public")]), "actions[0].body" },
+        { Rule(actions: [new(ActionKind.AddNote, Body: JsonValue.Create("x"))]), "actions[0].visibility" },
+        { Rule(actions: [new(ActionKind.AddNote, Body: JsonValue.Create("x"), Visibility: "public")]), "actions[0].visibility" },
+        { Rule(actions: [new(ActionKind.AddNote, Body: Json("""{"bogus_op": []}"""), Visibility: "Public")]), "actions[0].body" },
+        { Rule(actions: [new(ActionKind.AddNote, Body: JsonValue.Create("x"), Visibility: "Public", Status: "x")]), "actions[0]" },
+        { Rule(actions: [new(ActionKind.Notify, Message: JsonValue.Create("x"))]), "actions[0].recipients" },
+        { Rule(actions: [new(ActionKind.Notify, Recipients: [], Message: JsonValue.Create("x"))]), "actions[0].recipients" },
+        { Rule(actions: [new(ActionKind.Notify, Recipients: [(NotifyRecipient)9], Message: JsonValue.Create("x"))]), "actions[0].recipients" },
+        { Rule(actions: [new(ActionKind.Notify, Recipients: [NotifyRecipient.Requester])]), "actions[0].message" },
+        { Rule(actions: [new(ActionKind.CallWebhook)]), "actions[0].webhookId" },
+        { Rule(actions: [new(ActionKind.CallWebhook, WebhookId: Guid.NewGuid())]), "actions[0].webhookId" },
+        { Rule(actions: [new(ActionKind.CallWebhook, WebhookId: FakeWebhookTargets.Active, Message: JsonValue.Create("x"))]), "actions[0]" },
     };
+
+    [Fact]
+    public async Task Note_notify_and_webhook_actions_are_saved_and_tested()
+    {
+        var actions = new AutomationActionDto[]
+        {
+            new(ActionKind.AddNote, Body: Json("""{"cat": ["Seen: ", {"var": "title"}]}"""), Visibility: "Public"),
+            new(ActionKind.Notify, Recipients: [NotifyRecipient.Requester, NotifyRecipient.AssignmentGroup], Message: JsonValue.Create("We're on it")),
+            new(ActionKind.CallWebhook, WebhookId: FakeWebhookTargets.Active),
+        };
+        Assert.True((await Service.CreateAsync(Rule(actions: actions), Ct)).IsSuccess);
+
+        var tested = await Service.TestAsync(new AutomationTestRequest(Json("""{"title": "VPN down", "priority": 1}"""), RuleKey: "escalate_p1"), Engine, Ct);
+
+        Assert.Equal([ActionKind.AddNote, ActionKind.Notify, ActionKind.CallWebhook], tested.Value!.Actions.Select(a => a.Kind));
+        Assert.Equal(("Seen: VPN down", "Public"), (tested.Value.Actions[0].Effect["body"]!.GetValue<string>(), tested.Value.Actions[0].Effect["visibility"]!.GetValue<string>()));
+        Assert.Equal(["Requester", "AssignmentGroup"], tested.Value.Actions[1].Effect["recipients"]!.AsArray().Select(r => r!.GetValue<string>()));
+        Assert.Equal(FakeWebhookTargets.Active, tested.Value.Actions[2].Effect["webhookId"]!.GetValue<Guid>());
+    }
 
     [Theory]
     [MemberData(nameof(InvalidRules))]

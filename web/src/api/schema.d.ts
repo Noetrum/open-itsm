@@ -249,6 +249,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/automation/webhook-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Webhooks that CallWebhook actions may use: those subscribed to automation.webhook by their owners. No URLs or secrets. */
+        get: operations["ListAutomationWebhookTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/clients": {
         parameters: {
             query?: never;
@@ -1069,7 +1086,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {unknown} */
-        ActionKind: "SetFields" | "Assign" | "SetStatus" | "CreateWorkItem";
+        ActionKind: "SetFields" | "Assign" | "SetStatus" | "CreateWorkItem" | "AddNote" | "Notify" | "CallWebhook";
         AddAllowedNetworkRequest: {
             clientId: null | string;
             network: null | string;
@@ -1206,6 +1223,12 @@ export interface components {
             /** Format: int32 */
             priority?: null | number;
             ext?: null | components["schemas"]["JsonObject"];
+            body?: unknown;
+            visibility?: null | string;
+            recipients?: null | components["schemas"]["NotifyRecipient"][];
+            message?: unknown;
+            /** Format: uuid */
+            webhookId?: null | string;
         };
         AutomationRuleDto: {
             key: string;
@@ -1583,7 +1606,7 @@ export interface components {
             readAt: null | string;
         };
         /** @enum {unknown} */
-        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached";
+        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation";
         NotificationPage: {
             items: components["schemas"]["NotificationDto"][];
             /** Format: uuid */
@@ -1595,6 +1618,8 @@ export interface components {
             emailMuted: components["schemas"]["NotificationKind"][];
             emailAvailable: boolean;
         };
+        /** @enum {unknown} */
+        NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
         PermissionDto: {
             name: string;
             description: string;
@@ -1990,6 +2015,12 @@ export interface components {
         };
         WebhookSecretDto: {
             secret: string;
+        };
+        WebhookTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isActive: boolean;
         };
         WorkingHoursDto: {
             day: components["schemas"]["DayOfWeek"];
@@ -2845,6 +2876,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAutomationWebhookTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTarget"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */

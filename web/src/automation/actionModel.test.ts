@@ -25,6 +25,9 @@ describe("drafts", () => {
     { kind: "Assign", assignmentGroupId: "0197f3f0-0000-7000-8000-000000000001", assigneeId: null },
     { kind: "SetStatus", status: "in_progress" },
     { kind: "CreateWorkItem", typeKey: "task", title: { cat: ["Review: ", { var: "number" }] }, description: "Follow up", priority: 3, ext: { team: "ops" } },
+    { kind: "AddNote", body: { cat: ["Escalated: ", { var: "title" }] }, visibility: "Internal" },
+    { kind: "Notify", recipients: ["Requester", "AssignmentGroup"], message: "We're on it" },
+    { kind: "CallWebhook", webhookId: "0197f3f0-0000-7000-8000-0000000000a1" },
   ])("round-trips $kind with only its own properties", (action) => {
     expect(fromDraft(toDraft(action))).toEqual({ action });
   });
@@ -39,6 +42,8 @@ describe("drafts", () => {
     [{ ...emptyDraft("CreateWorkItem"), priority: "1.5" }, "Priority must be a whole number."],
     [{ ...emptyDraft("CreateWorkItem"), title: '{"cat"' }, "Title:"],
     [{ ...emptyDraft("CreateWorkItem"), ext: "nope" }, "Extension fields must be a JSON object."],
+    [{ ...emptyDraft("AddNote"), body: '{"cat"' }, "Note:"],
+    [{ ...emptyDraft("Notify"), message: '{"var"' }, "Message:"],
   ])("explains what's wrong", (draft, message) => {
     const result = fromDraft(draft);
     expect("error" in result && result.error).toContain(message);

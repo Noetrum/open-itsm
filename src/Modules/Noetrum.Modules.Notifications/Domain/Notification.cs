@@ -27,6 +27,9 @@ public enum NotificationKind
 
     /// <summary>To the assignee (or, when unassigned, the group): an SLA target was missed.</summary>
     SlaBreached = 7,
+
+    /// <summary>An automation rule's Notify action.</summary>
+    Automation = 8,
 }
 
 /// <summary>

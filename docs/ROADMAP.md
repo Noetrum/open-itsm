@@ -171,8 +171,7 @@ Planned in milestones, roughly in this order:
    - Typed endpoints and external ids (built): `/types/{key}/items` per type, a live OpenAPI 3.1
      document generated from current metadata, and upsert by external id namespaced per
      integration client (safe under concurrent upserts).
-   - Webhook actions in automation (targeting registered webhooks only) come with the
-     notification work in milestone 5.
+   - Webhook actions in automation: built in milestone 5 (see automation actions).
 5. **Incident handling** (in progress)
    - Notes and timeline (built): append-only Public and Internal notes; a timeline merging notes with
      the audit history. Requesters see public notes and status changes; `workitems.read_internal`
@@ -192,6 +191,10 @@ Planned in milestones, roughly in this order:
    - Full-text search (built): `q` on the work item lists matches title, description and notes
      with web-search syntax (words, quoted phrases, `-exclude`, `or`) and finds items by number;
      internal notes match only where the caller may read them. Web: a search box on the list.
+   - Automation actions (built): `AddNote`, `Notify` (requester, assignee and/or group, in the app
+     and by email) and `CallWebhook` (one webhook whose owner opted in to `automation.webhook`,
+     through the signed delivery pipeline). Notifications and webhook calls are queued with the
+     run's progress, so each is sent exactly once. Web: editors for the new actions.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
    auto-reply loop guard.
 7. **Self-service portal:** submit and track requests.

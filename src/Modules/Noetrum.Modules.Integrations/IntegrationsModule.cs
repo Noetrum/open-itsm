@@ -11,6 +11,7 @@ using Noetrum.Authorization;
 using Noetrum.Expressions;
 using Noetrum.Modules.Integrations.Api;
 using Noetrum.Modules.Integrations.Application;
+using Noetrum.Modules.Integrations.Contracts;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Web;
 using Noetrum.Persistence;
@@ -45,6 +46,7 @@ public static class IntegrationsModule
 
         services.TryAddSingleton(_ => JsonLogicEvaluator.CreateDefault());
         services.TryAddScoped<WebhookService>();
+        services.TryAddScoped<IWebhookTargets, AutomationWebhookTargets>();
         services.TryAddScoped<EventFeedService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, EventLogOutboxHandler>());
         services.TryAddSingleton<WebhookDeliveryWorker>();

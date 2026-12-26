@@ -57,4 +57,8 @@ public interface IWorkItemAutomation : IWorkItemReader
     Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken);
 
     Task<WorkItemCommandResult> CreateAsync(AutomationWorkItemRequest request, EventCause cause, CancellationToken cancellationToken);
+
+    /// <summary>Adds a note written by the rule. Notes don't change the item, so this never conflicts.</summary>
+    /// <param name="visibility"><c>Public</c> (the requester sees it) or <c>Internal</c>.</param>
+    Task<WorkItemCommandResult> AddNoteAsync(Guid id, string body, string visibility, EventCause cause, CancellationToken cancellationToken);
 }
