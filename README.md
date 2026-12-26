@@ -362,7 +362,10 @@ staff and a help search on the portal.
 - Changes need the article's ETag in `If-Match`.
 - `q` searches titles, summaries and bodies with web-search syntax, best match first. Title
   matches rank highest. Searches return the top results; they aren't paged.
-- Bodies are plain text, shown with their line breaks and never rendered as HTML.
+- Bodies are Markdown (headings, lists, emphasis, code, tables, links). The web app renders them with
+  `marked` and sanitizes the result with DOMPurify: HTML typed into an article shows as text, images
+  aren't shown, and links only go to http(s) and mailto addresses. The API stores and returns the Markdown
+  source.
 - Statuses and audiences are code vocabularies that may grow (for example a review step). Treat an
   unknown audience as restricted.
 

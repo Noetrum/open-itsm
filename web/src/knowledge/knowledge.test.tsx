@@ -5,6 +5,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 import { ArticleForm } from "./ArticleForm";
 import { ArticleList } from "./ArticleList";
 import { ArticleView } from "./ArticleView";
+import { renderMarkdown } from "./markdown";
 import { audienceLabel, canEdit, canPublishArticles, canWriteArticles, statusLabel, validateArticle } from "./knowledgeModel";
 
 const me = (...permissions: string[]) => ({ permissions: permissions.map((permission) => ({ permission })) });
@@ -56,11 +57,53 @@ describe("validateArticle", () => {
 });
 
 describe("ArticleView", () => {
-  it("shows text, never HTML, keeping line breaks", () => {
+  it("formats Markdown but shows typed HTML as text", () => {
     render(<ArticleView article={article} />);
     expect(screen.getByRole("heading", { name: "<img src=x onerror=alert(1)>" })).toBeInTheDocument();
     expect(document.querySelector("img, script")).toBeNull();
-    expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toHaveClass("whitespace-pre-wrap");
+    expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
+  });
+});
+
+describe("renderMarkdown", () => {
+  const dom = (markdown: string) => {
+    const div = document.createElement("div");
+    div.innerHTML = renderMarkdown(markdown);
+    return div;
+  };
+
+  it("renders headings, lists, emphasis, code, tables and line breaks", () => {
+    const html = dom("## Steps\n\n1. Open **Settings**\n2. Run `reset`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nline one\nline two");
+    expect(html.querySelector("h2")?.textContent).toBe("Steps");
+    expect(html.querySelectorAll("ol li")).toHaveLength(2);
+    expect(html.querySelector("strong")?.textContent).toBe("Settings");
+    expect(html.querySelector("code")?.textContent).toBe("reset");
+    expect(html.querySelector("td")?.textContent).toBe("1");
+    expect(html.querySelector("br")).not.toBeNull();
+  });
+
+  it("keeps links to the web and mail, opening them safely", () => {
+    const link = dom("[help](https://example.test/help) [mail](mailto:help@example.test)").querySelectorAll("a");
+    expect(link[0]).toHaveAttribute("href", "https://example.test/help");
+    expect(link[0]).toHaveAttribute("target", "_blank");
+    expect(link[0]).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    expect(link[1]).toHaveAttribute("href", "mailto:help@example.test");
+  });
+
+  it.each([
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    "![pixel](https://tracker.example.test/p.gif)",
+    "[click](javascript:alert(1))",
+    "[click](data:text/html,<script>alert(1)</script>)",
+    "<a href=\"javascript:alert(1)\">x</a>",
+    "<iframe src=https://example.test></iframe>",
+    "<div style=\"position:fixed\" onclick=\"alert(1)\">x</div>",
+    "<form action=https://evil.test><input name=password></form>",
+  ])("never produces active content from %s", (markdown) => {
+    const html = dom(markdown);
+    expect(html.querySelector("script, img, iframe, form, input, style, [onerror], [onclick], [style]")).toBeNull();
+    for (const a of html.querySelectorAll("a")) expect(a.getAttribute("href") ?? "").toMatch(/^(https?:|mailto:|$)/);
   });
 });
 

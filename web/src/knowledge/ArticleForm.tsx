@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { articleLimits, validateArticle } from "./knowledgeModel";
+import { MarkdownBody } from "./MarkdownBody";
 
 const textArea = "min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm";
 
@@ -24,6 +25,7 @@ export function ArticleForm({
   const [body, setBody] = useState(initial?.body ?? "");
   const [audience, setAudience] = useState<"Internal" | "Public">(initial?.audience === "Public" ? "Public" : "Internal");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState(false);
   const shown = { ...serverErrors, ...errors };
 
   return (
@@ -48,15 +50,29 @@ export function ArticleForm({
         {shown.summary && <p className="text-sm text-destructive">{shown.summary}</p>}
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="article-body">Body</Label>
-        <textarea
-          id="article-body"
-          className={`${textArea} min-h-64 font-mono`}
-          value={body}
-          maxLength={articleLimits.body}
-          onChange={(e) => setBody(e.target.value)}
-          aria-invalid={!!shown.body}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="article-body">Body</Label>
+          <Button size="sm" variant="ghost" onClick={() => setPreview((p) => !p)}>
+            {preview ? "Edit" : "Preview"}
+          </Button>
+        </div>
+        {preview ? (
+          <MarkdownBody markdown={body} className="article-body min-h-64 rounded-md border border-border p-3 text-sm leading-relaxed" />
+        ) : (
+          <textarea
+            id="article-body"
+            className={`${textArea} min-h-64 font-mono`}
+            value={body}
+            maxLength={articleLimits.body}
+            onChange={(e) => setBody(e.target.value)}
+            aria-invalid={!!shown.body}
+            aria-describedby="article-body-hint"
+          />
+        )}
+        <p id="article-body-hint" className="text-xs text-muted-foreground">
+          Markdown: # headings, **bold**, *italic*, lists, `code`, tables and [links](https://example.com). HTML shows as text; images
+          aren&apos;t shown.
+        </p>
         {shown.body && <p className="text-sm text-destructive">{shown.body}</p>}
       </div>
       <fieldset className="grid gap-1.5">
