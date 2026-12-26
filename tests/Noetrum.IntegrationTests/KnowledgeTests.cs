@@ -126,6 +126,7 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, (await Agent.PostAsync(Articles, new { title = " ", body = "x" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Agent.PostAsync(Articles, new { title = "Bad\u0007", body = "x" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Agent.PostAsync(Articles, new { title = "ok", body = new string('x', Article.BodyMaxLength + 1) })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Agent.PostAsync(Articles, new { title = "ok", body = "x", audience = 7 })).StatusCode);
 
         var (draft, etag) = await ReadAsync(await Agent.PostAsync(Articles, new { title = "Draft", body = "Text" }), HttpStatusCode.Created);
         var url = $"{Articles}/{draft.Id}";

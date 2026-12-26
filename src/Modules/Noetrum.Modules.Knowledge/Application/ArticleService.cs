@@ -88,6 +88,7 @@ public sealed partial class ArticleService(
         ArgumentNullException.ThrowIfNull(request);
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var (title, summary, body) = Validate(request.Title, request.Summary, request.Body, errors);
+        ValidateAudience(request.Audience, errors);
         if (errors.Count > 0)
         {
             return KnowledgeError.Invalid(errors);
@@ -122,6 +123,7 @@ public sealed partial class ArticleService(
 
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var (title, summary, body) = Validate(request.Title, request.Summary, request.Body, errors);
+        ValidateAudience(request.Audience, errors);
         if (errors.Count > 0)
         {
             return KnowledgeError.Invalid(errors);
@@ -293,6 +295,15 @@ public sealed partial class ArticleService(
         }
 
         return (cleanTitle, cleanSummary, cleanBody);
+    }
+
+    // JSON numbers bind to any enum value, so check it's one we know.
+    internal static void ValidateAudience(ArticleAudience? audience, Dictionary<string, List<string>> errors)
+    {
+        if (audience is { } value && !Enum.IsDefined(value))
+        {
+            Add(errors, "audience", "Audience must be Internal or Public.");
+        }
     }
 
     private static bool HasUnsafeControl(string text) => text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'));
