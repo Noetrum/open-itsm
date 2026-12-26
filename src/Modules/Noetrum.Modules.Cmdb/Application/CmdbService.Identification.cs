@@ -309,7 +309,8 @@ public sealed partial class CmdbService
 
             if (textFields.Contains(field) && value.GetValueKind() == JsonValueKind.String)
             {
-                text[field] = value.GetValue<string>().Trim();
+                // Trimmed exactly as the SQL trims stored values, so a value that matches itself always does.
+                text[field] = value.GetValue<string>().Trim(TrimmedChars);
             }
             else
             {
@@ -320,8 +321,10 @@ public sealed partial class CmdbService
         return new Probe(ext, text, name);
     }
 
-    /// <summary>Whitespace trimmed from stored text before comparing, as <see cref="string.Trim()"/> trims the sent value.</summary>
+    /// <summary>Whitespace trimmed from text values on both sides before comparing (stored values in SQL, sent ones here).</summary>
     private const string TrimmedWhitespace = " \t\r\n";
+
+    private static readonly char[] TrimmedChars = [.. TrimmedWhitespace];
 
     /// <summary>The probe as parameterized SQL: field names and values are always parameters, never SQL text.</summary>
     internal static (string Sql, NpgsqlParameter[] Parameters) ProbeSql(string typeKey, Probe probe)

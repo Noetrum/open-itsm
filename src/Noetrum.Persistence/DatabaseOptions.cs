@@ -14,4 +14,11 @@ public sealed class DatabaseOptions
 
     /// <summary>Apply pending migrations at startup. Convenient for development; prefer a deploy step in production.</summary>
     public bool ApplyMigrationsOnStartup { get; set; }
+
+    /// <summary>
+    /// Add built-in rows migrations can't seed (<see cref="IStartupSeed"/>) at startup. Unset, this follows
+    /// <see cref="ApplyMigrationsOnStartup"/>. Set it when migrations are applied by a deploy step: seeds then run
+    /// once no migration is pending.
+    /// </summary>
+    public bool? RunStartupSeeds { get; set; }
 }

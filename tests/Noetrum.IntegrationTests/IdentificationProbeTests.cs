@@ -49,6 +49,9 @@ public sealed class IdentificationProbeTests
         Assert.Empty(text.Ext);
         Assert.Equal("SN1", text.Text["serial"]);
 
+        // Only the whitespace the database trims from stored values: a no-break space is part of the value.
+        Assert.Equal("SN1\u00A0", CmdbService.ProbeFor(SerialAndName, Request("Lap-1", """{"serial": " SN1\u00A0 "}"""), SerialIsText)!.Text["serial"]);
+
         // A number in a text field (left alone by the type's rules) still matches exactly.
         var number = CmdbService.ProbeFor(SerialAndName, Request("Lap-1", """{"serial": 42}"""), SerialIsText)!;
         Assert.Empty(number.Text);

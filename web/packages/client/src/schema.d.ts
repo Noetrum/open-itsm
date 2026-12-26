@@ -2130,7 +2130,7 @@ export interface components {
         /** @enum {unknown} */
         ApprovalVerdict: "Approved" | "Rejected";
         /** @enum {unknown} */
-        ApproverSource: "AssignmentGroup" | "Group" | "Person";
+        ApproverSource: "AssignmentGroup" | "Group" | "Person" | "TeamApprovers";
         /** @enum {unknown} */
         ArticleAudience: "Internal" | "Public";
         ArticleDto: {

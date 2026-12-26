@@ -13,9 +13,28 @@ internal sealed partial class MigrationRunner(
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!options.Value.ApplyMigrationsOnStartup)
+        var settings = options.Value;
+        if (!settings.ApplyMigrationsOnStartup)
         {
             LogSkipped(logger);
+            if (settings.RunStartupSeeds != true)
+            {
+                LogSeedsSkipped(logger);
+                return;
+            }
+
+            await using var checkScope = scopeFactory.CreateAsyncScope();
+            foreach (var database in databases)
+            {
+                if (await database.HasPendingMigrationsAsync(checkScope.ServiceProvider, cancellationToken))
+                {
+                    // Seeds expect the current schema; they run on a later start, once the deploy step has migrated.
+                    LogSeedsWaiting(logger, database.Schema);
+                    return;
+                }
+            }
+
+            await RunSeedsAsync(cancellationToken);
             return;
         }
 
@@ -46,7 +65,14 @@ internal sealed partial class MigrationRunner(
         }
 
         LogDone(logger);
+        if (settings.RunStartupSeeds != false)
+        {
+            await RunSeedsAsync(cancellationToken);
+        }
+    }
 
+    private async Task RunSeedsAsync(CancellationToken cancellationToken)
+    {
         await using var seedScope = scopeFactory.CreateAsyncScope();
         foreach (var seed in seedScope.ServiceProvider.GetServices<IStartupSeed>())
         {
@@ -59,6 +85,12 @@ internal sealed partial class MigrationRunner(
 
     [LoggerMessage(EventId = 2000, Level = LogLevel.Information, Message = "Applying migrations for schema {Schema}")]
     private static partial void LogMigrating(ILogger logger, string schema);
+
+    [LoggerMessage(EventId = 2005, Level = LogLevel.Warning, Message = "Startup seeds (built-in values such as the alert_cleared resolution code and approval policy defaults) were skipped. After applying migrations, set Database:RunStartupSeeds=true to add them")]
+    private static partial void LogSeedsSkipped(ILogger logger);
+
+    [LoggerMessage(EventId = 2006, Level = LogLevel.Warning, Message = "Startup seeds were skipped: schema {Schema} has pending migrations. They run on the next start after migrating")]
+    private static partial void LogSeedsWaiting(ILogger logger, string schema);
 
     [LoggerMessage(EventId = 2004, Level = LogLevel.Debug, Message = "Running startup seed {Seed}")]
     private static partial void LogSeeding(ILogger logger, string seed);

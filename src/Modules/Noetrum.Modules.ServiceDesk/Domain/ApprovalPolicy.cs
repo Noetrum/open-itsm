@@ -7,10 +7,7 @@ namespace Noetrum.Modules.ServiceDesk.Domain;
 /// <remarks>Extensible: clients should tolerate kinds added later.</remarks>
 public enum ApproverSource
 {
-    /// <summary>
-    /// The team doing the work: members of the work item's assignment group, or of that team's approvers group when
-    /// the stage names one by suffix.
-    /// </summary>
+    /// <summary>The team doing the work: any member of the work item's assignment group.</summary>
     AssignmentGroup = 0,
 
     /// <summary>Members of a named group, such as a change advisory board.</summary>
@@ -18,14 +15,22 @@ public enum ApproverSource
 
     /// <summary>One named person.</summary>
     Person = 2,
+
+    /// <summary>
+    /// The team doing the work, narrowed to the people it chose: members of the group whose key is the assignment
+    /// group's key plus the stage's <see cref="ApprovalStage.ApproverGroupSuffix"/>. A separate source rather than an
+    /// option on <see cref="AssignmentGroup"/>, so a version that doesn't know it refuses the stage instead of letting
+    /// the whole team approve.
+    /// </summary>
+    TeamApprovers = 3,
 }
 
 /// <summary>One step of an approval. Any one of its approvers approves it; any rejection rejects the whole request.</summary>
 /// <param name="GroupKey">For <see cref="ApproverSource.Group"/>: the group's key, resolved when approval is requested.</param>
 /// <param name="PersonId">For <see cref="ApproverSource.Person"/>.</param>
 /// <param name="ApproverGroupSuffix">
-/// For <see cref="ApproverSource.AssignmentGroup"/>: approvers are the members of the team's approvers group, whose key
-/// is the team's key followed by this (for example <c>-approvers</c>). Without it, any team member approves.
+/// For <see cref="ApproverSource.TeamApprovers"/>: approvers are the members of the team's approvers group, whose key
+/// is the team's key followed by this (for example <c>-approvers</c>).
 /// </param>
 public sealed record ApprovalStage(
     string Key,

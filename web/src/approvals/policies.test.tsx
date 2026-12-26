@@ -43,7 +43,7 @@ const changeTypes = [
 describe("approval policy model", () => {
   it("builds a trimmed request that keeps only what each stage's source uses", () => {
     const built = buildApprovalPolicyRequest(
-      input({ stages: [stage({ personId }), stage({ key: "owner", name: "Owner", source: "Person", personId, groupKey: "cab" }), stage({ key: "team", source: "AssignmentGroup" })] }),
+      input({ stages: [stage({ personId }), stage({ key: "owner", name: "Owner", source: "Person", personId, groupKey: "cab" }), stage({ key: "team", source: "AssignmentGroup" }), stage({ key: "approvers", source: "TeamApprovers" })] }),
     );
     expect(built).toEqual({
       request: {
@@ -56,7 +56,8 @@ describe("approval policy model", () => {
         stages: [
           { key: "cab", name: "CAB", source: "Group", groupKey: "cab", personId: null, approverGroupSuffix: null },
           { key: "owner", name: "Owner", source: "Person", groupKey: null, personId, approverGroupSuffix: null },
-          { key: "team", name: "CAB", source: "AssignmentGroup", groupKey: null, personId: null, approverGroupSuffix: "-approvers" },
+          { key: "team", name: "CAB", source: "AssignmentGroup", groupKey: null, personId: null, approverGroupSuffix: null },
+          { key: "approvers", name: "CAB", source: "TeamApprovers", groupKey: null, personId: null, approverGroupSuffix: "-approvers" },
         ],
       },
     });
@@ -71,7 +72,9 @@ describe("approval policy model", () => {
     [{ stages: [stage({ groupKey: "" })] }, /Stage 1: choose the approving group/],
     [{ stages: [stage(), stage({ key: "owner", source: "Person", personId: "not-an-id" })] }, /Stage 2: choose the approving person/],
     [{ stages: [stage(), stage()] }, /own key/],
-    [{ stages: [stage({ source: "AssignmentGroup", approverGroupSuffix: "Team Approvers" })] }, /Stage 1: the approvers group suffix/],
+    [{ stages: [stage({ source: "TeamApprovers", approverGroupSuffix: "Team Approvers" })] }, /Stage 1: the approvers group suffix/],
+    [{ stages: [stage({ source: "TeamApprovers", approverGroupSuffix: "approvers" })] }, /Stage 1: the approvers group suffix/],
+    [{ stages: [stage({ source: "TeamApprovers", approverGroupSuffix: " " })] }, /Stage 1: the approvers group suffix/],
   ] satisfies [Partial<PolicyInput>, RegExp][])("refuses %o", (overrides, message) => {
     const built = buildApprovalPolicyRequest(input(overrides));
     expect("error" in built && built.error).toMatch(message);
@@ -88,15 +91,11 @@ describe("approval policy model", () => {
     expect(describeStage({ source: "Group", groupKey: "cab" }, new Map([["cab", "Change advisory board"]]))).toBe("Members of Change advisory board");
     expect(describeStage({ source: "Group", groupKey: "ecab" })).toBe("Members of group 'ecab'");
     expect(describeStage({ source: "AssignmentGroup" })).toBe("Members of the change's assignment group");
-    expect(describeStage({ source: "AssignmentGroup", approverGroupSuffix: "-approvers" })).toMatch(/approvers group \(its key \+ '-approvers'\)/);
-    expect(toRows(policy.stages)[0]?.approverGroupSuffix).toBe("");
+    expect(describeStage({ source: "TeamApprovers", approverGroupSuffix: "-approvers" })).toMatch(/approvers group \(its key \+ '-approvers'\)/);
+    expect(toRows(policy.stages)[0]?.approverGroupSuffix).toBe("-approvers");
     expect(toRows(policy.stages)[1]).toEqual({ key: "owner", name: "Service owner", source: "Person", groupKey: "", personId, approverGroupSuffix: "-approvers" });
   });
 
-  it("lets a team stage go back to any team member by clearing the suffix", () => {
-    const built = buildApprovalPolicyRequest(input({ stages: [stage({ key: "team", source: "AssignmentGroup", approverGroupSuffix: " " })] }));
-    expect("request" in built && built.request.stages?.[0]?.approverGroupSuffix).toBeNull();
-  });
 });
 
 const firstStage = () => {
@@ -148,13 +147,13 @@ describe("PolicyForm", () => {
     fireEvent.change(screen.getByLabelText("Change type"), { target: { value: "normal" } });
     const first = firstStage();
     fireEvent.change(first.getByLabelText("Name"), { target: { value: "Team" } });
-    fireEvent.change(first.getByLabelText("Approved by"), { target: { value: "AssignmentGroup" } });
+    fireEvent.change(first.getByLabelText("Approved by"), { target: { value: "TeamApprovers" } });
     expect(first.getByLabelText("Approvers group suffix")).toHaveValue("-approvers");
     expect(first.getByText(/for example network-approvers/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ stages: [{ key: "stage_1", name: "Team", source: "AssignmentGroup", groupKey: null, personId: null, approverGroupSuffix: "-approvers" }] }),
+      expect.objectContaining({ stages: [{ key: "stage_1", name: "Team", source: "TeamApprovers", groupKey: null, personId: null, approverGroupSuffix: "-approvers" }] }),
     );
   });
 

@@ -348,7 +348,7 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         var cast = await CastAsync();
         await GrantPolicyAdminAsync();
         var seeded = await PolicyAdmin.GetJsonAsync<ApprovalPolicyDto>("/api/v1/approval-policies/normal_change");
-        Assert.Equal(("team", ApproverSource.AssignmentGroup, "-approvers"), (seeded.Stages[0].Key, seeded.Stages[0].Source, seeded.Stages[0].ApproverGroupSuffix));
+        Assert.Equal(("team", ApproverSource.TeamApprovers, "-approvers"), (seeded.Stages[0].Key, seeded.Stages[0].Source, seeded.Stages[0].ApproverGroupSuffix));
 
         // A team member outside the approvers group is never asked.
         var member = User($"member-{Guid.NewGuid():N}"[..16], $"itsm-team-leads,{(await Root.GetJsonAsync<JsonObject>($"/api/v1/groups/{cast.TeamId}"))["externalId"]!.GetValue<string>()}");
@@ -366,9 +366,12 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.NotEqual(HttpStatusCode.Created, refused.StatusCode);
         Assert.Contains("-approvers", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
 
-        // Suffixes are validated.
-        var stages = new object[] { new { key = "team", name = "Team", source = "AssignmentGroup", approverGroupSuffix = "Bad Suffix!" } };
-        Assert.Equal(HttpStatusCode.BadRequest, (await PolicyAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad_suffix", name = "Bad", changeType = "minor", stages })).StatusCode);
+        // Suffixes are required, start with a separator (team "net" never maps to group "nets"), and are validated.
+        foreach (var suffix in new[] { null, "s", "Bad Suffix!" })
+        {
+            var stages = new object[] { new { key = "team", name = "Team", source = "TeamApprovers", approverGroupSuffix = suffix } };
+            Assert.Equal(HttpStatusCode.BadRequest, (await PolicyAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad_suffix", name = "Bad", changeType = "minor", stages })).StatusCode);
+        }
     }
 
     [Fact]

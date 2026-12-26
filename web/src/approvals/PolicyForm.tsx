@@ -114,7 +114,7 @@ function StageEditor({
             <PersonInput id={`${id}-person`} personId={row.personId} canReadPeople={canReadPeople} onChange={(personId) => onChange({ ...row, personId })} />
           </div>
         )}
-        {row.source === "AssignmentGroup" && (
+        {row.source === "TeamApprovers" && (
           <div className="grid gap-1.5 sm:col-span-3">
             <Label htmlFor={`${id}-suffix`}>Approvers group suffix</Label>
             <Input
@@ -125,11 +125,16 @@ function StageEditor({
               className="font-mono"
             />
             <p className="text-xs text-muted-foreground">
-              {row.approverGroupSuffix.trim() === ""
-                ? "Any member of the group the change is assigned to, other than its assignee, approves. Add a suffix to limit this to each team's approvers group."
-                : `Members of the group keyed after the change's team plus '${row.approverGroupSuffix.trim()}' (for example network${row.approverGroupSuffix.trim()}) approve, other than the assignee. Requests are refused until a team has that group.`}
+              Members of the group keyed after the change&apos;s team plus this (for example network{row.approverGroupSuffix.trim() || "-approvers"}) approve, other than the
+              assignee. Requests are refused until a team has that group.
             </p>
           </div>
+        )}
+        {row.source === "AssignmentGroup" && (
+          <p className="text-xs text-muted-foreground sm:col-span-3">
+            Any member of the group the change is assigned to, other than its assignee, when approval is requested. To let only the people each team chooses decide, use the
+            team&apos;s approvers group.
+          </p>
         )}
       </div>
     </li>

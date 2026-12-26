@@ -23,7 +23,7 @@ internal sealed partial class ApprovalPolicyUpgrades(ServiceDeskDbContext db, IL
     /// <summary>Team approval by the team's approvers group rather than any team member (least privilege).</summary>
     internal static readonly ApprovalStage[] CurrentNormalStages =
     [
-        new("team", "Team approval", ApproverSource.AssignmentGroup, ApproverGroupSuffix: ApprovalStage.DefaultApproverGroupSuffix),
+        new("team", "Team approval", ApproverSource.TeamApprovers, ApproverGroupSuffix: ApprovalStage.DefaultApproverGroupSuffix),
         new("cab", "Change advisory board", ApproverSource.Group, GroupKey: "cab"),
     ];
 
@@ -37,10 +37,24 @@ internal sealed partial class ApprovalPolicyUpgrades(ServiceDeskDbContext db, IL
 
         // Not an edit: approvals already given under the policy stay valid, so the revision stays.
         policy.Stages = [.. CurrentNormalStages];
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another instance upgraded it, or an administrator saved it, a moment ago; either way it's not ours to change.
+            db.ChangeTracker.Clear();
+            LogUpgradeRaced(logger, policy.Key);
+            return;
+        }
+
         LogUpgraded(logger, policy.Key, ApprovalStage.DefaultApproverGroupSuffix);
     }
 
     [LoggerMessage(EventId = 4340, Level = LogLevel.Information, Message = "Seeded approval policy {PolicyKey} now takes team approval from each team's '{Suffix}' group")]
     private static partial void LogUpgraded(ILogger logger, string policyKey, string suffix);
+
+    [LoggerMessage(EventId = 4341, Level = LogLevel.Information, Message = "Seeded approval policy {PolicyKey} changed while being upgraded; left as it is")]
+    private static partial void LogUpgradeRaced(ILogger logger, string policyKey);
 }

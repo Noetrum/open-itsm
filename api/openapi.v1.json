@@ -10717,7 +10717,8 @@
         "enum": [
           "AssignmentGroup",
           "Group",
-          "Person"
+          "Person",
+          "TeamApprovers"
         ]
       },
       "ArticleAudience": {

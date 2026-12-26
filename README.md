@@ -229,6 +229,13 @@ then upgrade again. Every module is checked before any of them migrates, so the 
 half upgraded. To avoid clashes, give your own lists keys that a built-in list is unlikely to use, such as a
 prefix for your organization (`acme_risk`).
 
+Some built-in rows can't come from migrations: new values in lists an earlier release created (such as
+`alert_cleared`) and new defaults for seeded policies nobody edited. They're added at startup after
+migrations, keeping anything an administrator already has. With `Database:ApplyMigrationsOnStartup`, that
+happens on its own. If a deploy step applies migrations instead, set `Database:RunStartupSeeds=true`: the
+seeds then run on any start where no migration is pending (otherwise event 2005 or 2006 warns they were
+skipped).
+
 A lifecycle is declared on a type with `PUT /api/v1/types/{key}/lifecycle`:
 
 ```json
@@ -347,12 +354,12 @@ an integration that can update changes can't remove the approval they need. The 
 
 Create the `cab` and `ecab` groups, and an approvers group for each team that makes normal changes
 (`network-approvers` for the `network` team), or edit the policies, before requesting approval. A stage's
-approvers are the members of a named group, one named person, or the team doing the work: with an
-`approverGroupSuffix` (such as `-approvers`), the members of the group whose key is the assignment group's
-key plus the suffix, so only the people each team chooses decide; without one, any member of the
-assignment group. A team with no such group can't be asked (the request is refused and names the group to
-create). The seeded normal change policy moves to `-approvers` at startup unless an administrator already
-edited it. A policy can have up to 5 stages, and only one active policy may cover each change type,
+approvers are the members of a named group, one named person, or the team doing the work: `TeamApprovers`
+with an `approverGroupSuffix` (a hyphen or underscore first, such as `-approvers`) takes the members of the
+group whose key is the assignment group's key plus the suffix, so only the people each team chooses decide;
+`AssignmentGroup` takes any member of the assignment group. A team with no approvers group can't be asked
+(the request is refused and names the group to create). The seeded normal change policy moves to
+`TeamApprovers` with `-approvers` when startup seeds run (see [Upgrades and built-in list keys](#upgrades-and-built-in-list-keys)), unless an administrator already edited it. A policy can have up to 5 stages, and only one active policy may cover each change type,
 which must be an active value of the `change_type` list. Anyone who can update a change can route it to
 another group before asking for approval, so an assignment-group stage lets the requester choose its
 approvers: give high-risk change types a named group or person stage too (the defaults end with the
@@ -710,7 +717,7 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
   (`?resolutionCode=solved_workaround`); a code someone already chose is kept. If an administrator deactivates
   `alert_cleared` and the sender names none, the incident stays open for a person and the result says why. Incidents
   already resolved or closed are left alone.
-- `alert_cleared` is added to the incident resolution codes at startup when that list has no value with that key, so
+- `alert_cleared` is added to the incident resolution codes by the startup seeds when that list has no value with that key, so
   upgrades keep a value an administrator already made with the same key (built-in values for lists from earlier
   releases are added this way rather than by migrations).
 - Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
