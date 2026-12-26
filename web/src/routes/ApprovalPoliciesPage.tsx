@@ -75,9 +75,9 @@ export function ApprovalPoliciesPage() {
                 </TableCell>
                 <TableCell>
                   {policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}
-                  {/* A policy for a value that isn't (or is no longer) in the list matches no change, so those changes aren't gated. */}
+                  {/* A policy for a value that isn't (or is no longer) active in the list can't match new changes. */}
                   {policy.isActive && changeTypes.data && (!policy.changeType || !typeLabels.has(policy.changeType)) && (
-                    <p className="text-xs text-destructive">Not an active change type: this policy applies to no changes.</p>
+                    <p className="text-xs text-destructive">Not an active value of the change_type list, so new changes can't match this policy.</p>
                   )}
                 </TableCell>
                 <TableCell>

@@ -23,7 +23,7 @@ describe("ApprovalPoliciesPage", () => {
   it("warns about active policies whose change type isn't in the list", async () => {
     renderWithRouter(<ApprovalPoliciesPage />);
     expect(await screen.findByText("Normal")).toBeInTheDocument();
-    expect(screen.getAllByText(/applies to no changes/)).toHaveLength(1);
+    expect(screen.getAllByText(/can.t match this policy/)).toHaveLength(1);
     expect(screen.getByText("nromal")).toBeInTheDocument();
   });
 });
