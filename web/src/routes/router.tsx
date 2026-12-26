@@ -63,6 +63,8 @@ const newWorkItemRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { type: string } => ({
     type: typeof search.type === "string" && typeKeyPattern.test(search.type) ? search.type : "incident",
   }),
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => NewWorkItemPage.preload?.(),
   component: function NewWorkItemRoute() {
     const { type } = newWorkItemRoute.useSearch();
     return <NewWorkItemPage typeKey={type} />;
@@ -77,6 +79,8 @@ const workItemRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/work-items" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WorkItemPage.preload?.(),
   component: function WorkItemRoute() {
     const { id } = workItemRoute.useParams();
     return <WorkItemPage id={id} />;
@@ -91,6 +95,8 @@ const portalNewRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { type: string } => ({
     type: typeof search.type === "string" && typeKeyPattern.test(search.type) ? search.type : "incident",
   }),
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => NewWorkItemPage.preload?.(),
   component: function PortalNewRoute() {
     const { type } = portalNewRoute.useSearch();
     return <NewWorkItemPage typeKey={type} portal />;
@@ -103,6 +109,8 @@ const portalRequestRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WorkItemPage.preload?.(),
   component: function PortalRequestRoute() {
     const { id } = portalRequestRoute.useParams();
     return <WorkItemPage id={id} portal />;
@@ -115,6 +123,8 @@ const portalArticleRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => PortalArticlePage.preload?.(),
   component: function PortalArticleRoute() {
     const { id } = portalArticleRoute.useParams();
     return <PortalArticlePage id={id} />;
@@ -131,6 +141,8 @@ const articleRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/knowledge" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => ArticlePage.preload?.(),
   component: function ArticleRoute() {
     const { id } = articleRoute.useParams();
     return <ArticlePage id={id} />;
@@ -150,6 +162,8 @@ const ciRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => CiPage.preload?.(),
   component: function CiRoute() {
     const { id } = ciRoute.useParams();
     return <CiPage id={id} />;
@@ -177,6 +191,8 @@ const groupRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/groups" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => GroupPage.preload?.(),
   component: function GroupRoute() {
     const { id } = groupRoute.useParams();
     return <GroupPage key={id} id={id} />;
@@ -188,6 +204,8 @@ const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/new-
 const roleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/roles/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => RolePage.preload?.(),
   component: function RoleRoute() {
     const { key } = roleRoute.useParams();
     return <RolePage key={key} roleKey={key} />;
@@ -199,6 +217,8 @@ const roleAssignmentsRoute = createRoute({
   path: "/role-assignments",
   validateSearch: (search: Record<string, unknown>): { role?: string } =>
     typeof search.role === "string" && /^[a-z][a-z0-9_]{1,62}$/.test(search.role) ? { role: search.role } : {},
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => RoleAssignmentsPage.preload?.(),
   component: function RoleAssignmentsRoute() {
     const { role } = roleAssignmentsRoute.useSearch();
     return <RoleAssignmentsPage key={role ?? ""} role={role} />;
@@ -210,6 +230,8 @@ const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const integrationClientRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integrations/clients/$clientId",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => IntegrationClientPage.preload?.(),
   component: function IntegrationClientRoute() {
     const { clientId } = integrationClientRoute.useParams();
     return <IntegrationClientPage key={clientId} clientId={clientId} />;
@@ -221,6 +243,8 @@ const webhooksRoute = createRoute({ getParentRoute: () => rootRoute, path: "/int
 const webhookRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integrations/webhooks/$id",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WebhookPage.preload?.(),
   component: function WebhookRoute() {
     const { id } = webhookRoute.useParams();
     return <WebhookPage key={id} id={id} />;
@@ -236,6 +260,8 @@ const newApprovalPolicyRoute = createRoute({ getParentRoute: () => rootRoute, pa
 const approvalPolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/approval-policies/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => ApprovalPolicyPage.preload?.(),
   component: function ApprovalPolicyRoute() {
     const { key } = approvalPolicyRoute.useParams();
     return <ApprovalPolicyPage policyKey={key} />;
@@ -249,6 +275,8 @@ const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, pa
 const automationRuleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/automation/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => AutomationRulePage.preload?.(),
   component: function AutomationRuleRoute() {
     const { key } = automationRuleRoute.useParams();
     return <AutomationRulePage ruleKey={key} />;
@@ -262,6 +290,8 @@ const newSlaCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path:
 const slaCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sla/calendars/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => SlaCalendarPage.preload?.(),
   component: function SlaCalendarRoute() {
     const { key } = slaCalendarRoute.useParams();
     return <SlaCalendarPage calendarKey={key} />;
@@ -273,6 +303,8 @@ const newSlaPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const slaPolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sla/policies/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => SlaPolicyPage.preload?.(),
   component: function SlaPolicyRoute() {
     const { key } = slaPolicyRoute.useParams();
     return <SlaPolicyPage policyKey={key} />;
