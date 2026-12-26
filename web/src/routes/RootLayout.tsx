@@ -59,6 +59,16 @@ function ApprovalPoliciesLink() {
   );
 }
 
+function QuickActionsLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
+  return (
+    <Link to="/quick-actions" className={navLink}>
+      Quick actions
+    </Link>
+  );
+}
+
 function SlaLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
@@ -154,6 +164,7 @@ export function RootLayout() {
           <NotificationsLink />
           <AutomationLink />
           <SlaLink />
+              <QuickActionsLink />
           <ApprovalPoliciesLink />
           <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10" onClick={() => void signOut()}>

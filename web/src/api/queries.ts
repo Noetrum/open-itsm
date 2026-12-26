@@ -302,6 +302,65 @@ export function useDeleteApprovalPolicy() {
   });
 }
 
+export type QuickAction = Schemas["QuickActionDto"];
+export type QuickActionRequest = Schemas["CreateQuickActionRequest"];
+
+/** The active quick actions for items of a type (needs workitems.update). */
+export function useQuickActionsForType(typeKey: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: (options?.enabled ?? true) && typeKey !== "",
+    queryKey: ["quick-actions", "type", typeKey],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{typeKey}/quick-actions", { params: { path: { typeKey } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
+/** Every quick action, for configuring them (needs metadata.manage). */
+export function useQuickActions() {
+  return useQuery({
+    queryKey: ["quick-actions", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/quick-actions", { signal })),
+  });
+}
+
+export function useQuickAction(key: string) {
+  return useQuery({
+    queryKey: ["quick-actions", "one", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/quick-actions/{key}", { params: { path: { key } }, signal });
+      return { action: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveQuickAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: QuickActionRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/quick-actions", { body: request }));
+      const { key, typeKey, name, patch, order, isActive } = request;
+      return unwrap(
+        await api.PUT("/api/v1/quick-actions/{key}", {
+          params: { path: { key }, header: { "If-Match": existing.etag } },
+          body: { typeKey, name, patch, order, isActive },
+        }),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quick-actions"] }),
+  });
+}
+
+export function useDeleteQuickAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/quick-actions/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quick-actions"] }),
+  });
+}
+
 /** One person (needs people.read). */
 export function usePerson(id: string | null, options?: { enabled?: boolean }) {
   return useQuery({

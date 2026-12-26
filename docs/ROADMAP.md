@@ -273,7 +273,7 @@ several ways and mixed per environment:
 
 - Catalog items with dynamic forms.
 - Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
-- Quick actions.
+- Quick actions (built): admin-defined one-click edits per type, applied as the person clicking.
 - Metadata packages: export and import configuration to promote it between environments.
 - Configuration-as-code API and published C# and TypeScript SDKs.
 

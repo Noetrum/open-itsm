@@ -12,6 +12,7 @@ import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
 import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
+import { QuickActions } from "@/workItems/QuickActions";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
@@ -155,10 +156,13 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
             {workItem.description && <p className="whitespace-pre-wrap text-sm">{workItem.description}</p>}
             {!portal && canUpdate && type.data && (
-              <div>
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                  Edit
-                </Button>
+              <div className="grid gap-3">
+                <div>
+                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                    Edit
+                  </Button>
+                </div>
+                <QuickActions workItemId={id} typeKey={workItem.typeKey} etag={etag} />
               </div>
             )}
           </>

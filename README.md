@@ -611,6 +611,22 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. Views made through the API with other conditions still run as saved.
 
+## Quick actions
+
+Quick actions are one-click edits on work items, such as "Escalate to the network team" or "Pending vendor".
+Configuration Admins (`metadata.manage`) manage them under `/api/v1/quick-actions` (key, name, work item
+type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-Match`).
+
+- An action applies to its type and the types derived from it. Staff with `workitems.update` list the active
+  ones with `GET /api/v1/types/{typeKey}/quick-actions`.
+- Applying one sends its patch with the item's ETag to `PATCH /api/v1/work-items/{id}` as the person
+  clicking. Their permissions, row-level access, rules and lifecycle apply as for any edit, so an action
+  grants nothing.
+- A patch may set any patchable field except `title` and `description`. Values are checked when applied,
+  since whether a status or assignee is allowed depends on the item. There are at most 200 actions.
+- In the web app, actions appear as buttons on the work item page, and Configuration Admins edit them
+  under **Quick actions**.
+
 ## Notifications
 
 Work item events become notifications through the outbox, so a slow mail server never delays a

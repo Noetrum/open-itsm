@@ -5,6 +5,7 @@ import { NewWorkItemPage } from "./NewWorkItemPage";
 import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from "./ApprovalPoliciesPage";
 import { ApprovalsPage } from "./ApprovalsPage";
 import { ChangeCalendarPage } from "./ChangeCalendarPage";
+import { QuickActionsPage } from "./QuickActionsPage";
 import { CmdbImportPage } from "./CmdbImportPage";
 import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
@@ -130,6 +131,8 @@ const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 
 const approvalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approvals", component: ApprovalsPage });
 
+const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/quick-actions", component: QuickActionsPage });
+
 const changeCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change-calendar", component: ChangeCalendarPage });
 
 const approvalPoliciesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies", component: ApprovalPoliciesPage });
@@ -202,6 +205,7 @@ export const router = createRouter({
     notificationsRoute,
     approvalsRoute,
     changeCalendarRoute,
+    quickActionsRoute,
     approvalPoliciesRoute,
     newApprovalPolicyRoute,
     approvalPolicyRoute,
