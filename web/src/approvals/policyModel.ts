@@ -1,0 +1,111 @@
+import type { ApprovalPolicyRequest, ApprovalPolicyStage, ApproverSource } from "@/api/queries";
+
+// Matches the server: 2-63 lowercase letters, digits and underscores, starting with a letter.
+const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const maxStages = 5;
+export const nameMaxLength = 100;
+export const descriptionMaxLength = 1000;
+
+export const sources: readonly { value: ApproverSource; label: string }[] = [
+  { value: "AssignmentGroup", label: "The change's assignment group" },
+  { value: "Group", label: "A named group" },
+  { value: "Person", label: "One person" },
+];
+
+/** A stage as the form edits it: every source's input is kept, so switching source back and forth loses nothing. */
+export interface StageRow {
+  key: string;
+  name: string;
+  source: ApproverSource;
+  groupKey: string;
+  personId: string;
+}
+
+export function toRows(stages: readonly ApprovalPolicyStage[]): StageRow[] {
+  return stages.map((s) => ({ key: s.key, name: s.name, source: s.source, groupKey: s.groupKey ?? "", personId: s.personId ?? "" }));
+}
+
+/** A blank stage with a key no other stage uses. */
+export function newStage(rows: readonly StageRow[]): StageRow {
+  let n = rows.length + 1;
+  while (rows.some((r) => r.key === `stage_${n}`)) n++;
+  return { key: `stage_${n}`, name: "", source: "Group", groupKey: "", personId: "" };
+}
+
+/** Moves the stage at `index` up (-1) or down (+1); out-of-range moves return the rows unchanged. */
+export function moveStage(rows: readonly StageRow[], index: number, delta: -1 | 1): StageRow[] {
+  const target = index + delta;
+  if (index < 0 || index >= rows.length || target < 0 || target >= rows.length) return [...rows];
+  return rows.map((row, i) => (i === index ? rows[target] : i === target ? rows[index] : row) as StageRow);
+}
+
+/** Who approves a stage, in words. Sources added later are shown by name. */
+export function describeStage(stage: Pick<ApprovalPolicyStage, "source" | "groupKey" | "personId">, groupNames?: ReadonlyMap<string, string>): string {
+  switch (stage.source) {
+    case "AssignmentGroup":
+      return "Members of the change's assignment group";
+    case "Group":
+      return `Members of ${stage.groupKey ? (groupNames?.get(stage.groupKey) ?? `group '${stage.groupKey}'`) : "a group"}`;
+    case "Person":
+      return "One named person";
+    default:
+      return String(stage.source);
+  }
+}
+
+export interface PolicyInput {
+  key: string;
+  name: string;
+  description: string;
+  changeType: string;
+  isActive: boolean;
+  stages: readonly StageRow[];
+}
+
+function stageError(stage: StageRow, position: number): string | null {
+  const label = `Stage ${position}`;
+  if (!keyPattern.test(stage.key)) return `${label}: the key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.`;
+  if (stage.name.trim() === "") return `${label}: give it a name.`;
+  if (stage.name.trim().length > nameMaxLength) return `${label}: the name can be at most ${nameMaxLength} characters.`;
+  if (stage.source === "Group" && stage.groupKey.trim() === "") return `${label}: choose the approving group.`;
+  if (stage.source === "Person" && !uuidPattern.test(stage.personId.trim())) return `${label}: choose the approving person.`;
+  return null;
+}
+
+/** The request to send, or the first problem to fix. Mirrors the server's checks; the server has the last word. */
+export function buildApprovalPolicyRequest(input: PolicyInput): { request: ApprovalPolicyRequest } | { error: string } {
+  if (!keyPattern.test(input.key)) return { error: "The key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter." };
+  if (input.name.trim() === "") return { error: "Give the policy a name." };
+  if (input.name.trim().length > nameMaxLength) return { error: `The name can be at most ${nameMaxLength} characters.` };
+  if (input.description.length > descriptionMaxLength) return { error: `The description can be at most ${descriptionMaxLength} characters.` };
+  if (input.changeType === "") return { error: "Choose the change type the policy covers." };
+  if (input.stages.length === 0) return { error: "Add at least one stage. Change types needing no approval need no policy." };
+  if (input.stages.length > maxStages) return { error: `A policy can have at most ${maxStages} stages.` };
+
+  for (const [i, stage] of input.stages.entries()) {
+    const problem = stageError(stage, i + 1);
+    if (problem) return { error: problem };
+  }
+  if (new Set(input.stages.map((s) => s.key)).size !== input.stages.length) return { error: "Each stage needs its own key." };
+
+  return {
+    request: {
+      key: input.key,
+      name: input.name.trim(),
+      description: input.description.trim() === "" ? null : input.description.trim(),
+      coreTypeKey: "change",
+      changeType: input.changeType,
+      isActive: input.isActive,
+      // Send only what the source uses.
+      stages: input.stages.map((s) => ({
+        key: s.key,
+        name: s.name.trim(),
+        source: s.source,
+        groupKey: s.source === "Group" ? s.groupKey.trim() : null,
+        personId: s.source === "Person" ? s.personId.trim() : null,
+      })),
+    },
+  };
+}

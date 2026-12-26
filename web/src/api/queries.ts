@@ -250,6 +250,68 @@ export function useChangeApproval(workItemId: string) {
   });
 }
 
+export type ApprovalPolicy = Schemas["ApprovalPolicyDto"];
+export type ApprovalPolicyStage = Schemas["ApprovalStage"];
+export type ApproverSource = Schemas["ApproverSource"];
+export type ApprovalPolicyRequest = Schemas["CreateApprovalPolicyRequest"];
+
+/** Approval policies (needs approvals.manage). */
+export function useApprovalPolicies() {
+  return useQuery({
+    queryKey: ["approval-policies"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/approval-policies", { signal })),
+  });
+}
+
+/** A policy with the ETag to send back as If-Match when saving or deleting it. */
+export function useApprovalPolicy(key: string) {
+  return useQuery({
+    queryKey: ["approval-policies", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/approval-policies/{key}", { params: { path: { key } }, signal });
+      return { policy: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveApprovalPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: ApprovalPolicyRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/approval-policies", { body: request }));
+      const { key, name, description, changeType, isActive, stages } = request;
+      return unwrap(
+        await api.PUT("/api/v1/approval-policies/{key}", {
+          params: { path: { key }, header: { "If-Match": existing.etag } },
+          body: { name, description, changeType, isActive, stages },
+        }),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approval-policies"] }),
+  });
+}
+
+export function useDeleteApprovalPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/approval-policies/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approval-policies"] }),
+  });
+}
+
+/** One person (needs people.read). */
+export function usePerson(id: string | null, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["people", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/people/{id}", { params: { path: { id: id ?? "" } }, signal })),
+    enabled: id !== null && (options?.enabled ?? true),
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** All groups (needs people.read). */
 export function useGroups(options?: { enabled?: boolean }) {
   return useQuery({

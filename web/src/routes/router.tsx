@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from "./ApprovalPoliciesPage";
 import { ApprovalsPage } from "./ApprovalsPage";
 import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
@@ -125,6 +126,19 @@ const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 
 const approvalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approvals", component: ApprovalsPage });
 
+const approvalPoliciesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies", component: ApprovalPoliciesPage });
+
+const newApprovalPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies/new", component: NewApprovalPolicyPage });
+
+const approvalPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/approval-policies/$key",
+  component: function ApprovalPolicyRoute() {
+    const { key } = approvalPolicyRoute.useParams();
+    return <ApprovalPolicyPage policyKey={key} />;
+  },
+});
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -180,6 +194,9 @@ export const router = createRouter({
     ciRoute,
     notificationsRoute,
     approvalsRoute,
+    approvalPoliciesRoute,
+    newApprovalPolicyRoute,
+    approvalPolicyRoute,
     automationRoute,
     newAutomationRuleRoute,
     automationRuleRoute,

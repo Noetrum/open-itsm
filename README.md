@@ -318,6 +318,11 @@ and risk. Approvers who can't otherwise read the change (CAB members) see only t
 they're named on. Events: `workitem.approval_requested`, `workitem.approval_decided` and
 `workitem.approval_completed`.
 
+In the web app, changes show their approvals and a request button, approvers decide from
+**Approvals**, and policy managers edit policies and their stages under **Change approval**. Picking
+groups and people by name there needs `people.read`; without it, the form takes group keys and
+person ids.
+
 ## Automation
 
 Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never

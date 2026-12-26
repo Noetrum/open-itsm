@@ -49,6 +49,16 @@ function ApprovalsLink() {
   );
 }
 
+function ApprovalPoliciesLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "approvals.manage")) return null;
+  return (
+    <Link to="/approval-policies" className={navLink}>
+      Change approval
+    </Link>
+  );
+}
+
 function SlaLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
@@ -139,6 +149,7 @@ export function RootLayout() {
           <NotificationsLink />
           <AutomationLink />
           <SlaLink />
+          <ApprovalPoliciesLink />
           <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10" onClick={() => void signOut()}>
             Sign out
