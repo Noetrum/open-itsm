@@ -183,6 +183,15 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
             Assert.Equal(0, await scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>().ExpireAsync(Ct));
         }
 
+        // A stage due to expire isn't reminded first.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>().RunAsync(Ct);
+        }
+
+        await DispatchAsync();
+        Assert.DoesNotContain(await NotificationsAsync(cast.Lead), n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalReminder);
+
         Assert.True(await ExpireAsync() >= 1);
         var approvals = await desk.GetJsonAsync<List<ApprovalDto>>($"{WorkItems}/{change.Id}/approvals");
         var expired = Assert.Single(approvals, a => a.Id == approval.Id);

@@ -1,45 +1,59 @@
 import { lazyRouteComponent } from "@tanstack/react-router";
 
+/** Loads each page's module and checks its export; tests run them all, so a wrong name fails in CI. */
+export const pageChecks: (() => Promise<void>)[] = [];
+
+/** Loads `name` from the module on first use, failing loudly (not rendering nothing) if the module lacks it. */
+function page<T extends Record<string, unknown>, K extends keyof T & string>(importer: () => Promise<T>, name: K) {
+  const load = async () => {
+    const module = await importer();
+    if (typeof module[name] !== "function") throw new Error(`The page module has no ${name} export.`);
+    return module;
+  };
+  pageChecks.push(async () => void (await load()));
+  return lazyRouteComponent(load, name);
+}
+
 // Pages load on first visit, so the first screen doesn't wait for every admin page.
-export const AutomationRulePage = lazyRouteComponent(() => import("./AutomationRulePage"), "AutomationRulePage");
-export const NewAutomationRulePage = lazyRouteComponent(() => import("./AutomationRulePage"), "NewAutomationRulePage");
-export const AutomationRulesPage = lazyRouteComponent(() => import("./AutomationRulesPage"), "AutomationRulesPage");
-export const NewWorkItemPage = lazyRouteComponent(() => import("./NewWorkItemPage"), "NewWorkItemPage");
-export const ApprovalPoliciesPage = lazyRouteComponent(() => import("./ApprovalPoliciesPage"), "ApprovalPoliciesPage");
-export const ApprovalPolicyPage = lazyRouteComponent(() => import("./ApprovalPoliciesPage"), "ApprovalPolicyPage");
-export const NewApprovalPolicyPage = lazyRouteComponent(() => import("./ApprovalPoliciesPage"), "NewApprovalPolicyPage");
-export const ApprovalsPage = lazyRouteComponent(() => import("./ApprovalsPage"), "ApprovalsPage");
-export const ChangeCalendarPage = lazyRouteComponent(() => import("./ChangeCalendarPage"), "ChangeCalendarPage");
-export const AuditLogPage = lazyRouteComponent(() => import("./AuditLogPage"), "AuditLogPage");
-export const EmailIntakePage = lazyRouteComponent(() => import("./EmailIntakePage"), "EmailIntakePage");
-export const GroupPage = lazyRouteComponent(() => import("./GroupsPage"), "GroupPage");
-export const GroupsPage = lazyRouteComponent(() => import("./GroupsPage"), "GroupsPage");
-export const RoleAssignmentsPage = lazyRouteComponent(() => import("./RoleAssignmentsPage"), "RoleAssignmentsPage");
-export const NewRolePage = lazyRouteComponent(() => import("./RolesPage"), "NewRolePage");
-export const RolePage = lazyRouteComponent(() => import("./RolesPage"), "RolePage");
-export const RolesPage = lazyRouteComponent(() => import("./RolesPage"), "RolesPage");
-export const IntegrationClientPage = lazyRouteComponent(() => import("./IntegrationClientPage"), "IntegrationClientPage");
-export const IntegrationsPage = lazyRouteComponent(() => import("./IntegrationsPage"), "IntegrationsPage");
-export const WebhookPage = lazyRouteComponent(() => import("./WebhooksPage"), "WebhookPage");
-export const WebhooksPage = lazyRouteComponent(() => import("./WebhooksPage"), "WebhooksPage");
-export const MetadataPackagePage = lazyRouteComponent(() => import("./MetadataPackagePage"), "MetadataPackagePage");
-export const QuickActionsPage = lazyRouteComponent(() => import("./QuickActionsPage"), "QuickActionsPage");
-export const DashboardPage = lazyRouteComponent(() => import("./DashboardPage"), "DashboardPage");
-export const CmdbIdentificationPage = lazyRouteComponent(() => import("./CmdbIdentificationPage"), "CmdbIdentificationPage");
-export const CmdbImportPage = lazyRouteComponent(() => import("./CmdbImportPage"), "CmdbImportPage");
-export const CiPage = lazyRouteComponent(() => import("./CmdbPage"), "CiPage");
-export const CmdbPage = lazyRouteComponent(() => import("./CmdbPage"), "CmdbPage");
-export const NewCiPage = lazyRouteComponent(() => import("./CmdbPage"), "NewCiPage");
-export const ArticlePage = lazyRouteComponent(() => import("./KnowledgePage"), "ArticlePage");
-export const KnowledgePage = lazyRouteComponent(() => import("./KnowledgePage"), "KnowledgePage");
-export const NewArticlePage = lazyRouteComponent(() => import("./KnowledgePage"), "NewArticlePage");
-export const NotificationsPage = lazyRouteComponent(() => import("./NotificationsPage"), "NotificationsPage");
-export const PortalArticlePage = lazyRouteComponent(() => import("./PortalArticlePage"), "PortalArticlePage");
-export const PortalPage = lazyRouteComponent(() => import("./PortalPage"), "PortalPage");
-export const NewSlaCalendarPage = lazyRouteComponent(() => import("./SlaCalendarPage"), "NewSlaCalendarPage");
-export const SlaCalendarPage = lazyRouteComponent(() => import("./SlaCalendarPage"), "SlaCalendarPage");
-export const SlaPage = lazyRouteComponent(() => import("./SlaPage"), "SlaPage");
-export const NewSlaPolicyPage = lazyRouteComponent(() => import("./SlaPolicyPage"), "NewSlaPolicyPage");
-export const SlaPolicyPage = lazyRouteComponent(() => import("./SlaPolicyPage"), "SlaPolicyPage");
-export const WorkItemPage = lazyRouteComponent(() => import("./WorkItemPage"), "WorkItemPage");
-export const WorkItemsPage = lazyRouteComponent(() => import("./WorkItemsPage"), "WorkItemsPage");
+export const AutomationRulePage = page(() => import("./AutomationRulePage"), "AutomationRulePage");
+export const NewAutomationRulePage = page(() => import("./AutomationRulePage"), "NewAutomationRulePage");
+export const AutomationRulesPage = page(() => import("./AutomationRulesPage"), "AutomationRulesPage");
+export const NewWorkItemPage = page(() => import("./NewWorkItemPage"), "NewWorkItemPage");
+export const ApprovalPoliciesPage = page(() => import("./ApprovalPoliciesPage"), "ApprovalPoliciesPage");
+export const ApprovalPolicyPage = page(() => import("./ApprovalPoliciesPage"), "ApprovalPolicyPage");
+export const NewApprovalPolicyPage = page(() => import("./ApprovalPoliciesPage"), "NewApprovalPolicyPage");
+export const ApprovalsPage = page(() => import("./ApprovalsPage"), "ApprovalsPage");
+export const ChangeCalendarPage = page(() => import("./ChangeCalendarPage"), "ChangeCalendarPage");
+export const AuditLogPage = page(() => import("./AuditLogPage"), "AuditLogPage");
+export const EmailIntakePage = page(() => import("./EmailIntakePage"), "EmailIntakePage");
+export const GroupPage = page(() => import("./GroupsPage"), "GroupPage");
+export const GroupsPage = page(() => import("./GroupsPage"), "GroupsPage");
+export const RoleAssignmentsPage = page(() => import("./RoleAssignmentsPage"), "RoleAssignmentsPage");
+export const NewRolePage = page(() => import("./RolesPage"), "NewRolePage");
+export const RolePage = page(() => import("./RolesPage"), "RolePage");
+export const RolesPage = page(() => import("./RolesPage"), "RolesPage");
+export const IntegrationClientPage = page(() => import("./IntegrationClientPage"), "IntegrationClientPage");
+export const IntegrationsPage = page(() => import("./IntegrationsPage"), "IntegrationsPage");
+export const WebhookPage = page(() => import("./WebhooksPage"), "WebhookPage");
+export const WebhooksPage = page(() => import("./WebhooksPage"), "WebhooksPage");
+export const MetadataPackagePage = page(() => import("./MetadataPackagePage"), "MetadataPackagePage");
+export const QuickActionsPage = page(() => import("./QuickActionsPage"), "QuickActionsPage");
+export const DashboardPage = page(() => import("./DashboardPage"), "DashboardPage");
+export const CmdbIdentificationPage = page(() => import("./CmdbIdentificationPage"), "CmdbIdentificationPage");
+export const CmdbImportPage = page(() => import("./CmdbImportPage"), "CmdbImportPage");
+export const CiPage = page(() => import("./CmdbPage"), "CiPage");
+export const CmdbPage = page(() => import("./CmdbPage"), "CmdbPage");
+export const NewCiPage = page(() => import("./CmdbPage"), "NewCiPage");
+export const ArticlePage = page(() => import("./KnowledgePage"), "ArticlePage");
+export const KnowledgePage = page(() => import("./KnowledgePage"), "KnowledgePage");
+export const NewArticlePage = page(() => import("./KnowledgePage"), "NewArticlePage");
+export const NotificationsPage = page(() => import("./NotificationsPage"), "NotificationsPage");
+export const PortalArticlePage = page(() => import("./PortalArticlePage"), "PortalArticlePage");
+export const PortalPage = page(() => import("./PortalPage"), "PortalPage");
+export const NewSlaCalendarPage = page(() => import("./SlaCalendarPage"), "NewSlaCalendarPage");
+export const SlaCalendarPage = page(() => import("./SlaCalendarPage"), "SlaCalendarPage");
+export const SlaPage = page(() => import("./SlaPage"), "SlaPage");
+export const NewSlaPolicyPage = page(() => import("./SlaPolicyPage"), "NewSlaPolicyPage");
+export const SlaPolicyPage = page(() => import("./SlaPolicyPage"), "SlaPolicyPage");
+export const WorkItemPage = page(() => import("./WorkItemPage"), "WorkItemPage");
+export const WorkItemsPage = page(() => import("./WorkItemsPage"), "WorkItemsPage");

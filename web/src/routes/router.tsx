@@ -44,6 +44,7 @@ import {
   WorkItemsPage,
 } from "./pages";
 import { HomeRedirect } from "./HomeRedirect";
+import { PagePending } from "./PagePending";
 import { RootLayout } from "./RootLayout";
 
 
@@ -279,6 +280,7 @@ const slaPolicyRoute = createRoute({
 });
 
 export const router = createRouter({
+  defaultPendingComponent: PagePending,
   routeTree: rootRoute.addChildren([
     indexRoute,
     workItemsRoute,

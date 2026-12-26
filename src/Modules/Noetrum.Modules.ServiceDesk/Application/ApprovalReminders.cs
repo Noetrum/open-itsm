@@ -33,8 +33,16 @@ public sealed partial class ApprovalReminderRunner(
         var now = timeProvider.GetUtcNow();
         var dueBefore = now - settings.ReminderAfter;
         var max = settings.MaxReminders;
-        var due = await db.Approvals.AsNoTracking()
-            .Where(a => a.Status == ApprovalStatus.Pending && a.RemindersSent < max && (a.LastRemindedAt ?? a.StageStartedAt ?? a.RequestedAt) <= dueBefore)
+        var reminders = db.Approvals.AsNoTracking()
+            .Where(a => a.Status == ApprovalStatus.Pending && a.RemindersSent < max && (a.LastRemindedAt ?? a.StageStartedAt ?? a.RequestedAt) <= dueBefore);
+        if (settings.ExpireAfter is { } expireAfter)
+        {
+            // Stages about to expire get the expiry notice, not one more reminder.
+            var expiresBefore = now - expireAfter;
+            reminders = reminders.Where(a => (a.StageStartedAt ?? a.RequestedAt) > expiresBefore);
+        }
+
+        var due = await reminders
             .OrderBy(a => a.RequestedAt)
             .Select(a => a.Id)
             .Take(BatchSize)
@@ -151,38 +159,65 @@ internal sealed partial class ApprovalReminderScheduler(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.CurrentValue.RunReminders)
+        var startup = options.CurrentValue;
+        if (!startup.RunReminders)
         {
-            LogOff(logger);
+            LogOff(logger, startup.ExpireAfter is not null);
             return;
         }
 
+        if (startup.ExpireAfter is { } expireAfter && startup.MaxReminders > 0 && expireAfter <= startup.ReminderAfter)
+        {
+            LogExpiresBeforeReminders(logger, expireAfter, startup.ReminderAfter);
+        }
+
+        // Settings reload while running; an invalid edit keeps the last good interval instead of stopping the host.
+        var interval = startup.ReminderPollInterval;
         while (!stoppingToken.IsCancellationRequested)
         {
+            // Expiry first, so a stage due to expire isn't reminded seconds before; each step fails on its own.
+            await PollAsync(runner => runner.ExpireAsync(stoppingToken), stoppingToken);
+            await PollAsync(runner => runner.RunAsync(stoppingToken), stoppingToken);
             try
             {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                var runner = scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>();
-                await runner.RunAsync(stoppingToken);
-                await runner.ExpireAsync(stoppingToken);
+                interval = options.CurrentValue.ReminderPollInterval;
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            catch (OptionsValidationException ex)
             {
-                return;
-            }
-            catch (Exception ex)
-            {
-                // Top-level loop of a background service: log and keep polling (e.g. database briefly unavailable).
-                LogPollFailed(logger, ex);
+                LogInvalidSettings(logger, ex);
             }
 
-            await Task.Delay(options.CurrentValue.ReminderPollInterval, timeProvider, stoppingToken);
+            await Task.Delay(interval, timeProvider, stoppingToken);
         }
     }
 
-    [LoggerMessage(EventId = 4322, Level = LogLevel.Information, Message = "Approval reminders are off in this process (Approvals:RunReminders)")]
-    private static partial void LogOff(ILogger logger);
+    private async Task PollAsync(Func<ApprovalReminderRunner, Task<int>> step, CancellationToken stoppingToken)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            await step(scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>());
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Top-level loop of a background service: log and keep polling (e.g. database briefly unavailable, or settings edited invalidly).
+            LogPollFailed(logger, ex);
+        }
+    }
 
-    [LoggerMessage(EventId = 4323, Level = LogLevel.Error, Message = "Sending approval reminders failed")]
+    [LoggerMessage(EventId = 4322, Level = LogLevel.Information, Message = "Approval reminders and expiry are off in this process (Approvals:RunReminders); expiry configured: {ExpiryConfigured}")]
+    private static partial void LogOff(ILogger logger, bool expiryConfigured);
+
+    [LoggerMessage(EventId = 4323, Level = LogLevel.Error, Message = "Approval reminders or expiry failed")]
     private static partial void LogPollFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 4325, Level = LogLevel.Warning, Message = "Approvals expire after {ExpireAfter}, before the first reminder at {ReminderAfter}; no reminders will be sent")]
+    private static partial void LogExpiresBeforeReminders(ILogger logger, TimeSpan expireAfter, TimeSpan reminderAfter);
+
+    [LoggerMessage(EventId = 4326, Level = LogLevel.Error, Message = "Approvals settings are invalid; keeping the last valid poll interval")]
+    private static partial void LogInvalidSettings(ILogger logger, Exception exception);
 }
