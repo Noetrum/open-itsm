@@ -15,7 +15,9 @@ public sealed class ScheduleState(Guid ruleId, DateTimeOffset lastRunAt)
     /// looked at. Null to start from the beginning. Without it, items the rule had already handled could fill every
     /// turn's candidates and keep later matches waiting forever.
     /// </summary>
-    public DateTimeOffset? CursorUpdatedAt { get; private init; }
+    public DateTimeOffset? CursorUpdatedAt { get; private set; }
 
-    public Guid? CursorId { get; private init; }
+    public Guid? CursorId { get; private set; }
+
+    public void ResetCursor() => (CursorUpdatedAt, CursorId) = (null, null);
 }

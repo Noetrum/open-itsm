@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/types/{typeKey}/quick-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active quick actions for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match. */
+        get: operations["ListQuickActionsForType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/openapi/types.json": {
         parameters: {
             query?: never;
@@ -362,7 +379,7 @@ export interface paths {
         };
         /** Integrations only: the item linked to this id in the calling integration's own system. */
         get: operations["GetConfigurationItemByExternalId"];
-        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). */
+        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag. */
         put: operations["UpsertConfigurationItemByExternalId"];
         post?: never;
         delete?: never;
@@ -1547,6 +1564,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quick-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every quick action, active or not, for configuring them. */
+        get: operations["ListQuickActions"];
+        put?: never;
+        /** Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. It's applied as the person clicking, so its values are checked then, like any edit. */
+        post: operations["CreateQuickAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quick-actions/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A quick action. The ETag header is the version to send as If-Match. */
+        get: operations["GetQuickAction"];
+        /** Replace a quick action's type, name, patch, order and active flag. Requires If-Match. */
+        put: operations["UpdateQuickAction"];
+        post?: never;
+        /** Delete a quick action. Requires If-Match. */
+        delete: operations["DeleteQuickAction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies": {
         parameters: {
             query?: never;
@@ -2344,6 +2398,19 @@ export interface components {
             /** Format: int32 */
             rateLimitPerMinute?: null | number;
         };
+        CreateQuickActionRequest: {
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+        };
         CreateRelationshipRequest: {
             kind: null | components["schemas"]["RelationshipKind"];
             /** Format: uuid */
@@ -2723,6 +2790,19 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        QuickActionDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            order: number;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         RelatedWorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -3011,6 +3091,18 @@ export interface components {
         };
         UpdateNotificationPreferencesRequest: {
             emailMuted: null | components["schemas"]["NotificationKind"][];
+        };
+        UpdateQuickActionRequest: {
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
         };
         UpdateRoleRequest: {
             name: null | string;
@@ -3460,6 +3552,37 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListQuickActionsForType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -8744,6 +8867,197 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListQuickActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateQuickAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuickActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuickAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateQuickAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuickActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteQuickAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
             };
             cookie?: never;
         };

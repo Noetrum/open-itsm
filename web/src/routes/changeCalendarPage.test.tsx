@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChangeCalendarPage } from "@/routes/ChangeCalendarPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ filters: [] as string[] }));
+const state = vi.hoisted(() => ({ filters: [] as string[], more: { hasNextPage: false, isFetchNextPageError: false }, fetchNextPage: vi.fn() }));
 
 const change = (n: number, start: string, end: string, risk: number | null = 2) => ({
   id: `0190f000-0000-7000-8000-00000000000${n}`,
@@ -22,7 +22,7 @@ vi.mock("@/api/queries", () => ({
       change(2, new Date(2027, 0, 6, 1).toISOString(), new Date(2027, 0, 6, 3).toISOString(), 1),
       { ...change(3, "", ""), itil: { changeType: null, risk: null, plannedStartAt: null, plannedEndAt: null } },
     ];
-    return { isPending: false, isError: false, data: { pages: [{ items }] }, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() };
+    return { isPending: false, isError: false, data: { pages: [{ items }] }, isFetchingNextPage: false, ...state.more, fetchNextPage: state.fetchNextPage };
   },
 }));
 
@@ -31,6 +31,8 @@ const lastFilter = () => JSON.parse(state.filters.at(-1) ?? "{}");
 describe("ChangeCalendarPage", () => {
   beforeEach(() => {
     state.filters.length = 0;
+    state.more = { hasNextPage: false, isFetchNextPageError: false };
+    state.fetchNextPage.mockClear();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2027, 0, 6, 12));
   });
@@ -59,5 +61,19 @@ describe("ChangeCalendarPage", () => {
     expect(lastFilter().and[2][">"][1]).toBe(new Date(2027, 0, 11).toISOString());
     await user.selectOptions(screen.getByLabelText("Show"), "4 weeks");
     expect(lastFilter().and[1]["<"][1]).toBe(new Date(2027, 1, 8).toISOString());
+  });
+
+  it("loads further pages but stops at one that failed", async () => {
+    state.more = { hasNextPage: true, isFetchNextPageError: false };
+    const { unmount } = await renderWithRouter(<ChangeCalendarPage />);
+    await screen.findAllByRole("heading", { level: 2 });
+    expect(state.fetchNextPage).toHaveBeenCalled();
+    unmount();
+
+    state.fetchNextPage.mockClear();
+    state.more = { hasNextPage: true, isFetchNextPageError: true };
+    await renderWithRouter(<ChangeCalendarPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn't be loaded");
+    expect(state.fetchNextPage).not.toHaveBeenCalled();
   });
 });

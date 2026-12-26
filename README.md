@@ -524,7 +524,7 @@ the items they're about.
     items at once, each as the `PUT` above without `If-Match`. Entries succeed or fail on their own;
     the 200 response gives each one's outcome (`Created`, `Updated`, or `Failed` with errors by field).
   - Each sync records when it last sent the item (`lastSeenAt`; unchanged resends update it at most
-    hourly, with no event or audit entry). `GET /api/v1/cmdb/items?seenBefore=<time>` lists synced
+    hourly, with no event or audit entry, but a new ETag: an edit started before a sync passed may get 412 and need a reload). `GET /api/v1/cmdb/items?seenBefore=<time>` lists synced
     items not seen since then, so ones a discovery source stopped reporting can be reviewed and
     retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
     next sync; items made by people never do.

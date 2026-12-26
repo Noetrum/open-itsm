@@ -63,8 +63,9 @@ public sealed partial class CmdbService(
             items = items.Where(i => i.Status == status);
         }
 
-        if (query.SeenBefore is { } seenBefore)
+        if (query.SeenBefore?.ToUniversalTime() is { } seenBefore)
         {
+            // Npgsql only writes UTC offsets; a client's local time would otherwise fail the query.
             // Synced items their integration hasn't sent since; items made by people are never stale.
             items = items.Where(i => i.LastSeenAt != null && i.LastSeenAt < seenBefore);
         }

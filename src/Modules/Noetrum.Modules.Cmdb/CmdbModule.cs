@@ -65,7 +65,7 @@ public static class CmdbModule
         cmdb.MapPut("/items/external/{externalId}", CmdbEndpoints.UpsertExternal)
             .WithName("UpsertConfigurationItemByExternalId")
             .WithSummary("Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. "
-                + "If-Match is optional; the type can't change (409).")
+                + "If-Match is optional; the type can't change (409). Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag.")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapPost("/items/external", CmdbEndpoints.UpsertBatch)

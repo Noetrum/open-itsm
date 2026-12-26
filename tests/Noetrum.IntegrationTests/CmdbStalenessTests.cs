@@ -90,5 +90,8 @@ public sealed class CmdbStalenessTests : IClassFixture<PostgresFixture>, IDispos
         // Batches are sightings too.
         await ReadAsync<CiBatchUpsertResponse>(await discovery.PostAsync($"{Items}/external", new { items = new object[] { new { externalId = $"gone-{token}", item = new { name = $"gone {token}" } } } }));
         Assert.Empty(await StaleAsync(token, _time.GetUtcNow().AddDays(-7)));
+
+        // Local times work too.
+        Assert.Equal(2, (await StaleAsync(token, _time.GetUtcNow().AddMinutes(1).ToOffset(TimeSpan.FromHours(1)))).Count);
     }
 }

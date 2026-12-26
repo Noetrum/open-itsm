@@ -39,11 +39,12 @@ export function ChangeCalendarPage() {
   const end = addDays(weekStart, weeks * 7);
   const changes = useWorkItems(calendarFilter(weekStart, end));
   const pages = changes.data?.pages.length ?? 0;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = changes;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = changes;
 
+  // Stops at a failed page: retrying it here would loop, since the failure leaves every condition unchanged.
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && pages < maxPages) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, pages, fetchNextPage]);
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError && pages < maxPages) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, pages, fetchNextPage]);
 
   const entries = toEntries(changes.data?.pages.flatMap((p) => p.items) ?? []);
   const overlaps = overlapCounts(entries);
@@ -83,7 +84,12 @@ export function ChangeCalendarPage() {
         <p className="text-muted-foreground">Loading…</p>
       ) : (
         <>
-          {truncated && (
+          {isFetchNextPageError && (
+            <p role="alert" className="text-sm text-destructive">
+              Some changes in this range couldn&apos;t be loaded. Reload the page to try again.
+            </p>
+          )}
+          {truncated && !isFetchNextPageError && (
             <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               Showing the first {entries.length} changes in this range. Choose a shorter range to see them all.
             </p>

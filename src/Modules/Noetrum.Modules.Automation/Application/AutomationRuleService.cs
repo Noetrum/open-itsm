@@ -101,6 +101,13 @@ public sealed partial class AutomationRuleService(
         }
 
         spec.ApplyTo(rule!);
+
+        // A changed filter or type matches a different set, so the schedule starts again from the beginning.
+        if (await db.ScheduleStates.FindAsync([rule!.Id], cancellationToken) is { } state)
+        {
+            state.ResetCursor();
+        }
+
         if (await SaveAsync(key, cancellationToken) is { } conflict)
         {
             return conflict;

@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -39,7 +41,8 @@ public sealed partial class WorkItemService
             return WorkItemError.Invalid("items", $"Send between 1 and {MaxBatchUpsert} items.");
         }
 
-        var duplicates = entries.GroupBy(e => e?.ExternalId, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        // Entries without an id fail on their own below, rather than counting as repeats of each other.
+        var duplicates = entries.Where(e => e?.ExternalId is not null).GroupBy(e => e!.ExternalId, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
         if (duplicates.Count > 0)
         {
             return WorkItemError.Invalid("items", $"Each external id may appear once per batch; repeated: {string.Join(", ", duplicates.Take(5))}.");
@@ -68,10 +71,22 @@ public sealed partial class WorkItemService
 
             // Each entry starts clean, so a failed one leaves nothing behind for the next to save.
             db.ChangeTracker.Clear();
-            var result = await UpsertByExternalIdAsync(typeKey, externalId, entry.Item, ifMatch: null, ifNoneMatch: null, cancellationToken);
-            results.Add(result.Value is { } upserted
-                ? new BatchUpsertResult(externalId, upserted.Created ? BatchUpsertOutcome.Created : BatchUpsertOutcome.Updated, upserted.Item.Item.Id)
-                : new BatchUpsertResult(externalId, BatchUpsertOutcome.Failed, null, result.Error?.Errors));
+            try
+            {
+                var result = await UpsertByExternalIdAsync(typeKey, externalId, entry.Item, ifMatch: null, ifNoneMatch: null, cancellationToken);
+                results.Add(result.Value is { } upserted
+                    ? new BatchUpsertResult(externalId, upserted.Created ? BatchUpsertOutcome.Created : BatchUpsertOutcome.Updated, upserted.Item.Item.Id)
+                    : new BatchUpsertResult(externalId, BatchUpsertOutcome.Failed, null, result.Error?.Errors));
+            }
+            catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
+            {
+                // The database refused this entry (a repeated race, a timeout); earlier entries are already saved, so
+                // report it as failed rather than failing the request and hiding which ones landed.
+                db.ChangeTracker.Clear();
+                LogBatchEntryFailed(logger, externalId, ex);
+                results.Add(new BatchUpsertResult(externalId, BatchUpsertOutcome.Failed, null,
+                    new Dictionary<string, string[]> { [string.Empty] = ["This entry couldn't be saved; try it again."] }));
+            }
         }
 
         var created = results.Count(r => r.Outcome == BatchUpsertOutcome.Created);
@@ -82,4 +97,7 @@ public sealed partial class WorkItemService
 
     [LoggerMessage(EventId = 4193, Level = LogLevel.Information, Message = "Batch upsert of {TypeKey}: {Created} created, {Updated} updated, {Failed} failed")]
     private static partial void LogBatchUpsert(ILogger logger, string typeKey, int created, int updated, int failed);
+
+    [LoggerMessage(EventId = 4195, Level = LogLevel.Warning, Message = "Batch upsert entry {ExternalId} couldn't be saved")]
+    private static partial void LogBatchEntryFailed(ILogger logger, string externalId, Exception exception);
 }

@@ -122,5 +122,32 @@ public sealed class ScheduledRuleCursorTests : IClassFixture<PostgresFixture>, I
         // Past the end it starts over, and finds nothing new to do.
         Assert.Equal(3, (await TurnAsync(key)).Count);
         Assert.Equal(3, (await AutomationAdmin.GetJsonAsync<AutomationRunPage>($"/api/v1/automation/runs?ruleKey={key}")).Items.Count);
+
+        // Editing the rule starts it over from the beginning.
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AutomationDbContext>();
+            var ruleId = await db.Rules.Where(r => r.Key == key).Select(r => r.Id).SingleAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<ScheduledRuleRunner>().RunDueAsync(Ct);
+            await db.ScheduleStates.Where(s => s.RuleId == ruleId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CursorId, ids[0]).SetProperty(x => x.CursorUpdatedAt, DateTimeOffset.UtcNow), Ct);
+        }
+
+        var url = $"/api/v1/automation/rules/{key}";
+        var current = await AutomationAdmin.GetAsync(url);
+        var edited = await AutomationAdmin.SendIfMatchAsync(HttpMethod.Put, url, new
+        {
+            name = "Remind requesters, renamed",
+            typeKey = type,
+            triggers = OnSchedule,
+            schedule = new { everyMinutes = 15, filter = new Dictionary<string, object> { ["=="] = new object[] { new { var = "priority" }, 3 } } },
+            actions = new object[] { new { kind = "Notify", recipients = ToRequester, message = "We're still on it." } },
+        }, current.Headers.ETag!.ToString());
+        Assert.True(edited.StatusCode == HttpStatusCode.OK, await edited.Content.ReadAsStringAsync(Ct));
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AutomationDbContext>();
+            var ruleId = await db.Rules.Where(r => r.Key == key).Select(r => r.Id).SingleAsync(Ct);
+            Assert.Null(await db.ScheduleStates.Where(s => s.RuleId == ruleId).Select(s => s.CursorId).SingleAsync(Ct));
+        }
     }
 }

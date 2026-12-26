@@ -248,6 +248,9 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         var one = new { items = new object[] { new { externalId = a, item = new { name = "x" } } } };
         var repeated = new { items = new object[] { new { externalId = a, item = new { name = "x" } }, new { externalId = a, item = new { name = "y" } } } };
         Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PostAsync(path, repeated)).StatusCode);
+        var missingIds = await discovery.PostAsync(path, new { items = new object?[] { new { item = new { name = "x" } }, new { item = new { name = "y" } }, null } });
+        Assert.True(missingIds.StatusCode == HttpStatusCode.OK, await missingIds.Content.ReadAsStringAsync(Ct));
+        Assert.All((await missingIds.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items, r => Assert.Equal(CiBatchUpsertOutcome.Failed, r.Outcome));
         var tooMany = new { items = Enumerable.Range(0, 101).Select(i => new { externalId = $"n-{i}", item = new { typeKey = "server", name = "x" } }).ToArray() };
         Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PostAsync(path, tooMany)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Manager.PostAsync(path, one)).StatusCode);

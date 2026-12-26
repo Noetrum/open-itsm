@@ -1696,7 +1696,7 @@
         "tags": [
           "CMDB"
         ],
-        "summary": "Integrations only: create (201) or replace (200) the item linked to this id in the calling integration\u0027s system. If-Match is optional; the type can\u0027t change (409).",
+        "summary": "Integrations only: create (201) or replace (200) the item linked to this id in the calling integration\u0027s system. If-Match is optional; the type can\u0027t change (409). Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag.",
         "operationId": "UpsertConfigurationItemByExternalId",
         "parameters": [
           {
