@@ -2327,6 +2327,8 @@ export interface components {
             /** Format: int32 */
             everyMinutes: number;
             filter: components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            repeatEveryMinutes?: null | number;
         };
         AutomationTestRequest: {
             record: components["schemas"]["JsonObject"];

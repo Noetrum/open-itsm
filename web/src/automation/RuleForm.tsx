@@ -8,7 +8,7 @@ import { toDraft, type ActionDraft, type WebhookTarget } from "./actionModel";
 import { ActionsEditor } from "./ActionsEditor";
 import { ConditionBuilder, type Condition } from "./ConditionBuilder";
 import { builderFields } from "./conditionModel";
-import { buildRequest, exampleScheduleFilter, maxScheduleMinutes, minScheduleMinutes, triggerOptions } from "./ruleModel";
+import { buildRequest, exampleScheduleFilter, maxRepeatMinutes, maxScheduleMinutes, minScheduleMinutes, triggerOptions } from "./ruleModel";
 
 interface Props {
   initial?: AutomationRule;
@@ -39,12 +39,13 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
   const [attempted, setAttempted] = useState(false);
   const [scheduled, setScheduled] = useState(initial?.schedule != null);
   const [everyMinutes, setEveryMinutes] = useState(String(initial?.schedule?.everyMinutes ?? 60));
+  const [repeatEveryMinutes, setRepeatEveryMinutes] = useState(initial?.schedule?.repeatEveryMinutes ? String(initial.schedule.repeatEveryMinutes) : "");
   const [filter, setFilter] = useState(initial?.schedule ? JSON.stringify(initial.schedule.filter, null, 2) : exampleScheduleFilter);
 
   const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: s.label })), [type]);
   const fields = useMemo(() => builderFields(type?.fields ?? [], statuses), [type, statuses]);
 
-  const schedule = scheduled ? { everyMinutes, filter } : null;
+  const schedule = scheduled ? { everyMinutes, filter, repeatEveryMinutes } : null;
   const built = buildRequest({ key, name, description, typeKey, triggers, isEnabled, order, condition, conditionValid, drafts, schedule });
   const localError = attempted && "error" in built ? built.error : undefined;
   const serverMessages = Object.entries(serverErrors);
@@ -102,16 +103,30 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
         {scheduled ? (
           <fieldset className="grid gap-3">
             <legend className="text-sm font-medium">Schedule</legend>
-            <div className="grid max-w-48 gap-1.5">
-              <Label htmlFor="rule-every">Every (minutes)</Label>
-              <Input id="rule-every" type="number" min={minScheduleMinutes} max={maxScheduleMinutes} value={everyMinutes} onChange={(e) => setEveryMinutes(e.target.value)} />
+            <div className="flex flex-wrap gap-3">
+              <div className="grid max-w-48 gap-1.5">
+                <Label htmlFor="rule-every">Every (minutes)</Label>
+                <Input id="rule-every" type="number" min={minScheduleMinutes} max={maxScheduleMinutes} value={everyMinutes} onChange={(e) => setEveryMinutes(e.target.value)} />
+              </div>
+              <div className="grid max-w-64 gap-1.5">
+                <Label htmlFor="rule-repeat">Act again on unchanged items after (minutes)</Label>
+                <Input
+                  id="rule-repeat"
+                  type="number"
+                  min={minScheduleMinutes}
+                  max={maxRepeatMinutes}
+                  placeholder="Once per change"
+                  value={repeatEveryMinutes}
+                  onChange={(e) => setRepeatEveryMinutes(e.target.value)}
+                />
+              </div>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="rule-filter">Items to act on (JSON Logic filter)</Label>
               <Textarea id="rule-filter" className="min-h-40 font-mono text-xs" spellCheck={false} value={filter} onChange={(e) => setFilter(e.target.value)} />
               <p className="text-xs text-muted-foreground">
                 The work item list&apos;s filter fields. Dates can be relative, like {'{"ago": [3, "days"]}'}. The rule acts on each matching item once, and again
-                only after the item changes; at most 100 items per run.
+                after the item changes or, with a repeat interval, once that long has passed; at most 100 items per run.
               </p>
             </div>
           </fieldset>

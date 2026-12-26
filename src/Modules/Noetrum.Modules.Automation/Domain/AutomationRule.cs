@@ -49,6 +49,9 @@ public sealed class AutomationRule
     /// <summary>For scheduled rules: minutes between runs.</summary>
     public int? ScheduleEveryMinutes { get; set; }
 
+    /// <summary>For scheduled rules: act on an unchanged item again after this many minutes; unset, once per change.</summary>
+    public int? ScheduleRepeatMinutes { get; set; }
+
     /// <summary>For scheduled rules: the work item list filter (JSON Logic, run in SQL) choosing the items to act on.</summary>
     public JsonObject? ScheduleFilter { get; set; }
 

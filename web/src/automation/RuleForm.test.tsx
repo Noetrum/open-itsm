@@ -77,6 +77,8 @@ describe("buildRequest", () => {
     [{ schedule: { everyMinutes: "60.5", filter: "{}" } }, "Run every 15 to 10080 minutes."],
     [{ schedule: { everyMinutes: "60", filter: "[1]" } }, "The filter must be a JSON Logic object."],
     [{ schedule: { everyMinutes: "60", filter: "{" } }, "The filter must be a JSON Logic object."],
+    [{ schedule: { everyMinutes: "60", filter: "{}", repeatEveryMinutes: "30" } }, "Repeat every 60 to 43200 minutes"],
+    [{ schedule: { everyMinutes: "60", filter: "{}", repeatEveryMinutes: "50000" } }, "Repeat every 60 to 43200 minutes"],
   ])("refuses %j", (change, message) => {
     const result = buildRequest({ ...base, ...change });
     expect("error" in result && result.error).toContain(message);
@@ -93,7 +95,10 @@ describe("buildRequest for scheduled rules", () => {
       conditionValid: false,
       schedule: { everyMinutes: "60", filter: JSON.stringify(filter) },
     });
-    expect("request" in result && result.request).toMatchObject({ triggers: ["schedule"], condition: null, schedule: { everyMinutes: 60, filter } });
+    expect("request" in result && result.request).toMatchObject({ triggers: ["schedule"], condition: null, schedule: { everyMinutes: 60, filter, repeatEveryMinutes: null } });
+
+    const repeating = buildRequest({ ...base, triggers: ["schedule"], schedule: { everyMinutes: "60", filter: JSON.stringify(filter), repeatEveryMinutes: " 1440 " } });
+    expect("request" in repeating && repeating.request.schedule?.repeatEveryMinutes).toBe(1440);
   });
 });
 
@@ -109,6 +114,7 @@ describe("RuleForm", () => {
     expect(screen.queryByText("Only if")).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText("Every (minutes)"));
     await user.type(screen.getByLabelText("Every (minutes)"), "120");
+    await user.type(screen.getByLabelText(/Act again on unchanged items/), "1440");
     await user.click(screen.getByRole("button", { name: "Add action" }));
     await user.selectOptions(screen.getByLabelText("Action 1 kind"), "SetStatus");
     await user.selectOptions(screen.getByLabelText("Status"), "in_progress");
@@ -117,6 +123,7 @@ describe("RuleForm", () => {
     const request = onSubmit.mock.calls[0]?.[0] as AutomationRule;
     expect(request.triggers).toEqual(["schedule"]);
     expect(request.schedule?.everyMinutes).toBe(120);
+    expect(request.schedule?.repeatEveryMinutes).toBe(1440);
     expect(JSON.stringify(request.schedule?.filter)).toContain('"ago":[3,"days"]');
   });
 

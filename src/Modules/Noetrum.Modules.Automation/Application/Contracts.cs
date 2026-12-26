@@ -42,7 +42,12 @@ public sealed record AutomationActionDto(
 /// The work item list's JSON Logic filter, run in the database. Dates can be relative:
 /// <c>{"&lt;": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}</c>.
 /// </param>
-public sealed record AutomationScheduleDto(int EveryMinutes, JsonObject Filter);
+/// <param name="RepeatEveryMinutes">
+/// Unset, the rule acts on an item once, and again only after the item changes. Set, it also acts again once this
+/// long has passed since it last did (at least <paramref name="EveryMinutes"/>, at most 30 days), such as a daily
+/// reminder on items still waiting.
+/// </param>
+public sealed record AutomationScheduleDto(int EveryMinutes, JsonObject Filter, int? RepeatEveryMinutes = null);
 
 /// <param name="TypeKey">The rule applies to this work item type and every type derived from it.</param>
 /// <param name="Triggers">Event types: <c>workitem.created</c>, <c>workitem.updated</c>, <c>workitem.state_changed</c>;

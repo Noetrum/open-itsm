@@ -72,6 +72,10 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("schedule_filter");
 
+                    b.Property<int?>("ScheduleRepeatMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("schedule_repeat_minutes");
+
                     b.PrimitiveCollection<List<string>>("Triggers")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

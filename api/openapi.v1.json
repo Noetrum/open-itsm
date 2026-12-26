@@ -11508,6 +11508,13 @@
           },
           "filter": {
             "$ref": "#/components/schemas/JsonObject"
+          },
+          "repeatEveryMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

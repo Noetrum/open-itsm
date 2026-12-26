@@ -173,6 +173,53 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
     }
 
     [Fact]
+    public async Task Repeating_rules_act_again_on_unchanged_items_once_the_interval_passes()
+    {
+        _postgres.SkipIfUnavailable();
+        await GrantAutomationAdminAsync();
+        var type = await CreateTypeAsync();
+        var key = Unique("repeat");
+        var filter = new Dictionary<string, object> { ["=="] = new object[] { new { var = "priority" }, 2 } };
+        var rule = new
+        {
+            key,
+            name = "Daily nudge",
+            typeKey = type,
+            triggers = OnSchedule,
+            schedule = new { everyMinutes = 15, filter, repeatEveryMinutes = 1440 },
+            actions = new object[] { new { kind = "SetFields", assignments = new { description = "Nudged" } } },
+        };
+        var created = await AutomationAdmin.PostAsync("/api/v1/automation/rules", rule);
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(1440, (await created.Content.ReadFromJsonAsync<AutomationRuleDto>(ApiClient.Json, Ct))!.Schedule?.RepeatEveryMinutes);
+        var item = await CreateItemAsync(type, "Waiting", 2);
+        await DrainAsync();
+
+        Assert.Equal(1, await RunSchedulerAsync());
+        await DrainAsync();
+
+        // Due again, but within the repeat interval: nothing.
+        await RewindSchedulesAsync();
+        Assert.Equal(0, await RunSchedulerAsync());
+
+        // A day after its last run, the unchanged item is acted on again.
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AutomationDbContext>();
+            await db.Runs.Where(r => r.WorkItemId == item.Id).ExecuteUpdateAsync(r => r.SetProperty(x => x.FinishedAt, x => x.FinishedAt!.Value.AddDays(-2)), Ct);
+        }
+
+        await RewindSchedulesAsync();
+        Assert.Equal(1, await RunSchedulerAsync());
+        await DrainAsync();
+        Assert.Equal(2, (await AutomationAdmin.GetJsonAsync<AutomationRunPage>($"/api/v1/automation/runs?ruleKey={key}")).Items.Count);
+
+        // The interval is checked.
+        var tooOften = await AutomationAdmin.PostAsync("/api/v1/automation/rules", rule with { key = Unique("often"), schedule = new { everyMinutes = 60, filter, repeatEveryMinutes = 30 } });
+        Assert.Equal(HttpStatusCode.BadRequest, tooOften.StatusCode);
+    }
+
+    [Fact]
     public async Task A_delivery_another_instance_is_starting_is_skipped_until_the_next_turn()
     {
         _postgres.SkipIfUnavailable();
