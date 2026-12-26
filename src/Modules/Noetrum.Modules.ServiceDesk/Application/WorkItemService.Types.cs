@@ -95,6 +95,12 @@ public sealed partial class WorkItemService
         string typeKey, string externalId, JsonObject body, string? ifMatch, string? ifNoneMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
+        if (externalId.StartsWith(AlertExternalIdPrefix, StringComparison.Ordinal))
+        {
+            // Monitoring alerts keep their dedup keys under this prefix; sync can't create or take over those links.
+            return WorkItemError.Invalid("externalId", $"External ids starting with '{AlertExternalIdPrefix}' are reserved for monitoring alerts.");
+        }
+
         var (source, sourceError) = await ExternalSourceAsync(externalId, cancellationToken);
         if (sourceError is not null || source is null)
         {

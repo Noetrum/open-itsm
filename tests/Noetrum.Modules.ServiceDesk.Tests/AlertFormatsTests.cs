@@ -44,6 +44,19 @@ public sealed class AlertFormatsTests
         Assert.Equal((expected, "123@c9", "critical"), (alert.Action, alert.DedupKey, alert.Severity));
     }
 
+    [Theory]
+    [InlineData("""{"id": "1", "cycle": "c", "transition": "Muted"}""", "transition")]
+    [InlineData("""{"id": "1", "transition": "Triggered"}""", "cycle")]
+    public void Datadog_payloads_need_a_known_transition_and_a_cycle(string json, string path) =>
+        Assert.Equal(path, Assert.Throws<AlertFormatException>(() => AlertFormats.Parse(AlertFormats.Datadog, Json(json))).Path);
+
+    [Fact]
+    public void A_key_shaped_like_a_hash_cannot_collide_with_a_hashed_key()
+    {
+        var hashed = AlertFormats.ExternalId("/x");
+        Assert.NotEqual(hashed, AlertFormats.ExternalId(hashed["alert:".Length..]));
+    }
+
     [Fact]
     public void Alertmanager_batches_are_bounded()
     {

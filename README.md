@@ -560,12 +560,14 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
 
 - A firing alert opens an incident on the `monitoring` channel, with priority from its severity (critical 1,
   error 2, warning 3, info 4, otherwise 3). Repeats of the same episode change nothing, and the next episode after a
-  resolve opens a new incident. Routing is left to business rules and automation (for example on `channel`).
+  resolve opens a new incident. Generic senders must use a new `dedupKey` for each episode; a key reused after a
+  resolve finds the old incident. Routing is left to business rules and automation (for example on `channel`).
 - A resolved alert moves its incident to the first resolved status its lifecycle allows. Incidents need a resolution
   code to resolve, so name one in the URL (`?resolutionCode=solved_workaround`, or a code you add for alerts); a code
   someone already chose is kept. Without one, the incident stays open for a person and the result says why. Incidents
   already resolved or closed are left alone.
-- Each integration's alerts are its own external ids, so one monitoring tool can't resolve another's incidents.
+- Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
+  monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
 - The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,
   `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
 - Bodies are at most 1 MB and 100 alerts; alert text is stored as plain text.

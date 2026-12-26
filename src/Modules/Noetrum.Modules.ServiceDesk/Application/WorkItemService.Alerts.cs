@@ -43,6 +43,9 @@ public sealed partial class WorkItemService
     /// <summary>The channel alerts are recorded under (a value of the channel list).</summary>
     public const string AlertChannel = "monitoring";
 
+    /// <summary>Alert dedup keys are stored as external ids with this prefix (see <see cref="AlertFormats.ExternalId"/>).</summary>
+    public const string AlertExternalIdPrefix = "alert:";
+
 
     /// <summary>
     /// Opens and resolves work items from monitoring alerts sent by the calling integration. Each alert's dedup key is
@@ -85,9 +88,25 @@ public sealed partial class WorkItemService
         var results = new List<AlertResult>(alerts.Count);
         foreach (var alert in alerts)
         {
-            var result = alert.Action == AlertAction.Trigger
-                ? await TriggerAsync(source, typeKey, alert, cancellationToken)
-                : await ResolveAlertAsync(source, alert, resolutionCode, cancellationToken);
+            // Each alert starts clean: a rejected change (validation runs after the entity is modified) must never be
+            // saved by the next alert's SaveChanges.
+            db.ChangeTracker.Clear();
+            AlertResult result;
+            try
+            {
+                result = alert.Action == AlertAction.Trigger
+                    ? await TriggerAsync(source, typeKey, alert, cancellationToken)
+                    : await ResolveAlertAsync(source, alert, resolutionCode, cancellationToken);
+            }
+            catch (DbUpdateException ex)
+            {
+                // One alert the database refuses (a concurrent edit, say) mustn't fail the rest, nor make the sender retry
+                // alerts already applied.
+                db.ChangeTracker.Clear();
+                LogAlertSaveFailed(logger, source, alert.DedupKey, ex);
+                result = new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, "The work item couldn't be saved; try again later.");
+            }
+
             if (result.Outcome == AlertOutcome.Failed)
             {
                 LogAlertFailed(logger, source, result.DedupKey, result.Error);
@@ -114,7 +133,9 @@ public sealed partial class WorkItemService
         var externalId = AlertFormats.ExternalId(alert.DedupKey);
         if (await LinkedAsync(source, externalId, cancellationToken) is { } existing)
         {
-            return new AlertResult(alert.DedupKey, AlertOutcome.Existing, existing);
+            return await IsIncidentAsync(existing, cancellationToken)
+                ? new AlertResult(alert.DedupKey, AlertOutcome.Existing, existing)
+                : new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, "This dedup key is linked to something other than an incident.");
         }
 
         var request = new CreateWorkItemRequest(
@@ -156,6 +177,11 @@ public sealed partial class WorkItemService
             return new AlertResult(alert.DedupKey, AlertOutcome.Failed, id, "This integration may no longer change the alert's work item.");
         }
 
+        if (item.CoreTypeKey != "incident")
+        {
+            return new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, "This dedup key is linked to something other than an incident.");
+        }
+
         if (item.StateCategory is StateCategory.Resolved or StateCategory.Closed)
         {
             return new AlertResult(alert.DedupKey, AlertOutcome.AlreadyResolved, id);
@@ -185,13 +211,34 @@ public sealed partial class WorkItemService
             : new AlertResult(alert.DedupKey, AlertOutcome.Failed, id, Describe(updated.Error));
     }
 
-    private static string Truncate(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+    private async Task<bool> IsIncidentAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.WorkItems.AsNoTracking().AnyAsync(w => w.Id == id && w.CoreTypeKey == "incident", cancellationToken);
+
+    /// <summary>Cuts long text with an ellipsis, never between the two halves of a surrogate pair (invalid UTF-16).</summary>
+    internal static string Truncate(string text, int max)
+    {
+        if (text.Length <= max)
+        {
+            return text;
+        }
+
+        var cut = max - 1;
+        if (char.IsHighSurrogate(text[cut - 1]))
+        {
+            cut--;
+        }
+
+        return text[..cut] + "…";
+    }
 
     private static string Describe(WorkItemError? error) =>
         error is null ? "The work item couldn't be saved." : string.Join(" ", error.Errors.SelectMany(e => e.Value.Select(m => e.Key.Length == 0 ? m : $"{e.Key}: {m}")));
 
     [LoggerMessage(EventId = 4190, Level = LogLevel.Warning, Message = "Rejected a {Format} alert payload from integration {Source}: {Reason}")]
     private static partial void LogAlertRejected(ILogger logger, string source, string format, string reason);
+
+    [LoggerMessage(EventId = 4194, Level = LogLevel.Warning, Message = "Alert {DedupKey} from integration {Source} couldn't be saved")]
+    private static partial void LogAlertSaveFailed(ILogger logger, string source, string dedupKey, Exception exception);
 
     [LoggerMessage(EventId = 4191, Level = LogLevel.Information, Message = "Alert {DedupKey} from integration {Source}: {Outcome} (work item {WorkItemId})")]
     private static partial void LogAlertApplied(ILogger logger, string source, string dedupKey, AlertOutcome outcome, Guid? workItemId);

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Noetrum.Modules.ServiceDesk.Application;
 using static Noetrum.Modules.ServiceDesk.Api.WorkItemEndpoints;
@@ -24,24 +23,29 @@ internal static class AlertEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: $"Alert payloads are at most {MaxBodyBytes} bytes.");
         }
 
-        // Covers chunked bodies with no Content-Length: reading past the limit fails.
-        if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        // Read at most one byte past the limit ourselves, so the cap holds for chunked bodies and on any server.
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await request.Body.ReadAsync(chunk, cancellationToken)) > 0)
         {
-            limit.MaxRequestBodySize = MaxBodyBytes;
+            if (buffer.Length + read > MaxBodyBytes)
+            {
+                return TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: $"Alert payloads are at most {MaxBodyBytes} bytes.");
+            }
+
+            buffer.Write(chunk, 0, read);
         }
 
+        buffer.Position = 0;
         JsonObject? payload;
         try
         {
-            payload = await JsonNode.ParseAsync(request.Body, NodeOptions, DocumentOptions, cancellationToken) as JsonObject;
+            payload = JsonNode.Parse(buffer, NodeOptions, DocumentOptions) as JsonObject;
         }
         catch (JsonException)
         {
             payload = null;
-        }
-        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
-        {
-            return TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: $"Alert payloads are at most {MaxBodyBytes} bytes.");
         }
 
         if (payload is null)

@@ -177,9 +177,16 @@ public static class AlertFormats
     private static NormalizedAlert ParseDatadog(JsonObject payload)
     {
         var transition = Text(payload, "transition") ?? throw new AlertFormatException("transition", "Send $ALERT_TRANSITION as transition.");
-        var action = transition is "Recovered" ? AlertAction.Resolve : AlertAction.Trigger;
+        var action = transition switch
+        {
+            "Recovered" => AlertAction.Resolve,
+            "Triggered" or "Re-Triggered" or "Warn" or "No Data" or "Renotify" => AlertAction.Trigger,
+            _ => throw new AlertFormatException("transition", $"Unknown transition '{transition}'."),
+        };
         var id = Required(payload, "id");
-        var cycle = Text(payload, "cycle");
+
+        // Without the cycle key every episode would share one id, and alerts after the first resolve would be lost.
+        var cycle = Required(payload, "cycle");
         var description = new StringBuilder();
         AppendLine(description, Text(payload, "body"));
         AppendLine(description, Text(payload, "link"));
@@ -196,7 +203,7 @@ public static class AlertFormats
         }
 
         return new NormalizedAlert(
-            cycle is null ? id : $"{id}@{cycle}",
+            $"{id}@{cycle}",
             action,
             Text(payload, "title") ?? "Datadog alert",
             description.Length == 0 ? null : description.ToString().TrimEnd(),
@@ -211,7 +218,8 @@ public static class AlertFormats
     {
         ArgumentNullException.ThrowIfNull(dedupKey);
         var candidate = "alert:" + dedupKey;
-        return Domain.ExternalRef.IsValidExternalId(candidate)
+        // Keys that look like a hashed id are hashed too, so no key can collide with another key's hash.
+        return Domain.ExternalRef.IsValidExternalId(candidate) && !dedupKey.StartsWith("sha256:", StringComparison.Ordinal)
             ? candidate
             : "alert:sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(dedupKey)));
     }

@@ -111,6 +111,43 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task A_refused_alert_leaves_nothing_for_the_next_one_to_save()
+    {
+        _postgres.SkipIfUnavailable();
+        var monitor = await RegisterAsync();
+        var fp = Guid.NewGuid().ToString("N")[..16];
+        var opened = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, "2026-12-26T10:00:00Z", "critical")));
+
+        // The resolve is refused (no resolution code); the trigger after it in the same request saves.
+        var payload = new
+        {
+            version = "4",
+            status = "resolved",
+            alerts = new[]
+            {
+                new { status = "resolved", labels = new { alertname = "DiskFull" }, startsAt = "2026-12-26T10:00:00Z", fingerprint = fp },
+                new { status = "firing", labels = new { alertname = "DiskFull" }, startsAt = "2026-12-26T10:00:00Z", fingerprint = fp + "x" },
+            },
+        };
+        var results = await SendAsync(monitor, "alertmanager", payload);
+        Assert.Equal([AlertOutcome.Failed, AlertOutcome.Created], results.Select(r => r.Outcome));
+        Assert.Equal(StateCategory.New, (await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{opened[0].WorkItemId}")).StateCategory);
+    }
+
+    [Fact]
+    public async Task Long_titles_are_cut_without_splitting_characters_and_alert_ids_are_reserved()
+    {
+        _postgres.SkipIfUnavailable();
+        var monitor = await RegisterAsync();
+        var title = new string('a', 198) + "\U0001F525bb";
+        var opened = await SendAsync(monitor, "generic", new { dedupKey = Guid.NewGuid().ToString("N"), action = "trigger", title });
+        Assert.Equal(AlertOutcome.Created, opened[0].Outcome);
+        Assert.Equal(new string('a', 198) + "…", (await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{opened[0].WorkItemId}")).Title);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await monitor.PutAsync("/api/v1/types/incident/items/external/alert:mine", new { title = "Sync" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Each_integration_only_reaches_its_own_alerts()
     {
         _postgres.SkipIfUnavailable();
