@@ -10,6 +10,7 @@ using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
@@ -30,7 +31,8 @@ public sealed partial class WorkItemService(
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
 
-    private static readonly string[] PatchableFields = ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext"];
+    private static readonly string[] PatchableFields =
+        ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext", .. ItilFields.Paths.Order(StringComparer.Ordinal)];
     private static readonly string[] ReadOnlyFields =
         ["id", "number", "typeKey", "coreTypeKey", "stateCategory", "requester", "requesterId", "createdBy", "createdById", "assignmentGroup", "assignee", "createdAt", "updatedAt", "resolvedAt", "closedAt"];
 
@@ -64,7 +66,12 @@ public sealed partial class WorkItemService(
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         await ValidateRequesterAsync(requester, me, errors, cancellationToken);
         return await CreateCoreAsync(
-            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext) { ExternalRef = externalRef },
+            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext)
+            {
+                ExternalRef = externalRef,
+                Itil = request.ItilValues(),
+                DefaultChannel = (await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal ? "api" : null,
+            },
             errors,
             cause: null,
             cancellationToken);
@@ -86,6 +93,7 @@ public sealed partial class WorkItemService(
         await ValidateAssignmentAsync(group, assignee, errors, cancellationToken);
 
         var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
+        var itil = ReadItil(request.Itil, errors);
         if (errors.Count > 0 || type is null)
         {
             return Invalid(errors);
@@ -100,9 +108,17 @@ public sealed partial class WorkItemService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var item = WorkItem.Create(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
+        var item = WorkItem.Create(OrderedIds.Next(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
             priority, request.RequesterId, request.CreatedById, now, request.Ext?.DeepClone().AsObject(), initial.Key, initial.Category);
         item.Assign(group, assignee);
+
+        // A default channel only where the type has one and the caller didn't say.
+        if (request.DefaultChannel is { } channel && !itil.ContainsKey(CoreTypeFields.Channel) && CoreTypeFields.TryGet(type.CoreTypeKey, CoreTypeFields.Channel, out _))
+        {
+            itil[CoreTypeFields.Channel] = channel;
+        }
+
+        ApplyItil(item, itil);
 
         var prepared = await schemas.PrepareAsync(type.Key, ToRecord(item), previous: null, cancellationToken);
         if (!prepared.IsValid)
@@ -111,6 +127,7 @@ public sealed partial class WorkItemService(
         }
 
         var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
+        await ValidateRequestedForAsync(item, previous: null, ruleErrors, cancellationToken);
         if (ruleErrors.Count > 0)
         {
             return Invalid(ruleErrors);
@@ -120,7 +137,7 @@ public sealed partial class WorkItemService(
         if (request.ExternalRef is { } externalRef)
         {
             // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
-            db.ExternalRefs.Add(new ExternalRef(Guid.CreateVersion7(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
+            db.ExternalRefs.Add(new ExternalRef(OrderedIds.Next(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
         }
 
         db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null, item.StateCategory.ToString()), now);
@@ -146,6 +163,35 @@ public sealed partial class WorkItemService(
         return await db.WorkItems.AsNoTracking()
             .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
             .AnyAsync(w => w.Id == id, cancellationToken);
+    }
+
+    /// <summary>Whether the caller may edit the item (see <see cref="IWorkItemVisibility"/>).</summary>
+    public async Task<bool> CanUpdateAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        return await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsUpdate))
+            .AnyAsync(w => w.Id == id, cancellationToken);
+    }
+
+    /// <summary>Summaries of the given items the caller may read (see <see cref="IWorkItemVisibility"/>).</summary>
+    public async Task<IReadOnlyList<WorkItemSummary>> GetReadableAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var actor = await GetActorAsync(cancellationToken);
+        var wanted = ids.Distinct().ToList();
+        var items = await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .Where(w => wanted.Contains(w.Id))
+            .OrderByDescending(w => w.Id)
+            .Select(w => new { w.Id, w.Number, w.TypeKey, w.CoreTypeKey, w.Title, w.Status, w.StateCategory })
+            .ToListAsync(cancellationToken);
+        return [.. items.Select(w => new WorkItemSummary(w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.Title, w.Status, w.StateCategory.ToString()))];
     }
 
     public async Task<WorkItemResult<WorkItemPage>> ListAsync(WorkItemQuery query, CancellationToken cancellationToken)
@@ -305,6 +351,7 @@ public sealed partial class WorkItemService(
         var previousStatus = item.Status;
         var now = timeProvider.GetUtcNow();
         ApplyChanges(item, changes, newStatus, group, assignee, now);
+        ApplyItil(item, changes.Itil);
 
         var entry = db.Entry(item);
         if (!entry.Properties.Any(p => p.IsModified))
@@ -319,6 +366,19 @@ public sealed partial class WorkItemService(
         }
 
         var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
+        await ValidateRequestedForAsync(item, previous, ruleErrors, cancellationToken);
+
+        // Resolved and Closed items need the type's resolution fields: when moving there, or when one is cleared there.
+        // Items resolved before the fields existed stay editable otherwise.
+        if (item.StateCategory is StateCategory.Resolved or StateCategory.Closed)
+        {
+            var statusChanged = item.Status != previousStatus;
+            foreach (var missing in ItilFields.MissingToResolve(item).Where(f => statusChanged || previous[f.Path] is not null))
+            {
+                AddError(ruleErrors, missing.Path, $"{missing.Label} is required to resolve or close this {item.CoreTypeKey.Replace('_', ' ')}.");
+            }
+        }
+
         if (ruleErrors.Count > 0)
         {
             return Invalid(ruleErrors);
@@ -368,7 +428,7 @@ public sealed partial class WorkItemService(
     /// <summary>Maps items to DTOs, resolving people and groups to display names in two batched lookups.</summary>
     private async Task<IReadOnlyList<WorkItemDto>> ToDtosAsync(IReadOnlyList<WorkItem> items, CancellationToken cancellationToken)
     {
-        var personIds = items.SelectMany(w => new[] { w.RequesterId, w.CreatedById, w.AssigneeId ?? Guid.Empty }).Where(id => id != Guid.Empty).ToHashSet();
+        var personIds = items.SelectMany(w => new[] { w.RequesterId, w.CreatedById, w.AssigneeId ?? Guid.Empty, w.RequestedForId ?? Guid.Empty }).Where(id => id != Guid.Empty).ToHashSet();
         var groupIds = items.Where(w => w.AssignmentGroupId is not null).Select(w => w.AssignmentGroupId!.Value).ToHashSet();
         var people = await directory.GetPeopleAsync(personIds, cancellationToken);
         var groups = await directory.GetGroupsAsync(groupIds, cancellationToken);
@@ -387,7 +447,10 @@ public sealed partial class WorkItemService(
         return [.. items.Select(w => new WorkItemDto(
             w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.CoreTypeKey, w.Title, w.Description,
             w.Status, StatusLabel(w), w.StateCategory, w.Priority, Person(w.RequesterId), Person(w.CreatedById), Group(w.AssignmentGroupId),
-            w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone()))];
+            w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone(),
+            new WorkItemItilDto(w.Category, w.Subcategory, w.Channel, w.Severity, w.Impact, w.Urgency, w.MajorIncident, w.ResolutionCode, w.ResolutionNotes,
+                w.RequestedForId is { } f ? Person(f) : null, w.DueAt, w.RootCause, w.Workaround, w.KnownError, w.ChangeType, w.Risk,
+                w.PlannedStartAt, w.PlannedEndAt, w.ImplementationPlan, w.BackoutPlan, w.TestPlan)))];
     }
 
     internal async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
@@ -462,6 +525,9 @@ public sealed partial class WorkItemService(
             {
                 case var extPath when extPath.StartsWith("ext.", StringComparison.Ordinal):
                     break;
+                case var itilPath when ItilFields.IsItilPath(itilPath):
+                    // The prepared record passed Metadata's validation; the values are written below.
+                    break;
                 case "title":
                     if (ValidateTitle(ReadString(path, record[path], ruleErrors, allowNull: false), ruleErrors) is { } title && ruleErrors.Count == 0)
                     {
@@ -535,6 +601,11 @@ public sealed partial class WorkItemService(
             }
         }
 
+        if (setBy.Keys.Any(ItilFields.IsItilPath))
+        {
+            ItilFields.ApplyFrom(record, item);
+        }
+
         var ext = record["ext"] as JsonObject ?? [];
         if (!JsonNode.DeepEquals(ext, item.Ext))
         {
@@ -550,7 +621,14 @@ public sealed partial class WorkItemService(
     }
 
     /// <summary>The record shape rule conditions see: core fields at the root, admin fields under <c>ext</c>.</summary>
-    internal static JsonObject ToRecord(WorkItem w) => new()
+    internal static JsonObject ToRecord(WorkItem w)
+    {
+        var record = Core(w);
+        ItilFields.AddTo(record, w);
+        return record;
+    }
+
+    private static JsonObject Core(WorkItem w) => new()
     {
         ["typeKey"] = w.TypeKey,
         ["title"] = w.Title,
@@ -708,6 +786,17 @@ public sealed partial class WorkItemService(
                     }
 
                     break;
+                case var itilPath when ItilFields.IsItilPath(itilPath):
+                    if (ItilFields.ShapeError(itilPath, value) is { } shape)
+                    {
+                        AddError(errors, key, $"'{key}' {shape}.");
+                    }
+                    else
+                    {
+                        changes.Itil[itilPath] = value?.DeepClone();
+                    }
+
+                    break;
                 default:
                     AddError(errors, key, ReadOnlyFields.Contains(key, StringComparer.Ordinal)
                         ? $"'{key}' can't be changed."
@@ -787,6 +876,58 @@ public sealed partial class WorkItemService(
         return null;
     }
 
+    /// <summary>Shape-checks built-in ITIL values sent on create; Metadata validates them with the record.</summary>
+    private static JsonObject ReadItil(JsonObject? values, Dictionary<string, List<string>> errors)
+    {
+        var itil = new JsonObject();
+        foreach (var (path, value) in values ?? [])
+        {
+            if (ItilFields.ShapeError(path, value) is { } shape)
+            {
+                AddError(errors, path, $"'{path}' {shape}.");
+            }
+            else if (value is not null)
+            {
+                itil[path] = value.DeepClone();
+            }
+        }
+
+        return itil;
+    }
+
+    /// <summary>Overlays shape-checked ITIL values (a merge: null clears) on the item's current ones.</summary>
+    private static void ApplyItil(WorkItem item, JsonObject values)
+    {
+        if (values.Count == 0)
+        {
+            return;
+        }
+
+        var record = new JsonObject();
+        ItilFields.AddTo(record, item);
+        foreach (var (path, value) in values)
+        {
+            record[path] = value?.DeepClone();
+        }
+
+        ItilFields.ApplyFrom(record, item);
+    }
+
+    /// <summary>The requested-for person, when newly set, must be an active person: they'll be able to see the item.</summary>
+    private async Task ValidateRequestedForAsync(WorkItem item, JsonObject? previous, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (item.RequestedForId is not { } person || previous?[CoreTypeFields.RequestedForId]?.GetValue<string>() == person.ToString())
+        {
+            return;
+        }
+
+        var people = await directory.GetPeopleAsync([person], cancellationToken);
+        if (!people.TryGetValue(person, out var found) || !found.IsActive)
+        {
+            AddError(errors, CoreTypeFields.RequestedForId, "Requested for must be an active person.");
+        }
+    }
+
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static void AddError(Dictionary<string, List<string>> errors, string field, string message)
@@ -812,6 +953,12 @@ public sealed partial class WorkItemService(
         string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext)
     {
         public NewExternalRef? ExternalRef { get; init; }
+
+        /// <summary>Built-in ITIL field values by path, unchecked.</summary>
+        public JsonObject? Itil { get; init; }
+
+        /// <summary>The channel to record when the type has one and the request didn't set it.</summary>
+        public string? DefaultChannel { get; init; }
     }
 
     internal sealed record NewExternalRef(string Source, string ExternalId);
@@ -836,6 +983,9 @@ public sealed partial class WorkItemService(
         public Optional<Guid?> AssigneeId { get; init; }
 
         public Optional<JsonObject?>? Ext { get; init; }
+
+        /// <summary>Built-in ITIL fields in the patch, shape-checked; Metadata validates them with the record.</summary>
+        public JsonObject Itil { get; } = [];
     }
 
     [LoggerMessage(EventId = 4000, Level = LogLevel.Information, Message = "Created work item {WorkItemId} of type {TypeKey}")]

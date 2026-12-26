@@ -352,7 +352,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
     {
         var seeded = await Seed(group: Ids.Network);
         var agent = NetworkAgent;
-        var closed = await Patch(agent, seeded.Item.Id, """{"status":"closed"}""", ETag(seeded));
+        var closed = await Patch(agent, seeded.Item.Id, """{"status":"closed","resolutionCode":"fixed"}""", ETag(seeded));
 
         var reopen = await Patch(agent, seeded.Item.Id, """{"status":"in_progress"}""", ETag(closed.Value!));
         var unknown = await Patch(agent, seeded.Item.Id, """{"status":"done"}""", ETag(closed.Value!));
@@ -467,7 +467,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
 
         var skip = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(seeded));
         var working = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"working"}""", ETag(seeded));
-        var done = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(working.Value!));
+        var done = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done","resolutionCode":"fixed"}""", ETag(working.Value!));
 
         Assert.Equal(WorkItemErrorKind.Validation, skip.Error?.Kind);
         Assert.Contains("Allowed: working", skip.Error!.Detail, StringComparison.Ordinal);
@@ -498,7 +498,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         _schemas.Lifecycles["incident"] = TriageLifecycle();
 
         var listed = await As(Manager, s => s.GetAsync(seeded.Item.Id, Ct));
-        var repaired = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done"}""", ETag(seeded));
+        var repaired = await Patch(NetworkAgent, seeded.Item.Id, """{"status":"done","resolutionCode":"fixed"}""", ETag(seeded));
 
         Assert.Equal("new", listed.Value!.Item.StatusLabel);
         Assert.Null(repaired.Error);

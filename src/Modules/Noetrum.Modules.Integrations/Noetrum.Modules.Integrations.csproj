@@ -13,6 +13,7 @@
     <ProjectReference Include="../../Noetrum.Expressions/Noetrum.Expressions.csproj" />
     <ProjectReference Include="../../Noetrum.Persistence/Noetrum.Persistence.csproj" />
     <ProjectReference Include="../Noetrum.Modules.ServiceDesk.Contracts/Noetrum.Modules.ServiceDesk.Contracts.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.Cmdb.Contracts/Noetrum.Modules.Cmdb.Contracts.csproj" />
     <ProjectReference Include="../Noetrum.Modules.Automation.Contracts/Noetrum.Modules.Automation.Contracts.csproj" />
     <ProjectReference Include="../Noetrum.Modules.Integrations.Contracts/Noetrum.Modules.Integrations.Contracts.csproj" />
   </ItemGroup>

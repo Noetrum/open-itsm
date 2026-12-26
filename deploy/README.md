@@ -69,6 +69,8 @@ Test users. **The password is the username**, so never expose this realm beyond 
 | `lead`    | `itsm-agents`, `itsm-team-leads` | Agent, Team Lead                      |
 | `manager` | `itsm-desk-managers`             | Service Desk Manager                  |
 | `config`  | `itsm-config-admins`             | Configuration Admin                   |
+| `knowledge` | `itsm-knowledge-managers`      | Knowledge Manager                     |
+| `cmdb`    | `itsm-cmdb-managers`             | CMDB Manager                          |
 | `user`    | –                                | Self-Service only                     |
 
 Everyone also holds Self-Service. `admin` is System Administrator only through

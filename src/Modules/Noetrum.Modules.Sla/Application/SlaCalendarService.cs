@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Modules.Sla.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.Sla.Application;
@@ -36,7 +37,7 @@ public sealed partial class SlaCalendarService(SlaDbContext db, TimeProvider tim
             return Duplicate(request.Key);
         }
 
-        var calendar = new SlaCalendar(Guid.CreateVersion7(timeProvider.GetUtcNow()), request.Key, definition.Name, definition.TimeZone);
+        var calendar = new SlaCalendar(OrderedIds.Next(timeProvider.GetUtcNow()), request.Key, definition.Name, definition.TimeZone);
         definition.ApplyTo(calendar);
         db.Calendars.Add(calendar);
         try

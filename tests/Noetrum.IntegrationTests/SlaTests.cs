@@ -264,7 +264,7 @@ public sealed class SlaTests : IClassFixture<PostgresFixture>, IDisposable
         resolution = (await SlaAsync(item.Id)).Timers.Single(t => t.Kind == SlaTimerKind.Resolution);
         Assert.Equal((SlaTimerStatus.Running, _time.GetUtcNow().AddMinutes(170)), (resolution.Status, resolution.DueAt));
         _time.Advance(TimeSpan.FromMinutes(30));
-        await PatchAsync(item.Id, """{"status":"resolved"}""");
+        await PatchAsync(item.Id, """{"status":"resolved","resolutionCode":"solved_permanently"}""");
         await DrainAsync();
         resolution = (await SlaAsync(item.Id)).Timers.Single(t => t.Kind == SlaTimerKind.Resolution);
         Assert.Equal((SlaTimerStatus.Met, 100, false, _time.GetUtcNow()), (resolution.Status, resolution.ElapsedMinutes, resolution.IsBreached, resolution.MetAt));

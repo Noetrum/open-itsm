@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Authorization;
 using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Integrations.Data;
 
@@ -13,6 +14,7 @@ namespace Noetrum.Modules.Integrations.Application;
 public sealed class EventFeedService(
     IntegrationsDbContext db,
     IOptionsMonitor<IntegrationsOptions> options,
+    ICurrentCaller currentCaller,
     TimeProvider timeProvider,
     ILogger<EventFeedService> logger)
 {
@@ -37,16 +39,21 @@ public sealed class EventFeedService(
             return IntegrationsError.Invalid("types", $"Event types are: {string.Join(", ", PublicEvents.Types.Order(StringComparer.Ordinal))}.");
         }
 
+        // Automation calls are recorded only so their deliveries have an event; they're meant for one webhook, not the feed.
+        // Types needing more than events.read (ci.* needs cmdb.read) are left out for callers without it.
+        var caller = await currentCaller.GetAsync(cancellationToken);
+        var readable = PublicEvents.Types.Where(t => t != AutomationEvents.Webhook && PublicEvents.MayReceive(t, caller.Permissions.Permissions)).ToList();
+        if (wanted.FirstOrDefault(t => !readable.Contains(t)) is { } hidden)
+        {
+            return IntegrationsError.Forbidden($"Reading {hidden} events needs {PublicEvents.RequiredPermission(hidden) ?? CorePermissions.EventsRead}.");
+        }
+
         var settings = options.CurrentValue.Events;
         var cursor = after ?? 0;
         var take = limit ?? DefaultLimit;
         var settled = timeProvider.GetUtcNow() - settings.SettleDelay;
-        // Automation calls are recorded only so their deliveries have an event; they're meant for one webhook, not the feed.
-        var query = db.Events.AsNoTracking().Where(e => e.Sequence > cursor && e.RecordedAt <= settled && e.Type != AutomationEvents.Webhook);
-        if (wanted.Count > 0)
-        {
-            query = query.Where(e => wanted.Contains(e.Type));
-        }
+        var shown = wanted.Count > 0 ? wanted : readable;
+        var query = db.Events.AsNoTracking().Where(e => e.Sequence > cursor && e.RecordedAt <= settled && shown.Contains(e.Type));
 
         var events = await query.OrderBy(e => e.Sequence).Take(take + 1).ToListAsync(cancellationToken);
         var page = events.Take(take).ToList();

@@ -1,18 +1,65 @@
 @import "tailwindcss";
 
+/*
+ * "Colorful, calm": neutral surfaces on a faintly tinted page, an indigo accent, and color kept for
+ * meaning (status, priority, severity, SLA). Dark mode follows the operating system.
+ */
 @theme {
-  --color-background: oklch(0.99 0 0);
-  --color-foreground: oklch(0.2 0.02 260);
-  --color-muted: oklch(0.96 0.005 260);
-  --color-muted-foreground: oklch(0.5 0.02 260);
-  --color-border: oklch(0.91 0.01 260);
-  --color-primary: oklch(0.45 0.15 260);
+  --color-page: oklch(0.975 0.006 265);
+  --color-background: oklch(0.995 0.002 265);
+  --color-foreground: oklch(0.22 0.025 265);
+  --color-muted: oklch(0.955 0.01 265);
+  --color-muted-foreground: oklch(0.5 0.025 265);
+  --color-border: oklch(0.9 0.015 265);
+  --color-primary: oklch(0.5 0.17 268);
   --color-primary-foreground: oklch(0.99 0 0);
+  --color-accent: oklch(0.95 0.03 268);
+  --color-accent-foreground: oklch(0.38 0.15 268);
+  --color-nav: oklch(0.36 0.13 270);
+  --color-nav-foreground: oklch(0.97 0.01 270);
   --color-destructive: oklch(0.55 0.2 27);
   --radius-md: 0.5rem;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: oklch(0.17 0.015 265);
+    --color-background: oklch(0.21 0.018 265);
+    --color-foreground: oklch(0.94 0.01 265);
+    --color-muted: oklch(0.26 0.02 265);
+    --color-muted-foreground: oklch(0.7 0.02 265);
+    --color-border: oklch(0.32 0.025 265);
+    --color-primary: oklch(0.68 0.15 268);
+    --color-primary-foreground: oklch(0.16 0.02 268);
+    --color-accent: oklch(0.3 0.06 268);
+    --color-accent-foreground: oklch(0.88 0.06 268);
+    --color-nav: oklch(0.25 0.07 270);
+    --color-nav-foreground: oklch(0.95 0.01 270);
+    --color-destructive: oklch(0.68 0.19 25);
+    color-scheme: dark;
+  }
+}
+
 body {
-  @apply bg-background text-foreground antialiased;
+  @apply bg-page text-foreground antialiased;
   font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Rendered article Markdown (knowledge/markdown.ts). */
+.article-body {
+  & > * + * { margin-top: 0.75rem; }
+  & h1 { font-size: 1.25rem; font-weight: 600; }
+  & h2 { font-size: 1.125rem; font-weight: 600; }
+  & h3, & h4, & h5, & h6 { font-weight: 600; }
+  & ul { list-style: disc; padding-left: 1.5rem; }
+  & ol { list-style: decimal; padding-left: 1.5rem; }
+  & li + li { margin-top: 0.25rem; }
+  & a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 4px; }
+  & code { font-family: ui-monospace, monospace; font-size: 0.85em; background: var(--color-muted); border-radius: 0.25rem; padding: 0.1rem 0.3rem; }
+  & pre { background: var(--color-muted); border-radius: var(--radius-md); padding: 0.75rem; overflow-x: auto; }
+  & pre code { background: none; padding: 0; }
+  & blockquote { border-left: 3px solid var(--color-border); padding-left: 0.75rem; color: var(--color-muted-foreground); }
+  & table { border-collapse: collapse; }
+  & th, & td { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: left; }
+  & hr { border-color: var(--color-border); }
 }

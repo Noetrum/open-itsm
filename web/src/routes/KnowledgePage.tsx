@@ -1,0 +1,220 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { ApiError } from "@/api/client";
+import { fieldErrors } from "@/api/problems";
+import {
+  useArticle,
+  useArticles,
+  useArticleTransition,
+  useDeleteArticle,
+  useMyPerson,
+  useMe,
+  useSaveArticle,
+  type Article,
+  type ArticleStatus,
+} from "@/api/queries";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ArticleForm } from "@/knowledge/ArticleForm";
+import { ArticleList } from "@/knowledge/ArticleList";
+import { ArticleView } from "@/knowledge/ArticleView";
+import { RevisionHistory, RevisionPanel } from "@/knowledge/RevisionPanel";
+import { audienceLabel, canEdit, canPublishArticles, canWriteArticles, statusLabel } from "@/knowledge/knowledgeModel";
+import { SearchBox } from "@/workItems/SearchBox";
+
+const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const statuses: (ArticleStatus | "")[] = ["", "Draft", "InReview", "Published", "Retired"];
+
+function generalError(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
+  if (error.status === 412) return "Someone else changed this article. Reload it to see their changes, then try again.";
+  return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
+}
+
+/** Knowledge base: search, and for writers, drafts and retired articles too. */
+export function KnowledgePage() {
+  const me = useMe();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<ArticleStatus | "">("");
+  const writer = canWriteArticles(me.data);
+  const articles = useArticles(q, status === "" ? undefined : status);
+  const items = articles.data?.pages.flatMap((p) => p.items) ?? [];
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex items-end justify-between gap-4">
+        <h1 className="text-xl font-semibold">Knowledge</h1>
+        {writer && (
+          <Link to="/knowledge/new" className={linkButton}>
+            New article
+          </Link>
+        )}
+      </div>
+      <div className="flex flex-wrap items-end gap-4">
+        <SearchBox id="kb-search" onSearch={setQ} placeholder='Words, "a phrase" or -exclude' />
+        {writer && (
+          <label className="grid gap-1.5 text-sm">
+            Status
+            <select className="h-9 rounded-md border bg-background px-2" value={status} onChange={(e) => setStatus(e.target.value as ArticleStatus | "")}>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s === "" ? "Any" : statusLabel(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {articles.isError ? (
+        <p role="alert" className="text-destructive">
+          {articles.error.message}
+        </p>
+      ) : articles.isPending ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : (
+        <>
+          <ArticleList articles={items} showState={writer} />
+          {articles.hasNextPage && (
+            <Button variant="outline" onClick={() => void articles.fetchNextPage()} disabled={articles.isFetchingNextPage}>
+              {articles.isFetchingNextPage ? "Loading…" : "Load more"}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function NewArticlePage() {
+  const navigate = useNavigate();
+  const save = useSaveArticle();
+  return (
+    <section className="mx-auto grid max-w-4xl gap-4">
+      <h1 className="text-xl font-semibold">New article</h1>
+      {generalError(save.error) && (
+        <p role="alert" className="text-sm text-destructive">
+          {generalError(save.error)}
+        </p>
+      )}
+      <Card>
+        <ArticleForm
+          submitting={save.isPending}
+          serverErrors={fieldErrors(save.error)}
+          onSubmit={(request) => save.mutate({ request }, { onSuccess: (article) => void navigate({ to: "/knowledge/$id", params: { id: article.id } }) })}
+        />
+      </Card>
+    </section>
+  );
+}
+
+function Actions({ article, etag, onEdit }: { article: Article; etag: string | undefined; onEdit: () => void }) {
+  const me = useMe();
+  const myPerson = useMyPerson();
+  const navigate = useNavigate();
+  const transition = useArticleTransition();
+  const editable = canEdit(article, me.data, myPerson.data?.id);
+  const remove = useDeleteArticle();
+  const publisher = canPublishArticles(me.data);
+  const error = generalError(transition.error) ?? generalError(remove.error);
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap gap-2">
+        {editable && (
+          <Button variant="outline" onClick={onEdit}>
+            Edit
+          </Button>
+        )}
+        {editable && article.status === "Draft" && (
+          <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "submit" })}>
+            Submit for review
+          </Button>
+        )}
+        {publisher && article.status === "InReview" && (
+          <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "return" })}>
+            Return to draft
+          </Button>
+        )}
+        {publisher && article.status !== "Published" && (
+          <Button disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "publish" })}>
+            {article.status === "Retired" ? "Restore" : "Publish"}
+          </Button>
+        )}
+        {publisher && article.status === "Published" && (
+          <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "retire" })}>
+            Retire
+          </Button>
+        )}
+        {article.publishedAt == null && editable && (
+          <Button
+            variant="outline"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (!window.confirm(`Delete draft ${article.number}?`)) return;
+              remove.mutate({ id: article.id, etag }, { onSuccess: () => void navigate({ to: "/knowledge" }) });
+            }}
+          >
+            Delete
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function ArticlePage({ id }: { id: string }) {
+  const article = useArticle(id);
+  const save = useSaveArticle();
+  const me = useMe();
+  const myPerson = useMyPerson();
+  const [editing, setEditing] = useState(false);
+
+  if (article.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (article.isError) {
+    return (
+      <p role="alert" className="text-destructive">
+        {article.error instanceof ApiError && article.error.status === 404 ? "This article doesn't exist or isn't available to you." : article.error.message}
+      </p>
+    );
+  }
+
+  const { article: current, etag } = article.data;
+  return (
+    <section className="mx-auto grid max-w-4xl gap-4">
+      <p className="text-sm text-muted-foreground">
+        {statusLabel(current.status)} · {audienceLabel(current.audience)} · by {current.author.displayName}
+      </p>
+      <Actions article={current} etag={etag} onEdit={() => setEditing(true)} />
+      {editing ? (
+        <>
+          {generalError(save.error) && (
+            <p role="alert" className="text-sm text-destructive">
+              {generalError(save.error)}
+            </p>
+          )}
+          <Card>
+            <ArticleForm
+              initial={current}
+              submitting={save.isPending}
+              serverErrors={fieldErrors(save.error)}
+              onSubmit={(request) => save.mutate({ request, existing: { id: current.id, etag } }, { onSuccess: () => setEditing(false) })}
+            />
+          </Card>
+        </>
+      ) : (
+        <ArticleView article={current} />
+      )}
+      {canWriteArticles(me.data) && (
+        <>
+          <RevisionPanel article={current} me={me.data} myPersonId={myPerson.data?.id} />
+          <RevisionHistory articleId={current.id} />
+        </>
+      )}
+    </section>
+  );
+}

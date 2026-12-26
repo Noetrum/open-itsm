@@ -7,6 +7,7 @@ using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.Automation.Application;
@@ -103,7 +104,7 @@ internal sealed partial class AutomationOutboxHandler(
             return null;
         }
 
-        var run = new AutomationRun(Guid.CreateVersion7(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow());
+        var run = new AutomationRun(OrderedIds.Next(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow());
         bool matched;
         try
         {

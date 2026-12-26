@@ -37,7 +37,8 @@ public static class BuiltInRoles
         new(WorkItemsAssign, Scope.Assigned),
         new(WorkItemsCreateOnBehalf),
         new(PeopleRead),
-        new(KnowledgeDraft));
+        new(KnowledgeDraft),
+        new(CmdbRead));
 
     public static readonly RoleDefinition TeamLead = Role(
         "team_lead",
@@ -61,7 +62,8 @@ public static class BuiltInRoles
         new(ReportsRead, Scope.All),
         new(QueuesManage),
         new(SlaManage),
-        new(KnowledgeDraft));
+        new(KnowledgeDraft),
+        new(CmdbRead));
 
     public static readonly RoleDefinition KnowledgeManager = Role(
         "knowledge_manager",
@@ -70,6 +72,14 @@ public static class BuiltInRoles
         isPrivileged: false,
         new(KnowledgeDraft),
         new(KnowledgePublish));
+
+    public static readonly RoleDefinition CmdbManager = Role(
+        "cmdb_manager",
+        "CMDB Manager",
+        "Maintains configuration items and their relationships. Has no access to ticket data.",
+        isPrivileged: false,
+        new(CmdbRead),
+        new(CmdbManage));
 
     public static readonly RoleDefinition ConfigurationAdmin = Role(
         "configuration_admin",
@@ -119,6 +129,7 @@ public static class BuiltInRoles
         new(ReportsRead, Scope.All),
         new(RolesRead),
         new(PeopleRead),
+        new(CmdbRead),
         new(AuditRead));
 
     /// <summary>Break-glass role holding every core permission. Keep assignments rare, time-bound and monitored.</summary>
@@ -136,6 +147,7 @@ public static class BuiltInRoles
         TeamLead,
         ServiceDeskManager,
         KnowledgeManager,
+        CmdbManager,
         ConfigurationAdmin,
         IntegrationAdmin,
         AutomationAdmin,

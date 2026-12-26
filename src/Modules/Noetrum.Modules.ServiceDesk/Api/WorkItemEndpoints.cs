@@ -64,6 +64,24 @@ internal static class WorkItemEndpoints
         return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<TimelinePage>>(result.Error ?? WorkItemError.NotFound);
     }
 
+    public static async Task<Results<Ok<IReadOnlyList<WorkItemRelationDto>>, ValidationProblem, ProblemHttpResult>> ListRelations(
+        Guid id, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListRelationsAsync(id, cancellationToken);
+        return result.Value is { } relations ? TypedResults.Ok(relations) : ToProblem<Ok<IReadOnlyList<WorkItemRelationDto>>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<Ok<WorkItemRelationDto>, ValidationProblem, ProblemHttpResult>> AddRelation(
+        Guid id, AddRelationRequest request, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.AddRelationAsync(id, request, cancellationToken);
+        return result.Value is { } relation ? TypedResults.Ok(relation) : ToProblem<Ok<WorkItemRelationDto>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> RemoveRelation(
+        Guid id, Guid relationId, WorkItemService service, CancellationToken cancellationToken) =>
+        await service.RemoveRelationAsync(id, relationId, cancellationToken) is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
+
     internal static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
     {
         if (result.Error is { } error)

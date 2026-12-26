@@ -6,8 +6,18 @@ import { Label } from "@/components/ui/label";
 /** Server limit on search text (WorkItemService.SearchMaxLength). */
 export const searchMaxLength = 200;
 
-/** Full-text search for work items. Searches on submit; clearing the box clears the search at once. */
-export function SearchBox({ onSearch }: { onSearch: (text: string) => void }) {
+/** Full-text search. Searches on submit; clearing the box clears the search at once. */
+export function SearchBox({
+  onSearch,
+  id = "search",
+  label = "Search",
+  placeholder = 'Words, "a phrase", -exclude or INC000123',
+}: {
+  onSearch: (text: string) => void;
+  id?: string;
+  label?: string;
+  placeholder?: string;
+}) {
   const [draft, setDraft] = useState("");
   return (
     <form
@@ -19,13 +29,13 @@ export function SearchBox({ onSearch }: { onSearch: (text: string) => void }) {
       }}
     >
       <div className="grid gap-1.5">
-        <Label htmlFor="search">Search</Label>
+        <Label htmlFor={id}>{label}</Label>
         <Input
-          id="search"
+          id={id}
           type="search"
           value={draft}
           maxLength={searchMaxLength}
-          placeholder='Words, "a phrase", -exclude or INC000123'
+          placeholder={placeholder}
           onChange={(e) => {
             setDraft(e.target.value);
             if (e.target.value === "") onSearch("");

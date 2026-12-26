@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.Integrations.Application;
@@ -60,7 +61,7 @@ public sealed class AllowListService(
             return IntegrationsError.Invalid("origin", $"At most {MaxOrigins} origins can be allowed.");
         }
 
-        var entity = new AllowedOrigin(Guid.CreateVersion7(timeProvider.GetUtcNow()), origin, request.Description?.Trim() ?? string.Empty, timeProvider.GetUtcNow());
+        var entity = new AllowedOrigin(OrderedIds.Next(timeProvider.GetUtcNow()), origin, request.Description?.Trim() ?? string.Empty, timeProvider.GetUtcNow());
         db.AllowedOrigins.Add(entity);
         if (!await TrySaveAsync(cancellationToken))
         {
@@ -139,7 +140,7 @@ public sealed class AllowListService(
             return IntegrationsError.Invalid("network", $"At most {MaxNetworksPerClient} networks can be allowed per client.");
         }
 
-        var entity = new AllowedNetwork(Guid.CreateVersion7(timeProvider.GetUtcNow()), clientId, cidr, request.Description?.Trim() ?? string.Empty, timeProvider.GetUtcNow());
+        var entity = new AllowedNetwork(OrderedIds.Next(timeProvider.GetUtcNow()), clientId, cidr, request.Description?.Trim() ?? string.Empty, timeProvider.GetUtcNow());
         db.AllowedNetworks.Add(entity);
         if (!await TrySaveAsync(cancellationToken))
         {

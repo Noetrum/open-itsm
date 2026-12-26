@@ -2,8 +2,11 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
+import { ArticlePage, KnowledgePage, NewArticlePage } from "./KnowledgePage";
 import { NotificationsPage } from "./NotificationsPage";
+import { PortalArticlePage } from "./PortalArticlePage";
 import { PortalPage } from "./PortalPage";
 import { RootLayout } from "./RootLayout";
 import { NewSlaCalendarPage, SlaCalendarPage } from "./SlaCalendarPage";
@@ -73,6 +76,50 @@ const portalRequestRoute = createRoute({
   },
 });
 
+const portalArticleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/articles/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
+  },
+  component: function PortalArticleRoute() {
+    const { id } = portalArticleRoute.useParams();
+    return <PortalArticlePage id={id} />;
+  },
+});
+
+const knowledgeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/knowledge", component: KnowledgePage });
+
+const newArticleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/knowledge/new", component: NewArticlePage });
+
+const articleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/knowledge/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/knowledge" });
+  },
+  component: function ArticleRoute() {
+    const { id } = articleRoute.useParams();
+    return <ArticlePage id={id} />;
+  },
+});
+
+const cmdbRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb", component: CmdbPage });
+
+const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/new", component: NewCiPage });
+
+const ciRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb" });
+  },
+  component: function CiRoute() {
+    const { id } = ciRoute.useParams();
+    return <CiPage id={id} />;
+  },
+});
+
 const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage });
 
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
@@ -121,6 +168,13 @@ export const router = createRouter({
     portalRoute,
     portalNewRoute,
     portalRequestRoute,
+    portalArticleRoute,
+    knowledgeRoute,
+    newArticleRoute,
+    articleRoute,
+    cmdbRoute,
+    newCiRoute,
+    ciRoute,
     notificationsRoute,
     automationRoute,
     newAutomationRuleRoute,

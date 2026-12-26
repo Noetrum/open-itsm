@@ -4,6 +4,9 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 import { FieldInput } from "./FieldInput";
+import { ItilFieldsInput } from "@/workItems/ItilFieldsInput";
+import { orderErrors, type CoreField, type ItilValues } from "@/workItems/itilModel";
+import type { PickedPerson } from "@/workItems/PersonPicker";
 
 interface MetadataFormProps {
   typeKey: string;
@@ -12,22 +15,41 @@ interface MetadataFormProps {
   submitting?: boolean;
   /** Errors returned by the server, keyed by path; shown until the field changes. */
   serverErrors?: Readonly<Record<string, string>>;
-  onSubmit: (record: FormRecord) => void;
+  /** Built-in ITIL fields to offer (already narrowed to what this form shows), and all of them for dependants. */
+  coreFields?: readonly CoreField[];
+  allCoreFields?: readonly CoreField[];
+  onSubmit: (record: FormRecord, itil: ItilValues) => void;
 }
 
 const priorities = [1, 2, 3, 4, 5];
+const noCoreFields: readonly CoreField[] = [];
 
 /**
  * A create form rendered from a type's metadata. Field rules (defaults, calculated values,
  * required-when, read-only, visibility, allowed options and validation) run live through the same
  * rule engine as the server, which runs them again, plus before-save rules, on save.
  */
-export function MetadataForm({ typeKey, fields, rules, submitting = false, serverErrors = {}, onSubmit }: MetadataFormProps) {
+export function MetadataForm({
+  typeKey,
+  fields,
+  rules,
+  submitting = false,
+  serverErrors = {},
+  coreFields = noCoreFields,
+  allCoreFields = coreFields,
+  onSubmit,
+}: MetadataFormProps) {
   const [record, setRecord] = useState<FormRecord>({ typeKey, title: "", description: "", priority: 3, ext: {} });
+  const [itil, setItil] = useState<ItilValues>({});
+  const [requestedFor, setRequestedFor] = useState<PickedPerson | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
 
-  const evaluation = useMemo(() => evaluateForm(fields, rules, record), [fields, rules, record]);
+  // Rules see built-in fields at the record root, as on the server.
+  const evaluation = useMemo(() => {
+    const result = evaluateForm(fields, rules, { ...itil, ...record });
+    return { ...result, errors: { ...orderErrors(allCoreFields, itil), ...result.errors } };
+  }, [fields, rules, record, itil, allCoreFields]);
 
   const messageFor = (path: string): string | undefined =>
     (attempted ? evaluation.errors[path] : undefined) ?? (edited.has(path) ? undefined : serverErrors[path]);
@@ -44,10 +66,15 @@ export function MetadataForm({ typeKey, fields, rules, submitting = false, serve
     event.preventDefault();
     setAttempted(true);
     setEdited(new Set());
-    if (Object.keys(evaluation.errors).length === 0) onSubmit(withoutHidden(record, evaluation.hidden));
+    if (Object.keys(evaluation.errors).length === 0) onSubmit(withoutHidden(record, evaluation.hidden), itil);
   };
 
   const recordError = messageFor("");
+  const itilErrors: Record<string, string> = {};
+  for (const { path } of coreFields) {
+    const message = messageFor(path);
+    if (message) itilErrors[path] = message;
+  }
 
   return (
     <form noValidate onSubmit={handleSubmit} className="grid gap-5">
@@ -74,6 +101,22 @@ export function MetadataForm({ typeKey, fields, rules, submitting = false, serve
           ))}
         </Select>
       </FormRow>
+
+      {coreFields.length > 0 && (
+        <ItilFieldsInput
+          fields={coreFields}
+          allFields={allCoreFields}
+          values={itil}
+          errors={itilErrors}
+          requestedFor={requestedFor}
+          onRequestedForChange={setRequestedFor}
+          onChange={(next) => {
+            const changed = Object.keys({ ...itil, ...next }).filter((k) => itil[k] !== next[k]);
+            setItil(next);
+            setEdited((current) => new Set([...current, ...changed]));
+          }}
+        />
+      )}
 
       {fields
         .filter((field) => !evaluation.hidden.has(field.key))

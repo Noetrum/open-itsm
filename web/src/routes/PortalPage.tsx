@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useMyPerson, useTypes, useWorkItems } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Catalog } from "@/portal/Catalog";
+import { HelpArticles } from "@/portal/HelpArticles";
 import { MyRequests } from "@/portal/MyRequests";
 import { portalCatalog, requestedByFilter } from "@/portal/portalModel";
 
@@ -28,6 +29,8 @@ export function PortalPage() {
           <Catalog sections={sections} />
         )}
       </div>
+
+      <HelpArticles />
 
       <div className="grid gap-3">
         <h2 className="text-lg font-semibold">My requests</h2>

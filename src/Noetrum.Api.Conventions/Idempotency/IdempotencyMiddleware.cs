@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Api.Conventions.Idempotency;
@@ -71,7 +72,7 @@ internal sealed partial class IdempotencyMiddleware(
             db.Entry(existing).State = EntityState.Detached;
         }
 
-        var record = new IdempotencyRecord(Guid.CreateVersion7(now), scope, key, hash, now, now + settings.Retention);
+        var record = new IdempotencyRecord(OrderedIds.Next(now), scope, key, hash, now, now + settings.Retention);
         db.Records.Add(record);
         try
         {

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.Metadata.Domain;
+using Noetrum.SharedKernel.Domain;
 using static Noetrum.Modules.Metadata.Application.MetadataChecks;
 
 namespace Noetrum.Modules.Metadata.Application;
@@ -181,7 +182,7 @@ public sealed partial class LifecycleService(
         return json;
     }
 
-    private Guid NewId() => Guid.CreateVersion7(timeProvider.GetUtcNow());
+    private Guid NewId() => OrderedIds.Next(timeProvider.GetUtcNow());
 
     [LoggerMessage(EventId = 3220, Level = LogLevel.Information, Message = "Set lifecycle of type {TypeKey} using statuses {ListKey} (new: {Created})")]
     private static partial void LogLifecycleSet(ILogger logger, string typeKey, string listKey, bool created);

@@ -51,6 +51,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      # Always refresh base images: a stale cached sdk:10.0 can be older than global.json requires.
+      pull: true
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +77,8 @@ services:
       Security__GroupRoleMappings__itsm-desk-managers__0: service_desk_manager
       Security__GroupRoleMappings__itsm-config-admins__0: configuration_admin
       Security__GroupRoleMappings__itsm-auditors__0: auditor
+      Security__GroupRoleMappings__itsm-knowledge-managers__0: knowledge_manager
+      Security__GroupRoleMappings__itsm-cmdb-managers__0: cmdb_manager
       # Notification emails go to Mailpit (no TLS and no password, so only for this local environment).
       Notifications__Email__Enabled: "true"
       Notifications__Email__AppBaseUrl: http://localhost:5080/

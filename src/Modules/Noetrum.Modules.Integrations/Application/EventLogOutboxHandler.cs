@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Expressions;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.Integrations.Application;
@@ -22,6 +23,13 @@ internal sealed partial class EventLogOutboxHandler(
     ILogger<EventLogOutboxHandler> logger) : IOutboxHandler
 {
     public bool CanHandle(string eventType) => PublicEvents.IsPublic(eventType);
+
+    /// <summary>Enabled clients holding events.read and whatever else the event type needs (cmdb.read for ci.* events).</summary>
+    private IQueryable<IntegrationClient> EntitledClients(string eventType)
+    {
+        var clients = db.Clients.Where(c => c.IsEnabled && c.Permissions.Contains(CorePermissions.EventsRead));
+        return PublicEvents.RequiredPermission(eventType) is { } required ? clients.Where(c => c.Permissions.Contains(required)) : clients;
+    }
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
@@ -49,7 +57,7 @@ internal sealed partial class EventLogOutboxHandler(
         }
 
         var subscriptions = await webhooks
-            .Join(db.Clients.Where(c => c.IsEnabled && c.Permissions.Contains(CorePermissions.EventsRead)), w => w.IntegrationClientId, c => c.Id, (w, c) => new { w.Id, w.Condition })
+            .Join(EntitledClients(evt.Type), w => w.IntegrationClientId, c => c.Id, (w, c) => new { w.Id, w.Condition })
             .ToListAsync(cancellationToken);
         var queued = (await db.WebhookDeliveries.AsNoTracking()
             .Where(d => d.EventId == evt.Id)
@@ -65,7 +73,7 @@ internal sealed partial class EventLogOutboxHandler(
                 continue;
             }
 
-            db.WebhookDeliveries.Add(new WebhookDelivery(Guid.CreateVersion7(now), subscription.Id, evt.Id, evt.Type, now));
+            db.WebhookDeliveries.Add(new WebhookDelivery(OrderedIds.Next(now), subscription.Id, evt.Id, evt.Type, now));
             count++;
         }
 

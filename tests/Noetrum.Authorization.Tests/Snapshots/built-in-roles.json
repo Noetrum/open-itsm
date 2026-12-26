@@ -13,6 +13,7 @@
     "Key": "agent",
     "IsPrivileged": false,
     "Grants": [
+      "cmdb.read:All",
       "kb.draft:All",
       "people.read:All",
       "workitems.assign:Assigned",
@@ -31,6 +32,7 @@
     "Key": "team_lead",
     "IsPrivileged": false,
     "Grants": [
+      "cmdb.read:All",
       "kb.draft:All",
       "people.read:All",
       "reports.read:Group",
@@ -51,6 +53,7 @@
     "Key": "service_desk_manager",
     "IsPrivileged": false,
     "Grants": [
+      "cmdb.read:All",
       "kb.draft:All",
       "people.read:All",
       "queues.manage:All",
@@ -70,6 +73,14 @@
     "Grants": [
       "kb.draft:All",
       "kb.publish:All"
+    ]
+  },
+  {
+    "Key": "cmdb_manager",
+    "IsPrivileged": false,
+    "Grants": [
+      "cmdb.manage:All",
+      "cmdb.read:All"
     ]
   },
   {
@@ -115,6 +126,7 @@
     "IsPrivileged": false,
     "Grants": [
       "audit.read:All",
+      "cmdb.read:All",
       "people.read:All",
       "reports.read:All",
       "roles.read:All",
@@ -128,6 +140,8 @@
     "Grants": [
       "audit.read:All",
       "automation.manage:All",
+      "cmdb.manage:All",
+      "cmdb.read:All",
       "events.read:All",
       "groups.manage:All",
       "integrations.manage:All",

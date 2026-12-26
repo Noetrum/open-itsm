@@ -209,11 +209,29 @@ Planned in milestones, roughly in this order:
 
 ### Phase 2: Knowledge and CMDB core
 
-- Knowledge articles with publish and retire.
-- CI class hierarchy, relationships, linking CIs to tickets, CSV and API import.
+- Knowledge articles (built): drafts by writers (`kb.draft`), published to staff (Internal) or
+  everyone (Public) and retired by Knowledge Managers (`kb.publish`), with ranked full-text search.
+  Web: a Knowledge page and help search in the portal. Markdown bodies (sanitized), drafts owned by
+  their author, a review step, and revisions for published articles with history. Next: linking
+  articles to work items, and categories.
+- CMDB core (built): configuration items typed by Metadata (Computer, Server, Application and
+  derived types, with validated extension fields and rules); directed relationships; links from
+  work items, respecting work item access; `cmdb.read`/`cmdb.manage` and a CMDB Manager role.
+  Web: a CMDB page, item pages with relationships, and configuration items on work items.
+  Integrations sync items by their own ids, and `ci.*` events reach clients that also hold
+  `cmdb.read` (built). Next: CSV import and editing extension fields in the web app.
 - Scheduled rules and saved views built on the SQL translator.
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
   JSON) with deduplication and auto-resolve.
+
+- ITIL fields per type (built): incidents and service requests have category and subcategory
+  (editable, dependent lists), channel, resolution code and notes; incidents add severity, impact,
+  urgency and a major incident flag; requests add requested-for and a due date. The web app creates,
+  shows and edits them, along with status and priority. Problems add root cause, workaround and a known
+  error flag; changes add change type, risk, a planned window and implementation, backout and test plans.
+  Next: change approval (CAB).
+- Related work items (built): incident caused by problem, fixed by change, duplicate of, related to, with
+  row-level security on both ends and a panel on the ticket page.
 
 ### Phase 3: Asset discovery
 

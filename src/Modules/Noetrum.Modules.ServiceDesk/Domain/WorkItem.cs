@@ -77,6 +77,58 @@ public sealed class WorkItem
 
     public JsonObject Ext { get; private set; }
 
+    // Built-in ITIL fields (Metadata's CoreTypeFields). Each core type uses some of them; the rest stay null.
+    // Property names match the record paths, so change detection reports them by those names.
+    public string? Category { get; private set; }
+
+    public string? Subcategory { get; private set; }
+
+    /// <summary>How the item was raised (phone, email, portal, ...).</summary>
+    public string? Channel { get; private set; }
+
+    /// <summary>Incidents: 1 (Critical) to 4 (Low).</summary>
+    public int? Severity { get; private set; }
+
+    public int? Impact { get; private set; }
+
+    public int? Urgency { get; private set; }
+
+    public bool? MajorIncident { get; private set; }
+
+    public string? ResolutionCode { get; private set; }
+
+    public string? ResolutionNotes { get; private set; }
+
+    /// <summary>Service requests: the person the request is for, who can see it like its requester.</summary>
+    public Guid? RequestedForId { get; private set; }
+
+    public DateTimeOffset? DueAt { get; private set; }
+
+    /// <summary>Problems: what caused the incidents behind it.</summary>
+    public string? RootCause { get; private set; }
+
+    /// <summary>Problems: how to restore service until the root cause is fixed.</summary>
+    public string? Workaround { get; private set; }
+
+    /// <summary>Problems: the root cause or a workaround is documented.</summary>
+    public bool? KnownError { get; private set; }
+
+    /// <summary>Changes: standard, normal or emergency (a list key).</summary>
+    public string? ChangeType { get; private set; }
+
+    /// <summary>Changes: 1 (High) to 3 (Low).</summary>
+    public int? Risk { get; private set; }
+
+    public DateTimeOffset? PlannedStartAt { get; private set; }
+
+    public DateTimeOffset? PlannedEndAt { get; private set; }
+
+    public string? ImplementationPlan { get; private set; }
+
+    public string? BackoutPlan { get; private set; }
+
+    public string? TestPlan { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>; the optimistic concurrency token behind ETag / If-Match.</summary>
     [AuditIgnore]
     public uint Version { get; private set; }
@@ -93,6 +145,25 @@ public sealed class WorkItem
     public void SetPriority(int priority) => Priority = priority;
 
     public void SetExt(JsonObject ext) => Ext = ext;
+
+    public void SetClassification(string? category, string? subcategory, string? channel) =>
+        (Category, Subcategory, Channel) = (category, subcategory, channel);
+
+    public void SetImpact(int? severity, int? impact, int? urgency, bool? majorIncident) =>
+        (Severity, Impact, Urgency, MajorIncident) = (severity, impact, urgency, majorIncident);
+
+    public void SetResolution(string? code, string? notes) => (ResolutionCode, ResolutionNotes) = (code, notes);
+
+    public void SetRequest(Guid? requestedForId, DateTimeOffset? dueAt) => (RequestedForId, DueAt) = (requestedForId, dueAt);
+
+    public void SetProblem(string? rootCause, string? workaround, bool? knownError) =>
+        (RootCause, Workaround, KnownError) = (rootCause, workaround, knownError);
+
+    public void SetChange(string? changeType, int? risk, DateTimeOffset? plannedStartAt, DateTimeOffset? plannedEndAt) =>
+        (ChangeType, Risk, PlannedStartAt, PlannedEndAt) = (changeType, risk, plannedStartAt, plannedEndAt);
+
+    public void SetChangePlans(string? implementationPlan, string? backoutPlan, string? testPlan) =>
+        (ImplementationPlan, BackoutPlan, TestPlan) = (implementationPlan, backoutPlan, testPlan);
 
     public void Assign(Guid? assignmentGroupId, Guid? assigneeId)
     {

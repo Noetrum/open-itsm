@@ -1,5 +1,6 @@
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { choicesFor, type Field } from "./formRules";
+import { toLocalInput } from "./localDateTime";
 
 interface FieldInputProps {
   field: Field;
@@ -91,12 +92,4 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-function toLocalInput(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
 }

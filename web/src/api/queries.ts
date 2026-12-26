@@ -140,10 +140,87 @@ export function useTestAutomationRule() {
 
 export type TimelineEntry = Schemas["TimelineEntryDto"];
 
+/** A work item with its ETag, which an update must send back as If-Match. */
 export function useWorkItem(id: string) {
   return useQuery({
     queryKey: ["work-items", "item", id],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}", { params: { path: { id } }, signal })),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/work-items/{id}", { params: { path: { id } }, signal });
+      return { item: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+/** Changes a work item with a JSON Merge Patch. A stale ETag fails with 412, so nobody overwrites a newer change. */
+export function useUpdateWorkItem(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag, patch }: { etag: string | undefined; patch: Record<string, unknown> }) =>
+      unwrap(
+        await api.PATCH("/api/v1/work-items/{id}", {
+          params: { path: { id }, header: { "If-Match": etag } },
+          body: patch,
+          headers: { "Content-Type": "application/merge-patch+json" },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
+export type WorkItemRelation = Schemas["WorkItemRelationDto"];
+export type WorkItemRelationKind = Schemas["WorkItemRelationKind"];
+
+/** Work items related to this one that the caller can read. */
+export function useWorkItemRelations(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "relations", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/relations", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Adds (`targetId` + `kind`) or removes (`relationId`) a relation of the item. */
+export function useChangeWorkItemRelation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: { kind: WorkItemRelationKind; targetId: string } | { relationId: string }) => {
+      if ("relationId" in change) {
+        const result = await api.DELETE("/api/v1/work-items/{id}/relations/{relationId}", { params: { path: { id, relationId: change.relationId } } });
+        if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+        return null;
+      }
+      return unwrap(await api.POST("/api/v1/work-items/{id}/relations", { params: { path: { id } }, body: change }));
+    },
+    // Both ends list the relation.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "relations"] }),
+  });
+}
+
+/** All groups (needs people.read). */
+export function useGroups(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["groups"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/groups", { signal })),
+    enabled: options?.enabled ?? true,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** A group with its members (needs people.read). */
+export function useGroup(id: string | null) {
+  return useQuery({
+    queryKey: ["groups", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/groups/{id}", { params: { path: { id: id ?? "" } }, signal })),
+    enabled: id !== null,
+    staleTime: 60_000,
+  });
+}
+
+/** People matching a name or email (needs people.read). */
+export function usePeopleSearch(search: string) {
+  return useQuery({
+    queryKey: ["people", "search", search],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/people", { params: { query: { search, limit: 10 } }, signal })),
+    enabled: search !== "",
   });
 }
 
@@ -323,5 +400,257 @@ export function useDeleteSlaPolicy() {
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export type Article = Schemas["ArticleDto"];
+export type ArticleSummary = Schemas["ArticleSummaryDto"];
+export type ArticleRequest = Schemas["CreateArticleRequest"];
+export type ArticleStatus = Article["status"];
+
+/** Articles the caller may read: newest first, or the best matches for `q` (searches aren't paged). */
+export function useArticles(q: string | undefined, status?: ArticleStatus) {
+  return useInfiniteQuery({
+    queryKey: ["knowledge", "articles", { q, status }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(
+        await api.GET("/api/v1/knowledge/articles", {
+          params: { query: { q: q || undefined, status, before: pageParam } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  });
+}
+
+/** An article with the ETag to send back as If-Match when changing it. */
+export function useArticle(id: string) {
+  return useQuery({
+    queryKey: ["knowledge", "articles", id],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/knowledge/articles/{id}", { params: { path: { id } }, signal });
+      return { article: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: ArticleRequest; existing?: { id: string; etag: string | undefined } }) =>
+      existing === undefined
+        ? unwrap(await api.POST("/api/v1/knowledge/articles", { body: request }))
+        : unwrap(
+            await api.PUT("/api/v1/knowledge/articles/{id}", {
+              params: { path: { id: existing.id }, header: { "If-Match": existing.etag } },
+              body: request,
+            }),
+          ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+/** Publishes (or restores), retires, submits for review, or returns to draft an article. */
+export function useArticleTransition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag, to }: { id: string; etag: string | undefined; to: "publish" | "retire" | "submit" | "return" }) => {
+      const options = { params: { path: { id }, header: { "If-Match": etag } } };
+      switch (to) {
+        case "publish":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/publish", options));
+        case "retire":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/retire", options));
+        case "submit":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/submit", options));
+        case "return":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/return", options));
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+export function useDeleteArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/knowledge/articles/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+export type ArticleRevision = Schemas["ArticleRevisionDto"];
+export type ArticleRevisionSummary = Schemas["ArticleRevisionSummaryDto"];
+
+/** An article's revisions, newest first (writers only). */
+export function useArticleRevisions(articleId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["knowledge", "revisions", articleId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/knowledge/articles/{id}/revisions", { params: { path: { id: articleId } }, signal })),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/** A revision with the ETag to send back as If-Match. */
+export function useArticleRevision(articleId: string, revisionId: string | null) {
+  return useQuery({
+    queryKey: ["knowledge", "revisions", articleId, revisionId],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/knowledge/articles/{id}/revisions/{revisionId}", {
+        params: { path: { id: articleId, revisionId: revisionId ?? "" } },
+        signal,
+      });
+      return { revision: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+    enabled: revisionId !== null,
+  });
+}
+
+type RevisionChange =
+  | { action: "start" }
+  | { action: "save"; revisionId: string; etag: string | undefined; request: ArticleRequest }
+  | { action: "submit" | "return" | "publish" | "discard"; revisionId: string; etag: string | undefined };
+
+/** Starts, saves, submits, returns, publishes or discards a revision of the article. */
+export function useChangeRevision(articleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: RevisionChange): Promise<unknown> => {
+      if (change.action === "start") {
+        return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions", { params: { path: { id: articleId } } }));
+      }
+
+      const options = { params: { path: { id: articleId, revisionId: change.revisionId }, header: { "If-Match": change.etag } } };
+      switch (change.action) {
+        case "save":
+          return unwrap(await api.PUT("/api/v1/knowledge/articles/{id}/revisions/{revisionId}", { ...options, body: change.request }));
+        case "submit":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions/{revisionId}/submit", options));
+        case "return":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions/{revisionId}/return", options));
+        case "publish":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions/{revisionId}/publish", options));
+        case "discard": {
+          const result = await api.DELETE("/api/v1/knowledge/articles/{id}/revisions/{revisionId}", options);
+          if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+          return null;
+        }
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+export type ConfigurationItem = Schemas["ConfigurationItemDto"];
+export type ConfigurationItemSummary = Schemas["ConfigurationItemSummaryDto"];
+export type CiStatus = ConfigurationItem["status"];
+export type Relationship = Schemas["RelationshipDto"];
+export type RelationshipKind = Relationship["kind"];
+export type LinkedWorkItem = Schemas["LinkedWorkItemDto"];
+
+/** Configuration items: newest first, or the best matches for `q` (searches aren't paged). */
+export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean }) {
+  return useInfiniteQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["cmdb", "items", { q, type, status }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(
+        await api.GET("/api/v1/cmdb/items", {
+          params: { query: { q: q || undefined, type: type || undefined, status, before: pageParam } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  });
+}
+
+/** An item with the ETag to send back as If-Match when changing it. */
+export function useConfigurationItem(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "items", id],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/cmdb/items/{id}", { params: { path: { id } }, signal });
+      return { item: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useCreateConfigurationItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["CreateConfigurationItemRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+export function useUpdateConfigurationItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag, request }: { id: string; etag: string | undefined; request: Schemas["UpdateConfigurationItemRequest"] }) =>
+      unwrap(await api.PUT("/api/v1/cmdb/items/{id}", { params: { path: { id }, header: { "If-Match": etag } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+export function useRelationships(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "relationships", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/relationships", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useAddRelationship(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: { kind: RelationshipKind; targetId: string }) =>
+      unwrap(await api.POST("/api/v1/cmdb/items/{id}/relationships", { params: { path: { id } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "relationships"] }),
+  });
+}
+
+export function useRemoveRelationship() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (relationshipId: string) => {
+      const result = await api.DELETE("/api/v1/cmdb/relationships/{relationshipId}", { params: { path: { relationshipId } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "relationships"] }),
+  });
+}
+
+export function useItemWorkItems(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "work-items", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/work-items", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Configuration items a work item is about. */
+export function useWorkItemConfigurationItems(workItemId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["cmdb", "for-work-item", workItemId],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/work-items/{id}/configuration-items", { params: { path: { id: workItemId } }, signal })),
+  });
+}
+
+export function useLinkConfigurationItem(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ itemId, link }: { itemId: string; link: boolean }) => {
+      const options = { params: { path: { id: workItemId, itemId } } };
+      const result = link
+        ? await api.PUT("/api/v1/work-items/{id}/configuration-items/{itemId}", options)
+        : await api.DELETE("/api/v1/work-items/{id}/configuration-items/{itemId}", options);
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });
 }

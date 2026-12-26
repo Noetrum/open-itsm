@@ -20,6 +20,9 @@ public sealed class CorePermissions : IPermissionSource
     public const string KnowledgeDraft = "kb.draft";
     public const string KnowledgePublish = "kb.publish";
 
+    public const string CmdbRead = "cmdb.read";
+    public const string CmdbManage = "cmdb.manage";
+
     public const string PeopleRead = "people.read";
     public const string PeopleManage = "people.manage";
     public const string GroupsManage = "groups.manage";
@@ -58,6 +61,9 @@ public sealed class CorePermissions : IPermissionSource
         new(KnowledgeDraft, "Write and edit draft knowledge articles.", IsScoped: false),
         new(KnowledgePublish, "Publish and retire knowledge articles.", IsScoped: false),
 
+        new(CmdbRead, "View configuration items, their relationships and the work items they're linked to.", IsScoped: false),
+        new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
+
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
         new(PeopleManage, "Edit people records.", IsScoped: false),
         new(GroupsManage, "Create groups and manage membership.", IsScoped: false, IsPrivileged: true),
@@ -71,7 +77,7 @@ public sealed class CorePermissions : IPermissionSource
         new(QueuesManage, "Manage queues and assignment groups.", IsScoped: false),
 
         new(IntegrationsManage, "Manage integration clients, API keys and webhooks.", IsScoped: false, IsPrivileged: true),
-        new(EventsRead, "Read the event feed and receive webhooks: ids, types, statuses and changed field names of every work item event, never field values.", IsScoped: false),
+        new(EventsRead, "Read the event feed and receive webhooks: ids, types, statuses and changed field names of every work item event, never field values. Configuration item events also need cmdb.read.", IsScoped: false),
 
         new(RolesRead, "View roles and role assignments.", IsScoped: false),
         new(RolesManage, "Create and edit custom roles.", IsScoped: false, IsPrivileged: true),

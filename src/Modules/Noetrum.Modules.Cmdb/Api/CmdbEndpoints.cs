@@ -1,0 +1,140 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Noetrum.Modules.Cmdb.Application;
+using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.SharedKernel.Concurrency;
+
+namespace Noetrum.Modules.Cmdb.Api;
+
+internal static class CmdbEndpoints
+{
+    public static async Task<Results<Ok<ConfigurationItemPage>, ValidationProblem, ProblemHttpResult>> List(
+        string? type, CiStatus? status, string? q, Guid? before, int? limit, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListAsync(new ConfigurationItemQuery(type, status, q, before, limit), cancellationToken);
+        return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<ConfigurationItemPage>>(result.Error);
+    }
+
+    public static async Task<Results<Ok<ConfigurationItemDto>, NotFound>> Get(Guid id, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        if (await service.GetAsync(id, cancellationToken) is not { } item)
+        {
+            return TypedResults.NotFound();
+        }
+
+        response.Headers.ETag = EntityTag.Format(item.Version);
+        return TypedResults.Ok(item.Item);
+    }
+
+    public static async Task<Results<Created<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> Create(
+        CreateConfigurationItemRequest request, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.CreateAsync(request, cancellationToken);
+        if (result.Value is not { } created)
+        {
+            return ToProblem<Created<ConfigurationItemDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(created.Version);
+        return TypedResults.Created($"/api/v1/cmdb/items/{created.Item.Id}", created.Item);
+    }
+
+    public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> Update(
+        Guid id, UpdateConfigurationItemRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateAsync(id, request, ifMatch, cancellationToken);
+        if (result.Value is not { } updated)
+        {
+            return ToProblem<Ok<ConfigurationItemDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(updated.Version);
+        return TypedResults.Ok(updated.Item);
+    }
+
+    public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> GetExternal(
+        string externalId, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.GetByExternalIdAsync(externalId, cancellationToken);
+        if (result.Value is not { } item)
+        {
+            return ToProblem<Ok<ConfigurationItemDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(item.Version);
+        return TypedResults.Ok(item.Item);
+    }
+
+    public static async Task<Results<Created<ConfigurationItemDto>, Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> UpsertExternal(
+        string externalId, CreateConfigurationItemRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpsertByExternalIdAsync(externalId, request, ifMatch, cancellationToken);
+        if (result.Value is not { } upserted)
+        {
+            return ToProblem<Created<ConfigurationItemDto>>(result.Error) switch
+            {
+                { Result: ValidationProblem invalid } => invalid,
+                { Result: ProblemHttpResult problem } => problem,
+                _ => TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError),
+            };
+        }
+
+        response.Headers.ETag = EntityTag.Format(upserted.Item.Version);
+        return upserted.Created
+            ? TypedResults.Created($"/api/v1/cmdb/items/{upserted.Item.Item.Id}", upserted.Item.Item)
+            : TypedResults.Ok(upserted.Item.Item);
+    }
+
+    public static async Task<Results<Ok<IReadOnlyList<RelationshipDto>>, ValidationProblem, ProblemHttpResult>> ListRelationships(
+        Guid id, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListRelationshipsAsync(id, cancellationToken);
+        return result.Value is { } list ? TypedResults.Ok(list) : ToProblem<Ok<IReadOnlyList<RelationshipDto>>>(result.Error);
+    }
+
+    public static async Task<Results<Created<RelationshipDto>, ValidationProblem, ProblemHttpResult>> AddRelationship(
+        Guid id, CreateRelationshipRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.AddRelationshipAsync(id, request, cancellationToken);
+        return result.Value is { } added
+            ? TypedResults.Created($"/api/v1/cmdb/items/{id}/relationships", added)
+            : ToProblem<Created<RelationshipDto>>(result.Error);
+    }
+
+    public static async Task<Results<NoContent, NotFound>> RemoveRelationship(Guid relationshipId, CmdbService service, CancellationToken cancellationToken) =>
+        await service.RemoveRelationshipAsync(relationshipId, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<IReadOnlyList<LinkedWorkItemDto>>, NotFound>> ListWorkItems(Guid id, WorkItemLinkService service, CancellationToken cancellationToken) =>
+        await service.ListForItemAsync(id, cancellationToken) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<IReadOnlyList<ConfigurationItemSummaryDto>>, NotFound>> ListForWorkItem(Guid id, WorkItemLinkService service, CancellationToken cancellationToken) =>
+        await service.ListForWorkItemAsync(id, cancellationToken) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<ConfigurationItemSummaryDto>, ValidationProblem, ProblemHttpResult>> Link(
+        Guid id, Guid itemId, WorkItemLinkService service, CancellationToken cancellationToken)
+    {
+        var result = await service.LinkAsync(id, itemId, cancellationToken);
+        return result.Value is { } linked ? TypedResults.Ok(linked) : ToProblem<Ok<ConfigurationItemSummaryDto>>(result.Error);
+    }
+
+    public static async Task<Results<NoContent, NotFound>> Unlink(Guid id, Guid itemId, WorkItemLinkService service, CancellationToken cancellationToken) =>
+        await service.UnlinkAsync(id, itemId, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
+    private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)
+        where TSuccess : IResult => error?.Kind switch
+        {
+            CmdbErrorKind.Validation => TypedResults.ValidationProblem(error.Errors),
+            CmdbErrorKind.NotFound => Problem(StatusCodes.Status404NotFound, error),
+            CmdbErrorKind.Forbidden => Problem(StatusCodes.Status403Forbidden, error),
+            CmdbErrorKind.Conflict => Problem(StatusCodes.Status409Conflict, error),
+            CmdbErrorKind.PreconditionRequired => Problem(StatusCodes.Status428PreconditionRequired, error),
+            CmdbErrorKind.PreconditionFailed => Problem(StatusCodes.Status412PreconditionFailed, error),
+            _ => TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError),
+        };
+
+    private static ProblemHttpResult Problem(int status, CmdbError error) =>
+        TypedResults.Problem(statusCode: status, detail: error.Errors.Values.First()[0]);
+}

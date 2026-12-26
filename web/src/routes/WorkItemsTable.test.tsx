@@ -24,6 +24,29 @@ const item: WorkItem = {
   resolvedAt: null,
   closedAt: null,
   ext: {},
+  itil: {
+    category: null,
+    subcategory: null,
+    channel: null,
+    severity: null,
+    impact: null,
+    urgency: null,
+    majorIncident: null,
+    resolutionCode: null,
+    resolutionNotes: null,
+    requestedFor: null,
+    dueAt: null,
+    rootCause: null,
+    workaround: null,
+    knownError: null,
+    changeType: null,
+    risk: null,
+    plannedStartAt: null,
+    plannedEndAt: null,
+    implementationPlan: null,
+    backoutPlan: null,
+    testPlan: null,
+  },
 };
 
 describe("WorkItemsTable", () => {
@@ -37,7 +60,8 @@ describe("WorkItemsTable", () => {
     const cells = within(row as HTMLElement);
     expect(cells.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(cells.getByText("Service Desk")).toBeInTheDocument();
-    expect(cells.getByText("In progress")).toBeInTheDocument();
+    expect(cells.getByText("In progress")).toHaveAttribute("data-tone", "accent");
+    expect(cells.getByText("P2")).toHaveAttribute("data-tone", "caution");
     expect(document.querySelector("img")).toBeNull();
   });
 

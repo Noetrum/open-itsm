@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
 using NpgsqlTypes;
@@ -17,6 +18,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
 
     public DbSet<ExternalRef> ExternalRefs => Set<ExternalRef>();
+
+    public DbSet<WorkItemRelation> Relations => Set<WorkItemRelation>();
 
     public DbSet<Note> Notes => Set<Note>();
 
@@ -47,9 +50,36 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.TypeKey);
             item.HasIndex(w => w.Status);
             item.HasIndex(w => w.RequesterId);
+            item.Property(w => w.Category).HasMaxLength(63);
+            item.Property(w => w.Subcategory).HasMaxLength(63);
+            item.Property(w => w.Channel).HasMaxLength(63);
+            item.Property(w => w.ResolutionCode).HasMaxLength(63);
+            item.Property(w => w.ResolutionNotes).HasMaxLength(CoreTypeFields.ResolutionNotesMaxLength);
+            item.Property(w => w.RootCause).HasMaxLength(CoreTypeFields.PlanMaxLength);
+            item.Property(w => w.Workaround).HasMaxLength(CoreTypeFields.PlanMaxLength);
+            item.Property(w => w.ChangeType).HasMaxLength(63);
+            item.Property(w => w.ImplementationPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
+            item.Property(w => w.BackoutPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
+            item.Property(w => w.TestPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
+
+            // Requested-for people see their requests like requesters do, so the access filter needs this index.
+            item.HasIndex(w => w.RequestedForId);
+            item.HasIndex(w => w.Category);
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);
+        });
+
+        modelBuilder.Entity<WorkItemRelation>(relation =>
+        {
+            relation.ToTable("work_item_relations");
+            relation.HasKey(r => r.Id);
+            relation.Property(r => r.Id).ValueGeneratedNever();
+            relation.Property(r => r.Kind).HasConversion<string>().HasMaxLength(32);
+            relation.HasIndex(r => new { r.SourceId, r.Kind, r.TargetId }).IsUnique();
+            relation.HasIndex(r => r.TargetId);
+            relation.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.SourceId).OnDelete(DeleteBehavior.Cascade);
+            relation.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.TargetId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ExternalRef>(reference =>

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Modules.Metadata.Validation;
 using Noetrum.SharedKernel.Domain;
@@ -106,7 +107,8 @@ public sealed record FieldDto(
     IReadOnlyList<ChoiceDto> Choices);
 
 /// <summary>A value a choice field accepts. Inactive values are only kept by records that already have them.</summary>
-public sealed record ChoiceDto(string Key, string Label, bool IsActive);
+/// <param name="ParentKey">For dependent choices (subcategories): offer it only when the parent field has this value.</param>
+public sealed record ChoiceDto(string Key, string Label, bool IsActive, string? ParentKey = null);
 
 public sealed record RuleDto(
     string RuleKey,
@@ -132,12 +134,32 @@ public sealed record ResolvedTypeDto(
     IReadOnlyList<FieldDto> Fields,
     IReadOnlyList<RuleDto> Rules,
     IReadOnlyList<TypeWarningDto> Warnings,
-    LifecycleDto? Lifecycle);
+    LifecycleDto? Lifecycle,
+    IReadOnlyList<CoreFieldDto> CoreFields);
+
+/// <summary>An ITIL field built into the type's core type (stored at the record root, not under <c>ext</c>).</summary>
+/// <param name="Kind"><c>Choice</c>, <c>Level</c>, <c>Boolean</c>, <c>LongText</c>, <c>Person</c> or <c>DateTime</c>; more may be added.</param>
+/// <param name="ParentPath">For dependent choices: offer only the choices whose parent key equals this field's value.</param>
+/// <param name="Levels">For levels: the allowed numbers and their labels, most severe first.</param>
+/// <param name="RequiredToResolve">Must have a value before the item moves to a Resolved or Closed status.</param>
+/// <param name="NotBeforePath">For date-times: the field this one can't be earlier than (planned end → planned start).</param>
+public sealed record CoreFieldDto(
+    string Path,
+    string Label,
+    CoreFieldKind Kind,
+    string? ListKey,
+    string? ParentPath,
+    IReadOnlyList<FieldLevel> Levels,
+    int? MaxLength,
+    bool RequiredToResolve,
+    IReadOnlyList<ChoiceDto> Choices,
+    string? NotBeforePath);
 
 /// <param name="Key">Stable key stored on records; never changes.</param>
 /// <param name="SortOrder">Display order; when omitted, the value's position in the request.</param>
 /// <param name="StateCategory">Required for lists used as lifecycle statuses.</param>
-public sealed record ValueListItemRequest(string Key, string Label, int? SortOrder = null, bool IsActive = true, StateCategory? StateCategory = null);
+/// <param name="ParentKey">For dependent lists, such as subcategories: the key of the value (category) this one belongs under.</param>
+public sealed record ValueListItemRequest(string Key, string Label, int? SortOrder = null, bool IsActive = true, StateCategory? StateCategory = null, string? ParentKey = null);
 
 public sealed record CreateValueListRequest(string Key, string Name, string? Description = null, IReadOnlyList<ValueListItemRequest>? Items = null);
 
@@ -149,7 +171,7 @@ public sealed record ValueListSummaryDto(string Key, string Name, string? Descri
 /// <param name="UsedBy">Fields and lifecycles using the list, e.g. <c>field incident.category</c>.</param>
 public sealed record ValueListDto(string Key, string Name, string? Description, bool IsCore, IReadOnlyList<ListValueDto> Values, IReadOnlyList<string> UsedBy);
 
-public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory);
+public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory, string? ParentKey = null);
 
 /// <param name="Version">The ETag version; <c>null</c> for built-in lists, which can't be changed.</param>
 public sealed record VersionedValueList(ValueListDto List, uint? Version);
@@ -230,7 +252,10 @@ internal static class Mapping
             f.ListKey, f.FieldType is FieldType.Choice or FieldType.MultiChoice ? [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive))] : []))],
         [.. resolved.Rules.Select(r => new RuleDto(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Priority, r.Value, r.Assignments, r.AllowedOptions))],
         TypeWarnings.For(resolved),
-        resolved.Lifecycle?.ToDto());
+        resolved.Lifecycle?.ToDto(),
+        [.. resolved.CoreFields.Select(f => new CoreFieldDto(
+            f.Path, f.Label, f.Kind, f.ListKey, f.ParentPath, f.Levels ?? [], f.MaxLength, f.RequiredToResolve,
+            [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive, c.ParentKey))], f.NotBeforePath))]);
 
     public static LifecycleDto ToDto(this LifecycleSnapshot lifecycle) => new(
         lifecycle.DeclaredOn,
@@ -240,7 +265,7 @@ internal static class Mapping
         [.. lifecycle.Statuses.Values.Select(ToDto)],
         lifecycle.Transitions.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal));
 
-    public static ListValueDto ToDto(this ListValue value) => new(value.Key, value.Label, value.SortOrder, value.IsActive, value.StateCategory);
+    public static ListValueDto ToDto(this ListValue value) => new(value.Key, value.Label, value.SortOrder, value.IsActive, value.StateCategory, value.ParentKey);
 
     public static ValueListSummaryDto ToSummary(this ListSnapshot list) => new(list.Key, list.Name, list.Description, list.IsCore, list.Values.Count);
 

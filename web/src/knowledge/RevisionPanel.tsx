@@ -1,0 +1,148 @@
+import { useState } from "react";
+import { ApiError } from "@/api/client";
+import { fieldErrors } from "@/api/problems";
+import { useArticleRevision, useArticleRevisions, useChangeRevision, type Article } from "@/api/queries";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ArticleForm } from "./ArticleForm";
+import { canChangeRevision, canPublishArticles, statusLabel } from "./knowledgeModel";
+import { MarkdownBody } from "./MarkdownBody";
+
+type Me = { permissions: readonly { permission: string }[] } | undefined;
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function problem(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
+  if (error.status === 412) return "Someone else changed these changes. Reload to see theirs, then try again.";
+  return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
+}
+
+/**
+ * Pending changes to a published article: readers keep seeing the live text until a knowledge manager publishes them.
+ * Writers start them, the author (or a manager) edits and submits them, and a manager publishes or returns them.
+ */
+export function RevisionPanel({ article, me, myPersonId }: { article: Article; me: Me; myPersonId: string | undefined }) {
+  const open = useArticleRevision(article.id, article.openRevisionId);
+  const change = useChangeRevision(article.id);
+  const [editing, setEditing] = useState(false);
+  const publisher = canPublishArticles(me);
+  const error = problem(change.error);
+
+  if (article.status !== "Published") return null;
+
+  if (article.openRevisionId === null) {
+    return (
+      <div className="grid gap-2">
+        <div>
+          <Button variant="outline" disabled={change.isPending} onClick={() => change.mutate({ action: "start" })}>
+            Propose changes
+          </Button>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (open.isPending) return <p className="text-sm text-muted-foreground">Loading changes…</p>;
+  if (open.isError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {open.error.message}
+      </p>
+    );
+  }
+
+  const { revision, etag } = open.data;
+  const mine = canChangeRevision(revision, me, myPersonId);
+  const act = (action: "submit" | "return" | "publish" | "discard") => change.mutate({ action, revisionId: revision.id, etag });
+
+  return (
+    <Card className="grid gap-3 border-amber-300 bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/30">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Pending changes</h2>
+        <span className="text-sm text-muted-foreground">
+          Revision {revision.number} · {statusLabel(revision.status)} · by {revision.author.displayName} · readers still see the live version
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {mine && !editing && (
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            Edit changes
+          </Button>
+        )}
+        {mine && revision.status === "Draft" && (
+          <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => act("submit")}>
+            Submit for review
+          </Button>
+        )}
+        {publisher && revision.status === "InReview" && (
+          <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => act("return")}>
+            Return to draft
+          </Button>
+        )}
+        {publisher && (
+          <Button size="sm" disabled={change.isPending} onClick={() => act("publish")}>
+            Publish changes
+          </Button>
+        )}
+        {mine && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={change.isPending}
+            onClick={() => {
+              if (window.confirm(`Discard revision ${revision.number}?`)) act("discard");
+            }}
+          >
+            Discard
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {editing ? (
+        <div className="rounded-md border border-border bg-background">
+          <ArticleForm
+            initial={{ ...article, title: revision.title, summary: revision.summary, body: revision.body, audience: revision.audience }}
+            submitting={change.isPending}
+            serverErrors={fieldErrors(change.error)}
+            onSubmit={(request) => change.mutate({ action: "save", revisionId: revision.id, etag, request }, { onSuccess: () => setEditing(false) })}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-1 rounded-md border border-border bg-background p-3">
+          <p className="font-medium">{revision.title}</p>
+          {revision.summary && <p className="text-sm text-muted-foreground">{revision.summary}</p>}
+          <MarkdownBody markdown={revision.body} className="article-body break-words text-sm leading-relaxed" />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** When the article's text went live, newest first. */
+export function RevisionHistory({ articleId }: { articleId: string }) {
+  const revisions = useArticleRevisions(articleId);
+  const published = (revisions.data ?? []).filter((r) => r.status === "Published");
+  if (published.length === 0) return null;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground">History ({published.length})</summary>
+      <ol className="mt-2 grid gap-1">
+        {published.map((r) => (
+          <li key={r.id}>
+            Revision {r.number}: {r.title} — published {r.publishedAt ? dateFormat.format(new Date(r.publishedAt)) : ""}, written by {r.author.displayName}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}

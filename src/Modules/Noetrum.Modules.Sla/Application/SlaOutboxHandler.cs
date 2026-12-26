@@ -92,12 +92,12 @@ internal sealed partial class SlaOutboxHandler(
         var now = timeProvider.GetUtcNow();
         if (policy.ResponseMinutes is { } response)
         {
-            db.Timers.Add(new SlaTimer(Guid.CreateVersion7(now), workItemId, SlaTimerKind.Response, TimeSpan.FromMinutes(response), policy.CalendarId, message.OccurredAt));
+            db.Timers.Add(new SlaTimer(OrderedIds.Next(now), workItemId, SlaTimerKind.Response, TimeSpan.FromMinutes(response), policy.CalendarId, message.OccurredAt));
         }
 
         if (policy.ResolutionMinutes is { } resolution)
         {
-            db.Timers.Add(new SlaTimer(Guid.CreateVersion7(now), workItemId, SlaTimerKind.Resolution, TimeSpan.FromMinutes(resolution), policy.CalendarId, message.OccurredAt));
+            db.Timers.Add(new SlaTimer(OrderedIds.Next(now), workItemId, SlaTimerKind.Resolution, TimeSpan.FromMinutes(resolution), policy.CalendarId, message.OccurredAt));
         }
 
         // Saved first so the recompute finds the new timers.

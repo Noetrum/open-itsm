@@ -171,6 +171,72 @@ public sealed class WebhooksTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Configuration_item_events_also_need_cmdb_read()
+    {
+        _postgres.SkipIfUnavailable();
+        string[] ciEvents = ["ci.created", "ci.updated"];
+        var eventsOnly = await RegisterAsync(EventsRead);
+        var discovery = await RegisterAsync("events.read", "cmdb.read", "cmdb.manage");
+        var revoked = await RegisterAsync("events.read", "cmdb.read");
+        var (blindUrl, seeingUrl, revokedUrl) = (UniqueUrl(), UniqueUrl(), UniqueUrl());
+        var blind = await CreateWebhookAsync(eventsOnly, blindUrl, ciEvents);
+        await CreateWebhookAsync(discovery, seeingUrl, ciEvents);
+        var lost = await CreateWebhookAsync(revoked, revokedUrl, ciEvents);
+
+        // Created, resent unchanged (no event), then renamed.
+        var sync = Token(discovery);
+        var url = $"/api/v1/cmdb/items/external/db-{Guid.NewGuid():N}";
+        var created = await sync.PutAsync(url, new { typeKey = "server", name = "Secret host" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var itemId = (await created.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!["id"]!.GetValue<Guid>();
+        Assert.Equal(HttpStatusCode.OK, (await sync.PutAsync(url, new { name = "Secret host" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sync.PutAsync(url, new { name = "Renamed host" })).StatusCode);
+        await DrainOutboxAsync();
+
+        // Losing cmdb.read after deliveries were queued stops them too.
+        var path = $"/api/v1/integrations/clients/{revoked}/permissions";
+        var current = await Root.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, (await Root.SendIfMatchAsync(HttpMethod.Put, path, new { permissions = EventsRead }, current.Headers.ETag!.ToString())).StatusCode);
+        await Worker.DeliverBatchAsync(Ct);
+
+        Assert.Empty(await DeliveriesAsync(blind.Webhook.Id));
+        Assert.Empty(_receiver.RequestsTo(blindUrl));
+        Assert.Empty(_receiver.RequestsTo(revokedUrl));
+        var stopped = await DeliveriesAsync(lost.Webhook.Id);
+        Assert.Equal(2, stopped.Count);
+        Assert.All(stopped, d => Assert.Equal(WebhookDeliveryState.DeadLettered, d.Status));
+        var received = _receiver.RequestsTo(seeingUrl).Select(r => JsonNode.Parse(r.Body)!).ToList();
+        Assert.Equal(["ci.created", "ci.updated"], received.Select(e => e["type"]!.GetValue<string>()).Order(StringComparer.Ordinal));
+        Assert.All(received, e => Assert.Equal($"configuration-items/{itemId:D}", e["subject"]!.GetValue<string>()));
+        Assert.All(received, e => Assert.DoesNotContain("host", e.ToJsonString(), StringComparison.Ordinal));
+        var updated = received.Single(e => e["type"]!.GetValue<string>() == "ci.updated")["data"]!;
+        Assert.Equal(["name"], updated["changedFields"]!.AsArray().Select(f => f!.GetValue<string>()));
+        Assert.Equal("Active", updated["status"]!.GetValue<string>());
+
+        // The feed hides them from callers without cmdb.read.
+        _time.Advance(TimeSpan.FromSeconds(3));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Token(eventsOnly).GetAsync("/api/v1/events?types=ci.created")).StatusCode);
+        Assert.DoesNotContain(await ReadAllEventsAsync(Token(eventsOnly)), e => e.Type.StartsWith("ci.", StringComparison.Ordinal));
+        Assert.Contains(await ReadAllEventsAsync(sync), e => e.Type == "ci.created" && e.Subject == $"configuration-items/{itemId:D}");
+    }
+
+    private static async Task<List<CloudEventDto>> ReadAllEventsAsync(ApiClient reader)
+    {
+        var events = new List<CloudEventDto>();
+        long cursor = 0;
+        while (true)
+        {
+            var page = await reader.GetJsonAsync<EventPage>($"/api/v1/events?after={cursor}&limit=500");
+            events.AddRange(page.Events);
+            cursor = page.Cursor;
+            if (!page.HasMore)
+            {
+                return events;
+            }
+        }
+    }
+
+    [Fact]
     public async Task Conditions_filter_events_and_fail_closed()
     {
         _postgres.SkipIfUnavailable();

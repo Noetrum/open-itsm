@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Cmdb (configuration items, relationships, work item links), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -112,7 +112,10 @@ Work item events (`workitem.created`, `workitem.updated`, `workitem.state_change
 `workitem.note_added`) and automation calls (`automation.webhook`, sent only to the webhook a rule
 names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
-with their own permissions. Only clients holding `events.read` get events, by either route:
+with their own permissions. Only clients holding `events.read` get events, by either route.
+Configuration item events (`ci.created`, `ci.updated`, subject `configuration-items/{id}`) also need
+`cmdb.read`; the feed leaves them out for callers without it and answers 403 if asked for them.
+Syncs that change nothing raise no event. Event types may grow, so ignore types you don't know.
 
 - **Event feed.** `GET /api/v1/events?after=<cursor>&limit=&types=` returns events in order with a
   `cursor` for the next call (start from 0). Events appear a couple of seconds after they happen
@@ -129,7 +132,7 @@ with their own permissions. Only clients holding `events.read` get events, by ei
   doubling to 6 hours, `Integrations:Webhooks:*`) and dead-lettered after 8 attempts, or at once on
   410 Gone. `GET .../webhooks/{id}/deliveries` shows each attempt's status and error, and
   `POST .../deliveries/{deliveryId}/redeliver` sends one again. Pending deliveries stop if the webhook
-  is disabled or the client loses `events.read`.
+  is disabled or the client loses `events.read` (or `cmdb.read`, for configuration item events).
 - **Server-side request forgery protection.** Webhook URLs must be `https://`, without credentials.
   Private, loopback, link-local (including cloud metadata), carrier-grade NAT and reserved addresses
   are refused, checked on the address actually connected to, so DNS can't be used to get around it.
@@ -203,6 +206,55 @@ list needs a state category (`New`, `Active`, `Pending`, `Resolved`, `Closed`), 
 and resolution timestamps rely on. Those categories are fixed once a lifecycle uses the list: to
 recategorise a status, add a new one and deactivate the old. A work item left in a status its new
 lifecycle doesn't have can move to any active status, so it can always be repaired.
+
+## ITIL fields
+
+Incidents, service requests, problems and changes have built-in fields beyond title, description and
+priority. They differ by type, and derived types inherit them from their core type:
+
+| Field | Incident | Service request | Problem | Change |
+|-------|----------|-----------------|---------|--------|
+| `category` | ✓ | ✓ | ✓ (incident categories) | ✓ |
+| `subcategory` | ✓ | ✓ | ✓ | |
+| `channel` (phone, email, portal, chat, walk-in, monitoring, integration) | ✓ | ✓ | | |
+| `severity` (1 Critical to 4 Low), `majorIncident` | ✓ | | | |
+| `impact` (1 High to 3 Low) | ✓ | | ✓ | ✓ |
+| `urgency` (1 High to 3 Low) | ✓ | | ✓ | |
+| `requestedForId`: who the request is for; they can see it like its requester | | ✓ | | |
+| `dueAt` | | ✓ | | |
+| `rootCause`, `workaround`, `knownError` | | | ✓ | |
+| `changeType` (standard, normal, emergency), `risk` (1 High to 3 Low) | | | | ✓ |
+| `plannedStartAt`, `plannedEndAt` (the end can't be before the start) | | | | ✓ |
+| `implementationPlan`, `backoutPlan`, `testPlan` | | | | ✓ |
+| `resolutionCode` and `resolutionNotes` (fulfilment code on requests, closure code on changes) | ✓ | ✓ | ✓ | ✓ |
+
+- Values for fields a type doesn't have (severity on a request) are refused. `GET /api/v1/types/{key}`
+  lists a type's `coreFields` with their choices; work items return them under `itil`.
+- Categories, subcategories, channels, change types and resolution codes are value lists seeded with starter values.
+  Administrators edit them like any list (`/api/v1/lists/incident_category` and so on). Subcategory
+  values name their category in `parentKey` and must match the chosen category. These lists can't be
+  deleted while the built-in fields use them.
+- A resolution code is required when an item moves to a Resolved or Closed status, and
+  can't be cleared while it stays there.
+- Email intake records the channel as email, and integrations as integration. Priority stays manual.
+- Rules can set the fields, and filters can query them.
+- In the web app, the new-item form asks for them (the portal asks only for category and subcategory, and
+  records the channel as portal). A work item's page shows them, and people with `workitems.update` can
+  edit status, priority and the fields there. Picking requested-for needs `people.read`; changing the
+  assignment group and assignee also needs `workitems.assign`.
+
+## Related work items
+
+Work items link to each other with `POST /api/v1/work-items/{id}/relations` (`kind` and `targetId`):
+
+- `CausedBy`: an incident caused by a problem.
+- `FixedBy`: an incident or problem fixed by a change.
+- `DuplicateOf`: the same issue reported twice (same kind of item).
+- `RelatedTo`: any other connection; it reads the same from both items.
+
+Adding needs `workitems.update` on the item and read access to the other one. Each item lists its
+relations from both ends (`GET .../relations`), showing only those whose other item the caller can read.
+Either item can remove a relation. An item can have at most 200.
 
 ## Automation
 
@@ -287,6 +339,87 @@ header.
   normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
 - **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
   routing details stay in the console.
+
+## Knowledge
+
+Knowledge articles live under `/api/v1/knowledge/articles`; the web app has a Knowledge page for
+staff and a help search on the portal.
+
+| Status | Who sees it |
+|--------|-------------|
+| `Draft` | Writers (`kb.draft`: Agents, Service Desk Managers, Knowledge Managers) |
+| `InReview` | Writers |
+| `Published`, audience `Internal` | Writers |
+| `Published`, audience `Public` | Everyone with `kb.read` (every person), including the portal |
+| `Retired` | Writers; readers no longer see it |
+
+- Writers create drafts. Every writer can read every draft, but only its author or a Knowledge
+  Manager can change or delete it. New articles default to `Internal`, so nothing reaches the portal
+  by accident.
+- The author (or a Knowledge Manager) submits a draft for review (`POST .../{id}/submit`). An
+  article in review is locked to Knowledge Managers, who publish it or return it to draft
+  (`POST .../{id}/return`). Knowledge Managers can also publish a draft directly.
+- Only Knowledge Managers (`kb.publish`) publish, retire, restore, or edit a retired article.
+- A published article isn't edited in place (`PUT` returns 409). A writer proposes changes as a
+  revision (`POST .../{id}/revisions`), which goes through the same draft, review and publish
+  steps under `.../{id}/revisions/{revisionId}`. Readers keep seeing the live text until a
+  Knowledge Manager publishes the revision. An article has at most one open revision; its id is
+  in `openRevisionId` for writers. Every publish is kept as a numbered revision, so writers can
+  see the article's history. Open revisions can be discarded by their author or a Knowledge
+  Manager.
+- Drafts that were never published can be deleted. Published knowledge is retired instead, so its
+  history (in the audit log) stays.
+- Changes need the article's (or the revision's) ETag in `If-Match`.
+- `q` searches titles, summaries and bodies with web-search syntax, best match first. Title
+  matches rank highest. Searches return the top results; they aren't paged.
+- Bodies are Markdown (headings, lists, emphasis, code, tables, links). The web app renders them with
+  `marked` and sanitizes the result with DOMPurify: HTML typed into an article shows as text, images
+  aren't shown, and links only go to http(s) and mailto addresses. The API stores and returns the Markdown
+  source.
+- Statuses and audiences are code vocabularies that may grow. Treat an unknown status as not
+  published and an unknown audience as restricted.
+
+## Configuration items (CMDB)
+
+Configuration items live under `/api/v1/cmdb`. The web app has a CMDB page, and work items show
+the items they're about.
+
+- **Types.** Items are typed like work items: Computer, Server (a Computer) and Application, plus
+  admin-defined types derived from them. Each type's extension fields are validated and its rules
+  run on every save. Filtering by a type includes the types derived from it.
+- **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
+  relationships and links stay as history.
+- **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
+- **Relationships.** Directed, and read "source kind target": `DependsOn`, `RunsOn`, `HostedOn`,
+  `ConnectedTo`, `Contains`, `Uses`. Each item lists them in both directions. Duplicates, self
+  links and new links to retired items are refused.
+- **Work items.**
+  - `PUT /api/v1/work-items/{id}/configuration-items/{itemId}` links an item;
+    `DELETE` on the same path removes the link.
+  - Reading the links needs read access to the work item.
+  - Changing them needs `workitems.update` on it. Work items you can't reach look not found.
+  - From the item's side, only work items you may read are listed.
+- **Access.**
+  - `cmdb.read`: Agents, Team Leads, Service Desk Managers and Auditors.
+  - `cmdb.manage`: the CMDB Manager role, which has no access to ticket data.
+  - Self-service users can't see the CMDB.
+  - Grant `cmdb.manage` to an integration client to load items from another system.
+- **Sync by external id.** Integrations (not people) address items by their own ids:
+  - `PUT /api/v1/cmdb/items/external/{externalId}` with the item's fields creates it (201) or
+    replaces it (200); `GET` on the same path reads it.
+  - Ids are namespaced by the integration's client id, so one integration can't see or overwrite
+    another's items. An id is 1-200 characters, without slashes, control characters or
+    surrounding spaces.
+  - `If-Match` is optional: without it the sync overwrites, and concurrent syncs of one id are
+    applied one after another. With it, a stale ETag gets 412. The type can't change (409).
+  - The web app says which integration syncs an item, since its next sync replaces manual edits.
+    Other integrations can't change it through `PUT /api/v1/cmdb/items/{id}` (403); people with
+    `cmdb.manage` can.
+- **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
+  and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
+  with 409.
+- **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
+  are.
 
 ## Search
 

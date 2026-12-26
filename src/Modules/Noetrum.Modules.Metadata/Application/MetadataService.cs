@@ -7,6 +7,7 @@ using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Modules.Metadata.Rules;
 using Noetrum.Modules.Metadata.Validation;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using static Noetrum.Modules.Metadata.Application.MetadataChecks;
 
 namespace Noetrum.Modules.Metadata.Application;
@@ -447,10 +448,10 @@ public sealed partial class MetadataService(
         {
             var settable = path.StartsWith("ext.", StringComparison.Ordinal)
                 ? resolved.Fields.Any(f => $"ext.{f.Key}" == path)
-                : CoreFields.TryGetSettable(resolved.Type.Family, path, out _);
+                : CoreFields.TryGetSettable(resolved.Type.Family, path, out _) || resolved.CoreFields.Any(f => f.Path == path);
             if (!settable)
             {
-                var core = string.Join(", ", CoreFields.SettableBy(resolved.Type.Family).Select(f => f.Path));
+                var core = string.Join(", ", CoreFields.SettableBy(resolved.Type.Family).Select(f => f.Path).Concat(resolved.CoreFields.Select(f => f.Path)));
                 return MetadataError.Invalid(prefix + "assignments", $"'{path}' can't be set by a rule. Use ext.<field> or one of: {(core.Length == 0 ? "(none)" : core)}.");
             }
 
@@ -610,7 +611,7 @@ public sealed partial class MetadataService(
         return null;
     }
 
-    private Guid NewId() => Guid.CreateVersion7(timeProvider.GetUtcNow());
+    private Guid NewId() => OrderedIds.Next(timeProvider.GetUtcNow());
 
     [LoggerMessage(EventId = 3200, Level = LogLevel.Information, Message = "Created type {TypeKey} deriving from {ParentKey}")]
     private static partial void LogTypeCreated(ILogger logger, string typeKey, string parentKey);

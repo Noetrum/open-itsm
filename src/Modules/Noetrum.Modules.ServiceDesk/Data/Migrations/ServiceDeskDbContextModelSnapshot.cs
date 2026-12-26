@@ -135,6 +135,26 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("assignment_group_id");
 
+                    b.Property<string>("BackoutPlan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("backout_plan");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("ChangeType")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("change_type");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("channel");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -158,10 +178,31 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(32000)")
                         .HasColumnName("description");
 
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
                     b.Property<string>("Ext")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("ext");
+
+                    b.Property<int?>("Impact")
+                        .HasColumnType("integer")
+                        .HasColumnName("impact");
+
+                    b.Property<string>("ImplementationPlan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("implementation_plan");
+
+                    b.Property<bool?>("KnownError")
+                        .HasColumnType("boolean")
+                        .HasColumnName("known_error");
+
+                    b.Property<bool?>("MajorIncident")
+                        .HasColumnType("boolean")
+                        .HasColumnName("major_incident");
 
                     b.Property<long>("Number")
                         .ValueGeneratedOnAdd()
@@ -169,23 +210,58 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnName("number")
                         .HasDefaultValueSql("nextval('servicedesk.work_item_number_seq')");
 
+                    b.Property<DateTimeOffset?>("PlannedEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_end_at");
+
+                    b.Property<DateTimeOffset?>("PlannedStartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_start_at");
+
                     b.Property<int>("Priority")
                         .HasColumnType("integer")
                         .HasColumnName("priority");
+
+                    b.Property<Guid?>("RequestedForId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_for_id");
 
                     b.Property<Guid>("RequesterId")
                         .HasColumnType("uuid")
                         .HasColumnName("requester_id");
 
+                    b.Property<string>("ResolutionCode")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("resolution_code");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("resolution_notes");
+
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
+
+                    b.Property<int?>("Risk")
+                        .HasColumnType("integer")
+                        .HasColumnName("risk");
+
+                    b.Property<string>("RootCause")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("root_cause");
 
                     b.Property<NpgsqlTsVector>("SearchVector")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
                         .HasColumnName("search_vector")
                         .HasComputedColumnSql("to_tsvector('simple', title || ' ' || coalesce(description, ''))", true);
+
+                    b.Property<int?>("Severity")
+                        .HasColumnType("integer")
+                        .HasColumnName("severity");
 
                     b.Property<string>("StateCategory")
                         .IsRequired()
@@ -198,6 +274,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasMaxLength(63)
                         .HasColumnType("character varying(63)")
                         .HasColumnName("status");
+
+                    b.Property<string>("Subcategory")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("subcategory");
+
+                    b.Property<string>("TestPlan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("test_plan");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -215,11 +301,20 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<int?>("Urgency")
+                        .HasColumnType("integer")
+                        .HasColumnName("urgency");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Workaround")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("workaround");
 
                     b.HasKey("Id")
                         .HasName("pk_work_items");
@@ -230,12 +325,18 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.HasIndex("AssignmentGroupId")
                         .HasDatabaseName("ix_work_items_assignment_group_id");
 
+                    b.HasIndex("Category")
+                        .HasDatabaseName("ix_work_items_category");
+
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_work_items_created_by_id");
 
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_work_items_number");
+
+                    b.HasIndex("RequestedForId")
+                        .HasDatabaseName("ix_work_items_requested_for_id");
 
                     b.HasIndex("RequesterId")
                         .HasDatabaseName("ix_work_items_requester_id");
@@ -252,6 +353,47 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasDatabaseName("ix_work_items_type_key");
 
                     b.ToTable("work_items", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.WorkItemRelation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_item_relations");
+
+                    b.HasIndex("TargetId")
+                        .HasDatabaseName("ix_work_item_relations_target_id");
+
+                    b.HasIndex("SourceId", "Kind", "TargetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_item_relations_source_id_kind_target_id");
+
+                    b.ToTable("work_item_relations", "servicedesk");
                 });
 
             modelBuilder.Entity("Noetrum.Persistence.Auditing.AuditEntry", b =>
@@ -391,6 +533,23 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notes_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.WorkItemRelation", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_item_relations_work_items_source_id");
+
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_item_relations_work_items_target_id");
                 });
 #pragma warning restore 612, 618
         }

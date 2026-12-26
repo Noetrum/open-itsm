@@ -4,7 +4,8 @@ using Noetrum.SharedKernel.Domain;
 namespace Noetrum.Modules.Metadata.Domain;
 
 /// <summary>One value of a list, as validation and forms see it.</summary>
-public sealed record ListValue(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory = null);
+/// <param name="ParentKey">For dependent lists (subcategories): the key of the value it belongs under.</param>
+public sealed record ListValue(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory = null, string? ParentKey = null);
 
 /// <summary>An immutable list of values, built-in or admin-defined, ordered by sort order then key.</summary>
 public sealed class ListSnapshot
@@ -35,7 +36,7 @@ public sealed class ListSnapshot
 
     public static ListSnapshot From(ValueList list) =>
         new(list.Key, list.Name, list.Description, isCore: false,
-            list.Items.Select(i => new ListValue(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory)));
+            list.Items.Select(i => new ListValue(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)));
 }
 
 /// <summary>Lists shipped in code. They can't be edited; to change one, create a list and point fields or lifecycles at it.</summary>

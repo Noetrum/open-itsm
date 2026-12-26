@@ -7,6 +7,13 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// <param name="RequesterId">Person id of the requester; defaults to the caller. Anyone else needs <c>workitems.create_on_behalf</c>.</param>
 /// <param name="AssigneeId">Requires <paramref name="AssignmentGroupId"/>, and the assignee must be a member of that group.</param>
 /// <param name="Ext">Values for admin-defined fields of the type and its ancestors.</param>
+/// <remarks>
+/// The built-in ITIL fields (category onwards) depend on the core type: see <c>coreFields</c> on
+/// <c>GET /types/{key}</c>. Incidents have severity, impact, urgency and majorIncident; service requests have
+/// requestedForId and dueAt; problems have impact, urgency, rootCause, workaround and knownError; changes have
+/// changeType, risk, impact, the planned window and the plans. All have category and the resolution fields. Values for
+/// fields the type doesn't have are refused.
+/// </remarks>
 public sealed record CreateWorkItemRequest(
     string? TypeKey,
     string? Title,
@@ -15,7 +22,66 @@ public sealed record CreateWorkItemRequest(
     Guid? RequesterId,
     Guid? AssignmentGroupId,
     Guid? AssigneeId,
-    JsonObject? Ext);
+    JsonObject? Ext,
+    string? Category = null,
+    string? Subcategory = null,
+    string? Channel = null,
+    int? Severity = null,
+    int? Impact = null,
+    int? Urgency = null,
+    bool? MajorIncident = null,
+    string? ResolutionCode = null,
+    string? ResolutionNotes = null,
+    Guid? RequestedForId = null,
+    DateTimeOffset? DueAt = null,
+    string? RootCause = null,
+    string? Workaround = null,
+    bool? KnownError = null,
+    string? ChangeType = null,
+    int? Risk = null,
+    DateTimeOffset? PlannedStartAt = null,
+    DateTimeOffset? PlannedEndAt = null,
+    string? ImplementationPlan = null,
+    string? BackoutPlan = null,
+    string? TestPlan = null)
+{
+    /// <summary>The ITIL values that were sent, by record path.</summary>
+    internal JsonObject ItilValues()
+    {
+        var values = new JsonObject
+        {
+            ["category"] = Category,
+            ["subcategory"] = Subcategory,
+            ["channel"] = Channel,
+            ["severity"] = Severity,
+            ["impact"] = Impact,
+            ["urgency"] = Urgency,
+            ["majorIncident"] = MajorIncident,
+            ["resolutionCode"] = ResolutionCode,
+            ["resolutionNotes"] = ResolutionNotes,
+            ["requestedForId"] = RequestedForId?.ToString(),
+            ["dueAt"] = Iso(DueAt),
+            ["rootCause"] = RootCause,
+            ["workaround"] = Workaround,
+            ["knownError"] = KnownError,
+            ["changeType"] = ChangeType,
+            ["risk"] = Risk,
+            ["plannedStartAt"] = Iso(PlannedStartAt),
+            ["plannedEndAt"] = Iso(PlannedEndAt),
+            ["implementationPlan"] = ImplementationPlan,
+            ["backoutPlan"] = BackoutPlan,
+            ["testPlan"] = TestPlan,
+        };
+        foreach (var key in values.Where(v => v.Value is null).Select(v => v.Key).ToList())
+        {
+            values.Remove(key);
+        }
+
+        return values;
+    }
+
+    private static string? Iso(DateTimeOffset? at) => at?.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+}
 
 public sealed record PersonRefDto(Guid Id, string DisplayName);
 
@@ -40,7 +106,43 @@ public sealed record WorkItemDto(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ResolvedAt,
     DateTimeOffset? ClosedAt,
-    JsonObject Ext);
+    JsonObject Ext,
+    WorkItemItilDto Itil);
+
+/// <summary>
+/// The built-in ITIL fields. Which ones a type has depends on its core type (see <c>coreFields</c> on
+/// <c>GET /types/{key}</c>); the others are always null. Choice values are list keys.
+/// </summary>
+/// <param name="Severity">Incidents: 1 (Critical) to 4 (Low).</param>
+/// <param name="Impact">Incidents, problems and changes: 1 (High) to 3 (Low).</param>
+/// <param name="Urgency">Incidents and problems: 1 (High) to 3 (Low).</param>
+/// <param name="RequestedFor">Service requests: who the request is for; they can see it like the requester.</param>
+/// <param name="KnownError">Problems: the root cause or a workaround is documented.</param>
+/// <param name="ChangeType">Changes: a key from the change_type list (standard, normal, emergency by default).</param>
+/// <param name="Risk">Changes: 1 (High) to 3 (Low).</param>
+/// <param name="PlannedEndAt">Changes: never before <paramref name="PlannedStartAt"/>.</param>
+public sealed record WorkItemItilDto(
+    string? Category,
+    string? Subcategory,
+    string? Channel,
+    int? Severity,
+    int? Impact,
+    int? Urgency,
+    bool? MajorIncident,
+    string? ResolutionCode,
+    string? ResolutionNotes,
+    PersonRefDto? RequestedFor,
+    DateTimeOffset? DueAt,
+    string? RootCause,
+    string? Workaround,
+    bool? KnownError,
+    string? ChangeType,
+    int? Risk,
+    DateTimeOffset? PlannedStartAt,
+    DateTimeOffset? PlannedEndAt,
+    string? ImplementationPlan,
+    string? BackoutPlan,
+    string? TestPlan);
 
 /// <param name="NextBefore">Pass as <c>before</c> to fetch the next (older) page; <c>null</c> on the last page.</param>
 public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);
@@ -144,3 +246,25 @@ public sealed record WorkItemResult<T>(T? Value, WorkItemError? Error)
 
     public static implicit operator WorkItemResult<T>(T value) => new(value, null);
 }
+
+/// <param name="Kind"><c>CausedBy</c> (incident → problem), <c>FixedBy</c> (incident or problem → change), <c>DuplicateOf</c> or <c>RelatedTo</c>.</param>
+/// <param name="TargetId">The other work item; the caller must be able to read it.</param>
+public sealed record AddRelationRequest(WorkItemRelationKind? Kind, Guid? TargetId);
+
+/// <summary>Which end of the relation the item you asked about is.</summary>
+/// <remarks>A code vocabulary that may gain values.</remarks>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RelationDirection>))]
+public enum RelationDirection
+{
+    /// <summary>This item is the source: "this item {kind} the other".</summary>
+    Outgoing,
+
+    /// <summary>This item is the target: "the other item {kind} this one".</summary>
+    Incoming,
+}
+
+/// <param name="Kind">May gain values; show unknown kinds by name.</param>
+public sealed record WorkItemRelationDto(Guid Id, WorkItemRelationKind Kind, RelationDirection Direction, RelatedWorkItemDto Other, DateTimeOffset CreatedAt);
+
+public sealed record RelatedWorkItemDto(
+    Guid Id, string Number, string TypeKey, string CoreTypeKey, string Title, string Status, string StatusLabel, StateCategory StateCategory, int Priority);

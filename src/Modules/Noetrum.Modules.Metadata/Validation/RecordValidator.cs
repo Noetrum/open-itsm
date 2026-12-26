@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Noetrum.Expressions;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Metadata.Domain;
 
 namespace Noetrum.Modules.Metadata.Validation;
@@ -60,6 +61,8 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
             ValidateField(type, field, ext[field.Key], previousExt?[field.Key], context, errors);
         }
 
+        ValidateCoreFields(type, record, previous, errors);
+
         foreach (var rule in type.Rules.Where(r => r.Kind == RuleKind.Validation))
         {
             var path = rule.FieldKey is null ? string.Empty : $"ext.{rule.FieldKey}";
@@ -72,6 +75,95 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
 
         return errors;
     }
+
+    /// <summary>
+    /// The built-in ITIL fields at the record root. A value for a field the type's core type doesn't have is refused
+    /// (severity on a service request); the owning module checks that people exist.
+    /// </summary>
+    private static void ValidateCoreFields(ResolvedType type, JsonObject record, JsonObject? previous, List<FieldError> errors)
+    {
+        foreach (var path in CoreTypeFields.AllPaths)
+        {
+            if (!IsEmpty(record[path]) && !CoreTypeFields.TryGet(type.CoreTypeKey, path, out _))
+            {
+                errors.Add(new FieldError(path, "unknown_field", $"'{path}' is not a field of '{type.Type.Name}'."));
+            }
+        }
+
+        foreach (var field in type.CoreFields)
+        {
+            if (IsEmpty(record[field.Path]))
+            {
+                continue;
+            }
+
+            if (CheckCoreField(type, field, record, previous) is { } problem)
+            {
+                errors.Add(new FieldError(field.Path, "invalid_type", $"{field.Label} {problem}."));
+            }
+        }
+    }
+
+    private static string? CheckCoreField(ResolvedType type, CoreTypeField field, JsonObject record, JsonObject? previous)
+    {
+        var value = record[field.Path]!;
+        switch (field.Kind)
+        {
+            case CoreFieldKind.Choice:
+                if (value.GetValueKind() != JsonValueKind.String)
+                {
+                    return "must be one of the allowed options";
+                }
+
+                var key = value.GetValue<string>();
+                var choice = type.ChoicesFor(field).FirstOrDefault(c => c.Key == key);
+                var unchanged = previous?[field.Path] is JsonValue old && old.GetValueKind() == JsonValueKind.String && old.GetValue<string>() == key;
+                if (choice is null || (!choice.IsActive && !unchanged))
+                {
+                    return "must be one of the allowed options";
+                }
+
+                // A dependent value (subcategory) must sit under the parent field's current value.
+                if (field.ParentPath is { } parentPath && choice.ParentKey is { } parentKey
+                    && (record[parentPath] is not JsonValue parent || parent.GetValueKind() != JsonValueKind.String || parent.GetValue<string>() != parentKey))
+                {
+                    return $"must belong to the chosen {CoreTypeFields.For(type.CoreTypeKey).First(f => f.Path == parentPath).Label.ToLowerInvariant()}";
+                }
+
+                return null;
+            case CoreFieldKind.Level:
+                return value.GetValueKind() == JsonValueKind.Number && value.AsValue().TryGetValue<int>(out var level) && field.Levels!.Any(l => l.Value == level)
+                    ? null
+                    : $"must be one of {string.Join(", ", field.Levels!.Select(l => l.Value))}";
+            case CoreFieldKind.Boolean:
+                return value.GetValueKind() is JsonValueKind.True or JsonValueKind.False ? null : "must be true or false";
+            case CoreFieldKind.LongText:
+                return value.GetValueKind() == JsonValueKind.String && value.GetValue<string>().Length <= (field.MaxLength ?? DefaultLongTextMaxLength)
+                    ? null
+                    : $"must be text of at most {field.MaxLength ?? DefaultLongTextMaxLength} characters";
+            case CoreFieldKind.Person:
+                return value.GetValueKind() == JsonValueKind.String && Guid.TryParse(value.GetValue<string>(), out _) ? null : "must be a person id";
+            case CoreFieldKind.DateTime:
+                if (TryReadDateTime(value) is not { } at)
+                {
+                    return "must be an ISO 8601 date and time with an offset";
+                }
+
+                // Only compared when the other value is valid too; if it isn't, its own error says so.
+                return field.NotBeforePath is { } otherPath && TryReadDateTime(record[otherPath]) is { } other && at < other
+                    ? $"can't be before {CoreTypeFields.For(type.CoreTypeKey).First(f => f.Path == otherPath).Label.ToLowerInvariant()}"
+                    : null;
+            default:
+                return "has an unsupported type";
+        }
+    }
+
+    private static DateTimeOffset? TryReadDateTime(JsonNode? value) =>
+        value is JsonValue v && v.GetValueKind() == JsonValueKind.String
+        && IsoDateTimeWithOffset().IsMatch(v.GetValue<string>())
+        && DateTimeOffset.TryParse(v.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+            ? at
+            : null;
 
     private void ValidateField(ResolvedType type, FieldDefinition field, JsonNode? value, JsonNode? previousValue, EvaluationContext context, List<FieldError> errors)
     {

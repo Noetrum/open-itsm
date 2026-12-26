@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Modules.People.Domain;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.People.Application;
@@ -65,7 +66,7 @@ public sealed partial class PersonProvisioner(
             return person;
         }
 
-        person = Person.Create(Guid.CreateVersion7(now), profile.Issuer, profile.Subject, profile.Kind, profile.DisplayName, profile.Email, now);
+        person = Person.Create(OrderedIds.Next(now), profile.Issuer, profile.Subject, profile.Kind, profile.DisplayName, profile.Email, now);
         db.Persons.Add(person);
         LogProvisioned(logger, person.Id, person.Kind);
         return person;
@@ -105,7 +106,7 @@ public sealed partial class PersonProvisioner(
         var added = 0;
         foreach (var groupId in linked.Where(id => existing.All(m => m.GroupId != id)))
         {
-            db.Memberships.Add(new GroupMembership(Guid.CreateVersion7(now), groupId, person.Id, MembershipSource.IdentityProvider, now));
+            db.Memberships.Add(new GroupMembership(OrderedIds.Next(now), groupId, person.Id, MembershipSource.IdentityProvider, now));
             added++;
         }
 

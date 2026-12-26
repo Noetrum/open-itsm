@@ -1,21 +1,23 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 import { fieldErrors } from "@/api/problems";
-import { useCreateWorkItem, useType } from "@/api/queries";
+import { useCreateWorkItem, useMe, useType } from "@/api/queries";
 import { Card } from "@/components/ui/card";
 import { toCreateRequest, type FormRecord } from "@/forms/formRules";
 import { MetadataForm } from "@/forms/MetadataForm";
+import { createFormFields, withPortalChannel, type ItilValues } from "@/workItems/itilModel";
 
 /** Creates a work item. In the portal, the requester lands on their new request afterwards. */
 export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; portal?: boolean }) {
   const type = useType(typeKey);
+  const me = useMe();
   const create = useCreateWorkItem();
   const navigate = useNavigate();
   // One key per logical submission: retrying the same content reuses it, so it can't create twice.
   const pending = useRef<{ body: string; key: string } | null>(null);
 
-  const submit = (record: FormRecord) => {
-    const request = toCreateRequest(record);
+  const submit = (record: FormRecord, itil: ItilValues) => {
+    const request = toCreateRequest(record, portal ? withPortalChannel(type.data?.coreFields ?? [], itil) : itil);
     const body = JSON.stringify(request);
     if (pending.current?.body !== body) pending.current = { body, key: crypto.randomUUID() };
     create.mutate(
@@ -54,6 +56,8 @@ export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; 
           typeKey={type.data.key}
           fields={type.data.fields}
           rules={type.data.rules}
+          coreFields={createFormFields(type.data.coreFields, { portal, canReadPeople: me.data?.permissions.some((p) => p.permission === "people.read") ?? false })}
+          allCoreFields={type.data.coreFields}
           submitting={create.isPending}
           serverErrors={errors}
           onSubmit={submit}

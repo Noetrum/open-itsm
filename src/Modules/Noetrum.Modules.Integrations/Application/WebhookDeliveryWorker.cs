@@ -109,7 +109,7 @@ public sealed partial class WebhookDeliveryWorker(
         var targets = await db.Webhooks.AsNoTracking()
             .Where(w => subscriptionIds.Contains(w.Id))
             .Join(db.Clients, w => w.IntegrationClientId, c => c.Id, (w, c) => new Target(
-                w.Id, w.Url, w.Secret, w.IsEnabled && c.IsEnabled && c.Permissions.Contains(CorePermissions.EventsRead), w.EventTypes))
+                w.Id, w.Url, w.Secret, w.IsEnabled && c.IsEnabled && c.Permissions.Contains(CorePermissions.EventsRead), w.EventTypes, c.Permissions))
             .ToDictionaryAsync(t => t.Id, cancellationToken);
         var eventIds = batch.Select(d => d.EventId).Distinct().ToList();
         var events = await db.Events.AsNoTracking().Where(e => eventIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, cancellationToken);
@@ -126,10 +126,11 @@ public sealed partial class WebhookDeliveryWorker(
     private async Task SendAsync(WebhookDelivery delivery, Target? target, PublishedEvent? evt, IntegrationsOptions settings, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        if (target is null || evt is null || !target.Entitled || !target.EventTypes.Contains(delivery.EventType))
+        if (target is null || evt is null || !target.Entitled || !target.EventTypes.Contains(delivery.EventType)
+            || !PublicEvents.MayReceive(delivery.EventType, target.ClientPermissions))
         {
             // Stop retrying: the webhook was disabled, deleted or unsubscribed from the event type, or its client lost access to events.
-            delivery.Abandon("Not sent: the webhook is disabled or no longer subscribed to this event type, or its client is disabled or no longer holds events.read.", now);
+            delivery.Abandon("Not sent: the webhook is disabled or no longer subscribed to this event type, or its client is disabled or no longer holds events.read (or the permission this event type needs).", now);
             LogAbandoned(logger, delivery.Id, delivery.SubscriptionId);
             return;
         }
@@ -238,7 +239,7 @@ public sealed partial class WebhookDeliveryWorker(
         }
     }
 
-    private sealed record Target(Guid Id, string Url, string Secret, bool Entitled, List<string> EventTypes);
+    private sealed record Target(Guid Id, string Url, string Secret, bool Entitled, List<string> EventTypes, List<string> ClientPermissions);
 
     [LoggerMessage(EventId = 7110, Level = LogLevel.Information, Message = "Webhook delivery worker disabled by configuration")]
     private static partial void LogDisabled(ILogger logger);

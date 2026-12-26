@@ -89,7 +89,7 @@ internal sealed partial class EmailIntakeProcessor(
     {
         var now = timeProvider.GetUtcNow();
         var sender = IntakeRules.Sender(message.From)?.Address.ToLowerInvariant();
-        db.Messages.Add(new InboundMessage(Guid.CreateVersion7(now), mailbox.Key, key, sender, personId,
+        db.Messages.Add(new InboundMessage(OrderedIds.Next(now), mailbox.Key, key, sender, personId,
             IntakeRules.Clean(message.Subject, InboundMessage.SubjectMaxLength), outcome,
             reason is null ? null : IntakeRules.Clean(reason, InboundMessage.ReasonMaxLength), workItemId, message.ReceivedAt, now));
     }

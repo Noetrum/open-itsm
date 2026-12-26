@@ -14,7 +14,9 @@
     { "name": "itsm-team-leads" },
     { "name": "itsm-desk-managers" },
     { "name": "itsm-config-admins" },
-    { "name": "itsm-auditors" }
+    { "name": "itsm-auditors" },
+    { "name": "itsm-knowledge-managers" },
+    { "name": "itsm-cmdb-managers" }
   ],
   "users": [
     {
@@ -80,6 +82,28 @@
       "emailVerified": true,
       "enabled": true,
       "credentials": [{ "type": "password", "value": "user", "temporary": false }]
+    },
+    {
+      "id": "2f0c7c52-8b0e-4f4e-9a53-000000000007",
+      "username": "knowledge",
+      "firstName": "Kim",
+      "lastName": "Knowledge",
+      "email": "knowledge@noetrum.test",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/itsm-knowledge-managers"],
+      "credentials": [{ "type": "password", "value": "knowledge", "temporary": false }]
+    },
+    {
+      "id": "2f0c7c52-8b0e-4f4e-9a53-000000000008",
+      "username": "cmdb",
+      "firstName": "Cody",
+      "lastName": "Cmdb",
+      "email": "cmdb@noetrum.test",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/itsm-cmdb-managers"],
+      "credentials": [{ "type": "password", "value": "cmdb", "temporary": false }]
     }
   ],
   "clients": [

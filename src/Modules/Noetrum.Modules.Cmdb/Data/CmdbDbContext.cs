@@ -1,0 +1,89 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Persistence;
+using NpgsqlTypes;
+
+namespace Noetrum.Modules.Cmdb.Data;
+
+public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : ModuleDbContext(options)
+{
+    public const string SchemaName = "cmdb";
+    public const string SearchVector = "SearchVector";
+
+    public DbSet<ConfigurationItem> Items => Set<ConfigurationItem>();
+
+    public DbSet<CiRelationship> Relationships => Set<CiRelationship>();
+
+    public DbSet<WorkItemLink> WorkItemLinks => Set<WorkItemLink>();
+
+    protected override string Schema => SchemaName;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ConfigurationItem>(i =>
+        {
+            i.ToTable("configuration_items");
+            i.HasKey(x => x.Id);
+            i.Property(x => x.Id).ValueGeneratedNever();
+            i.Property(x => x.TypeKey).HasMaxLength(63);
+            i.Property(x => x.CoreTypeKey).HasMaxLength(63);
+            i.Property(x => x.Name).HasMaxLength(ConfigurationItem.NameMaxLength);
+            i.Property(x => x.Description).HasMaxLength(ConfigurationItem.DescriptionMaxLength);
+            i.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            i.Property(x => x.Ext).HasJsonbConversion();
+            i.Property(x => x.Version).IsRowVersion();
+            i.HasIndex(x => new { x.TypeKey, x.Status });
+            i.HasIndex(x => x.Name);
+            i.Property(x => x.ExternalSource).HasMaxLength(ConfigurationItem.ExternalSourceMaxLength);
+            i.Property(x => x.ExternalId).HasMaxLength(ConfigurationItem.ExternalIdMaxLength);
+
+            // One item per external id per integration; concurrent upserts of the same id fail here instead of duplicating.
+            i.HasIndex(x => new { x.ExternalSource, x.ExternalId }).IsUnique().HasFilter("external_source IS NOT NULL");
+        });
+
+        modelBuilder.Entity<CiRelationship>(r =>
+        {
+            r.ToTable("relationships");
+            r.HasKey(x => x.Id);
+            r.Property(x => x.Id).ValueGeneratedNever();
+            r.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32);
+            r.HasIndex(x => new { x.SourceId, x.Kind, x.TargetId }).IsUnique();
+            r.HasIndex(x => x.TargetId);
+
+            // Items are retired, never deleted, so relationships outlive nothing.
+            r.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.TargetId).OnDelete(DeleteBehavior.Restrict);
+            r.ToTable(t => t.HasCheckConstraint("ck_relationships_not_self", "source_id <> target_id"));
+        });
+
+        modelBuilder.Entity<WorkItemLink>(l =>
+        {
+            l.ToTable("work_item_links");
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Id).ValueGeneratedNever();
+            l.HasIndex(x => new { x.WorkItemId, x.ItemId }).IsUnique();
+            l.HasIndex(x => x.ItemId);
+            l.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Search vectors exist only in Postgres; unit tests use the in-memory provider.
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<ConfigurationItem>(i =>
+            {
+                i.Property<NpgsqlTsVector>(SearchVector).HasComputedColumnSql(
+                    "setweight(to_tsvector('simple', name), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'B')", stored: true);
+                i.HasIndex(SearchVector).HasMethod("GIN");
+            });
+        }
+    }
+}
+
+internal sealed class CmdbDbContextDesignTimeFactory : IDesignTimeDbContextFactory<CmdbDbContext>
+{
+    public CmdbDbContext CreateDbContext(string[] args) =>
+        new(DesignTimeOptions.Create<CmdbDbContext>(CmdbDbContext.SchemaName));
+}

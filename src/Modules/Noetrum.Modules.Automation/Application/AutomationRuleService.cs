@@ -10,6 +10,7 @@ using Noetrum.Modules.Integrations.Contracts;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.Automation.Application;
 
@@ -58,7 +59,7 @@ public sealed partial class AutomationRuleService(
             return AutomationError.Conflict("key", $"An automation rule with key '{request.Key}' already exists.");
         }
 
-        var rule = new AutomationRule(Guid.CreateVersion7(timeProvider.GetUtcNow()), request.Key, request.Name.Trim(), request.TypeKey);
+        var rule = new AutomationRule(OrderedIds.Next(timeProvider.GetUtcNow()), request.Key, request.Name.Trim(), request.TypeKey);
         Spec.From(request).ApplyTo(rule);
         db.Rules.Add(rule);
         try
