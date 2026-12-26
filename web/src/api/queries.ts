@@ -400,3 +400,113 @@ export function useDeleteArticle() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
   });
 }
+
+export type ConfigurationItem = Schemas["ConfigurationItemDto"];
+export type ConfigurationItemSummary = Schemas["ConfigurationItemSummaryDto"];
+export type CiStatus = ConfigurationItem["status"];
+export type Relationship = Schemas["RelationshipDto"];
+export type RelationshipKind = Relationship["kind"];
+export type LinkedWorkItem = Schemas["LinkedWorkItemDto"];
+
+/** Configuration items: newest first, or the best matches for `q` (searches aren't paged). */
+export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean }) {
+  return useInfiniteQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["cmdb", "items", { q, type, status }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(
+        await api.GET("/api/v1/cmdb/items", {
+          params: { query: { q: q || undefined, type: type || undefined, status, before: pageParam } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  });
+}
+
+/** An item with the ETag to send back as If-Match when changing it. */
+export function useConfigurationItem(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "items", id],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/cmdb/items/{id}", { params: { path: { id } }, signal });
+      return { item: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useCreateConfigurationItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["CreateConfigurationItemRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+export function useUpdateConfigurationItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag, request }: { id: string; etag: string | undefined; request: Schemas["UpdateConfigurationItemRequest"] }) =>
+      unwrap(await api.PUT("/api/v1/cmdb/items/{id}", { params: { path: { id }, header: { "If-Match": etag } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+export function useRelationships(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "relationships", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/relationships", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useAddRelationship(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: { kind: RelationshipKind; targetId: string }) =>
+      unwrap(await api.POST("/api/v1/cmdb/items/{id}/relationships", { params: { path: { id } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "relationships"] }),
+  });
+}
+
+export function useRemoveRelationship() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (relationshipId: string) => {
+      const result = await api.DELETE("/api/v1/cmdb/relationships/{relationshipId}", { params: { path: { relationshipId } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "relationships"] }),
+  });
+}
+
+export function useItemWorkItems(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "work-items", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/work-items", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Configuration items a work item is about. */
+export function useWorkItemConfigurationItems(workItemId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["cmdb", "for-work-item", workItemId],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/work-items/{id}/configuration-items", { params: { path: { id: workItemId } }, signal })),
+  });
+}
+
+export function useLinkConfigurationItem(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ itemId, link }: { itemId: string; link: boolean }) => {
+      const options = { params: { path: { id: workItemId, itemId } } };
+      const result = link
+        ? await api.PUT("/api/v1/work-items/{id}/configuration-items/{itemId}", options)
+        : await api.DELETE("/api/v1/work-items/{id}/configuration-items/{itemId}", options);
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}

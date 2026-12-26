@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { useMe, useUnreadNotificationCount } from "@/api/queries";
+import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { canWriteArticles } from "@/knowledge/knowledgeModel";
 import { isStaff } from "@/portal/portalModel";
 import { useAuth } from "@/auth/authContext";
@@ -12,6 +13,16 @@ function AutomationLink() {
   return (
     <Link to="/automation" className="text-sm [&.active]:font-semibold">
       Automation
+    </Link>
+  );
+}
+
+function CmdbLink() {
+  const me = useMe();
+  if (!canReadCmdb(me.data)) return null;
+  return (
+    <Link to="/cmdb" className="text-sm [&.active]:font-semibold">
+      CMDB
     </Link>
   );
 }
@@ -90,6 +101,7 @@ export function RootLayout() {
         <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
           <span className="font-semibold">Noetrum</span>
           <MainLinks />
+          <CmdbLink />
           <NotificationsLink />
           <AutomationLink />
           <SlaLink />

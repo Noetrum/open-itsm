@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
 import { ArticlePage, KnowledgePage, NewArticlePage } from "./KnowledgePage";
 import { NotificationsPage } from "./NotificationsPage";
@@ -103,6 +104,22 @@ const articleRoute = createRoute({
   },
 });
 
+const cmdbRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb", component: CmdbPage });
+
+const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/new", component: NewCiPage });
+
+const ciRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb" });
+  },
+  component: function CiRoute() {
+    const { id } = ciRoute.useParams();
+    return <CiPage id={id} />;
+  },
+});
+
 const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage });
 
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
@@ -155,6 +172,9 @@ export const router = createRouter({
     knowledgeRoute,
     newArticleRoute,
     articleRoute,
+    cmdbRoute,
+    newCiRoute,
+    ciRoute,
     notificationsRoute,
     automationRoute,
     newAutomationRuleRoute,

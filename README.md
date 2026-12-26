@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Cmdb (configuration items, relationships, work item links), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -312,6 +312,34 @@ staff and a help search on the portal.
 - Bodies are plain text, shown with their line breaks and never rendered as HTML.
 - Statuses and audiences are code vocabularies that may grow (for example a review step). Treat an
   unknown audience as restricted.
+
+## Configuration items (CMDB)
+
+Configuration items live under `/api/v1/cmdb`. The web app has a CMDB page, and work items show
+the items they're about.
+
+- **Types.** Items are typed like work items: Computer, Server (a Computer) and Application, plus
+  admin-defined types derived from them. Each type's extension fields are validated and its rules
+  run on every save. Filtering by a type includes the types derived from it.
+- **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
+  relationships and links stay as history.
+- **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
+- **Relationships.** Directed, and read "source kind target": `DependsOn`, `RunsOn`, `HostedOn`,
+  `ConnectedTo`, `Contains`, `Uses`. Each item lists them in both directions. Duplicates, self
+  links and new links to retired items are refused.
+- **Work items.**
+  - `PUT /api/v1/work-items/{id}/configuration-items/{itemId}` links an item;
+    `DELETE` on the same path removes the link.
+  - Reading the links needs read access to the work item.
+  - Changing them needs `workitems.update` on it. Work items you can't reach look not found.
+  - From the item's side, only work items you may read are listed.
+- **Access.**
+  - `cmdb.read`: Agents, Team Leads, Service Desk Managers and Auditors.
+  - `cmdb.manage`: the CMDB Manager role, which has no access to ticket data.
+  - Self-service users can't see the CMDB.
+  - Grant `cmdb.manage` to an integration client to load items from another system.
+- **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
+  are.
 
 ## Search
 

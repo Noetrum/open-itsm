@@ -3,6 +3,8 @@ import { useMe, useTimeline, useType, useWorkItem, useWorkItemSla } from "@/api/
 import type { WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { canReadCmdb } from "@/cmdb/cmdbModel";
+import { WorkItemCis } from "@/cmdb/WorkItemCis";
 import { SlaTimers } from "@/sla/SlaTimers";
 import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { Timeline } from "@/workItems/Timeline";
@@ -66,6 +68,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const permissions = me.data?.permissions.map((p) => p.permission) ?? [];
   const canComment = permissions.includes("workitems.comment");
   const canWriteInternal = canComment && permissions.includes("workitems.read_internal");
+  const canUpdate = permissions.includes("workitems.update");
   const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
 
   return (
@@ -97,6 +100,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           <SlaTimers sla={sla.data} />
         </Card>
       )}
+
+      {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
 
       <div className="grid gap-3">
         <h2 className="font-semibold">Timeline</h2>

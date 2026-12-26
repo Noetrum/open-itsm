@@ -1,0 +1,349 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { ApiError } from "@/api/client";
+import { fieldErrors } from "@/api/problems";
+import {
+  useAddRelationship,
+  useConfigurationItem,
+  useConfigurationItems,
+  useCreateConfigurationItem,
+  useItemWorkItems,
+  useMe,
+  useRelationships,
+  useRemoveRelationship,
+  useTypes,
+  useUpdateConfigurationItem,
+  type CiStatus,
+  type ConfigurationItem,
+  type RelationshipKind,
+} from "@/api/queries";
+import { CiForm } from "@/cmdb/CiForm";
+import { CiPicker } from "@/cmdb/CiPicker";
+import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SearchBox } from "@/workItems/SearchBox";
+
+const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+function useCiTypes() {
+  const types = useTypes();
+  return useMemo(() => (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), [types.data]);
+}
+
+function generalError(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
+  if (error.status === 412) return "Someone else changed this item. Reload it to see their changes, then try again.";
+  return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
+}
+
+export function CmdbPage() {
+  const me = useMe();
+  const types = useCiTypes();
+  const [q, setQ] = useState("");
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState<CiStatus | "">("");
+  const items = useConfigurationItems(q, type, status === "" ? undefined : status);
+  const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
+  const typeNames = new Map(types.map((t) => [t.key, t.name]));
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex items-end justify-between gap-4">
+        <h1 className="text-xl font-semibold">Configuration items</h1>
+        {canManageCmdb(me.data) && (
+          <Link to="/cmdb/new" className={linkButton}>
+            New item
+          </Link>
+        )}
+      </div>
+      <div className="flex flex-wrap items-end gap-4">
+        <SearchBox id="cmdb-search" onSearch={setQ} placeholder="Name or description" />
+        <label className="grid gap-1.5 text-sm">
+          Type
+          <select className="h-9 rounded-md border bg-background px-2" value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="">Any</option>
+            {types.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Status
+          <select className="h-9 rounded-md border bg-background px-2" value={status} onChange={(e) => setStatus(e.target.value as CiStatus | "")}>
+            <option value="">Any</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Retired">Retired</option>
+          </select>
+        </label>
+      </div>
+      {items.isError ? (
+        <p role="alert" className="text-destructive">
+          {items.error.message}
+        </p>
+      ) : items.isPending ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No configuration items found.</p>
+      ) : (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Updated</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>
+                    <Link to="/cmdb/$id" params={{ id: row.id }} className="font-medium underline-offset-4 hover:underline">
+                      {row.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{typeNames.get(row.typeKey) ?? row.typeKey}</TableCell>
+                  <TableCell>{row.status}</TableCell>
+                  <TableCell>{dateFormat.format(new Date(row.updatedAt))}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {items.hasNextPage && (
+            <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
+              {items.isFetchingNextPage ? "Loading…" : "Load more"}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function NewCiPage() {
+  const navigate = useNavigate();
+  const types = useCiTypes().filter((t) => !t.isAbstract);
+  const create = useCreateConfigurationItem();
+  return (
+    <section className="mx-auto grid max-w-3xl gap-4">
+      <h1 className="text-xl font-semibold">New configuration item</h1>
+      {generalError(create.error) && (
+        <p role="alert" className="text-sm text-destructive">
+          {generalError(create.error)}
+        </p>
+      )}
+      {types.length === 0 ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : (
+        <Card>
+          <CiForm
+            types={types}
+            submitting={create.isPending}
+            serverErrors={fieldErrors(create.error)}
+            onSubmit={(values) =>
+              create.mutate(
+                { typeKey: values.typeKey, name: values.name, description: values.description, status: values.status, ownerGroupId: null, ext: null },
+                { onSuccess: (item) => void navigate({ to: "/cmdb/$id", params: { id: item.id } }) },
+              )
+            }
+          />
+        </Card>
+      )}
+    </section>
+  );
+}
+
+function Relationships({ item, canManage }: { item: ConfigurationItem; canManage: boolean }) {
+  const relationships = useRelationships(item.id);
+  const add = useAddRelationship(item.id);
+  const remove = useRemoveRelationship();
+  const [kind, setKind] = useState<RelationshipKind>("DependsOn");
+  const [adding, setAdding] = useState(false);
+  const error = generalError(add.error) ?? generalError(remove.error) ?? Object.values(fieldErrors(add.error))[0];
+
+  return (
+    <Card className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Relationships</h2>
+        {canManage && item.status !== "Retired" && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            Add
+          </Button>
+        )}
+      </div>
+      {relationships.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {relationships.error.message}
+        </p>
+      ) : relationships.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : relationships.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No relationships.</p>
+      ) : (
+        <ul className="grid gap-1">
+          {relationships.data.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                <span className="text-muted-foreground">{relationshipPhrase(r.kind, r.direction)}</span>{" "}
+                <Link to="/cmdb/$id" params={{ id: r.other.id }} className="underline-offset-4 hover:underline">
+                  {r.other.name}
+                </Link>
+              </span>
+              {canManage && (
+                <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && (
+        <div className="grid gap-2">
+          <label className="grid gap-1.5 text-sm">
+            This item…
+            <select className="h-9 w-fit rounded-md border bg-background px-2" value={kind} onChange={(e) => setKind(e.target.value as RelationshipKind)}>
+              {relationshipKinds.map((k) => (
+                <option key={k} value={k}>
+                  {relationshipPhrase(k, "Outgoing")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <CiPicker
+            id="relationship-target"
+            busy={add.isPending}
+            exclude={[item.id]}
+            onPick={(target) => add.mutate({ kind, targetId: target.id }, { onSuccess: () => setAdding(false) })}
+          />
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function LinkedWorkItems({ id }: { id: string }) {
+  const workItems = useItemWorkItems(id);
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-semibold">Work items</h2>
+      {workItems.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {workItems.error.message}
+        </p>
+      ) : workItems.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : workItems.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No work items you can see are linked.</p>
+      ) : (
+        <ul className="grid gap-1">
+          {workItems.data.map((w) => (
+            <li key={w.id} className="text-sm">
+              <Link to="/work-items/$id" params={{ id: w.id }} className="underline-offset-4 hover:underline">
+                {w.number} {w.title}
+              </Link>{" "}
+              <span className="text-xs text-muted-foreground">({w.stateCategory})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export function CiPage({ id }: { id: string }) {
+  const me = useMe();
+  const types = useCiTypes();
+  const item = useConfigurationItem(id);
+  const update = useUpdateConfigurationItem();
+  const [editing, setEditing] = useState(false);
+  const canManage = canManageCmdb(me.data);
+
+  if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (item.isError) {
+    return (
+      <p role="alert" className="text-destructive">
+        {item.error instanceof ApiError && item.error.status === 404 ? "This configuration item doesn't exist." : item.error.message}
+      </p>
+    );
+  }
+
+  const { item: current, etag } = item.data;
+  const typeName = types.find((t) => t.key === current.typeKey)?.name ?? current.typeKey;
+  const ext = Object.entries(current.ext ?? {});
+
+  return (
+    <section className="mx-auto grid max-w-4xl gap-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {typeName} · {current.status}
+            {current.ownerGroup ? ` · supported by ${current.ownerGroup.name}` : ""}
+          </p>
+          <h1 className="text-xl font-semibold">{current.name}</h1>
+        </div>
+        {canManage && !editing && (
+          <Button variant="outline" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          {generalError(update.error) && (
+            <p role="alert" className="text-sm text-destructive">
+              {generalError(update.error)}
+            </p>
+          )}
+          <Card>
+            <CiForm
+              initial={current}
+              types={types}
+              submitting={update.isPending}
+              serverErrors={fieldErrors(update.error)}
+              onSubmit={(values) =>
+                update.mutate(
+                  {
+                    id,
+                    etag,
+                    // A full replace: keep the owner group and extension fields as they are.
+                    request: { name: values.name, description: values.description, status: values.status, ownerGroupId: current.ownerGroup?.id ?? null, ext: current.ext },
+                  },
+                  { onSuccess: () => setEditing(false) },
+                )
+              }
+            />
+          </Card>
+        </>
+      ) : (
+        <Card className="grid gap-3">
+          {current.description ? <p className="whitespace-pre-wrap text-sm">{current.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
+          {ext.length > 0 && (
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {ext.map(([key, value]) => (
+                <div key={key}>
+                  <dt className="text-xs text-muted-foreground">{key}</dt>
+                  <dd className="text-sm break-words">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
+      )}
+      <Relationships item={current} canManage={canManage} />
+      <LinkedWorkItems id={id} />
+    </section>
+  );
+}

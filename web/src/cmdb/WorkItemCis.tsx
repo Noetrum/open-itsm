@@ -1,0 +1,69 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useLinkConfigurationItem, useWorkItemConfigurationItems } from "@/api/queries";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { CiPicker } from "./CiPicker";
+
+/** The configuration items a work item is about. Linking needs edit rights on the work item; the API decides. */
+export function WorkItemCis({ workItemId, canEdit }: { workItemId: string; canEdit: boolean }) {
+  const items = useWorkItemConfigurationItems(workItemId);
+  const link = useLinkConfigurationItem(workItemId);
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <Card className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Configuration items</h2>
+        {canEdit && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            Add
+          </Button>
+        )}
+      </div>
+      {items.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {items.error.message}
+        </p>
+      ) : items.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : items.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">None linked.</p>
+      ) : (
+        <ul className="grid gap-1">
+          {items.data.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                <Link to="/cmdb/$id" params={{ id: item.id }} className="underline-offset-4 hover:underline">
+                  {item.name}
+                </Link>{" "}
+                <span className="text-xs text-muted-foreground">
+                  ({item.typeKey}
+                  {item.status !== "Active" ? `, ${item.status}` : ""})
+                </span>
+              </span>
+              {canEdit && (
+                <Button size="sm" variant="ghost" disabled={link.isPending} onClick={() => link.mutate({ itemId: item.id, link: false })}>
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && (
+        <CiPicker
+          id={`ci-picker-${workItemId}`}
+          busy={link.isPending}
+          exclude={items.data?.map((i) => i.id)}
+          onPick={(item) => link.mutate({ itemId: item.id, link: true }, { onSuccess: () => setAdding(false) })}
+        />
+      )}
+      {link.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {link.error.message}
+        </p>
+      )}
+    </Card>
+  );
+}
