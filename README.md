@@ -416,6 +416,7 @@ header.
   normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
 - **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
   routing details stay in the console.
+- **Help articles:** a search over public articles, which can be narrowed to a knowledge category.
 
 ## Knowledge
 
