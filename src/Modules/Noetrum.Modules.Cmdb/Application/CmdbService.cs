@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Noetrum.Authorization;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
@@ -21,6 +22,7 @@ public sealed partial class CmdbService(
     ITypeSchemaService schemas,
     ITypeCatalog catalog,
     IDirectory directory,
+    ICurrentCaller currentCaller,
     TimeProvider timeProvider,
     ILogger<CmdbService> logger)
 {
@@ -83,7 +85,11 @@ public sealed partial class CmdbService(
             ? await ToVersionedAsync(item, cancellationToken)
             : null;
 
-    public async Task<CmdbResult<VersionedConfigurationItem>> CreateAsync(CreateConfigurationItemRequest request, CancellationToken cancellationToken)
+    public Task<CmdbResult<VersionedConfigurationItem>> CreateAsync(CreateConfigurationItemRequest request, CancellationToken cancellationToken) =>
+        CreateAsync(request, external: null, cancellationToken);
+
+    private async Task<CmdbResult<VersionedConfigurationItem>> CreateAsync(
+        CreateConfigurationItemRequest request, (string Source, string Id)? external, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -99,6 +105,11 @@ public sealed partial class CmdbService(
         var now = timeProvider.GetUtcNow();
         var item = new ConfigurationItem(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, name!, description, request.Status ?? CiStatus.Active,
             request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], now);
+        if (external is { } link)
+        {
+            item.LinkExternal(link.Source, link.Id);
+        }
+
         if (await PrepareAsync(item, previous: null, cancellationToken) is { } invalid)
         {
             return invalid;
@@ -119,12 +130,17 @@ public sealed partial class CmdbService(
             return CmdbError.NotFound;
         }
 
-        if (string.IsNullOrWhiteSpace(ifMatch))
-        {
-            return CmdbError.PreconditionRequired;
-        }
+        return string.IsNullOrWhiteSpace(ifMatch)
+            ? CmdbError.PreconditionRequired
+            : await ReplaceAsync(item, request, ifMatch, cancellationToken);
+    }
 
-        if (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version)
+    /// <summary>Replaces a tracked item's fields; <paramref name="ifMatch"/>, when given, must be its current ETag.</summary>
+    private async Task<CmdbResult<VersionedConfigurationItem>> ReplaceAsync(
+        ConfigurationItem item, UpdateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        var id = item.Id;
+        if (!string.IsNullOrWhiteSpace(ifMatch) && (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version))
         {
             LogConflict(logger, id);
             return CmdbError.PreconditionFailed;
@@ -373,7 +389,8 @@ public sealed partial class CmdbService(
         }
 
         return new VersionedConfigurationItem(
-            new ConfigurationItemDto(item.Id, item.TypeKey, item.CoreTypeKey, item.Name, item.Description, item.Status, group, item.Ext.DeepClone().AsObject(), item.CreatedAt, item.UpdatedAt),
+            new ConfigurationItemDto(item.Id, item.TypeKey, item.CoreTypeKey, item.Name, item.Description, item.Status, group, item.Ext.DeepClone().AsObject(),
+                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt),
             item.Version);
     }
 

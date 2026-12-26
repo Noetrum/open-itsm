@@ -90,6 +90,16 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("ext");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_id");
+
+                    b.Property<string>("ExternalSource")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_source");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -138,6 +148,11 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasDatabaseName("ix_configuration_items_search_vector");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
+
+                    b.HasIndex("ExternalSource", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_configuration_items_external_source_external_id")
+                        .HasFilter("external_source IS NOT NULL");
 
                     b.HasIndex("TypeKey", "Status")
                         .HasDatabaseName("ix_configuration_items_type_key_status");

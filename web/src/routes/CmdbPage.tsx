@@ -293,6 +293,11 @@ export function CiPage({ id }: { id: string }) {
             {current.ownerGroup ? ` · supported by ${current.ownerGroup.name}` : ""}
           </p>
           <h1 className="text-xl font-semibold">{current.name}</h1>
+          {current.externalSource && (
+            <p className="text-sm text-muted-foreground">
+              Synced by {current.externalSource} as {current.externalId}. Its next sync replaces changes made here.
+            </p>
+          )}
         </div>
         {canManage && !editing && (
           <Button variant="outline" onClick={() => setEditing(true)}>

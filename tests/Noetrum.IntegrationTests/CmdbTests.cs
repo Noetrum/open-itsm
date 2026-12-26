@@ -44,6 +44,18 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
 
     private ApiClient Auditor => new(_http!, "cmdb-auditor", "itsm-auditors");
 
+    private ApiClient Root => new(_http!, IntegrationFactory.RootSubject);
+
+    private ApiClient Integration(string clientId) => new(_http!, $"svc-{clientId}", claims: $"idtyp=app;azp={clientId}");
+
+    private async Task<ApiClient> RegisterAsync(params string[] permissions)
+    {
+        var clientId = $"client-{Guid.NewGuid():N}";
+        await IntegrationClientSetup.RegisterAsync(Root, clientId, permissions);
+        Assert.Equal(HttpStatusCode.Created, (await Root.PostAsync("/api/v1/integrations/allowed-networks", new { clientId, network = "127.0.0.1/32" })).StatusCode);
+        return Integration(clientId);
+    }
+
     private static string Token() => $"ci{Guid.NewGuid():N}"[..14];
 
     private static async Task<(ConfigurationItemDto Item, string ETag)> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
@@ -162,5 +174,66 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         var current = await Manager.GetAsync($"{Items}/{server.Id}");
         await Manager.SendIfMatchAsync(HttpMethod.Put, $"{Items}/{server.Id}", new { name = server.Name, status = "Retired" }, current.Headers.ETag!.Tag);
         Assert.Equal(HttpStatusCode.Conflict, (await DeskManager.PutAsync($"{links}/{server.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Integrations_sync_items_by_their_own_ids()
+    {
+        _postgres.SkipIfUnavailable();
+        var discovery = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var other = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var url = $"{Items}/external/host-{Token()}";
+
+        var (created, etag) = await ReadAsync(await discovery.PutAsync(url, new { typeKey = "server", name = "web-01" }), HttpStatusCode.Created);
+        Assert.Equal("web-01", created.Name);
+        Assert.NotNull(created.ExternalSource);
+        Assert.Equal(url[(url.LastIndexOf('/') + 1)..], created.ExternalId);
+
+        // Syncing again replaces the same item; If-Match is optional but enforced when sent.
+        var (updated, _) = await ReadAsync(await discovery.PutAsync(url, new { name = "web-01.corp", status = "Inactive" }));
+        Assert.Equal((created.Id, "web-01.corp", CiStatus.Inactive), (updated.Id, updated.Name, updated.Status));
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await discovery.SendIfMatchAsync(HttpMethod.Put, url, new { name = "x" }, etag)).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await discovery.SendIfMatchAsync(HttpMethod.Put, $"{url}-new", new { typeKey = "server", name = "x" }, etag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await discovery.PutAsync(url, new { typeKey = "application", name = "x" })).StatusCode);
+        Assert.Equal(updated.Id, (await ReadAsync(await discovery.GetAsync(url))).Item.Id);
+
+        // Ids are namespaced per integration: another one gets its own item and can't see this one.
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(url)).StatusCode);
+        var (theirs, _) = await ReadAsync(await other.PutAsync(url, new { typeKey = "application", name = "Theirs" }), HttpStatusCode.Created);
+        Assert.NotEqual(created.Id, theirs.Id);
+        Assert.Equal("web-01.corp", (await ReadAsync(await Manager.GetAsync($"{Items}/{created.Id}"))).Item.Name);
+    }
+
+    [Fact]
+    public async Task Only_integrations_with_cmdb_manage_sync_valid_ids()
+    {
+        _postgres.SkipIfUnavailable();
+        var url = $"{Items}/external/host-{Token()}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await Manager.PutAsync(url, new { typeKey = "server", name = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Manager.GetAsync(url)).StatusCode);
+
+        var reader = await RegisterAsync("cmdb.read");
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsync(url, new { typeKey = "server", name = "x" })).StatusCode);
+
+        var discovery = await RegisterAsync("cmdb.read", "cmdb.manage");
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PutAsync($"{Items}/external/%20padded", new { typeKey = "server", name = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PutAsync($"{Items}/external/{new string('x', 201)}", new { typeKey = "server", name = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PutAsync(url, new { typeKey = "server", name = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await discovery.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Concurrent_syncs_of_one_id_make_one_item()
+    {
+        _postgres.SkipIfUnavailable();
+        var discovery = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var url = $"{Items}/external/race-{Token()}";
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => discovery.PutAsync(url, new { typeKey = "server", name = $"Attempt {i}" })));
+
+        foreach (var r in responses) { Assert.True(r.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK, $"{r.StatusCode}: {await r.Content.ReadAsStringAsync(Ct)}"); }
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+        var ids = await Task.WhenAll(responses.Select(async r => (await r.Content.ReadFromJsonAsync<ConfigurationItemDto>(ApiClient.Json, Ct))!.Id));
+        Assert.Single(ids.Distinct());
     }
 }

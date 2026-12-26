@@ -37,6 +37,11 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             i.Property(x => x.Version).IsRowVersion();
             i.HasIndex(x => new { x.TypeKey, x.Status });
             i.HasIndex(x => x.Name);
+            i.Property(x => x.ExternalSource).HasMaxLength(ConfigurationItem.ExternalSourceMaxLength);
+            i.Property(x => x.ExternalId).HasMaxLength(ConfigurationItem.ExternalIdMaxLength);
+
+            // One item per external id per integration; concurrent upserts of the same id fail here instead of duplicating.
+            i.HasIndex(x => new { x.ExternalSource, x.ExternalId }).IsUnique().HasFilter("external_source IS NOT NULL");
         });
 
         modelBuilder.Entity<CiRelationship>(r =>

@@ -5,6 +5,8 @@ namespace Noetrum.Modules.Cmdb.Application;
 
 public sealed record CiGroupDto(Guid Id, string Name);
 
+/// <param name="ExternalSource">The integration (client id) that syncs this item, if any.</param>
+/// <param name="ExternalId">The item's id in that integration's system.</param>
 public sealed record ConfigurationItemDto(
     Guid Id,
     string TypeKey,
@@ -14,6 +16,8 @@ public sealed record ConfigurationItemDto(
     CiStatus Status,
     CiGroupDto? OwnerGroup,
     JsonObject Ext,
+    string? ExternalSource,
+    string? ExternalId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
@@ -51,3 +55,6 @@ public enum RelationshipDirection
 
 /// <summary>A work item linked to a configuration item, among those the caller may read.</summary>
 public sealed record LinkedWorkItemDto(Guid Id, string Number, string TypeKey, string Title, string Status, string StateCategory);
+
+/// <param name="Created"><c>true</c> when the upsert created the item.</param>
+public sealed record UpsertedConfigurationItem(VersionedConfigurationItem Item, bool Created);

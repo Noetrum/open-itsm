@@ -16,6 +16,8 @@ public sealed record CmdbError(CmdbErrorKind Kind, IReadOnlyDictionary<string, s
 
     public static CmdbError PreconditionFailed { get; } = Of(CmdbErrorKind.PreconditionFailed, "It changed since you read it. Reload it and try again.");
 
+    public static CmdbError PreconditionFailedBecause(string message) => Of(CmdbErrorKind.PreconditionFailed, message);
+
     public static CmdbError NotFound { get; } = Of(CmdbErrorKind.NotFound, "Configuration item not found.");
 
     public static CmdbError Forbidden(string message) => Of(CmdbErrorKind.Forbidden, message);

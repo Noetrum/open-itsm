@@ -27,6 +27,8 @@ public sealed class ConfigurationItem
 {
     public const int NameMaxLength = 200;
     public const int DescriptionMaxLength = 4000;
+    public const int ExternalSourceMaxLength = 200;
+    public const int ExternalIdMaxLength = 200;
 
     public ConfigurationItem(Guid id, string typeKey, string coreTypeKey, string name, string? description, CiStatus status, Guid? ownerGroupId, JsonObject ext, DateTimeOffset createdAt)
     {
@@ -60,6 +62,12 @@ public sealed class ConfigurationItem
 
     public JsonObject Ext { get; private set; }
 
+    /// <summary>The integration (client id) that owns <see cref="ExternalId"/>; null for items made by people.</summary>
+    public string? ExternalSource { get; private set; }
+
+    /// <summary>The item's id in the integration's own system, unique per integration.</summary>
+    public string? ExternalId { get; private set; }
+
     [AuditIgnore]
     public DateTimeOffset CreatedAt { get; private init; }
 
@@ -68,6 +76,14 @@ public sealed class ConfigurationItem
 
     [AuditIgnore]
     public uint Version { get; private set; }
+
+    public void LinkExternal(string source, string externalId) => (ExternalSource, ExternalId) = (source, externalId);
+
+    /// <summary>1-200 characters, without slashes, control characters or surrounding spaces (it appears in URLs).</summary>
+    public static bool IsValidExternalId(string? externalId) =>
+        externalId is { Length: > 0 and <= ExternalIdMaxLength }
+        && externalId.Trim().Length == externalId.Length
+        && !externalId.Any(c => char.IsControl(c) || c is '/' or '\\');
 
     public void Update(string name, string? description, CiStatus status, Guid? ownerGroupId, JsonObject ext, DateTimeOffset at)
     {

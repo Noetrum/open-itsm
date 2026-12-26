@@ -338,6 +338,15 @@ the items they're about.
   - `cmdb.manage`: the CMDB Manager role, which has no access to ticket data.
   - Self-service users can't see the CMDB.
   - Grant `cmdb.manage` to an integration client to load items from another system.
+- **Sync by external id.** Integrations (not people) address items by their own ids:
+  - `PUT /api/v1/cmdb/items/external/{externalId}` with the item's fields creates it (201) or
+    replaces it (200); `GET` on the same path reads it.
+  - Ids are namespaced by the integration's client id, so one integration can't see or overwrite
+    another's items. An id is 1-200 characters, without slashes, control characters or
+    surrounding spaces.
+  - `If-Match` is optional: without it the sync overwrites, and concurrent syncs of one id are
+    applied one after another. With it, a stale ETag gets 412. The type can't change (409).
+  - The web app says which integration syncs an item, since its next sync replaces manual edits.
 - **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
   are.
 

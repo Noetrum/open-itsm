@@ -53,6 +53,40 @@ internal static class CmdbEndpoints
         return TypedResults.Ok(updated.Item);
     }
 
+    public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> GetExternal(
+        string externalId, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.GetByExternalIdAsync(externalId, cancellationToken);
+        if (result.Value is not { } item)
+        {
+            return ToProblem<Ok<ConfigurationItemDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(item.Version);
+        return TypedResults.Ok(item.Item);
+    }
+
+    public static async Task<Results<Created<ConfigurationItemDto>, Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> UpsertExternal(
+        string externalId, CreateConfigurationItemRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpsertByExternalIdAsync(externalId, request, ifMatch, cancellationToken);
+        if (result.Value is not { } upserted)
+        {
+            return ToProblem<Created<ConfigurationItemDto>>(result.Error) switch
+            {
+                { Result: ValidationProblem invalid } => invalid,
+                { Result: ProblemHttpResult problem } => problem,
+                _ => TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError),
+            };
+        }
+
+        response.Headers.ETag = EntityTag.Format(upserted.Item.Version);
+        return upserted.Created
+            ? TypedResults.Created($"/api/v1/cmdb/items/{upserted.Item.Item.Id}", upserted.Item.Item)
+            : TypedResults.Ok(upserted.Item.Item);
+    }
+
     public static async Task<Results<Ok<IReadOnlyList<RelationshipDto>>, ValidationProblem, ProblemHttpResult>> ListRelationships(
         Guid id, CmdbService service, CancellationToken cancellationToken)
     {

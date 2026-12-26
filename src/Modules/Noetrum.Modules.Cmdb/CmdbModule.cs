@@ -47,6 +47,17 @@ public static class CmdbModule
             .WithSummary("Replace a configuration item's fields (not its type). Requires If-Match. Retire items by setting status Retired.")
             .RequirePermission(CorePermissions.CmdbManage);
 
+        cmdb.MapGet("/items/external/{externalId}", CmdbEndpoints.GetExternal)
+            .WithName("GetConfigurationItemByExternalId")
+            .WithSummary("Integrations only: the item linked to this id in the calling integration's own system.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapPut("/items/external/{externalId}", CmdbEndpoints.UpsertExternal)
+            .WithName("UpsertConfigurationItemByExternalId")
+            .WithSummary("Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. "
+                + "If-Match is optional; the type can't change (409).")
+            .RequirePermission(CorePermissions.CmdbManage);
+
         cmdb.MapGet("/items/{id:guid}/relationships", CmdbEndpoints.ListRelationships)
             .WithName("ListConfigurationItemRelationships")
             .WithSummary("The item's relationships in both directions, with the item at the other end.")
