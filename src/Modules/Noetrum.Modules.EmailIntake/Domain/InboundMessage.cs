@@ -14,13 +14,16 @@ public enum IntakeOutcome
 
     /// <summary>Refused: unverified or unknown sender, or the item couldn't be raised or replied to.</summary>
     Rejected = 3,
+
+    /// <summary>Processing kept failing (for example malformed content), so the message was set aside and marked read.</summary>
+    Failed = 4,
 }
 
 /// <summary>
 /// One processed message. The (mailbox, message key) pair is unique, so a message is handled once even if marking it
 /// read in the mailbox fails and it's fetched again.
 /// </summary>
-public sealed class InboundMessage(Guid id, string mailboxKey, string messageKey, string? sender, string subject, IntakeOutcome outcome,
+public sealed class InboundMessage(Guid id, string mailboxKey, string messageKey, string? sender, Guid? personId, string subject, IntakeOutcome outcome,
     string? reason, Guid? workItemId, DateTimeOffset receivedAt, DateTimeOffset processedAt)
 {
     public const int MessageKeyLength = 64;
@@ -32,11 +35,14 @@ public sealed class InboundMessage(Guid id, string mailboxKey, string messageKey
 
     public string MailboxKey { get; private init; } = mailboxKey;
 
-    /// <summary>SHA-256 (hex) of the Internet Message-ID, or of the mailbox's own id when there is none.</summary>
+    /// <summary>SHA-256 (hex) of the mailbox's immutable id for the message.</summary>
     public string MessageKey { get; private init; } = messageKey;
 
-    /// <summary>The From address as received; null when there was none.</summary>
+    /// <summary>The From address, lowercased; null when there was none.</summary>
     public string? Sender { get; private init; } = sender;
+
+    /// <summary>The person the sender was matched to, once verified. The hourly limit counts by person.</summary>
+    public Guid? PersonId { get; private init; } = personId;
 
     public string Subject { get; private init; } = subject;
 

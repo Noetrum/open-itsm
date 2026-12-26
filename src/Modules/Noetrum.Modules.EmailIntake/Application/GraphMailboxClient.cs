@@ -20,25 +20,46 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly ConcurrentDictionary<string, (string Token, DateTimeOffset ExpiresAt)> _tokens = new(StringComparer.Ordinal);
 
+    /// <summary>Largest body-plus-headers response read for one message; bigger messages are refused unread.</summary>
+    public const int MaxMessageBytes = 4 * 1024 * 1024;
+
     public async Task<IReadOnlyList<MailboxMessage>> FetchUnreadAsync(MailboxOptions mailbox, int max, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(mailbox);
 
+        // The list carries small fields only; each body is fetched on its own, under a size limit.
         // Graph only sorts on a property that's also in the filter, hence the always-true date condition.
         var query = string.Create(CultureInfo.InvariantCulture,
-            $"users/{Uri.EscapeDataString(mailbox.Address)}/mailFolders/inbox/messages?$filter=receivedDateTime ge 1900-01-01T00:00:00Z and isRead eq false&$orderby=receivedDateTime asc&$top={max}&$select=id,internetMessageId,subject,from,body,internetMessageHeaders,receivedDateTime");
+            $"{MailboxPath(mailbox)}/mailFolders/inbox/messages?$filter=receivedDateTime ge 1900-01-01T00:00:00Z and isRead eq false&$orderby=receivedDateTime asc&$top={max}&$select=id,internetMessageId,subject,from,receivedDateTime");
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(mailbox.Graph.BaseUrl, query));
-        request.Headers.Add("Prefer", "outlook.body-content-type=\"text\"");
         using var response = await SendAsync(mailbox, request, cancellationToken);
-        var page = await response.Content.ReadFromJsonAsync<MessagePage>(Json, cancellationToken);
-        var messages = (page?.Value ?? []).Where(m => !string.IsNullOrEmpty(m.Id)).Select(m => new MailboxMessage(
-            m.Id!,
-            m.InternetMessageId,
-            m.From?.EmailAddress?.Address,
-            m.Subject ?? string.Empty,
-            m.Body?.Content ?? string.Empty,
-            [.. (m.InternetMessageHeaders ?? []).Where(h => h.Name is not null).Select(h => new KeyValuePair<string, string>(h.Name!, h.Value ?? string.Empty))],
-            m.ReceivedDateTime ?? timeProvider.GetUtcNow())).ToList();
+        var page = await ReadLimitedAsync<MessagePage>(response, MaxMessageBytes, cancellationToken)
+            ?? throw new HttpRequestException($"Microsoft Graph returned an oversized message list for mailbox '{mailbox.Key}'.");
+
+        var messages = new List<MailboxMessage>();
+        foreach (var listed in (page.Value ?? []).Where(m => !string.IsNullOrEmpty(m.Id)).Take(max))
+        {
+            using var detailRequest = new HttpRequestMessage(HttpMethod.Get,
+                new Uri(mailbox.Graph.BaseUrl, $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(listed.Id!)}?$select=body,internetMessageHeaders"));
+            detailRequest.Headers.Add("Prefer", "outlook.body-content-type=\"text\"");
+            using var detailResponse = await SendAsync(mailbox, detailRequest, cancellationToken);
+            var detail = await ReadLimitedAsync<GraphMessage>(detailResponse, MaxMessageBytes, cancellationToken);
+            if (detail is null)
+            {
+                LogTooLarge(logger, mailbox.Key);
+            }
+
+            messages.Add(new MailboxMessage(
+                listed.Id!,
+                listed.InternetMessageId,
+                listed.From?.EmailAddress?.Address,
+                listed.Subject ?? string.Empty,
+                detail?.Body?.Content ?? string.Empty,
+                [.. (detail?.InternetMessageHeaders ?? []).Where(h => h.Name is not null).Select(h => new KeyValuePair<string, string>(h.Name!, h.Value ?? string.Empty))],
+                listed.ReceivedDateTime ?? timeProvider.GetUtcNow(),
+                TooLarge: detail is null));
+        }
+
         LogFetched(logger, mailbox.Key, messages.Count);
         return messages;
     }
@@ -47,7 +68,7 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
     {
         ArgumentNullException.ThrowIfNull(mailbox);
         using var request = new HttpRequestMessage(HttpMethod.Patch,
-            new Uri(mailbox.Graph.BaseUrl, $"users/{Uri.EscapeDataString(mailbox.Address)}/messages/{Uri.EscapeDataString(providerId)}"))
+            new Uri(mailbox.Graph.BaseUrl, $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(providerId)}"))
         {
             Content = JsonContent.Create(new { isRead = true }),
         };
@@ -58,7 +79,10 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
     {
         var http = httpClientFactory.CreateClient(HttpClientName);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(mailbox, http, cancellationToken));
-        var response = await http.SendAsync(request, cancellationToken);
+
+        // Immutable ids don't change when a message moves, so the processing log's key stays valid.
+        request.Headers.Add("Prefer", "IdType=\"ImmutableId\"");
+        var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var status = (int)response.StatusCode;
@@ -111,13 +135,45 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
         return token.AccessToken;
     }
 
+    private static string MailboxPath(MailboxOptions mailbox) => $"users/{Uri.EscapeDataString(mailbox.Address.Trim())}";
+
+    /// <summary>Reads a JSON response of at most <paramref name="maxBytes"/>; null when it's bigger.</summary>
+    private static async Task<T?> ReadLimitedAsync<T>(HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (response.Content.Headers.ContentLength > maxBytes)
+        {
+            return null;
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81_920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > maxBytes)
+            {
+                return null;
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        buffer.Position = 0;
+        return await JsonSerializer.DeserializeAsync<T>(buffer, Json, cancellationToken);
+    }
+
     private static string TokenKey(MailboxOptions mailbox) => $"{mailbox.Graph.Authority}|{mailbox.Graph.TenantId}|{mailbox.Graph.ClientId}";
 
-    [LoggerMessage(EventId = 9000, Level = LogLevel.Debug, Message = "Fetched {Count} unread messages from mailbox {MailboxKey}")]
+    [LoggerMessage(EventId = 11000, Level = LogLevel.Debug, Message = "Fetched {Count} unread messages from mailbox {MailboxKey}")]
     private static partial void LogFetched(ILogger logger, string mailboxKey, int count);
 
-    [LoggerMessage(EventId = 9001, Level = LogLevel.Debug, Message = "Got a Microsoft Graph token for mailbox {MailboxKey}")]
+    [LoggerMessage(EventId = 11001, Level = LogLevel.Debug, Message = "Got a Microsoft Graph token for mailbox {MailboxKey}")]
     private static partial void LogToken(ILogger logger, string mailboxKey);
+
+    [LoggerMessage(EventId = 11002, Level = LogLevel.Warning, Message = "A message in mailbox {MailboxKey} is over the size limit; it will be refused unread")]
+    private static partial void LogTooLarge(ILogger logger, string mailboxKey);
 
     private sealed record TokenResponse(
         [property: JsonPropertyName("access_token")] string? AccessToken,

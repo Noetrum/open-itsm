@@ -32,8 +32,8 @@ public sealed class EmailIntakeDbContext(DbContextOptions<EmailIntakeDbContext> 
             // Each message is handled once, however often the mailbox hands it over.
             m.HasIndex(x => new { x.MailboxKey, x.MessageKey }).IsUnique();
 
-            // The per-sender hourly limit, and pruning.
-            m.HasIndex(x => new { x.Sender, x.ProcessedAt });
+            // The per-person hourly limit, and pruning.
+            m.HasIndex(x => new { x.PersonId, x.ProcessedAt });
             m.HasIndex(x => x.ProcessedAt);
         });
     }

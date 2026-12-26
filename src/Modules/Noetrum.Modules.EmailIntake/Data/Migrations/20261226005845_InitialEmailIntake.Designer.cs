@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Noetrum.Modules.EmailIntake.Data.Migrations
 {
     [DbContext(typeof(EmailIntakeDbContext))]
-    [Migration("20261226003325_InitialEmailIntake")]
+    [Migration("20261226005845_InitialEmailIntake")]
     partial class InitialEmailIntake
     {
         /// <inheritdoc />
@@ -49,6 +49,10 @@ namespace Noetrum.Modules.EmailIntake.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("outcome");
+
+                    b.Property<Guid?>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
 
                     b.Property<DateTimeOffset>("ProcessedAt")
                         .HasColumnType("timestamp with time zone")
@@ -88,8 +92,8 @@ namespace Noetrum.Modules.EmailIntake.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_messages_mailbox_key_message_key");
 
-                    b.HasIndex("Sender", "ProcessedAt")
-                        .HasDatabaseName("ix_messages_sender_processed_at");
+                    b.HasIndex("PersonId", "ProcessedAt")
+                        .HasDatabaseName("ix_messages_person_id_processed_at");
 
                     b.ToTable("messages", "email_intake");
                 });

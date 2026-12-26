@@ -19,8 +19,15 @@ public sealed partial class EmailIntakeOptions
     /// <summary>Messages read from each mailbox per poll.</summary>
     public int BatchSize { get; set; } = 25;
 
-    /// <summary>New items one sender may raise per hour; more are ignored (stops floods and mail loops).</summary>
-    public int MaxItemsPerSenderPerHour { get; set; } = 20;
+    /// <summary>New items plus replies one person may send per hour; more are ignored (stops floods and mail loops).</summary>
+    public int MaxMessagesPerSenderPerHour { get; set; } = 20;
+
+    /// <summary>
+    /// Domains whose people may raise items by email, e.g. <c>example.com</c> (exact match; list subdomains too).
+    /// Required: the sender is matched to a person by the email address your identity provider gives them, so
+    /// list only domains for which the identity provider is the authority over that address.
+    /// </summary>
+    public List<string> AllowedSenderDomains { get; set; } = [];
 
     /// <summary>The log of processed messages (which holds sender addresses and subjects) is deleted after this.</summary>
     public TimeSpan Retention { get; set; } = TimeSpan.FromDays(30);
@@ -35,15 +42,20 @@ public sealed partial class EmailIntakeOptions
     internal bool IsValid() =>
         PollInterval >= TimeSpan.FromSeconds(5) && PollInterval <= TimeSpan.FromHours(1)
         && BatchSize is >= 1 and <= 100
-        && MaxItemsPerSenderPerHour is >= 1 and <= 1000
+        && MaxMessagesPerSenderPerHour is >= 1 and <= 1000
+        && AllowedSenderDomains.TrueForAll(d => DomainPattern().IsMatch(d))
         && Retention >= TimeSpan.FromDays(1)
         && IgnoreSenders.TrueForAll(a => MailAddress.TryCreate(a, out _))
         && Mailboxes.Select(m => m.Key).Distinct(StringComparer.Ordinal).Count() == Mailboxes.Count
+        && Mailboxes.Select(m => m.Address.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == Mailboxes.Count
         && Mailboxes.TrueForAll(m => m.IsValid())
-        && (!Enabled || Mailboxes.Count > 0);
+        && (!Enabled || (Mailboxes.Count > 0 && AllowedSenderDomains.Count > 0));
 
     [GeneratedRegex("^[a-z][a-z0-9_-]{1,62}$")]
     internal static partial Regex KeyPattern();
+
+    [GeneratedRegex(@"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$")]
+    private static partial Regex DomainPattern();
 }
 
 /// <summary>
@@ -53,11 +65,17 @@ public sealed partial class EmailIntakeOptions
 public sealed class SenderVerificationOptions
 {
     /// <summary>
-    /// The authserv-id your receiving mail server writes in Authentication-Results. When set, only headers with this id
-    /// count. When empty, only the topmost Authentication-Results header counts, which suits Exchange Online: it adds
-    /// its own header without an id, above any the sender included.
+    /// The authserv-id your receiving mail server writes in Authentication-Results. Only the first header with this id
+    /// counts, so the server must add its header above any already in the message (they all do) and should remove
+    /// incoming headers that claim its id.
     /// </summary>
     public string? AuthServId { get; set; }
+
+    /// <summary>
+    /// Trust the topmost Authentication-Results header. For Exchange Online, which always adds its own header (without
+    /// an authserv-id) above any the sender wrote. Don't use it when another system receives your mail first.
+    /// </summary>
+    public bool UseTopmostHeader { get; set; }
 
     /// <summary>Also accept Microsoft 365 composite authentication (<c>compauth=pass</c>) when DMARC didn't pass.</summary>
     public bool AcceptCompositeAuthPass { get; set; }
@@ -108,5 +126,8 @@ public sealed class GraphMailboxOptions
 
     internal bool IsValid() =>
         !string.IsNullOrWhiteSpace(TenantId) && !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret)
-        && Authority is { IsAbsoluteUri: true, Scheme: "https" } && BaseUrl is { IsAbsoluteUri: true, Scheme: "https" };
+        && IsBase(Authority) && IsBase(BaseUrl);
+
+    // Relative URLs resolve against the last '/', so without a trailing slash "/v1.0" would be dropped.
+    private static bool IsBase(Uri? uri) => uri is { IsAbsoluteUri: true, Scheme: "https" } && uri.AbsolutePath.EndsWith('/');
 }

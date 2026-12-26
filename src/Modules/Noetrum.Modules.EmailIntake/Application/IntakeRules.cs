@@ -69,23 +69,35 @@ internal static partial class IntakeRules
             return true;
         }
 
-        var results = message.Headers.Where(h => h.Key.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)).Select(h => h.Value);
-        var trusted = string.IsNullOrWhiteSpace(options.AuthServId)
-            ? results.FirstOrDefault()
-            : results.FirstOrDefault(v => string.Equals(AuthServId(v), options.AuthServId.Trim(), StringComparison.OrdinalIgnoreCase));
+        // Which header counts: the one our receiving server wrote. Senders can add their own anywhere below it.
+        var results = message.Headers
+            .Where(h => h.Key.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase))
+            .Select(h => AuthenticationResults.Parse(h.Value));
+        var trusted = !string.IsNullOrWhiteSpace(options.AuthServId)
+            ? results.FirstOrDefault(r => string.Equals(r?.AuthServId, options.AuthServId.Trim(), StringComparison.OrdinalIgnoreCase))
+            : options.UseTopmostHeader ? results.FirstOrDefault() : null;
         if (trusted is null)
         {
             return false;
         }
 
-        // The verdict must be about the sender's own domain, not some other domain in the message.
-        var fromDomain = HeaderFromPattern().Match(trusted);
-        if (!fromDomain.Success || !string.Equals(fromDomain.Groups[1].Value.TrimEnd('.'), sender.Host, StringComparison.OrdinalIgnoreCase))
+        // Exactly one DMARC verdict, about the sender's own domain (its own header.from, not another clause's).
+        var dmarc = trusted.Clauses.Where(c => c.Method == "dmarc").ToList();
+        if (dmarc.Count != 1
+            || !dmarc[0].Properties.TryGetValue("header.from", out var fromDomain)
+            || !string.Equals(fromDomain.TrimEnd('.'), sender.Host, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        return DmarcPassPattern().IsMatch(trusted) || (options.AcceptCompositeAuthPass && CompAuthPassPattern().IsMatch(trusted));
+        if (dmarc[0].Result == "pass")
+        {
+            return true;
+        }
+
+        // Microsoft 365 composite authentication, for domains without a DMARC policy.
+        var compauth = trusted.Clauses.Where(c => c.Method == "compauth").ToList();
+        return options.AcceptCompositeAuthPass && compauth.Count == 1 && compauth[0].Result == "pass";
     }
 
     /// <summary>The item number in a subject such as "RE: [INC000123] VPN drops", or null.</summary>
@@ -111,12 +123,55 @@ internal static partial class IntakeRules
         return result.Length > 0 ? result : body.Trim();
     }
 
-    /// <summary>A stable key for the message: SHA-256 of its Message-ID, or of the mailbox's id when it has none.</summary>
+    /// <summary>
+    /// A stable key for the message: SHA-256 of the mailbox's own (immutable) id for it. Not the Message-ID, which the
+    /// sender chooses: a forged message sent first with someone's Message-ID would otherwise block the real one.
+    /// </summary>
     public static string MessageKey(MailboxMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        var source = string.IsNullOrWhiteSpace(message.InternetMessageId) ? $"provider:{message.ProviderId}" : message.InternetMessageId.Trim();
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(message.ProviderId)));
+    }
+
+    /// <summary>
+    /// Text safe to store: no NUL or other control characters (line breaks and tabs kept when
+    /// <paramref name="multiline"/>), no unpaired surrogates, and at most <paramref name="max"/> characters, cut
+    /// between whole characters.
+    /// </summary>
+    public static string Clean(string? text, int max, bool multiline = false)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                builder.Append(c).Append(text[++i]);
+            }
+            else if (!char.IsSurrogate(c) && (!char.IsControl(c) || (multiline && c is '\n' or '\t')))
+            {
+                builder.Append(c);
+            }
+        }
+
+        if (builder.Length <= max)
+        {
+            return builder.ToString();
+        }
+
+        // Cut between whole characters, leaving room for the ellipsis.
+        var cut = max - 1;
+        if (char.IsLowSurrogate(builder[cut]))
+        {
+            cut--;
+        }
+
+        return string.Concat(builder.ToString(0, cut), "…");
     }
 
     /// <summary>
@@ -139,23 +194,6 @@ internal static partial class IntakeRules
 
     private static string? Header(MailboxMessage message, string name) =>
         message.Headers.FirstOrDefault(h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Key: not null } h ? h.Value : null;
-
-    /// <summary>RFC 8601: the authserv-id is the first token, before the first ';'. Exchange Online writes none.</summary>
-    private static string? AuthServId(string value)
-    {
-        var first = value.Split(';', 2)[0].Trim();
-        var token = first.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        return token is null || token.Contains('=', StringComparison.Ordinal) ? null : token;
-    }
-
-    [GeneratedRegex(@"\bdmarc\s*=\s*pass\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex DmarcPassPattern();
-
-    [GeneratedRegex(@"\bcompauth\s*=\s*pass\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CompAuthPassPattern();
-
-    [GeneratedRegex(@"\bheader\.from\s*=\s*([^\s;()]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex HeaderFromPattern();
 
     [GeneratedRegex(@"\[([A-Za-z]{2,10}\d{1,18})\]", RegexOptions.CultureInvariant)]
     private static partial Regex SubjectTokenPattern();

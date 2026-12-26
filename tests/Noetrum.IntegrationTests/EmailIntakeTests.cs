@@ -6,6 +6,7 @@ using Noetrum.Modules.EmailIntake;
 using Noetrum.Modules.EmailIntake.Application;
 using Noetrum.Modules.EmailIntake.Data;
 using Noetrum.Modules.EmailIntake.Domain;
+using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -32,7 +33,9 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
 
         _factory = IntegrationFactory.Create(postgres.ConnectionString)
             .WithSetting("EmailIntake:Enabled", "true")
-            .WithSetting("EmailIntake:MaxItemsPerSenderPerHour", "2")
+            .WithSetting("EmailIntake:MaxMessagesPerSenderPerHour", "2")
+            .WithSetting("EmailIntake:AllowedSenderDomains:0", "contoso.test")
+            .WithSetting("EmailIntake:SenderVerification:UseTopmostHeader", "true")
             .WithSetting("EmailIntake:Mailboxes:0:Key", "desk")
             .WithSetting("EmailIntake:Mailboxes:0:Address", Desk)
             .WithSetting("EmailIntake:Mailboxes:0:Graph:TenantId", "tenant")
@@ -42,6 +45,11 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
             {
                 services.RemoveAll<IMailboxClient>();
                 services.AddSingleton<IMailboxClient>(_mailbox);
+
+                // Lookups for "boom" addresses throw, standing in for any message that can't be processed.
+                var contacts = services.Last(d => d.ServiceType == typeof(IContactDirectory));
+                services.Remove(contacts);
+                services.AddScoped<IContactDirectory>(sp => new ExplodingContacts((IContactDirectory)contacts.ImplementationFactory!(sp)));
             });
         _http = _factory.CreateClient();
     }
@@ -178,6 +186,83 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         await PollAsync();
 
         Assert.Equal([IntakeOutcome.Created, IntakeOutcome.Created, IntakeOutcome.Ignored], await Task.WhenAll(messages.Select(async m => (await RecordAsync(m)).Outcome)));
+    }
+
+    [Fact]
+    public async Task Replies_to_closed_items_raise_a_new_item_and_other_domains_are_refused()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var first = Mail(pat.Email, "Old problem", "x");
+        _mailbox.Deliver(first);
+        await PollAsync();
+        var itemId = (await RecordAsync(first)).WorkItemId!.Value;
+        foreach (var status in new[] { "resolved", "closed" })
+        {
+            var current = await DeskManager.GetAsync($"/api/v1/work-items/{itemId}");
+            var patched = await DeskManager.PatchAsync($"/api/v1/work-items/{itemId}", $$"""{"status":"{{status}}"}""", current.Headers.ETag!.Tag);
+            Assert.True(patched.IsSuccessStatusCode, await patched.Content.ReadAsStringAsync(Ct));
+        }
+
+        var item = await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{itemId}");
+        var lateReply = Mail(pat.Email, $"RE: [{item.Number}] Old problem", "It came back.");
+        _mailbox.Deliver(lateReply);
+        await PollAsync();
+        var record = await RecordAsync(lateReply);
+        Assert.Equal(IntakeOutcome.Created, record.Outcome);
+        Assert.NotEqual(itemId, record.WorkItemId);
+        Assert.Empty((await DeskManager.GetJsonAsync<NotePage>($"/api/v1/work-items/{itemId}/notes")).Items);
+
+        // A verified person whose domain isn't allowed (their identity provider may not own that address).
+        var outsider = await PersonAsync("out", $"out-{Guid.NewGuid():N}@fabrikam.test");
+        var outside = Mail(outsider.Email, "Hello", "x");
+        _mailbox.Deliver(outside);
+        await PollAsync();
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(outside)).Outcome);
+    }
+
+    [Fact]
+    public async Task A_message_that_keeps_failing_is_set_aside_without_blocking_the_rest()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var poison = Mail($"boom-{Guid.NewGuid():N}@contoso.test", "Breaks things", "x");
+        var awkward = Mail(pat.Email, new string('s', 198) + "\uD83D\uDE00 tail", "Body with \0 NUL and \uD83D lone surrogate");
+
+        for (var poll = 1; poll <= EmailIntakeWorker.MaxAttempts; poll++)
+        {
+            _mailbox.Deliver(poison);
+            if (poll == 1)
+            {
+                _mailbox.Deliver(awkward);
+            }
+
+            await PollAsync();
+            Assert.Equal(poll == EmailIntakeWorker.MaxAttempts, _mailbox.Read.Contains(poison.ProviderId));
+        }
+
+        Assert.Equal(IntakeOutcome.Failed, (await RecordAsync(poison)).Outcome);
+
+        // Content that can't be stored as is (emoji at the cut, NUL, lone surrogate) is cleaned, not fatal.
+        var record = await RecordAsync(awkward);
+        Assert.Equal(IntakeOutcome.Created, record.Outcome);
+        var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
+        Assert.Equal(new string('s', 198) + "…", item.Title);
+        Assert.Equal("Body with  NUL and  lone surrogate", item.Description);
+    }
+
+    private sealed class ExplodingContacts(IContactDirectory inner) : IContactDirectory
+    {
+        public Task<IReadOnlyDictionary<Guid, ContactInfo>> GetContactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+            inner.GetContactsAsync(ids, cancellationToken);
+
+        public Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>
+            inner.GetActiveMemberIdsAsync(groupId, limit, cancellationToken);
+
+        public Task<IReadOnlyList<EmailMatch>> FindActivePeopleByEmailAsync(string email, CancellationToken cancellationToken) =>
+            email.StartsWith("boom-", StringComparison.Ordinal)
+                ? throw new InvalidDataException("Simulated processing failure.")
+                : inner.FindActivePeopleByEmailAsync(email, cancellationToken);
     }
 
     private sealed class FakeMailbox : IMailboxClient

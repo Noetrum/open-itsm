@@ -31,10 +31,12 @@ public sealed class GraphMailboxClientTests : IDisposable
             {"value": [{
               "id": "AAMk1", "internetMessageId": "<m1@contoso.com>", "subject": "Printer jam",
               "from": {"emailAddress": {"name": "Pat", "address": "pat@contoso.com"}},
-              "body": {"contentType": "text", "content": "It jams."},
-              "internetMessageHeaders": [{"name": "Authentication-Results", "value": "dmarc=pass header.from=contoso.com"}, {"name": "Received", "value": "x"}],
               "receivedDateTime": "2026-12-25T08:59:00Z"
             }, {"subject": "no id is skipped"}]}
+            """;
+        _graph.Details["AAMk1"] = """
+            {"body": {"contentType": "text", "content": "It jams."},
+             "internetMessageHeaders": [{"name": "Authentication-Results", "value": "dmarc=pass header.from=contoso.com"}, {"name": "Received", "value": "x"}]}
             """;
         var client = Client();
 
@@ -45,12 +47,17 @@ public sealed class GraphMailboxClientTests : IDisposable
         Assert.Equal(("AAMk1", "<m1@contoso.com>", "pat@contoso.com", "Printer jam", "It jams."), (message.ProviderId, message.InternetMessageId, message.From, message.Subject, message.Body));
         Assert.Equal(["Authentication-Results", "Received"], message.Headers.Select(h => h.Key));
         Assert.Equal(1, _graph.TokenRequests);
-        var get = _graph.Requests.First(r => r.Method == HttpMethod.Get);
-        Assert.Equal("Bearer token-1", get.Authorization);
-        Assert.Contains("/v1.0/users/service%20desk%40contoso.com/mailFolders/inbox/messages?", get.Url, StringComparison.Ordinal);
-        Assert.Contains("isRead%20eq%20false", get.Url.Replace(" ", "%20", StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.Contains("$top=10", get.Url, StringComparison.Ordinal);
-        Assert.Contains("outlook.body-content-type=\"text\"", get.Prefer, StringComparison.Ordinal);
+        var list = _graph.Requests.First(r => r.Method == HttpMethod.Get);
+        Assert.Equal("Bearer token-1", list.Authorization);
+        Assert.Contains("/v1.0/users/service%20desk%40contoso.com/mailFolders/inbox/messages?", list.Url, StringComparison.Ordinal);
+        Assert.Contains("isRead%20eq%20false", list.Url.Replace(" ", "%20", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("$top=10", list.Url, StringComparison.Ordinal);
+        Assert.DoesNotContain("body", list.Url, StringComparison.Ordinal);
+        Assert.Contains("IdType=\"ImmutableId\"", list.Prefer, StringComparison.Ordinal);
+        var detail = _graph.Requests.First(r => r.Url.Contains("/messages/AAMk1?", StringComparison.Ordinal));
+        Assert.Contains("$select=body,internetMessageHeaders", detail.Url, StringComparison.Ordinal);
+        Assert.Contains("outlook.body-content-type=\"text\"", detail.Prefer, StringComparison.Ordinal);
+        Assert.Contains("IdType=\"ImmutableId\"", detail.Prefer, StringComparison.Ordinal);
         Assert.Contains("client_secret=s3cr3t-value", _graph.TokenBody, StringComparison.Ordinal);
         Assert.Contains("scope=https%3A%2F%2Fgraph.microsoft.com%2F.default", _graph.TokenBody, StringComparison.Ordinal);
     }
@@ -64,6 +71,18 @@ public sealed class GraphMailboxClientTests : IDisposable
         _time.Advance(TimeSpan.FromMinutes(59));
         await client.FetchUnreadAsync(Mailbox, 5, Ct);
         Assert.Equal(2, _graph.TokenRequests);
+    }
+
+    [Fact]
+    public async Task Oversized_messages_are_returned_unread_and_flagged()
+    {
+        _graph.Messages = """{"value": [{"id": "big", "subject": "Huge", "from": {"emailAddress": {"address": "pat@contoso.com"}}}, {"id": "small", "subject": "Fine"}]}""";
+        _graph.Details["big"] = "{\"body\": {\"content\": \"" + new string('x', GraphMailboxClient.MaxMessageBytes) + "\"}}";
+        _graph.Details["small"] = """{"body": {"content": "ok"}}""";
+
+        var messages = await Client().FetchUnreadAsync(Mailbox, 10, Ct);
+
+        Assert.Equal([("big", true, "", "pat@contoso.com"), ("small", false, "ok", null)], messages.Select(m => (m.ProviderId, m.TooLarge, m.Body, m.From)));
     }
 
     [Fact]
@@ -95,6 +114,8 @@ public sealed class GraphMailboxClientTests : IDisposable
     {
         public string Messages { get; set; } = """{"value": []}""";
 
+        public Dictionary<string, string> Details { get; } = new(StringComparer.Ordinal);
+
         public HttpStatusCode TokenStatus { get; set; } = HttpStatusCode.OK;
 
         public HttpStatusCode MessagesStatus { get; set; } = HttpStatusCode.OK;
@@ -117,7 +138,13 @@ public sealed class GraphMailboxClientTests : IDisposable
             }
 
             Requests.Add(new Seen(request.Method, request.RequestUri.AbsoluteUri, request.Headers.Authorization?.ToString(), string.Join(",", request.Headers.TryGetValues("Prefer", out var p) ? p : []), body));
-            return request.Method == HttpMethod.Get ? Json(MessagesStatus, Messages) : new HttpResponseMessage(HttpStatusCode.OK);
+            if (request.Method != HttpMethod.Get)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+
+            var detail = request.RequestUri.AbsolutePath.Split("/messages/");
+            return detail.Length == 2 ? Json(HttpStatusCode.OK, Details.GetValueOrDefault(Uri.UnescapeDataString(detail[1]), "{}")) : Json(MessagesStatus, Messages);
         }
 
         private static HttpResponseMessage Json(HttpStatusCode status, string json) =>

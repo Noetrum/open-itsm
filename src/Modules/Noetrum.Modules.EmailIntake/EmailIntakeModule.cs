@@ -16,7 +16,7 @@ public static class EmailIntakeModule
         services.AddOptions<EmailIntakeOptions>()
             .BindConfiguration(EmailIntakeOptions.SectionName)
             .Validate(o => o.IsValid(),
-                "EmailIntake settings are invalid: PollInterval 5s-1h, BatchSize 1-100, MaxItemsPerSenderPerHour 1-1000, Retention at least 1 day, valid IgnoreSenders; each mailbox needs a unique key, a valid address, a type key and Graph TenantId, ClientId, ClientSecret with https URLs; Enabled needs at least one mailbox.")
+                "EmailIntake settings are invalid: PollInterval 5s-1h, BatchSize 1-100, MaxMessagesPerSenderPerHour 1-1000, Retention at least 1 day, valid IgnoreSenders and AllowedSenderDomains; each mailbox needs a unique key, a unique valid address, a type key and Graph TenantId, ClientId, ClientSecret with https URLs ending in /; Enabled needs at least one mailbox and allowed sender domain.")
             .ValidateOnStart();
 
         services.AddHttpClient(GraphMailboxClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));

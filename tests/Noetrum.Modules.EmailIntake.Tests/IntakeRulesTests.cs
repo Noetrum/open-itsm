@@ -12,6 +12,8 @@ public sealed class IntakeRulesTests
         new("id-1", "<m1@contoso.com>", "pat@contoso.com", "Printer jam", "It jams.", [.. headers.Select(h => new KeyValuePair<string, string>(h.Name, h.Value))],
             new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero));
 
+    private static readonly SenderVerificationOptions Topmost = new() { UseTopmostHeader = true };
+
     private const string ExchangePass = "spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=contoso.com; dkim=pass (signature was verified) header.d=contoso.com;dmarc=pass action=none header.from=contoso.com;compauth=pass reason=100";
 
     [Fact]
@@ -47,7 +49,41 @@ public sealed class IntakeRulesTests
     [Fact]
     public void Exchange_dmarc_pass_for_the_senders_domain_verifies()
     {
-        Assert.True(IntakeRules.IsVerified(Message(("Authentication-Results", ExchangePass)), Pat, new SenderVerificationOptions()));
+        Assert.True(IntakeRules.IsVerified(Message(("Authentication-Results", ExchangePass)), Pat, Topmost));
+    }
+
+    [Fact]
+    public void With_no_verification_setting_nothing_verifies()
+    {
+        Assert.False(IntakeRules.IsVerified(Message(("Authentication-Results", ExchangePass)), Pat, new SenderVerificationOptions()));
+    }
+
+    [Theory]
+    // A verdict inside another clause's value, a comment or a quoted string isn't the DMARC verdict.
+    [InlineData("mx.contoso.com; spf=pass smtp.mailfrom=dmarc=pass@evil.example; dmarc=fail header.from=contoso.com")]
+    [InlineData("mx.contoso.com; dkim=pass header.d=evil.example header.b=header.from=contoso.com; dmarc=pass header.from=evil.example")]
+    [InlineData("mx.contoso.com; dmarc=fail (dmarc=pass header.from=contoso.com) header.from=contoso.com")]
+    [InlineData("mx.contoso.com; dmarc=fail reason=\"dmarc=pass; header.from=contoso.com\" header.from=contoso.com")]
+    // Two DMARC verdicts, a repeated property, or a malformed header are refused rather than guessed at.
+    [InlineData("mx.contoso.com; dmarc=fail header.from=contoso.com; dmarc=pass header.from=contoso.com")]
+    [InlineData("mx.contoso.com; dmarc=pass header.from=contoso.com; dmarc=fail header.from=contoso.com")]
+    [InlineData("mx.contoso.com; dmarc=pass header.from=evil.example header.from=contoso.com")]
+    [InlineData("mx.contoso.com; dmarc=pass header.from=contoso.com header.from=evil.example")]
+    [InlineData("mx.contoso.com; dmarc=pass header.from=contoso.com (unclosed")]
+    [InlineData("mx.contoso.com; dmarc=pass header.from=contoso.com stray")]
+    [InlineData("mx.contoso.com dmarc=pass header.from=contoso.com")]
+    public void Only_the_dmarc_clauses_own_verdict_and_domain_count(string results)
+    {
+        Assert.False(IntakeRules.IsVerified(Message(("Authentication-Results", results)), Pat, new SenderVerificationOptions { AuthServId = "mx.contoso.com" }));
+    }
+
+    [Theory]
+    [InlineData("mx.contoso.com; dkim=pass reason=\"2048-bit key; good\" header.d=contoso.com; dmarc=pass (p=reject dis=none) header.from=contoso.com")]
+    [InlineData("mx.contoso.com 1; dmarc/1=PASS header.from=Contoso.com.")]
+    [InlineData("mx.contoso.com;dmarc=pass(p=reject)header.from=contoso.com")]
+    public void Well_formed_headers_with_comments_quotes_and_versions_verify(string results)
+    {
+        Assert.True(IntakeRules.IsVerified(Message(("Authentication-Results", results)), Pat, new SenderVerificationOptions { AuthServId = "mx.contoso.com" }));
     }
 
     [Theory]
@@ -59,14 +95,14 @@ public sealed class IntakeRulesTests
     [InlineData("compauth=pass reason=100 header.from=contoso.com")]
     public void Anything_short_of_dmarc_pass_for_the_senders_domain_is_unverified(string results)
     {
-        Assert.False(IntakeRules.IsVerified(Message(("Authentication-Results", results)), Pat, new SenderVerificationOptions()));
+        Assert.False(IntakeRules.IsVerified(Message(("Authentication-Results", results)), Pat, Topmost));
     }
 
     [Fact]
     public void Only_the_topmost_header_counts_so_a_forged_one_below_it_is_ignored()
     {
         var forgedBelow = Message(("Authentication-Results", "dmarc=fail action=none header.from=contoso.com"), ("Authentication-Results", ExchangePass));
-        Assert.False(IntakeRules.IsVerified(forgedBelow, Pat, new SenderVerificationOptions()));
+        Assert.False(IntakeRules.IsVerified(forgedBelow, Pat, Topmost));
     }
 
     [Fact]
@@ -89,8 +125,12 @@ public sealed class IntakeRulesTests
     public void Composite_auth_and_exchange_internal_mail_count_only_when_turned_on()
     {
         var compauth = Message(("Authentication-Results", "dmarc=none action=none header.from=contoso.com;compauth=pass reason=703"));
-        Assert.False(IntakeRules.IsVerified(compauth, Pat, new SenderVerificationOptions()));
-        Assert.True(IntakeRules.IsVerified(compauth, Pat, new SenderVerificationOptions { AcceptCompositeAuthPass = true }));
+        Assert.False(IntakeRules.IsVerified(compauth, Pat, Topmost));
+        Assert.True(IntakeRules.IsVerified(compauth, Pat, new SenderVerificationOptions { UseTopmostHeader = true, AcceptCompositeAuthPass = true }));
+
+        // Composite auth still needs the DMARC clause to name the sender's domain.
+        var otherDomain = Message(("Authentication-Results", "dmarc=none action=none header.from=evil.example;compauth=pass reason=703"));
+        Assert.False(IntakeRules.IsVerified(otherDomain, Pat, new SenderVerificationOptions { UseTopmostHeader = true, AcceptCompositeAuthPass = true }));
 
         var internalMail = Message(("X-MS-Exchange-Organization-AuthAs", "Internal"));
         Assert.False(IntakeRules.IsVerified(internalMail, Pat, new SenderVerificationOptions()));
@@ -133,14 +173,37 @@ public sealed class IntakeRulesTests
         var message = Message();
         var key = IntakeRules.MessageKey(message);
         Assert.Equal(64, key.Length);
-        Assert.Equal(key, IntakeRules.MessageKey(message with { ProviderId = "other" }));
-        Assert.NotEqual(key, IntakeRules.MessageKey(message with { InternetMessageId = null }));
+        // Keyed by the mailbox's id, never the sender-chosen Message-ID.
+        Assert.Equal(key, IntakeRules.MessageKey(message with { InternetMessageId = "<other@contoso.com>" }));
+        Assert.NotEqual(key, IntakeRules.MessageKey(message with { ProviderId = "id-2" }));
 
         var id = IntakeRules.StableId(message.ReceivedAt, key);
         Assert.Equal(id, IntakeRules.StableId(message.ReceivedAt, key));
         Assert.Equal(7, id.Version);
         Assert.True(id.CompareTo(IntakeRules.StableId(message.ReceivedAt.AddSeconds(1), key)) < 0);
-        Assert.NotEqual(id, IntakeRules.StableId(message.ReceivedAt, IntakeRules.MessageKey(message with { InternetMessageId = "<m2@contoso.com>" })));
+        Assert.NotEqual(id, IntakeRules.StableId(message.ReceivedAt, IntakeRules.MessageKey(message with { ProviderId = "id-2" })));
+    }
+
+    [Theory]
+    [InlineData("plain", 10, false, "plain")]
+    [InlineData("a\u0000b\u0007c", 10, false, "abc")]
+    [InlineData("line\nbreak\ttab\r", 20, false, "linebreaktab")]
+    [InlineData("line\r\nbreak\ttab", 20, true, "line\nbreak\ttab")]
+    [InlineData("exactly10!", 10, false, "exactly10!")]
+    [InlineData("eleven chars", 10, false, "eleven ch…")]
+    [InlineData("12345678\uD83D\uDE00x", 10, false, "12345678…")]
+    [InlineData("1234567\uD83D\uDE00xy", 10, false, "1234567\uD83D\uDE00…")]
+    public void Clean_text_is_safe_to_store_and_cut_between_whole_characters(string text, int max, bool multiline, string expected)
+    {
+        Assert.Equal(expected, IntakeRules.Clean(text, max, multiline));
+    }
+
+    [Fact]
+    public void Unpaired_surrogates_are_dropped()
+    {
+        // Built at run time: attribute arguments can't carry unpaired surrogates.
+        var text = string.Concat("lone", ((char)0xD83D).ToString(), " surrogate", ((char)0xDE00).ToString());
+        Assert.Equal("lone surrogate", IntakeRules.Clean(text, 30));
     }
 
     [Theory]

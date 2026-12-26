@@ -1,9 +1,10 @@
 namespace Noetrum.Modules.EmailIntake.Application;
 
 /// <summary>A message as a mailbox hands it over, whatever the protocol.</summary>
-/// <param name="ProviderId">The mailbox's own id for the message, used to mark it read.</param>
+/// <param name="ProviderId">The mailbox's own immutable id for the message: used to mark it read and as its key.</param>
 /// <param name="Headers">Internet headers in the order they appear, topmost (most recently added) first.</param>
 /// <param name="Body">Plain text.</param>
+/// <param name="TooLarge">The body and headers were over the size limit and weren't read; such messages are refused.</param>
 public sealed record MailboxMessage(
     string ProviderId,
     string? InternetMessageId,
@@ -11,7 +12,8 @@ public sealed record MailboxMessage(
     string Subject,
     string Body,
     IReadOnlyList<KeyValuePair<string, string>> Headers,
-    DateTimeOffset ReceivedAt);
+    DateTimeOffset ReceivedAt,
+    bool TooLarge = false);
 
 /// <summary>Reads a mailbox. Implementations: Microsoft Graph (IMAP can follow).</summary>
 public interface IMailboxClient

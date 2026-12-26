@@ -23,6 +23,7 @@ namespace Noetrum.Modules.EmailIntake.Data.Migrations
                     mailbox_key = table.Column<string>(type: "character varying(63)", maxLength: 63, nullable: false),
                     message_key = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     sender = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: true),
+                    person_id = table.Column<Guid>(type: "uuid", nullable: true),
                     subject = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     outcome = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                     reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
@@ -43,16 +44,16 @@ namespace Noetrum.Modules.EmailIntake.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_messages_person_id_processed_at",
+                schema: "email_intake",
+                table: "messages",
+                columns: new[] { "person_id", "processed_at" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_messages_processed_at",
                 schema: "email_intake",
                 table: "messages",
                 column: "processed_at");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_messages_sender_processed_at",
-                schema: "email_intake",
-                table: "messages",
-                columns: new[] { "sender", "processed_at" });
         }
 
         /// <inheritdoc />

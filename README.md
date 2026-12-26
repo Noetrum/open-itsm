@@ -402,33 +402,47 @@ Each message goes through these checks in order:
 2. **Sender verification.** A From address is easy to forge, so mail only counts when the
    receiving mail system vouches for it (see below). With no verification setting turned on,
    nothing is processed.
-3. **One active person.** Exactly one active person must have the sender's address. Unknown and
+3. **Allowed domain.** The sender's domain must be in `AllowedSenderDomains` (required). Senders
+   are matched to people by the email address the identity provider gives them, so list only
+   domains your identity provider is the authority for.
+4. **One active person.** Exactly one active person must have the sender's address. Unknown and
    shared addresses are refused.
-4. **Reply or new item.** If the subject names an item the sender requested and it isn't closed,
+5. **Hourly limit.** Each person can send at most `MaxMessagesPerSenderPerHour` new items and
+   replies an hour (default 20).
+6. **Reply or new item.** If the subject names an item the sender requested and it isn't closed,
    the new text becomes a public note on it; the quoted thread is dropped. Otherwise a new item of
    the mailbox's `DefaultTypeKey` is raised for the sender, with the subject as its title and the
    body as its description, and the type's defaults. Priority, routing and extension fields can't
    be set by email.
-5. **Hourly limit.** Each sender can raise at most `MaxItemsPerSenderPerHour` new items an hour
-   (default 20).
 
 **Refused mail.** Senders are never told why mail was refused, so the mailbox can't be used to
 bounce mail at third parties or to probe which addresses are known.
 
 **Processing log.** Every message is marked read and recorded once with its outcome (`Created`,
-`Replied`, `Ignored` or `Rejected`). Reading a message again changes nothing. The log holds sender
-addresses and subjects, and is deleted after `Retention` (30 days).
+`Replied`, `Ignored`, `Rejected` or `Failed`). Reading a message again changes nothing. The log
+holds sender addresses and subjects, and is deleted after `Retention` (30 days).
 
-**Several instances.** A Postgres advisory lock lets only one instance read a given mailbox at a
-time.
+**Failures.**
+
+- Text is cleaned before it's stored: no control characters, and cut between whole characters.
+- Messages over 4 MiB aren't read; they're refused.
+- A message that fails in three polls running is recorded as `Failed` and marked read, so it can't
+  block the mailbox. If the database is unavailable, the poll stops instead.
+- One mailbox failing doesn't stop the others.
+- `Enabled` is checked on every poll, so intake can be switched off without a restart.
+
+**Several instances.** A Postgres session advisory lock lets only one instance read a given mailbox
+at a time. This needs a direct connection or a session-mode pooler, not PgBouncer in transaction
+mode or Npgsql multiplexing.
 
 Configuration (all off by default):
 
 ```json
 "EmailIntake": {
   "Enabled": true,
+  "AllowedSenderDomains": [ "example.com" ],
   "IgnoreSenders": [ "noreply@example.com" ],
-  "SenderVerification": { "TrustExchangeInternal": true },
+  "SenderVerification": { "UseTopmostHeader": true, "TrustExchangeInternal": true },
   "Mailboxes": [
     {
       "Key": "servicedesk",
@@ -452,8 +466,9 @@ in the tenant.
 
 | Setting | Accepts |
 |---------|---------|
-| *(default)* | `dmarc=pass` for the sender's domain (`header.from`) in the topmost `Authentication-Results` header, which Exchange Online adds above any the sender wrote |
-| `AuthServId` | The same check, but only in headers with this authserv-id, for mail servers that add one |
+| *(none set)* | Nothing: no mail is processed |
+| `UseTopmostHeader` | For Exchange Online: `dmarc=pass` for the sender's domain in the topmost `Authentication-Results` header, which Exchange adds above any the sender wrote |
+| `AuthServId` | The same check in the first header with this authserv-id, for mail servers that add one. The server should strip incoming headers claiming its id |
 | `AcceptCompositeAuthPass` | Also Microsoft 365 `compauth=pass` when DMARC didn't pass (for domains without a DMARC record) |
 | `TrustExchangeInternal` | Mail Exchange marks as sent inside your organization (`X-MS-Exchange-Organization-AuthAs: Internal`) |
 | `AllowUnverifiedSenders` | Any From address. Development only: anyone could raise items as anyone. It logs a warning |
