@@ -109,6 +109,23 @@ public sealed partial class LifecycleService(
         return MetadataResult.Success(new LifecycleDefinition(NewId(), typeKey, statuses!.Key, request.InitialStatus, ToJson(request.Transitions ?? new Dictionary<string, IReadOnlyList<string>>())));
     }
 
+    /// <summary>Validates a replacement for a tracked lifecycle against <paramref name="hierarchy"/> and applies it, without saving.</summary>
+    internal static MetadataError? ApplyUpdate(LifecycleDefinition existing, SetLifecycleRequest request, TypeHierarchy hierarchy)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(request);
+        if (Check(existing.TypeKey, request, hierarchy) is { } invalid)
+        {
+            return invalid;
+        }
+
+        hierarchy.TryGetList(request.StatusListKey, out var statuses);
+        existing.StatusListKey = statuses!.Key;
+        existing.InitialStatus = request.InitialStatus;
+        existing.Transitions = ToJson(request.Transitions ?? new Dictionary<string, IReadOnlyList<string>>());
+        return null;
+    }
+
     private static MetadataError? Check(string typeKey, SetLifecycleRequest request, TypeHierarchy hierarchy)
     {
         if (!hierarchy.TryResolve(typeKey, out var resolved))

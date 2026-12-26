@@ -6071,6 +6071,13 @@
             }
           },
           {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "Idempotency-Key",
             "in": "header",
             "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
@@ -13907,6 +13914,9 @@
             "items": {
               "$ref": "#/components/schemas/PackageItemResult"
             }
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PackageImportMode"
           }
         }
       },
@@ -14138,6 +14148,13 @@
           "Assignee",
           "AssignmentGroup"
         ]
+      },
+      "PackageImportMode": {
+        "enum": [
+          "Add",
+          "Update"
+        ],
+        "default": "Add"
       },
       "PackageItemResult": {
         "required": [

@@ -49,6 +49,7 @@ export function MetadataPackagePage() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [pkg, setPkg] = useState<MetadataPackage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [update, setUpdate] = useState(false);
 
   const runExport = async () => {
     setExporting(true);
@@ -78,7 +79,14 @@ export function MetadataPackagePage() {
       return;
     }
     setPkg(parsed.pkg);
-    check.mutate({ pkg: parsed.pkg, dryRun: true });
+    check.mutate({ pkg: parsed.pkg, dryRun: true, update });
+  };
+
+  // The check must match the import, so changing the mode checks the package again.
+  const changeMode = (next: boolean) => {
+    setUpdate(next);
+    save.reset();
+    if (pkg) check.mutate({ pkg, dryRun: true, update: next });
   };
 
   const done = save.data;
@@ -116,6 +124,16 @@ export function MetadataPackagePage() {
           The package is checked first and nothing changes until you import it. Imports only add: new lists, types, fields, rules and lifecycles, and new
           values and labels on existing lists. Values are never removed or deactivated. If anything else differs here, nothing is imported.
         </p>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={update} onChange={(e) => changeMode(e.target.checked)} />
+          <span>
+            Update existing definitions
+            <span className="block text-xs text-muted-foreground">
+              Lists, rules and lifecycles that differ here take the package&apos;s version, including deactivated values. Nothing is deleted, and types and
+              fields still can&apos;t change.
+            </span>
+          </span>
+        </label>
         <Label htmlFor="package-file">Package file</Label>
         <input
           id="package-file"
@@ -152,7 +170,7 @@ export function MetadataPackagePage() {
           ) : (
             <div className="flex flex-wrap items-center gap-3">
               {canApply(report) ? (
-                <Button disabled={save.isPending || !pkg} onClick={() => pkg && save.mutate({ pkg, dryRun: false })}>
+                <Button disabled={save.isPending || !pkg} onClick={() => pkg && save.mutate({ pkg, dryRun: false, update })}>
                   {save.isPending ? "Importing…" : "Import"}
                 </Button>
               ) : (

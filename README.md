@@ -277,6 +277,17 @@ Imports only add things:
   existing list or value changes: values are never removed, deactivated, moved or recategorized.
 - An entry that exists with a different definition is a conflict and is never overwritten.
 
+Add `?mode=update` (the **Update existing definitions** option in the web app) to also change what the
+API can change. A dry run in this mode lists each change:
+
+- An existing list takes the package's name, description and, for each value the package lists, its
+  label, order, active flag, state category and parent. Values the package leaves out stay as they are.
+  The checks the list update endpoint makes still apply, such as a lifecycle still needing its statuses.
+- An existing rule takes the package's definition. Its kind can't change; that is still a conflict.
+- An existing lifecycle takes the package's status list, initial status and transitions.
+- Types and fields can't be changed once created, so differences in them are still conflicts.
+- Nothing is ever deleted. `mode` is `add` (the default) or `update`; anything else is a 400.
+
 Each entry is checked as the API call that creates it would be, against the metadata as it will be after
 the entries before it. Types are checked after their parents, wherever they appear in the package. The
 report lists every entry as created, updated, unchanged, conflicting or invalid. If any entry conflicts or

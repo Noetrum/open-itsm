@@ -982,12 +982,16 @@ export async function exportMetadataPackage(): Promise<MetadataPackage> {
   return unwrap(await api.GET("/api/v1/metadata/package"));
 }
 
-/** Imports a package, or with dryRun only reports what would happen. A refused package (422) resolves with its report. */
+/**
+ * Imports a package, or with dryRun only reports what would happen. A refused package (422) resolves with its report.
+ * Update mode also changes existing lists, rules and lifecycles to match the package.
+ */
 export function useImportMetadataPackage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ pkg, dryRun }: { pkg: MetadataPackage; dryRun: boolean }) => {
-      const result = await api.POST("/api/v1/metadata/package/import", { params: { query: { dryRun } }, body: pkg });
+    mutationFn: async ({ pkg, dryRun, update = false }: { pkg: MetadataPackage; dryRun: boolean; update?: boolean }) => {
+      const query = update ? { dryRun, mode: "update" } : { dryRun };
+      const result = await api.POST("/api/v1/metadata/package/import", { params: { query }, body: pkg });
       if (result.response.status === 422 && result.error) return result.error as MetadataImportResult;
       return unwrap(result);
     },

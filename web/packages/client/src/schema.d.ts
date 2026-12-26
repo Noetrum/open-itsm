@@ -2883,6 +2883,7 @@ export interface components {
             applied: boolean;
             dryRun: boolean;
             items: components["schemas"]["PackageItemResult"][];
+            mode?: components["schemas"]["PackageImportMode"];
         };
         MetadataPackage: {
             /** Format: int32 */
@@ -2943,6 +2944,11 @@ export interface components {
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
+        /**
+         * @default Add
+         * @enum {unknown}
+         */
+        PackageImportMode: "Add" | "Update";
         PackageItemResult: {
             kind: string;
             key: string;
@@ -7950,6 +7956,7 @@ export interface operations {
         parameters: {
             query?: {
                 dryRun?: boolean;
+                mode?: string;
             };
             header?: {
                 /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */

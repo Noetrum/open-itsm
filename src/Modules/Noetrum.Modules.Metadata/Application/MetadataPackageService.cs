@@ -8,9 +8,10 @@ using Npgsql;
 namespace Noetrum.Modules.Metadata.Application;
 
 /// <summary>
-/// Exports admin-defined metadata as a package and imports packages. An import only adds: new lists, types,
-/// fields, rules and lifecycles, and new or relabelled values on existing lists. Anything else that differs is
-/// a conflict. Every entry is checked as the API call that creates it would check it, against the metadata as it
+/// Exports admin-defined metadata as a package and imports packages. By default an import only adds: new lists,
+/// types, fields, rules and lifecycles, and new or relabelled values on existing lists. Anything else that differs
+/// is a conflict. In <see cref="PackageImportMode.Update"/> mode lists, rules and lifecycles that differ take the
+/// package's definition, as their update endpoints would; nothing is deleted. Every entry is checked as the API call that creates it would check it, against the metadata as it
 /// will be after the entries before it, and the whole package is saved in one transaction or not at all.
 /// </summary>
 public sealed partial class MetadataPackageService(
@@ -58,7 +59,8 @@ public sealed partial class MetadataPackageService(
         return new MetadataPackage(MetadataPackage.CurrentFormatVersion, lists, types);
     }
 
-    public async Task<MetadataResult<MetadataImportResult>> ImportAsync(MetadataPackage package, bool dryRun, CancellationToken cancellationToken)
+    public async Task<MetadataResult<MetadataImportResult>> ImportAsync(
+        MetadataPackage package, bool dryRun, PackageImportMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
         if (CheckShape(package) is { } invalid)
@@ -69,11 +71,12 @@ public sealed partial class MetadataPackageService(
         var state = await LoadAsync(tracked: true, cancellationToken);
         var knownProblems = state.Hierarchy().Problems.ToHashSet(StringComparer.Ordinal);
         var results = new List<PackageItemResult>();
+        var update = mode == PackageImportMode.Update;
 
         foreach (var list in package.ValueLists ?? [])
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(ImportList(state, list));
+            results.Add(ImportList(state, list, update));
         }
 
         // Parents first in every pass: a child's fields, rules and lifecycle can depend on its parent's.
@@ -81,26 +84,26 @@ public sealed partial class MetadataPackageService(
         foreach (var type in types)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(ImportType(state, type));
+            results.Add(ImportType(state, type, update));
         }
 
         foreach (var type in types)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.AddRange((type.Fields ?? []).Select(field => ImportField(state, type.Key, field)));
+            results.AddRange((type.Fields ?? []).Select(field => ImportField(state, type.Key, field, update)));
         }
 
         foreach (var type in types)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.AddRange((type.Rules ?? []).Select(rule => ImportRule(state, type.Key, rule)));
+            results.AddRange((type.Rules ?? []).Select(rule => ImportRule(state, type.Key, rule, update)));
         }
 
         foreach (var type in types)
         {
             if (type.Lifecycle is { } lifecycle)
             {
-                results.Add(ImportLifecycle(state, type.Key, lifecycle));
+                results.Add(ImportLifecycle(state, type.Key, lifecycle, update));
             }
         }
 
@@ -114,8 +117,8 @@ public sealed partial class MetadataPackageService(
         if (dryRun || failed > 0)
         {
             db.ChangeTracker.Clear();
-            LogNotApplied(logger, dryRun, changes, failed);
-            return MetadataResult.Success(new MetadataImportResult(Applied: false, dryRun, results));
+            LogNotApplied(logger, dryRun, mode, changes, failed);
+            return MetadataResult.Success(new MetadataImportResult(Applied: false, dryRun, results, mode));
         }
 
         try
@@ -133,8 +136,8 @@ public sealed partial class MetadataPackageService(
             registry.Invalidate();
         }
 
-        LogImported(logger, changes);
-        return MetadataResult.Success(new MetadataImportResult(Applied: true, DryRun: false, results));
+        LogImported(logger, mode, changes);
+        return MetadataResult.Success(new MetadataImportResult(Applied: true, DryRun: false, results, mode));
     }
 
     private static MetadataError? CheckShape(MetadataPackage package)
@@ -205,7 +208,7 @@ public sealed partial class MetadataPackageService(
         return ordered;
     }
 
-    private PackageItemResult ImportList(PackageState state, CreateValueListRequest request)
+    private PackageItemResult ImportList(PackageState state, CreateValueListRequest request, bool update)
     {
         const string Kind = "valueList";
         var key = request.Key ?? string.Empty;
@@ -247,27 +250,32 @@ public sealed partial class MetadataPackageService(
         differences.AddRange(items
             .Where(i => i.Key is not null && byKey.TryGetValue(i.Key, out var current) && !SameAttributes(current, i))
             .Select(i => $"value {i.Key}"));
-        if (differences.Count > 0)
+        if (differences.Count > 0 && !update)
         {
             return Result(Kind, key, PackageOutcome.Conflict,
                 $"Differs from this environment's: {string.Join(", ", differences)}. Only new values and labels are imported.");
         }
 
         var added = items.Where(i => i.Key is null || !byKey.ContainsKey(i.Key)).ToList();
-        var labels = items.Where(i => i.Key is not null && byKey.ContainsKey(i.Key)).ToDictionary(i => i.Key, i => i.Label, StringComparer.Ordinal);
-        if (added.Count == 0 && labels.All(l => SameText(byKey[l.Key].Label, l.Value)))
+        var packaged = items.Where(i => i.Key is not null && byKey.ContainsKey(i.Key)).ToDictionary(i => i.Key, StringComparer.Ordinal);
+        var relabelled = packaged.Values.Where(i => !SameText(byKey[i.Key].Label, i.Label)).Select(i => $"label of {i.Key}").ToList();
+        if (differences.Count == 0 && added.Count == 0 && relabelled.Count == 0)
         {
             return Result(Kind, key, PackageOutcome.Unchanged);
         }
 
-        // Existing values keep everything but their label; new values follow them unless the package orders them.
+        // Existing values keep everything but their label (in update mode, everything the package gives); values the
+        // package leaves out stay as they are. New values follow the existing ones unless the package orders them.
         var last = existing.Items.Count == 0 ? 0 : existing.Items.Max(i => i.SortOrder);
         var merged = new UpdateValueListRequest(
-            existing.Name,
-            existing.Description,
+            update ? request.Name ?? existing.Name : existing.Name,
+            update ? request.Description : existing.Description,
             [
-                .. existing.Items.OrderBy(i => i.SortOrder).Select(i =>
-                    new ValueListItemRequest(i.Key, labels.GetValueOrDefault(i.Key, i.Label), i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)),
+                .. existing.Items.OrderBy(i => i.SortOrder).Select(i => packaged.TryGetValue(i.Key, out var p)
+                    ? update
+                        ? p with { SortOrder = p.SortOrder ?? i.SortOrder }
+                        : new ValueListItemRequest(i.Key, p.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)
+                    : new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)),
                 .. added.Select((i, n) => i with { SortOrder = i.SortOrder ?? last + ((n + 1) * 10) }),
             ]);
         if (valueLists.ApplyUpdate(existing, merged, state.Hierarchy()) is { } error)
@@ -277,10 +285,10 @@ public sealed partial class MetadataPackageService(
 
         // Item changes alone don't touch the list row; updating it moves the ETag and catches a concurrent edit.
         db.Entry(existing).Property(l => l.Name).IsModified = true;
-        return Result(Kind, key, PackageOutcome.Updated);
+        return Changed(Kind, key, [.. differences, .. relabelled, .. added.Select(i => $"new value {i.Key}")]);
     }
 
-    private PackageItemResult ImportType(PackageState state, PackageType type)
+    private PackageItemResult ImportType(PackageState state, PackageType type, bool update)
     {
         const string Kind = "type";
         var hierarchy = state.Hierarchy();
@@ -298,7 +306,7 @@ public sealed partial class MetadataPackageService(
             AddIf(differences, existing.IsAbstract != type.IsAbstract, "isAbstract");
             return differences.Count == 0
                 ? Result(Kind, type.Key!, PackageOutcome.Unchanged)
-                : Result(Kind, type.Key!, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.");
+                : Result(Kind, type.Key!, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.{Immutable(update, "Types")}");
         }
 
         if (type.Name is null || type.ParentKey is null)
@@ -317,13 +325,16 @@ public sealed partial class MetadataPackageService(
         return Result(Kind, type.Key!, PackageOutcome.Created);
     }
 
-    private PackageItemResult ImportField(PackageState state, string typeKey, AddFieldRequest request)
+    private PackageItemResult ImportField(PackageState state, string typeKey, AddFieldRequest request, bool update)
     {
         const string Kind = "field";
         var key = $"{typeKey}.{request.Key}";
         if (state.Fields.FirstOrDefault(f => f.TypeKey == typeKey && f.Key == request.Key) is { } existing)
         {
-            return Compared(Kind, key, FieldDifferences(ToRequest(existing), request));
+            var differences = FieldDifferences(ToRequest(existing), request);
+            return differences.Count == 0
+                ? Result(Kind, key, PackageOutcome.Unchanged)
+                : Result(Kind, key, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.{Immutable(update, "Fields")}");
         }
 
         var planned = metadata.PlanField(typeKey, request, state.Hierarchy());
@@ -337,13 +348,26 @@ public sealed partial class MetadataPackageService(
         return Result(Kind, key, PackageOutcome.Created);
     }
 
-    private PackageItemResult ImportRule(PackageState state, string typeKey, AddRuleRequest request)
+    private PackageItemResult ImportRule(PackageState state, string typeKey, AddRuleRequest request, bool update)
     {
         const string Kind = "rule";
         var key = $"{typeKey}.{request.RuleKey}";
         if (state.Rules.FirstOrDefault(r => r.TypeKey == typeKey && r.RuleKey == request.RuleKey) is { } existing)
         {
-            return Compared(Kind, key, RuleDifferences(ToRequest(existing), request));
+            var differences = RuleDifferences(ToRequest(existing), request);
+            if (differences.Count == 0 || !update)
+            {
+                return Compared(Kind, key, differences);
+            }
+
+            if (existing.Kind != request.Kind)
+            {
+                return Result(Kind, key, PackageOutcome.Conflict, "A rule's kind can't change. Delete the rule here first to import it.");
+            }
+
+            return metadata.ApplyRuleUpdate(existing, request, state.Hierarchy()) is { } error
+                ? Failed(Kind, key, error)
+                : Changed(Kind, key, differences);
         }
 
         var planned = metadata.PlanRule(typeKey, request, state.Hierarchy());
@@ -357,7 +381,7 @@ public sealed partial class MetadataPackageService(
         return Result(Kind, key, PackageOutcome.Created);
     }
 
-    private PackageItemResult ImportLifecycle(PackageState state, string typeKey, SetLifecycleRequest request)
+    private PackageItemResult ImportLifecycle(PackageState state, string typeKey, SetLifecycleRequest request, bool update)
     {
         const string Kind = "lifecycle";
         var hierarchy = state.Hierarchy();
@@ -368,7 +392,15 @@ public sealed partial class MetadataPackageService(
             AddIf(differences, current.StatusListKey != request.StatusListKey, "statusListKey");
             AddIf(differences, current.InitialStatus != request.InitialStatus, "initialStatus");
             AddIf(differences, !SameTransitions(current.Transitions!, request.Transitions), "transitions");
-            return Compared(Kind, typeKey, differences);
+            if (differences.Count == 0 || !update)
+            {
+                return Compared(Kind, typeKey, differences);
+            }
+
+            var stored = state.Lifecycles.Single(l => l.TypeKey == typeKey);
+            return LifecycleService.ApplyUpdate(stored, request, hierarchy) is { } error
+                ? Failed(Kind, typeKey, error)
+                : Changed(Kind, typeKey, differences);
         }
 
         var planned = lifecycles.PlanNew(typeKey, request, hierarchy);
@@ -452,6 +484,11 @@ public sealed partial class MetadataPackageService(
             ? Result(kind, key, PackageOutcome.Unchanged)
             : Result(kind, key, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.");
 
+    private static PackageItemResult Changed(string kind, string key, IEnumerable<string> changes) =>
+        Result(kind, key, PackageOutcome.Updated, $"Changes: {string.Join(", ", changes)}.");
+
+    private static string Immutable(bool update, string what) => update ? $" {what} can't be changed once created." : string.Empty;
+
     private static PackageItemResult Failed(string kind, string key, MetadataError error) =>
         new(kind, key, error.Kind == MetadataErrorKind.Conflict ? PackageOutcome.Conflict : PackageOutcome.Invalid,
             [.. error.Errors.SelectMany(e => e.Value.Select(m => e.Key.Length == 0 ? m : $"{e.Key}: {m}"))]);
@@ -505,11 +542,11 @@ public sealed partial class MetadataPackageService(
     [LoggerMessage(EventId = 3230, Level = LogLevel.Information, Message = "Exported a metadata package with {Lists} value lists and {Types} types")]
     private static partial void LogExported(ILogger logger, int lists, int types);
 
-    [LoggerMessage(EventId = 3231, Level = LogLevel.Information, Message = "Imported a metadata package: {Changes} changes")]
-    private static partial void LogImported(ILogger logger, int changes);
+    [LoggerMessage(EventId = 3231, Level = LogLevel.Information, Message = "Imported a metadata package ({Mode} mode): {Changes} changes")]
+    private static partial void LogImported(ILogger logger, PackageImportMode mode, int changes);
 
-    [LoggerMessage(EventId = 3232, Level = LogLevel.Information, Message = "Metadata package not applied (dry run {DryRun}): {Changes} changes, {Failed} conflicting or invalid entries")]
-    private static partial void LogNotApplied(ILogger logger, bool dryRun, int changes, int failed);
+    [LoggerMessage(EventId = 3232, Level = LogLevel.Information, Message = "Metadata package not applied (dry run {DryRun}, {Mode} mode): {Changes} changes, {Failed} conflicting or invalid entries")]
+    private static partial void LogNotApplied(ILogger logger, bool dryRun, PackageImportMode mode, int changes, int failed);
 
     [LoggerMessage(EventId = 3233, Level = LogLevel.Warning, Message = "Metadata package import lost a race with another change")]
     private static partial void LogImportRaced(ILogger logger, Exception exception);
