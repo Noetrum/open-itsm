@@ -239,7 +239,8 @@ Planned in milestones, roughly in this order:
   one approver completes a stage, a rejection rejects; separation of duties; changes can't start work unapproved,
   and edits to what was approved need approval again. Web: an approvals panel on changes, an Approvals page for
   approvers, and a policy editor. Approvers and requesters are notified, and `workitem.approval_*` events
-  reach integrations. Next: approval reminders and timeouts.
+  reach integrations. Approvers of a stage left waiting are reminded daily, up to three times (built).
+  Next: approval timeouts.
 - Related work items (built): incident caused by problem, fixed by change, duplicate of, related to, with
   row-level security on both ends and a panel on the ticket page.
 

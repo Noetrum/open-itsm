@@ -13278,7 +13278,8 @@
           "SlaBreached",
           "Automation",
           "ApprovalRequested",
-          "ApprovalCompleted"
+          "ApprovalCompleted",
+          "ApprovalReminder"
         ]
       },
       "NotificationPage": {

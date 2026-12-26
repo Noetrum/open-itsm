@@ -10,6 +10,7 @@ internal static class NotificationText
         NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null, string? approvalStatus = null) => kind switch
         {
             NotificationKind.ApprovalRequested => $"{item.Number} needs your approval",
+            NotificationKind.ApprovalReminder => $"{item.Number} is still waiting for your approval",
             NotificationKind.ApprovalCompleted => approvalStatus switch
             {
                 "Approved" => $"{item.Number} was approved",
@@ -48,7 +49,7 @@ internal static class NotificationText
     public static string EmailBody(Notification notification, Uri appBaseUrl, string? fullNote)
     {
         // Approvers may not be able to open the change itself; the Approvals page shows what they need.
-        var link = notification.Kind == NotificationKind.ApprovalRequested
+        var link = notification.Kind is NotificationKind.ApprovalRequested or NotificationKind.ApprovalReminder
             ? new Uri(appBaseUrl, "approvals")
             : new Uri(appBaseUrl, $"work-items/{notification.WorkItemId:D}");
         var body = new StringBuilder()

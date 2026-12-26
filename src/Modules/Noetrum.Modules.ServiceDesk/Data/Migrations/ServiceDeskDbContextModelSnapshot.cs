@@ -40,6 +40,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("current_stage");
 
+                    b.Property<DateTimeOffset?>("LastRemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_reminded_at");
+
                     b.Property<Guid>("PolicyId")
                         .HasColumnType("uuid")
                         .HasColumnName("policy_id");
@@ -60,6 +64,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("policy_revision");
 
+                    b.Property<int>("RemindersSent")
+                        .HasColumnType("integer")
+                        .HasColumnName("reminders_sent");
+
                     b.Property<string>("RequestComment")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -72,6 +80,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.Property<Guid>("RequestedById")
                         .HasColumnType("uuid")
                         .HasColumnName("requested_by_id");
+
+                    b.Property<DateTimeOffset?>("StageStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stage_started_at");
 
                     b.Property<string>("Stages")
                         .IsRequired()

@@ -24,7 +24,7 @@ public sealed class AutomationOptions
 
     /// <summary>
     /// The most matching work items one scheduled run looks at, least recently changed first, when skipping those
-    /// it has already acted on. Items beyond this wait until earlier ones change or stop matching.
+    /// it has already acted on. The next run continues after the last one looked at, starting over past the end.
     /// </summary>
     public int MaxScheduledCandidates { get; set; } = 1000;
 

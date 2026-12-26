@@ -45,6 +45,7 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
 
         // And ScheduledRuleRunner.RunDueAsync.
         ["Automation:RunScheduler"] = "false",
+        ["Approvals:RunReminders"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-team-leads:0"] = "team_lead",

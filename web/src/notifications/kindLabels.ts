@@ -11,5 +11,6 @@ export const kindLabels: Record<NotificationKind, string> = {
   SlaBreached: "An item assigned to me (or my group) missed its SLA target",
   Automation: "An automation rule sent me a message",
   ApprovalRequested: "A change needs my approval",
+  ApprovalReminder: "A change is still waiting for my approval",
   ApprovalCompleted: "A change approval I requested, or on a change assigned to me, finished",
 };

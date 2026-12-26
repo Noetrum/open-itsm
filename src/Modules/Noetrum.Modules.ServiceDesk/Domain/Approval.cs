@@ -50,6 +50,7 @@ public sealed class Approval
         Stages = stages;
         RequestedById = requestedById;
         RequestedAt = requestedAt;
+        StageStartedAt = requestedAt;
     }
 
     public Guid Id { get; private init; }
@@ -80,8 +81,36 @@ public sealed class Approval
 
     public DateTimeOffset? CompletedAt { get; private set; }
 
+    /// <summary>When the current stage began waiting; null for requests made before this was recorded (use <see cref="RequestedAt"/>).</summary>
+    [AuditIgnore]
+    public DateTimeOffset? StageStartedAt { get; private set; }
+
+    /// <summary>When the current stage's approvers were last reminded; null if they haven't been.</summary>
+    [AuditIgnore]
+    public DateTimeOffset? LastRemindedAt { get; private set; }
+
+    /// <summary>Reminders sent for the current stage.</summary>
+    [AuditIgnore]
+    public int RemindersSent { get; private set; }
+
     [AuditIgnore]
     public uint Version { get; private set; }
+
+    /// <summary>
+    /// Records a reminder to the current stage's approvers if one is due: the stage (or the last reminder) has waited
+    /// at least <paramref name="after"/>, and fewer than <paramref name="max"/> were sent. Returns whether to send it.
+    /// </summary>
+    public bool RemindIfDue(DateTimeOffset now, TimeSpan after, int max)
+    {
+        if (Status != ApprovalStatus.Pending || RemindersSent >= max || now - (LastRemindedAt ?? StageStartedAt ?? RequestedAt) < after)
+        {
+            return false;
+        }
+
+        LastRemindedAt = now;
+        RemindersSent++;
+        return true;
+    }
 
     /// <summary>
     /// Records a verdict on the current stage: a rejection rejects the request, an approval moves to the next stage
@@ -102,6 +131,7 @@ public sealed class Approval
         }
 
         CurrentStage++;
+        (StageStartedAt, LastRemindedAt, RemindersSent) = (at, null, 0);
         if (CurrentStage >= Stages.Count)
         {
             Status = ApprovalStatus.Approved;

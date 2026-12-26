@@ -28,6 +28,12 @@ public static class ServiceDeskModule
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<QuickActionService>();
         services.TryAddScoped<WorkItemReportService>();
+        services.AddOptions<ApprovalOptions>()
+            .BindConfiguration(ApprovalOptions.SectionName)
+            .Validate(o => o.IsValid(), "Approvals:ReminderAfter must be 1 hour to 30 days, MaxReminders 0 to 10, and ReminderPollInterval 5 seconds to 1 hour.")
+            .ValidateOnStart();
+        services.TryAddScoped<ApprovalReminderRunner>();
+        services.AddHostedService<ApprovalReminderScheduler>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());

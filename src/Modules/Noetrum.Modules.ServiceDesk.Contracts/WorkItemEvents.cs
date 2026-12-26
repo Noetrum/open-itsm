@@ -16,6 +16,9 @@ public static class WorkItemEvents
     public const string ApprovalDecided = "workitem.approval_decided";
     public const string ApprovalCompleted = "workitem.approval_completed";
 
+    /// <summary>A stage has waited long for a decision; its approvers are reminded. Internal: not offered to integrations.</summary>
+    public const string ApprovalReminder = "workitem.approval_reminder";
+
     /// <summary>Events about the item's own fields, which automation rules can trigger on.</summary>
     public static IReadOnlyList<string> All { get; } = [Created, Updated, StateChanged];
 

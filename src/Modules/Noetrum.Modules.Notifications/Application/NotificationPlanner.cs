@@ -104,6 +104,14 @@ internal static class NotificationPlanner
 
                 break;
 
+            case WorkItemEvents.ApprovalReminder when evt.Approval is { Status: "Pending" } waiting:
+                foreach (var approver in waiting.ApproverIds)
+                {
+                    Add(approver, NotificationKind.ApprovalReminder);
+                }
+
+                break;
+
             case WorkItemEvents.ApprovalCompleted when evt.Approval is { Status: "Approved" or "Rejected" or "Superseded" } done:
                 Add(done.RequestedById, NotificationKind.ApprovalCompleted);
                 Add(item.AssigneeId, NotificationKind.ApprovalCompleted);

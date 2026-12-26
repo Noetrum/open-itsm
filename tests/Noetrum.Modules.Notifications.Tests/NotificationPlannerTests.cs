@@ -46,6 +46,11 @@ public sealed class NotificationPlannerTests
             People(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalCompleted, "Rejected", Other), item)));
         Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalCompleted, "Cancelled", Requester), item).People);
         Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalCompleted, "Escalated", Other), item).People);
+
+        // Reminders go to the waiting stage's approvers, and only while the approval is pending.
+        Assert.Equal([(Other, NotificationKind.ApprovalReminder), (Agent, NotificationKind.ApprovalReminder)],
+            People(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalReminder, "Pending", null, Other, Agent), item)));
+        Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalReminder, "Approved", null, Other), item).People);
     }
 
     private static EventFacts Notify(params NotifyRecipient[] recipients) =>

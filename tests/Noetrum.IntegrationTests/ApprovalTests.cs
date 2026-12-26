@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Modules.Notifications.Application;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence.Outbox;
 using Noetrum.Testing;
@@ -110,6 +112,51 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
 
     private Task<HttpResponseMessage> StartWorkAsync(WorkItemDto item, string etag) =>
         DeskManager.PatchAsync($"{WorkItems}/{item.Id}", """{"status":"in_progress"}""", etag);
+
+    private async Task<int> RemindAsync()
+    {
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>().RunAsync(Ct);
+    }
+
+    /// <summary>Makes the approval's current stage look as if it started this long ago.</summary>
+    private async Task AgeStageAsync(Guid approvalId, TimeSpan age)
+    {
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ServiceDeskDbContext>();
+        var at = DateTimeOffset.UtcNow - age;
+        await db.Approvals.Where(a => a.Id == approvalId).ExecuteUpdateAsync(a => a.SetProperty(x => x.StageStartedAt, at), Ct);
+    }
+
+    [Fact]
+    public async Task Approvers_of_a_stage_that_waited_a_day_are_reminded_once_per_day()
+    {
+        _postgres.SkipIfUnavailable();
+        var cast = await CastAsync();
+        var (change, _) = await ChangeAsync(new { typeKey = "change", title = "Patch the firewall", changeType = "normal", assignmentGroupId = cast.TeamId, risk = 2 });
+        var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        await DispatchAsync();
+
+        bool Reminded(List<NotificationDto> notifications) => notifications.Any(n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalReminder);
+        await RemindAsync();
+        await DispatchAsync();
+        Assert.False(Reminded(await NotificationsAsync(cast.Lead)));
+
+        await AgeStageAsync(approval.Id, TimeSpan.FromHours(25));
+        Assert.True(await RemindAsync() >= 1);
+        await DispatchAsync();
+        Assert.True(Reminded(await NotificationsAsync(cast.Lead)));
+        Assert.False(Reminded(await NotificationsAsync(cast.Cab)));
+
+        // Not again until another day has passed; and the next stage starts its own clock.
+        await RemindAsync();
+        await DispatchAsync();
+        Assert.Single(await NotificationsAsync(cast.Lead), n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalReminder);
+        Assert.Equal(HttpStatusCode.OK, (await cast.Lead.PostAsync($"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions", new { verdict = "Approved" })).StatusCode);
+        await RemindAsync();
+        await DispatchAsync();
+        Assert.False(Reminded(await NotificationsAsync(cast.Cab)));
+    }
 
     [Fact]
     public async Task A_normal_change_is_approved_by_its_team_then_the_cab_before_work_starts()
