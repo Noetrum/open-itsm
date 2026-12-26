@@ -2240,6 +2240,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
         };
         ConfigurationItemPage: {
             items: components["schemas"]["ConfigurationItemSummaryDto"][];
@@ -2254,6 +2256,8 @@ export interface components {
             status: components["schemas"]["CiStatus"];
             /** Format: date-time */
             updatedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
         };
         CoreFieldDto: {
             path: string;
@@ -4176,6 +4180,7 @@ export interface operations {
                 q?: string;
                 before?: string;
                 limit?: number;
+                seenBefore?: string;
             };
             header?: never;
             path?: never;

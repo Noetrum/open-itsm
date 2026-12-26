@@ -30,6 +30,9 @@ import { SearchBox } from "@/workItems/SearchBox";
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+/** Days without a sync after which an item counts as stale, offered as list filters. */
+const staleOptions = [7, 30, 90] as const;
+
 function useCiTypes() {
   const types = useTypes();
   return useMemo(() => (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), [types.data]);
@@ -47,7 +50,8 @@ export function CmdbPage() {
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [status, setStatus] = useState<CiStatus | "">("");
-  const items = useConfigurationItems(q, type, status === "" ? undefined : status);
+  const [notSeen, setNotSeen] = useState("");
+  const items = useConfigurationItems(q, type, status === "" ? undefined : status, { notSeenForDays: notSeen === "" ? undefined : Number(notSeen) });
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
   const typeNames = new Map(types.map((t) => [t.key, t.name]));
 
@@ -88,6 +92,17 @@ export function CmdbPage() {
             <option value="Retired">Retired</option>
           </select>
         </label>
+        <label className="grid gap-1.5 text-sm">
+          Last synced
+          <select className="h-9 rounded-md border bg-background px-2" value={notSeen} onChange={(e) => setNotSeen(e.target.value)}>
+            <option value="">Any</option>
+            {staleOptions.map((days) => (
+              <option key={days} value={days}>
+                Not seen for {days} days
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {items.isError ? (
         <p role="alert" className="text-destructive">
@@ -106,6 +121,7 @@ export function CmdbPage() {
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Updated</TableHead>
+                <TableHead>Last synced</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -119,6 +135,7 @@ export function CmdbPage() {
                   <TableCell>{typeNames.get(row.typeKey) ?? row.typeKey}</TableCell>
                   <TableCell>{row.status}</TableCell>
                   <TableCell>{dateFormat.format(new Date(row.updatedAt))}</TableCell>
+                  <TableCell>{row.lastSeenAt ? dateFormat.format(new Date(row.lastSeenAt)) : "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -304,7 +321,9 @@ export function CiPage({ id }: { id: string }) {
           <h1 className="text-xl font-semibold">{current.name}</h1>
           {current.externalSource && (
             <p className="text-sm text-muted-foreground">
-              Synced by {current.externalSource} as {current.externalId}. Its next sync replaces changes made here.
+              Synced by {current.externalSource} as {current.externalId}
+              {current.lastSeenAt ? `, last seen ${dateFormat.format(new Date(current.lastSeenAt))}` : ""}. Its next sync replaces changes made
+              here.
             </p>
           )}
         </div>

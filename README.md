@@ -517,6 +517,11 @@ the items they're about.
   - `POST /api/v1/cmdb/items/external` with `{"items": [{"externalId", "item"}]}` syncs up to 100
     items at once, each as the `PUT` above without `If-Match`. Entries succeed or fail on their own;
     the 200 response gives each one's outcome (`Created`, `Updated`, or `Failed` with errors by field).
+  - Each sync records when it last sent the item (`lastSeenAt`; unchanged resends update it at most
+    hourly, with no event or audit entry). `GET /api/v1/cmdb/items?seenBefore=<time>` lists synced
+    items not seen since then, so ones a discovery source stopped reporting can be reviewed and
+    retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
+    next sync; items made by people never do.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
   and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
   with 409.

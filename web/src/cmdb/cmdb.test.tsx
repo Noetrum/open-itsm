@@ -9,7 +9,7 @@ import { canManageCmdb, canReadCmdb, extensionValues, relationshipKinds, relatio
 import { WorkItemCis } from "./WorkItemCis";
 
 const mutate = vi.fn();
-const linked = [{ id: "ci-1", typeKey: "server", name: "<b>web-01</b>", status: "Retired", updatedAt: "2026-12-01T00:00:00Z" }];
+const linked = [{ id: "ci-1", typeKey: "server", name: "<b>web-01</b>", status: "Retired", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: null }];
 
 const field = (overrides: Partial<Field> & Pick<Field, "key" | "label" | "type">): Field => ({
   description: null,
@@ -139,6 +139,7 @@ const saved: ConfigurationItem = {
   ext: { rack: "A1", decommission_notes: "Moved to the new hall" },
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
+  lastSeenAt: null,
 };
 
 describe("CiForm", () => {

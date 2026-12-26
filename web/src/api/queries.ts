@@ -691,15 +691,25 @@ export type RelationshipKind = Relationship["kind"];
 export type LinkedWorkItem = Schemas["LinkedWorkItemDto"];
 
 /** Configuration items: newest first, or the best matches for `q` (searches aren't paged). */
-export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean }) {
+/** `notSeenForDays` limits the list to synced items their integration hasn't sent for that long (stale ones). */
+export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean; notSeenForDays?: number }) {
+  const notSeenForDays = options?.notSeenForDays;
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: ["cmdb", "items", { q, type, status }],
+    queryKey: ["cmdb", "items", { q, type, status, notSeenForDays }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.GET("/api/v1/cmdb/items", {
-          params: { query: { q: q || undefined, type: type || undefined, status, before: pageParam } },
+          params: {
+            query: {
+              q: q || undefined,
+              type: type || undefined,
+              status,
+              before: pageParam,
+              seenBefore: notSeenForDays === undefined ? undefined : new Date(Date.now() - notSeenForDays * 86_400_000).toISOString(),
+            },
+          },
           signal,
         }),
       ),

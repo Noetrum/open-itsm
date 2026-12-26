@@ -20,10 +20,12 @@ public sealed record ConfigurationItemDto(
     string? ExternalSource,
     string? ExternalId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? LastSeenAt);
 
 /// <summary>A configuration item in a list: everything but its extension fields.</summary>
-public sealed record ConfigurationItemSummaryDto(Guid Id, string TypeKey, string Name, CiStatus Status, DateTimeOffset UpdatedAt);
+/// <param name="LastSeenAt">When the owning integration's sync last sent it; null for items no sync manages.</param>
+public sealed record ConfigurationItemSummaryDto(Guid Id, string TypeKey, string Name, CiStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? LastSeenAt);
 
 /// <param name="NextBefore">Pass as <c>before</c> for the next page; <c>null</c> on the last page and for searches.</param>
 public sealed record ConfigurationItemPage(IReadOnlyList<ConfigurationItemSummaryDto> Items, Guid? NextBefore);
@@ -61,7 +63,8 @@ public sealed record UpdateConfigurationItemRequest(string? Name, string? Descri
 
 /// <param name="Type">Only this type and the types derived from it.</param>
 /// <param name="Q">Words to find in the name and description (web search syntax), best match first.</param>
-public sealed record ConfigurationItemQuery(string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit);
+/// <param name="SeenBefore">Only synced items their integration last sent before this time: the stale ones.</param>
+public sealed record ConfigurationItemQuery(string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit, DateTimeOffset? SeenBefore = null);
 
 public sealed record VersionedConfigurationItem(ConfigurationItemDto Item, uint Version);
 

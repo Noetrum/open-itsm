@@ -42,6 +42,7 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
             // One item per external id per integration; concurrent upserts of the same id fail here instead of duplicating.
             i.HasIndex(x => new { x.ExternalSource, x.ExternalId }).IsUnique().HasFilter("external_source IS NOT NULL");
+            i.HasIndex(x => x.LastSeenAt).HasFilter("last_seen_at IS NOT NULL");
         });
 
         modelBuilder.Entity<CiRelationship>(r =>

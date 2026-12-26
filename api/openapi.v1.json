@@ -1318,6 +1318,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "seenBefore",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
         ],
         "responses": {
@@ -10991,7 +10999,8 @@
           "externalSource",
           "externalId",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "lastSeenAt"
         ],
         "type": "object",
         "properties": {
@@ -11049,6 +11058,13 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -11080,7 +11096,8 @@
           "typeKey",
           "name",
           "status",
-          "updatedAt"
+          "updatedAt",
+          "lastSeenAt"
         ],
         "type": "object",
         "properties": {
@@ -11099,6 +11116,13 @@
           },
           "updatedAt": {
             "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           }
         }

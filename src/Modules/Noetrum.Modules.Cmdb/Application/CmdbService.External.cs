@@ -55,7 +55,7 @@ public sealed partial class CmdbService
                 }
 
                 var replaced = await ReplaceAsync(item, new UpdateConfigurationItemRequest(request.Name, request.Description, request.Status, request.OwnerGroupId, request.Ext),
-                    ifMatch, cancellationToken);
+                    ifMatch, bySync: true, cancellationToken);
                 if (replaced.Value is not { } value)
                 {
                     return replaced.Error ?? CmdbError.NotFound;

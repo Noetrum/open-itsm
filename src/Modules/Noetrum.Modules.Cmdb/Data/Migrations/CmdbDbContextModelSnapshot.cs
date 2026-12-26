@@ -100,6 +100,10 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("external_source");
 
+                    b.Property<DateTimeOffset?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -140,6 +144,10 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_configuration_items");
+
+                    b.HasIndex("LastSeenAt")
+                        .HasDatabaseName("ix_configuration_items_last_seen_at")
+                        .HasFilter("last_seen_at IS NOT NULL");
 
                     b.HasIndex("Name")
                         .HasDatabaseName("ix_configuration_items_name");
