@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. 'type' picks the incident type (default incident). */
+        post: operations["IngestAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/openapi/types.json": {
         parameters: {
             query?: never;
@@ -1740,6 +1757,18 @@ export interface components {
             assignments?: null | components["schemas"]["JsonObject"];
             allowedOptions?: null | string[];
         };
+        AlertIngestResult: {
+            alerts: components["schemas"]["AlertResult"][];
+        };
+        /** @enum {unknown} */
+        AlertOutcome: "Created" | "Existing" | "Resolved" | "AlreadyResolved" | "Ignored" | "Failed";
+        AlertResult: {
+            dedupKey: string;
+            outcome: components["schemas"]["AlertOutcome"];
+            /** Format: uuid */
+            workItemId: null | string;
+            error?: null | string;
+        };
         AllowedNetworkDto: {
             /** Format: uuid */
             id: string;
@@ -3301,6 +3330,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingApprovalDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IngestAlerts: {
+        parameters: {
+            query?: {
+                type?: string;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                format: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JsonObject"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIngestResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */

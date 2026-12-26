@@ -255,6 +255,91 @@
         }
       }
     },
+    "/api/v1/alerts/{format}": {
+      "post": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. \u0027type\u0027 picks the incident type (default incident); \u0027resolutionCode\u0027 is set when an alert resolves an incident that has none.",
+        "operationId": "IngestAlerts",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolutionCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertIngestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/openapi/types.json": {
       "get": {
         "tags": [
@@ -9030,6 +9115,59 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "AlertIngestResult": {
+        "required": [
+          "alerts"
+        ],
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertResult"
+            }
+          }
+        }
+      },
+      "AlertOutcome": {
+        "enum": [
+          "Created",
+          "Existing",
+          "Resolved",
+          "AlreadyResolved",
+          "Ignored",
+          "Failed"
+        ]
+      },
+      "AlertResult": {
+        "required": [
+          "dedupKey",
+          "outcome",
+          "workItemId"
+        ],
+        "type": "object",
+        "properties": {
+          "dedupKey": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AlertOutcome"
+          },
+          "workItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

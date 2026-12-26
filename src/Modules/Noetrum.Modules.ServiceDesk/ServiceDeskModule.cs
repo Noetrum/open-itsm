@@ -118,6 +118,13 @@ public static class ServiceDeskModule
             .WithSummary("Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk.")
             .RequirePermission(CorePermissions.WorkItemsApprove);
 
+        api.MapPost("/alerts/{format}", AlertEndpoints.Ingest)
+            .WithTags("Work items")
+            .WithName("IngestAlerts")
+            .WithSummary("Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. 'type' picks the incident type (default incident); 'resolutionCode' is set when an alert resolves an incident that has none.")
+            .Accepts<JsonObject>("application/json")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
+
         // Personal: each person sees and changes only their own views. Running one is a normal list request.
         var views = api.MapGroup("/me/work-item-views").WithTags("Work items");
 

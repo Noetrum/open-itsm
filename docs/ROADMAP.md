@@ -225,8 +225,8 @@ Planned in milestones, roughly in this order:
 - Saved views and scheduled rules (built), on the SQL translator: personal named filters of the work item list,
   with a filter bar on the Work items page, and automation rules that run every few minutes to hours on the items
   a filter matches, once per change. Filters can use relative dates (`ago`, `fromNow`).
-- Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
-  JSON) with deduplication and auto-resolve.
+- Inbound alert ingestion (built): Alertmanager, Azure Monitor, Datadog and generic JSON open incidents, one per
+  firing episode, and resolve them when the alert clears. Bulk upsert jobs are next.
 
 - ITIL fields per type (built): incidents and service requests have category and subcategory
   (editable, dependent lists), channel, resolution code and notes; incidents add severity, impact,

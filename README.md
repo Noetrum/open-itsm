@@ -541,6 +541,42 @@ between form) and `in`. Dates can be relative to now: `{"<": [{"var": "updatedAt
 `{"fromNow": [2, "hours"]}`, in minutes, hours, days or weeks. Relative times work in queries only, not in
 business rule or automation conditions.
 
+## Monitoring alerts
+
+Monitoring tools open incidents through `POST /api/v1/alerts/{format}` and resolve them when the alert clears.
+Only integration clients can call it, with `workitems.create`, `workitems.read` and `workitems.update`; add
+`?type=<key>` to open a type derived from Incident instead of Incident itself.
+
+| Format | Sender | One incident per |
+| --- | --- | --- |
+| `alertmanager` | Prometheus Alertmanager webhook receiver (version 4) | alert fingerprint and `startsAt` |
+| `azure-monitor` | Azure Monitor action group with the common alert schema | `alertId` |
+| `datadog` | Datadog webhook with the payload below | `$ALERT_ID` and `$ALERT_CYCLE_KEY` |
+| `generic` | Anything: `{"dedupKey", "action": "trigger" \| "resolve", "title", "description", "severity"}` | `dedupKey` |
+
+- A firing alert opens an incident on the `monitoring` channel, with priority from its severity (critical 1,
+  error 2, warning 3, info 4, otherwise 3). Repeats of the same episode change nothing, and the next episode after a
+  resolve opens a new incident. Routing is left to business rules and automation (for example on `channel`).
+- A resolved alert moves its incident to the first resolved status its lifecycle allows. Incidents need a resolution
+  code to resolve, so name one in the URL (`?resolutionCode=solved_workaround`, or a code you add for alerts); a code
+  someone already chose is kept. Without one, the incident stays open for a person and the result says why. Incidents
+  already resolved or closed are left alone.
+- Each integration's alerts are its own external ids, so one monitoring tool can't resolve another's incidents.
+- The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,
+  `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
+- Bodies are at most 1 MB and 100 alerts; alert text is stored as plain text.
+- Credentials travel in headers only, never in the URL, where proxies and logs would keep them. Alertmanager
+  (`http_config.authorization`) and Datadog (custom headers) can send an API key. Azure Monitor webhooks can't add
+  headers, so relay them through a Logic App or Function that adds the key. Secure webhooks (Entra ID tokens) aren't
+  supported yet.
+
+Datadog webhook payload:
+
+```json
+{"id": "$ALERT_ID", "cycle": "$ALERT_CYCLE_KEY", "transition": "$ALERT_TRANSITION", "title": "$EVENT_TITLE",
+ "body": "$EVENT_MSG", "priority": "$PRIORITY", "alertType": "$ALERT_TYPE", "link": "$LINK"}
+```
+
 ## Saved views
 
 `GET`/`POST /api/v1/me/work-item-views` and `PUT`/`DELETE …/{id}` keep named work item list filters
