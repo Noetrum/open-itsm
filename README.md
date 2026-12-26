@@ -313,6 +313,9 @@ longer count.
 request and needs a comment. Deciding needs `workitems.approve` (Team Leads, Service Desk Managers and
 the Change Approver role for CAB members) and being one of the current stage's approvers:
 `POST .../approvals/{approvalId}/decisions` with `{"verdict": "Approved" | "Rejected", "comment": "…"}`.
+Group membership alone doesn't let someone decide: give the members of approving groups a role with
+`workitems.approve`, or a stage can stall until the request is withdrawn. Roles can come from sign-in
+groups, so Noetrum can't check this when approval is requested.
 `GET /api/v1/approvals/mine` lists approvals waiting for the caller, with the change's plans, window
 and risk. Approvers who can't otherwise read the change (CAB members) see only that and the approvals
 they're named on. Events: `workitem.approval_requested`, `workitem.approval_decided` and
