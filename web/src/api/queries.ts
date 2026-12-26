@@ -195,6 +195,61 @@ export function useChangeWorkItemRelation(id: string) {
   });
 }
 
+export type Approval = Schemas["ApprovalDto"];
+export type ApprovalStage = Schemas["ApprovalStageDto"];
+export type ApprovalVerdict = Schemas["ApprovalVerdict"];
+export type PendingApproval = Schemas["PendingApprovalDto"];
+
+/** Approvals of a work item, newest first. Approvers without read access get the ones they're named on. */
+export function useWorkItemApprovals(id: string) {
+  return useQuery({
+    queryKey: ["approvals", "item", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/approvals", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Approvals waiting for the caller's decision (needs workitems.approve). */
+export function useMyApprovals(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["approvals", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/approvals/mine", { signal })),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+export type ApprovalChange =
+  | { action: "request" }
+  | { action: "cancel"; approvalId: string }
+  | { action: "decide"; approvalId: string; verdict: ApprovalVerdict; comment: string | null };
+
+/** Requests, withdraws or decides an approval of a work item. */
+export function useChangeApproval(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: ApprovalChange) => {
+      const path = { id: workItemId };
+      switch (change.action) {
+        case "request":
+          return unwrap(await api.POST("/api/v1/work-items/{id}/approvals", { params: { path }, body: {} }));
+        case "cancel":
+          return unwrap(await api.POST("/api/v1/work-items/{id}/approvals/{approvalId}/cancel", { params: { path: { ...path, approvalId: change.approvalId } } }));
+        case "decide":
+          return unwrap(
+            await api.POST("/api/v1/work-items/{id}/approvals/{approvalId}/decisions", {
+              params: { path: { ...path, approvalId: change.approvalId } },
+              body: { verdict: change.verdict, comment: change.comment },
+            }),
+          );
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["approvals"] });
+      // An approval decides whether the change may start; refresh it and its timeline.
+      void queryClient.invalidateQueries({ queryKey: ["work-items"] });
+    },
+  });
+}
+
 /** All groups (needs people.read). */
 export function useGroups(options?: { enabled?: boolean }) {
   return useQuery({

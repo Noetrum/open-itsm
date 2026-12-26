@@ -12,6 +12,7 @@ import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
 import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
+import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
 
@@ -162,6 +163,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           <SlaTimers sla={sla.data} />
         </Card>
       )}
+
+      {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
 
       {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
 

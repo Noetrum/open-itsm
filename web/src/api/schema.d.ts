@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk. */
+        get: operations["ListMyPendingApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/openapi/types.json": {
         parameters: {
             query?: never;
@@ -1322,6 +1339,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approvals of a work item, newest first: stages, approvers and decisions. Approvers without read access see the approvals they're named on. */
+        get: operations["ListWorkItemApprovals"];
+        put?: never;
+        /** Request approval under the policy matching the change's type. Approvers of every stage are fixed now; the people the change is for and who asks can't approve it. */
+        post: operations["RequestWorkItemApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/approvals/{approvalId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment. */
+        post: operations["DecideWorkItemApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/approvals/{approvalId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw a pending approval request, for example to change the plan first. */
+        post: operations["CancelWorkItemApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/relations/{relationId}": {
         parameters: {
             query?: never;
@@ -1334,6 +1403,43 @@ export interface paths {
         post?: never;
         /** Remove a relation from either of its items. Needs workitems.update on the item in the path. */
         delete: operations["RemoveWorkItemRelation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which changes need approval, and the stages it goes through. */
+        get: operations["ListApprovalPolicies"];
+        put?: never;
+        /** Add a policy for a change type. Only one active policy may cover each change type. */
+        post: operations["CreateApprovalPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An approval policy. The ETag header is the version to send as If-Match. */
+        get: operations["GetApprovalPolicy"];
+        /** Replace a policy's name, change type, stages and active flag. Approvals already requested keep their stages. Requires If-Match. */
+        put: operations["UpdateApprovalPolicy"];
+        post?: never;
+        /** Delete a policy; changes of its type then need no approval. Requires If-Match. */
+        delete: operations["DeleteApprovalPolicy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1562,6 +1668,90 @@ export interface components {
         };
         /** @enum {unknown} */
         ApiKeyStatus: "Active" | "Expired" | "Revoked";
+        ApprovalDecisionDto: {
+            person: components["schemas"]["ApprovalPersonDto"];
+            verdict: components["schemas"]["ApprovalVerdict"];
+            comment: null | string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        ApprovalDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            policyKey: string;
+            policyName: string;
+            status: components["schemas"]["ApprovalStatus"];
+            /** Format: int32 */
+            currentStage: number;
+            stages: components["schemas"]["ApprovalStageDto"][];
+            requestedBy: components["schemas"]["ApprovalPersonDto"];
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            completedAt: null | string;
+            canDecide: boolean;
+        };
+        ApprovalPersonDto: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
+        ApprovalPolicyDto: {
+            key: string;
+            name: string;
+            description: null | string;
+            coreTypeKey: string;
+            changeType: null | string;
+            isActive: boolean;
+            stages: components["schemas"]["ApprovalStage"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ApprovalStage: {
+            key: string;
+            name: string;
+            source: components["schemas"]["ApproverSource"];
+            groupKey?: null | string;
+            /** Format: uuid */
+            personId?: null | string;
+        };
+        ApprovalStageDto: {
+            key: string;
+            name: string;
+            source: components["schemas"]["ApproverSource"];
+            status: string;
+            approvers: components["schemas"]["ApprovalPersonDto"][];
+            decisions: components["schemas"]["ApprovalDecisionDto"][];
+        };
+        /** @enum {unknown} */
+        ApprovalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
+        ApprovalSubjectDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            typeKey: string;
+            title: string;
+            description: null | string;
+            status: string;
+            changeType: null | string;
+            /** Format: int32 */
+            risk: null | number;
+            /** Format: int32 */
+            impact: null | number;
+            /** Format: date-time */
+            plannedStartAt: null | string;
+            /** Format: date-time */
+            plannedEndAt: null | string;
+            implementationPlan: null | string;
+            backoutPlan: null | string;
+            testPlan: null | string;
+        };
+        /** @enum {unknown} */
+        ApprovalVerdict: "Approved" | "Rejected";
+        /** @enum {unknown} */
+        ApproverSource: "AssignmentGroup" | "Group" | "Person";
         /** @enum {unknown} */
         ArticleAudience: "Internal" | "Public";
         ArticleDto: {
@@ -1840,6 +2030,16 @@ export interface components {
             expiresAt: null | string;
             permissions?: null | string[];
         };
+        CreateApprovalPolicyRequest: {
+            key: string;
+            name: string;
+            description?: null | string;
+            coreTypeKey?: null | string;
+            changeType?: null | string;
+            /** @default true */
+            isActive: boolean;
+            stages?: null | components["schemas"]["ApprovalStage"][];
+        };
         CreateArticleRequest: {
             title: null | string;
             summary: null | string;
@@ -1999,6 +2199,10 @@ export interface components {
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        DecideApprovalRequest: {
+            verdict: null | components["schemas"]["ApprovalVerdict"];
+            comment?: null | string;
+        };
         EventPage: {
             events: components["schemas"]["CloudEventDto"][];
             /** Format: int64 */
@@ -2212,6 +2416,10 @@ export interface components {
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
+        PendingApprovalDto: {
+            approval: components["schemas"]["ApprovalDto"];
+            item: components["schemas"]["ApprovalSubjectDto"];
+        };
         PermissionDto: {
             name: string;
             description: string;
@@ -2288,6 +2496,9 @@ export interface components {
         RelationshipKind: "DependsOn" | "RunsOn" | "HostedOn" | "ConnectedTo" | "Contains" | "Uses";
         RenameValueListRequest: {
             key: string;
+        };
+        RequestApprovalRequest: {
+            comment?: null | string;
         };
         ResolvedTypeDto: {
             key: string;
@@ -2479,6 +2690,14 @@ export interface components {
             message: string;
             fieldKey: null | string;
             ruleKey: null | string;
+        };
+        UpdateApprovalPolicyRequest: {
+            name: string;
+            description?: null | string;
+            changeType?: null | string;
+            /** @default true */
+            isActive: boolean;
+            stages?: null | components["schemas"]["ApprovalStage"][];
         };
         UpdateArticleRequest: {
             title: null | string;
@@ -2889,6 +3108,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMyPendingApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingApprovalDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -7585,6 +7833,185 @@ export interface operations {
             };
         };
     };
+    ListWorkItemApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestWorkItemApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideWorkItemApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelWorkItemApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RemoveWorkItemRelation: {
         parameters: {
             query?: never;
@@ -7592,6 +8019,197 @@ export interface operations {
             path: {
                 id: string;
                 relationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListApprovalPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApprovalPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateApprovalPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
             };
             cookie?: never;
         };

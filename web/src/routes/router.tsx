@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { ApprovalsPage } from "./ApprovalsPage";
 import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
 import { ArticlePage, KnowledgePage, NewArticlePage } from "./KnowledgePage";
@@ -122,6 +123,8 @@ const ciRoute = createRoute({
 
 const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage });
 
+const approvalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approvals", component: ApprovalsPage });
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -176,6 +179,7 @@ export const router = createRouter({
     newCiRoute,
     ciRoute,
     notificationsRoute,
+    approvalsRoute,
     automationRoute,
     newAutomationRuleRoute,
     automationRuleRoute,

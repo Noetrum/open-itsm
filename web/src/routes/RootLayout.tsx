@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { useMe, useUnreadNotificationCount } from "@/api/queries";
+import { useMe, useMyApprovals, useUnreadNotificationCount } from "@/api/queries";
+import { canApprove } from "@/workItems/approvalModel";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { canWriteArticles } from "@/knowledge/knowledgeModel";
 import { isStaff } from "@/portal/portalModel";
@@ -26,6 +27,24 @@ function CmdbLink() {
   return (
     <Link to="/cmdb" className={navLink}>
       CMDB
+    </Link>
+  );
+}
+
+function ApprovalsLink() {
+  const me = useMe();
+  const allowed = canApprove(me.data);
+  const pending = useMyApprovals({ enabled: allowed });
+  if (!allowed) return null;
+  const count = pending.data?.length ?? 0;
+  return (
+    <Link to="/approvals" className={navLink}>
+      Approvals
+      {count > 0 && (
+        <span className="ml-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-xs font-semibold text-amber-950" aria-label={`${count} waiting`}>
+          {count}
+        </span>
+      )}
     </Link>
   );
 }
@@ -116,6 +135,7 @@ export function RootLayout() {
           </span>
           <MainLinks />
           <CmdbLink />
+          <ApprovalsLink />
           <NotificationsLink />
           <AutomationLink />
           <SlaLink />
