@@ -836,3 +836,36 @@ export function useLinkConfigurationItem(workItemId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });
 }
+
+export type SavedView = Schemas["SavedViewDto"];
+
+/** The caller's own saved work item views. */
+export function useSavedViews() {
+  return useQuery({
+    queryKey: ["saved-views"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/work-item-views", { signal })),
+  });
+}
+
+/** Creates a view, or replaces one when an id is given. */
+export function useSaveView() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id?: string; body: Schemas["SaveViewRequest"] }) =>
+      id
+        ? unwrap(await api.PUT("/api/v1/me/work-item-views/{id}", { params: { path: { id } }, body }))
+        : unwrap(await api.POST("/api/v1/me/work-item-views", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["saved-views"] }),
+  });
+}
+
+export function useDeleteView() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.DELETE("/api/v1/me/work-item-views/{id}", { params: { path: { id } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["saved-views"] }),
+  });
+}

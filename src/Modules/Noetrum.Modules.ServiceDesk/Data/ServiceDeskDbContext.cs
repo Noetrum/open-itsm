@@ -34,6 +34,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<ApprovalDecision> ApprovalDecisions => Set<ApprovalDecision>();
 
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -169,6 +171,17 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             // One active policy per change type, so which one applies is never ambiguous.
             policy.HasIndex(p => new { p.CoreTypeKey, p.ChangeType }).IsUnique().HasFilter("is_active").HasDatabaseName("ix_approval_policies_one_active");
             policy.HasData(ApprovalPolicySeed.Policies);
+        });
+
+        modelBuilder.Entity<SavedView>(view =>
+        {
+            view.ToTable("saved_views");
+            view.HasKey(v => v.Id);
+            view.Property(v => v.Id).ValueGeneratedNever();
+            view.Property(v => v.Name).HasMaxLength(SavedView.NameMaxLength);
+            view.Property(v => v.Filter).HasMaxLength(Application.WorkItemFilter.MaxLength);
+            view.Property(v => v.Search).HasMaxLength(Application.WorkItemService.SearchMaxLength);
+            view.HasIndex(v => new { v.OwnerId, v.Name }).IsUnique();
         });
 
         modelBuilder.Entity<Approval>(approval =>

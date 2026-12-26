@@ -25,6 +25,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<WorkItemService>();
         services.TryAddScoped<ApprovalService>();
         services.TryAddScoped<ApprovalPolicyService>();
+        services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
@@ -115,6 +116,29 @@ public static class ServiceDeskModule
             .WithName("ListMyPendingApprovals")
             .WithSummary("Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk.")
             .RequirePermission(CorePermissions.WorkItemsApprove);
+
+        // Personal: each person sees and changes only their own views. Running one is a normal list request.
+        var views = api.MapGroup("/me/work-item-views").WithTags("Work items");
+
+        views.MapGet("/", SavedViewEndpoints.List)
+            .WithName("ListMySavedViews")
+            .WithSummary("Your saved work item views, by name. Run one by passing its filter (and search as q) to ListWorkItems.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        views.MapPost("/", SavedViewEndpoints.Create)
+            .WithName("CreateSavedView")
+            .WithSummary("Save a named work item list filter for yourself. Names are unique per person; at most 50 views.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        views.MapPut("/{id:guid}", SavedViewEndpoints.Update)
+            .WithName("UpdateSavedView")
+            .WithSummary("Replace one of your saved views' name, filter and search.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        views.MapDelete("/{id:guid}", SavedViewEndpoints.Delete)
+            .WithName("DeleteSavedView")
+            .WithSummary("Delete one of your saved views.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
 
         var policies = api.MapGroup("/approval-policies").WithTags("Approval policies");
 

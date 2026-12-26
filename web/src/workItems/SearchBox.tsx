@@ -6,9 +6,10 @@ import { Label } from "@/components/ui/label";
 /** Server limit on search text (WorkItemService.SearchMaxLength). */
 export const searchMaxLength = 200;
 
-/** Full-text search. Searches on submit; clearing the box clears the search at once. */
+/** Full-text search. Searches on submit; clearing the box clears the search at once. Re-key it to reset to a new `initial`. */
 export function SearchBox({
   onSearch,
+  initial = "",
   id = "search",
   label = "Search",
   placeholder = 'Words, "a phrase", -exclude or INC000123',
@@ -17,8 +18,9 @@ export function SearchBox({
   id?: string;
   label?: string;
   placeholder?: string;
+  initial?: string;
 }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initial);
   return (
     <form
       role="search"

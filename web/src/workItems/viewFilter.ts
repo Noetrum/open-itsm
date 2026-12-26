@@ -1,0 +1,100 @@
+import { stateCategories } from "@/routes/filters";
+
+/** What the work item list can be narrowed by from the page. Empty strings mean "any". */
+export type ViewCriteria = {
+  stateCategory: string;
+  priority: string;
+  coreType: string;
+  assignee: "" | "me" | "unassigned";
+};
+
+export const emptyCriteria: ViewCriteria = { stateCategory: "", priority: "", coreType: "", assignee: "" };
+
+export const coreTypeOptions = [
+  { key: "incident", label: "Incidents" },
+  { key: "service_request", label: "Service requests" },
+  { key: "problem", label: "Problems" },
+  { key: "change", label: "Changes" },
+] as const;
+
+export const priorities = ["1", "2", "3", "4", "5"] as const;
+
+/** Server limit on saved view names (SavedView.NameMaxLength). */
+export const viewNameMaxLength = 100;
+
+/** Matches everything; the server needs some filter on a saved view. */
+const matchAll = { "==": [1, 1] };
+
+type Condition = Record<string, unknown[]>;
+
+/**
+ * JSON Logic for the list's filter parameter. The server translates it to SQL inside the caller's row-level access,
+ * so this only narrows what they could see anyway. "Assigned to me" stores the person's id: views are personal.
+ */
+export function buildFilter(criteria: ViewCriteria, meId: string | undefined): string | undefined {
+  const conditions: Condition[] = [];
+  if (criteria.stateCategory) conditions.push({ "==": [{ var: "stateCategory" }, criteria.stateCategory] });
+  if (criteria.priority) conditions.push({ "==": [{ var: "priority" }, Number(criteria.priority)] });
+  if (criteria.coreType) conditions.push({ "==": [{ var: "coreTypeKey" }, criteria.coreType] });
+  if (criteria.assignee === "unassigned") conditions.push({ "==": [{ var: "assigneeId" }, null] });
+  if (criteria.assignee === "me" && meId) conditions.push({ "==": [{ var: "assigneeId" }, meId] });
+  if (conditions.length === 0) return undefined;
+  return JSON.stringify(conditions.length === 1 ? conditions[0] : { and: conditions });
+}
+
+/** The filter to save: views need one even when nothing is narrowed. */
+export function filterToSave(criteria: ViewCriteria, meId: string | undefined): string {
+  return buildFilter(criteria, meId) ?? JSON.stringify(matchAll);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Reads one `{"==": [{"var": field}, value]}` condition into the criteria; false if it isn't one this page builds. */
+function readCondition(condition: unknown, criteria: ViewCriteria, meId: string | undefined): boolean {
+  if (!isRecord(condition)) return false;
+  const operands = condition["=="];
+  if (Object.keys(condition).length !== 1 || !Array.isArray(operands) || operands.length !== 2) return false;
+  const [left, value] = operands as [unknown, unknown];
+  if (!isRecord(left) || typeof left.var !== "string") return false;
+  switch (left.var) {
+    case "stateCategory":
+      if (typeof value !== "string" || !(stateCategories as readonly string[]).includes(value)) return false;
+      criteria.stateCategory = value;
+      return true;
+    case "priority":
+      if (typeof value !== "number" || !(priorities as readonly string[]).includes(String(value))) return false;
+      criteria.priority = String(value);
+      return true;
+    case "coreTypeKey":
+      if (typeof value !== "string" || !coreTypeOptions.some((o) => o.key === value)) return false;
+      criteria.coreType = value;
+      return true;
+    case "assigneeId":
+      if (value === null) criteria.assignee = "unassigned";
+      else if (value === meId) criteria.assignee = "me";
+      else return false;
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * The criteria a saved filter stands for, or null when the page can't show it (a view made through the API with
+ * other fields or operators). Such views still run as saved.
+ */
+export function parseFilter(filter: string, meId: string | undefined): ViewCriteria | null {
+  let rule: unknown;
+  try {
+    rule = JSON.parse(filter);
+  } catch {
+    return null;
+  }
+
+  const criteria = { ...emptyCriteria };
+  if (JSON.stringify(rule) === JSON.stringify(matchAll)) return criteria;
+  const conditions = isRecord(rule) && Object.keys(rule).length === 1 && Array.isArray(rule.and) ? (rule.and as unknown[]) : [rule];
+  return conditions.every((c) => readCondition(c, criteria, meId)) ? criteria : null;
+}

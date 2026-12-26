@@ -521,6 +521,20 @@ way (newest first).
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database).
 
+## Saved views
+
+`GET`/`POST /api/v1/me/work-item-views` and `PUT`/`DELETE …/{id}` keep named work item list filters
+for the signed-in person. Each view holds a JSON Logic `filter` (checked like the list's own `filter`
+parameter) and an optional search text; run one by passing them to `GET /api/v1/work-items` as
+`filter` and `q`.
+
+- Views are personal: nobody else, administrators included, can see or change them, and another
+  person's view id answers 404. They grant nothing, since the list applies row-level security as
+  always. Saves are last-write-wins, like other personal settings.
+- Names are unique per person (409); at most 50 views each.
+- The web Work items page narrows by state, type, priority and assignee (me or nobody), and saves,
+  updates and deletes views. Views made through the API with other conditions still run as saved.
+
 ## Notifications
 
 Work item events become notifications through the outbox, so a slow mail server never delays a
