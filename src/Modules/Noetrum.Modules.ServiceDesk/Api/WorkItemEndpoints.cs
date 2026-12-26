@@ -10,6 +10,13 @@ namespace Noetrum.Modules.ServiceDesk.Api;
 
 internal static class WorkItemEndpoints
 {
+    public static async Task<Results<Ok<WorkItemCapabilities>, ValidationProblem, ProblemHttpResult>> Capabilities(
+        Guid id, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.GetCapabilitiesAsync(id, cancellationToken);
+        return result.Value is { } capabilities ? TypedResults.Ok(capabilities) : ToProblem<Ok<WorkItemCapabilities>>(result.Error ?? WorkItemError.NotFound);
+    }
+
     public static async Task<Results<Created<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Create(CreateWorkItemRequest request, WorkItemService service, HttpResponse response, CancellationToken cancellationToken)
     {
         var result = await service.CreateAsync(request, cancellationToken);
@@ -27,6 +34,23 @@ internal static class WorkItemEndpoints
     {
         var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter, q), cancellationToken);
         return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
+    }
+
+    /// <summary>The matching items as a CSV attachment.</summary>
+    public static async Task<Results<FileContentHttpResult, ValidationProblem, ProblemHttpResult>> Export(
+        string? typeKey, string? coreType, string? status, string? filter, string? q, WorkItemService service, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        var result = await service.ExportAsync(new WorkItemQuery(typeKey, coreType, status, Before: null, Limit: null, filter, q), cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<FileContentHttpResult>(error);
+        }
+
+        var name = $"work-items-{timeProvider.GetUtcNow():yyyy-MM-dd}.csv";
+
+        // A byte-order mark tells spreadsheets the file is UTF-8.
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(WorkItemCsv.Write(result.Value!))).ToArray();
+        return TypedResults.File(bytes, "text/csv; charset=utf-8", name);
     }
 
     public static async Task<Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Get(Guid id, WorkItemService service, HttpResponse response, CancellationToken cancellationToken) =>

@@ -45,7 +45,41 @@ public static class WorkItemFilter
         .Map("plannedStartAt", w => w.PlannedStartAt)
         .Map("plannedEndAt", w => w.PlannedEndAt);
 
-    public static bool TryParse(string filter, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error)
+    /// <param name="now">What relative times (<c>ago</c>, <c>fromNow</c>) are relative to.</param>
+    /// <summary>
+    /// Fields for filters that run without a reader's row-level access, such as automation schedules. Their authors
+    /// (Automation Admins) can't read tickets, and every match shows in the run log, so fields holding what a ticket
+    /// says or who raised it are left out: otherwise a schedule could search titles or map who has which tickets.
+    /// </summary>
+    public static readonly FieldMap<WorkItem> OperationalFields = new FieldMap<WorkItem>()
+        .Map("typeKey", w => w.TypeKey)
+        .Map("coreTypeKey", w => w.CoreTypeKey)
+        .Map("status", w => w.Status)
+        .Map("stateCategory", w => w.StateCategory)
+        .Map("priority", w => w.Priority)
+        .Map("assigneeId", w => w.AssigneeId)
+        .Map("assignmentGroupId", w => w.AssignmentGroupId)
+        .Map("createdAt", w => w.CreatedAt)
+        .Map("updatedAt", w => w.UpdatedAt)
+        .Map("resolvedAt", w => w.ResolvedAt)
+        .Map("closedAt", w => w.ClosedAt)
+        .Map("category", w => w.Category)
+        .Map("subcategory", w => w.Subcategory)
+        .Map("channel", w => w.Channel)
+        .Map("severity", w => w.Severity)
+        .Map("impact", w => w.Impact)
+        .Map("urgency", w => w.Urgency)
+        .Map("majorIncident", w => w.MajorIncident)
+        .Map("dueAt", w => w.DueAt)
+        .Map("changeType", w => w.ChangeType)
+        .Map("risk", w => w.Risk)
+        .Map("plannedStartAt", w => w.PlannedStartAt)
+        .Map("plannedEndAt", w => w.PlannedEndAt);
+
+    public static bool TryParse(string filter, DateTimeOffset now, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error) =>
+        TryParse(filter, now, Fields, out predicate, out error);
+
+    public static bool TryParse(string filter, DateTimeOffset now, FieldMap<WorkItem> fields, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error)
     {
         predicate = null;
         if (filter.Length > MaxLength)
@@ -67,7 +101,7 @@ public static class WorkItemFilter
 
         try
         {
-            predicate = JsonLogicQueryTranslator.ToPredicate(rule, Fields);
+            predicate = JsonLogicQueryTranslator.ToPredicate(rule, fields, now);
             error = null;
             return true;
         }

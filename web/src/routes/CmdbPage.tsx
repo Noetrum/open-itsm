@@ -11,7 +11,9 @@ import {
   useMe,
   useRelationships,
   useRemoveRelationship,
+  useType,
   useTypes,
+  useUnlinkConfigurationItem,
   useUpdateConfigurationItem,
   type CiStatus,
   type ConfigurationItem,
@@ -20,6 +22,7 @@ import {
 import { CiForm } from "@/cmdb/CiForm";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
+import { extensionDisplay } from "@/forms/extensionDisplay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -27,6 +30,9 @@ import { SearchBox } from "@/workItems/SearchBox";
 
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+/** Days without a sync after which an item counts as stale, offered as list filters. */
+const staleOptions = [7, 30, 90] as const;
 
 function useCiTypes() {
   const types = useTypes();
@@ -45,7 +51,8 @@ export function CmdbPage() {
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [status, setStatus] = useState<CiStatus | "">("");
-  const items = useConfigurationItems(q, type, status === "" ? undefined : status);
+  const [notSeen, setNotSeen] = useState("");
+  const items = useConfigurationItems(q, type, status === "" ? undefined : status, { notSeenForDays: notSeen === "" ? undefined : Number(notSeen) });
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
   const typeNames = new Map(types.map((t) => [t.key, t.name]));
 
@@ -54,9 +61,17 @@ export function CmdbPage() {
       <div className="flex items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Configuration items</h1>
         {canManageCmdb(me.data) && (
-          <Link to="/cmdb/new" className={linkButton}>
-            New item
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/cmdb/import" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+              Import CSV
+            </Link>
+            <Link to="/cmdb/identification" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+              Identification rules
+            </Link>
+            <Link to="/cmdb/new" className={linkButton}>
+              New item
+            </Link>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-4">
@@ -81,6 +96,17 @@ export function CmdbPage() {
             <option value="Retired">Retired</option>
           </select>
         </label>
+        <label className="grid gap-1.5 text-sm">
+          Last synced
+          <select className="h-9 rounded-md border bg-background px-2" value={notSeen} onChange={(e) => setNotSeen(e.target.value)}>
+            <option value="">Any</option>
+            {staleOptions.map((days) => (
+              <option key={days} value={days}>
+                Not seen for {days} days
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {items.isError ? (
         <p role="alert" className="text-destructive">
@@ -99,6 +125,7 @@ export function CmdbPage() {
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Updated</TableHead>
+                <TableHead>Last synced</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -112,6 +139,7 @@ export function CmdbPage() {
                   <TableCell>{typeNames.get(row.typeKey) ?? row.typeKey}</TableCell>
                   <TableCell>{row.status}</TableCell>
                   <TableCell>{dateFormat.format(new Date(row.updatedAt))}</TableCell>
+                  <TableCell>{row.lastSeenAt ? dateFormat.format(new Date(row.lastSeenAt)) : "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -149,7 +177,7 @@ export function NewCiPage() {
             serverErrors={fieldErrors(create.error)}
             onSubmit={(values) =>
               create.mutate(
-                { typeKey: values.typeKey, name: values.name, description: values.description, status: values.status, ownerGroupId: null, ext: null },
+                { typeKey: values.typeKey, name: values.name, description: values.description, status: values.status, ownerGroupId: null, ext: values.ext },
                 { onSuccess: (item) => void navigate({ to: "/cmdb/$id", params: { id: item.id } }) },
               )
             }
@@ -268,7 +296,10 @@ export function CiPage({ id }: { id: string }) {
   const types = useCiTypes();
   const item = useConfigurationItem(id);
   const update = useUpdateConfigurationItem();
-  const [editing, setEditing] = useState(false);
+  const unlink = useUnlinkConfigurationItem();
+  const type = useType(item.data?.item.typeKey ?? "");
+  // Edit against the version the form opened with, so a background refetch can't move the ETag under the user.
+  const [editing, setEditing] = useState<{ item: ConfigurationItem; etag: string | undefined } | null>(null);
   const canManage = canManageCmdb(me.data);
 
   if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
@@ -282,7 +313,7 @@ export function CiPage({ id }: { id: string }) {
 
   const { item: current, etag } = item.data;
   const typeName = types.find((t) => t.key === current.typeKey)?.name ?? current.typeKey;
-  const ext = Object.entries(current.ext ?? {});
+  const ext = extensionDisplay(type.data?.fields ?? [], current.ext ?? null);
 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
@@ -295,12 +326,36 @@ export function CiPage({ id }: { id: string }) {
           <h1 className="text-xl font-semibold">{current.name}</h1>
           {current.externalSource && (
             <p className="text-sm text-muted-foreground">
-              Synced by {current.externalSource} as {current.externalId}. Its next sync replaces changes made here.
+              Synced by {current.externalSource} as {current.externalId}
+              {current.lastSeenAt ? `, last seen ${dateFormat.format(new Date(current.lastSeenAt))}` : ""}. Its next sync replaces changes made
+              here.
+              {canManage && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="underline underline-offset-4 disabled:opacity-50"
+                    disabled={unlink.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Stop ${current.externalSource} syncing this item? Its next sync of ${current.externalId} creates or links another item.`)) {
+                        unlink.mutate({ id: current.id, etag });
+                      }
+                    }}
+                  >
+                    Unlink
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+          {unlink.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {unlink.error.message}
             </p>
           )}
         </div>
         {canManage && !editing && (
-          <Button variant="outline" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing({ item: current, etag })}>
             Edit
           </Button>
         )}
@@ -314,7 +369,7 @@ export function CiPage({ id }: { id: string }) {
           )}
           <Card>
             <CiForm
-              initial={current}
+              initial={editing.item}
               types={types}
               submitting={update.isPending}
               serverErrors={fieldErrors(update.error)}
@@ -322,11 +377,11 @@ export function CiPage({ id }: { id: string }) {
                 update.mutate(
                   {
                     id,
-                    etag,
-                    // A full replace: keep the owner group and extension fields as they are.
-                    request: { name: values.name, description: values.description, status: values.status, ownerGroupId: current.ownerGroup?.id ?? null, ext: current.ext },
+                    etag: editing.etag,
+                    // A full replace: keep the owner group as it is.
+                    request: { name: values.name, description: values.description, status: values.status, ownerGroupId: editing.item.ownerGroup?.id ?? null, ext: values.ext },
                   },
-                  { onSuccess: () => setEditing(false) },
+                  { onSuccess: () => setEditing(null) },
                 )
               }
             />
@@ -337,10 +392,10 @@ export function CiPage({ id }: { id: string }) {
           {current.description ? <p className="whitespace-pre-wrap text-sm">{current.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
           {ext.length > 0 && (
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {ext.map(([key, value]) => (
+              {ext.map(({ key, label, text }) => (
                 <div key={key}>
-                  <dt className="text-xs text-muted-foreground">{key}</dt>
-                  <dd className="text-sm break-words">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="text-sm break-words">{text}</dd>
                 </div>
               ))}
             </dl>

@@ -42,4 +42,18 @@ internal sealed class TypeCatalog(TypeRegistry registry) : ITypeCatalog
             f.FieldType is FieldType.Choice or FieldType.MultiChoice ? [.. resolved.ChoicesFor(f).Where(c => c.IsActive).Select(c => c.Key)] : [],
             f.ReferenceTypeKey))];
     }
+
+    public async Task<IReadOnlyList<string>?> GetCoreChoicesAsync(string typeKey, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(typeKey);
+        ArgumentNullException.ThrowIfNull(path);
+        var hierarchy = await registry.GetAsync(cancellationToken);
+        if (!hierarchy.TryResolve(typeKey, out var resolved)
+            || resolved.CoreFields.FirstOrDefault(f => f.Path == path && f.Kind == CoreFieldKind.Choice) is not { } field)
+        {
+            return null;
+        }
+
+        return [.. resolved.ChoicesFor(field).Where(c => c.IsActive).Select(c => c.Key)];
+    }
 }

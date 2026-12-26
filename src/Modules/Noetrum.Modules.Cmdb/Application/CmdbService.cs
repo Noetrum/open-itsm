@@ -63,6 +63,13 @@ public sealed partial class CmdbService(
             items = items.Where(i => i.Status == status);
         }
 
+        if (query.SeenBefore?.ToUniversalTime() is { } seenBefore)
+        {
+            // Npgsql only writes UTC offsets; a client's local time would otherwise fail the query.
+            // Synced items their integration hasn't sent since; items made by people are never stale.
+            items = items.Where(i => i.LastSeenAt != null && i.LastSeenAt < seenBefore);
+        }
+
         if (!string.IsNullOrEmpty(text))
         {
             var hits = await items
@@ -95,6 +102,22 @@ public sealed partial class CmdbService(
     private async Task<CmdbResult<VersionedConfigurationItem>> CreateAsync(
         CreateConfigurationItemRequest request, (string Source, string Id)? external, CancellationToken cancellationToken)
     {
+        var built = await BuildAsync(request, external, cancellationToken);
+        if (built.Value is not { } item)
+        {
+            return built.Error!;
+        }
+
+        Add(item);
+        await db.SaveChangesAsync(cancellationToken);
+        LogCreated(logger, item.Id, item.TypeKey);
+        return await ToVersionedAsync(item, cancellationToken);
+    }
+
+    /// <summary>A validated new item with its type's rules applied, not yet added.</summary>
+    private async Task<CmdbResult<ConfigurationItem>> BuildAsync(
+        CreateConfigurationItemRequest request, (string Source, string Id)? external, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
@@ -112,18 +135,16 @@ public sealed partial class CmdbService(
         if (external is { } link)
         {
             item.LinkExternal(link.Source, link.Id);
+            item.MarkSeen(now, always: true);
         }
 
-        if (await PrepareAsync(item, previous: null, cancellationToken) is { } invalid)
-        {
-            return invalid;
-        }
+        return await PrepareAsync(item, previous: null, cancellationToken) is { } invalid ? invalid : item;
+    }
 
+    private void Add(ConfigurationItem item)
+    {
         db.Items.Add(item);
-        db.EnqueueEvent(CmdbEvents.Created, new CmdbEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, item.Status.ToString(), item.ExternalSource), now);
-        await db.SaveChangesAsync(cancellationToken);
-        LogCreated(logger, item.Id, item.TypeKey);
-        return await ToVersionedAsync(item, cancellationToken);
+        db.EnqueueEvent(CmdbEvents.Created, new CmdbEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, item.Status.ToString(), item.ExternalSource), item.CreatedAt);
     }
 
     public async Task<CmdbResult<VersionedConfigurationItem>> UpdateAsync(Guid id, UpdateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
@@ -143,12 +164,13 @@ public sealed partial class CmdbService(
 
         return string.IsNullOrWhiteSpace(ifMatch)
             ? CmdbError.PreconditionRequired
-            : await ReplaceAsync(item, request, ifMatch, cancellationToken);
+            : await ReplaceAsync(item, request, ifMatch, bySync: false, cancellationToken);
     }
 
     /// <summary>Replaces a tracked item's fields; <paramref name="ifMatch"/>, when given, must be its current ETag.</summary>
+    /// <param name="bySync">The owning integration's sync sent it, so it was seen (see <see cref="ConfigurationItem.LastSeenAt"/>).</param>
     private async Task<CmdbResult<VersionedConfigurationItem>> ReplaceAsync(
-        ConfigurationItem item, UpdateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
+        ConfigurationItem item, UpdateConfigurationItemRequest request, string? ifMatch, bool bySync, CancellationToken cancellationToken)
     {
         var id = item.Id;
         if (!string.IsNullOrWhiteSpace(ifMatch) && (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version))
@@ -182,10 +204,23 @@ public sealed partial class CmdbService(
             entry.CurrentValues.SetValues(entry.OriginalValues);
             entry.State = EntityState.Unchanged;
             LogUnchanged(logger, id);
-            return await ToVersionedAsync(item, cancellationToken);
+
+            // Only the sighting is saved: no event, and no audit entry since the column isn't audited.
+            if (!bySync || !item.MarkSeen(now, always: false))
+            {
+                return await ToVersionedAsync(item, cancellationToken);
+            }
+        }
+        else
+        {
+            if (bySync)
+            {
+                item.MarkSeen(now, always: true);
+            }
+
+            db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, changed, item.Status.ToString()), now);
         }
 
-        db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, changed, item.Status.ToString()), now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -196,7 +231,11 @@ public sealed partial class CmdbService(
             return CmdbError.PreconditionFailed;
         }
 
-        LogUpdated(logger, id, item.Status);
+        if (changed.Count > 0)
+        {
+            LogUpdated(logger, id, item.Status);
+        }
+
         return await ToVersionedAsync(item, cancellationToken);
     }
 
@@ -210,11 +249,11 @@ public sealed partial class CmdbService(
         // Adding is capped too, so this only trims if the cap was lowered after items reached it.
         var limit = options.CurrentValue.MaxRelationshipsPerItem;
         var outgoing = await db.Relationships.AsNoTracking().Where(r => r.SourceId == id)
-            .Join(db.Items, r => r.TargetId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Outgoing, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt), r.CreatedAt })
+            .Join(db.Items, r => r.TargetId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Outgoing, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt), r.CreatedAt })
             .OrderBy(r => r.Id).Take(limit)
             .ToListAsync(cancellationToken);
         var incoming = await db.Relationships.AsNoTracking().Where(r => r.TargetId == id)
-            .Join(db.Items, r => r.SourceId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Incoming, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt), r.CreatedAt })
+            .Join(db.Items, r => r.SourceId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Incoming, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt), r.CreatedAt })
             .OrderBy(r => r.Id).Take(limit)
             .ToListAsync(cancellationToken);
         return outgoing.Concat(incoming)
@@ -284,7 +323,7 @@ public sealed partial class CmdbService(
 
         LogRelated(logger, sourceId, relationship.Kind, target.Id);
         return new RelationshipDto(relationship.Id, relationship.Kind, RelationshipDirection.Outgoing,
-            new ConfigurationItemSummaryDto(target.Id, target.TypeKey, target.Name, target.Status, target.UpdatedAt), relationship.CreatedAt);
+            new ConfigurationItemSummaryDto(target.Id, target.TypeKey, target.Name, target.Status, target.UpdatedAt, target.LastSeenAt), relationship.CreatedAt);
     }
 
     public async Task<bool> RemoveRelationshipAsync(Guid relationshipId, CancellationToken cancellationToken)
@@ -417,7 +456,7 @@ public sealed partial class CmdbService(
         [.. after.Select(p => p.Key).Where(key => key != "typeKey" && !JsonNode.DeepEquals(before[key], after[key]))];
 
     private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ConfigurationItemSummaryDto>> Summary = i =>
-        new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt);
+        new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt);
 
     private async Task<VersionedConfigurationItem> ToVersionedAsync(ConfigurationItem item, CancellationToken cancellationToken)
     {
@@ -430,7 +469,7 @@ public sealed partial class CmdbService(
 
         return new VersionedConfigurationItem(
             new ConfigurationItemDto(item.Id, item.TypeKey, item.CoreTypeKey, item.Name, item.Description, item.Status, group, item.Ext.DeepClone().AsObject(),
-                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt),
+                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt, item.LastSeenAt),
             item.Version);
     }
 

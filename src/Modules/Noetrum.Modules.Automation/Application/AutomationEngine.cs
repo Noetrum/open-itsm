@@ -37,7 +37,7 @@ internal sealed record AutomationEvent(string Type, Guid WorkItemId, IReadOnlyLi
         if (payload["cause"] is JsonObject c && c["automationRule"] is JsonValue rule && rule.TryGetValue<string>(out var ruleKey)
             && c["depth"] is JsonValue depthValue && depthValue.TryGetValue<int>(out var depth))
         {
-            cause = new EventCause(ruleKey, depth);
+            cause = new EventCause(ruleKey, depth, c["rootRule"] is JsonValue root && root.TryGetValue<string>(out var rootRule) ? rootRule : null);
         }
 
         automationEvent = new AutomationEvent(message.Type, id, changed, Text(payload, "fromStatus"), Text(payload, "toStatus"), cause);

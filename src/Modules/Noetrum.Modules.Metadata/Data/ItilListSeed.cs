@@ -7,7 +7,7 @@ using Keys = Noetrum.Modules.Metadata.Contracts.CoreTypeFields.Lists;
 namespace Noetrum.Modules.Metadata.Data;
 
 /// <summary>
-/// Starter values for the lists behind the built-in ITIL fields. They are ordinary value lists, so administrators
+/// Starter values for the lists behind the built-in ITIL fields, and for reserved lists other modules use. They are ordinary value lists, so administrators
 /// rename, add and deactivate values as they like; they can't be deleted while the built-in fields use them.
 /// </summary>
 internal static class ItilListSeed
@@ -71,6 +71,12 @@ internal static class ItilListSeed
         new(Keys.ChangeType, "Change types", "Standard changes are pre-approved; normal changes are assessed; emergency changes are expedited.",
         [
             ("standard", "Standard", null), ("normal", "Normal", null), ("emergency", "Emergency", null),
+        ]),
+        new(ReservedLists.KnowledgeCategory, "Knowledge categories", "Topics knowledge articles are filed under.",
+        [
+            ("hardware", "Hardware", null), ("software", "Software", null), ("network", "Network", null),
+            ("access", "Access and accounts", null), ("email", "Email and collaboration", null), ("how_to", "How-to guides", null),
+            ("policies", "Policies", null), ("other", "Other", null),
         ]),
         new(Keys.ChangeClosure, "Change closure codes", "How a change ended.",
         [

@@ -73,6 +73,16 @@ namespace Noetrum.Persistence.Outbox.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("trace_id");
 
+                    b.Property<string>("Via")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("via");
+
+                    b.Property<string>("ViaReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("via_reference");
+
                     b.HasKey("Id")
                         .HasName("pk_entries");
 

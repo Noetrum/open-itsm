@@ -20,7 +20,26 @@ internal sealed partial class MigrationRunner(
         }
 
         await using var scope = scopeFactory.CreateAsyncScope();
-        foreach (var database in databases.OrderBy(d => d.MigrationOrder).ThenBy(d => d.Schema, StringComparer.Ordinal))
+        var ordered = databases.OrderBy(d => d.MigrationOrder).ThenBy(d => d.Schema, StringComparer.Ordinal).ToList();
+
+        // Check every module first, so a clash leaves the whole database as it was rather than half upgraded.
+        var conflicts = new List<SeedConflict>();
+        foreach (var database in ordered)
+        {
+            conflicts.AddRange(await database.FindSeedConflictsAsync(scope.ServiceProvider, cancellationToken));
+        }
+
+        if (conflicts.Count > 0)
+        {
+            foreach (var conflict in conflicts)
+            {
+                LogSeedConflict(logger, conflict.Schema, conflict.Table, conflict.Key, conflict.Migration, conflict.ExistingId);
+            }
+
+            throw new SeedConflictException(conflicts);
+        }
+
+        foreach (var database in ordered)
         {
             LogMigrating(logger, database.Schema);
             await database.MigrateAsync(scope.ServiceProvider, cancellationToken);
@@ -36,6 +55,9 @@ internal sealed partial class MigrationRunner(
 
     [LoggerMessage(EventId = 2001, Level = LogLevel.Information, Message = "Database migrations complete")]
     private static partial void LogDone(ILogger logger);
+
+    [LoggerMessage(EventId = 2003, Level = LogLevel.Critical, Message = "Upgrade blocked: {Schema}.{Table} already has a row with {Key}, which migration {Migration} seeds as a built-in row. Give the existing row {ExistingId} another key, then start again")]
+    private static partial void LogSeedConflict(ILogger logger, string schema, string table, string key, string migration, string existingId);
 
     [LoggerMessage(EventId = 2002, Level = LogLevel.Debug, Message = "Skipping migrations at startup (Database:ApplyMigrationsOnStartup is false)")]
     private static partial void LogSkipped(ILogger logger);

@@ -212,24 +212,35 @@ Planned in milestones, roughly in this order:
 - Knowledge articles (built): drafts by writers (`kb.draft`), published to staff (Internal) or
   everyone (Public) and retired by Knowledge Managers (`kb.publish`), with ranked full-text search.
   Web: a Knowledge page and help search in the portal. Markdown bodies (sanitized), drafts owned by
-  their author, a review step, and revisions for published articles with history. Next: linking
-  articles to work items, and categories.
+  their author, a review step, and revisions for published articles with history. Articles link
+  to the work items they help with, and requesters see linked public articles in the portal.
+  Categories come from an admin-edited value list.
 - CMDB core (built): configuration items typed by Metadata (Computer, Server, Application and
   derived types, with validated extension fields and rules); directed relationships; links from
   work items, respecting work item access; `cmdb.read`/`cmdb.manage` and a CMDB Manager role.
-  Web: a CMDB page, item pages with relationships, and configuration items on work items.
-  Integrations sync items by their own ids, and `ci.*` events reach clients that also hold
-  `cmdb.read` (built). Next: CSV import and editing extension fields in the web app.
-- Scheduled rules and saved views built on the SQL translator.
-- Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
-  JSON) with deduplication and auto-resolve.
+  Web: a CMDB page, item pages with relationships, and configuration items on work items; item forms
+  edit the type's extension fields with its rules applied live. Integrations sync items by their own
+  ids, and `ci.*` events reach clients that also hold `cmdb.read`, and CMDB Managers import CSV
+  files, checked row by row and saved all or nothing (built).
+- Saved views and scheduled rules (built), on the SQL translator: personal named filters of the work item list,
+  with a filter bar on the Work items page, and automation rules that run every few minutes to hours on the items
+  a filter matches, once per change. Filters can use relative dates (`ago`, `fromNow`).
+- Inbound alert ingestion (built): Alertmanager, Azure Monitor, Datadog and generic JSON open incidents, one per
+  firing episode, and resolve them when the alert clears. Integrations also upsert work items and configuration items
+  in batches of 100.
 
 - ITIL fields per type (built): incidents and service requests have category and subcategory
   (editable, dependent lists), channel, resolution code and notes; incidents add severity, impact,
   urgency and a major incident flag; requests add requested-for and a due date. The web app creates,
   shows and edits them, along with status and priority. Problems add root cause, workaround and a known
   error flag; changes add change type, risk, a planned window and implementation, backout and test plans.
-  Next: change approval (CAB).
+- Change approval (built): admin-defined policies per change type with ordered stages (assignment group,
+  named group or person); ITIL defaults (standard pre-authorized; normal: team then CAB; emergency: ECAB); any
+  one approver completes a stage, a rejection rejects; separation of duties; changes can't start work unapproved,
+  and edits to what was approved need approval again. Web: an approvals panel on changes, an Approvals page for
+  approvers, and a policy editor. Approvers and requesters are notified, and `workitem.approval_*` events
+  reach integrations. Approvers of a stage left waiting are reminded daily, up to three times, and
+  requests can expire after a configurable wait, leaving the change unapproved (built).
 - Related work items (built): incident caused by problem, fixed by change, duplicate of, related to, with
   row-level security on both ends and a panel on the ticket page.
 
@@ -254,6 +265,10 @@ several ways and mixed per environment:
 - **Reconciliation:** identification rules (serial number, MAC address, cloud resource id) match
   findings to existing CIs through external ids and upsert. Source precedence decides which source
   owns which attribute, and CIs that stop being seen are flagged as stale rather than deleted.
+  Built so far: batch upserts by external id, a last-seen time per synced item with a stale filter
+  (`seenBefore`) in the API and the CMDB page, and identification rules per type that link unlinked
+  items by their field values (refusing ambiguous matches and other integrations' items). Source
+  precedence per attribute is still to come.
 - Everything is built on the public API and event feed, so customers and partners can write their
   own collectors.
 
@@ -261,18 +276,23 @@ several ways and mixed per environment:
 
 - Catalog items with dynamic forms.
 - Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
-- Quick actions.
-- Metadata packages: export and import configuration to promote it between environments.
-- Configuration-as-code API and published C# and TypeScript SDKs.
+- Quick actions (built): admin-defined one-click edits per type, applied as the person clicking.
+- Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
+  promote them between environments. Imports only add and refuse the whole package on any conflict.
+- Configuration-as-code API and published C# and TypeScript SDKs. Built so far: a typed TypeScript client
+  (`web/packages/client`) generated from the OpenAPI document, not yet published.
 
 ### Phase 5: Problem and change management
 
 - Problem records linked to incidents.
-- Change requests with CAB approvals, a change calendar and risk assessment.
+- Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
+  overlapping windows) and risk assessment (built: questions as fields, scored by a
+  set-fields rule).
 
 ### Phase 6: Reporting and connectors
 
-- Read-only OData feed over reporting views (Power BI, Excel) and dashboards.
+- Read-only OData feed over reporting views (Power BI, Excel) and dashboards. Built so far: a work item
+  summary API and Dashboard page, scoped by `reports.read`.
 - Importers from other ITSM tools.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only.
 

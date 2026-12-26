@@ -61,6 +61,7 @@ internal static class DevelopmentEnvironment
             .WithEnvironment("Security__GroupRoleMappings__itsm-auditors__0", "auditor")
             .WithEnvironment("Security__GroupRoleMappings__itsm-knowledge-managers__0", "knowledge_manager")
             .WithEnvironment("Security__GroupRoleMappings__itsm-cmdb-managers__0", "cmdb_manager")
+            .WithEnvironment("Security__GroupRoleMappings__itsm-change-approvers__0", "change_approver")
             .WithHttpHealthCheck("/health/ready");
 
         builder.AddViteApp("web", "../../web")

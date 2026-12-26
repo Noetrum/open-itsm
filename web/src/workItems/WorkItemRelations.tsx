@@ -57,10 +57,16 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
               </Link>
               <span>{relation.other.title}</span>
               <StatusBadge label={relation.other.statusLabel} stateCategory={relation.other.stateCategory} />
+              {relation.other.knownError && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">Known error</span>}
               {canEdit && (
                 <Button size="sm" variant="ghost" className="ml-auto" disabled={change.isPending} onClick={() => change.mutate({ relationId: relation.id })}>
                   Remove
                 </Button>
+              )}
+              {relation.other.workaround && (
+                <p className="basis-full whitespace-pre-wrap pl-30 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">Workaround:</span> {relation.other.workaround}
+                </p>
               )}
             </li>
           ))}

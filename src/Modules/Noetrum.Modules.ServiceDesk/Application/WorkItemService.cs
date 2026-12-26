@@ -30,6 +30,7 @@ public sealed partial class WorkItemService(
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
+    public const int MaxExportRows = 5000;
 
     private static readonly string[] PatchableFields =
         ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext", .. ItilFields.Paths.Order(StringComparer.Ordinal)];
@@ -128,6 +129,11 @@ public sealed partial class WorkItemService(
 
         var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
         await ValidateRequestedForAsync(item, previous: null, ruleErrors, cancellationToken);
+        if (await ApprovalGate.RefusalAsync(db, item, previousStatus: null, materialEdit: false, cancellationToken) is { } unapproved)
+        {
+            AddError(ruleErrors, "status", unapproved);
+        }
+
         if (ruleErrors.Count > 0)
         {
             return Invalid(ruleErrors);
@@ -163,6 +169,30 @@ public sealed partial class WorkItemService(
         return await db.WorkItems.AsNoTracking()
             .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
             .AnyAsync(w => w.Id == id, cancellationToken);
+    }
+
+    /// <summary>
+    /// What the caller may do with one item they can read, within each permission's scope, so clients show only the
+    /// controls that would work. Only a hint: every action is checked again when it's made.
+    /// </summary>
+    public async Task<WorkItemResult<WorkItemCapabilities>> GetCapabilitiesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        var item = await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return WorkItemError.NotFound;
+        }
+
+        // Notes are written as a person, so an actor without a person record can't add one.
+        var comment = actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsComment, item);
+        return new WorkItemCapabilities(
+            WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item),
+            WorkItemAccess.MayChangeAssignment(actor, item),
+            comment,
+            comment && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item));
     }
 
     /// <summary>Whether the caller may edit the item (see <see cref="IWorkItemVisibility"/>).</summary>
@@ -204,47 +234,10 @@ public sealed partial class WorkItemService(
         }
 
         var actor = await GetActorAsync(cancellationToken);
-        var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead));
-
-        if (!string.IsNullOrEmpty(query.TypeKey))
+        var (items, invalid) = Query(actor, query);
+        if (items is null)
         {
-            items = items.Where(w => w.TypeKey == query.TypeKey);
-        }
-
-        if (!string.IsNullOrEmpty(query.CoreType))
-        {
-            items = items.Where(w => w.CoreTypeKey == query.CoreType);
-        }
-
-        if (!string.IsNullOrEmpty(query.Status))
-        {
-            items = items.Where(w => w.Status == query.Status);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Filter))
-        {
-            if (!WorkItemFilter.TryParse(query.Filter, out var predicate, out var filterError))
-            {
-                return WorkItemError.Invalid("filter", filterError!);
-            }
-
-            items = items.Where(predicate!);
-        }
-
-        if (query.Search?.Trim() is { Length: > 0 } search)
-        {
-            if (search.Length > SearchMaxLength)
-            {
-                return WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters.");
-            }
-
-            // Postgres rejects NUL in text, and other control characters never belong in a search.
-            if (search.Any(char.IsControl))
-            {
-                return WorkItemError.Invalid("q", "Search text can't contain control characters.");
-            }
-
-            items = ApplySearch(items, actor, search);
+            return invalid!;
         }
 
         if (query.Before is { } before)
@@ -265,6 +258,79 @@ public sealed partial class WorkItemService(
         }
 
         return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore ? page[^1].Id : null);
+    }
+
+    /// <summary>
+    /// Every item matching the list filters (not paged), newest first, for a CSV export. Refused when more than
+    /// <see cref="MaxExportRows"/> match, rather than silently cutting the export short.
+    /// </summary>
+    public async Task<WorkItemResult<IReadOnlyList<WorkItemDto>>> ExportAsync(WorkItemQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var actor = await GetActorAsync(cancellationToken);
+        var (items, invalid) = Query(actor, query);
+        if (items is null)
+        {
+            return invalid!;
+        }
+
+        var rows = await items.OrderByDescending(w => w.Id).Take(MaxExportRows + 1).ToListAsync(cancellationToken);
+        if (rows.Count > MaxExportRows)
+        {
+            return WorkItemError.Invalid("filter", $"More than {MaxExportRows} work items match. Narrow the filter to export them.");
+        }
+
+        LogExported(logger, rows.Count);
+        return new WorkItemResult<IReadOnlyList<WorkItemDto>>(await ToDtosAsync(rows, cancellationToken), null);
+    }
+
+    /// <summary>The caller's readable items narrowed by the list filters, or why the filters are invalid.</summary>
+    private (IQueryable<WorkItem>? Items, WorkItemError? Error) Query(Actor actor, WorkItemQuery query)
+    {
+        var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead));
+
+        if (!string.IsNullOrEmpty(query.TypeKey))
+        {
+            items = items.Where(w => w.TypeKey == query.TypeKey);
+        }
+
+        if (!string.IsNullOrEmpty(query.CoreType))
+        {
+            items = items.Where(w => w.CoreTypeKey == query.CoreType);
+        }
+
+        if (!string.IsNullOrEmpty(query.Status))
+        {
+            items = items.Where(w => w.Status == query.Status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Filter))
+        {
+            if (!WorkItemFilter.TryParse(query.Filter, timeProvider.GetUtcNow(), out var predicate, out var filterError))
+            {
+                return (null, WorkItemError.Invalid("filter", filterError!));
+            }
+
+            items = items.Where(predicate!);
+        }
+
+        if (query.Search?.Trim() is { Length: > 0 } search)
+        {
+            if (search.Length > SearchMaxLength)
+            {
+                return (null, WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters."));
+            }
+
+            // Postgres rejects NUL in text, and other control characters never belong in a search.
+            if (search.Any(char.IsControl))
+            {
+                return (null, WorkItemError.Invalid("q", "Search text can't contain control characters."));
+            }
+
+            items = ApplySearch(items, actor, search);
+        }
+
+        return (items, null);
     }
 
     /// <summary>Applies a JSON Merge Patch. <paramref name="ifMatch"/> must carry the ETag from the caller's last read.</summary>
@@ -379,6 +445,14 @@ public sealed partial class WorkItemService(
             }
         }
 
+        var current = ToRecord(item);
+        var materialEdit = ApprovalPolicyService.SupportedCoreTypes.Contains(item.CoreTypeKey)
+            && ApprovalGate.MaterialFields.Any(f => !JsonNode.DeepEquals(previous[f], current[f]));
+        if (await ApprovalGate.RefusalAsync(db, item, previousStatus, materialEdit, cancellationToken) is { } unapproved)
+        {
+            AddError(ruleErrors, "status", unapproved);
+        }
+
         if (ruleErrors.Count > 0)
         {
             return Invalid(ruleErrors);
@@ -398,6 +472,11 @@ public sealed partial class WorkItemService(
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
         // this save is detected by the database rather than silently overwritten.
+        if (materialEdit && await ApprovalGate.SupersedeAsync(db, item, actor?.PersonId, now, cancellationToken) > 0)
+        {
+            LogApprovalSuperseded(logger, id);
+        }
+
         entry.Property(w => w.Version).OriginalValue = expectedVersion;
         try
         {
@@ -1000,6 +1079,9 @@ public sealed partial class WorkItemService(
     [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Concurrency conflict on work item {WorkItemId}")]
     private static partial void LogConflict(ILogger logger, Guid workItemId);
 
+    [LoggerMessage(EventId = 4007, Level = LogLevel.Information, Message = "Work item {WorkItemId} was edited materially; its approval requests were superseded")]
+    private static partial void LogApprovalSuperseded(ILogger logger, Guid workItemId);
+
     [LoggerMessage(EventId = 4005, Level = LogLevel.Error, Message = "Work item type {TypeKey} has no usable lifecycle")]
     private static partial void LogNoLifecycle(ILogger logger, string typeKey);
 
@@ -1008,4 +1090,7 @@ public sealed partial class WorkItemService(
 
     [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Rules produced invalid values for work item {WorkItemId}: {Fields}")]
     private static partial void LogRuleResultRejected(ILogger logger, Guid workItemId, IReadOnlyList<string> fields);
+
+    [LoggerMessage(EventId = 4330, Level = LogLevel.Information, Message = "Exported {Count} work items as CSV")]
+    private static partial void LogExported(ILogger logger, int count);
 }

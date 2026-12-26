@@ -28,6 +28,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
             .AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero)))
             .AddDbContext<AutomationDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton<IWorkItemAutomation>(_items)
+            .AddSingleton<IWorkItemFinder, FakeWorkItemFinder>()
             .AddSingleton<ITypeSchemaService, FakeSchemas>()
             .AddSingleton(new AutomationEngine(JsonLogicEvaluator.CreateDefault()))
             .AddSingleton<IOptionsMonitor<AutomationOptions>>(new StaticOptions(_options))
@@ -100,7 +101,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         await HandleAsync(Message(id));
 
         Assert.Equal(2, _items.Updates.Count);
-        Assert.All(_items.Updates, u => Assert.Equal(new EventCause("escalate", 1), u.Cause));
+        Assert.All(_items.Updates, u => Assert.Equal(new EventCause("escalate", 1, "escalate"), u.Cause));
         var run = Assert.Single(await RunsAsync());
         Assert.Equal((RunStatus.Succeeded, 2, 1), (run.Status, run.CompletedActions, run.Depth));
         Assert.NotNull(run.FinishedAt);
@@ -123,7 +124,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         await HandleAsync(message);
 
         var note = Assert.Single(_items.Notes);
-        Assert.Equal((id, "Escalated: VPN down", "Internal", new EventCause("tell", 1)), (note.Id, note.Body, note.Visibility, note.Cause));
+        Assert.Equal((id, "Escalated: VPN down", "Internal", new EventCause("tell", 1, "tell")), (note.Id, note.Body, note.Visibility, note.Cause));
 
         await using var scope = _services.CreateAsyncScope();
         var queued = await scope.ServiceProvider.GetRequiredService<AutomationDbContext>().OutboxMessages.AsNoTracking().OrderBy(m => m.Type).ToListAsync(Ct);
@@ -227,7 +228,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         Assert.Equal([2, 3], runs.Select(r => r.Depth));
         Assert.Contains("loop guard", runs[1].Detail, StringComparison.Ordinal);
         Assert.Single(_items.Updates);
-        Assert.Equal(new EventCause("ping", 2), _items.Updates[0].Cause);
+        Assert.Equal(new EventCause("ping", 2, "pong"), _items.Updates[0].Cause);
     }
 
     [Fact]
@@ -308,7 +309,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
 
         var (request, cause) = Assert.Single(_items.Creates);
         Assert.Equal(("task", "Check VPN down", FakeWorkItems.Requester), (request.TypeKey, request.Title, request.RequesterId));
-        Assert.Equal(new EventCause("follow_up", 1), cause);
+        Assert.Equal(new EventCause("follow_up", 1, "follow_up"), cause);
         Assert.Contains("created work item", Assert.Single(await RunsAsync()).Detail, StringComparison.Ordinal);
     }
 

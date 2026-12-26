@@ -15,7 +15,11 @@ internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string 
 /// <param name="SlaTimer">For SLA events: <c>Response</c> or <c>Resolution</c>.</param>
 /// <param name="Automation">For an automation rule's Notify action: who to tell and what to say.</param>
 internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null,
-    AutomationNotice? Automation = null);
+    AutomationNotice? Automation = null, ApprovalFacts? Approval = null);
+
+/// <param name="Status">The approval's status after the event.</param>
+/// <param name="ApproverIds">Who can decide the stage now open.</param>
+internal sealed record ApprovalFacts(string Status, IReadOnlyList<Guid> ApproverIds, Guid? RequestedById);
 
 internal sealed record AutomationNotice(IReadOnlyList<NotifyRecipient> Recipients, string Message, string RuleName);
 
@@ -33,6 +37,7 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>Note: a public note reaches the requester; any note reaches the assignee; a requester's note on an unassigned item reaches the group.</item>
 /// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
 /// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
+/// <item>Approval: a stage's approvers when it opens; whoever asked, and the assignee, when it's approved, rejected, superseded or expired.</item>
 /// </list>
 /// Nobody is notified of their own action, and each person gets at most one notification per event.
 /// </summary>
@@ -89,6 +94,27 @@ internal static class NotificationPlanner
 
             case SlaEvents.Breached:
                 Escalate(NotificationKind.SlaBreached);
+                break;
+
+            case WorkItemEvents.ApprovalRequested or WorkItemEvents.ApprovalDecided when evt.Approval is { Status: "Pending" } opened:
+                foreach (var approver in opened.ApproverIds)
+                {
+                    Add(approver, NotificationKind.ApprovalRequested);
+                }
+
+                break;
+
+            case WorkItemEvents.ApprovalReminder when evt.Approval is { Status: "Pending" } waiting:
+                foreach (var approver in waiting.ApproverIds)
+                {
+                    Add(approver, NotificationKind.ApprovalReminder);
+                }
+
+                break;
+
+            case WorkItemEvents.ApprovalCompleted when evt.Approval is { Status: "Approved" or "Rejected" or "Superseded" or "Expired" } done:
+                Add(done.RequestedById, NotificationKind.ApprovalCompleted);
+                Add(item.AssigneeId, NotificationKind.ApprovalCompleted);
                 break;
 
             case AutomationEvents.Notify when evt.Automation is { } notice:

@@ -1,6 +1,6 @@
 import { createDefaultEvaluator, deepEquals, type JsonLogicEvaluator } from "@noetrum/expressions";
 import type { Schemas } from "@/api/client";
-import { evaluateFormState, isEmpty, prepareRecord } from "./ruleEngine";
+import { evaluateFormState, isEmpty, prepareRecord, type JsonRecord } from "./ruleEngine";
 
 export type Field = Schemas["FieldDto"];
 export type Rule = Schemas["RuleDto"];
@@ -44,12 +44,27 @@ export function evaluateForm(
   record: FormRecord,
   evaluator: JsonLogicEvaluator = defaultEvaluator,
 ): FormEvaluation {
+  const result = evaluateRecord(fields, rules, { ...record }, null, evaluator);
+  if (record.title.trim().length > 0) return result;
+  return { ...result, errors: { ...result.errors, title: "Title is required." } };
+}
+
+/**
+ * Live form state for any record of a metadata-defined type (a work item, a configuration item), with
+ * `previous` holding the saved record when editing so read-only fields keep their stored values.
+ */
+export function evaluateRecord(
+  fields: readonly Field[],
+  rules: readonly Rule[],
+  record: JsonRecord,
+  previous: JsonRecord | null = null,
+  evaluator: JsonLogicEvaluator = defaultEvaluator,
+): FormEvaluation {
   const formRules = rules.filter((r) => r.kind !== "SetFields");
-  const prepared = prepareRecord(fields, formRules, { ...record }, null, evaluator);
-  const state = evaluateFormState(fields, formRules, prepared.record, null, evaluator);
+  const prepared = prepareRecord(fields, formRules, { ...record }, previous, evaluator);
+  const state = evaluateFormState(fields, formRules, prepared.record, previous, evaluator);
 
   const errors: Record<string, string> = {};
-  if (record.title.trim().length === 0) errors.title = "Title is required.";
   for (const error of prepared.errors) {
     if (!(error.path in errors)) errors[error.path] = error.message;
   }
@@ -59,7 +74,7 @@ export function evaluateForm(
     readOnly: state.readOnly,
     hidden: state.hidden,
     allowedOptions: state.allowedOptions,
-    ext: prepared.record.ext as Record<string, unknown>,
+    ext: (prepared.record.ext ?? {}) as Record<string, unknown>,
     errors,
   };
 }

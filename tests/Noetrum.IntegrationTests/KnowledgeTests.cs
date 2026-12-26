@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Noetrum.Modules.Knowledge.Application;
 using Noetrum.Modules.Knowledge.Domain;
+using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -38,6 +39,10 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
     private ApiClient Agent => new(_http!, "kb-agent", "itsm-agents");
 
     private ApiClient Manager => new(_http!, "kb-manager", "itsm-knowledge-managers");
+
+    private ApiClient DeskManager => new(_http!, "kb-desk", "itsm-desk-managers");
+
+    private ApiClient ConfigAdmin => new(_http!, "kb-config", "itsm-config-admins");
 
     private static async Task<(ArticleDto Article, string ETag)> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
     {
@@ -241,5 +246,85 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Delete, $"{url}/revisions/{next.Id}", null, nextEtag)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await colleague.SendIfMatchAsync(HttpMethod.Delete, $"{url}/revisions/{next.Id}", null, nextEtag)).StatusCode);
         Assert.Null((await ReadAsync(await Agent.GetAsync(url))).Article.OpenRevisionId);
+    }
+
+    [Fact]
+    public async Task Work_items_link_to_articles_and_each_side_keeps_its_access_rules()
+    {
+        _postgres.SkipIfUnavailable();
+        var token = Token();
+        var (help, helpEtag) = await ReadAsync(await Manager.PostAsync(Articles, new { title = $"Fix printer jams {token}", body = "Open tray 2.", audience = "Public" }), HttpStatusCode.Created);
+        (_, helpEtag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{Articles}/{help.Id}/publish", null, helpEtag));
+        var (draft, draftEtag) = await ReadAsync(await Agent.PostAsync(Articles, new { title = $"Printer firmware notes {token}", body = "Internal only." }), HttpStatusCode.Created);
+
+        var raised = await DeskManager.PostAsync("/api/v1/work-items", new { typeKey = "incident", title = "Printer jams", requesterId = await Requester.PersonIdAsync() });
+        var incident = (await raised.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
+        var links = $"/api/v1/work-items/{incident.Id}/articles";
+
+        Assert.Equal(HttpStatusCode.OK, (await DeskManager.PutAsync($"{links}/{help.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DeskManager.PutAsync($"{links}/{help.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DeskManager.PutAsync($"{links}/{draft.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await DeskManager.PutAsync($"{links}/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(2, (await DeskManager.GetJsonAsync<List<ArticleSummaryDto>>(links)).Count);
+
+        // The requester sees the public article on their incident, but not the internal draft, and can't change links.
+        Assert.Equal(help.Id, Assert.Single(await Requester.GetJsonAsync<List<ArticleSummaryDto>>(links)).Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await Requester.PutAsync($"{links}/{help.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Requester.DeleteAsync($"{links}/{help.Id}")).StatusCode);
+
+        // The agent reads every article but not this (unassigned) incident: it looks like it doesn't exist.
+        Assert.Equal(HttpStatusCode.NotFound, (await Agent.GetAsync(links)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Agent.PutAsync($"{links}/{help.Id}")).StatusCode);
+
+        // From the article's side, people see only the work items they may read, and only for articles they may read.
+        var helped = $"{Articles}/{help.Id}/work-items";
+        Assert.Equal(incident.Number, Assert.Single(await DeskManager.GetJsonAsync<List<ArticleWorkItemDto>>(helped)).Number);
+        Assert.Equal(incident.Number, Assert.Single(await Requester.GetJsonAsync<List<ArticleWorkItemDto>>(helped)).Number);
+        Assert.Empty(await Agent.GetJsonAsync<List<ArticleWorkItemDto>>(helped));
+        Assert.Equal(HttpStatusCode.NotFound, (await Requester.GetAsync($"{Articles}/{draft.Id}/work-items")).StatusCode);
+
+        // Retired articles can't be linked again, and deleting a draft removes its links.
+        Assert.Equal(HttpStatusCode.NoContent, (await DeskManager.DeleteAsync($"{links}/{help.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await DeskManager.DeleteAsync($"{links}/{help.Id}")).StatusCode);
+        await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{Articles}/{help.Id}/retire", null, helpEtag));
+        Assert.Equal(HttpStatusCode.Conflict, (await DeskManager.PutAsync($"{links}/{help.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Agent.SendIfMatchAsync(HttpMethod.Delete, $"{Articles}/{draft.Id}", null, draftEtag)).StatusCode);
+        Assert.Empty(await DeskManager.GetJsonAsync<List<ArticleSummaryDto>>(links));
+    }
+
+    [Fact]
+    public async Task Articles_are_filed_under_categories_from_an_admin_list()
+    {
+        _postgres.SkipIfUnavailable();
+        var token = Token();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PostAsync(Articles, new { title = $"x {token}", body = "y", category = "nope" })).StatusCode);
+
+        var (article, etag) = await ReadAsync(await Manager.PostAsync(Articles, new { title = $"Map a network drive {token}", body = "Steps.", audience = "Public", category = "how_to" }), HttpStatusCode.Created);
+        Assert.Equal("how_to", article.Category);
+        var url = $"{Articles}/{article.Id}";
+
+        // Omitting the category keeps it; "" clears it.
+        (article, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = article.Title, body = "Better steps." }, etag));
+        Assert.Equal("how_to", article.Category);
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = article.Title, body = "Better steps.", category = "network" }, etag));
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/publish", null, etag));
+
+        Assert.Equal(article.Id, Assert.Single((await Requester.GetJsonAsync<ArticlePage>($"{Articles}?category=network&q={token}")).Items).Id);
+        Assert.Empty((await Requester.GetJsonAsync<ArticlePage>($"{Articles}?category=hardware&q={token}")).Items);
+        Assert.Equal("network", Assert.Single((await Requester.GetJsonAsync<ArticlePage>($"{Articles}?q={token}")).Items).Category);
+
+        // A revision carries the category and changes it when published.
+        var (revision, revEtag) = await ReadRevisionAsync(await Manager.PostAsync($"{url}/revisions", new { }), HttpStatusCode.Created);
+        Assert.Equal("network", revision.Category);
+        var revUrl = $"{url}/revisions/{revision.Id}";
+        (_, revEtag) = await ReadRevisionAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, revUrl, new { title = article.Title, body = "Best steps.", category = "" }, revEtag));
+        var (published, _) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{revUrl}/publish", null, revEtag));
+        Assert.Null(published.Category);
+
+        // Admins edit the list's values, but can't rename or delete it while knowledge relies on it.
+        var list = await ConfigAdmin.GetAsync("/api/v1/lists/knowledge_category");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, "/api/v1/lists/knowledge_category/rename", new { key = "kb_topics" }, list.Headers.ETag!.Tag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, "/api/v1/lists/knowledge_category", null, list.Headers.ETag!.Tag)).StatusCode);
     }
 }

@@ -1,0 +1,174 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.ServiceDesk.Data;
+using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.SharedKernel.Domain;
+using Npgsql;
+
+namespace Noetrum.Modules.ServiceDesk.Application;
+
+/// <param name="Filter">JSON Logic for the <c>filter</c> parameter of the work item list.</param>
+/// <param name="Search">Text for the list's <c>q</c> parameter, if any.</param>
+public sealed record SavedViewDto(Guid Id, string Name, string Filter, string? Search, DateTimeOffset UpdatedAt);
+
+public sealed record SaveViewRequest(string Name, string Filter, string? Search = null);
+
+/// <summary>
+/// Personal saved views of the work item list. Views belong to the signed-in person and are invisible to everyone
+/// else, including administrators, so they hold no access of their own: a view's filter runs within the reader's
+/// row-level security like any other list request. Like other personal settings, saves are last-write-wins.
+/// </summary>
+public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPerson currentPerson, TimeProvider timeProvider, ILogger<SavedViewService> logger)
+{
+    private static readonly WorkItemError NoPerson = WorkItemError.Forbidden("Saved views belong to a person; this caller has no person record.");
+    private static readonly WorkItemError ViewNotFound = WorkItemError.Missing("Saved view not found.");
+
+    public async Task<IReadOnlyList<SavedViewDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        if (await OwnerIdAsync(cancellationToken) is not { } owner)
+        {
+            return [];
+        }
+
+        return await db.SavedViews.AsNoTracking()
+            .Where(v => v.OwnerId == owner)
+            .OrderBy(v => v.Name)
+            .Select(v => new SavedViewDto(v.Id, v.Name, v.Filter, v.Search, v.UpdatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<WorkItemResult<SavedViewDto>> CreateAsync(SaveViewRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await OwnerIdAsync(cancellationToken) is not { } owner)
+        {
+            return NoPerson;
+        }
+
+        if (Validate(request) is { } invalid)
+        {
+            return invalid;
+        }
+
+        // Concurrent creates could pass this check together and overshoot by a few; the cap only bounds storage.
+        if (await db.SavedViews.CountAsync(v => v.OwnerId == owner, cancellationToken) >= SavedView.MaxPerOwner)
+        {
+            return WorkItemError.Conflict($"You can save at most {SavedView.MaxPerOwner} views. Delete one first.");
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var view = new SavedView(OrderedIds.Next(now), owner, request.Name.Trim(), request.Filter, Normalize(request.Search), now);
+        db.SavedViews.Add(view);
+        if (await SaveAsync(view.Name, cancellationToken) is { } conflict)
+        {
+            return conflict;
+        }
+
+        LogCreated(logger, view.Id, owner);
+        return ToDto(view);
+    }
+
+    public async Task<WorkItemResult<SavedViewDto>> UpdateAsync(Guid id, SaveViewRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await OwnerIdAsync(cancellationToken) is not { } owner)
+        {
+            return NoPerson;
+        }
+
+        // Someone else's view is reported as missing so ids can't be probed.
+        var view = await db.SavedViews.SingleOrDefaultAsync(v => v.Id == id && v.OwnerId == owner, cancellationToken);
+        if (view is null)
+        {
+            return ViewNotFound;
+        }
+
+        if (Validate(request) is { } invalid)
+        {
+            return invalid;
+        }
+
+        view.Replace(request.Name.Trim(), request.Filter, Normalize(request.Search), timeProvider.GetUtcNow());
+        if (await SaveAsync(view.Name, cancellationToken) is { } conflict)
+        {
+            return conflict;
+        }
+
+        LogUpdated(logger, view.Id, owner);
+        return ToDto(view);
+    }
+
+    public async Task<WorkItemError?> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await OwnerIdAsync(cancellationToken) is not { } owner)
+        {
+            return NoPerson;
+        }
+
+        var deleted = await db.SavedViews.Where(v => v.Id == id && v.OwnerId == owner).ExecuteDeleteAsync(cancellationToken);
+        if (deleted == 0)
+        {
+            return ViewNotFound;
+        }
+
+        LogDeleted(logger, id, owner);
+        return null;
+    }
+
+    private WorkItemError? Validate(SaveViewRequest request)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > SavedView.NameMaxLength)
+        {
+            errors["name"] = [$"A name of at most {SavedView.NameMaxLength} characters is required."];
+        }
+
+        // The same check the list applies, so a saved view can always be run.
+        if (string.IsNullOrWhiteSpace(request.Filter))
+        {
+            errors["filter"] = ["A JSON Logic filter is required; use true for everything."];
+        }
+        else if (!WorkItemFilter.TryParse(request.Filter, timeProvider.GetUtcNow(), out _, out var filterError))
+        {
+            errors["filter"] = [filterError ?? "Invalid filter."];
+        }
+
+        if (request.Search is { } search && search.Trim().Length > WorkItemService.SearchMaxLength)
+        {
+            errors["search"] = [$"Search text must be at most {WorkItemService.SearchMaxLength} characters."];
+        }
+
+        return errors.Count > 0 ? WorkItemError.Invalid(errors) : null;
+    }
+
+    private static string? Normalize(string? search) => string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+
+    private static SavedViewDto ToDto(SavedView view) => new(view.Id, view.Name, view.Filter, view.Search, view.UpdatedAt);
+
+    private async Task<Guid?> OwnerIdAsync(CancellationToken cancellationToken) =>
+        await currentPerson.GetAsync(cancellationToken) is { Kind: PersonKind.Person } person ? person.Id : null;
+
+    private async Task<WorkItemError?> SaveAsync(string name, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return WorkItemError.Conflict($"You already have a view named '{name}'.");
+        }
+    }
+
+    [LoggerMessage(EventId = 4090, Level = LogLevel.Information, Message = "Saved view {ViewId} created by {PersonId}")]
+    private static partial void LogCreated(ILogger logger, Guid viewId, Guid personId);
+
+    [LoggerMessage(EventId = 4091, Level = LogLevel.Information, Message = "Saved view {ViewId} updated by {PersonId}")]
+    private static partial void LogUpdated(ILogger logger, Guid viewId, Guid personId);
+
+    [LoggerMessage(EventId = 4092, Level = LogLevel.Information, Message = "Saved view {ViewId} deleted by {PersonId}")]
+    private static partial void LogDeleted(ILogger logger, Guid viewId, Guid personId);
+}

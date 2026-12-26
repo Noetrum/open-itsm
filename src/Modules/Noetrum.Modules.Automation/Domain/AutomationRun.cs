@@ -43,6 +43,9 @@ public sealed class AutomationRun
 
     public Guid WorkItemId { get; private init; }
 
+    /// <summary>The rule that started this chain of automation: this run's own rule at step 1.</summary>
+    public string? RootRule { get; init; }
+
     /// <summary>The automation step this run is (1 when reacting to a person's change).</summary>
     public int Depth { get; private init; }
 

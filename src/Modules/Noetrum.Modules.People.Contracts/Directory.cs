@@ -32,6 +32,9 @@ public interface IDirectory
 
     Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
+    /// <summary>The group with this key, or null.</summary>
+    Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken);
+
     Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken);
 
     /// <summary>

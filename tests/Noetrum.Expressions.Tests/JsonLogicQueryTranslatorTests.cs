@@ -59,6 +59,43 @@ public sealed class JsonLogicQueryTranslatorTests
     }
 
     [Theory]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [3, "hours"]}]}""", new[] { 4 })]
+    [InlineData("""{">=": [{"var": "dueAt"}, {"fromNow": [240, "minutes"]}]}""", new[] { 3 })]
+    [InlineData("""{"<=": [{"ago": [1, "days"]}, {"var": "dueAt"}, {"fromNow": [1, "weeks"]}]}""", new[] { 1, 3, 4 })]
+    [InlineData("""{">": [{"ago": [0, "days"]}, {"var": "dueAt"}]}""", new[] { 4 })]
+    public void Relative_times_are_resolved_against_the_given_now(string rule, int[] expected)
+    {
+        var predicate = JsonLogicQueryTranslator.ToPredicate(JsonNode.Parse(rule), Fields, Noon);
+
+        Assert.Equal(expected, Tickets.AsQueryable().Where(predicate).Select(t => t.Number).ToArray());
+    }
+
+    [Theory]
+    [InlineData("""{"<": [{"var": "priority"}, {"ago": [3, "days"]}]}""", "only be compared with a date field")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [3, "fortnights"]}]}""", "minutes, hours, days or weeks")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [-3, "days"]}]}""", "whole number")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [1.5, "days"]}]}""", "whole number")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": 3}]}""", "whole number")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [6000, "weeks"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [2147483647, "minutes"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [2147483647, "hours"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"fromNow": [2147483647, "days"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [2147483647, "weeks"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"ago": [1, "days"]}, {"ago": [2, "days"]}]}""", "at least one field")]
+    public void Bad_relative_times_report_why(string rule, string expectedError)
+    {
+        Assert.False(JsonLogicQueryTranslator.CanTranslate(JsonNode.Parse(rule), Fields, out var error, Noon));
+        Assert.Contains(expectedError, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Relative_times_need_a_current_time()
+    {
+        Assert.False(JsonLogicQueryTranslator.CanTranslate(JsonNode.Parse("""{"<": [{"var": "dueAt"}, {"ago": [3, "days"]}]}"""), Fields, out var error));
+        Assert.Contains("isn't available here", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("""{"==": [{"var": "unknown"}, 1]}""", "not queryable")]
     [InlineData("""{"==": [{"var": "priority"}, "high"]}""", "cannot be converted")]
     [InlineData("""{"==": [{"var": "category"}, 5]}""", "Expected a string")]

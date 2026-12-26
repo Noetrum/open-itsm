@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useMe, useTimeline, useType, useWorkItem, useWorkItemSla } from "@/api/queries";
+import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useWorkItemSla } from "@/api/queries";
 import type { ResolvedType, WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,8 +12,13 @@ import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
 import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
+import { QuickActions } from "@/workItems/QuickActions";
+import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
+import { extensionDisplay } from "@/forms/extensionDisplay";
+import { canReadArticles } from "@/knowledge/knowledgeModel";
+import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -80,6 +85,11 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
       <Detail label="Type">{item.typeKey}</Detail>
       <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
+      {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
+        <Detail key={`ext-${v.key}`} label={v.label}>
+          <span className="break-words whitespace-pre-wrap">{v.text}</span>
+        </Detail>
+      ))}
       {(type?.coreFields ?? [])
         .filter((f) => f.kind === "LongText")
         .map((f) => (
@@ -99,6 +109,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const sla = useWorkItemSla(id, { enabled: !portal });
   const type = useType(item.data?.item.typeKey ?? "");
   const me = useMe();
+  const capabilities = useWorkItemCapabilities(id);
 
   if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
   if (item.isError) {
@@ -109,11 +120,12 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
     );
   }
 
-  // Only shapes the form; the server decides per item whether the caller may write internal notes.
+  // What this caller may do with this item, within each permission's scope; hidden until known. Only shapes the page:
+  // the server checks every action again.
   const permissions = me.data?.permissions.map((p) => p.permission) ?? [];
-  const canComment = permissions.includes("workitems.comment");
-  const canWriteInternal = canComment && permissions.includes("workitems.read_internal");
-  const canUpdate = permissions.includes("workitems.update");
+  const canComment = capabilities.data?.canComment ?? false;
+  const canWriteInternal = capabilities.data?.canWriteInternal ?? false;
+  const canUpdate = capabilities.data?.canUpdate ?? false;
   const canReadPeople = permissions.includes("people.read");
   const { item: workItem, etag } = item.data;
   const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
@@ -140,16 +152,19 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
       <Card className="grid gap-4">
         {!portal && editing && type.data ? (
-          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={permissions.includes("workitems.assign")} onDone={() => setEditing(false)} />
+          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={() => setEditing(false)} />
         ) : (
           <>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
             {workItem.description && <p className="whitespace-pre-wrap text-sm">{workItem.description}</p>}
             {!portal && canUpdate && type.data && (
-              <div>
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                  Edit
-                </Button>
+              <div className="grid gap-3">
+                <div>
+                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                    Edit
+                  </Button>
+                </div>
+                <QuickActions workItemId={id} typeKey={workItem.typeKey} etag={etag} />
               </div>
             )}
           </>
@@ -163,9 +178,13 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
         </Card>
       )}
 
+      {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
+
       {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
 
       {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
+
+      {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
 
       <div className="grid gap-3">
         <h2 className="font-semibold">Timeline</h2>

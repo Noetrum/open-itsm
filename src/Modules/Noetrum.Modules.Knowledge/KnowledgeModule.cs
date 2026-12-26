@@ -19,6 +19,7 @@ public static class KnowledgeModule
     {
         services.AddModuleDbContext<KnowledgeDbContext>(configuration, KnowledgeDbContext.SchemaName, migrationOrder: 90);
         services.TryAddScoped<ArticleService>();
+        services.TryAddScoped<ArticleLinkService>();
         return services;
     }
 
@@ -66,6 +67,11 @@ public static class KnowledgeModule
             .WithSummary("Return an article in review to draft. Requires If-Match.")
             .RequirePermission(CorePermissions.KnowledgePublish);
 
+        articles.MapGet("/{id:guid}/work-items", KnowledgeEndpoints.ListWorkItems)
+            .WithName("ListKnowledgeArticleWorkItems")
+            .WithSummary("Work items the article is linked to, among those the caller may read.")
+            .RequirePermission(CorePermissions.KnowledgeRead);
+
         articles.MapGet("/{id:guid}/revisions", KnowledgeEndpoints.ListRevisions)
             .WithName("ListKnowledgeArticleRevisions")
             .WithSummary("The article's revisions, newest first: open changes (Draft, InReview) and its published history.")
@@ -110,6 +116,21 @@ public static class KnowledgeModule
             .WithName("DeleteKnowledgeArticle")
             .WithSummary("Delete a draft that was never published. Requires If-Match.")
             .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        // ServiceDesk decides about the work item itself: reading needs read access, linking needs workitems.update.
+        var workItem = api.MapGroup("/work-items/{id:guid}/articles").WithTags("Knowledge").RequirePermission(CorePermissions.KnowledgeRead);
+
+        workItem.MapGet("/", KnowledgeEndpoints.ListForWorkItem)
+            .WithName("ListWorkItemArticles")
+            .WithSummary("Knowledge articles linked to the work item, among those the caller may read.");
+
+        workItem.MapPut("/{articleId:guid}", KnowledgeEndpoints.Link)
+            .WithName("LinkWorkItemArticle")
+            .WithSummary("Link a knowledge article to the work item. Needs workitems.update on the work item. Linking twice is fine; retired articles can't be linked.");
+
+        workItem.MapDelete("/{articleId:guid}", KnowledgeEndpoints.Unlink)
+            .WithName("UnlinkWorkItemArticle")
+            .WithSummary("Remove a knowledge article from the work item. Needs workitems.update on the work item.");
 
         return api;
     }

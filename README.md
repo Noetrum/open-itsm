@@ -19,7 +19,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
-| `web/` | React web app and `packages/expressions`, the TypeScript twin of the evaluator. |
+| `web/` | React web app, `packages/expressions` (the TypeScript twin of the evaluator) and `packages/client` (a typed TypeScript API client). |
 | `api/openapi.v1.json` | The committed public API contract. CI rejects unintended changes. |
 | `spec/expressions` | Shared test vectors both evaluators must pass. |
 | `deploy/` | docker-compose environment, Dockerfile and the sample Keycloak realm. |
@@ -89,6 +89,10 @@ is audited.
   default 600, or the client's own limit), per person (`UserPerMinute`, 1200) and per address for
   unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
   answers 429 with `Retry-After`.
+- **In the web app.** Integration Admins manage all of this on the **Integrations** page. That covers
+  clients, allowed networks, allowed websites and API keys. It also covers permissions, for people who
+  also hold `roles.assign`, and webhooks, with their delivery log and redelivery. New API keys and webhook
+  secrets are shown once, then never again.
 
 ### Typed endpoints, external ids and the live OpenAPI document
 
@@ -105,11 +109,16 @@ is audited.
   `If-None-Match: *` only creates; `If-Match` only updates that version. Concurrent upserts of one id
   create one item. `GET .../external/{externalId}` finds it again, and
   `GET /api/v1/work-items/{id}/external-refs` lists an item's links.
+- **Batch upsert.** `POST /api/v1/types/{typeKey}/items/external` with `{"items": [{"externalId", "item"}]}`
+  upserts up to 100 items at once, each as the `PUT` above without preconditions. Entries succeed or fail on their
+  own and the 200 response gives each one's outcome (`Created`, `Updated`, or `Failed` with errors by field), so a
+  sync job retries only the failures. An external id may appear once per batch.
 
 ### Webhooks and the event feed
 
 Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
-`workitem.note_added`) and automation calls (`automation.webhook`, sent only to the webhook a rule
+`workitem.note_added`, and `workitem.approval_requested`, `workitem.approval_decided` and
+`workitem.approval_completed` with the approval id, status and stage but not who approves) and automation calls (`automation.webhook`, sent only to the webhook a rule
 names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
 with their own permissions. Only clients holding `events.read` get events, by either route.
@@ -152,6 +161,22 @@ Integration Admins also control two allow lists at runtime, through `/api/v1/int
 Behind a reverse proxy, list it in `ForwardedHeaders:TrustedProxies` so the API sees real client
 addresses. `X-Forwarded-For` from anyone else is ignored.
 
+## Roles and access
+
+Access is deny-by-default. People get permissions only from roles. Built-in roles cover least-privilege
+duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Integration Admin, Security
+Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
+assignment to a person or group. Scoped permissions say which records they cover: `Own`, `Assigned`,
+`Group` or `All`.
+
+- **Custom roles** (`/api/v1/roles`, `roles.manage`) are built from explicit grants or copied from
+  another role. Built-in roles can't change.
+- **Assignments** (`/api/v1/role-assignments`, `roles.assign`) can expire. Privileged roles need an
+  expiry, and assigning them also needs `roles.assign_privileged`.
+- **In the web app**, people with `roles.read` see the **Roles** page: every role and its grants, and
+  who holds which role. Security Admins edit custom roles there, assign and revoke roles, and manage
+  groups and their manual members (`groups.manage`).
+
 ## Business rules
 
 Administrators with `rules.manage` attach rules to a type through `/api/v1/types/{key}/rules`;
@@ -190,6 +215,20 @@ or lifecycles at it.
 A choice field takes its values from a list (`listKey`) or from inline `options`. A record can keep a
 deactivated value it already has, but can't choose one.
 
+`POST /api/v1/lists/{key}/rename` with `{"key": "new_key"}` (and the list's ETag in `If-Match`) changes
+an admin-defined list's key. Fields and lifecycles that use the list move with it; records store value
+keys, not list keys, so they don't change. Lists behind built-in fields keep their keys.
+
+### Upgrades and built-in list keys
+
+Releases can add built-in lists and values (seeded by database migrations). If one of your lists already
+has a key a new release needs, the upgrade stops at startup before changing anything. The log names
+each clash (event 2003), for example `metadata.value_lists: key = 'change_risk' … is already used by the
+existing row …`. The database is untouched, so the previous version still runs. Start it, rename your list,
+then upgrade again. Every module is checked before any of them migrates, so the database is never left
+half upgraded. To avoid clashes, give your own lists keys that a built-in list is unlikely to use, such as a
+prefix for your organization (`acme_risk`).
+
 A lifecycle is declared on a type with `PUT /api/v1/types/{key}/lifecycle`:
 
 ```json
@@ -206,6 +245,36 @@ list needs a state category (`New`, `Active`, `Pending`, `Resolved`, `Closed`), 
 and resolution timestamps rely on. Those categories are fixed once a lifecycle uses the list: to
 recategorise a status, add a new one and deactivate the old. A work item left in a status its new
 lifecycle doesn't have can move to any active status, so it can always be repaired.
+
+## Audit log
+
+Every change to an audited record is logged, with what changed, who made it, and how. "How" covers the
+API, a business rule, an automation rule or an email. People with `audit.read` (the Auditor role) can
+search the log with `GET /api/v1/audit`, newest first. Filter by `entityType` and `entityId`, `actorId`,
+and a time range: `from` (inclusive) and `to` (exclusive), in any offset. The web app's **Audit** page does
+the same and links to work items, configuration items and articles.
+
+## Metadata packages
+
+Metadata Admins can copy configuration between environments, such as from test to production.
+`GET /api/v1/metadata/package` exports the admin-defined value lists and types, with the fields, rules
+and lifecycles declared on them, including those added to built-in types. The export is a JSON package.
+`POST /api/v1/metadata/package/import` imports one; add `?dryRun=true` to only see what would happen.
+A package with business rules also needs `rules.manage` (403 otherwise, dry runs included), as adding
+or disabling rules does elsewhere. The web app's **Packages** page does both.
+
+Imports only add things:
+
+- New lists, types, fields, rules and lifecycles are created.
+- Lists the target already has gain new values and take the package's labels. Nothing else about an
+  existing list or value changes: values are never removed, deactivated, moved or recategorized.
+- An entry that exists with a different definition is a conflict and is never overwritten.
+
+Each entry is checked as the API call that creates it would be, against the metadata as it will be after
+the entries before it. Types are checked after their parents, wherever they appear in the package. The
+report lists every entry as created, updated, unchanged, conflicting or invalid. If any entry conflicts or
+is invalid, nothing is imported and the response is 422 with the same report. Otherwise everything is
+saved in one transaction. A package holds at most 200 lists, 500 types, 2,000 fields and 2,000 rules.
 
 ## ITIL fields
 
@@ -255,6 +324,97 @@ Work items link to each other with `POST /api/v1/work-items/{id}/relations` (`ki
 Adding needs `workitems.update` on the item and read access to the other one. Each item lists its
 relations from both ends (`GET .../relations`), showing only those whose other item the caller can read.
 Either item can remove a relation. An item can have at most 200.
+
+A related problem's `workaround` and `knownError` flag come with the relation. An incident caused by a
+known error then shows the workaround on its page, where the person working it sees it.
+
+## Change approval
+
+Changes that need approval can't start work (move to an Active or Resolved status) until they're
+approved. This is enforced on every save, including rules and automation. Closing (cancelling) a change
+never needs approval.
+
+**Policies** (`/api/v1/approval-policies`, `approvals.manage`: Configuration Admins) say which change
+types need approval and the stages it goes through. Only people change them (integrations get 403), so
+an integration that can update changes can't remove the approval they need. The defaults follow ITIL change enablement:
+
+| Change type | Approval |
+|-------------|----------|
+| `standard` | None: standard changes are pre-authorized |
+| `normal` | The team doing the work (members of the change's assignment group), then the change advisory board (group `cab`) |
+| `emergency` | The emergency change advisory board (group `ecab`) |
+
+Create the `cab` and `ecab` groups (or edit the policies) before requesting approval. A stage's
+approvers are the members of the item's assignment group, the members of a named group, or one named
+person. A policy can have up to 5 stages, and only one active policy may cover each change type,
+which must be an active value of the `change_type` list. Anyone who can update a change can route it to
+another group before asking for approval, so an assignment-group stage lets the requester choose its
+approvers: give high-risk change types a named group or person stage too (the defaults end with the
+CAB).
+A change with no change type can't start work while any policy is active, so unclassified changes
+can't skip approval.
+
+**Requests.** `POST /api/v1/work-items/{id}/approvals` (needs `workitems.update` on the change) asks
+for approval under the matching policy. Every stage's approvers are fixed at that point, so later
+edits to group memberships don't change it. The change's requester, its creator, the person it's for,
+its assignee and whoever asks for approval are never its approvers. Each person decides at most one
+stage of a request, so someone in both the team and the CAB can't give both approvals. Service accounts
+are never approvers. If a stage would have no approvers, the request is refused. Whoever becomes
+involved in the change later can't decide it either. There can be one pending request per change, and the requester can
+withdraw it (`POST .../approvals/{approvalId}/cancel`).
+
+**What an approval covers.** An approval is for the change as it was and the policy as it was.
+Editing the description, plans, planned window, risk, impact, change type or assignment group
+supersedes pending and approved requests (status `Superseded`), so approval is needed again. Once
+work has started, those fields are fixed. Move the change back to a status before work starts to edit
+them. Editing a policy, or deleting and recreating it, means approvals given under the old version no
+longer count.
+
+**Decisions.** Stages run in order. One approval completes a stage. One rejection rejects the whole
+request and needs a comment. Deciding needs `workitems.approve` (Team Leads, Service Desk Managers and
+the Change Approver role for CAB members) and being one of the current stage's approvers:
+`POST .../approvals/{approvalId}/decisions` with `{"verdict": "Approved" | "Rejected", "comment": "…"}`.
+Group membership alone doesn't let someone decide: give the members of approving groups a role with
+`workitems.approve`, or a stage can stall until the request is withdrawn. Roles can come from sign-in
+groups, so Noetrum can't check this when approval is requested.
+Approvers of a stage that has waited a day are reminded (in the app and by email, as
+`ApprovalReminder` notifications), again each further day, at most three times per stage
+(`Approvals:ReminderAfter`, `Approvals:MaxReminders`; 0 turns them off). Reminders change nothing about
+the approval and aren't sent to integrations. `Approvals:RunReminders` turns them off in a process.
+Set `Approvals:ExpireAfter` (1 hour to 90 days; off by default) to end requests whose stage waits
+that long without a decision: the approval becomes `Expired` (`workitem.approval_completed`), the
+change stays unapproved, and the requester and assignee are told to request it again. A stage due to
+expire isn't reminded first. Expiry runs on the reminder poll, so `Approvals:RunReminders=false` turns
+it off in that process too. When you first turn it on, every request already waiting longer expires
+on the next polls (100 at a time); requests made before stage clocks were recorded count from when
+they were requested.
+`GET /api/v1/approvals/mine` lists approvals waiting for the caller, with the change's plans, window
+and risk. Approvers who can't otherwise read the change (CAB members) see only that and the approvals
+they're named on. Events: `workitem.approval_requested`, `workitem.approval_decided` and
+`workitem.approval_completed`.
+
+In the web app, changes show their approvals and a request button, approvers decide from
+**Approvals**, and policy managers edit policies and their stages under **Change approval**. Picking
+groups and people by name there needs `people.read`; without it, the form takes group keys and
+person ids.
+
+**Changes** in the web app is a change calendar: changes with a planned start and end, a week or four
+weeks at a time, day by day, with windows that overlap each other flagged as possible conflicts. It
+reads the work item list with a filter (`coreTypeKey` is `change`, the window overlaps the range), so
+staff see only the changes their access allows.
+
+### Risk assessment
+
+A change's risk can come from answers instead of a guess. Add the questions as choice fields on a change
+type, then add a set-fields rule that assigns `risk` from them. The rule runs on every save, so the risk
+follows the answers and overrides any value the requester picks. For example:
+
+```json
+{"risk": {"if": [
+  {"and": [{"==": [{"var": "ext.outage"}, "yes"]}, {"==": [{"var": "ext.tested"}, "no"]}]}, 1,
+  {"or": [{"==": [{"var": "ext.outage"}, "yes"]}, {"==": [{"var": "ext.tested"}, "no"]}]}, 2,
+  3]}}
+```
 
 ## Automation
 
@@ -307,6 +467,16 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   again on retry, so a `CreateWorkItem` can very rarely create a duplicate. `AddNote` reuses the
   same note id on retry and never posts twice; `Notify` and `CallWebhook` are queued together with
   the record of the action, so they're sent exactly once.
+- **Scheduled rules** have `"triggers": ["schedule"]` and a `schedule` with `everyMinutes` (15 to 10080) and a
+  `filter` (see [Filters](#filters)), such as unresolved items untouched for three days. Instead of a condition,
+  the filter chooses the items, in the database. Schedule filters may only use operational fields (type, status,
+  state, priority, assignment, dates and ITIL codes), not titles or the people a ticket is for: Automation Admins
+  can't read tickets, and every match shows in the run log. The rule acts on each matching item once, and again only after the
+  item changes (its own changes don't count), at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
+  least recently changed first. Each turn looks at up to `Automation:MaxScheduledCandidates` (1000) matches and the
+  next continues where it stopped, so items the rule already handled can't keep others waiting. Each item is checked again just before the rule acts, and runs appear in the log
+  as `automation.scheduled`. With several servers, each turn of a rule runs on one of them. `Automation:RunScheduler`
+  turns the scheduler off in a process.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
   record you supply, never a stored item, and shows what it would do without changing anything.
 
@@ -339,6 +509,7 @@ header.
   normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
 - **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
   routing details stay in the console.
+- **Help articles:** a search over public articles, which can be narrowed to a knowledge category.
 
 ## Knowledge
 
@@ -378,6 +549,15 @@ staff and a help search on the portal.
   source.
 - Statuses and audiences are code vocabularies that may grow. Treat an unknown status as not
   published and an unknown audience as restricted.
+- Articles have an optional category from the `knowledge_category` value list (`category` on create, update
+  and revisions; omit it to keep the current one, `""` to clear it), and `GET .../articles?category=` filters by
+  it. Administrators edit the list's values under value lists, but can't rename or delete the list.
+- Articles link to the work items they help with: `PUT` or `DELETE
+  /api/v1/work-items/{id}/articles/{articleId}` (needs `workitems.update` on the work item and `kb.read`;
+  linking twice is fine, retired articles can't be linked, and a work item has at most 20). `GET` on
+  `/api/v1/work-items/{id}/articles` and `/api/v1/knowledge/articles/{id}/work-items` lists each side,
+  showing only the articles and work items the caller may read. Requesters see the published public
+  articles linked to their own requests in the portal. Deleting a draft removes its links.
 
 ## Configuration items (CMDB)
 
@@ -390,6 +570,12 @@ the items they're about.
 - **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
+- **Import.** `POST /api/v1/cmdb/items/import` with `{"rows": [...], "dryRun": true}` creates up to 500
+  items, each as for a single create. Any invalid row refuses the whole import, with errors by row
+  (`rows[3].name`). Rows naming an existing item of the same type and name (ignoring case) are left
+  alone, so a file can be imported again. `dryRun` checks without saving. In the web app, CMDB
+  Managers import a CSV file of one type: a header row with `name`, `description`, `status` and the
+  type's fields by key or label, checked before anything is saved.
 - **Relationships.** Directed, and read "source kind target": `DependsOn`, `RunsOn`, `HostedOn`,
   `ConnectedTo`, `Contains`, `Uses`. Each item lists them in both directions. Duplicates, self
   links and new links to retired items are refused.
@@ -415,11 +601,48 @@ the items they're about.
   - The web app says which integration syncs an item, since its next sync replaces manual edits.
     Other integrations can't change it through `PUT /api/v1/cmdb/items/{id}` (403); people with
     `cmdb.manage` can.
+  - `POST /api/v1/cmdb/items/external` with `{"items": [{"externalId", "item"}]}` syncs up to 100
+    items at once, each as the `PUT` above without `If-Match`. Entries succeed or fail on their own;
+    the 200 response gives each one's outcome (`Created`, `Updated`, `Matched`, or `Failed` with errors by field).
+  - Each sync records when it last sent the item (`lastSeenAt`; unchanged resends update it at most
+    hourly, with no event or audit entry, but a new ETag: an edit started before a sync passed may get 412 and need a reload). `GET /api/v1/cmdb/items?seenBefore=<time>` lists synced
+    items not seen since then, so ones a discovery source stopped reporting can be reviewed and
+    retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
+    next sync; items made by people never do.
+- **Identification rules (reconciliation).** Items made by people or imported before a discovery
+  source arrives are recognized instead of duplicated:
+  - CMDB Managers declare up to 5 rules per type at `PUT /api/v1/cmdb/identification-rules/{typeKey}`
+    (`{"rules": [["serial_number"], ["mac_address", "name"]]}`), or on the CMDB page's
+    "Identification rules". A rule is 1-3 fields: `name`, or the keys of text, number, choice or
+    reference fields (values that single out one item). Derived types use their nearest ancestor's
+    rules until they declare their own; an empty list turns matching off. Replacing or removing
+    (`DELETE`) them needs `If-Match`. Integrations can't set them (403), though syncs hold
+    `cmdb.manage`: the rules decide which items a sync may take over.
+  - When a sync's upsert finds nothing linked to its external id, the rules are tried in order. A rule
+    applies only if the sync sends a value (text, number or true/false) for each of its fields, and
+    matches items of the same type with exactly those values, after the type's rules (defaults, derived
+    fields) have run on what was sent (case and format matter, for the name too: normalize MAC addresses
+    and serial numbers in the sync).
+  - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
+    `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
+    or another integration), are refused with 409 rather than merged; the message doesn't reveal
+    another integration's id. No match creates a new item as before. A claim raises `ci.updated` with
+    `externalSource` and `externalId` as the changed fields.
+  - A wrong link is undone by people with `cmdb.manage` (never integrations):
+    `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item
+    stays; that external id's next sync creates or links an item anew.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
   and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
   with 409.
 - **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
   are.
+
+## Work item capabilities
+
+`GET /api/v1/work-items/{id}/capabilities` says what the caller may do with one item they can read:
+`canUpdate`, `canAssign`, `canComment` and `canWriteInternal`, each within that permission's scope. An
+agent with `workitems.update` for their groups gets `canUpdate: false` on another group's item. The web
+app uses it to show only controls that would work; every action is still checked when it's made.
 
 ## Search
 
@@ -435,6 +658,104 @@ way (newest first).
   `workitems.read_internal`, so a search never reveals what an internal note says.
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database).
+
+## Exporting work items
+
+`GET /api/v1/work-items/export` returns the items the caller can read that match the list's filters
+(`filter`, `q`, `typeKey`, `coreType`, `status`) as a CSV file. The **Export CSV** button on the Work items
+page sends the current view. An export holds at most 5,000 items; if more match, it's refused and the
+filter needs narrowing, rather than being cut short silently. Text that a spreadsheet would run as a
+formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) gets a leading apostrophe. Each export is
+logged with its size.
+
+## Filters
+
+`GET /api/v1/work-items?filter=…` takes JSON Logic over the list's fields (`typeKey`, `status`,
+`stateCategory`, `priority`, `assigneeId`, `assignmentGroupId`, `createdAt`, `updatedAt`, `dueAt`, the
+ITIL fields and so on), translated to SQL inside your row-level access, so a filter only ever narrows what you
+could read anyway. Operators: `and`, `or`, `!`, `==`, `!=`, `<`, `<=`, `>`, `>=` (with the three-argument
+between form) and `in`. Dates can be relative to now: `{"<": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}`, or
+`{"fromNow": [2, "hours"]}`, in minutes, hours, days or weeks. Relative times work in queries only, not in
+business rule or automation conditions.
+
+## Monitoring alerts
+
+Monitoring tools open incidents through `POST /api/v1/alerts/{format}` and resolve them when the alert clears.
+Only integration clients can call it, with `workitems.create`, `workitems.read` and `workitems.update`; add
+`?type=<key>` to open a type derived from Incident instead of Incident itself.
+
+| Format | Sender | One incident per |
+| --- | --- | --- |
+| `alertmanager` | Prometheus Alertmanager webhook receiver (version 4) | alert fingerprint and `startsAt` |
+| `azure-monitor` | Azure Monitor action group with the common alert schema | `alertId` |
+| `datadog` | Datadog webhook with the payload below | `$ALERT_ID` and `$ALERT_CYCLE_KEY` |
+| `generic` | Anything: `{"dedupKey", "action": "trigger" \| "resolve", "title", "description", "severity"}` | `dedupKey` |
+
+- A firing alert opens an incident on the `monitoring` channel, with priority from its severity (critical 1,
+  error 2, warning 3, info 4, otherwise 3). Repeats of the same episode change nothing, and the next episode after a
+  resolve opens a new incident. Generic senders must use a new `dedupKey` for each episode; a key reused after a
+  resolve finds the old incident. Routing is left to business rules and automation (for example on `channel`).
+- A resolved alert moves its incident to the first resolved status its lifecycle allows. Incidents need a resolution
+  code to resolve, so name one in the URL (`?resolutionCode=solved_workaround`, or a code you add for alerts); a code
+  someone already chose is kept. Without one, the incident stays open for a person and the result says why. Incidents
+  already resolved or closed are left alone.
+- Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
+  monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
+- The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,
+  `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
+- Bodies are at most 1 MB and 100 alerts; alert text is stored as plain text.
+- Credentials travel in headers only, never in the URL, where proxies and logs would keep them. Alertmanager
+  (`http_config.authorization`) and Datadog (custom headers) can send an API key. Azure Monitor webhooks can't add
+  headers, so relay them through a Logic App or Function that adds the key. Secure webhooks (Entra ID tokens) aren't
+  supported yet.
+
+Datadog webhook payload:
+
+```json
+{"id": "$ALERT_ID", "cycle": "$ALERT_CYCLE_KEY", "transition": "$ALERT_TRANSITION", "title": "$EVENT_TITLE",
+ "body": "$EVENT_MSG", "priority": "$PRIORITY", "alertType": "$ALERT_TYPE", "link": "$LINK"}
+```
+
+## Saved views
+
+`GET`/`POST /api/v1/me/work-item-views` and `PUT`/`DELETE …/{id}` keep named work item list filters
+for the signed-in person. Each view holds a JSON Logic `filter` (checked like the list's own `filter`
+parameter) and an optional search text; run one by passing them to `GET /api/v1/work-items` as
+`filter` and `q`.
+
+- Views are personal: nobody else, administrators included, can see or change them, and another
+  person's view id answers 404. They grant nothing, since the list applies row-level security as
+  always. Saves are last-write-wins, like other personal settings.
+- Names are unique per person (409); at most 50 views each.
+- The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
+  updates and deletes views. Views made through the API with other conditions still run as saved.
+
+## Quick actions
+
+Quick actions are one-click edits on work items, such as "Escalate to the network team" or "Pending vendor".
+Configuration Admins (`metadata.manage`) manage them under `/api/v1/quick-actions` (key, name, work item
+type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-Match`).
+
+- An action applies to its type and the types derived from it. Staff with `workitems.update` list the active
+  ones with `GET /api/v1/types/{typeKey}/quick-actions`.
+- Applying one sends its patch with the item's ETag to `PATCH /api/v1/work-items/{id}` as the person
+  clicking. Their permissions, row-level access, rules and lifecycle apply as for any edit, so an action
+  grants nothing.
+- A patch may set any patchable field except `title` and `description`. Values are checked when applied,
+  since whether a status or assignee is allowed depends on the item. There are at most 200 actions.
+- In the web app, actions appear as buttons on the work item page, and Configuration Admins edit them
+  under **Quick actions**.
+
+## Reports
+
+`GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:
+open items by state, priority and core type, items created and resolved on each UTC day of the window
+(1-90 days), and the mean time to resolve the items resolved in it.
+
+- Only counts are returned, never items, and only over the items within the caller's `reports.read`
+  scope: their groups' items for Team Leads, everything for Service Desk Managers.
+- The web **Dashboard** shows them as headline numbers, a created-and-resolved chart (with a table view)
+  and breakdowns.
 
 ## Notifications
 
@@ -452,6 +773,8 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `Resolved` | Requester | Their item reaches a Resolved status |
 | `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
 | `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
+| `ApprovalRequested` | The current stage's approvers | A change approval is requested or moves to its next stage |
+| `ApprovalCompleted` | Whoever requested the approval, and the assignee | The approval is granted, rejected, or superseded by an edit |
 
 - Nobody is notified of their own action, people get one notification per event, and repeated
   delivery of an event never notifies twice. Integrations and inactive people get none.
@@ -461,7 +784,7 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
   notified member by member.
 - `PUT /api/v1/me/notification-preferences` with `{ "emailMuted": ["Received"] }` stops emails of
   those kinds; they still appear in the app.
-- Notification kinds are a code vocabulary that will grow (approvals and more): show unknown kinds
+- Notification kinds are a code vocabulary that will grow: show unknown kinds
   by their summary.
 
 Email is off by default. To turn it on, set `Notifications:Email:Enabled`, `AppBaseUrl` (https,
@@ -538,8 +861,12 @@ Each message goes through these checks in order:
 3. **Allowed domain.** The sender's domain must be in `AllowedSenderDomains` (required). Senders
    are matched to people by the email address the identity provider gives them, so list only
    domains your identity provider is the authority for.
-4. **One active person.** Exactly one active person must have the sender's address. Unknown and
-   shared addresses are refused.
+4. **One active person, verified address.** Exactly one active person must have the sender's
+   address. Unknown and shared addresses are refused. The address must also be verified: the
+   person's last sign-in carried `email_verified: true`. Keycloak and most OIDC providers send this
+   claim. Microsoft Entra ID doesn't, so with Entra set `People:TrustUnverifiedEmail` to `true`. That's
+   safe for work accounts, whose addresses the tenant controls. People who signed in before this
+   check was added need to sign in again before their mail is accepted.
 5. **Hourly limit.** Each person can send at most `MaxMessagesPerSenderPerHour` new items and
    replies an hour (default 20).
 6. **Reply or new item.** If the subject names an item the sender requested and it isn't closed,
@@ -548,12 +875,19 @@ Each message goes through these checks in order:
    body as its description, and the type's defaults. Priority, routing and extension fields can't
    be set by email.
 
+**Audit.** Changes made from email are recorded under the sender, with `via` set to
+`email:<mailbox key>` and `viaReference` set to the processing log's message key. That way an
+auditor can tell them apart from changes made in the web app and find the message that caused them.
+
 **Refused mail.** Senders are never told why mail was refused, so the mailbox can't be used to
 bounce mail at third parties or to probe which addresses are known.
 
 **Processing log.** Every message is marked read and recorded once with its outcome (`Created`,
 `Replied`, `Ignored`, `Rejected` or `Failed`). Reading a message again changes nothing. The log
-holds sender addresses and subjects, and is deleted after `Retention` (30 days).
+holds sender addresses and subjects, and is deleted after `Retention` (30 days). Those with
+`audit.read` (Auditors and Security Admins) read it at `GET /api/v1/email-intake/messages`
+(`mailbox`, `outcome`, paged with `before`) or on the web app's "Email intake log", linked from the
+audit log, to see why a message did or didn't become a ticket.
 
 **Failures.**
 
@@ -623,8 +957,11 @@ cd web && pnpm lint && pnpm typecheck && pnpm test
   they're skipped locally; CI always runs them.
 - Changing the API changes `api/openapi.v1.json`. Regenerate it with
   `UPDATE_SNAPSHOTS=1 dotnet test --project tests/Noetrum.Host.Tests`, then `pnpm generate:api` in
-  `web/`, and review the diff.
+  `web/` (it regenerates the web app's and the client package's types), and review the diff.
 - Migrations are generated with `dotnet tool run dotnet-ef`, never edited by hand.
+- Console logs are JSON outside Development (one object per line, with control characters escaped), so a
+  line break in a mail subject or alert field can't forge log entries. Development keeps the plain
+  formatter (`Logging:Console:FormatterName`).
 
 ## Contributing
 

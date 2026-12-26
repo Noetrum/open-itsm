@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -22,6 +25,18 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
     public DbSet<WorkItemRelation> Relations => Set<WorkItemRelation>();
 
     public DbSet<Note> Notes => Set<Note>();
+
+    public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
+
+    public DbSet<Approval> Approvals => Set<Approval>();
+
+    public DbSet<ApprovalApprover> ApprovalApprovers => Set<ApprovalApprover>();
+
+    public DbSet<ApprovalDecision> ApprovalDecisions => Set<ApprovalDecision>();
+
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
+
+    public DbSet<QuickAction> QuickActions => Set<QuickAction>();
 
     protected override string Schema => SchemaName;
 
@@ -68,6 +83,11 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);
+
+            // Dashboards count open items by state and type, and items created or resolved in a window.
+            item.HasIndex(w => new { w.StateCategory, w.CoreTypeKey });
+            item.HasIndex(w => w.CreatedAt);
+            item.HasIndex(w => w.ResolvedAt).HasFilter("resolved_at IS NOT NULL");
         });
 
         modelBuilder.Entity<WorkItemRelation>(relation =>
@@ -81,6 +101,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             relation.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.SourceId).OnDelete(DeleteBehavior.Cascade);
             relation.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.TargetId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        ConfigureApprovals(modelBuilder);
 
         modelBuilder.Entity<ExternalRef>(reference =>
         {
@@ -126,6 +148,105 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
                 note.HasIndex(SearchVector).HasMethod("GIN");
             });
         }
+    }
+
+    private static readonly JsonSerializerOptions StageJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private static void ConfigureApprovals(ModelBuilder modelBuilder)
+    {
+        var stages = new ValueComparer<List<ApprovalStage>>(
+            (a, b) => a != null && b != null && a.SequenceEqual(b),
+            c => c.Aggregate(0, (hash, stage) => HashCode.Combine(hash, stage.GetHashCode())),
+            c => c.ToList());
+
+        modelBuilder.Entity<ApprovalPolicy>(policy =>
+        {
+            policy.ToTable("approval_policies");
+            policy.HasKey(p => p.Id);
+            policy.Property(p => p.Id).ValueGeneratedNever();
+            policy.Property(p => p.Key).HasMaxLength(ApprovalPolicy.KeyMaxLength);
+            policy.Property(p => p.Name).HasMaxLength(ApprovalPolicy.NameMaxLength);
+            policy.Property(p => p.Description).HasMaxLength(ApprovalPolicy.DescriptionMaxLength);
+            policy.Property(p => p.CoreTypeKey).HasMaxLength(63);
+            policy.Property(p => p.ChangeType).HasMaxLength(63);
+            policy.Property(p => p.Stages)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<ApprovalStage>>(v, StageJson) ?? new List<ApprovalStage>(), stages)
+                .HasColumnType("jsonb");
+            policy.Property(p => p.Version).IsRowVersion();
+            policy.HasIndex(p => p.Key).IsUnique();
+
+            // One active policy per change type, so which one applies is never ambiguous.
+            policy.HasIndex(p => new { p.CoreTypeKey, p.ChangeType }).IsUnique().HasFilter("is_active").HasDatabaseName("ix_approval_policies_one_active");
+            policy.HasData(ApprovalPolicySeed.Policies);
+        });
+
+        modelBuilder.Entity<QuickAction>(action =>
+        {
+            action.ToTable("quick_actions");
+            action.HasKey(a => a.Id);
+            action.Property(a => a.Id).ValueGeneratedNever();
+            action.Property(a => a.Key).HasMaxLength(QuickAction.KeyMaxLength);
+            action.Property(a => a.TypeKey).HasMaxLength(63);
+            action.Property(a => a.Name).HasMaxLength(QuickAction.NameMaxLength);
+            action.Property(a => a.Patch).HasJsonbConversion();
+            action.Property(a => a.Version).IsRowVersion();
+            action.HasIndex(a => a.Key).IsUnique();
+            action.HasIndex(a => new { a.TypeKey, a.Order });
+        });
+
+        modelBuilder.Entity<SavedView>(view =>
+        {
+            view.ToTable("saved_views");
+            view.HasKey(v => v.Id);
+            view.Property(v => v.Id).ValueGeneratedNever();
+            view.Property(v => v.Name).HasMaxLength(SavedView.NameMaxLength);
+            view.Property(v => v.Filter).HasMaxLength(Application.WorkItemFilter.MaxLength);
+            view.Property(v => v.Search).HasMaxLength(Application.WorkItemService.SearchMaxLength);
+            view.HasIndex(v => new { v.OwnerId, v.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<Approval>(approval =>
+        {
+            approval.ToTable("approvals");
+            approval.HasKey(a => a.Id);
+            approval.Property(a => a.Id).ValueGeneratedNever();
+            approval.Property(a => a.PolicyKey).HasMaxLength(ApprovalPolicy.KeyMaxLength);
+            approval.Property(a => a.PolicyName).HasMaxLength(ApprovalPolicy.NameMaxLength);
+            approval.Property(a => a.RequestComment).HasMaxLength(Approval.CommentMaxLength);
+            approval.Property(a => a.Status).HasConversion<string>().HasMaxLength(32);
+            approval.Property(a => a.Stages)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<ApprovalStage>>(v, StageJson) ?? new List<ApprovalStage>(), stages)
+                .HasColumnType("jsonb");
+            approval.Property(a => a.Version).IsRowVersion();
+            approval.HasIndex(a => new { a.WorkItemId, a.Id });
+
+            // At most one pending approval per item, enforced by the database against concurrent requests.
+            approval.HasIndex(a => a.WorkItemId).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ix_approvals_one_pending");
+            approval.HasOne<WorkItem>().WithMany().HasForeignKey(a => a.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApprovalApprover>(approver =>
+        {
+            approver.ToTable("approval_approvers");
+            approver.HasKey(a => a.Id);
+            approver.Property(a => a.Id).ValueGeneratedNever();
+            approver.HasIndex(a => new { a.ApprovalId, a.Stage, a.PersonId }).IsUnique();
+
+            // Serves "approvals waiting for me".
+            approver.HasIndex(a => a.PersonId);
+            approver.HasOne<Approval>().WithMany().HasForeignKey(a => a.ApprovalId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApprovalDecision>(decision =>
+        {
+            decision.ToTable("approval_decisions");
+            decision.HasKey(d => d.Id);
+            decision.Property(d => d.Id).ValueGeneratedNever();
+            decision.Property(d => d.Verdict).HasConversion<string>().HasMaxLength(32);
+            decision.Property(d => d.Comment).HasMaxLength(Approval.CommentMaxLength);
+            decision.HasIndex(d => new { d.ApprovalId, d.Stage, d.PersonId }).IsUnique();
+            decision.HasOne<Approval>().WithMany().HasForeignKey(d => d.ApprovalId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }
 

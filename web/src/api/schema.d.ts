@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email-intake/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Processed inbound messages, newest first: what each became (created, replied, ignored, rejected, failed) and why. Kept for the retention period (EmailIntake:Retention). */
+        get: operations["ListEmailIntakeMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -64,6 +81,74 @@ export interface paths {
         };
         /** The event feed: CloudEvents in order, after a cursor (start from 0). Data holds ids, types, statuses and changed field names, never field values. Events are kept 30 days by default. */
         get: operations["ReadEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk. */
+        get: operations["ListMyPendingApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. 'type' picks the incident type (default incident); 'resolutionCode' is set when an alert resolves an incident that has none. */
+        post: operations["IngestAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type. */
+        get: operations["GetWorkItemReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/types/{typeKey}/quick-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active quick actions for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match. */
+        get: operations["ListQuickActionsForType"];
         put?: never;
         post?: never;
         delete?: never;
@@ -302,6 +387,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create up to 500 items at once, all or nothing: any invalid row refuses the import, with errors by row (rows[3].name). Rows naming an existing item of the same type and name are left alone. Set dryRun to check without saving. */
+        post: operations["ImportConfigurationItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/items/external/{externalId}": {
         parameters: {
             query?: never;
@@ -311,9 +413,26 @@ export interface paths {
         };
         /** Integrations only: the item linked to this id in the calling integration's own system. */
         get: operations["GetConfigurationItemByExternalId"];
-        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). */
+        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). When nothing is linked yet, the type's identification rules may find an unlinked item to link and replace (200); a rule matching several items or an already linked one is a 409. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag. */
         put: operations["UpsertConfigurationItemByExternalId"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors). */
+        post: operations["UpsertConfigurationItemsByExternalId"];
         delete?: never;
         options?: never;
         head?: never;
@@ -367,6 +486,59 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/{id}/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** People only: detach an item from the integration that syncs it (for example one an identification rule linked by mistake). Requires If-Match; the item stays, and that external id's next sync creates or links an item anew. */
+        delete: operations["UnlinkConfigurationItemExternalId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/identification-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Types that declare their own identification rules, which let syncs recognize items they haven't linked yet. */
+        get: operations["ListIdentificationRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/identification-rules/{typeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A type's effective identification rules: its own (with an ETag) or its nearest ancestor's. */
+        get: operations["GetIdentificationRules"];
+        /** Declare a type's identification rules, or replace them (then If-Match is required). Up to 5 rules of 1-3 fields (name or extension field keys), tried in order when an upsert by external id finds nothing linked. Derived types inherit them. */
+        put: operations["SetIdentificationRules"];
+        post?: never;
+        /** Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match. */
+        delete: operations["DeleteIdentificationRules"];
         options?: never;
         head?: never;
         patch?: never;
@@ -760,6 +932,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge/articles/{id}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Work items the article is linked to, among those the caller may read. */
+        get: operations["ListKnowledgeArticleWorkItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/knowledge/articles/{id}/revisions": {
         parameters: {
             query?: never;
@@ -843,6 +1032,41 @@ export interface paths {
         /** Put an open revision live. Returns the article. Requires the revision's If-Match. */
         post: operations["PublishKnowledgeArticleRevision"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Knowledge articles linked to the work item, among those the caller may read. */
+        get: operations["ListWorkItemArticles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/articles/{articleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link a knowledge article to the work item. Needs workitems.update on the work item. Linking twice is fine; retired articles can't be linked. */
+        put: operations["LinkWorkItemArticle"];
+        post?: never;
+        /** Remove a knowledge article from the work item. Needs workitems.update on the work item. */
+        delete: operations["UnlinkWorkItemArticle"];
         options?: never;
         head?: never;
         patch?: never;
@@ -989,6 +1213,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin-defined value lists, types, fields, rules and lifecycles, to import into another environment. */
+        get: operations["ExportMetadataPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metadata/package/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a package's metadata: all of it or, if anything conflicts or is invalid, none. With dryRun=true, only report what would happen. */
+        post: operations["ImportMetadataPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lists": {
         parameters: {
             query?: never;
@@ -1021,6 +1279,23 @@ export interface paths {
         post?: never;
         /** Delete a value list no field or lifecycle uses. Requires If-Match. */
         delete: operations["DeleteValueList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{key}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change an admin-defined list's key; fields and lifecycles that use it move with it. Requires If-Match. */
+        post: operations["RenameValueList"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1217,6 +1492,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). */
+        get: operations["ExportWorkItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}": {
         parameters: {
             query?: never;
@@ -1233,6 +1525,23 @@ export interface paths {
         head?: never;
         /** Update a work item with JSON Merge Patch. Requires If-Match. */
         patch: operations["UpdateWorkItem"];
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do with this item within their permissions' scopes (update, assign, comment, write internal notes), for showing only the controls that would work. Each action is still checked when made. */
+        get: operations["GetWorkItemCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/work-items/{id}/notes": {
@@ -1305,6 +1614,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approvals of a work item, newest first: stages, approvers and decisions. Approvers without read access see the approvals they're named on. */
+        get: operations["ListWorkItemApprovals"];
+        put?: never;
+        /** Request approval under the policy matching the change's type. Approvers of every stage are fixed now; the people the change is for and who asks can't approve it. */
+        post: operations["RequestWorkItemApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/approvals/{approvalId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment. */
+        post: operations["DecideWorkItemApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/approvals/{approvalId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw a pending approval request, for example to change the plan first. */
+        post: operations["CancelWorkItemApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/relations/{relationId}": {
         parameters: {
             query?: never;
@@ -1317,6 +1678,116 @@ export interface paths {
         post?: never;
         /** Remove a relation from either of its items. Needs workitems.update on the item in the path. */
         delete: operations["RemoveWorkItemRelation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/work-item-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your saved work item views, by name. Run one by passing its filter (and search as q) to ListWorkItems. */
+        get: operations["ListMySavedViews"];
+        put?: never;
+        /** Save a named work item list filter for yourself. Names are unique per person; at most 50 views. */
+        post: operations["CreateSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/work-item-views/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace one of your saved views' name, filter and search. */
+        put: operations["UpdateSavedView"];
+        post?: never;
+        /** Delete one of your saved views. */
+        delete: operations["DeleteSavedView"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quick-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every quick action, active or not, for configuring them. */
+        get: operations["ListQuickActions"];
+        put?: never;
+        /** Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. It's applied as the person clicking, so its values are checked then, like any edit. */
+        post: operations["CreateQuickAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quick-actions/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A quick action. The ETag header is the version to send as If-Match. */
+        get: operations["GetQuickAction"];
+        /** Replace a quick action's type, name, patch, order and active flag. Requires If-Match. */
+        put: operations["UpdateQuickAction"];
+        post?: never;
+        /** Delete a quick action. Requires If-Match. */
+        delete: operations["DeleteQuickAction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which changes need approval, and the stages it goes through. */
+        get: operations["ListApprovalPolicies"];
+        put?: never;
+        /** Add a policy for a change type. Only one active policy may cover each change type. */
+        post: operations["CreateApprovalPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An approval policy. The ETag header is the version to send as If-Match. */
+        get: operations["GetApprovalPolicy"];
+        /** Replace a policy's name, change type, stages and active flag. Approvals already requested keep their stages. Requires If-Match. */
+        put: operations["UpdateApprovalPolicy"];
+        post?: never;
+        /** Delete a policy; changes of its type then need no approval. Requires If-Match. */
+        delete: operations["DeleteApprovalPolicy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1370,6 +1841,23 @@ export interface paths {
         /** Integrations only: create the work item linked to this external id (201) or merge-patch it (200). Ids are per integration. If-None-Match: * only creates; If-Match only updates that version. */
         put: operations["UpsertWorkItemByExternalId"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/types/{typeKey}/items/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: upsert up to 100 items by external id in one call, each as PUT .../external/{externalId} without preconditions would. Entries succeed or fail independently; the response says which. */
+        post: operations["UpsertWorkItemsByExternalId"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1512,6 +2000,18 @@ export interface components {
             assignments?: null | components["schemas"]["JsonObject"];
             allowedOptions?: null | string[];
         };
+        AlertIngestResult: {
+            alerts: components["schemas"]["AlertResult"][];
+        };
+        /** @enum {unknown} */
+        AlertOutcome: "Created" | "Existing" | "Resolved" | "AlreadyResolved" | "Ignored" | "Failed";
+        AlertResult: {
+            dedupKey: string;
+            outcome: components["schemas"]["AlertOutcome"];
+            /** Format: uuid */
+            workItemId: null | string;
+            error?: null | string;
+        };
         AllowedNetworkDto: {
             /** Format: uuid */
             id: string;
@@ -1545,6 +2045,91 @@ export interface components {
         };
         /** @enum {unknown} */
         ApiKeyStatus: "Active" | "Expired" | "Revoked";
+        ApprovalDecisionDto: {
+            person: components["schemas"]["ApprovalPersonDto"];
+            verdict: components["schemas"]["ApprovalVerdict"];
+            comment: null | string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        ApprovalDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            policyKey: string;
+            policyName: string;
+            status: components["schemas"]["ApprovalStatus"];
+            /** Format: int32 */
+            currentStage: number;
+            stages: components["schemas"]["ApprovalStageDto"][];
+            requestedBy: components["schemas"]["ApprovalPersonDto"];
+            requestComment: null | string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            completedAt: null | string;
+            canDecide: boolean;
+        };
+        ApprovalPersonDto: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
+        ApprovalPolicyDto: {
+            key: string;
+            name: string;
+            description: null | string;
+            coreTypeKey: string;
+            changeType: null | string;
+            isActive: boolean;
+            stages: components["schemas"]["ApprovalStage"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ApprovalStage: {
+            key: string;
+            name: string;
+            source: components["schemas"]["ApproverSource"];
+            groupKey?: null | string;
+            /** Format: uuid */
+            personId?: null | string;
+        };
+        ApprovalStageDto: {
+            key: string;
+            name: string;
+            source: components["schemas"]["ApproverSource"];
+            status: string;
+            approvers: components["schemas"]["ApprovalPersonDto"][];
+            decisions: components["schemas"]["ApprovalDecisionDto"][];
+        };
+        /** @enum {unknown} */
+        ApprovalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled" | "Superseded" | "Expired";
+        ApprovalSubjectDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            typeKey: string;
+            title: string;
+            description: null | string;
+            status: string;
+            changeType: null | string;
+            /** Format: int32 */
+            risk: null | number;
+            /** Format: int32 */
+            impact: null | number;
+            /** Format: date-time */
+            plannedStartAt: null | string;
+            /** Format: date-time */
+            plannedEndAt: null | string;
+            implementationPlan: null | string;
+            backoutPlan: null | string;
+            testPlan: null | string;
+        };
+        /** @enum {unknown} */
+        ApprovalVerdict: "Approved" | "Rejected";
+        /** @enum {unknown} */
+        ApproverSource: "AssignmentGroup" | "Group" | "Person";
         /** @enum {unknown} */
         ArticleAudience: "Internal" | "Public";
         ArticleDto: {
@@ -1567,6 +2152,7 @@ export interface components {
             retiredAt: null | string;
             /** Format: uuid */
             openRevisionId: null | string;
+            category: null | string;
         };
         ArticlePage: {
             items: components["schemas"]["ArticleSummaryDto"][];
@@ -1597,6 +2183,7 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             publishedAt: null | string;
+            category: null | string;
         };
         ArticleRevisionSummaryDto: {
             /** Format: uuid */
@@ -1625,6 +2212,16 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             publishedAt: null | string;
+            category: null | string;
+        };
+        ArticleWorkItemDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            typeKey: string;
+            title: string;
+            status: string;
+            stateCategory: string;
         };
         AssignRoleRequest: {
             roleKey: null | string;
@@ -1658,6 +2255,8 @@ export interface components {
             entityId: string;
             changes: components["schemas"]["AuditChangeDto"][];
             traceId: null | string;
+            via: null | string;
+            viaReference: null | string;
         };
         AuditPage: {
             items: components["schemas"]["AuditEntryDto"][];
@@ -1696,6 +2295,7 @@ export interface components {
             actions: components["schemas"]["AutomationActionDto"][];
             /** Format: int32 */
             order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
         };
         AutomationRunDto: {
             /** Format: uuid */
@@ -1722,6 +2322,11 @@ export interface components {
             /** Format: uuid */
             nextBefore: null | string;
         };
+        AutomationScheduleDto: {
+            /** Format: int32 */
+            everyMinutes: number;
+            filter: components["schemas"]["JsonObject"];
+        };
         AutomationTestRequest: {
             record: components["schemas"]["JsonObject"];
             /** @default workitem.updated */
@@ -1739,16 +2344,75 @@ export interface components {
         };
         /** @enum {unknown} */
         BaseFamily: "WorkItem" | "ConfigurationItem" | "Record";
+        BatchUpsertEntry: {
+            externalId: string;
+            item: components["schemas"]["JsonObject"];
+        };
+        /** @enum {unknown} */
+        BatchUpsertOutcome: "Created" | "Updated" | "Failed";
+        BatchUpsertRequest: {
+            items: components["schemas"]["BatchUpsertEntry"][];
+        };
+        BatchUpsertResponse: {
+            items: components["schemas"]["BatchUpsertResult"][];
+        };
+        BatchUpsertResult: {
+            externalId: string;
+            outcome: components["schemas"]["BatchUpsertOutcome"];
+            /** Format: uuid */
+            workItemId: null | string;
+            errors?: null | {
+                [key: string]: string[];
+            };
+        };
         ChoiceDto: {
             key: string;
             label: string;
             isActive: boolean;
             parentKey?: null | string;
         };
+        CiBatchUpsertEntry: {
+            externalId: string;
+            item: components["schemas"]["CreateConfigurationItemRequest"];
+        };
+        /** @enum {unknown} */
+        CiBatchUpsertOutcome: "Created" | "Updated" | "Failed" | "Matched";
+        CiBatchUpsertRequest: {
+            items: components["schemas"]["CiBatchUpsertEntry"][];
+        };
+        CiBatchUpsertResponse: {
+            items: components["schemas"]["CiBatchUpsertResult"][];
+        };
+        CiBatchUpsertResult: {
+            externalId: string;
+            outcome: components["schemas"]["CiBatchUpsertOutcome"];
+            /** Format: uuid */
+            itemId: null | string;
+            errors?: null | {
+                [key: string]: string[];
+            };
+        };
         CiGroupDto: {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        /** @enum {unknown} */
+        CiImportOutcome: "Created" | "Existing" | "WouldCreate";
+        CiImportResult: {
+            dryRun: boolean;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            existing: number;
+            rows: components["schemas"]["CiImportRowResult"][];
+        };
+        CiImportRowResult: {
+            /** Format: int32 */
+            row: number;
+            outcome: components["schemas"]["CiImportOutcome"];
+            /** Format: uuid */
+            id: null | string;
         };
         /** @enum {unknown} */
         CiStatus: "Active" | "Inactive" | "Retired";
@@ -1785,6 +2449,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
         };
         ConfigurationItemPage: {
             items: components["schemas"]["ConfigurationItemSummaryDto"][];
@@ -1799,6 +2465,8 @@ export interface components {
             status: components["schemas"]["CiStatus"];
             /** Format: date-time */
             updatedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
         };
         CoreFieldDto: {
             path: string;
@@ -1821,11 +2489,22 @@ export interface components {
             expiresAt: null | string;
             permissions?: null | string[];
         };
+        CreateApprovalPolicyRequest: {
+            key: string;
+            name: string;
+            description?: null | string;
+            coreTypeKey?: null | string;
+            changeType?: null | string;
+            /** @default true */
+            isActive: boolean;
+            stages?: null | components["schemas"]["ApprovalStage"][];
+        };
         CreateArticleRequest: {
             title: null | string;
             summary: null | string;
             body: null | string;
             audience: null | components["schemas"]["ArticleAudience"];
+            category?: null | string;
         };
         CreateAutomationRuleRequest: {
             key: string;
@@ -1842,6 +2521,7 @@ export interface components {
              * @default 0
              */
             order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
         };
         CreateConfigurationItemRequest: {
             typeKey: null | string;
@@ -1872,6 +2552,19 @@ export interface components {
             description?: null | string;
             /** Format: int32 */
             rateLimitPerMinute?: null | number;
+        };
+        CreateQuickActionRequest: {
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
         };
         CreateRelationshipRequest: {
             kind: null | components["schemas"]["RelationshipKind"];
@@ -1980,6 +2673,10 @@ export interface components {
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        DecideApprovalRequest: {
+            verdict: null | components["schemas"]["ApprovalVerdict"];
+            comment?: null | string;
+        };
         EventPage: {
             events: components["schemas"]["CloudEventDto"][];
             /** Format: int64 */
@@ -2084,6 +2781,42 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        IdentificationRulesDto: {
+            typeKey: string;
+            declaredOn: null | string;
+            rules: string[][];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        ImportConfigurationItemsRequest: {
+            rows: null | components["schemas"]["CreateConfigurationItemRequest"][];
+            /** @default false */
+            dryRun: boolean;
+        };
+        IntakeMessageDto: {
+            /** Format: uuid */
+            id: string;
+            mailboxKey: string;
+            sender: null | string;
+            /** Format: uuid */
+            personId: null | string;
+            subject: string;
+            outcome: components["schemas"]["IntakeOutcome"];
+            reason: null | string;
+            /** Format: uuid */
+            workItemId: null | string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            processedAt: string;
+        };
+        IntakeMessagePage: {
+            items: components["schemas"]["IntakeMessageDto"][];
+            /** Format: uuid */
+            nextBefore: null | string;
+        };
+        /** @enum {unknown} */
+        IntakeOutcome: "Created" | "Replied" | "Ignored" | "Rejected" | "Failed";
         IntegrationClientDto: {
             clientId: string;
             name: string;
@@ -2140,6 +2873,17 @@ export interface components {
             roles: string[];
             permissions: components["schemas"]["PermissionGrantDto"][];
         };
+        MetadataImportResult: {
+            applied: boolean;
+            dryRun: boolean;
+            items: components["schemas"]["PackageItemResult"][];
+        };
+        MetadataPackage: {
+            /** Format: int32 */
+            formatVersion: number;
+            valueLists?: null | components["schemas"]["CreateValueListRequest"][];
+            types?: null | components["schemas"]["PackageType"][];
+        };
         NamedRefDto: {
             /** Format: uuid */
             id: string;
@@ -2179,7 +2923,7 @@ export interface components {
             readAt: null | string;
         };
         /** @enum {unknown} */
-        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation";
+        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation" | "ApprovalRequested" | "ApprovalCompleted" | "ApprovalReminder";
         NotificationPage: {
             items: components["schemas"]["NotificationDto"][];
             /** Format: uuid */
@@ -2193,6 +2937,29 @@ export interface components {
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
+        PackageItemResult: {
+            kind: string;
+            key: string;
+            outcome: components["schemas"]["PackageOutcome"];
+            messages: string[];
+        };
+        /** @enum {unknown} */
+        PackageOutcome: "Created" | "Updated" | "Unchanged" | "Conflict" | "Invalid";
+        PackageType: {
+            key: string;
+            name?: null | string;
+            parentKey?: null | string;
+            description?: null | string;
+            /** @default false */
+            isAbstract: boolean;
+            fields?: null | components["schemas"]["AddFieldRequest"][];
+            rules?: null | components["schemas"]["AddRuleRequest"][];
+            lifecycle?: null | components["schemas"]["SetLifecycleRequest"];
+        };
+        PendingApprovalDto: {
+            approval: components["schemas"]["ApprovalDto"];
+            item: components["schemas"]["ApprovalSubjectDto"];
+        };
         PermissionDto: {
             name: string;
             description: string;
@@ -2239,6 +3006,19 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        QuickActionDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            order: number;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         RelatedWorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -2251,6 +3031,8 @@ export interface components {
             stateCategory: components["schemas"]["StateCategory"];
             /** Format: int32 */
             priority: number;
+            workaround?: null | string;
+            knownError?: null | boolean;
         };
         /** @enum {unknown} */
         RelationDirection: "Outgoing" | "Incoming";
@@ -2267,6 +3049,25 @@ export interface components {
         };
         /** @enum {unknown} */
         RelationshipKind: "DependsOn" | "RunsOn" | "HostedOn" | "ConnectedTo" | "Contains" | "Uses";
+        RenameValueListRequest: {
+            key: string;
+        };
+        ReportCount: {
+            key: string;
+            /** Format: int32 */
+            count: number;
+        };
+        ReportDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            resolved: number;
+        };
+        RequestApprovalRequest: {
+            comment?: null | string;
+        };
         ResolvedTypeDto: {
             key: string;
             name: string;
@@ -2350,8 +3151,25 @@ export interface components {
         RuleKind: "Validation" | "Default" | "Calculated" | "ReadOnly" | "Visible" | "AllowedOptions" | "SetFields";
         /** @enum {unknown} */
         RunStatus: "Running" | "Succeeded" | "Failed" | "Skipped";
+        SavedViewDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            filter: string;
+            search: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SaveViewRequest: {
+            name: string;
+            filter: string;
+            search?: null | string;
+        };
         SetClientPermissionsRequest: {
             permissions: null | string[];
+        };
+        SetIdentificationRulesRequest: {
+            rules: null | string[][];
         };
         SetLifecycleRequest: {
             statusListKey: string;
@@ -2458,11 +3276,20 @@ export interface components {
             fieldKey: null | string;
             ruleKey: null | string;
         };
+        UpdateApprovalPolicyRequest: {
+            name: string;
+            description?: null | string;
+            changeType?: null | string;
+            /** @default true */
+            isActive: boolean;
+            stages?: null | components["schemas"]["ApprovalStage"][];
+        };
         UpdateArticleRequest: {
             title: null | string;
             summary: null | string;
             body: null | string;
             audience: null | components["schemas"]["ArticleAudience"];
+            category?: null | string;
         };
         UpdateAutomationRuleRequest: {
             name: string;
@@ -2478,6 +3305,7 @@ export interface components {
              * @default 0
              */
             order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
         };
         UpdateConfigurationItemRequest: {
             name: null | string;
@@ -2497,6 +3325,18 @@ export interface components {
         };
         UpdateNotificationPreferencesRequest: {
             emailMuted: null | components["schemas"]["NotificationKind"][];
+        };
+        UpdateQuickActionRequest: {
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
         };
         UpdateRoleRequest: {
             name: null | string;
@@ -2646,6 +3486,12 @@ export interface components {
             start: string;
             end: string;
         };
+        WorkItemCapabilities: {
+            canUpdate: boolean;
+            canAssign: boolean;
+            canComment: boolean;
+            canWriteInternal: boolean;
+        };
         WorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -2720,6 +3566,22 @@ export interface components {
         };
         /** @enum {unknown} */
         WorkItemRelationKind: "CausedBy" | "FixedBy" | "DuplicateOf" | "RelatedTo";
+        WorkItemReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            open: number;
+            openByState: components["schemas"]["ReportCount"][];
+            openByPriority: components["schemas"]["ReportCount"][];
+            openByCoreType: components["schemas"]["ReportCount"][];
+            daily: components["schemas"]["ReportDay"][];
+            /** Format: int32 */
+            resolved: number;
+            /** Format: double */
+            meanHoursToResolve: null | number;
+        };
         WorkItemSlaDto: {
             /** Format: uuid */
             workItemId: string;
@@ -2802,6 +3664,8 @@ export interface operations {
                 actorId?: string;
                 before?: string;
                 limit?: number;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -2816,6 +3680,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEmailIntakeMessages: {
+        parameters: {
+            query?: {
+                mailbox?: string;
+                outcome?: components["schemas"]["IntakeOutcome"];
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeMessagePage"];
                 };
             };
             /** @description Bad Request */
@@ -2867,6 +3774,157 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMyPendingApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingApprovalDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IngestAlerts: {
+        parameters: {
+            query?: {
+                type?: string;
+                resolutionCode?: string;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                format: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JsonObject"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIngestResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemReport: {
+        parameters: {
+            query?: {
+                coreType?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListQuickActionsForType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -3587,6 +4645,7 @@ export interface operations {
                 q?: string;
                 before?: string;
                 limit?: number;
+                seenBefore?: string;
             };
             header?: never;
             path?: never;
@@ -3752,6 +4811,51 @@ export interface operations {
             };
         };
     };
+    ImportConfigurationItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportConfigurationItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetConfigurationItemByExternalId: {
         parameters: {
             query?: never;
@@ -3825,6 +4929,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpsertConfigurationItemsByExternalId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiBatchUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBatchUpsertResponse"];
                 };
             };
             /** @description Bad Request */
@@ -3996,6 +5145,203 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnlinkConfigurationItemExternalId: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationRulesDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationRulesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetIdentificationRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationRulesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
             default: {
@@ -5106,6 +6452,7 @@ export interface operations {
                 q?: string;
                 before?: string;
                 limit?: number;
+                category?: string;
             };
             header?: never;
             path?: never;
@@ -5487,6 +6834,44 @@ export interface operations {
             };
         };
     };
+    ListKnowledgeArticleWorkItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleWorkItemDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListKnowledgeArticleRevisions: {
         parameters: {
             query?: never;
@@ -5822,6 +7207,122 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListWorkItemArticles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSummaryDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LinkWorkItemArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                articleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleSummaryDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnlinkWorkItemArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                articleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
             default: {
@@ -6387,6 +7888,91 @@ export interface operations {
             };
         };
     };
+    ExportMetadataPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataPackage"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportMetadataPackage: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataPackage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataImportResult"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListValueLists: {
         parameters: {
             query?: never;
@@ -6564,6 +8150,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenameValueList: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameValueListRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueListDto"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -7169,6 +8803,50 @@ export interface operations {
             };
         };
     };
+    ExportWorkItems: {
+        parameters: {
+            query?: {
+                typeKey?: string;
+                coreType?: string;
+                status?: string;
+                filter?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetWorkItem: {
         parameters: {
             query?: never;
@@ -7233,6 +8911,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCapabilities"];
                 };
             };
             /** @description Bad Request */
@@ -7515,6 +9233,185 @@ export interface operations {
             };
         };
     };
+    ListWorkItemApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestWorkItemApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideWorkItemApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelWorkItemApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RemoveWorkItemRelation: {
         parameters: {
             query?: never;
@@ -7522,6 +9419,544 @@ export interface operations {
             path: {
                 id: string;
                 relationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMySavedViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSavedView: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveViewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListQuickActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateQuickAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuickActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuickAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateQuickAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuickActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickActionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteQuickAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListApprovalPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApprovalPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateApprovalPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteApprovalPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
             };
             cookie?: never;
         };
@@ -7811,6 +10246,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpsertWorkItemsByExternalId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchUpsertResponse"];
                 };
             };
             /** @description Bad Request */

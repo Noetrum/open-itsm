@@ -1,0 +1,25 @@
+{
+  "name": "@noetrum/client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed TypeScript client for the Noetrum ITSM API: generated from the OpenAPI document, with bearer auth, If-Match helpers and 429 retries.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../../api/openapi.v1.json -o src/schema.d.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

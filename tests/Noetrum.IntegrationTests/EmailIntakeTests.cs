@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Noetrum.Modules.Audit;
 using Noetrum.Modules.EmailIntake;
+using Noetrum.Modules.EmailIntake.Api;
 using Noetrum.Modules.EmailIntake.Application;
 using Noetrum.Modules.EmailIntake.Data;
 using Noetrum.Modules.EmailIntake.Domain;
@@ -64,11 +66,13 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
 
     private ApiClient DeskManager => new(_http!, "mia", "itsm-desk-managers");
 
-    private async Task<(ApiClient Client, Guid Id, string Email)> PersonAsync(string name, string? email = null)
+    private ApiClient Auditor => new(_http!, "auditor-1", "itsm-auditors");
+
+    private async Task<(ApiClient Client, Guid Id, string Email)> PersonAsync(string name, string? email = null, bool verified = true)
     {
         var subject = $"{name}-{Guid.NewGuid():N}"[..14];
         email ??= $"{subject}@contoso.test";
-        var client = new ApiClient(_http!, subject, claims: $"email={email}");
+        var client = new ApiClient(_http!, subject, claims: $"email={email};email_verified={(verified ? "true" : "false")}");
         return (client, await client.PersonIdAsync(), email);
     }
 
@@ -106,6 +110,10 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         Assert.Equal(IntakeOutcome.Created, record.Outcome);
         var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
         Assert.Equal(("Printer on floor 3 is jammed", "It shows error E5.\n\nPat", pat.Id, pat.Id), (item.Title, item.Description, item.Requester.Id, item.CreatedBy.Id));
+
+        // The audit trail says the change came by email, and which intake record it was.
+        var created = (await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?entityType=servicedesk.work_item&entityId={item.Id}")).Items.Single();
+        Assert.Equal(("email:desk", record.MessageKey), (created.Via, created.ViaReference));
 
         // A reply quoting the earlier thread adds only the new text, as a public note by the requester.
         var reply = Mail(pat.Email, $"RE: [{item.Number}] Printer on floor 3 is jammed", "Still jammed after a restart.\n\nOn Mon, someone wrote:\n> old text");
@@ -149,6 +157,7 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         var shared = $"shared-{Guid.NewGuid():N}"[..14] + "@contoso.test";
         await PersonAsync("twin1", shared);
         await PersonAsync("twin2", shared);
+        var unverified = await PersonAsync("unv", verified: false);
 
         var forged = Mail(pat.Email, "Forged", "x") with
         {
@@ -158,12 +167,24 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         var ambiguous = Mail(shared, "Which one am I", "x");
         var autoReply = Mail(pat.Email, "Out of office", "Away", ("Auto-Submitted", "auto-replied"));
         var fromDesk = Mail(Desk, "Notification", "x");
-        foreach (var message in new[] { forged, stranger, ambiguous, autoReply, fromDesk })
+        var notVerified = Mail(unverified.Email, "Trust me", "x");
+        foreach (var message in new[] { forged, stranger, ambiguous, autoReply, fromDesk, notVerified })
         {
             _mailbox.Deliver(message);
         }
 
-        Assert.Equal(5, await PollAsync());
+        Assert.Equal(6, await PollAsync());
+        var refusedUnverified = await RecordAsync(notVerified);
+        Assert.Equal(IntakeOutcome.Rejected, refusedUnverified.Outcome);
+        Assert.Contains("hasn't verified", refusedUnverified.Reason, StringComparison.Ordinal);
+
+        // Deployments whose provider never sends email_verified (Entra ID) can opt in to trusting addresses.
+        await using (var trusting = IntegrationFactory.Create(_postgres.ConnectionString!).WithSetting("People:TrustUnverifiedEmail", "true"))
+        {
+            await using var scope = trusting.Services.CreateAsyncScope();
+            var match = Assert.Single(await scope.ServiceProvider.GetRequiredService<IContactDirectory>().FindActivePeopleByEmailAsync(unverified.Email, Ct));
+            Assert.True(match.Verified);
+        }
 
         Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(forged)).Outcome);
         Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(stranger)).Outcome);
@@ -249,6 +270,35 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
         Assert.Equal(new string('s', 198) + "…", item.Title);
         Assert.Equal("Body with  NUL and  lone surrogate", item.Description);
+    }
+
+    [Fact]
+    public async Task Auditors_read_the_intake_log_and_desk_managers_cannot()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var token = Guid.NewGuid().ToString("N")[..8];
+        var created = Mail(pat.Email, $"Created {token}", "x");
+        var rejected = Mail($"stranger-{token}@contoso.test", $"Rejected {token}", "x");
+        _mailbox.Deliver(created);
+        _mailbox.Deliver(rejected);
+        await PollAsync();
+
+        var page = await Auditor.GetJsonAsync<IntakeMessagePage>("/api/v1/email-intake/messages?mailbox=desk&outcome=Rejected&limit=200");
+        var entry = Assert.Single(page.Items, m => m.Subject == $"Rejected {token}");
+        Assert.Equal(($"stranger-{token}@contoso.test", IntakeOutcome.Rejected, (Guid?)null), (entry.Sender, entry.Outcome, entry.WorkItemId));
+        Assert.NotNull(entry.Reason);
+        Assert.DoesNotContain(page.Items, m => m.Subject == $"Created {token}");
+
+        var all = await Auditor.GetJsonAsync<IntakeMessagePage>("/api/v1/email-intake/messages?limit=1");
+        Assert.Single(all.Items);
+        Assert.NotNull(all.NextBefore);
+        var next = await Auditor.GetJsonAsync<IntakeMessagePage>($"/api/v1/email-intake/messages?limit=1&before={all.NextBefore}");
+        Assert.True(next.Items[0].Id.CompareTo(all.Items[0].Id) < 0);
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await Auditor.GetAsync("/api/v1/email-intake/messages?limit=0")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await DeskManager.GetAsync("/api/v1/email-intake/messages")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await pat.Client.GetAsync("/api/v1/email-intake/messages")).StatusCode);
     }
 
     private sealed class ExplodingContacts(IContactDirectory inner) : IContactDirectory

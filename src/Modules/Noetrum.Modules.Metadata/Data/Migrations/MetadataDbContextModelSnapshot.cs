@@ -389,6 +389,13 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            Description = "Topics knowledge articles are filed under.",
+                            Key = "knowledge_category",
+                            Name = "Knowledge categories"
+                        },
+                        new
+                        {
                             Id = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
                             Description = "How a change ended.",
                             Key = "change_closure_code",
@@ -1104,6 +1111,78 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         },
                         new
                         {
+                            Id = new Guid("83004067-b4ad-3fa5-4b76-25a43e411dd5"),
+                            IsActive = true,
+                            Key = "hardware",
+                            Label = "Hardware",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("519982f3-fdf3-c695-bd98-6fe0c79d1055"),
+                            IsActive = true,
+                            Key = "software",
+                            Label = "Software",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("837334f7-bae8-282a-f981-eaa6113a7230"),
+                            IsActive = true,
+                            Key = "network",
+                            Label = "Network",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("85bd535c-da89-669b-2bdf-763af816a6f1"),
+                            IsActive = true,
+                            Key = "access",
+                            Label = "Access and accounts",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("12a8f2dd-8b89-b79b-1cdc-bace8d27279c"),
+                            IsActive = true,
+                            Key = "email",
+                            Label = "Email and collaboration",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = new Guid("6c436b15-b197-d777-c5ec-e0434d8f7615"),
+                            IsActive = true,
+                            Key = "how_to",
+                            Label = "How-to guides",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Id = new Guid("53ef6336-ca60-9aab-7ac2-429330e5f17b"),
+                            IsActive = true,
+                            Key = "policies",
+                            Label = "Policies",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 70
+                        },
+                        new
+                        {
+                            Id = new Guid("dedddd01-3b64-b526-4d04-100024b2ae34"),
+                            IsActive = true,
+                            Key = "other",
+                            Label = "Other",
+                            ListId = new Guid("ac642e46-25bd-7e2c-0856-fa60170a6839"),
+                            SortOrder = 80
+                        },
+                        new
+                        {
                             Id = new Guid("7fd52d74-6b22-d334-2ecb-2409a7af5a4d"),
                             IsActive = true,
                             Key = "successful",
@@ -1198,6 +1277,16 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("trace_id");
+
+                    b.Property<string>("Via")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("via");
+
+                    b.Property<string>("ViaReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("via_reference");
 
                     b.HasKey("Id")
                         .HasName("pk_entries");

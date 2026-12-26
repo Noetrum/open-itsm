@@ -33,6 +33,7 @@ internal sealed partial class NotificationOutboxHandler(
     {
         WorkItemEvents.Created, WorkItemEvents.Updated, WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded,
         SlaEvents.Warning, SlaEvents.Breached, AutomationEvents.Notify,
+        WorkItemEvents.ApprovalRequested, WorkItemEvents.ApprovalDecided, WorkItemEvents.ApprovalCompleted, WorkItemEvents.ApprovalReminder,
     };
 
     public bool CanHandle(string eventType) => Handled.Contains(eventType);
@@ -110,7 +111,7 @@ internal sealed partial class NotificationOutboxHandler(
         foreach (var (recipient, kind) in planned)
         {
             var notification = new Notification(OrderedIds.Next(now), recipient, kind, item.Id, item.Number,
-                NotificationText.Summary(kind, item, actorName, groupName, publicNote, evt.SlaTimer, evt.Automation?.RuleName),
+                NotificationText.Summary(kind, item, actorName, groupName, publicNote, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
                 shownText is null ? null : NotificationText.Excerpt(shownText),
                 message.Id, now);
@@ -228,7 +229,19 @@ internal sealed partial class NotificationOutboxHandler(
             }
         }
 
-        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer, notice);
+        ApprovalFacts? approval = null;
+        if (message.Type is WorkItemEvents.ApprovalRequested or WorkItemEvents.ApprovalDecided or WorkItemEvents.ApprovalCompleted or WorkItemEvents.ApprovalReminder)
+        {
+            if (payload["status"] is not JsonValue s || !s.TryGetValue<string>(out var status))
+            {
+                return false;
+            }
+
+            var approvers = payload["approverIds"] is JsonArray ids ? ids.Select(ReadGuid).OfType<Guid>().ToList() : [];
+            approval = new ApprovalFacts(status, approvers, ReadGuid(payload["requestedById"]));
+        }
+
+        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer, notice, approval);
         return true;
     }
 

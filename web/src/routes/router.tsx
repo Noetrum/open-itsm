@@ -1,19 +1,52 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
-import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
-import { AutomationRulesPage } from "./AutomationRulesPage";
-import { NewWorkItemPage } from "./NewWorkItemPage";
-import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
+import {
+  AutomationRulePage,
+  NewAutomationRulePage,
+  AutomationRulesPage,
+  NewWorkItemPage,
+  ApprovalPoliciesPage,
+  ApprovalPolicyPage,
+  NewApprovalPolicyPage,
+  ApprovalsPage,
+  ChangeCalendarPage,
+  AuditLogPage,
+  EmailIntakePage,
+  GroupPage,
+  GroupsPage,
+  RoleAssignmentsPage,
+  NewRolePage,
+  RolePage,
+  RolesPage,
+  IntegrationClientPage,
+  IntegrationsPage,
+  WebhookPage,
+  WebhooksPage,
+  MetadataPackagePage,
+  QuickActionsPage,
+  DashboardPage,
+  CmdbIdentificationPage,
+  CmdbImportPage,
+  CiPage,
+  CmdbPage,
+  NewCiPage,
+  ArticlePage,
+  KnowledgePage,
+  NewArticlePage,
+  NotificationsPage,
+  PortalArticlePage,
+  PortalPage,
+  NewSlaCalendarPage,
+  SlaCalendarPage,
+  SlaPage,
+  NewSlaPolicyPage,
+  SlaPolicyPage,
+  WorkItemPage,
+  WorkItemsPage,
+} from "./pages";
 import { HomeRedirect } from "./HomeRedirect";
-import { ArticlePage, KnowledgePage, NewArticlePage } from "./KnowledgePage";
-import { NotificationsPage } from "./NotificationsPage";
-import { PortalArticlePage } from "./PortalArticlePage";
-import { PortalPage } from "./PortalPage";
+import { PagePending } from "./PagePending";
 import { RootLayout } from "./RootLayout";
-import { NewSlaCalendarPage, SlaCalendarPage } from "./SlaCalendarPage";
-import { SlaPage } from "./SlaPage";
-import { NewSlaPolicyPage, SlaPolicyPage } from "./SlaPolicyPage";
-import { WorkItemPage } from "./WorkItemPage";
-import { WorkItemsPage } from "./WorkItemsPage";
+
 
 const rootRoute = createRootRoute({ component: RootLayout });
 
@@ -30,6 +63,8 @@ const newWorkItemRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { type: string } => ({
     type: typeof search.type === "string" && typeKeyPattern.test(search.type) ? search.type : "incident",
   }),
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => NewWorkItemPage.preload?.(),
   component: function NewWorkItemRoute() {
     const { type } = newWorkItemRoute.useSearch();
     return <NewWorkItemPage typeKey={type} />;
@@ -44,6 +79,8 @@ const workItemRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/work-items" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WorkItemPage.preload?.(),
   component: function WorkItemRoute() {
     const { id } = workItemRoute.useParams();
     return <WorkItemPage id={id} />;
@@ -58,6 +95,8 @@ const portalNewRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { type: string } => ({
     type: typeof search.type === "string" && typeKeyPattern.test(search.type) ? search.type : "incident",
   }),
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => NewWorkItemPage.preload?.(),
   component: function PortalNewRoute() {
     const { type } = portalNewRoute.useSearch();
     return <NewWorkItemPage typeKey={type} portal />;
@@ -70,6 +109,8 @@ const portalRequestRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WorkItemPage.preload?.(),
   component: function PortalRequestRoute() {
     const { id } = portalRequestRoute.useParams();
     return <WorkItemPage id={id} portal />;
@@ -82,6 +123,8 @@ const portalArticleRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => PortalArticlePage.preload?.(),
   component: function PortalArticleRoute() {
     const { id } = portalArticleRoute.useParams();
     return <PortalArticlePage id={id} />;
@@ -98,6 +141,8 @@ const articleRoute = createRoute({
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/knowledge" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => ArticlePage.preload?.(),
   component: function ArticleRoute() {
     const { id } = articleRoute.useParams();
     return <ArticlePage id={id} />;
@@ -108,12 +153,17 @@ const cmdbRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb", 
 
 const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/new", component: NewCiPage });
 
+const cmdbImportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/import", component: CmdbImportPage });
+const cmdbIdentificationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/identification", component: CmdbIdentificationPage });
+
 const ciRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cmdb/$id",
   beforeLoad: ({ params }) => {
     if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb" });
   },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => CiPage.preload?.(),
   component: function CiRoute() {
     const { id } = ciRoute.useParams();
     return <CiPage id={id} />;
@@ -122,6 +172,102 @@ const ciRoute = createRoute({
 
 const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage });
 
+const approvalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approvals", component: ApprovalsPage });
+
+const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: DashboardPage });
+
+const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/quick-actions", component: QuickActionsPage });
+const metadataPackageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/metadata-package", component: MetadataPackagePage });
+const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditLogPage });
+const emailIntakeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/email-intake", component: EmailIntakePage });
+
+const rolesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles", component: RolesPage });
+
+const groupsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/groups", component: GroupsPage });
+
+const groupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/groups/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/groups" });
+  },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => GroupPage.preload?.(),
+  component: function GroupRoute() {
+    const { id } = groupRoute.useParams();
+    return <GroupPage key={id} id={id} />;
+  },
+});
+
+const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/new-role", component: NewRolePage });
+
+const roleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/roles/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => RolePage.preload?.(),
+  component: function RoleRoute() {
+    const { key } = roleRoute.useParams();
+    return <RolePage key={key} roleKey={key} />;
+  },
+});
+
+const roleAssignmentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/role-assignments",
+  validateSearch: (search: Record<string, unknown>): { role?: string } =>
+    typeof search.role === "string" && /^[a-z][a-z0-9_]{1,62}$/.test(search.role) ? { role: search.role } : {},
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => RoleAssignmentsPage.preload?.(),
+  component: function RoleAssignmentsRoute() {
+    const { role } = roleAssignmentsRoute.useSearch();
+    return <RoleAssignmentsPage key={role ?? ""} role={role} />;
+  },
+});
+
+const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: IntegrationsPage });
+
+const integrationClientRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/integrations/clients/$clientId",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => IntegrationClientPage.preload?.(),
+  component: function IntegrationClientRoute() {
+    const { clientId } = integrationClientRoute.useParams();
+    return <IntegrationClientPage key={clientId} clientId={clientId} />;
+  },
+});
+
+const webhooksRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations/webhooks", component: WebhooksPage });
+
+const webhookRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/integrations/webhooks/$id",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WebhookPage.preload?.(),
+  component: function WebhookRoute() {
+    const { id } = webhookRoute.useParams();
+    return <WebhookPage key={id} id={id} />;
+  },
+});
+
+const changeCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change-calendar", component: ChangeCalendarPage });
+
+const approvalPoliciesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies", component: ApprovalPoliciesPage });
+
+const newApprovalPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies/new", component: NewApprovalPolicyPage });
+
+const approvalPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/approval-policies/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => ApprovalPolicyPage.preload?.(),
+  component: function ApprovalPolicyRoute() {
+    const { key } = approvalPolicyRoute.useParams();
+    return <ApprovalPolicyPage policyKey={key} />;
+  },
+});
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -129,6 +275,8 @@ const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, pa
 const automationRuleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/automation/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => AutomationRulePage.preload?.(),
   component: function AutomationRuleRoute() {
     const { key } = automationRuleRoute.useParams();
     return <AutomationRulePage ruleKey={key} />;
@@ -142,6 +290,8 @@ const newSlaCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path:
 const slaCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sla/calendars/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => SlaCalendarPage.preload?.(),
   component: function SlaCalendarRoute() {
     const { key } = slaCalendarRoute.useParams();
     return <SlaCalendarPage calendarKey={key} />;
@@ -153,6 +303,8 @@ const newSlaPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const slaPolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sla/policies/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => SlaPolicyPage.preload?.(),
   component: function SlaPolicyRoute() {
     const { key } = slaPolicyRoute.useParams();
     return <SlaPolicyPage policyKey={key} />;
@@ -160,6 +312,7 @@ const slaPolicyRoute = createRoute({
 });
 
 export const router = createRouter({
+  defaultPendingComponent: PagePending,
   routeTree: rootRoute.addChildren([
     indexRoute,
     workItemsRoute,
@@ -174,8 +327,30 @@ export const router = createRouter({
     articleRoute,
     cmdbRoute,
     newCiRoute,
+    cmdbImportRoute,
+    cmdbIdentificationRoute,
     ciRoute,
     notificationsRoute,
+    approvalsRoute,
+    changeCalendarRoute,
+    quickActionsRoute,
+    metadataPackageRoute,
+    auditRoute,
+    emailIntakeRoute,
+    rolesRoute,
+    groupsRoute,
+    groupRoute,
+    newRoleRoute,
+    roleRoute,
+    roleAssignmentsRoute,
+    integrationsRoute,
+    integrationClientRoute,
+    webhooksRoute,
+    webhookRoute,
+    dashboardRoute,
+    approvalPoliciesRoute,
+    newApprovalPolicyRoute,
+    approvalPolicyRoute,
     automationRoute,
     newAutomationRuleRoute,
     automationRuleRoute,

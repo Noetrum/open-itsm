@@ -1,0 +1,114 @@
+import { useMemo, useState } from "react";
+import { useTypes, useWorkItemReport, type WorkItemReport } from "@/api/queries";
+import { Card } from "@/components/ui/card";
+import { DailyChart } from "@/reports/DailyChart";
+import { countLabel, formatHours } from "@/reports/reportModel";
+
+type Count = WorkItemReport["openByState"][number];
+
+function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <Card className="grid gap-1">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-3xl font-semibold tabular-nums">{value}</p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </Card>
+  );
+}
+
+/** One measure per row: a thin bar from a shared zero, with its value as text beside it. */
+function Breakdown({ title, counts, label }: { title: string; counts: readonly Count[]; label: (key: string) => string }) {
+  const max = Math.max(1, ...counts.map((c) => c.count));
+  return (
+    <Card className="grid content-start gap-3">
+      <h2 className="font-semibold">{title}</h2>
+      {counts.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing open.</p>
+      ) : (
+        <ul className="grid gap-2">
+          {counts.map((c) => (
+            <li key={c.key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
+              <span className="truncate">{label(c.key)}</span>
+              <span className="h-2.5 rounded-r bg-muted">
+                <span className="block h-full rounded-r bg-series-1" style={{ width: `${(c.count / max) * 100}%` }} />
+              </span>
+              <span className="text-right tabular-nums">{c.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const coreTypes = [
+  { key: "", label: "All types" },
+  { key: "incident", label: "Incidents" },
+  { key: "service_request", label: "Service requests" },
+  { key: "problem", label: "Problems" },
+  { key: "change", label: "Changes" },
+];
+
+/** Counts within the reader's reports.read scope: open work, flow per day, and time to resolve. */
+export function DashboardPage() {
+  const [coreType, setCoreType] = useState("");
+  const [days, setDays] = useState(30);
+  const report = useWorkItemReport(coreType, days);
+  const types = useTypes();
+  const typeNames = useMemo(() => new Map((types.data ?? []).map((t) => [t.key, t.name])), [types.data]);
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">Work items you can report on: your groups&apos; for team leads, everything for desk managers.</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <label className="grid gap-1.5 text-sm">
+            Type
+            <select className="h-9 rounded-md border bg-background px-2" value={coreType} onChange={(e) => setCoreType(e.target.value)}>
+              {coreTypes.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-sm">
+            Period
+            <select className="h-9 rounded-md border bg-background px-2" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      {report.isPending ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : report.isError ? (
+        <p role="alert" className="text-destructive">
+          {report.error.message}
+        </p>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Tile label="Open" value={String(report.data.open)} hint="Not yet resolved or closed" />
+            <Tile label={`Resolved in ${days} days`} value={String(report.data.resolved)} />
+            <Tile label="Mean time to resolve" value={formatHours(report.data.meanHoursToResolve)} hint={`Of items resolved in ${days} days`} />
+          </div>
+          <Card className="grid gap-3">
+            <h2 className="font-semibold">Created and resolved per day (UTC)</h2>
+            <DailyChart daily={report.data.daily} />
+          </Card>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} />
+            <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} />
+            <Breakdown title="Open by type" counts={report.data.openByCoreType} label={(k) => countLabel("type", k, typeNames)} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

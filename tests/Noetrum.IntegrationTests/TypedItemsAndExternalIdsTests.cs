@@ -104,6 +104,41 @@ public sealed class TypedItemsAndExternalIdsTests : IClassFixture<PostgresFixtur
     }
 
     [Fact]
+    public async Task Integrations_upsert_batches_with_a_result_per_entry()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var path = $"/api/v1/types/{type}/items/external";
+        var sync = Token(await RegisterAsync(SyncPermissions));
+
+        var first = await sync.PostAsync(path, new
+        {
+            items = new object[]
+            {
+                new { externalId = "INC-1", item = new { title = "Printer jam" } },
+                new { externalId = "INC-2", item = new { title = "VPN down", priority = 1 } },
+                new { externalId = "INC-3", item = new { title = "" } },
+            },
+        });
+        Assert.True(first.StatusCode == HttpStatusCode.OK, await first.Content.ReadAsStringAsync(Ct));
+        var results = (await first.Content.ReadFromJsonAsync<BatchUpsertResponse>(ApiClient.Json, Ct))!.Items;
+        Assert.Equal([BatchUpsertOutcome.Created, BatchUpsertOutcome.Created, BatchUpsertOutcome.Failed], results.Select(r => r.Outcome));
+        Assert.Contains("title", results[2].Errors!.Keys);
+
+        var second = await sync.PostAsync(path, new { items = new object[] { new { externalId = "INC-1", item = new { title = "Printer fixed" } } } });
+        var updated = Assert.Single((await second.Content.ReadFromJsonAsync<BatchUpsertResponse>(ApiClient.Json, Ct))!.Items);
+        Assert.Equal((BatchUpsertOutcome.Updated, results[0].WorkItemId), (updated.Outcome, updated.WorkItemId));
+        Assert.Equal("Printer fixed", (await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{updated.WorkItemId}")).Title);
+
+        var repeated = new { items = new object[] { new { externalId = "A", item = new { title = "x" } }, new { externalId = "A", item = new { title = "y" } } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await sync.PostAsync(path, repeated)).StatusCode);
+        var tooMany = new { items = Enumerable.Range(0, 101).Select(i => new { externalId = $"N-{i}", item = new { title = "x" } }).ToArray() };
+        Assert.Equal(HttpStatusCode.BadRequest, (await sync.PostAsync(path, tooMany)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sync.PostAsync("/api/v1/types/no_such_type/items/external", new { items = new object[] { new { externalId = "A", item = new { title = "x" } } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Alice.PostAsync(path, new { items = new object[] { new { externalId = "A", item = new { title = "x" } } } })).StatusCode);
+    }
+
+    [Fact]
     public async Task Integrations_upsert_by_their_own_external_ids()
     {
         _postgres.SkipIfUnavailable();

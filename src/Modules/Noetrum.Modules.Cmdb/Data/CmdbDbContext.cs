@@ -17,6 +17,8 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<WorkItemLink> WorkItemLinks => Set<WorkItemLink>();
 
+    public DbSet<IdentificationRuleSet> IdentificationRules => Set<IdentificationRuleSet>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -42,6 +44,7 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
             // One item per external id per integration; concurrent upserts of the same id fail here instead of duplicating.
             i.HasIndex(x => new { x.ExternalSource, x.ExternalId }).IsUnique().HasFilter("external_source IS NOT NULL");
+            i.HasIndex(x => x.LastSeenAt).HasFilter("last_seen_at IS NOT NULL");
         });
 
         modelBuilder.Entity<CiRelationship>(r =>
@@ -69,6 +72,16 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             l.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<IdentificationRuleSet>(r =>
+        {
+            r.ToTable("identification_rules");
+            r.HasKey(x => x.Id);
+            r.Property(x => x.Id).ValueGeneratedNever();
+            r.Property(x => x.TypeKey).HasMaxLength(63);
+            r.Property(x => x.Version).IsRowVersion();
+            r.HasIndex(x => x.TypeKey).IsUnique();
+        });
+
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.
         if (Database.IsNpgsql())
         {
@@ -77,6 +90,9 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
                 i.Property<NpgsqlTsVector>(SearchVector).HasComputedColumnSql(
                     "setweight(to_tsvector('simple', name), 'A') || setweight(to_tsvector('simple', coalesce(description, '')), 'B')", stored: true);
                 i.HasIndex(SearchVector).HasMethod("GIN");
+
+                // Identification rules find items by extension field values with containment (ext @> '{"serial":"X"}').
+                i.HasIndex(x => x.Ext).HasMethod("GIN").HasOperators("jsonb_path_ops");
             });
         }
     }

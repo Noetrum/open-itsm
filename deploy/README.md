@@ -71,6 +71,7 @@ Test users. **The password is the username**, so never expose this realm beyond 
 | `config`  | `itsm-config-admins`             | Configuration Admin                   |
 | `knowledge` | `itsm-knowledge-managers`      | Knowledge Manager                     |
 | `cmdb`    | `itsm-cmdb-managers`             | CMDB Manager                          |
+| `cab`     | `itsm-change-approvers`          | Change Approver                       |
 | `user`    | –                                | Self-Service only                     |
 
 Everyone also holds Self-Service. `admin` is System Administrator only through
@@ -78,3 +79,7 @@ Everyone also holds Self-Service. `admin` is System Administrator only through
 `/api/v1/role-assignments`, then remove the bootstrap entry. Group-to-role mappings never grant
 privileged roles; `tests/Noetrum.Host.Tests/DeploymentConfigurationTests.cs` keeps the realm, the
 compose file and the AppHost consistent with that.
+
+To try change approval, sign in once as `cab` (people exist after their first sign-in), then as
+`admin` create a group with key `cab` (and `ecab` for emergency changes) and add `cab` to it.
+The team stage is given by members of the change's assignment group other than its assignee.

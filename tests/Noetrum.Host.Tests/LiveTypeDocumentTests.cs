@@ -39,6 +39,9 @@ public sealed class LiveTypeDocumentTests
             new("needed_by", "Needed by", null, "Date", "hardware_request", IsRequired: false, RequiredWhen: true, null, [], null),
             new("asset", "Asset", null, "Reference", "hardware_request", IsRequired: false, RequiredWhen: false, null, [], "computer"),
         ]);
+
+        public Task<IReadOnlyList<string>?> GetCoreChoicesAsync(string typeKey, string path, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>?>(null);
     }
 
     private sealed class Schemas : ITypeSchemaService

@@ -1,0 +1,190 @@
+import { useState } from "react";
+import { fieldErrors } from "@/api/problems";
+import { useDeleteQuickAction, useQuickAction, useQuickActions, useSaveQuickAction, useTypes, type QuickAction } from "@/api/queries";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { describePatch, isValidActionKey, parsePatch, quickActionError, quickActionLimits } from "@/quickActions/quickActionModel";
+
+const input = "h-9 rounded-md border bg-background px-2";
+
+function useWorkItemTypes() {
+  const types = useTypes();
+  return (types.data ?? []).filter((t) => t.family === "WorkItem");
+}
+
+type FormProps = { initial?: QuickAction; etag?: string; onDone: () => void };
+
+function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
+  // The version the form's values came from, fixed when it opens: a refetch mustn't pair old values with a newer
+  // ETag, or saving would silently overwrite someone else's change instead of failing with 412.
+  const [etag] = useState(shownEtag);
+  const types = useWorkItemTypes();
+  const save = useSaveQuickAction();
+  const [key, setKey] = useState(initial?.key ?? "");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [typeKey, setTypeKey] = useState(initial?.typeKey ?? "incident");
+  const [patchText, setPatchText] = useState(initial ? JSON.stringify(initial.patch, null, 2) : '{\n  "priority": 1\n}');
+  const [order, setOrder] = useState(initial?.order ?? 0);
+  const [isActive, setIsActive] = useState(initial?.isActive ?? true);
+  const [problem, setProblem] = useState<string | null>(null);
+  const server = fieldErrors(save.error);
+  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? quickActionError(save.error)) : null);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parsePatch(patchText);
+    if ("error" in parsed) return setProblem(parsed.error);
+    if (!initial && !isValidActionKey(key)) return setProblem("The key is 2 to 63 lowercase letters, digits and underscores, starting with a letter.");
+    if (name.trim() === "") return setProblem("A name is required.");
+    setProblem(null);
+    save.mutate(
+      { request: { key, name: name.trim(), typeKey, patch: parsed.patch, order, isActive }, existing: initial ? { etag } : undefined },
+      { onSuccess: onDone },
+    );
+  };
+
+  return (
+    <form onSubmit={submit} className="grid gap-3" aria-label={initial ? `Edit ${initial.name}` : "New quick action"}>
+      <div className="flex flex-wrap gap-3">
+        {!initial && (
+          <label className="grid gap-1.5 text-sm">
+            Key
+            <input className={input} value={key} onChange={(e) => setKey(e.target.value)} maxLength={63} />
+          </label>
+        )}
+        <label className="grid gap-1.5 text-sm">
+          Name
+          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={quickActionLimits.name} />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Type
+          <select className={input} value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+            {types.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Order
+          <input className={`${input} w-24`} type="number" min={0} max={10000} value={order} onChange={(e) => setOrder(Number(e.target.value))} />
+        </label>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm">
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+          Active
+        </label>
+      </div>
+      <label className="grid gap-1.5 text-sm">
+        Fields to set (JSON merge patch)
+        <textarea className="min-h-28 rounded-md border bg-background p-2 font-mono text-sm" value={patchText} onChange={(e) => setPatchText(e.target.value)} />
+        <span className="text-xs text-muted-foreground">
+          Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Values are checked when someone applies the action, against
+          that item.
+        </span>
+      </label>
+      {message && (
+        <p role="alert" className="text-sm text-destructive">
+          {message}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? "Saving…" : "Save"}
+        </Button>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Loads the action with its ETag so the edit or delete applies to the version shown. */
+function EditQuickAction({ actionKey, onDone }: { actionKey: string; onDone: () => void }) {
+  const action = useQuickAction(actionKey);
+  const remove = useDeleteQuickAction();
+  if (action.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (action.isError) return <p role="alert">{action.error.message}</p>;
+  return (
+    <div className="grid gap-3">
+      <QuickActionForm initial={action.data.action} etag={action.data.etag} onDone={onDone} />
+      <div>
+        <Button variant="outline" disabled={remove.isPending} onClick={() => remove.mutate({ key: actionKey, etag: action.data.etag }, { onSuccess: onDone })}>
+          Delete
+        </Button>
+        {remove.isError && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {quickActionError(remove.error)}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Configuration Admins' list of one-click edits shown on work items. */
+export function QuickActionsPage() {
+  const actions = useQuickActions();
+  const types = useWorkItemTypes();
+  const typeNames = new Map(types.map((t) => [t.key, t.name]));
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold">Quick actions</h1>
+          <p className="text-sm text-muted-foreground">
+            One-click edits on work items of a type and the types derived from it. They&apos;re applied as the person clicking, so they never let anyone change more than they could
+            by editing.
+          </p>
+        </div>
+        {editing === null && <Button onClick={() => setEditing("new")}>New quick action</Button>}
+      </div>
+      {editing !== null && (
+        <Card>{editing === "new" ? <QuickActionForm onDone={() => setEditing(null)} /> : <EditQuickAction key={editing} actionKey={editing} onDone={() => setEditing(null)} />}</Card>
+      )}
+      {actions.isPending ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : actions.isError ? (
+        <p role="alert" className="text-destructive">
+          {actions.error.message}
+        </p>
+      ) : actions.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No quick actions yet.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Sets</TableHead>
+              <TableHead>Order</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {actions.data.map((a) => (
+              <TableRow key={a.key}>
+                <TableCell>
+                  <span className="font-medium">{a.name}</span> {!a.isActive && <Badge>Inactive</Badge>}
+                </TableCell>
+                <TableCell>{typeNames.get(a.typeKey) ?? a.typeKey}</TableCell>
+                <TableCell className="max-w-md truncate font-mono text-xs">{describePatch(a.patch)}</TableCell>
+                <TableCell>{a.order}</TableCell>
+                <TableCell>
+                  <Button variant="outline" size="sm" disabled={editing !== null} onClick={() => setEditing(a.key)} aria-label={`Edit ${a.name}`}>
+                    Edit
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
+  );
+}

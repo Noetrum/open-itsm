@@ -141,7 +141,8 @@ public sealed class TypeHierarchy
     public IReadOnlyList<string> ListUsages(string listKey) =>
         [.. _fieldsByType.Values.SelectMany(f => f).Where(f => f.ListKey == listKey).Select(f => $"field {f.TypeKey}.{f.Key}")
             .Concat(_lifecycles.Values.Where(l => l.Statuses.Key == listKey).Select(l => $"lifecycle of {l.DeclaredOn}"))
-            .Concat(CoreTypeFields.ListBindings.Where(b => b.Field.ListKey == listKey).Select(b => $"built-in field {b.CoreTypeKey}.{b.Field.Path}"))];
+            .Concat(CoreTypeFields.ListBindings.Where(b => b.Field.ListKey == listKey).Select(b => $"built-in field {b.CoreTypeKey}.{b.Field.Path}"))
+            .Concat(ReservedLists.UsedBy(listKey))];
 
     public IEnumerable<TypeNode> Types => _nodes.Values.OrderBy(t => t.Family).ThenBy(t => t.Key, StringComparer.Ordinal);
 

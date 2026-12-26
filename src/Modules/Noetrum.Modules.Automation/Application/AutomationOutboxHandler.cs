@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,13 +22,14 @@ namespace Noetrum.Modules.Automation.Application;
 internal sealed partial class AutomationOutboxHandler(
     AutomationDbContext db,
     IWorkItemAutomation workItems,
+    IWorkItemFinder finder,
     ITypeSchemaService schemas,
     AutomationEngine engine,
     IOptionsMonitor<AutomationOptions> options,
     TimeProvider timeProvider,
     ILogger<AutomationOutboxHandler> logger) : IOutboxHandler
 {
-    public bool CanHandle(string eventType) => WorkItemEvents.All.Contains(eventType);
+    public bool CanHandle(string eventType) => WorkItemEvents.All.Contains(eventType) || eventType == AutomationRule.ScheduledEvent;
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
@@ -49,10 +51,13 @@ internal sealed partial class AutomationOutboxHandler(
             return;
         }
 
-        var rules = await db.Rules.AsNoTracking()
-            .Where(r => r.IsEnabled && r.Triggers.Contains(message.Type))
-            .OrderBy(r => r.Order).ThenBy(r => r.Key)
-            .ToListAsync(cancellationToken);
+        var scheduled = message.Type == AutomationRule.ScheduledEvent;
+        var rules = scheduled
+            ? await ScheduledRulesAsync(message, cancellationToken)
+            : await db.Rules.AsNoTracking()
+                .Where(r => r.IsEnabled && r.Triggers.Contains(message.Type))
+                .OrderBy(r => r.Order).ThenBy(r => r.Key)
+                .ToListAsync(cancellationToken);
         if (rules.Count == 0)
         {
             return;
@@ -76,6 +81,11 @@ internal sealed partial class AutomationOutboxHandler(
                 continue;
             }
 
+            if (run is null && scheduled && !await StillDueAsync(rule, item, cancellationToken))
+            {
+                continue;
+            }
+
             if (run is null)
             {
                 run = await StartRunAsync(rule, message, automationEvent, item, depth, settings.MaxChainDepth, cancellationToken);
@@ -93,6 +103,53 @@ internal sealed partial class AutomationOutboxHandler(
         }
     }
 
+    /// <summary>The rule a scheduled message is for, if it's still an enabled scheduled rule.</summary>
+    private async Task<List<AutomationRule>> ScheduledRulesAsync(OutboxMessage message, CancellationToken cancellationToken)
+    {
+        if (JsonNode.Parse(message.Payload)?["scheduledRuleId"] is not JsonValue value || !value.TryGetValue<string>(out var text) || !Guid.TryParse(text, out var ruleId))
+        {
+            LogMalformed(logger, message.Id, message.Type);
+            return [];
+        }
+
+        return await db.Rules.AsNoTracking()
+            .Where(r => r.Id == ruleId && r.IsEnabled && r.Triggers.Contains(AutomationRule.ScheduleTrigger) && r.ScheduleFilter != null)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether a scheduled rule should still act on the item: it may have changed since it was queued, and a backed-up
+    /// outbox can deliver a second message for the same item before the first one's run is recorded.
+    /// </summary>
+    private async Task<bool> StillDueAsync(AutomationRule rule, WorkItemSnapshot item, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<WorkItemMatch> matches;
+        try
+        {
+            matches = await finder.FindAsync([item.TypeKey], rule.ScheduleFilter!.ToJsonString(), 1, item.Id, after: null, cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            LogScheduleSkipped(logger, rule.Key, item.Id, ex.Message);
+            return false;
+        }
+
+        if (matches is not [var match])
+        {
+            LogScheduleSkipped(logger, rule.Key, item.Id, "it no longer matches the filter");
+            return false;
+        }
+
+        var done = await ScheduledRuleRunner.ActedOnAsync(db, rule, [item.Id], timeProvider.GetUtcNow(), cancellationToken);
+        if (ScheduledRuleRunner.AlreadyActedOn(done, match))
+        {
+            LogScheduleSkipped(logger, rule.Key, item.Id, "the rule already acted on it since it last changed");
+            return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Checks the loop guard and the condition; returns the new run, or <c>null</c> when the rule doesn't apply.</summary>
     private async Task<AutomationRun?> StartRunAsync(
         AutomationRule rule, OutboxMessage message, AutomationEvent automationEvent, WorkItemSnapshot item, int depth, int maxDepth, CancellationToken cancellationToken)
@@ -104,7 +161,10 @@ internal sealed partial class AutomationOutboxHandler(
             return null;
         }
 
-        var run = new AutomationRun(OrderedIds.Next(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow());
+        var run = new AutomationRun(OrderedIds.Next(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow())
+        {
+            RootRule = automationEvent.Cause is { } cause ? cause.RootRule ?? cause.AutomationRule : rule.Key,
+        };
         bool matched;
         try
         {
@@ -142,7 +202,7 @@ internal sealed partial class AutomationOutboxHandler(
     private async Task<WorkItemSnapshot?> ExecuteAsync(AutomationRule rule, AutomationRun run, AutomationEvent automationEvent, WorkItemSnapshot item, CancellationToken cancellationToken)
     {
         var actions = AutomationEngine.ReadActions(rule.Actions);
-        var cause = new EventCause(rule.Key, run.Depth);
+        var cause = new EventCause(rule.Key, run.Depth, run.RootRule ?? rule.Key);
         for (var i = run.CompletedActions; i < actions.Count; i++)
         {
             PlannedAction planned;
@@ -267,6 +327,9 @@ internal sealed partial class AutomationOutboxHandler(
 
     [LoggerMessage(EventId = 5109, Level = LogLevel.Warning, Message = "Automation rule {RuleKey} failed on work item {WorkItemId} at action {ActionNumber}: {Reason}")]
     private static partial void LogActionFailed(ILogger logger, string ruleKey, Guid workItemId, int actionNumber, string reason);
+
+    [LoggerMessage(EventId = 5111, Level = LogLevel.Debug, Message = "Scheduled automation rule {RuleKey} skipped work item {WorkItemId}: {Reason}")]
+    private static partial void LogScheduleSkipped(ILogger logger, string ruleKey, Guid workItemId, string reason);
 
     [LoggerMessage(EventId = 5110, Level = LogLevel.Information, Message = "Automation rule {RuleKey} completed {Count} actions on work item {WorkItemId}")]
     private static partial void LogSucceeded(ILogger logger, string ruleKey, Guid workItemId, int count);

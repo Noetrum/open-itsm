@@ -24,6 +24,11 @@ public static class PublicEvents
         [WorkItemEvents.StateChanged] = new(["id", "typeKey", "fromStatus", "toStatus", "stateCategory"], WorkItems),
         [WorkItemEvents.NoteAdded] = new(["id", "typeKey", "noteId", "visibility"], WorkItems),
 
+        // Approver and requester ids stay private; receivers read them through the approvals API with their own permissions.
+        [WorkItemEvents.ApprovalRequested] = new(["id", "typeKey", "approvalId", "status", "stage"], WorkItems),
+        [WorkItemEvents.ApprovalDecided] = new(["id", "typeKey", "approvalId", "status", "stage"], WorkItems),
+        [WorkItemEvents.ApprovalCompleted] = new(["id", "typeKey", "approvalId", "status", "stage"], WorkItems),
+
         // Sent by a CallWebhook action to one webhook (webhookId stays private); the rule appears as automationRule.
         [AutomationEvents.Webhook] = new(["id", "typeKey"], WorkItems),
 

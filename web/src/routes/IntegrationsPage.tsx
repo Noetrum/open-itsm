@@ -1,0 +1,197 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { fieldErrors } from "@/api/problems";
+import { useAddAllowedOrigin, useAllowedOrigins, useCreateIntegrationClient, useIntegrationClients, useRemoveAllowedOrigin } from "@/api/integrations";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+function NewClientForm({ onClose }: { onClose: () => void }) {
+  const create = useCreateIntegrationClient();
+  const navigate = useNavigate();
+  const [clientId, setClientId] = useState("");
+  const [name, setName] = useState("");
+  const errors = fieldErrors(create.error);
+
+  return (
+    <Card>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate(
+            { clientId: clientId.trim(), name: name.trim() },
+            { onSuccess: (client) => void navigate({ to: "/integrations/clients/$clientId", params: { clientId: client.clientId } }) },
+          );
+        }}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="client-id">Client id</Label>
+          <Input id="client-id" value={clientId} required onChange={(e) => setClientId(e.target.value)} />
+          <p className="text-xs text-muted-foreground">The OAuth client id it signs in with, or a name of your choice if it will only use API keys.</p>
+          {errors.clientId && <p className="text-xs text-destructive">{errors.clientId}</p>}
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="client-name">Name</Label>
+          <Input id="client-name" value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
+          {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+        </div>
+        {create.isError && Object.keys(errors).length === 0 && (
+          <p role="alert" className="text-sm text-destructive sm:col-span-2">
+            {create.error.message}
+          </p>
+        )}
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? "Registering…" : "Register"}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** Websites allowed to call the API from a browser (CORS). */
+function OriginsCard() {
+  const origins = useAllowedOrigins();
+  const add = useAddAllowedOrigin();
+  const remove = useRemoveAllowedOrigin();
+  const [origin, setOrigin] = useState("");
+  const [description, setDescription] = useState("");
+  const errors = fieldErrors(add.error);
+  const failure = add.error && Object.keys(errors).length === 0 ? add.error.message : (remove.error?.message ?? null);
+
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-medium">Allowed websites</h2>
+      <p className="text-sm text-muted-foreground">
+        Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.
+      </p>
+      {origins.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : origins.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {origins.error.message}
+        </p>
+      ) : origins.data.length === 0 ? (
+        <p className="text-sm">None.</p>
+      ) : (
+        <ul className="grid gap-1">
+          {origins.data.map((o) => (
+            <li key={o.id} className="flex items-center gap-3 text-sm">
+              <code>{o.origin}</code>
+              <span className="text-muted-foreground">{o.description}</span>
+              <Button size="sm" variant="ghost" className="ml-auto" disabled={remove.isPending} onClick={() => remove.mutate(o.id)}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate(
+            { origin: origin.trim(), description: description.trim() },
+            {
+              onSuccess: () => {
+                setOrigin("");
+                setDescription("");
+              },
+            },
+          );
+        }}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="origin">Origin</Label>
+          <Input id="origin" value={origin} required placeholder="https://portal.example.com" onChange={(e) => setOrigin(e.target.value)} />
+          {errors.origin && <p className="text-xs text-destructive">{errors.origin}</p>}
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="origin-description">Description</Label>
+          <Input id="origin-description" value={description} required onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <Button type="submit" variant="outline" disabled={add.isPending}>
+          Allow
+        </Button>
+      </form>
+      {failure && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+/** Integration clients: the systems allowed to call the API, each with its own permissions, keys and networks. */
+export function IntegrationsPage() {
+  const clients = useIntegrationClients();
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">Integrations</h1>
+          <p className="text-sm text-muted-foreground">
+            Systems that call the API. Each starts with no permissions and no allowed networks, so it can do nothing until you grant both.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link to="/integrations/webhooks" className="inline-flex h-9 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
+            Webhooks
+          </Link>
+          {!adding && <Button onClick={() => setAdding(true)}>Register a client</Button>}
+        </div>
+      </div>
+
+      {adding && <NewClientForm onClose={() => setAdding(false)} />}
+
+      {clients.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : clients.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {clients.error.message}
+        </p>
+      ) : clients.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No clients are registered.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Client</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Permissions</TableHead>
+              <TableHead>Active keys</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {clients.data.map((c) => (
+              <TableRow key={c.clientId}>
+                <TableCell>
+                  <Link to="/integrations/clients/$clientId" params={{ clientId: c.clientId }} className="font-medium text-primary underline-offset-4 hover:underline">
+                    {c.name}
+                  </Link>
+                  <code className="block text-xs text-muted-foreground">{c.clientId}</code>
+                </TableCell>
+                <TableCell>{c.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}</TableCell>
+                <TableCell className="text-xs">{c.permissions.length === 0 ? <span className="text-muted-foreground">None</span> : c.permissions.join(", ")}</TableCell>
+                <TableCell>{c.activeApiKeys}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+
+      <OriginsCard />
+    </section>
+  );
+}

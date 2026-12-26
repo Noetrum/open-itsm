@@ -35,9 +35,11 @@ public sealed class Article
     public const int SummaryMaxLength = 500;
     public const int BodyMaxLength = 100_000;
     public const string NumberPrefix = "KB";
+    public const int CategoryKeyMaxLength = 63;
 
-    public Article(Guid id, string title, string? summary, string body, ArticleAudience audience, Guid authorId, DateTimeOffset createdAt)
+    public Article(Guid id, string title, string? summary, string body, ArticleAudience audience, Guid authorId, DateTimeOffset createdAt, string? categoryKey = null)
     {
+        CategoryKey = categoryKey;
         Id = id;
         Title = title;
         Summary = summary;
@@ -63,6 +65,9 @@ public sealed class Article
 
     public ArticleAudience Audience { get; private set; }
 
+    /// <summary>A value key of the <c>knowledge_category</c> list, or null when uncategorized.</summary>
+    public string? CategoryKey { get; private set; }
+
     public ArticleStatus Status { get; private set; }
 
     public Guid AuthorId { get; private init; }
@@ -87,9 +92,9 @@ public sealed class Article
 
     public static string FormatNumber(long number) => $"{NumberPrefix}{number:D6}";
 
-    public void Edit(string title, string? summary, string body, ArticleAudience audience, Guid byId, DateTimeOffset at)
+    public void Edit(string title, string? summary, string body, ArticleAudience audience, string? categoryKey, Guid byId, DateTimeOffset at)
     {
-        (Title, Summary, Body, Audience) = (title, summary, body, audience);
+        (Title, Summary, Body, Audience, CategoryKey) = (title, summary, body, audience, categoryKey);
         Touch(byId, at);
     }
 
@@ -103,7 +108,7 @@ public sealed class Article
     /// <summary>Puts a published revision's text live.</summary>
     public void Apply(ArticleRevision revision, Guid byId, DateTimeOffset at)
     {
-        (Title, Summary, Body, Audience) = (revision.Title, revision.Summary, revision.Body, revision.Audience);
+        (Title, Summary, Body, Audience, CategoryKey) = (revision.Title, revision.Summary, revision.Body, revision.Audience, revision.CategoryKey);
         PublishedAt = at;
         PublishedById = byId;
         Touch(byId, at);

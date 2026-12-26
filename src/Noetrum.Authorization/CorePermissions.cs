@@ -15,6 +15,8 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsReadInternal = "workitems.read_internal";
     public const string WorkItemsAssign = "workitems.assign";
     public const string WorkItemsDelete = "workitems.delete";
+    public const string WorkItemsApprove = "workitems.approve";
+    public const string ApprovalsManage = "approvals.manage";
 
     public const string KnowledgeRead = "kb.read";
     public const string KnowledgeDraft = "kb.draft";
@@ -56,6 +58,8 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsReadInternal, "See internal notes and the full change history of work items. Requesters see only public notes and status changes.", IsScoped: true),
         new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
         new(WorkItemsDelete, "Delete work items.", IsScoped: true),
+        new(WorkItemsApprove, "Approve or reject work items (such as changes) when named as an approver, and see what is being approved.", IsScoped: false),
+        new(ApprovalsManage, "Manage approval policies: which changes need approval, and the approval stages.", IsScoped: false),
 
         new(KnowledgeRead, "Read published knowledge articles.", IsScoped: false),
         new(KnowledgeDraft, "Write and edit draft knowledge articles.", IsScoped: false),

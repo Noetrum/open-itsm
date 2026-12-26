@@ -35,7 +35,7 @@ public sealed partial class WorkItemLinkService(
             .Join(db.Items, l => l.ItemId, i => i.Id, (_, i) => i)
             .OrderBy(i => i.Name)
             .Take(options.CurrentValue.MaxLinksPerWorkItem)
-            .Select(i => new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt))
+            .Select(i => new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt))
             .ToListAsync(cancellationToken);
     }
 
@@ -71,7 +71,7 @@ public sealed partial class WorkItemLinkService(
             return CmdbError.NotFound;
         }
 
-        var summary = new ConfigurationItemSummaryDto(item.Id, item.TypeKey, item.Name, item.Status, item.UpdatedAt);
+        var summary = new ConfigurationItemSummaryDto(item.Id, item.TypeKey, item.Name, item.Status, item.UpdatedAt, item.LastSeenAt);
         if (await db.WorkItemLinks.AnyAsync(l => l.WorkItemId == workItemId && l.ItemId == itemId, cancellationToken))
         {
             return summary;

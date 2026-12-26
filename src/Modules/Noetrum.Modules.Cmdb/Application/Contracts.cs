@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Noetrum.Modules.Cmdb.Domain;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -19,10 +20,12 @@ public sealed record ConfigurationItemDto(
     string? ExternalSource,
     string? ExternalId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? LastSeenAt);
 
 /// <summary>A configuration item in a list: everything but its extension fields.</summary>
-public sealed record ConfigurationItemSummaryDto(Guid Id, string TypeKey, string Name, CiStatus Status, DateTimeOffset UpdatedAt);
+/// <param name="LastSeenAt">When the owning integration's sync last sent it; null for items no sync manages.</param>
+public sealed record ConfigurationItemSummaryDto(Guid Id, string TypeKey, string Name, CiStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? LastSeenAt);
 
 /// <param name="NextBefore">Pass as <c>before</c> for the next page; <c>null</c> on the last page and for searches.</param>
 public sealed record ConfigurationItemPage(IReadOnlyList<ConfigurationItemSummaryDto> Items, Guid? NextBefore);
@@ -30,12 +33,38 @@ public sealed record ConfigurationItemPage(IReadOnlyList<ConfigurationItemSummar
 /// <param name="Status">Defaults to Active.</param>
 public sealed record CreateConfigurationItemRequest(string? TypeKey, string? Name, string? Description, CiStatus? Status, Guid? OwnerGroupId, JsonObject? Ext);
 
+/// <param name="Rows">Up to 500 items to create, each as for a single create.</param>
+/// <param name="DryRun">Validate every row and report what would happen, without saving anything.</param>
+public sealed record ImportConfigurationItemsRequest(IReadOnlyList<CreateConfigurationItemRequest?>? Rows, bool DryRun = false);
+
+/// <summary>What an import did with a row.</summary>
+/// <remarks>A code vocabulary that may gain values; show unknown outcomes as they are.</remarks>
+[JsonConverter(typeof(JsonStringEnumConverter<CiImportOutcome>))]
+public enum CiImportOutcome
+{
+    /// <summary>A new item was created.</summary>
+    Created,
+
+    /// <summary>An item of the same type and name already exists; it was left alone.</summary>
+    Existing,
+
+    /// <summary>A dry run: the row is valid and would create an item.</summary>
+    WouldCreate,
+}
+
+/// <param name="Row">The row's position in the request, from 0.</param>
+/// <param name="Id">The created or existing item; null in a dry run for new items.</param>
+public sealed record CiImportRowResult(int Row, CiImportOutcome Outcome, Guid? Id);
+
+public sealed record CiImportResult(bool DryRun, int Created, int Existing, IReadOnlyList<CiImportRowResult> Rows);
+
 /// <summary>Replaces the item's fields; its type can't change.</summary>
 public sealed record UpdateConfigurationItemRequest(string? Name, string? Description, CiStatus? Status, Guid? OwnerGroupId, JsonObject? Ext);
 
 /// <param name="Type">Only this type and the types derived from it.</param>
 /// <param name="Q">Words to find in the name and description (web search syntax), best match first.</param>
-public sealed record ConfigurationItemQuery(string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit);
+/// <param name="SeenBefore">Only synced items their integration last sent before this time: the stale ones.</param>
+public sealed record ConfigurationItemQuery(string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit, DateTimeOffset? SeenBefore = null);
 
 public sealed record VersionedConfigurationItem(ConfigurationItemDto Item, uint Version);
 
@@ -57,4 +86,5 @@ public enum RelationshipDirection
 public sealed record LinkedWorkItemDto(Guid Id, string Number, string TypeKey, string Title, string Status, string StateCategory);
 
 /// <param name="Created"><c>true</c> when the upsert created the item.</param>
-public sealed record UpsertedConfigurationItem(VersionedConfigurationItem Item, bool Created);
+/// <param name="Matched">An existing unlinked item was recognized by its type's identification rules and linked.</param>
+public sealed record UpsertedConfigurationItem(VersionedConfigurationItem Item, bool Created, bool Matched = false);

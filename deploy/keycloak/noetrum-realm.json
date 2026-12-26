@@ -16,7 +16,8 @@
     { "name": "itsm-config-admins" },
     { "name": "itsm-auditors" },
     { "name": "itsm-knowledge-managers" },
-    { "name": "itsm-cmdb-managers" }
+    { "name": "itsm-cmdb-managers" },
+    { "name": "itsm-change-approvers" }
   ],
   "users": [
     {
@@ -104,6 +105,17 @@
       "enabled": true,
       "groups": ["/itsm-cmdb-managers"],
       "credentials": [{ "type": "password", "value": "cmdb", "temporary": false }]
+    },
+    {
+      "id": "2f0c7c52-8b0e-4f4e-9a53-000000000009",
+      "username": "cab",
+      "firstName": "Casey",
+      "lastName": "Cab",
+      "email": "cab@noetrum.test",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/itsm-change-approvers"],
+      "credentials": [{ "type": "password", "value": "cab", "temporary": false }]
     }
   ],
   "clients": [

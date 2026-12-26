@@ -29,6 +29,30 @@ public sealed class NotificationPlannerTests
         Assert.Null(plan.GroupKind);
     }
 
+    private static EventFacts Approval(string type, string status, Guid? actor, params Guid[] approvers) =>
+        new(type, actor, [], null, null, Approval: new ApprovalFacts(status, approvers, Requester));
+
+    [Fact]
+    public void Approvers_hear_when_their_stage_opens_and_the_requester_when_it_ends()
+    {
+        var item = Item(assignee: Agent, group: Group);
+        Assert.Equal([(Other, NotificationKind.ApprovalRequested)], People(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalRequested, "Pending", Requester, Other), item)));
+
+        // A decision that opens the next stage tells its approvers, never the person who decided.
+        Assert.Equal([(Requester, NotificationKind.ApprovalRequested)], People(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalDecided, "Pending", Other, Other, Requester), item)));
+        Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalDecided, "Approved", Other), item).People);
+
+        Assert.Equal([(Requester, NotificationKind.ApprovalCompleted), (Agent, NotificationKind.ApprovalCompleted)],
+            People(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalCompleted, "Rejected", Other), item)));
+        Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalCompleted, "Cancelled", Requester), item).People);
+        Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalCompleted, "Escalated", Other), item).People);
+
+        // Reminders go to the waiting stage's approvers, and only while the approval is pending.
+        Assert.Equal([(Other, NotificationKind.ApprovalReminder), (Agent, NotificationKind.ApprovalReminder)],
+            People(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalReminder, "Pending", null, Other, Agent), item)));
+        Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalReminder, "Approved", null, Other), item).People);
+    }
+
     private static EventFacts Notify(params NotifyRecipient[] recipients) =>
         new(AutomationEvents.Notify, null, [], null, null, Automation: new AutomationNotice(recipients, "Please check the VPN.", "VPN watch"));
 

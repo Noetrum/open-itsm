@@ -36,10 +36,21 @@ public sealed record AutomationActionDto(
     JsonNode? Message = null,
     Guid? WebhookId = null);
 
+/// <summary>When a scheduled rule runs and which work items it acts on.</summary>
+/// <param name="EveryMinutes">Minutes between runs: 15 to 10080 (a week).</param>
+/// <param name="Filter">
+/// The work item list's JSON Logic filter, run in the database. Dates can be relative:
+/// <c>{"&lt;": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}</c>.
+/// </param>
+public sealed record AutomationScheduleDto(int EveryMinutes, JsonObject Filter);
+
 /// <param name="TypeKey">The rule applies to this work item type and every type derived from it.</param>
-/// <param name="Triggers">Event types: <c>workitem.created</c>, <c>workitem.updated</c>, <c>workitem.state_changed</c>.</param>
+/// <param name="Triggers">Event types: <c>workitem.created</c>, <c>workitem.updated</c>, <c>workitem.state_changed</c>;
+/// or <c>schedule</c> alone, with <paramref name="Schedule"/>, to run on a schedule.</param>
 /// <param name="Condition">JSON Logic over the record (core fields at the root, extension fields under <c>ext</c>) and
-/// the event under <c>event</c> (<c>type</c>, <c>changedFields</c>, <c>fromStatus</c>, <c>toStatus</c>). Omit for always.</param>
+/// the event under <c>event</c> (<c>type</c>, <c>changedFields</c>, <c>fromStatus</c>, <c>toStatus</c>). Omit for always.
+/// Scheduled rules choose items with their schedule's filter instead.</param>
+/// <param name="Schedule">Required for, and only for, scheduled rules.</param>
 public sealed record CreateAutomationRuleRequest(
     string Key,
     string Name,
@@ -49,7 +60,8 @@ public sealed record CreateAutomationRuleRequest(
     JsonObject? Condition = null,
     string? Description = null,
     bool IsEnabled = true,
-    int Order = 0);
+    int Order = 0,
+    AutomationScheduleDto? Schedule = null);
 
 /// <summary>Replaces a rule's definition; its key can't change.</summary>
 public sealed record UpdateAutomationRuleRequest(
@@ -60,7 +72,8 @@ public sealed record UpdateAutomationRuleRequest(
     JsonObject? Condition = null,
     string? Description = null,
     bool IsEnabled = true,
-    int Order = 0);
+    int Order = 0,
+    AutomationScheduleDto? Schedule = null);
 
 public sealed record AutomationRuleDto(
     string Key,
@@ -71,7 +84,8 @@ public sealed record AutomationRuleDto(
     IReadOnlyList<string> Triggers,
     JsonObject? Condition,
     IReadOnlyList<AutomationActionDto> Actions,
-    int Order);
+    int Order,
+    AutomationScheduleDto? Schedule = null);
 
 public sealed record VersionedAutomationRule(AutomationRuleDto Rule, uint Version);
 

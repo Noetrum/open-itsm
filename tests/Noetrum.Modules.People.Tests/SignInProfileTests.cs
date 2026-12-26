@@ -45,6 +45,17 @@ public sealed class SignInProfileTests
     }
 
     [Fact]
+    public void An_address_counts_as_verified_only_when_the_provider_says_so()
+    {
+        Assert.True(Profile("u1", false, ("email", "a@example.test"), ("email_verified", "true"))!.EmailVerified);
+        Assert.True(Profile("u1", false, ("email", "a@example.test"), ("email_verified", "True"))!.EmailVerified);
+        Assert.False(Profile("u1", false, ("email", "a@example.test"), ("email_verified", "false"))!.EmailVerified);
+        Assert.False(Profile("u1", false, ("email", "a@example.test"), ("email_verified", "yes"))!.EmailVerified);
+        Assert.False(Profile("u1", false, ("email", "a@example.test"))!.EmailVerified);
+        Assert.False(Profile("u1", false, ("email", "not-an-address"), ("email_verified", "true"))!.EmailVerified);
+    }
+
+    [Fact]
     public void Display_name_falls_back_to_username_then_subject()
     {
         Assert.Equal("alice", Profile("u1", false, ("preferred_username", "alice"))!.DisplayName);

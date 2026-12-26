@@ -16,6 +16,7 @@ vi.mock("@/api/queries", () => ({
     ],
   }),
   useChangeRevision: () => ({ mutate, isPending: false, error: null }),
+  useKnowledgeCategories: () => ({ active: [], labels: new Map() }),
 }));
 
 const me = (...permissions: string[]) => ({ permissions: permissions.map((permission) => ({ permission })) });
@@ -34,6 +35,7 @@ const article: Article = {
   publishedAt: "2026-12-01T11:00:00Z",
   retiredAt: null,
   openRevisionId: null,
+  category: null,
 };
 
 beforeEach(() => {
@@ -51,6 +53,7 @@ beforeEach(() => {
     createdAt: "2026-12-02T10:00:00Z",
     updatedAt: "2026-12-02T10:00:00Z",
     publishedAt: null,
+    category: null,
   };
 });
 

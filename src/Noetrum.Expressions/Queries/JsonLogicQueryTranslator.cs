@@ -15,6 +15,9 @@ namespace Noetrum.Expressions.Queries;
 /// than a JavaScript-style coercion. Supported operators: <c>var</c>, <c>and</c>, <c>or</c>,
 /// <c>!</c>, <c>!!</c>, <c>==</c>, <c>!=</c>, <c>===</c>, <c>!==</c>, <c>&gt;</c>, <c>&gt;=</c>,
 /// <c>&lt;</c>, <c>&lt;=</c> (including the three-argument "between" form) and <c>in</c>.
+/// Date fields can also be compared with times relative to now: <c>{"ago": [3, "days"]}</c> and
+/// <c>{"fromNow": [2, "hours"]}</c>, in minutes, hours, days or weeks. These are resolved once, when the
+/// query is translated, so the caller supplies the current time.
 /// </remarks>
 public static class JsonLogicQueryTranslator
 {
@@ -27,21 +30,25 @@ public static class JsonLogicQueryTranslator
     private static readonly MethodInfo EnumerableContains =
         typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
 
-    public static Expression<Func<T, bool>> ToPredicate<T>(JsonNode? rule, FieldMap<T> fields)
+    /// <summary>The largest relative time accepted, so a typo can't overflow the date range.</summary>
+    public const int MaxRelativeDays = 36500;
+
+    /// <param name="now">The time <c>ago</c> and <c>fromNow</c> are relative to; without it they're refused.</param>
+    public static Expression<Func<T, bool>> ToPredicate<T>(JsonNode? rule, FieldMap<T> fields, DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(fields);
 
         var row = Expression.Parameter(typeof(T), "row");
-        var body = new Translator<T>(row, fields).Boolean(rule);
+        var body = new Translator<T>(row, fields, now).Boolean(rule);
         return Expression.Lambda<Func<T, bool>>(body, row);
     }
 
     /// <summary>Returns <c>true</c> if <paramref name="rule"/> can be translated with <paramref name="fields"/>.</summary>
-    public static bool CanTranslate<T>(JsonNode? rule, FieldMap<T> fields, out string? error)
+    public static bool CanTranslate<T>(JsonNode? rule, FieldMap<T> fields, out string? error, DateTimeOffset? now = null)
     {
         try
         {
-            ToPredicate(rule, fields);
+            ToPredicate(rule, fields, now);
             error = null;
             return true;
         }
@@ -52,7 +59,7 @@ public static class JsonLogicQueryTranslator
         }
     }
 
-    private sealed class Translator<T>(ParameterExpression row, FieldMap<T> fields)
+    private sealed class Translator<T>(ParameterExpression row, FieldMap<T> fields, DateTimeOffset? now)
     {
         public Expression Boolean(JsonNode? rule)
         {
@@ -192,6 +199,11 @@ public static class JsonLogicQueryTranslator
                 return fields.Resolve(row, path) ?? throw new JsonLogicException($"Field '{path}' is not queryable.");
             }
 
+            if (JsonLogicEvaluator.TryGetOperation(node, out var operation, out var operands) && operation is "ago" or "fromNow")
+            {
+                return Relative(operation, operands, targetType);
+            }
+
             if (node is JsonObject or JsonArray)
             {
                 throw new JsonLogicException($"'{node.ToJsonString()}' cannot be used as a query operand.");
@@ -199,6 +211,48 @@ public static class JsonLogicQueryTranslator
 
             var type = targetType ?? InferLiteralType(node);
             return Expression.Constant(ConvertLiteral(node, type), type);
+        }
+
+        /// <summary><c>{"ago": [3, "days"]}</c> or <c>{"fromNow": [3, "days"]}</c> as a constant of the date field's type.</summary>
+        private MemberExpression Relative(string operation, IReadOnlyList<JsonNode?> args, Type? targetType)
+        {
+            var target = targetType is null ? null : Nullable.GetUnderlyingType(targetType) ?? targetType;
+            if (target != typeof(DateTimeOffset) && target != typeof(DateTime))
+            {
+                throw new JsonLogicException($"'{operation}' can only be compared with a date field.");
+            }
+
+            if (now is not { } current)
+            {
+                throw new JsonLogicException($"'{operation}' isn't available here.");
+            }
+
+            if (args.Count != 2 || args[0] is not JsonValue amountValue || !amountValue.TryGetValue<int>(out var amount) || amount < 0
+                || args[1] is not JsonValue unitValue || !unitValue.TryGetValue<string>(out var unit))
+            {
+                throw new JsonLogicException($"'{operation}' takes a whole number and a unit, e.g. {{\"{operation}\": [3, \"days\"]}}.");
+            }
+
+            // Checked in whole units before building the TimeSpan, which would overflow on huge amounts.
+            var minutesPerUnit = unit switch
+            {
+                "minutes" => 1L,
+                "hours" => 60L,
+                "days" => 1440L,
+                "weeks" => 10080L,
+                _ => throw new JsonLogicException($"'{operation}' units are minutes, hours, days or weeks, not '{unit}'."),
+            };
+            if (amount * minutesPerUnit > MaxRelativeDays * 1440L)
+            {
+                throw new JsonLogicException($"'{operation}' can reach at most {MaxRelativeDays} days.");
+            }
+
+            var span = TimeSpan.FromMinutes(amount * minutesPerUnit);
+            var moment = operation == "ago" ? current - span : current + span;
+            // A field of a captured object, not a constant, so EF sends it as a parameter and reuses the compiled query.
+            return target == typeof(DateTime)
+                ? Expression.Field(Expression.Constant(new Captured<DateTime>(moment.UtcDateTime)), nameof(Captured<DateTime>.Value))
+                : Expression.Field(Expression.Constant(new Captured<DateTimeOffset>(moment.ToUniversalTime())), nameof(Captured<DateTimeOffset>.Value));
         }
 
         private static (Expression Left, Expression Right) Unify(Expression left, Expression right)
@@ -242,6 +296,12 @@ public static class JsonLogicQueryTranslator
             JsonValueKind.True or JsonValueKind.False => typeof(bool),
             _ => typeof(object),
         };
+    }
+
+    /// <summary>Holds a value the way a lambda closure would, which query providers parameterize.</summary>
+    private sealed class Captured<TValue>(TValue value)
+    {
+        public readonly TValue Value = value;
     }
 
     internal static object? ConvertLiteral(JsonNode? node, Type type)

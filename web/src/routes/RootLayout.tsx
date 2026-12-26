@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { useMe, useUnreadNotificationCount } from "@/api/queries";
+import { useMe, useMyApprovals, useUnreadNotificationCount } from "@/api/queries";
+import { canApprove } from "@/workItems/approvalModel";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { canWriteArticles } from "@/knowledge/knowledgeModel";
 import { isStaff } from "@/portal/portalModel";
@@ -30,6 +31,94 @@ function CmdbLink() {
   );
 }
 
+function ApprovalsLink() {
+  const me = useMe();
+  const allowed = canApprove(me.data);
+  const pending = useMyApprovals({ enabled: allowed });
+  if (!allowed) return null;
+  const count = pending.data?.length ?? 0;
+  return (
+    <Link to="/approvals" className={navLink}>
+      Approvals
+      {count > 0 && (
+        <span className="ml-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-xs font-semibold text-amber-950" aria-label={`${count} waiting`}>
+          {count}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function ApprovalPoliciesLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "approvals.manage")) return null;
+  return (
+    <Link to="/approval-policies" className={navLink}>
+      Change approval
+    </Link>
+  );
+}
+
+function DashboardLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "reports.read")) return null;
+  return (
+    <Link to="/dashboard" className={navLink}>
+      Dashboard
+    </Link>
+  );
+}
+
+function QuickActionsLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
+  return (
+    <Link to="/quick-actions" className={navLink}>
+      Quick actions
+    </Link>
+  );
+}
+
+function MetadataPackageLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
+  return (
+    <Link to="/metadata-package" className={navLink}>
+      Packages
+    </Link>
+  );
+}
+
+function AuditLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "audit.read")) return null;
+  return (
+    <Link to="/audit" className={navLink}>
+      Audit
+    </Link>
+  );
+}
+
+function IntegrationsLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "integrations.manage")) return null;
+  return (
+    <Link to="/integrations" className={navLink}>
+      Integrations
+    </Link>
+  );
+}
+
+function RolesLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "roles.read")) return null;
+  return (
+    <Link to="/roles" className={navLink}>
+      Roles
+    </Link>
+  );
+}
+
 function SlaLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
@@ -53,6 +142,11 @@ function MainLinks() {
       <Link to="/portal" className={navLink}>
         {isStaff(me.data) ? "Portal" : "My requests"}
       </Link>
+      {isStaff(me.data) && (
+        <Link to="/change-calendar" className={navLink}>
+          Changes
+        </Link>
+      )}
       {(isStaff(me.data) || canWriteArticles(me.data)) && (
         <Link to="/knowledge" className={navLink}>
           Knowledge
@@ -116,9 +210,17 @@ export function RootLayout() {
           </span>
           <MainLinks />
           <CmdbLink />
+          <ApprovalsLink />
           <NotificationsLink />
           <AutomationLink />
-          <SlaLink />
+          <DashboardLink />
+              <SlaLink />
+              <QuickActionsLink />
+              <MetadataPackageLink />
+              <AuditLink />
+              <IntegrationsLink />
+              <RolesLink />
+          <ApprovalPoliciesLink />
           <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10" onClick={() => void signOut()}>
             Sign out

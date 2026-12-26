@@ -36,6 +36,7 @@
       "kb.draft:All",
       "people.read:All",
       "reports.read:Group",
+      "workitems.approve:All",
       "workitems.assign:Assigned",
       "workitems.assign:Group",
       "workitems.comment:Assigned",
@@ -59,12 +60,20 @@
       "queues.manage:All",
       "reports.read:All",
       "sla.manage:All",
+      "workitems.approve:All",
       "workitems.assign:All",
       "workitems.comment:All",
       "workitems.create_on_behalf:All",
       "workitems.read:All",
       "workitems.read_internal:All",
       "workitems.update:All"
+    ]
+  },
+  {
+    "Key": "change_approver",
+    "IsPrivileged": false,
+    "Grants": [
+      "workitems.approve:All"
     ]
   },
   {
@@ -87,6 +96,7 @@
     "Key": "configuration_admin",
     "IsPrivileged": false,
     "Grants": [
+      "approvals.manage:All",
       "metadata.manage:All",
       "queues.manage:All",
       "rules.manage:All",
@@ -138,6 +148,7 @@
     "Key": "system_administrator",
     "IsPrivileged": true,
     "Grants": [
+      "approvals.manage:All",
       "audit.read:All",
       "automation.manage:All",
       "cmdb.manage:All",
@@ -160,6 +171,7 @@
       "rules.manage:All",
       "sla.manage:All",
       "system.manage:All",
+      "workitems.approve:All",
       "workitems.assign:All",
       "workitems.comment:All",
       "workitems.create:All",

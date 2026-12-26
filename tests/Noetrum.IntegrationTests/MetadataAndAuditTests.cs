@@ -151,6 +151,28 @@ public sealed class MetadataAndAuditTests : IClassFixture<PostgresFixture>, IDis
     }
 
     [Fact]
+    public async Task Audit_log_filters_by_time_in_any_offset()
+    {
+        _postgres.SkipIfUnavailable();
+        var actor = new ApiClient(_http!, $"cfg-{Guid.NewGuid():N}", "itsm-config-admins");
+        await actor.PostAsync("/api/v1/types", new { key = Unique("timed"), name = "Timed", parentKey = "task" });
+        var actorId = await ActorIdOf(actor);
+        var at = (await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?entityType=metadata.type&actorId={actorId}")).Items.Single().OccurredAt;
+
+        // Times in another offset name the same instants.
+        static string Q(DateTimeOffset t) => Uri.EscapeDataString(t.ToOffset(TimeSpan.FromHours(1)).ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        async Task<int> CountAsync(string range) =>
+            (await Auditor.GetJsonAsync<AuditPage>($"/api/v1/audit?entityType=metadata.type&actorId={actorId}&{range}")).Items.Count;
+
+        var tick = TimeSpan.FromMilliseconds(1);
+        Assert.Equal(1, await CountAsync($"from={Q(at)}"));
+        Assert.Equal(0, await CountAsync($"from={Q(at + tick)}"));
+        Assert.Equal(0, await CountAsync($"to={Q(at)}"));
+        Assert.Equal(1, await CountAsync($"from={Q(at - tick)}&to={Q(at + tick)}"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Auditor.GetAsync($"/api/v1/audit?from={Q(at)}&to={Q(at)}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Audit_log_pages_newest_first_with_keyset_cursor()
     {
         _postgres.SkipIfUnavailable();

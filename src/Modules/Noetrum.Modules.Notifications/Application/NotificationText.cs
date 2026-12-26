@@ -6,19 +6,29 @@ namespace Noetrum.Modules.Notifications.Application;
 /// <summary>The words of notifications and emails. Everything is plain text; nothing is ever rendered as HTML.</summary>
 internal static class NotificationText
 {
-    public static string Summary(NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null) => kind switch
-    {
-        NotificationKind.Automation => Truncate(OneLine($"{ruleName ?? "Automation"} on {item.Number}"), Notification.SummaryMaxLength),
-        NotificationKind.Received => $"Your request {item.Number} was received",
-        NotificationKind.AssignedToYou => $"{item.Number} was assigned to you",
-        NotificationKind.AssignedToGroup => $"{item.Number} is waiting in the {groupName ?? "group"} queue",
-        NotificationKind.Replied => $"{actorName} replied on {item.Number}",
-        NotificationKind.NoteAdded => publicNote ? $"{actorName} added a note to {item.Number}" : $"{actorName} added an internal note to {item.Number}",
-        NotificationKind.Resolved => $"{item.Number} was resolved",
-        NotificationKind.SlaWarning => $"{item.Number} is close to its {TargetName(slaTimer)} target",
-        NotificationKind.SlaBreached => $"{item.Number} missed its {TargetName(slaTimer)} target",
-        _ => $"{item.Number} was updated",
-    };
+    public static string Summary(
+        NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null, string? approvalStatus = null) => kind switch
+        {
+            NotificationKind.ApprovalRequested => $"{item.Number} needs your approval",
+            NotificationKind.ApprovalReminder => $"{item.Number} is still waiting for your approval",
+            NotificationKind.ApprovalCompleted => approvalStatus switch
+            {
+                "Approved" => $"{item.Number} was approved",
+                "Rejected" => $"{actorName} rejected {item.Number}",
+                "Expired" => $"The approval of {item.Number} expired without a decision; request it again",
+                _ => $"The approval of {item.Number} was superseded by an edit; request it again",
+            },
+            NotificationKind.Automation => Truncate(OneLine($"{ruleName ?? "Automation"} on {item.Number}"), Notification.SummaryMaxLength),
+            NotificationKind.Received => $"Your request {item.Number} was received",
+            NotificationKind.AssignedToYou => $"{item.Number} was assigned to you",
+            NotificationKind.AssignedToGroup => $"{item.Number} is waiting in the {groupName ?? "group"} queue",
+            NotificationKind.Replied => $"{actorName} replied on {item.Number}",
+            NotificationKind.NoteAdded => publicNote ? $"{actorName} added a note to {item.Number}" : $"{actorName} added an internal note to {item.Number}",
+            NotificationKind.Resolved => $"{item.Number} was resolved",
+            NotificationKind.SlaWarning => $"{item.Number} is close to its {TargetName(slaTimer)} target",
+            NotificationKind.SlaBreached => $"{item.Number} missed its {TargetName(slaTimer)} target",
+            _ => $"{item.Number} was updated",
+        };
 
     /// <summary>The start of a public note, cut at a word where possible.</summary>
     public static string Excerpt(string body)
@@ -39,7 +49,10 @@ internal static class NotificationText
 
     public static string EmailBody(Notification notification, Uri appBaseUrl, string? fullNote)
     {
-        var link = new Uri(appBaseUrl, $"work-items/{notification.WorkItemId:D}");
+        // Approvers may not be able to open the change itself; the Approvals page shows what they need.
+        var link = notification.Kind is NotificationKind.ApprovalRequested or NotificationKind.ApprovalReminder
+            ? new Uri(appBaseUrl, "approvals")
+            : new Uri(appBaseUrl, $"work-items/{notification.WorkItemId:D}");
         var body = new StringBuilder()
             .AppendLine(notification.Summary)
             .AppendLine()

@@ -41,36 +41,62 @@ public sealed partial class MetadataService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var planned = PlanType(request, await registry.GetAsync(cancellationToken));
+        if (planned.Value is not { } type)
+        {
+            return planned.Error!;
+        }
+
+        db.Types.Add(type);
+        await db.SaveChangesAsync(cancellationToken);
+        registry.Invalidate();
+
+        LogTypeCreated(logger, type.Key, type.ParentKey);
+        return MetadataResult.Success((await GetTypeAsync(type.Key, cancellationToken))!);
+    }
+
+    /// <summary>Validates a new type against <paramref name="hierarchy"/> and builds it, without saving.</summary>
+    internal MetadataResult<TypeDefinition> PlanType(CreateTypeRequest request, TypeHierarchy hierarchy)
+    {
         if (Invalid(ValidateKey(request.Key, "key"), ValidateText(request.Name, "name", 100, required: true), ValidateText(request.Description, "description", 1000, required: false)) is { } invalid)
         {
             return invalid;
         }
 
-        var hierarchy = await registry.GetAsync(cancellationToken);
         if (hierarchy.TryGet(request.Key, out _))
         {
             return MetadataError.Conflict("key", $"A type with key '{request.Key}' already exists.");
         }
 
-        if (!hierarchy.TryGet(request.ParentKey, out var parent))
+        if (request.ParentKey is null || !hierarchy.TryGet(request.ParentKey, out var parent))
         {
             return MetadataError.Invalid("parentKey", $"Parent type '{request.ParentKey}' does not exist.");
         }
 
-        var type = new TypeDefinition(NewId(), request.Key, request.Name.Trim(), request.Description?.Trim(), parent.Key, parent.Family, request.IsAbstract);
-        db.Types.Add(type);
-        await db.SaveChangesAsync(cancellationToken);
-        registry.Invalidate();
-
-        LogTypeCreated(logger, type.Key, parent.Key);
-        return MetadataResult.Success((await GetTypeAsync(type.Key, cancellationToken))!);
+        return MetadataResult.Success(new TypeDefinition(NewId(), request.Key, request.Name.Trim(), request.Description?.Trim(), parent.Key, parent.Family, request.IsAbstract));
     }
 
     public async Task<MetadataResult<ResolvedTypeDto>> AddFieldAsync(string typeKey, AddFieldRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var hierarchy = await registry.GetAsync(cancellationToken);
+        var planned = PlanField(typeKey, request, await registry.GetAsync(cancellationToken));
+        if (planned.Value is not { } field)
+        {
+            return planned.Error!;
+        }
+
+        db.Fields.Add(field);
+        await db.SaveChangesAsync(cancellationToken);
+        registry.Invalidate();
+
+        LogFieldAdded(logger, field.Key, typeKey, field.FieldType);
+        return MetadataResult.Success(WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!));
+    }
+
+    /// <summary>Validates a new field against <paramref name="hierarchy"/> and builds it, without saving.</summary>
+    internal MetadataResult<FieldDefinition> PlanField(string typeKey, AddFieldRequest request, TypeHierarchy hierarchy)
+    {
         if (!hierarchy.TryResolve(typeKey, out var resolved))
         {
             return MetadataError.NotFound($"Type '{typeKey}' does not exist.");
@@ -110,12 +136,7 @@ public sealed partial class MetadataService(
             SortOrder = request.SortOrder,
         };
 
-        db.Fields.Add(field);
-        await db.SaveChangesAsync(cancellationToken);
-        registry.Invalidate();
-
-        LogFieldAdded(logger, field.Key, typeKey, field.FieldType);
-        return MetadataResult.Success(WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!));
+        return MetadataResult.Success(field);
     }
 
     public async Task<MetadataResult<ResolvedTypeDto>> AddRuleAsync(string typeKey, AddRuleRequest request, CancellationToken cancellationToken)
@@ -128,24 +149,17 @@ public sealed partial class MetadataService(
             return MetadataError.NotFound($"Type '{typeKey}' does not exist.");
         }
 
-        var spec = RuleSpec.From(request);
-        if (Invalid(ValidateKey(request.RuleKey, "ruleKey")) is { } badKey)
+        // The cached hierarchy can lag a write from another instance, so the database has the last word.
+        if (Invalid(ValidateKey(request.RuleKey, "ruleKey")) is null && await RuleExistsOnTypeAsync(typeKey, request.RuleKey, cancellationToken))
         {
-            return badKey;
+            return RuleExists(typeKey, request.RuleKey);
         }
 
-        if (await RuleExistsOnTypeAsync(typeKey, request.RuleKey, cancellationToken))
+        var planned = PlanRule(typeKey, request, hierarchy);
+        if (planned.Value is not { } rule)
         {
-            return MetadataError.Conflict("ruleKey", $"Rule '{request.RuleKey}' is already defined on '{typeKey}'.");
+            return planned.Error!;
         }
-
-        if (ValidateRule(hierarchy, resolved, request.RuleKey, request.Kind, spec) is { } invalid)
-        {
-            return invalid;
-        }
-
-        var rule = new RuleDefinition(NewId(), typeKey, request.RuleKey, request.Kind);
-        spec.ApplyTo(rule);
 
         db.Rules.Add(rule);
         await db.SaveChangesAsync(cancellationToken);
@@ -154,6 +168,38 @@ public sealed partial class MetadataService(
         LogRuleAdded(logger, rule.RuleKey, rule.Kind, typeKey, OverridesInherited(hierarchy, resolved, rule.RuleKey) is not null, rule.IsDisabled);
         return MetadataResult.Success(WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!));
     }
+
+    /// <summary>Validates a new rule against <paramref name="hierarchy"/> and builds it, without saving.</summary>
+    internal MetadataResult<RuleDefinition> PlanRule(string typeKey, AddRuleRequest request, TypeHierarchy hierarchy)
+    {
+        if (!hierarchy.TryResolve(typeKey, out var resolved))
+        {
+            return MetadataError.NotFound($"Type '{typeKey}' does not exist.");
+        }
+
+        if (Invalid(ValidateKey(request.RuleKey, "ruleKey")) is { } badKey)
+        {
+            return badKey;
+        }
+
+        if (hierarchy.DeclaredRules(typeKey).Any(r => r.RuleKey == request.RuleKey))
+        {
+            return RuleExists(typeKey, request.RuleKey);
+        }
+
+        var spec = RuleSpec.From(request);
+        if (ValidateRule(hierarchy, resolved, request.RuleKey, request.Kind, spec) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var rule = new RuleDefinition(NewId(), typeKey, request.RuleKey, request.Kind);
+        spec.ApplyTo(rule);
+        return MetadataResult.Success(rule);
+    }
+
+    private static MetadataError RuleExists(string typeKey, string ruleKey) =>
+        MetadataError.Conflict("ruleKey", $"Rule '{ruleKey}' is already defined on '{typeKey}'.");
 
     public async Task<VersionedRule?> GetRuleAsync(string typeKey, string ruleKey, CancellationToken cancellationToken) =>
         await db.Rules.AsNoTracking()

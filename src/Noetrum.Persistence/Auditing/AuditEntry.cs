@@ -36,8 +36,12 @@ public sealed class AuditEntry
         string entityType,
         string entityId,
         IReadOnlyList<AuditChange> changes,
-        string? traceId)
+        string? traceId,
+        string? via = null,
+        string? viaReference = null)
     {
+        Via = via;
+        ViaReference = viaReference;
         Id = id;
         OccurredAt = occurredAt;
         ActorId = actorId;
@@ -67,4 +71,9 @@ public sealed class AuditEntry
     public IReadOnlyList<AuditChange> Changes { get; private init; }
 
     public string? TraceId { get; private init; }
+
+    /// <summary>The channel the change came through when it wasn't the API (see <see cref="AuditActor.Via"/>).</summary>
+    public string? Via { get; private init; }
+
+    public string? ViaReference { get; private init; }
 }

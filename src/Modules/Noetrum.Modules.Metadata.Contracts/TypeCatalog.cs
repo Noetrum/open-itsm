@@ -24,4 +24,10 @@ public interface ITypeCatalog
 
     /// <summary>The type's extension fields, inherited ones included, or <c>null</c> if the type doesn't exist.</summary>
     Task<IReadOnlyList<FieldSchemaInfo>?> GetFieldsAsync(string typeKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The active value keys a built-in choice field (<see cref="CoreTypeFields"/>) of the type can be set to, or <c>null</c>
+    /// if the type doesn't exist or has no such choice field.
+    /// </summary>
+    Task<IReadOnlyList<string>?> GetCoreChoicesAsync(string typeKey, string path, CancellationToken cancellationToken);
 }

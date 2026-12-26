@@ -30,6 +30,9 @@ public sealed class ConfigurationItem
     public const int ExternalSourceMaxLength = 200;
     public const int ExternalIdMaxLength = 200;
 
+    /// <summary>How often a sync that changes nothing records that it still saw the item.</summary>
+    public static readonly TimeSpan SeenResolution = TimeSpan.FromHours(1);
+
     public ConfigurationItem(Guid id, string typeKey, string coreTypeKey, string name, string? description, CiStatus status, Guid? ownerGroupId, JsonObject ext, DateTimeOffset createdAt)
     {
         Id = id;
@@ -74,10 +77,32 @@ public sealed class ConfigurationItem
     [AuditIgnore]
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>
+    /// When the owning integration's sync last sent this item; null if no sync ever has. Items a sync stops sending
+    /// grow stale instead of being deleted. Precise to <see cref="SeenResolution"/> when nothing changes.
+    /// </summary>
+    [AuditIgnore]
+    public DateTimeOffset? LastSeenAt { get; private set; }
+
     [AuditIgnore]
     public uint Version { get; private set; }
 
     public void LinkExternal(string source, string externalId) => (ExternalSource, ExternalId) = (source, externalId);
+
+    /// <summary>Detaches the item from its integration: it's then edited by people only, and never stale.</summary>
+    public void UnlinkExternal() => (ExternalSource, ExternalId, LastSeenAt) = (null, null, null);
+
+    /// <summary>Records a sync sending the item. Unless <paramref name="always"/>, skipped (false) within <see cref="SeenResolution"/>.</summary>
+    public bool MarkSeen(DateTimeOffset at, bool always)
+    {
+        if (!always && LastSeenAt is { } seen && at - seen < SeenResolution)
+        {
+            return false;
+        }
+
+        LastSeenAt = at;
+        return true;
+    }
 
     /// <summary>1-200 characters, without slashes, control characters or surrounding spaces (it appears in URLs).</summary>
     public static bool IsValidExternalId(string? externalId) =>

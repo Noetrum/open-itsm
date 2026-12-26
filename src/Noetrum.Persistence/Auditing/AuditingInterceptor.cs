@@ -97,7 +97,9 @@ internal sealed class AuditingInterceptor(IAuditActorAccessor actorAccessor, Tim
                 audited.EntityType,
                 EntityId(entry),
                 changes,
-                traceId));
+                traceId,
+                actor.Via,
+                actor.ViaReference));
         }
     }
 

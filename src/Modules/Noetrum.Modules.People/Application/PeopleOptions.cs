@@ -15,8 +15,18 @@ public sealed class PeopleOptions
 
     public string EmailClaimType { get; set; } = "email";
 
+    /// <summary>Claim saying the identity provider checked the address (OIDC <c>email_verified</c>).</summary>
+    public string EmailVerifiedClaimType { get; set; } = "email_verified";
+
+    /// <summary>
+    /// Lets email intake match senders by addresses the identity provider didn't mark verified. Off by default:
+    /// an unverified address could be anyone's. Turn it on only for providers that never send
+    /// <c>email_verified</c> but control the address themselves (Microsoft Entra ID work accounts, for example).
+    /// </summary>
+    public bool TrustUnverifiedEmail { get; set; }
+
     public string IssuerClaimType { get; set; } = "iss";
 
     internal bool IsValid() => ClaimSyncInterval >= TimeSpan.Zero && ClaimSyncInterval <= TimeSpan.FromDays(1)
-        && !string.IsNullOrWhiteSpace(DisplayNameClaimType) && !string.IsNullOrWhiteSpace(EmailClaimType) && !string.IsNullOrWhiteSpace(IssuerClaimType);
+        && !string.IsNullOrWhiteSpace(DisplayNameClaimType) && !string.IsNullOrWhiteSpace(EmailClaimType) && !string.IsNullOrWhiteSpace(EmailVerifiedClaimType) && !string.IsNullOrWhiteSpace(IssuerClaimType);
 }

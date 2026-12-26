@@ -48,6 +48,11 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .HasColumnType("character varying(100000)")
                         .HasColumnName("body");
 
+                    b.Property<string>("CategoryKey")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("category_key");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -110,6 +115,9 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_articles");
 
+                    b.HasIndex("CategoryKey")
+                        .HasDatabaseName("ix_articles_category_key");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_articles_number");
@@ -150,6 +158,11 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .HasMaxLength(100000)
                         .HasColumnType("character varying(100000)")
                         .HasColumnName("body");
+
+                    b.Property<string>("CategoryKey")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("category_key");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -209,6 +222,41 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                     b.ToTable("article_revisions", "knowledge");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Knowledge.Domain.ArticleWorkItemLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("article_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_item_links");
+
+                    b.HasIndex("ArticleId")
+                        .HasDatabaseName("ix_work_item_links_article_id");
+
+                    b.HasIndex("WorkItemId", "ArticleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_item_links_work_item_id_article_id");
+
+                    b.ToTable("work_item_links", "knowledge");
+                });
+
             modelBuilder.Entity("Noetrum.Persistence.Auditing.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -258,6 +306,16 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("trace_id");
+
+                    b.Property<string>("Via")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("via");
+
+                    b.Property<string>("ViaReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("via_reference");
 
                     b.HasKey("Id")
                         .HasName("pk_entries");
@@ -336,6 +394,16 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_article_revisions_articles_article_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Knowledge.Domain.ArticleWorkItemLink", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Knowledge.Domain.Article", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_item_links_articles_article_id");
                 });
 #pragma warning restore 612, 618
         }

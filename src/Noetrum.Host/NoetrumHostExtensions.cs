@@ -140,6 +140,7 @@ public static class NoetrumHostExtensions
         api.MapAuditEndpoints();
         api.MapAutomationEndpoints();
         api.MapCmdbEndpoints();
+        api.MapEmailIntakeEndpoints();
         api.MapIntegrationsEndpoints();
         api.MapKnowledgeEndpoints();
         api.MapMetadataEndpoints();

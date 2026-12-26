@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 
 namespace Noetrum.Modules.People.Application;
 
-internal sealed class DirectoryService(PeopleDbContext db) : IDirectory, IContactDirectory
+internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<PeopleOptions> options) : IDirectory, IContactDirectory
 {
     public async Task<IReadOnlyDictionary<Guid, PersonInfo>> GetPeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
@@ -20,6 +21,9 @@ internal sealed class DirectoryService(PeopleDbContext db) : IDirectory, IContac
             .Select(p => new PersonInfo(p.Id, p.DisplayName, p.Kind, p.IsActive))
             .ToDictionaryAsync(p => p.Id, cancellationToken);
     }
+
+    public async Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
+        await db.Groups.AsNoTracking().Where(g => g.Key == key).Select(g => new GroupInfo(g.Id, g.Key, g.Name)).SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
@@ -87,13 +91,16 @@ internal sealed class DirectoryService(PeopleDbContext db) : IDirectory, IContac
             return [];
         }
 
-        // Two is enough to know the address is ambiguous.
-        return await db.Persons.AsNoTracking()
+        // Two is enough to know the address is ambiguous. Unverified addresses still count towards that, so a
+        // second person claiming the address blocks the match rather than letting the verified one through silently.
+        var trustUnverified = options.CurrentValue.TrustUnverifiedEmail;
+        var matches = await db.Persons.AsNoTracking()
             .Where(p => p.IsActive && p.Kind == PersonKind.Person && p.Email != null && EF.Functions.ILike(p.Email, PeopleService.EscapeLike(wanted), "\\"))
             .OrderBy(p => p.Id)
-            .Select(p => new EmailMatch(p.Id, p.Subject, p.DisplayName))
+            .Select(p => new EmailMatch(p.Id, p.Subject, p.DisplayName, p.EmailVerified || trustUnverified))
             .Take(2)
             .ToListAsync(cancellationToken);
+        return matches;
     }
 
     public async Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>

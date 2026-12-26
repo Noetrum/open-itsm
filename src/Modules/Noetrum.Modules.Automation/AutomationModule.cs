@@ -25,13 +25,15 @@ public static class AutomationModule
         services.AddModuleDbContext<AutomationDbContext>(configuration, AutomationDbContext.SchemaName, migrationOrder: 50);
         services.AddOptions<AutomationOptions>()
             .BindConfiguration(AutomationOptions.SectionName)
-            .Validate(o => o.IsValid(), "Automation:MaxChainDepth must be between 1 and 10.")
+            .Validate(o => o.IsValid(), "Automation:MaxChainDepth must be 1 to 10, SchedulerPollInterval 5 seconds to 1 hour, MaxScheduledItemsPerRun 1 to 1000, and MaxScheduledCandidates at least MaxScheduledItemsPerRun and at most 10000.")
             .ValidateOnStart();
 
         services.TryAddSingleton(_ => JsonLogicEvaluator.CreateDefault());
         services.TryAddSingleton<AutomationEngine>();
         services.TryAddScoped<AutomationRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, AutomationOutboxHandler>());
+        services.TryAddScoped<ScheduledRuleRunner>();
+        services.AddHostedService<AutomationScheduler>();
         return services;
     }
 

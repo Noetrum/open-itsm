@@ -23,10 +23,22 @@ public static class ServiceDeskModule
     {
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.TryAddScoped<WorkItemService>();
+        services.TryAddScoped<ApprovalService>();
+        services.TryAddScoped<ApprovalPolicyService>();
+        services.TryAddScoped<SavedViewService>();
+        services.TryAddScoped<QuickActionService>();
+        services.TryAddScoped<WorkItemReportService>();
+        services.AddOptions<ApprovalOptions>()
+            .BindConfiguration(ApprovalOptions.SectionName)
+            .Validate(o => o.IsValid(), "Approvals:ReminderAfter must be 1 hour to 30 days, MaxReminders 0 to 10, ReminderPollInterval 5 seconds to 1 hour, and ExpireAfter (if set) 1 hour to 90 days.")
+            .ValidateOnStart();
+        services.TryAddScoped<ApprovalReminderRunner>();
+        services.AddHostedService<ApprovalReminderScheduler>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
         services.TryAddScoped<IWorkItemVisibility, WorkItemVisibility>();
+        services.TryAddScoped<IWorkItemFinder, WorkItemFinder>();
         services.TryAddScoped<TypeApiDocument>();
         return services;
     }
@@ -46,9 +58,21 @@ public static class ServiceDeskModule
             .WithSummary("Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        items.MapGet("/export", WorkItemEndpoints.Export)
+            .WithName("ExportWorkItems")
+            .WithSummary("Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more).")
+            .Produces<string>(StatusCodes.Status200OK, "text/csv")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapGet("/{id:guid}", WorkItemEndpoints.Get)
             .WithName("GetWorkItem")
             .WithSummary("A work item. The ETag header is the version to send as If-Match when updating.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapGet("/{id:guid}/capabilities", WorkItemEndpoints.Capabilities)
+            .WithName("GetWorkItemCapabilities")
+            .WithSummary("What the caller may do with this item within their permissions' scopes (update, assign, comment, write internal notes), "
+                + "for showing only the controls that would work. Each action is still checked when made.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapPatch("/{id:guid}", WorkItemEndpoints.Update)
@@ -87,6 +111,132 @@ public static class ServiceDeskModule
             .WithSummary("Relate this work item to another. Needs workitems.update on this item and read access to the other. Adding an existing relation returns it.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
+        // Approvers may hold only workitems.approve, so these check access per approval rather than requiring read.
+        items.MapGet("/{id:guid}/approvals", ApprovalEndpoints.List)
+            .WithName("ListWorkItemApprovals")
+            .WithSummary("Approvals of a work item, newest first: stages, approvers and decisions. Approvers without read access see the approvals they're named on.")
+            .AllowAnyAuthenticatedUser();
+
+        items.MapPost("/{id:guid}/approvals", ApprovalEndpoints.Request)
+            .WithName("RequestWorkItemApproval")
+            .WithSummary("Request approval under the policy matching the change's type. Approvers of every stage are fixed now; the people the change is for and who asks can't approve it.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        items.MapPost("/{id:guid}/approvals/{approvalId:guid}/decisions", ApprovalEndpoints.Decide)
+            .WithName("DecideWorkItemApproval")
+            .WithSummary("Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment.")
+            .RequirePermission(CorePermissions.WorkItemsApprove);
+
+        items.MapPost("/{id:guid}/approvals/{approvalId:guid}/cancel", ApprovalEndpoints.Cancel)
+            .WithName("CancelWorkItemApproval")
+            .WithSummary("Withdraw a pending approval request, for example to change the plan first.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        api.MapGet("/approvals/mine", ApprovalEndpoints.Mine)
+            .WithTags("Work items")
+            .WithName("ListMyPendingApprovals")
+            .WithSummary("Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk.")
+            .RequirePermission(CorePermissions.WorkItemsApprove);
+
+        api.MapPost("/alerts/{format}", AlertEndpoints.Ingest)
+            .WithTags("Work items")
+            .WithName("IngestAlerts")
+            .WithSummary("Integrations only: open incidents from monitoring alerts and resolve them when the alert resolves. Formats: generic, alertmanager, azure-monitor, datadog. Repeats of a firing alert change nothing. 'type' picks the incident type (default incident); 'resolutionCode' is set when an alert resolves an incident that has none.")
+            .Accepts<JsonObject>("application/json")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
+
+        // Personal: each person sees and changes only their own views. Running one is a normal list request.
+        var views = api.MapGroup("/me/work-item-views").WithTags("Work items");
+
+        views.MapGet("/", SavedViewEndpoints.List)
+            .WithName("ListMySavedViews")
+            .WithSummary("Your saved work item views, by name. Run one by passing its filter (and search as q) to ListWorkItems.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        views.MapPost("/", SavedViewEndpoints.Create)
+            .WithName("CreateSavedView")
+            .WithSummary("Save a named work item list filter for yourself. Names are unique per person; at most 50 views.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        views.MapPut("/{id:guid}", SavedViewEndpoints.Update)
+            .WithName("UpdateSavedView")
+            .WithSummary("Replace one of your saved views' name, filter and search.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        views.MapDelete("/{id:guid}", SavedViewEndpoints.Delete)
+            .WithName("DeleteSavedView")
+            .WithSummary("Delete one of your saved views.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        api.MapGet("/reports/work-items", ReportEndpoints.Summary)
+            .WithTags("Reports")
+            .WithName("GetWorkItemReport")
+            .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
+                + "items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
+            .RequirePermission(CorePermissions.ReportsRead);
+
+        var quick = api.MapGroup("/quick-actions").WithTags("Quick actions");
+
+        quick.MapGet("/", QuickActionEndpoints.List)
+            .WithName("ListQuickActions")
+            .WithSummary("Every quick action, active or not, for configuring them.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapGet("/{key}", QuickActionEndpoints.Get)
+            .WithName("GetQuickAction")
+            .WithSummary("A quick action. The ETag header is the version to send as If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapPost("/", QuickActionEndpoints.Create)
+            .WithName("CreateQuickAction")
+            .WithSummary("Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. "
+                + "It's applied as the person clicking, so its values are checked then, like any edit.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapPut("/{key}", QuickActionEndpoints.Update)
+            .WithName("UpdateQuickAction")
+            .WithSummary("Replace a quick action's type, name, patch, order and active flag. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapDelete("/{key}", QuickActionEndpoints.Delete)
+            .WithName("DeleteQuickAction")
+            .WithSummary("Delete a quick action. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        api.MapGet("/types/{typeKey}/quick-actions", QuickActionEndpoints.ListForType)
+            .WithTags("Quick actions")
+            .WithName("ListQuickActionsForType")
+            .WithSummary("The active quick actions for items of this type, including those of the types it derives from, in order. "
+                + "Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        var policies = api.MapGroup("/approval-policies").WithTags("Approval policies");
+
+        policies.MapGet("/", ApprovalEndpoints.ListPolicies)
+            .WithName("ListApprovalPolicies")
+            .WithSummary("Which changes need approval, and the stages it goes through.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapGet("/{key}", ApprovalEndpoints.GetPolicy)
+            .WithName("GetApprovalPolicy")
+            .WithSummary("An approval policy. The ETag header is the version to send as If-Match.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapPost("/", ApprovalEndpoints.CreatePolicy)
+            .WithName("CreateApprovalPolicy")
+            .WithSummary("Add a policy for a change type. Only one active policy may cover each change type.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapPut("/{key}", ApprovalEndpoints.UpdatePolicy)
+            .WithName("UpdateApprovalPolicy")
+            .WithSummary("Replace a policy's name, change type, stages and active flag. Approvals already requested keep their stages. Requires If-Match.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapDelete("/{key}", ApprovalEndpoints.DeletePolicy)
+            .WithName("DeleteApprovalPolicy")
+            .WithSummary("Delete a policy; changes of its type then need no approval. Requires If-Match.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
         items.MapDelete("/{id:guid}/relations/{relationId:guid}", WorkItemEndpoints.RemoveRelation)
             .WithName("RemoveWorkItemRelation")
             .WithSummary("Remove a relation from either of its items. Needs workitems.update on the item in the path.")
@@ -120,6 +270,11 @@ public static class ServiceDeskModule
             .WithName("GetWorkItemByExternalId")
             .WithSummary("The work item the calling integration linked to this external id.")
             .RequirePermission(CorePermissions.WorkItemsRead);
+
+        typed.MapPost("/external", TypeItemEndpoints.UpsertBatch)
+            .WithName("UpsertWorkItemsByExternalId")
+            .WithSummary("Integrations only: upsert up to 100 items by external id in one call, each as PUT .../external/{externalId} without preconditions would. Entries succeed or fail independently; the response says which.")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
 
         typed.MapPut("/external/{externalId}", TypeItemEndpoints.Upsert)
             .WithName("UpsertWorkItemByExternalId")

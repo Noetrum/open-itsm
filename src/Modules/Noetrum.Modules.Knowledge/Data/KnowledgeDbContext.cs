@@ -16,6 +16,8 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
 
     public DbSet<ArticleRevision> Revisions => Set<ArticleRevision>();
 
+    public DbSet<ArticleWorkItemLink> WorkItemLinks => Set<ArticleWorkItemLink>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -30,6 +32,8 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
             a.Property(x => x.Id).ValueGeneratedNever();
             a.Property(x => x.Number).HasDefaultValueSql($"nextval('{SchemaName}.{NumberSequence}')");
             a.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength);
+            a.Property(x => x.CategoryKey).HasMaxLength(Article.CategoryKeyMaxLength);
+            a.HasIndex(x => x.CategoryKey);
             a.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength);
             a.Property(x => x.Body).HasMaxLength(Article.BodyMaxLength);
             a.Property(x => x.Audience).HasConversion<string>().HasMaxLength(16);
@@ -45,6 +49,7 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
             r.HasKey(x => x.Id);
             r.Property(x => x.Id).ValueGeneratedNever();
             r.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength);
+            r.Property(x => x.CategoryKey).HasMaxLength(Article.CategoryKeyMaxLength);
             r.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength);
             r.Property(x => x.Body).HasMaxLength(Article.BodyMaxLength);
             r.Property(x => x.Audience).HasConversion<string>().HasMaxLength(16);
@@ -56,6 +61,17 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
 
             // At most one open revision per article, enforced by the database against concurrent starts.
             r.HasIndex(x => x.ArticleId).IsUnique().HasFilter("status IN ('Draft', 'InReview')").HasDatabaseName("ix_article_revisions_one_open");
+        });
+
+        // Work items live in another module, so only the article end has a foreign key. Deleting a draft removes its links.
+        modelBuilder.Entity<ArticleWorkItemLink>(l =>
+        {
+            l.ToTable("work_item_links");
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Id).ValueGeneratedNever();
+            l.HasIndex(x => new { x.WorkItemId, x.ArticleId }).IsUnique();
+            l.HasIndex(x => x.ArticleId);
+            l.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.

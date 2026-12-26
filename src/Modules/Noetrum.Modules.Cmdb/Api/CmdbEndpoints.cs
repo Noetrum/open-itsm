@@ -10,9 +10,9 @@ namespace Noetrum.Modules.Cmdb.Api;
 internal static class CmdbEndpoints
 {
     public static async Task<Results<Ok<ConfigurationItemPage>, ValidationProblem, ProblemHttpResult>> List(
-        string? type, CiStatus? status, string? q, Guid? before, int? limit, CmdbService service, CancellationToken cancellationToken)
+        string? type, CiStatus? status, string? q, Guid? before, int? limit, DateTimeOffset? seenBefore, CmdbService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(new ConfigurationItemQuery(type, status, q, before, limit), cancellationToken);
+        var result = await service.ListAsync(new ConfigurationItemQuery(type, status, q, before, limit, seenBefore), cancellationToken);
         return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<ConfigurationItemPage>>(result.Error);
     }
 
@@ -121,6 +121,74 @@ internal static class CmdbEndpoints
 
     public static async Task<Results<NoContent, NotFound>> Unlink(Guid id, Guid itemId, WorkItemLinkService service, CancellationToken cancellationToken) =>
         await service.UnlinkAsync(id, itemId, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<CiImportResult>, ValidationProblem, ProblemHttpResult>> Import(
+        ImportConfigurationItemsRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ImportAsync(request, cancellationToken);
+        return result.Value is { } imported ? TypedResults.Ok(imported) : ToProblem<Ok<CiImportResult>>(result.Error);
+    }
+
+    public static async Task<Results<Ok<CiBatchUpsertResponse>, ValidationProblem, ProblemHttpResult>> UpsertBatch(
+        CiBatchUpsertRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.UpsertBatchAsync(request, cancellationToken);
+        return result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<CiBatchUpsertResponse>>(result.Error);
+    }
+
+    public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> UnlinkExternal(
+        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.UnlinkExternalAsync(id, ifMatch, cancellationToken);
+        if (result.Value is not { } item)
+        {
+            return ToProblem<Ok<ConfigurationItemDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(item.Version);
+        return TypedResults.Ok(item.Item);
+    }
+
+    public static async Task<Ok<IReadOnlyList<IdentificationRulesDto>>> ListIdentificationRules(CmdbService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListIdentificationRulesAsync(cancellationToken));
+
+    public static async Task<Results<Ok<IdentificationRulesDto>, ValidationProblem, ProblemHttpResult>> GetIdentificationRules(
+        string typeKey, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.GetIdentificationRulesAsync(typeKey, cancellationToken);
+        if (result.Value is not { } rules)
+        {
+            return ToProblem<Ok<IdentificationRulesDto>>(result.Error);
+        }
+
+        if (rules.Version is { } version)
+        {
+            response.Headers.ETag = EntityTag.Format(version);
+        }
+
+        return TypedResults.Ok(rules.Rules);
+    }
+
+    public static async Task<Results<Ok<IdentificationRulesDto>, ValidationProblem, ProblemHttpResult>> SetIdentificationRules(
+        string typeKey, SetIdentificationRulesRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.SetIdentificationRulesAsync(typeKey, request, ifMatch, cancellationToken);
+        if (result.Value is not { } rules)
+        {
+            return ToProblem<Ok<IdentificationRulesDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(rules.Version!.Value);
+        return TypedResults.Ok(rules.Rules);
+    }
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteIdentificationRules(
+        string typeKey, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteIdentificationRulesAsync(typeKey, ifMatch, cancellationToken);
+        return result.Error is null ? TypedResults.NoContent() : ToProblem<NoContent>(result.Error);
+    }
 
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)

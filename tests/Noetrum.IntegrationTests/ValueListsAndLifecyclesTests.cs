@@ -111,6 +111,61 @@ public sealed class ValueListsAndLifecyclesTests : IClassFixture<PostgresFixture
     }
 
     [Fact]
+    public async Task Renaming_a_list_moves_its_fields_and_lifecycles_with_it()
+    {
+        _postgres.SkipIfUnavailable();
+        var list = await CreateListAsync("ren", TriageValues);
+        var type = Unique("renamed");
+        Assert.Equal(HttpStatusCode.Created, (await ConfigAdmin.PostAsync("/api/v1/types", new { key = type, name = "Renamed", parentKey = "incident" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ConfigAdmin.PostAsync($"/api/v1/types/{type}/fields", new { key = "stage", label = "Stage", type = "Choice", listKey = list })).StatusCode);
+        var lifecycle = await ConfigAdmin.PutAsync($"/api/v1/types/{type}/lifecycle", new
+        {
+            statusListKey = list,
+            initialStatus = "triage",
+            transitions = new Dictionary<string, string[]> { ["triage"] = ["working"], ["working"] = ["done"] },
+        });
+        Assert.Equal(HttpStatusCode.OK, lifecycle.StatusCode);
+        var other = await CreateListAsync("taken", TriageValues);
+        var etag = (await ConfigAdmin.GetAsync($"/api/v1/lists/{list}")).Headers.ETag!.ToString();
+        var newKey = Unique("moved");
+
+        var noEtag = await ConfigAdmin.PostAsync($"/api/v1/lists/{list}/rename", new { key = newKey });
+        var agent = await Agent.SendIfMatchAsync(HttpMethod.Post, $"/api/v1/lists/{list}/rename", new { key = newKey }, etag);
+        var taken = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, $"/api/v1/lists/{list}/rename", new { key = other }, etag);
+        var invalid = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, $"/api/v1/lists/{list}/rename", new { key = "Not A Key" }, etag);
+        var renamed = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, $"/api/v1/lists/{list}/rename", new { key = newKey }, etag);
+        var stale = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, $"/api/v1/lists/{newKey}/rename", new { key = Unique("again") }, etag);
+
+        Assert.Equal(HttpStatusCode.PreconditionRequired, noEtag.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, agent.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.True(renamed.StatusCode == HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+        var moved = (await renamed.Content.ReadFromJsonAsync<ValueListDto>(ApiClient.Json, Ct))!;
+        Assert.Equal(newKey, moved.Key);
+        Assert.Equal([$"field {type}.stage", $"lifecycle of {type}"], moved.UsedBy.Order(StringComparer.Ordinal));
+        Assert.Equal(HttpStatusCode.NotFound, (await Agent.GetAsync($"/api/v1/lists/{list}")).StatusCode);
+        Assert.Equal(newKey, (await Alice.GetJsonAsync<LifecycleDto>($"/api/v1/types/{type}/lifecycle")).StatusListKey);
+        var created = await DeskManager.PostAsync("/api/v1/work-items", new { typeKey = type, title = "Still works", ext = new { stage = "working" } });
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Lists_behind_built_in_fields_keep_their_keys()
+    {
+        _postgres.SkipIfUnavailable();
+        var etag = (await ConfigAdmin.GetAsync("/api/v1/lists/incident_category")).Headers.ETag!.ToString();
+
+        var rename = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, "/api/v1/lists/incident_category/rename", new { key = Unique("mine") }, etag);
+        var core = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, "/api/v1/lists/work_item_status/rename", new { key = Unique("mine") }, "\"1\"");
+
+        Assert.Equal(HttpStatusCode.Conflict, rename.StatusCode);
+        Assert.Contains("built-in field", await rename.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, core.StatusCode);
+    }
+
+    [Fact]
     public async Task List_backed_fields_accept_active_values_and_lists_in_use_cannot_be_deleted()
     {
         _postgres.SkipIfUnavailable();

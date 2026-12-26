@@ -50,7 +50,7 @@ export function AutomationRulesPage() {
                   <div className="font-mono text-xs text-muted-foreground">{rule.key}</div>
                 </TableCell>
                 <TableCell>{rule.typeKey}</TableCell>
-                <TableCell>{rule.triggers.join(", ")}</TableCell>
+                <TableCell>{rule.schedule ? `Every ${rule.schedule.everyMinutes} min` : rule.triggers.join(", ")}</TableCell>
                 <TableCell>{rule.isEnabled ? "Yes" : "No"}</TableCell>
               </TableRow>
             ))}

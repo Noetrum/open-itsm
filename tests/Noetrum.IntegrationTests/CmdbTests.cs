@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Http;
 using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
@@ -205,6 +206,58 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Integrations_sync_many_items_in_one_batch()
+    {
+        _postgres.SkipIfUnavailable();
+        var discovery = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var path = $"{Items}/external";
+        var (a, b, c) = ($"host-{Token()}", $"host-{Token()}", $"host-{Token()}");
+
+        var first = await discovery.PostAsync(path, new
+        {
+            items = new object[]
+            {
+                new { externalId = a, item = new { typeKey = "server", name = "web-01" } },
+                new { externalId = b, item = new { typeKey = "server", name = " " } },
+                new { externalId = c, item = new { typeKey = "server", name = "web-02" } },
+            },
+        });
+        Assert.True(first.StatusCode == HttpStatusCode.OK, await first.Content.ReadAsStringAsync(Ct));
+        var results = (await first.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items;
+        Assert.Equal([CiBatchUpsertOutcome.Created, CiBatchUpsertOutcome.Failed, CiBatchUpsertOutcome.Created], results.Select(r => r.Outcome));
+        Assert.Contains("name", results[1].Errors!.Keys);
+
+        // A failed entry (fields its type rejects, after the item was loaded) leaves nothing behind for the next entry to save.
+        var second = await discovery.PostAsync(path, new
+        {
+            items = new object[]
+            {
+                new { externalId = c, item = (object)new { name = "mutated", ext = new { notAField = 1 } } },
+                new { externalId = a, item = (object)new { name = "web-01.corp" } },
+                new { externalId = $"host-{Token()}", item = (object)new { typeKey = "application", name = "app" } },
+            },
+        });
+        var again = (await second.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items;
+        Assert.Equal([CiBatchUpsertOutcome.Failed, CiBatchUpsertOutcome.Updated, CiBatchUpsertOutcome.Created], again.Select(r => r.Outcome));
+        Assert.Equal(results[0].ItemId, again[1].ItemId);
+        Assert.Equal("web-02", (await ReadAsync(await Manager.GetAsync($"{Items}/{results[2].ItemId}"))).Item.Name);
+        Assert.Equal("web-01.corp", (await ReadAsync(await Manager.GetAsync($"{Items}/{results[0].ItemId}"))).Item.Name);
+        var typeChange = await discovery.PostAsync(path, new { items = new object[] { new { externalId = c, item = new { typeKey = "application", name = "x" } } } });
+        Assert.Equal(CiBatchUpsertOutcome.Failed, Assert.Single((await typeChange.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items).Outcome);
+
+        var one = new { items = new object[] { new { externalId = a, item = new { name = "x" } } } };
+        var repeated = new { items = new object[] { new { externalId = a, item = new { name = "x" } }, new { externalId = a, item = new { name = "y" } } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PostAsync(path, repeated)).StatusCode);
+        var missingIds = await discovery.PostAsync(path, new { items = new object?[] { new { item = new { name = "x" } }, new { item = new { name = "y" } }, null } });
+        Assert.True(missingIds.StatusCode == HttpStatusCode.OK, await missingIds.Content.ReadAsStringAsync(Ct));
+        Assert.All((await missingIds.Content.ReadFromJsonAsync<CiBatchUpsertResponse>(ApiClient.Json, Ct))!.Items, r => Assert.Equal(CiBatchUpsertOutcome.Failed, r.Outcome));
+        var tooMany = new { items = Enumerable.Range(0, 101).Select(i => new { externalId = $"n-{i}", item = new { typeKey = "server", name = "x" } }).ToArray() };
+        Assert.Equal(HttpStatusCode.BadRequest, (await discovery.PostAsync(path, tooMany)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Manager.PostAsync(path, one)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await RegisterAsync("cmdb.read")).PostAsync(path, one)).StatusCode);
+    }
+
+    [Fact]
     public async Task Only_integrations_with_cmdb_manage_sync_valid_ids()
     {
         _postgres.SkipIfUnavailable();
@@ -251,5 +304,48 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
 
         // People with cmdb.manage can still correct it.
         Assert.Equal("fixed", (await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, $"{Items}/{item.Id}", new { name = "fixed" }, ownerEtag))).Item.Name);
+    }
+
+    [Fact]
+    public async Task Imports_are_validated_row_by_row_and_saved_all_or_nothing()
+    {
+        _postgres.SkipIfUnavailable();
+        var token = Token();
+        var existing = await CreateAsync("server", $"db-01 {token}");
+        const string Import = $"{Items}/import";
+        object[] Rows(params object[] extra) =>
+        [
+            new { typeKey = "server", name = $"app-01 {token}", description = "From the spreadsheet" },
+            new { typeKey = "server", name = $"DB-01 {token}" },
+            .. extra,
+        ];
+
+        // One bad row refuses the whole import, with every problem placed by row.
+        var refused = await Manager.PostAsync(Import, new { rows = Rows(new { typeKey = "nope", name = "x" }, new { typeKey = "server", name = " ", ext = new { notAField = 1 } }, new { typeKey = "server", name = $"app-01 {token}" }) });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(ApiClient.Json, Ct);
+        Assert.Contains("rows[2].typeKey", problem!.Errors.Keys);
+        Assert.Contains("rows[3].name", problem.Errors.Keys);
+        Assert.Contains("rows[4].name", problem.Errors.Keys);
+        Assert.Empty((await Manager.GetJsonAsync<ConfigurationItemPage>($"{Items}?q=app-01 {token}")).Items);
+
+        // A dry run reports what would happen; existing items (same type and name, any case) are left alone.
+        var dry = await Manager.PostAsync(Import, new { rows = Rows(), dryRun = true });
+        var preview = (await dry.Content.ReadFromJsonAsync<CiImportResult>(ApiClient.Json, Ct))!;
+        Assert.Equal((true, 1, 1), (preview.DryRun, preview.Created, preview.Existing));
+        Assert.Equal([CiImportOutcome.WouldCreate, CiImportOutcome.Existing], preview.Rows.Select(r => r.Outcome));
+        Assert.Equal(existing.Id, preview.Rows[1].Id);
+        Assert.Empty((await Manager.GetJsonAsync<ConfigurationItemPage>($"{Items}?q=app-01 {token}")).Items);
+
+        var done = (await (await Manager.PostAsync(Import, new { rows = Rows() })).Content.ReadFromJsonAsync<CiImportResult>(ApiClient.Json, Ct))!;
+        Assert.Equal((false, 1, 1), (done.DryRun, done.Created, done.Existing));
+        var created = Assert.Single((await Manager.GetJsonAsync<ConfigurationItemPage>($"{Items}?q=app-01 {token}")).Items);
+        Assert.Equal(done.Rows[0].Id, created.Id);
+
+        // Running it again changes nothing; only CMDB managers import.
+        var again = (await (await Manager.PostAsync(Import, new { rows = Rows() })).Content.ReadFromJsonAsync<CiImportResult>(ApiClient.Json, Ct))!;
+        Assert.Equal((0, 2), (again.Created, again.Existing));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(Import, new { rows = Rows() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PostAsync(Import, new { rows = Array.Empty<object>() })).StatusCode);
     }
 }

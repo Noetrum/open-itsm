@@ -151,6 +151,14 @@ export function useWorkItem(id: string) {
   });
 }
 
+/** What the caller may do with one item, within their permissions' scopes; for showing controls only. */
+export function useWorkItemCapabilities(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "capabilities", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/capabilities", { params: { path: { id } }, signal })),
+  });
+}
+
 /** Changes a work item with a JSON Merge Patch. A stale ETag fails with 412, so nobody overwrites a newer change. */
 export function useUpdateWorkItem(id: string) {
   const queryClient = useQueryClient();
@@ -164,6 +172,10 @@ export function useUpdateWorkItem(id: string) {
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+    // After a conflict, reload the item so the next attempt starts from its current version.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 412) void queryClient.invalidateQueries({ queryKey: ["work-items", "item", id] });
+    },
   });
 }
 
@@ -192,6 +204,195 @@ export function useChangeWorkItemRelation(id: string) {
     },
     // Both ends list the relation.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "relations"] }),
+  });
+}
+
+export type Approval = Schemas["ApprovalDto"];
+export type ApprovalStage = Schemas["ApprovalStageDto"];
+export type ApprovalVerdict = Schemas["ApprovalVerdict"];
+export type PendingApproval = Schemas["PendingApprovalDto"];
+
+/** Approvals of a work item, newest first. Approvers without read access get the ones they're named on. */
+export function useWorkItemApprovals(id: string) {
+  return useQuery({
+    queryKey: ["approvals", "item", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/approvals", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Approvals waiting for the caller's decision (needs workitems.approve). */
+export function useMyApprovals(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["approvals", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/approvals/mine", { signal })),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+export type ApprovalChange =
+  | { action: "request" }
+  | { action: "cancel"; approvalId: string }
+  | { action: "decide"; approvalId: string; verdict: ApprovalVerdict; comment: string | null };
+
+/** Requests, withdraws or decides an approval of a work item. */
+export function useChangeApproval(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: ApprovalChange) => {
+      const path = { id: workItemId };
+      switch (change.action) {
+        case "request":
+          return unwrap(await api.POST("/api/v1/work-items/{id}/approvals", { params: { path }, body: {} }));
+        case "cancel":
+          return unwrap(await api.POST("/api/v1/work-items/{id}/approvals/{approvalId}/cancel", { params: { path: { ...path, approvalId: change.approvalId } } }));
+        case "decide":
+          return unwrap(
+            await api.POST("/api/v1/work-items/{id}/approvals/{approvalId}/decisions", {
+              params: { path: { ...path, approvalId: change.approvalId } },
+              body: { verdict: change.verdict, comment: change.comment },
+            }),
+          );
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["approvals"] });
+      // An approval decides whether the change may start; refresh it and its timeline.
+      void queryClient.invalidateQueries({ queryKey: ["work-items"] });
+    },
+  });
+}
+
+export type ApprovalPolicy = Schemas["ApprovalPolicyDto"];
+export type ApprovalPolicyStage = Schemas["ApprovalStage"];
+export type ApproverSource = Schemas["ApproverSource"];
+export type ApprovalPolicyRequest = Schemas["CreateApprovalPolicyRequest"];
+
+/** Approval policies (needs approvals.manage). */
+export function useApprovalPolicies() {
+  return useQuery({
+    queryKey: ["approval-policies"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/approval-policies", { signal })),
+  });
+}
+
+/** A policy with the ETag to send back as If-Match when saving or deleting it. */
+export function useApprovalPolicy(key: string) {
+  return useQuery({
+    queryKey: ["approval-policies", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/approval-policies/{key}", { params: { path: { key } }, signal });
+      return { policy: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveApprovalPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: ApprovalPolicyRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/approval-policies", { body: request }));
+      const { key, name, description, changeType, isActive, stages } = request;
+      return unwrap(
+        await api.PUT("/api/v1/approval-policies/{key}", {
+          params: { path: { key }, header: { "If-Match": existing.etag } },
+          body: { name, description, changeType, isActive, stages },
+        }),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approval-policies"] }),
+  });
+}
+
+export function useDeleteApprovalPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/approval-policies/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approval-policies"] }),
+  });
+}
+
+export type QuickAction = Schemas["QuickActionDto"];
+export type QuickActionRequest = Schemas["CreateQuickActionRequest"];
+
+/** The active quick actions for items of a type (needs workitems.update). */
+export function useQuickActionsForType(typeKey: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: (options?.enabled ?? true) && typeKey !== "",
+    queryKey: ["quick-actions", "type", typeKey],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{typeKey}/quick-actions", { params: { path: { typeKey } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
+/** Every quick action, for configuring them (needs metadata.manage). */
+export function useQuickActions() {
+  return useQuery({
+    queryKey: ["quick-actions", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/quick-actions", { signal })),
+  });
+}
+
+export function useQuickAction(key: string) {
+  return useQuery({
+    queryKey: ["quick-actions", "one", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/quick-actions/{key}", { params: { path: { key } }, signal });
+      return { action: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveQuickAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: QuickActionRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/quick-actions", { body: request }));
+      const { key, typeKey, name, patch, order, isActive } = request;
+      return unwrap(
+        await api.PUT("/api/v1/quick-actions/{key}", {
+          params: { path: { key }, header: { "If-Match": existing.etag } },
+          body: { typeKey, name, patch, order, isActive },
+        }),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quick-actions"] }),
+  });
+}
+
+export function useDeleteQuickAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/quick-actions/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quick-actions"] }),
+  });
+}
+
+export type WorkItemReport = Schemas["WorkItemReport"];
+
+/** Dashboard counts over the items within the caller's reports.read scope. */
+export function useWorkItemReport(coreType: string, days: number, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["reports", "work-items", { coreType, days }],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/reports/work-items", { params: { query: { coreType: coreType || undefined, days } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
+/** One person (needs people.read). */
+export function usePerson(id: string | null, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["people", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/people/{id}", { params: { path: { id: id ?? "" } }, signal })),
+    enabled: id !== null && (options?.enabled ?? true),
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -409,19 +610,40 @@ export type ArticleRequest = Schemas["CreateArticleRequest"];
 export type ArticleStatus = Article["status"];
 
 /** Articles the caller may read: newest first, or the best matches for `q` (searches aren't paged). */
-export function useArticles(q: string | undefined, status?: ArticleStatus) {
+export function useArticles(q: string | undefined, status?: ArticleStatus, options?: { enabled?: boolean; category?: string }) {
+  const category = options?.category || undefined;
   return useInfiniteQuery({
-    queryKey: ["knowledge", "articles", { q, status }],
+    enabled: options?.enabled ?? true,
+    queryKey: ["knowledge", "articles", { q, status, category }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.GET("/api/v1/knowledge/articles", {
-          params: { query: { q: q || undefined, status, before: pageParam } },
+          params: { query: { q: q || undefined, status, category, before: pageParam } },
           signal,
         }),
       ),
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   });
+}
+
+export interface Choice {
+  key: string;
+  label: string;
+}
+
+/** Knowledge categories (the knowledge_category list): active ones to offer, and labels for every value. */
+export function useKnowledgeCategories() {
+  const list = useQuery({
+    queryKey: ["lists", "knowledge_category"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/lists/{key}", { params: { path: { key: "knowledge_category" } }, signal })),
+    staleTime: 5 * 60_000,
+  });
+  const values = list.data?.values ?? [];
+  return {
+    active: values.filter((v) => v.isActive).map((v): Choice => ({ key: v.key, label: v.label })),
+    labels: new Map(values.map((v) => [v.key, v.label])),
+  };
 }
 
 /** An article with the ETag to send back as If-Match when changing it. */
@@ -553,15 +775,25 @@ export type RelationshipKind = Relationship["kind"];
 export type LinkedWorkItem = Schemas["LinkedWorkItemDto"];
 
 /** Configuration items: newest first, or the best matches for `q` (searches aren't paged). */
-export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean }) {
+/** `notSeenForDays` limits the list to synced items their integration hasn't sent for that long (stale ones). */
+export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean; notSeenForDays?: number }) {
+  const notSeenForDays = options?.notSeenForDays;
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: ["cmdb", "items", { q, type, status }],
+    queryKey: ["cmdb", "items", { q, type, status, notSeenForDays }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.GET("/api/v1/cmdb/items", {
-          params: { query: { q: q || undefined, type: type || undefined, status, before: pageParam } },
+          params: {
+            query: {
+              q: q || undefined,
+              type: type || undefined,
+              status,
+              before: pageParam,
+              seenBefore: notSeenForDays === undefined ? undefined : new Date(Date.now() - notSeenForDays * 86_400_000).toISOString(),
+            },
+          },
           signal,
         }),
       ),
@@ -588,11 +820,34 @@ export function useCreateConfigurationItem() {
   });
 }
 
+export type CiImportResult = Schemas["CiImportResult"];
+
+/** Creates many configuration items at once, all or nothing; with dryRun, only checks them (needs cmdb.manage). */
+export function useImportConfigurationItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["ImportConfigurationItemsRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items/import", { body: request })),
+    onSuccess: (result) => {
+      if (!result.dryRun) void queryClient.invalidateQueries({ queryKey: ["cmdb"] });
+    },
+  });
+}
+
 export function useUpdateConfigurationItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, etag, request }: { id: string; etag: string | undefined; request: Schemas["UpdateConfigurationItemRequest"] }) =>
       unwrap(await api.PUT("/api/v1/cmdb/items/{id}", { params: { path: { id }, header: { "If-Match": etag } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+/** Detaches an item from the integration that syncs it (people with cmdb.manage only). */
+export function useUnlinkConfigurationItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) =>
+      unwrap(await api.DELETE("/api/v1/cmdb/items/{id}/external", { params: { path: { id }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });
 }
@@ -632,6 +887,37 @@ export function useItemWorkItems(id: string) {
 }
 
 /** Configuration items a work item is about. */
+export type ArticleWorkItem = Schemas["ArticleWorkItemDto"];
+
+/** Knowledge articles linked to a work item that the caller may read (needs kb.read). */
+export function useWorkItemArticles(workItemId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["knowledge", "for-work-item", workItemId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/articles", { params: { path: { id: workItemId } }, signal })),
+  });
+}
+
+/** Work items an article is linked to, among those the caller may read. */
+export function useArticleWorkItems(articleId: string) {
+  return useQuery({
+    queryKey: ["knowledge", "work-items", articleId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/knowledge/articles/{id}/work-items", { params: { path: { id: articleId } }, signal })),
+  });
+}
+
+export function useLinkArticle(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ articleId, link }: { articleId: string; link: boolean }) => {
+      const options = { params: { path: { id: workItemId, articleId } } };
+      const result = link ? await api.PUT("/api/v1/work-items/{id}/articles/{articleId}", options) : await api.DELETE("/api/v1/work-items/{id}/articles/{articleId}", options);
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
 export function useWorkItemConfigurationItems(workItemId: string, options?: { enabled?: boolean }) {
   return useQuery({
     enabled: options?.enabled ?? true,
@@ -652,5 +938,139 @@ export function useLinkConfigurationItem(workItemId: string) {
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+export type SavedView = Schemas["SavedViewDto"];
+
+/** The caller's own saved work item views. */
+export function useSavedViews() {
+  return useQuery({
+    queryKey: ["saved-views"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/work-item-views", { signal })),
+  });
+}
+
+/** Creates a view, or replaces one when an id is given. */
+export function useSaveView() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id?: string; body: Schemas["SaveViewRequest"] }) =>
+      id
+        ? unwrap(await api.PUT("/api/v1/me/work-item-views/{id}", { params: { path: { id } }, body }))
+        : unwrap(await api.POST("/api/v1/me/work-item-views", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["saved-views"] }),
+  });
+}
+
+export function useDeleteView() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.DELETE("/api/v1/me/work-item-views/{id}", { params: { path: { id } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["saved-views"] }),
+  });
+}
+
+export type MetadataPackage = Schemas["MetadataPackage"];
+export type MetadataImportResult = Schemas["MetadataImportResult"];
+
+export async function exportMetadataPackage(): Promise<MetadataPackage> {
+  return unwrap(await api.GET("/api/v1/metadata/package"));
+}
+
+/** Imports a package, or with dryRun only reports what would happen. A refused package (422) resolves with its report. */
+export function useImportMetadataPackage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ pkg, dryRun }: { pkg: MetadataPackage; dryRun: boolean }) => {
+      const result = await api.POST("/api/v1/metadata/package/import", { params: { query: { dryRun } }, body: pkg });
+      if (result.response.status === 422 && result.error) return result.error as MetadataImportResult;
+      return unwrap(result);
+    },
+    onSuccess: (result) => {
+      if (result.applied) {
+        void queryClient.invalidateQueries({ queryKey: ["types"] });
+        void queryClient.invalidateQueries({ queryKey: ["lists"] });
+      }
+    },
+  });
+}
+
+export type AuditEntry = Schemas["AuditEntryDto"];
+
+export type AuditFilter = { entityType?: string; entityId?: string; actorId?: string; from?: string; to?: string };
+
+/** The audit log, newest first, narrowed by the filter. Readable with audit.read. */
+export function useAuditLog(filter: AuditFilter) {
+  return useInfiniteQuery({
+    queryKey: ["audit", filter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => unwrap(await api.GET("/api/v1/audit", { params: { query: { ...filter, before: pageParam, limit: 50 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+/** The work items matching the list's filter and search, as a CSV file (at most 5,000). */
+export async function exportWorkItems(filter: string | undefined, q: string | undefined): Promise<Blob> {
+  const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q } }, parseAs: "blob" });
+  return unwrap(result as { data?: Blob; error?: unknown; response: Response });
+}
+
+export type IdentificationRules = Schemas["IdentificationRulesDto"];
+
+/** A configuration item type's effective identification rules; the ETag is set only when the type declares its own. */
+export function useIdentificationRules(typeKey: string) {
+  return useQuery({
+    queryKey: ["cmdb", "identification", typeKey],
+    enabled: typeKey !== "",
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/cmdb/identification-rules/{typeKey}", { params: { path: { typeKey } }, signal });
+      return { rules: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+/** Declares or replaces (with the ETag) a type's identification rules (needs cmdb.manage). */
+export function useSetIdentificationRules(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag, rules }: { etag: string | undefined; rules: string[][] }) =>
+      unwrap(
+        await api.PUT("/api/v1/cmdb/identification-rules/{typeKey}", {
+          params: { path: { typeKey }, header: etag === undefined ? undefined : { "If-Match": etag } },
+          body: { rules },
+        }),
+      ),
+    // Derived types inherit them, so every type's effective rules may have changed.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "identification"] }),
+  });
+}
+
+/** Removes a type's own identification rules so it inherits again. */
+export function useDeleteIdentificationRules(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (etag: string | undefined) => {
+      const result = await api.DELETE("/api/v1/cmdb/identification-rules/{typeKey}", { params: { path: { typeKey }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "identification"] }),
+  });
+}
+
+export type IntakeMessage = Schemas["IntakeMessageDto"];
+export type IntakeOutcome = IntakeMessage["outcome"];
+
+/** The email intake processing log, newest first (audit.read). */
+export function useIntakeMessages(outcome: IntakeOutcome | undefined) {
+  return useInfiniteQuery({
+    queryKey: ["email-intake", "messages", { outcome }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/email-intake/messages", { params: { query: { outcome, before: pageParam } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }

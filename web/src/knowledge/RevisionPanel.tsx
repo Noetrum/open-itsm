@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
-import { useArticleRevision, useArticleRevisions, useChangeRevision, type Article } from "@/api/queries";
+import { useArticleRevision, useArticleRevisions, useChangeRevision, useKnowledgeCategories, type Article } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArticleForm } from "./ArticleForm";
@@ -25,6 +25,7 @@ function problem(error: unknown): string | undefined {
 export function RevisionPanel({ article, me, myPersonId }: { article: Article; me: Me; myPersonId: string | undefined }) {
   const open = useArticleRevision(article.id, article.openRevisionId);
   const change = useChangeRevision(article.id);
+  const categories = useKnowledgeCategories();
   const [editing, setEditing] = useState(false);
   const publisher = canPublishArticles(me);
   const error = problem(change.error);
@@ -111,7 +112,8 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
       {editing ? (
         <div className="rounded-md border border-border bg-background">
           <ArticleForm
-            initial={{ ...article, title: revision.title, summary: revision.summary, body: revision.body, audience: revision.audience }}
+            initial={{ ...article, title: revision.title, summary: revision.summary, body: revision.body, audience: revision.audience, category: revision.category }}
+            categories={categories.active}
             submitting={change.isPending}
             serverErrors={fieldErrors(change.error)}
             onSubmit={(request) => change.mutate({ action: "save", revisionId: revision.id, etag, request }, { onSuccess: () => setEditing(false) })}

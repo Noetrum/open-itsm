@@ -89,7 +89,7 @@ jobs:
       - name: Generated API client matches the OpenAPI snapshot
         run: |
           pnpm generate:api
-          git diff --exit-code -- src/api/schema.d.ts
+          git diff --exit-code -- src/api/schema.d.ts packages/client/src/schema.d.ts
 
   container:
     name: API container image builds

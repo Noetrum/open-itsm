@@ -55,6 +55,25 @@ public static class WorkItemAccess
     public static bool Allows(Actor actor, string permission, WorkItem item) => Filter(actor, permission).Compile()(item);
 
     /// <summary>
+    /// Whether some assignment change to the item could be allowed by <see cref="CanAssign"/>: any change with an
+    /// All scope, otherwise at least taking or routing an item the actor may assign or work on. Which change is
+    /// allowed is still decided by <see cref="CanAssign"/> when it is made.
+    /// </summary>
+    public static bool MayChangeAssignment(Actor actor, WorkItem item)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var scopes = actor.Permissions.ScopesFor(CorePermissions.WorkItemsAssign);
+        if (scopes.Contains(PermissionScope.All))
+        {
+            return true;
+        }
+
+        return scopes.Count > 0 && actor.PersonId is not null
+            && (Allows(actor, CorePermissions.WorkItemsAssign, item) || Allows(actor, CorePermissions.WorkItemsUpdate, item));
+    }
+
+    /// <summary>
     /// Whether the actor may move an item from its current assignment to the proposed one.
     /// <paramref name="current"/> is <c>null</c> on create. Whether the assignee belongs to the group
     /// is a validation concern checked separately.

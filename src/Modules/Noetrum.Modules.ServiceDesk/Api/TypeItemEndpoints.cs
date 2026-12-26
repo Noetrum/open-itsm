@@ -49,6 +49,13 @@ internal static class TypeItemEndpoints
         string typeKey, string externalId, WorkItemService service, HttpResponse response, CancellationToken cancellationToken) =>
         Versioned(await service.GetByExternalIdAsync(typeKey, externalId, cancellationToken), response);
 
+    public static async Task<Results<Ok<BatchUpsertResponse>, ValidationProblem, ProblemHttpResult>> UpsertBatch(
+        string typeKey, BatchUpsertRequest request, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.UpsertBatchAsync(typeKey, request, cancellationToken);
+        return result.Value is { } value ? TypedResults.Ok(value) : WorkItemEndpoints.ToProblem<Ok<BatchUpsertResponse>>(result.Error ?? WorkItemError.NotFound);
+    }
+
     public static async Task<Results<Ok<WorkItemDto>, Created<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Upsert(
         string typeKey,
         string externalId,

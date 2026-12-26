@@ -25,8 +25,9 @@ public enum RevisionStatus
 [Audited("kb.article_revision")]
 public sealed class ArticleRevision
 {
-    public ArticleRevision(Guid id, Guid articleId, int number, string title, string? summary, string body, ArticleAudience audience, Guid authorId, DateTimeOffset createdAt)
+    public ArticleRevision(Guid id, Guid articleId, int number, string title, string? summary, string body, ArticleAudience audience, Guid authorId, DateTimeOffset createdAt, string? categoryKey = null)
     {
+        CategoryKey = categoryKey;
         Id = id;
         ArticleId = articleId;
         Number = number;
@@ -54,6 +55,8 @@ public sealed class ArticleRevision
 
     public ArticleAudience Audience { get; private set; }
 
+    public string? CategoryKey { get; private set; }
+
     public RevisionStatus Status { get; private set; }
 
     public Guid AuthorId { get; private init; }
@@ -73,8 +76,8 @@ public sealed class ArticleRevision
 
     public bool IsOpen => Status is RevisionStatus.Draft or RevisionStatus.InReview;
 
-    public void Edit(string title, string? summary, string body, ArticleAudience audience, DateTimeOffset at) =>
-        (Title, Summary, Body, Audience, UpdatedAt) = (title, summary, body, audience, at);
+    public void Edit(string title, string? summary, string body, ArticleAudience audience, string? categoryKey, DateTimeOffset at) =>
+        (Title, Summary, Body, Audience, CategoryKey, UpdatedAt) = (title, summary, body, audience, categoryKey, at);
 
     public void SetReview(bool inReview, DateTimeOffset at) =>
         (Status, UpdatedAt) = (inReview ? RevisionStatus.InReview : RevisionStatus.Draft, at);

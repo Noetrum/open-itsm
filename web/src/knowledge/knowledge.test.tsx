@@ -24,6 +24,7 @@ const article: Article = {
   publishedAt: null,
   retiredAt: null,
   openRevisionId: null,
+  category: null,
 };
 
 describe("knowledge permissions", () => {
@@ -140,7 +141,7 @@ describe("ArticleList", () => {
 describe("ArticleForm", () => {
   it("starts new articles as staff only and submits what was typed", () => {
     const onSubmit = vi.fn();
-    render(<ArticleForm submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    render(<ArticleForm categories={[{ key: "network", label: "Network" }]} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
     expect(screen.getByRole("radio", { name: "Staff only" })).toBeChecked();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -150,13 +151,16 @@ describe("ArticleForm", () => {
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "VPN" } });
     fireEvent.change(screen.getByLabelText("Body"), { target: { value: "Steps" } });
     fireEvent.click(screen.getByRole("radio", { name: /Everyone/ }));
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "network" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSubmit).toHaveBeenCalledWith({ title: "VPN", summary: null, body: "Steps", audience: "Public" });
+    expect(onSubmit).toHaveBeenCalledWith({ title: "VPN", summary: null, body: "Steps", audience: "Public", category: "network" });
   });
 
   it("shows server errors by field", () => {
-    render(<ArticleForm initial={article} submitting={false} serverErrors={{ body: "Too long." }} onSubmit={vi.fn()} />);
+    render(<ArticleForm initial={{ ...article, category: "retired_topic" }} submitting={false} serverErrors={{ body: "Too long." }} onSubmit={vi.fn()} />);
     expect(screen.getByText("Too long.")).toBeInTheDocument();
+    // A category no longer offered stays selected rather than being dropped.
+    expect(screen.getByLabelText("Category")).toHaveValue("retired_topic");
     expect(screen.getByRole("radio", { name: /Everyone/ })).toBeChecked();
   });
 });
