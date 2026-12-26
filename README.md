@@ -174,7 +174,8 @@ assignment to a person or group. Scoped permissions say which records they cover
 - **Assignments** (`/api/v1/role-assignments`, `roles.assign`) can expire. Privileged roles need an
   expiry, and assigning them also needs `roles.assign_privileged`.
 - **In the web app**, people with `roles.read` see the **Roles** page: every role and its grants, and
-  who holds which role. Security Admins edit custom roles there, and assign and revoke roles.
+  who holds which role. Security Admins edit custom roles there, assign and revoke roles, and manage
+  groups and their manual members (`groups.manage`).
 
 ## Business rules
 

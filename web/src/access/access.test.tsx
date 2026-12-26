@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { describeGrants, expiryFrom, roleKeyError, toGrantSet, toGrants, toggle } from "@/access/accessModel";
 import { RoleAssignmentsPage } from "@/routes/RoleAssignmentsPage";
+import { GroupPage } from "@/routes/GroupsPage";
 import { RolePage } from "@/routes/RolesPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
@@ -67,6 +68,23 @@ vi.mock("@/api/access", () => ({
   }),
   useAssignRole: () => call("assign"),
   useRevokeRoleAssignment: () => call("revoke"),
+  useGroupDetail: () => ({
+    isPending: false,
+    isError: false,
+    data: {
+      id: "g1",
+      key: "night",
+      name: "Night shift",
+      description: null,
+      externalId: "idp-night",
+      members: [
+        { personId: "p1", displayName: "Sam", source: "Manual" },
+        { personId: "p2", displayName: "Kim", source: "IdentityProvider" },
+      ],
+    },
+  }),
+  useCreateGroup: () => call("createGroup"),
+  useChangeGroupMember: () => call("member"),
 }));
 
 describe("access model", () => {
@@ -147,5 +165,25 @@ describe("RoleAssignmentsPage", () => {
     expect(await screen.findByText("Audit season")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Assign" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+  });
+});
+
+describe("GroupPage", () => {
+  beforeEach(() => {
+    state.calls = {};
+  });
+
+  it("removes only manual members, and only for groups.manage", async () => {
+    state.permissions = ["people.read", "groups.manage"];
+    const { unmount } = await renderWithRouter(<GroupPage id="g1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(call("member").mutate.mock.calls[0][0]).toEqual({ personId: "p1", add: false });
+    expect(screen.getByText("From sign-in")).toBeInTheDocument();
+    unmount();
+
+    state.permissions = ["people.read"];
+    await renderWithRouter(<GroupPage id="g1" />);
+    expect(await screen.findByText("Sam")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
   });
 });

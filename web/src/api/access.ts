@@ -76,3 +76,30 @@ export function useRevokeRoleAssignment() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["role-assignments"] }),
   });
 }
+
+export function useGroupDetail(id: string) {
+  return useQuery({
+    queryKey: ["groups", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/groups/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useCreateGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["CreateGroupRequest"]) => unwrap(await api.POST("/api/v1/groups", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["groups"] }),
+  });
+}
+
+/** Adds (or removes) a person as a manual member of a group. */
+export function useChangeGroupMember(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ personId, add }: { personId: string; add: boolean }) => {
+      const params = { params: { path: { id, personId } } };
+      ensureOk(add ? await api.PUT("/api/v1/groups/{id}/members/{personId}", params) : await api.DELETE("/api/v1/groups/{id}/members/{personId}", params));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["groups"] }),
+  });
+}

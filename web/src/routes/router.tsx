@@ -6,6 +6,7 @@ import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from 
 import { ApprovalsPage } from "./ApprovalsPage";
 import { ChangeCalendarPage } from "./ChangeCalendarPage";
 import { AuditLogPage } from "./AuditLogPage";
+import { GroupPage, GroupsPage } from "./GroupsPage";
 import { RoleAssignmentsPage } from "./RoleAssignmentsPage";
 import { NewRolePage, RolePage, RolesPage } from "./RolesPage";
 import { IntegrationClientPage } from "./IntegrationClientPage";
@@ -147,6 +148,20 @@ const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit"
 
 const rolesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles", component: RolesPage });
 
+const groupsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/groups", component: GroupsPage });
+
+const groupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/groups/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/groups" });
+  },
+  component: function GroupRoute() {
+    const { id } = groupRoute.useParams();
+    return <GroupPage key={id} id={id} />;
+  },
+});
+
 const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles/new", component: NewRolePage });
 
 const roleRoute = createRoute({
@@ -267,6 +282,8 @@ export const router = createRouter({
     metadataPackageRoute,
     auditRoute,
     rolesRoute,
+    groupsRoute,
+    groupRoute,
     newRoleRoute,
     roleRoute,
     roleAssignmentsRoute,
