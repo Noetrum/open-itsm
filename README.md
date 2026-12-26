@@ -697,9 +697,13 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
   resolve opens a new incident. Generic senders must use a new `dedupKey` for each episode; a key reused after a
   resolve finds the old incident. Routing is left to business rules and automation (for example on `channel`).
 - A resolved alert moves its incident to the first resolved status its lifecycle allows. Incidents need a resolution
-  code to resolve, so name one in the URL (`?resolutionCode=solved_workaround`, or a code you add for alerts); a code
-  someone already chose is kept. Without one, the incident stays open for a person and the result says why. Incidents
+  code to resolve: by default they get `alert_cleared` ("Alert cleared"), or name another in the URL
+  (`?resolutionCode=solved_workaround`); a code someone already chose is kept. If an administrator deactivates
+  `alert_cleared` and the sender names none, the incident stays open for a person and the result says why. Incidents
   already resolved or closed are left alone.
+- `alert_cleared` is added to the incident resolution codes at startup when that list has no value with that key, so
+  upgrades keep a value an administrator already made with the same key (built-in values for lists from earlier
+  releases are added this way rather than by migrations).
 - Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
   monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
 - The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,

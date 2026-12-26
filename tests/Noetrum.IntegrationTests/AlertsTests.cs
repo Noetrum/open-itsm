@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.Testing;
@@ -93,11 +94,7 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
         var repeat = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, "2026-12-26T10:00:00Z", "critical")));
         Assert.Equal((AlertOutcome.Existing, opened[0].WorkItemId), (repeat[0].Outcome, repeat[0].WorkItemId));
 
-        // Incidents need a resolution code, so without one the incident is left for a person.
-        var unresolved = await SendAsync(monitor, "alertmanager", Alertmanager("resolved", (fp, "2026-12-26T10:00:00Z", "critical")));
-        Assert.Equal(AlertOutcome.Failed, unresolved[0].Outcome);
-        Assert.Contains("resolutionCode", unresolved[0].Error, StringComparison.Ordinal);
-
+        // A code the sender names wins over the "alert cleared" default.
         var resolved = await SendAsync(monitor, "alertmanager?resolutionCode=solved_workaround", Alertmanager("resolved", (fp, "2026-12-26T10:00:00Z", "critical")));
         Assert.Equal(AlertOutcome.Resolved, resolved[0].Outcome);
         var cleared = await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{opened[0].WorkItemId}");
@@ -111,6 +108,53 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Cleared_alerts_resolve_as_alert_cleared_unless_an_administrator_deactivated_it()
+    {
+        _postgres.SkipIfUnavailable();
+        var monitor = await RegisterAsync();
+        var fp = Guid.NewGuid().ToString("N")[..16];
+
+        var first = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, "2026-12-26T10:00:00Z", "critical")));
+        Assert.Equal(AlertOutcome.Resolved, (await SendAsync(monitor, "alertmanager", Alertmanager("resolved", (fp, "2026-12-26T10:00:00Z", "critical"))))[0].Outcome);
+        var cleared = await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{first[0].WorkItemId}");
+        Assert.Equal((StateCategory.Resolved, "alert_cleared"), (cleared.StateCategory, cleared.Itil.ResolutionCode));
+
+        // Deactivated, it's no longer a default, so incidents wait for a person.
+        await SetAlertClearedActiveAsync(false);
+        try
+        {
+            var second = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, "2026-12-26T12:00:00Z", "critical")));
+            var unresolved = await SendAsync(monitor, "alertmanager", Alertmanager("resolved", (fp, "2026-12-26T12:00:00Z", "critical")));
+            Assert.Equal(AlertOutcome.Failed, unresolved[0].Outcome);
+            Assert.Contains("resolutionCode", unresolved[0].Error, StringComparison.Ordinal);
+            Assert.Equal(StateCategory.New, (await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{second[0].WorkItemId}")).StateCategory);
+        }
+        finally
+        {
+            await SetAlertClearedActiveAsync(true);
+        }
+    }
+
+    private async Task SetAlertClearedActiveAsync(bool active)
+    {
+        var read = await Root.GetAsync("/api/v1/lists/incident_resolution_code");
+        var list = (await read.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!;
+        var values = list["values"]!.AsArray();
+        Assert.Contains(values, v => v!["key"]!.GetValue<string>() == "alert_cleared");
+        var items = new JsonArray([.. values.Select(v => (JsonNode?)new JsonObject
+        {
+            ["key"] = v!["key"]!.DeepClone(),
+            ["label"] = v["label"]!.DeepClone(),
+            ["sortOrder"] = v["sortOrder"]!.DeepClone(),
+            ["isActive"] = v["key"]!.GetValue<string>() == "alert_cleared" ? active : v["isActive"]!.DeepClone(),
+        })]);
+
+        var updated = await Root.SendIfMatchAsync(HttpMethod.Put, "/api/v1/lists/incident_resolution_code",
+            new JsonObject { ["name"] = list["name"]!.DeepClone(), ["items"] = items }, read.Headers.ETag!.Tag);
+        Assert.True(updated.StatusCode == HttpStatusCode.OK, await updated.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
     public async Task A_refused_alert_leaves_nothing_for_the_next_one_to_save()
     {
         _postgres.SkipIfUnavailable();
@@ -118,7 +162,7 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
         var fp = Guid.NewGuid().ToString("N")[..16];
         var opened = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, "2026-12-26T10:00:00Z", "critical")));
 
-        // The resolve is refused (no resolution code); the trigger after it in the same request saves.
+        // The resolve is refused (no such resolution code); the trigger after it in the same request saves.
         var payload = new
         {
             version = "4",
@@ -129,7 +173,7 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
                 new { status = "firing", labels = new { alertname = "DiskFull" }, startsAt = "2026-12-26T10:00:00Z", fingerprint = fp + "x" },
             },
         };
-        var results = await SendAsync(monitor, "alertmanager", payload);
+        var results = await SendAsync(monitor, "alertmanager?resolutionCode=no_such_code", payload);
         Assert.Equal([AlertOutcome.Failed, AlertOutcome.Created], results.Select(r => r.Outcome));
         Assert.Equal(StateCategory.New, (await Root.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{opened[0].WorkItemId}")).StateCategory);
     }

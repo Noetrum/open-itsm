@@ -46,12 +46,22 @@ internal sealed partial class MigrationRunner(
         }
 
         LogDone(logger);
+
+        await using var seedScope = scopeFactory.CreateAsyncScope();
+        foreach (var seed in seedScope.ServiceProvider.GetServices<IStartupSeed>())
+        {
+            LogSeeding(logger, seed.GetType().Name);
+            await seed.SeedAsync(cancellationToken);
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     [LoggerMessage(EventId = 2000, Level = LogLevel.Information, Message = "Applying migrations for schema {Schema}")]
     private static partial void LogMigrating(ILogger logger, string schema);
+
+    [LoggerMessage(EventId = 2004, Level = LogLevel.Debug, Message = "Running startup seed {Seed}")]
+    private static partial void LogSeeding(ILogger logger, string seed);
 
     [LoggerMessage(EventId = 2001, Level = LogLevel.Information, Message = "Database migrations complete")]
     private static partial void LogDone(ILogger logger);
