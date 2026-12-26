@@ -229,10 +229,12 @@ Planned in milestones, roughly in this order:
   urgency and a major incident flag; requests add requested-for and a due date. The web app creates,
   shows and edits them, along with status and priority. Problems add root cause, workaround and a known
   error flag; changes add change type, risk, a planned window and implementation, backout and test plans.
-- Change approval (built, API): admin-defined policies per change type with ordered stages (assignment group,
+- Change approval (built): admin-defined policies per change type with ordered stages (assignment group,
   named group or person); ITIL defaults (standard pre-authorized; normal: team then CAB; emergency: ECAB); any
-  one approver completes a stage, a rejection rejects; separation of duties; changes can't start work unapproved.
-  Next: web UI, approver notifications, and approval events for integrations.
+  one approver completes a stage, a rejection rejects; separation of duties; changes can't start work unapproved,
+  and edits to what was approved need approval again. Web: an approvals panel on changes, an Approvals page for
+  approvers, and a policy editor. Approvers and requesters are notified, and `workitem.approval_*` events
+  reach integrations. Next: approval reminders and timeouts.
 - Related work items (built): incident caused by problem, fixed by change, duplicate of, related to, with
   row-level security on both ends and a panel on the ticket page.
 
