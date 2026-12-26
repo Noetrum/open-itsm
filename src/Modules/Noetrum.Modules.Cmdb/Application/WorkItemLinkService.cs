@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.People.Contracts;
@@ -17,6 +18,7 @@ public sealed partial class WorkItemLinkService(
     CmdbDbContext db,
     IWorkItemVisibility workItems,
     ICurrentPerson currentPerson,
+    IOptionsMonitor<CmdbOptions> options,
     TimeProvider timeProvider,
     ILogger<WorkItemLinkService> logger)
 {
@@ -31,6 +33,7 @@ public sealed partial class WorkItemLinkService(
             .Where(l => l.WorkItemId == workItemId)
             .Join(db.Items, l => l.ItemId, i => i.Id, (_, i) => i)
             .OrderBy(i => i.Name)
+            .Take(options.CurrentValue.MaxLinksPerWorkItem)
             .Select(i => new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt))
             .ToListAsync(cancellationToken);
     }
@@ -76,6 +79,12 @@ public sealed partial class WorkItemLinkService(
         if (item.Status == CiStatus.Retired)
         {
             return CmdbError.Conflict("Retired items can't be linked to work items.");
+        }
+
+        var max = options.CurrentValue.MaxLinksPerWorkItem;
+        if (await db.WorkItemLinks.CountAsync(l => l.WorkItemId == workItemId, cancellationToken) >= max)
+        {
+            return CmdbError.Conflict($"A work item can be linked to at most {max} configuration items. Remove some first.");
         }
 
         if (await currentPerson.GetAsync(cancellationToken) is not { } person)

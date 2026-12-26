@@ -112,7 +112,10 @@ Work item events (`workitem.created`, `workitem.updated`, `workitem.state_change
 `workitem.note_added`) and automation calls (`automation.webhook`, sent only to the webhook a rule
 names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
-with their own permissions. Only clients holding `events.read` get events, by either route:
+with their own permissions. Only clients holding `events.read` get events, by either route.
+Configuration item events (`ci.created`, `ci.updated`, subject `configuration-items/{id}`) also need
+`cmdb.read`; the feed leaves them out for callers without it and answers 403 if asked for them.
+Syncs that change nothing raise no event. Event types may grow, so ignore types you don't know.
 
 - **Event feed.** `GET /api/v1/events?after=<cursor>&limit=&types=` returns events in order with a
   `cursor` for the next call (start from 0). Events appear a couple of seconds after they happen
@@ -129,7 +132,7 @@ with their own permissions. Only clients holding `events.read` get events, by ei
   doubling to 6 hours, `Integrations:Webhooks:*`) and dead-lettered after 8 attempts, or at once on
   410 Gone. `GET .../webhooks/{id}/deliveries` shows each attempt's status and error, and
   `POST .../deliveries/{deliveryId}/redeliver` sends one again. Pending deliveries stop if the webhook
-  is disabled or the client loses `events.read`.
+  is disabled or the client loses `events.read` (or `cmdb.read`, for configuration item events).
 - **Server-side request forgery protection.** Webhook URLs must be `https://`, without credentials.
   Private, loopback, link-local (including cloud metadata), carrier-grade NAT and reserved addresses
   are refused, checked on the address actually connected to, so DNS can't be used to get around it.
@@ -347,6 +350,11 @@ the items they're about.
   - `If-Match` is optional: without it the sync overwrites, and concurrent syncs of one id are
     applied one after another. With it, a stale ETag gets 412. The type can't change (409).
   - The web app says which integration syncs an item, since its next sync replaces manual edits.
+    Other integrations can't change it through `PUT /api/v1/cmdb/items/{id}` (403); people with
+    `cmdb.manage` can.
+- **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
+  and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
+  with 409.
 - **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
   are.
 

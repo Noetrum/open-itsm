@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Noetrum.Authorization;
 using Noetrum.Modules.Automation.Contracts;
+using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Integrations.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.SharedKernel.Outbox;
@@ -13,16 +15,32 @@ namespace Noetrum.Modules.Integrations.Application;
 /// </summary>
 public static class PublicEvents
 {
-    private static readonly Dictionary<string, string[]> Fields = new(StringComparer.Ordinal)
+    private const string WorkItems = "workitems";
+
+    private static readonly Dictionary<string, EventSpec> Specs = new(StringComparer.Ordinal)
     {
-        [WorkItemEvents.Created] = ["id", "typeKey", "coreTypeKey"],
-        [WorkItemEvents.Updated] = ["id", "typeKey", "changedFields"],
-        [WorkItemEvents.StateChanged] = ["id", "typeKey", "fromStatus", "toStatus", "stateCategory"],
-        [WorkItemEvents.NoteAdded] = ["id", "typeKey", "noteId", "visibility"],
+        [WorkItemEvents.Created] = new(["id", "typeKey", "coreTypeKey"], WorkItems),
+        [WorkItemEvents.Updated] = new(["id", "typeKey", "changedFields"], WorkItems),
+        [WorkItemEvents.StateChanged] = new(["id", "typeKey", "fromStatus", "toStatus", "stateCategory"], WorkItems),
+        [WorkItemEvents.NoteAdded] = new(["id", "typeKey", "noteId", "visibility"], WorkItems),
 
         // Sent by a CallWebhook action to one webhook (webhookId stays private); the rule appears as automationRule.
-        [AutomationEvents.Webhook] = ["id", "typeKey"],
+        [AutomationEvents.Webhook] = new(["id", "typeKey"], WorkItems),
+
+        // events.read covers work item events; configuration item events also need cmdb.read.
+        [CmdbEvents.Created] = new(["id", "typeKey", "coreTypeKey", "status", "externalSource"], "configuration-items", CorePermissions.CmdbRead),
+        [CmdbEvents.Updated] = new(["id", "typeKey", "changedFields", "status"], "configuration-items", CorePermissions.CmdbRead),
     };
+
+    /// <param name="RequiredPermission">Needed besides <c>events.read</c> to receive the event, or null.</param>
+    private sealed record EventSpec(string[] Fields, string SubjectPrefix, string? RequiredPermission = null);
+
+    /// <summary>The permission needed besides <c>events.read</c> to see events of <paramref name="type"/>; null when none is.</summary>
+    public static string? RequiredPermission(string type) => Specs.TryGetValue(type, out var spec) ? spec.RequiredPermission : null;
+
+    /// <summary>Whether a holder of <paramref name="permissions"/> (which include events.read) may receive events of <paramref name="type"/>.</summary>
+    public static bool MayReceive(string type, IEnumerable<string> permissions) =>
+        Specs.TryGetValue(type, out var spec) && (spec.RequiredPermission is null || permissions.Contains(spec.RequiredPermission, StringComparer.Ordinal));
 
     /// <summary>The single webhook a targeted event goes to, or null when every subscribed webhook gets it.</summary>
     public static Guid? TargetWebhook(OutboxMessage message)
@@ -46,15 +64,15 @@ public static class PublicEvents
         }
     }
 
-    public static IReadOnlyCollection<string> Types => Fields.Keys;
+    public static IReadOnlyCollection<string> Types => Specs.Keys;
 
-    public static bool IsPublic(string type) => Fields.ContainsKey(type);
+    public static bool IsPublic(string type) => Specs.ContainsKey(type);
 
     /// <summary>The public form of <paramref name="message"/>, or null when it isn't a public event or can't be read.</summary>
     public static PublishedEvent? From(OutboxMessage message, DateTimeOffset recordedAt)
     {
         ArgumentNullException.ThrowIfNull(message);
-        if (!Fields.TryGetValue(message.Type, out var allowed))
+        if (!Specs.TryGetValue(message.Type, out var spec))
         {
             return null;
         }
@@ -69,13 +87,13 @@ public static class PublicEvents
             return null;
         }
 
-        if (payload?["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out var id) || !Guid.TryParse(id, out var workItemId))
+        if (payload?["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out var id) || !Guid.TryParse(id, out var subjectId))
         {
             return null;
         }
 
         var data = new JsonObject();
-        foreach (var field in allowed)
+        foreach (var field in spec.Fields)
         {
             if (payload[field] is { } value)
             {
@@ -89,7 +107,7 @@ public static class PublicEvents
             data["automationRule"] = ruleKey;
         }
 
-        return new PublishedEvent(message.Id, message.Type, $"workitems/{workItemId:D}", message.OccurredAt, recordedAt, data);
+        return new PublishedEvent(message.Id, message.Type, $"{spec.SubjectPrefix}/{subjectId:D}", message.OccurredAt, recordedAt, data);
     }
 
     /// <summary>The CloudEvents 1.0 structured-mode JSON for an event.</summary>

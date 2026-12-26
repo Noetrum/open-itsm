@@ -7,7 +7,8 @@ namespace Noetrum.Modules.Cmdb.Application;
 
 /// <summary>
 /// Sync for discovery tools and other integrations: items addressed by the integration's own id. External ids are
-/// namespaced by the caller's client id, so one integration can never read or overwrite another's items this way.
+/// namespaced by the caller's client id, so one integration can't read or overwrite another's items here, and the id-based update refuses
+/// integrations other than the owner too.
 /// </summary>
 public sealed partial class CmdbService
 {

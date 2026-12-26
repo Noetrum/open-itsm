@@ -18,6 +18,10 @@ public static class CmdbModule
     public static IServiceCollection AddCmdbModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<CmdbDbContext>(configuration, CmdbDbContext.SchemaName, migrationOrder: 100);
+        services.AddOptions<CmdbOptions>()
+            .BindConfiguration(CmdbOptions.SectionName)
+            .Validate(o => o.IsValid(), "Cmdb settings are invalid: MaxRelationshipsPerItem 1-10000 and MaxLinksPerWorkItem 1-1000.")
+            .ValidateOnStart();
         services.TryAddScoped<CmdbService>();
         services.TryAddScoped<WorkItemLinkService>();
         return services;

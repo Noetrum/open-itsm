@@ -77,7 +77,7 @@ public sealed class CorePermissions : IPermissionSource
         new(QueuesManage, "Manage queues and assignment groups.", IsScoped: false),
 
         new(IntegrationsManage, "Manage integration clients, API keys and webhooks.", IsScoped: false, IsPrivileged: true),
-        new(EventsRead, "Read the event feed and receive webhooks: ids, types, statuses and changed field names of every work item event, never field values.", IsScoped: false),
+        new(EventsRead, "Read the event feed and receive webhooks: ids, types, statuses and changed field names of every work item event, never field values. Configuration item events also need cmdb.read.", IsScoped: false),
 
         new(RolesRead, "View roles and role assignments.", IsScoped: false),
         new(RolesManage, "Create and edit custom roles.", IsScoped: false, IsPrivileged: true),

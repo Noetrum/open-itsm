@@ -236,4 +236,20 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         var ids = await Task.WhenAll(responses.Select(async r => (await r.Content.ReadFromJsonAsync<ConfigurationItemDto>(ApiClient.Json, Ct))!.Id));
         Assert.Single(ids.Distinct());
     }
+
+    [Fact]
+    public async Task Only_the_owning_integration_changes_a_synced_item()
+    {
+        _postgres.SkipIfUnavailable();
+        var owner = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var other = await RegisterAsync("cmdb.read", "cmdb.manage");
+        var (item, etag) = await ReadAsync(await owner.PutAsync($"{Items}/external/host-{Token()}", new { typeKey = "server", name = "owned" }), HttpStatusCode.Created);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.SendIfMatchAsync(HttpMethod.Put, $"{Items}/{item.Id}", new { name = "hijacked" }, etag)).StatusCode);
+        var (byOwner, ownerEtag) = await ReadAsync(await owner.SendIfMatchAsync(HttpMethod.Put, $"{Items}/{item.Id}", new { name = "renamed" }, etag));
+        Assert.Equal("renamed", byOwner.Name);
+
+        // People with cmdb.manage can still correct it.
+        Assert.Equal("fixed", (await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, $"{Items}/{item.Id}", new { name = "fixed" }, ownerEtag))).Item.Name);
+    }
 }

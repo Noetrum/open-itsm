@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
@@ -23,6 +25,7 @@ public sealed partial class CmdbService(
     ITypeCatalog catalog,
     IDirectory directory,
     ICurrentCaller currentCaller,
+    IOptionsMonitor<CmdbOptions> options,
     TimeProvider timeProvider,
     ILogger<CmdbService> logger)
 {
@@ -116,6 +119,7 @@ public sealed partial class CmdbService(
         }
 
         db.Items.Add(item);
+        db.EnqueueEvent(CmdbEvents.Created, new CmdbEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, item.Status.ToString(), item.ExternalSource), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await ToVersionedAsync(item, cancellationToken);
@@ -128,6 +132,12 @@ public sealed partial class CmdbService(
         if (item is null)
         {
             return CmdbError.NotFound;
+        }
+
+        // An integration may only change another integration's synced items through its own sync; people may edit any.
+        if (item.ExternalSource is { } owner && await currentCaller.GetAsync(cancellationToken) is { IsServicePrincipal: true } caller && caller.ClientId != owner)
+        {
+            return CmdbError.Forbidden("Another integration syncs this item, so only it can change the item.");
         }
 
         return string.IsNullOrWhiteSpace(ifMatch)
@@ -156,12 +166,25 @@ public sealed partial class CmdbService(
         }
 
         var previous = ToRecord(item);
-        item.Update(name!, description, request.Status ?? item.Status, request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        item.Update(name!, description, request.Status ?? item.Status, request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], now);
         if (await PrepareAsync(item, previous, cancellationToken) is { } invalid)
         {
             return invalid;
         }
 
+        // Sync tools resend unchanged items; those save nothing and raise no event.
+        var changed = ChangedFields(previous, ToRecord(item));
+        if (changed.Count == 0)
+        {
+            var entry = db.Entry(item);
+            entry.CurrentValues.SetValues(entry.OriginalValues);
+            entry.State = EntityState.Unchanged;
+            LogUnchanged(logger, id);
+            return await ToVersionedAsync(item, cancellationToken);
+        }
+
+        db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, changed, item.Status.ToString()), now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -183,11 +206,15 @@ public sealed partial class CmdbService(
             return CmdbError.NotFound;
         }
 
+        // Adding is capped too, so this only trims if the cap was lowered after items reached it.
+        var limit = options.CurrentValue.MaxRelationshipsPerItem;
         var outgoing = await db.Relationships.AsNoTracking().Where(r => r.SourceId == id)
             .Join(db.Items, r => r.TargetId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Outgoing, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt), r.CreatedAt })
+            .OrderBy(r => r.Id).Take(limit)
             .ToListAsync(cancellationToken);
         var incoming = await db.Relationships.AsNoTracking().Where(r => r.TargetId == id)
             .Join(db.Items, r => r.SourceId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Incoming, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt), r.CreatedAt })
+            .OrderBy(r => r.Id).Take(limit)
             .ToListAsync(cancellationToken);
         return outgoing.Concat(incoming)
             .OrderBy(r => r.Direction).ThenBy(r => r.Kind).ThenBy(r => r.Other.Name, StringComparer.OrdinalIgnoreCase)
@@ -232,6 +259,14 @@ public sealed partial class CmdbService(
         if (source.Status == CiStatus.Retired || target!.Status == CiStatus.Retired)
         {
             return CmdbError.Conflict("Retired items can't gain relationships.");
+        }
+
+        var max = options.CurrentValue.MaxRelationshipsPerItem;
+        var otherId = target.Id;
+        if (await db.Relationships.CountAsync(r => r.SourceId == sourceId || r.TargetId == sourceId, cancellationToken) >= max
+            || await db.Relationships.CountAsync(r => r.SourceId == otherId || r.TargetId == otherId, cancellationToken) >= max)
+        {
+            return CmdbError.Conflict($"An item can have at most {max} relationships. Remove some first.");
         }
 
         var relationship = new CiRelationship(Guid.CreateVersion7(timeProvider.GetUtcNow()), sourceId, request.Kind!.Value, target.Id, timeProvider.GetUtcNow());
@@ -376,6 +411,10 @@ public sealed partial class CmdbService(
         ["ext"] = i.Ext.DeepClone(),
     };
 
+    /// <summary>The record fields (camelCase, as in events) that differ; extension fields count as one, <c>ext</c>.</summary>
+    internal static List<string> ChangedFields(JsonObject before, JsonObject after) =>
+        [.. after.Select(p => p.Key).Where(key => key != "typeKey" && !JsonNode.DeepEquals(before[key], after[key]))];
+
     private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ConfigurationItemSummaryDto>> Summary = i =>
         new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt);
 
@@ -399,6 +438,9 @@ public sealed partial class CmdbService(
 
     [LoggerMessage(EventId = 12001, Level = LogLevel.Information, Message = "Updated configuration item {ItemId} ({Status})")]
     private static partial void LogUpdated(ILogger logger, Guid itemId, CiStatus status);
+
+    [LoggerMessage(EventId = 12005, Level = LogLevel.Debug, Message = "Configuration item {ItemId} unchanged; nothing saved")]
+    private static partial void LogUnchanged(ILogger logger, Guid itemId);
 
     [LoggerMessage(EventId = 12002, Level = LogLevel.Information, Message = "Concurrency conflict on configuration item {ItemId}")]
     private static partial void LogConflict(ILogger logger, Guid itemId);

@@ -14,6 +14,7 @@
     <ProjectReference Include="../Noetrum.Modules.Metadata.Contracts/Noetrum.Modules.Metadata.Contracts.csproj" />
     <ProjectReference Include="../Noetrum.Modules.People.Contracts/Noetrum.Modules.People.Contracts.csproj" />
     <ProjectReference Include="../Noetrum.Modules.ServiceDesk.Contracts/Noetrum.Modules.ServiceDesk.Contracts.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.Cmdb.Contracts/Noetrum.Modules.Cmdb.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
