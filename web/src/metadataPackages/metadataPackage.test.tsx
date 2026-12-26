@@ -65,8 +65,18 @@ describe("MetadataPackagePage", () => {
   it("checks a chosen package before anything is imported", async () => {
     render(<MetadataPackagePage />);
     await choose('{"formatVersion": 1, "types": []}');
-    await waitFor(() => expect(state.check.mutate).toHaveBeenCalledWith({ pkg: { formatVersion: 1, types: [] }, dryRun: true }));
+    await waitFor(() => expect(state.check.mutate).toHaveBeenCalledWith({ pkg: { formatVersion: 1, types: [] }, dryRun: true, update: false }));
     expect(state.save.mutate).not.toHaveBeenCalled();
+  });
+
+  it("checks again in update mode and imports in the mode it checked", async () => {
+    state.check = mutation(created);
+    render(<MetadataPackagePage />);
+    await choose('{"formatVersion": 1}');
+    await userEvent.click(screen.getByRole("checkbox", { name: /update existing definitions/i }));
+    expect(state.check.mutate).toHaveBeenLastCalledWith({ pkg: { formatVersion: 1 }, dryRun: true, update: true });
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(state.save.mutate).toHaveBeenCalledWith({ pkg: { formatVersion: 1 }, dryRun: false, update: true });
   });
 
   it("rejects files that aren't packages without sending them", async () => {
@@ -81,7 +91,7 @@ describe("MetadataPackagePage", () => {
     const { unmount } = render(<MetadataPackagePage />);
     await choose('{"formatVersion": 1}');
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(state.save.mutate).toHaveBeenCalledWith({ pkg: { formatVersion: 1 }, dryRun: false });
+    expect(state.save.mutate).toHaveBeenCalledWith({ pkg: { formatVersion: 1 }, dryRun: false, update: false });
     expect(screen.getByText("1 will be added · 1 already the same")).toBeInTheDocument();
     unmount();
 

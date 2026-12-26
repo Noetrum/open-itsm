@@ -109,3 +109,8 @@ one JSON document, to import into another environment (test to production, for e
 and all-or-nothing: anything new is added, values are added to existing lists, and if anything conflicts with what's
 already there or is invalid, nothing is imported and every problem is reported. Run with **dry run** first to see
 what would happen.
+
+Choose **Update existing definitions** when the target should match the package: lists, rules and lifecycles
+that differ take the package's version, including deactivated values and changed transitions. Values, rules
+and fields the package doesn't mention are never deleted. Types and fields can't change once created, so a
+difference there still stops the import.

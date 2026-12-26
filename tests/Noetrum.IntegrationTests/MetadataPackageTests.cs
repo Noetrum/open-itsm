@@ -98,9 +98,10 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         return (JsonNode.Parse(json)!.AsObject(), newList, newStatuses, newType);
     }
 
-    private async Task<(HttpStatusCode Status, MetadataImportResult Result)> ImportAsync(JsonObject package, bool dryRun = false)
+    private async Task<(HttpStatusCode Status, MetadataImportResult Result)> ImportAsync(JsonObject package, bool dryRun = false, string? mode = null)
     {
-        var response = await ConfigAdmin.PostAsync($"/api/v1/metadata/package/import?dryRun={(dryRun ? "true" : "false")}", package);
+        var query = $"dryRun={(dryRun ? "true" : "false")}{(mode is null ? string.Empty : $"&mode={mode}")}";
+        var response = await ConfigAdmin.PostAsync($"/api/v1/metadata/package/import?{query}", package);
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.UnprocessableEntity, body);
         return (response.StatusCode, (await response.Content.ReadFromJsonAsync<MetadataImportResult>(ApiClient.Json, Ct))!);
@@ -188,6 +189,60 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal(["net", "app", "db"], merged.Values.Select(v => v.Key));
         Assert.Equal("Networking", merged.Values[0].Label);
         Assert.Equal(HttpStatusCode.OK, (await ConfigAdmin.GetAsync($"/api/v1/lists/{extra}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_mode_changes_lists_rules_and_lifecycles_but_never_deletes_or_changes_fields()
+    {
+        _postgres.SkipIfUnavailable();
+        var (package, list, _, type) = await RekeyedPackageAsync();
+        Assert.True((await ImportAsync(package)).Result.Applied);
+
+        var areas = package["valueLists"]!.AsArray().Single(l => (string?)l!["key"] == list)!;
+        areas["name"] = "Areas v2";
+        areas["items"]![1]!["isActive"] = false;
+        areas["items"]!.AsArray().RemoveAt(0);
+        var packagedType = package["types"]![0]!;
+        packagedType["rules"]![0]!["value"] = "high";
+        packagedType["lifecycle"]!["transitions"]!["closed"] = new JsonArray("open");
+        var impact = packagedType["fields"]!.AsArray().Single(f => (string?)f!["key"] == "impact")!;
+        impact["label"] = "Business impact";
+
+        // Fields still conflict, so nothing is applied, but the report shows what update mode would change.
+        var (status, refused) = await ImportAsync(package, mode: "update");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+        Assert.Equal(PackageImportMode.Update, refused.Mode);
+        var field = Assert.Single(refused.Items, i => i.Outcome == PackageOutcome.Conflict);
+        Assert.Equal($"{type}.impact", field.Key);
+        Assert.Contains("can't be changed once created", field.Messages[0], StringComparison.Ordinal);
+        var listResult = refused.Items.Single(i => i.Key == list);
+        Assert.Equal(PackageOutcome.Updated, listResult.Outcome);
+        Assert.Contains("value app", listResult.Messages[0], StringComparison.Ordinal);
+        Assert.Equal(PackageOutcome.Updated, refused.Items.Single(i => i.Key == $"{type}.default_impact").Outcome);
+        Assert.Equal(PackageOutcome.Updated, refused.Items.Single(i => (i.Kind, i.Key) == ("lifecycle", type)).Outcome);
+        Assert.Equal("Areas", (await ConfigAdmin.GetJsonAsync<ValueListDto>($"/api/v1/lists/{list}")).Name);
+
+        // The same package in the default mode refuses the list, rule and lifecycle changes too.
+        var added = (await ImportAsync(package, dryRun: true)).Result;
+        Assert.Equal(PackageImportMode.Add, added.Mode);
+        Assert.Equal(4, added.Items.Count(i => i.Outcome == PackageOutcome.Conflict));
+
+        impact["label"] = "Impact";
+        var (appliedStatus, applied) = await ImportAsync(package, mode: "update");
+        Assert.Equal(HttpStatusCode.OK, appliedStatus);
+        Assert.True(applied.Applied);
+        var updated = await ConfigAdmin.GetJsonAsync<ValueListDto>($"/api/v1/lists/{list}");
+        Assert.Equal("Areas v2", updated.Name);
+        Assert.Equal([("net", true), ("app", false)], updated.Values.Select(v => (v.Key, v.IsActive)));
+        Assert.Equal("high", (string?)(await ConfigAdmin.GetJsonAsync<JsonObject>($"/api/v1/types/{type}/rules/default_impact"))["value"]);
+        var lifecycle = await ConfigAdmin.GetJsonAsync<JsonObject>($"/api/v1/types/{type}/lifecycle");
+        Assert.Equal("open", (string?)lifecycle["transitions"]!["closed"]![0]);
+
+        // A rule's kind never changes, and only the two modes are accepted.
+        packagedType["rules"]![0]!["kind"] = "Validation";
+        var kindChange = (await ImportAsync(package, dryRun: true, mode: "update")).Result.Items.Single(i => i.Key == $"{type}.default_impact");
+        Assert.Equal(PackageOutcome.Conflict, kindChange.Outcome);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/metadata/package/import?mode=replace", package)).StatusCode);
     }
 
     [Fact]

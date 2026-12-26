@@ -36,3 +36,11 @@ condition that can't be evaluated doesn't match, and the next policy is tried.
 - A timer warns once it has used `Sla__WarningPercent` of its target (default 75%) and breaches at the target. Both
   notify the assignee (or, when nobody is assigned, the assignment group), appear on the ticket, and are events automation and webhooks can react
   to.
+
+## Reporting on SLAs
+
+The **Dashboard** shows, for each timer, the share of items created in the chosen period that met their
+target, and how many open items are past a target. A timer counts as missed as soon as its target passes,
+even before the breach check records the breach and sends the notification. Team Leads see figures for
+their groups' items, Service Desk Managers see figures for every item. The figures are left out when more
+than 50,000 items are in scope. Choose a type or a shorter period to bring them back.

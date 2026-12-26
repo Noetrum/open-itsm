@@ -2883,6 +2883,7 @@ export interface components {
             applied: boolean;
             dryRun: boolean;
             items: components["schemas"]["PackageItemResult"][];
+            mode?: components["schemas"]["PackageImportMode"];
         };
         MetadataPackage: {
             /** Format: int32 */
@@ -2943,6 +2944,11 @@ export interface components {
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
+        /**
+         * @default Add
+         * @enum {unknown}
+         */
+        PackageImportMode: "Add" | "Update";
         PackageItemResult: {
             kind: string;
             key: string;
@@ -3057,6 +3063,19 @@ export interface components {
             created: number;
             /** Format: int32 */
             resolved: number;
+        };
+        ReportSla: {
+            timer: string;
+            /** Format: int32 */
+            metInTime: number;
+            /** Format: int32 */
+            missed: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            overdue: number;
+            /** Format: double */
+            attainmentPercent: null | number;
         };
         RequestApprovalRequest: {
             comment?: null | string;
@@ -3592,6 +3611,11 @@ export interface components {
             resolved: number;
             /** Format: double */
             meanHoursToResolve: null | number;
+            openByAge: components["schemas"]["ReportCount"][];
+            /** Format: double */
+            meanOpenAgeHours: null | number;
+            sla: null | components["schemas"]["ReportSla"][];
+            openSla: null | components["schemas"]["ReportSla"][];
         };
         WorkItemSlaDto: {
             /** Format: uuid */
@@ -7932,6 +7956,7 @@ export interface operations {
         parameters: {
             query?: {
                 dryRun?: boolean;
+                mode?: string;
             };
             header?: {
                 /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */

@@ -169,6 +169,29 @@ public sealed partial class MetadataService(
         return MetadataResult.Success(WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!));
     }
 
+    /// <summary>
+    /// Validates a new definition for a tracked rule against <paramref name="hierarchy"/> and applies it, without
+    /// saving. As with <see cref="UpdateRuleAsync"/>, its key and kind stay.
+    /// </summary>
+    internal MetadataError? ApplyRuleUpdate(RuleDefinition rule, AddRuleRequest request, TypeHierarchy hierarchy)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(request);
+        if (!hierarchy.TryResolve(rule.TypeKey, out var resolved))
+        {
+            return MetadataError.NotFound($"Type '{rule.TypeKey}' does not exist.");
+        }
+
+        var spec = RuleSpec.From(request);
+        if (ValidateRule(hierarchy, resolved, rule.RuleKey, rule.Kind, spec) is { } invalid)
+        {
+            return invalid;
+        }
+
+        spec.ApplyTo(rule);
+        return null;
+    }
+
     /// <summary>Validates a new rule against <paramref name="hierarchy"/> and builds it, without saving.</summary>
     internal MetadataResult<RuleDefinition> PlanRule(string typeKey, AddRuleRequest request, TypeHierarchy hierarchy)
     {

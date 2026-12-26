@@ -4,8 +4,8 @@ This document describes where Noetrum is going, what has been built so far, and 
 decisions that shape the work. It is a living document: phases are updated as they land, and
 the order of work inside a phase can change.
 
-**Current status:** Phase 0 (foundation) is complete. Phase 1 (Incident MVP) is in progress,
-starting with the business rules engine.
+**Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete. Phase 3
+(service catalog, problems and changes) is next, and parts of the later phases are already built.
 
 ## Principles
 
@@ -37,7 +37,7 @@ These apply to every phase and every feature.
 | Frontend | React, TypeScript, Vite, TanStack, with a client generated from the OpenAPI document |
 | Rules | In-house JSON Logic evaluator (C# and TypeScript) plus a SQL translator |
 | Background work | Transactional outbox; Quartz.NET for scheduled jobs and SLA sweeps |
-| Workflows | Elsa 3, evaluated in Phase 4 for approvals and fulfilment |
+| Workflows | Elsa 3, evaluated in Phase 3 for approvals and fulfilment |
 | Search | PostgreSQL full-text search behind an interface, so an external engine can be added |
 | Dev and ops | .NET Aspire AppHost, OpenTelemetry, health checks, docker-compose reference deployment |
 
@@ -106,11 +106,11 @@ Safety rules for the engine:
   required-when and validation rules in the browser.
 - Local environment: Aspire AppHost and docker-compose with PostgreSQL, Keycloak and Mailpit.
 
-### Phase 1: Incident MVP (in progress)
+### Phase 1: Incident MVP (complete)
 
-Planned in milestones, roughly in this order:
+Built in milestones:
 
-1. **Field, form and before-save rules** (done)
+1. **Field, form and before-save rules** (built)
    - Rule kinds: default, calculated, read-only-when, visible-when, allowed options (dependent
      picklists) and before-save set fields. Rejecting a save is a validation rule, which runs on
      the final record, after before-save rules.
@@ -124,7 +124,7 @@ Planned in milestones, roughly in this order:
      with milestone 5).
    - Get, update and delete rule endpoints with ETags; dry run with an unsaved draft rule.
    - The browser form runs the same engine live; shared vectors in `spec/rules` keep it in step.
-2. **Per-type lifecycles and value lists** (built, in review)
+2. **Per-type lifecycles and value lists** (built)
    - Value lists (`/api/v1/lists`): admin-managed values with a stable key, a label, a sort
      order, an active flag and an optional state category. Values are relabelled or deactivated,
      never removed, so stored records stay valid; a list in use can't be deleted. Built-in lists
@@ -140,7 +140,7 @@ Planned in milestones, roughly in this order:
    - Configuration warnings for unreachable statuses and lifecycles that can never finish.
    - Business vocabularies (statuses, picklists) are value lists; code vocabularies stay enums
      that may gain values (see [API compatibility](../README.md#api-compatibility)).
-3. **Automation module** (built, in review)
+3. **Automation module** (built)
    - After-save rules driven by the outbox on create, update and state change; a rule on a type
      applies to derived types. Conditions see the saved item and the event (changed fields,
      from and to status).
@@ -172,7 +172,7 @@ Planned in milestones, roughly in this order:
      document generated from current metadata, and upsert by external id namespaced per
      integration client (safe under concurrent upserts).
    - Webhook actions in automation: built in milestone 5 (see automation actions).
-5. **Incident handling** (in progress)
+5. **Incident handling** (built)
    - Notes and timeline (built): append-only Public and Internal notes; a timeline merging notes with
      the audit history. Requesters see public notes and status changes; `workitems.read_internal`
      adds internal notes and every field change. Web: a work item page with the timeline and a
@@ -195,19 +195,19 @@ Planned in milestones, roughly in this order:
      and by email) and `CallWebhook` (one webhook whose owner opted in to `automation.webhook`,
      through the signed delivery pipeline). Notifications and webhook calls are queued with the
      run's progress, so each is sent exactly once. Web: editors for the new actions.
-6. **Email to ticket** (Graph built; IMAP pending): Microsoft 365 mailboxes read through Graph.
+6. **Email to ticket** (built for Microsoft 365): Microsoft 365 mailboxes read through Graph.
    New mail from a verified sender (DMARC by the receiving system, or Exchange-internal) who
    matches one active person raises an item for them. A reply with `[NUMBER]` in the subject adds
    the new text as a public note, if the sender is the item's requester. Includes a loop guard,
    an hourly limit per sender, an idempotent processing log with retention, and an advisory lock
-   per mailbox. IMAP (it needs a mail library) and an admin view of the log follow.
+   per mailbox. Administrators can view the log. IMAP mailboxes follow in Phase 4.
 7. **Self-service portal** (built): `/portal` in the web app. A catalog of the concrete types under
    Incident ("Report an issue") and Service Request ("Request something"), including derived
    types; the type's form with its rules; "My requests" with status; a request page with the
    public timeline and replies. People with only the Self-Service role land there; staff keep the
    console and get a Portal link.
 
-### Phase 2: Knowledge and CMDB core
+### Phase 2: Knowledge and CMDB core (complete)
 
 - Knowledge articles (built): drafts by writers (`kb.draft`), published to staff (Internal) or
   everyone (Public) and retired by Knowledge Managers (`kb.publish`), with ranked full-text search.
@@ -244,7 +244,33 @@ Planned in milestones, roughly in this order:
 - Related work items (built): incident caused by problem, fixed by change, duplicate of, related to, with
   row-level security on both ends and a panel on the ticket page.
 
-### Phase 3: Asset discovery
+### Phase 3: Service catalog, problems and changes
+
+- Catalog items with dynamic forms.
+- Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
+- Commands (built): admin-defined one-click edits per type, applied as the person clicking.
+- Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
+  promote them between environments. Imports add by default, or also update lists, rules and lifecycles
+  (`mode=update`); either way they never delete and refuse the whole package on any conflict.
+- Configuration-as-code API and published C# and TypeScript SDKs. Built so far: a typed TypeScript client
+  (`web/packages/client`) generated from the OpenAPI document, not yet published.
+- Problem records linked to incidents (built in Phase 2, as related work items).
+- Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
+  overlapping windows) and risk assessment (built: questions as fields, scored by a
+  set-fields rule).
+
+### Phase 4: Reporting and connectors
+
+- Read-only OData feed over reporting views (Power BI, Excel) and dashboards. Built so far: a work item
+  summary API and Dashboard page (open work by age, SLA attainment and overdue items, MTTR), scoped by
+  `reports.read`.
+- Importers from other ITSM tools.
+- Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only. Intune and
+  Entra also keep the CMDB current, through batch upserts and identification rules, without waiting for
+  discovery in Phase 5.
+- IMAP mailboxes for email to ticket (needs a mail library).
+
+### Phase 5: Asset discovery
 
 Discovery keeps the CMDB current without manual entry. Customer environments differ (on-prem
 networks, cloud-only fleets, segmented or air-gapped sites), so collection can be deployed in
@@ -256,8 +282,8 @@ several ways and mixed per environment:
 - **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
   and configuration from the device itself, directly or through a collector. They suit laptops that
   are rarely on the corporate network.
-- **API connectors:** no agent at all, for fleets already managed elsewhere (Intune, Entra, Jamf,
-  Configuration Manager, AWS, Azure, GCP, VMware).
+- **API connectors:** no agent at all, for fleets already managed elsewhere (Jamf, Configuration
+  Manager, AWS, Azure, GCP, VMware). Intune and Entra come earlier, in Phase 4.
 - **Security:** every collector and agent is a registered integration client with its own
   credential, network allow list and a narrow discovery permission. Scan credentials stay on
   premises and are never sent to the server. Agent builds and updates are signed, and the
@@ -272,31 +298,7 @@ several ways and mixed per environment:
 - Everything is built on the public API and event feed, so customers and partners can write their
   own collectors.
 
-### Phase 4: Service catalog and approvals
-
-- Catalog items with dynamic forms.
-- Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
-- Commands (built): admin-defined one-click edits per type, applied as the person clicking.
-- Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
-  promote them between environments. Imports only add and refuse the whole package on any conflict.
-- Configuration-as-code API and published C# and TypeScript SDKs. Built so far: a typed TypeScript client
-  (`web/packages/client`) generated from the OpenAPI document, not yet published.
-
-### Phase 5: Problem and change management
-
-- Problem records linked to incidents.
-- Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
-  overlapping windows) and risk assessment (built: questions as fields, scored by a
-  set-fields rule).
-
-### Phase 6: Reporting and connectors
-
-- Read-only OData feed over reporting views (Power BI, Excel) and dashboards. Built so far: a work item
-  summary API and Dashboard page, scoped by `reports.read`.
-- Importers from other ITSM tools.
-- Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only.
-
-### Phase 7: SQL Server support
+### Phase 6: SQL Server support
 
 - A second migration set and provider-specific query adapters.
 
@@ -310,7 +312,7 @@ Decisions that are deferred, to be revisited:
   hide them on forms.
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
 - **Discovery agent technology.** Proposal: .NET single-file, cross-platform builds for the collector
-  and agents, sharing one discovery protocol over the public API. To be settled when Phase 3 starts,
+  and agents, sharing one discovery protocol over the public API. To be settled when Phase 5 starts,
   along with packaging (MSI, pkg, deb/rpm, container) and update channels.
 
 ## Contributing

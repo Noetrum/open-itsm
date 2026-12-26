@@ -292,6 +292,51 @@ public sealed class SlaTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task The_dashboard_report_counts_sla_attainment_and_overdue_items_in_the_callers_scope()
+    {
+        _postgres.SkipIfUnavailable();
+        var marker = Unique("dash");
+        var calendar = await CreateAlwaysOpenCalendarAsync();
+        await CreatePolicyAsync(calendar, TitleContains(marker), 60, 240);
+        var (groupId, groupExternalId) = await CreateLinkedGroupAsync();
+        var agent = Person(Unique("agent"), $"itsm-agents,{groupExternalId}");
+        var lead = Person(Unique("lead"), $"itsm-team-leads,{groupExternalId}");
+
+        var answered = await CreateItemAsync(DeskManager, new { typeKey = "incident", title = $"Answered {marker}", priority = 3, assignmentGroupId = groupId });
+        var ignored = await CreateItemAsync(DeskManager, new { typeKey = "incident", title = $"Ignored {marker}", priority = 3, assignmentGroupId = groupId });
+        var fixedFast = await CreateItemAsync(DeskManager, new { typeKey = "incident", title = $"Fixed {marker}", priority = 3, assignmentGroupId = groupId });
+        await DrainAsync();
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        await PatchAsync(fixedFast.Id, """{"status":"resolved","resolutionCode":"solved_permanently"}""");
+        _time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(HttpStatusCode.Created, (await agent.PostAsync($"{WorkItems}/{answered.Id}/notes", new { body = "On it", visibility = "Public" })).StatusCode);
+        await DrainAsync();
+
+        // 61 minutes in. The breach sweep hasn't run, but the ignored item is already past its response target.
+        _time.Advance(TimeSpan.FromMinutes(51));
+        var report = await lead.GetJsonAsync<WorkItemReport>("/api/v1/reports/work-items?days=7");
+
+        Assert.Equal(
+            [new ReportSla("Response", 2, 1, 0, 1, 66.7), new ReportSla("Resolution", 1, 0, 2, 0, 100)],
+            report.Sla);
+        Assert.Equal(
+            [new ReportSla("Response", 1, 1, 0, 1, 50), new ReportSla("Resolution", 0, 0, 2, 0, null)],
+            report.OpenSla);
+        Assert.Equal(2, report.OpenByAge.Single(a => a.Key == "lt1d").Count);
+        Assert.Equal(0, report.OpenByAge.Where(a => a.Key != "lt1d").Sum(a => a.Count));
+        Assert.Equal(1.0, report.MeanOpenAgeHours);
+
+        // A week on, the open items have aged and the sweep agrees about the breach.
+        _time.Advance(TimeSpan.FromDays(8));
+        await CheckTimersAsync();
+        report = await lead.GetJsonAsync<WorkItemReport>("/api/v1/reports/work-items?days=1");
+        Assert.Equal(2, report.OpenByAge.Single(a => a.Key == "7to30d").Count);
+        Assert.Equal([new ReportSla("Response", 1, 1, 0, 1, 50), new ReportSla("Resolution", 0, 2, 0, 2, 0)], report.OpenSla);
+        Assert.Empty(report.Sla!);
+    }
+
+    [Fact]
     public async Task Business_hours_and_holidays_set_the_due_time_and_a_new_holiday_never_causes_a_false_breach()
     {
         _postgres.SkipIfUnavailable();

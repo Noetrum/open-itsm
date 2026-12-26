@@ -23,18 +23,35 @@ public sealed record PackageType(
     IReadOnlyList<AddRuleRequest>? Rules = null,
     SetLifecycleRequest? Lifecycle = null);
 
+/// <summary>How an import treats entries the target already has with a different definition.</summary>
+public enum PackageImportMode
+{
+    /// <summary>Only adds: new entries, and new values and labels on existing lists. Other differences are conflicts.</summary>
+    Add,
+
+    /// <summary>
+    /// Also changes what the API can change: value lists (name, description, each packaged value), rules and
+    /// lifecycles. Types and fields can't be changed once created, so differences there are still conflicts.
+    /// Nothing is ever deleted: values, rules and fields missing from the package stay.
+    /// </summary>
+    Update,
+}
+
 public enum PackageOutcome
 {
     /// <summary>The target doesn't have it; importing adds it.</summary>
     Created,
 
-    /// <summary>A value list the target has, gaining values or new labels. Nothing else about its values changes.</summary>
+    /// <summary>
+    /// The target has it and importing changes it: a value list gaining values or labels or, in update mode, a list,
+    /// rule or lifecycle taking the package's definition.
+    /// </summary>
     Updated,
 
     /// <summary>The target already has it exactly as packaged.</summary>
     Unchanged,
 
-    /// <summary>The target has it with a different definition. Imports never overwrite these.</summary>
+    /// <summary>The target has it with a different definition that this import mode doesn't overwrite.</summary>
     Conflict,
 
     /// <summary>It fails the checks an API call to create it would.</summary>
@@ -43,8 +60,8 @@ public enum PackageOutcome
 
 /// <param name="Kind"><c>valueList</c>, <c>type</c>, <c>field</c>, <c>rule</c>, <c>lifecycle</c> or <c>package</c>.</param>
 /// <param name="Key">The list or type key; for fields and rules, <c>type.key</c>.</param>
-/// <param name="Messages">Why it conflicts or is invalid.</param>
+/// <param name="Messages">Why it conflicts or is invalid; for an update, what changes.</param>
 public sealed record PackageItemResult(string Kind, string Key, PackageOutcome Outcome, IReadOnlyList<string> Messages);
 
 /// <param name="Applied">Whether the changes were saved: never for a dry run, and only when nothing conflicts or is invalid.</param>
-public sealed record MetadataImportResult(bool Applied, bool DryRun, IReadOnlyList<PackageItemResult> Items);
+public sealed record MetadataImportResult(bool Applied, bool DryRun, IReadOnlyList<PackageItemResult> Items, PackageImportMode Mode = PackageImportMode.Add);

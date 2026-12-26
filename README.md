@@ -277,6 +277,17 @@ Imports only add things:
   existing list or value changes: values are never removed, deactivated, moved or recategorized.
 - An entry that exists with a different definition is a conflict and is never overwritten.
 
+Add `?mode=update` (the **Update existing definitions** option in the web app) to also change what the
+API can change. A dry run in this mode lists each change:
+
+- An existing list takes the package's name, description and, for each value the package lists, its
+  label, order, active flag, state category and parent. Values the package leaves out stay as they are.
+  The checks the list update endpoint makes still apply, such as a lifecycle still needing its statuses.
+- An existing rule takes the package's definition. Its kind can't change; that is still a conflict.
+- An existing lifecycle takes the package's status list, initial status and transitions.
+- Types and fields can't be changed once created, so differences in them are still conflicts.
+- Nothing is ever deleted. `mode` is `add` (the default) or `update`; anything else is a 400.
+
 Each entry is checked as the API call that creates it would be, against the metadata as it will be after
 the entries before it. Types are checked after their parents, wherever they appear in the package. The
 report lists every entry as created, updated, unchanged, conflicting or invalid. If any entry conflicts or
@@ -758,37 +769,45 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. Views made through the API with other conditions still run as saved.
 
-## Quick actions
+## Commands
 
-Quick actions are one-click edits on work items, such as "Escalate to the network team" or "Pending vendor".
-Configuration Admins (`metadata.manage`) manage them under `/api/v1/quick-actions` (key, name, work item
+Commands are one-click edits on work items, such as "Escalate to the network team" or "Pending vendor".
+Configuration Admins (`metadata.manage`) manage them under `/api/v1/commands` (key, name, work item
 type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-Match`).
 
-- An action applies to its type and the types derived from it. Staff with `workitems.update` list the active
-  ones with `GET /api/v1/types/{typeKey}/quick-actions`.
+- A command applies to its type and the types derived from it. Staff with `workitems.update` list the active
+  ones with `GET /api/v1/types/{typeKey}/commands`.
 - Applying one sends its patch with the item's ETag to `PATCH /api/v1/work-items/{id}` as the person
-  clicking. Their permissions, row-level access, rules and lifecycle apply as for any edit, so an action
+  clicking. Their permissions, row-level access, rules and lifecycle apply as for any edit, so a command
   grants nothing.
 - A patch may set any patchable field except `title` and `description`. Values are checked when applied,
-  since whether a status or assignee is allowed depends on the item. There are at most 200 actions.
-- An action may carry a `noteTemplate` (up to 4000 characters) with a `noteVisibility` (`Internal`, the
+  since whether a status or assignee is allowed depends on the item. There are at most 200 commands.
+- A command may carry a `noteTemplate` (up to 4000 characters) with a `noteVisibility` (`Internal`, the
   default, or `Public`). The web app offers the note for editing before applying; the person clicking can
   change or clear it, and it's posted after the patch through `POST /api/v1/work-items/{id}/notes` as their
-  own note, so it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). An
-  action with a note may have an empty patch, such as "Chased the vendor".
-- In the web app, actions appear as buttons on the work item page, and Configuration Admins edit them
-  under **Quick actions**.
+  own note, so it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). A
+  command with a note may have an empty patch, such as "Chased the vendor".
+- In the web app, commands appear as buttons on the work item page, and Configuration Admins edit them
+  under **Commands**.
 
 ## Reports
 
 `GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:
-open items by state, priority and core type, items created and resolved on each UTC day of the window
-(1-90 days), and the mean time to resolve the items resolved in it.
+open items by state, priority, core type and age (under 1 day, 1-3, 3-7, 7-30 and over 30 days) with their
+mean age, items created and resolved on each UTC day of the window (1-90 days), the mean time to resolve
+the items resolved in it, and SLA results.
+
+- `sla` counts, per timer (response, resolution), the items created in the window that were met in time,
+  missed, or are still within their target, with the attainment percentage (met in time out of those
+  decided). `openSla` does the same for open items; its `overdue` count is the items past a target and not
+  yet met. A timer past its target counts as missed straight away, before the breach check records it.
+- SLA figures are left out (`null`) when more than 50,000 items are in scope; choose a type or a shorter
+  window.
 
 - Only counts are returned, never items, and only over the items within the caller's `reports.read`
   scope: their groups' items for Team Leads, everything for Service Desk Managers.
-- The web **Dashboard** shows them as headline numbers, a created-and-resolved chart (with a table view)
-  and breakdowns.
+- The web **Dashboard** shows them as headline numbers (open, overdue, mean age, resolved, mean time to
+  resolve), SLA attainment, a created-and-resolved chart (with a table view) and breakdowns.
 
 ## Notifications
 
