@@ -15,7 +15,9 @@ public sealed record AuditEntryDto(
     string EntityType,
     string EntityId,
     IReadOnlyList<AuditChangeDto> Changes,
-    string? TraceId);
+    string? TraceId,
+    string? Via,
+    string? ViaReference);
 
 /// <param name="RuleKey">Set when a business rule, rather than the actor, produced the new value.</param>
 public sealed record AuditChangeDto(string Path, JsonNode? Old, JsonNode? New, string? RuleKey);
@@ -85,7 +87,9 @@ internal static class AuditEndpoints
                 e.EntityType,
                 e.EntityId,
                 [.. e.Changes.Select(c => new AuditChangeDto(c.Path, c.Old, c.New, c.RuleKey))],
-                e.TraceId))
+                e.TraceId,
+                e.Via,
+                e.ViaReference))
             .ToList();
 
         return TypedResults.Ok(new AuditPage(items, entries.Count > take ? items[^1].Id : null));

@@ -129,7 +129,12 @@ internal sealed partial class EmailIntakeProcessor(
             return (IntakeOutcome.Rejected, people.Count == 0 ? "No active person has this address." : "More than one person has this address.", null, null);
         }
 
-        var person = new IntakeSender(people[0].Id, people[0].Subject);
+        if (!people[0].Verified)
+        {
+            return (IntakeOutcome.Rejected, "The sign-in provider hasn't verified this person's address (see People:TrustUnverifiedEmail).", null, null);
+        }
+
+        var person = new IntakeSender(people[0].Id, people[0].Subject, $"email:{mailbox.Key}", key);
         var since = timeProvider.GetUtcNow().AddHours(-1);
         var recent = await db.Messages.AsNoTracking()
             .CountAsync(m => m.PersonId == person.PersonId && m.ProcessedAt >= since && (m.Outcome == IntakeOutcome.Created || m.Outcome == IntakeOutcome.Replied), cancellationToken);

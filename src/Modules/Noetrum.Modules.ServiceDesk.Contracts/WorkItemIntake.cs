@@ -2,7 +2,9 @@ namespace Noetrum.Modules.ServiceDesk.Contracts;
 
 /// <summary>A person something arrived from, such as the verified sender of an email.</summary>
 /// <param name="Subject">Their identity-provider subject; audit entries name them by it.</param>
-public sealed record IntakeSender(Guid PersonId, string Subject);
+/// <param name="Via">Recorded on the audit entries as the channel, e.g. <c>email:desk</c>.</param>
+/// <param name="ViaReference">Recorded on the audit entries, e.g. the email intake record's message key.</param>
+public sealed record IntakeSender(Guid PersonId, string Subject, string? Via = null, string? ViaReference = null);
 
 /// <param name="StateCategory"><c>New</c>, <c>Active</c>, <c>Pending</c>, <c>Resolved</c> or <c>Closed</c>; tolerate new values.</param>
 public sealed record IntakeItem(Guid Id, string Number, Guid RequesterId, string StateCategory);

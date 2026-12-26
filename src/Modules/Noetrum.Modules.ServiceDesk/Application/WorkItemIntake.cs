@@ -38,7 +38,7 @@ internal sealed partial class WorkItemIntake(
     {
         ArgumentNullException.ThrowIfNull(sender);
 
-        using var actorScope = AuditActorScope.Begin(new AuditActor(sender.Subject, AuditActorKind.User));
+        using var actorScope = AuditActorScope.Begin(new AuditActor(sender.Subject, AuditActorKind.User, sender.Via, sender.ViaReference));
         try
         {
             db.ChangeTracker.Clear();
@@ -78,7 +78,7 @@ internal sealed partial class WorkItemIntake(
     {
         ArgumentNullException.ThrowIfNull(sender);
 
-        using var actorScope = AuditActorScope.Begin(new AuditActor(sender.Subject, AuditActorKind.User));
+        using var actorScope = AuditActorScope.Begin(new AuditActor(sender.Subject, AuditActorKind.User, sender.Via, sender.ViaReference));
         try
         {
             db.ChangeTracker.Clear();

@@ -33,6 +33,8 @@ internal static class AuditEntryMapping
             entity.Property(e => e.EntityType).HasMaxLength(100);
             entity.Property(e => e.EntityId).HasMaxLength(200);
             entity.Property(e => e.TraceId).HasMaxLength(64);
+            entity.Property(e => e.Via).HasMaxLength(AuditActor.ViaMaxLength);
+            entity.Property(e => e.ViaReference).HasMaxLength(AuditActor.ViaReferenceMaxLength);
             entity.Property(e => e.Changes)
                 .HasConversion(
                     changes => JsonSerializer.Serialize(changes, Json),

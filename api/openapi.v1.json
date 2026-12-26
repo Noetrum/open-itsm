@@ -8506,7 +8506,9 @@
           "entityType",
           "entityId",
           "changes",
-          "traceId"
+          "traceId",
+          "via",
+          "viaReference"
         ],
         "type": "object",
         "properties": {
@@ -8540,6 +8542,18 @@
             }
           },
           "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "via": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "viaReference": {
             "type": [
               "null",
               "string"

@@ -5,7 +5,11 @@ public sealed record ContactInfo(Guid Id, string DisplayName, string? Email, Per
 
 /// <summary>An active person found by email address.</summary>
 /// <param name="Subject">Their identity-provider subject, which audit entries use to name them.</param>
-public sealed record EmailMatch(Guid Id, string Subject, string DisplayName);
+/// <param name="Verified">
+/// The identity provider marked the address verified, or the deployment trusts unverified addresses
+/// (<c>People:TrustUnverifiedEmail</c>). Only a verified match may act for the person.
+/// </param>
+public sealed record EmailMatch(Guid Id, string Subject, string DisplayName, bool Verified);
 
 /// <summary>
 /// Contact details and group membership lists for sending notifications. Kept apart from <see cref="IDirectory"/>

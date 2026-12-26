@@ -13,7 +13,8 @@ public sealed record SignInProfile(
     string DisplayName,
     string? Email,
     IReadOnlySet<string> Groups,
-    bool GroupsComplete)
+    bool GroupsComplete,
+    bool EmailVerified = false)
 {
     /// <remarks>Reads claims directly (not <see cref="ICurrentCaller"/>) because permission resolution depends on the current person.</remarks>
     public static SignInProfile? From(ClaimsPrincipal user, PeopleOptions options, SecurityOptions security)
@@ -53,8 +54,12 @@ public sealed record SignInProfile(
             Truncate(name, Person.DisplayNameMaxLength),
             email,
             user.FindAll(security.GroupClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal),
-            GroupsComplete: !overage);
+            GroupsComplete: !overage,
+            EmailVerified: email is not null && IsTrue(user.FindFirst(options.EmailVerifiedClaimType)?.Value));
     }
+
+    // OIDC sends a JSON boolean, which .NET surfaces as the string "true"; anything else counts as unverified.
+    private static bool IsTrue(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
     private static string? FirstNonBlank(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
 

@@ -39,6 +39,12 @@ public sealed class Person
     [AuditRedact]
     public string? Email { get; private set; }
 
+    /// <summary>
+    /// Whether the identity provider vouched for <see cref="Email"/> (<c>email_verified</c>). Only verified
+    /// addresses identify a sender to email intake, unless <c>People:TrustUnverifiedEmail</c> is set.
+    /// </summary>
+    public bool EmailVerified { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private init; }
@@ -50,13 +56,14 @@ public sealed class Person
     [AuditIgnore]
     public DateTimeOffset? ClaimsSyncedAt { get; private set; }
 
-    public static Person Create(Guid id, string issuer, string subject, PersonKind kind, string displayName, string? email, DateTimeOffset now) =>
-        new(id, issuer, subject, kind, displayName, email, now);
+    public static Person Create(Guid id, string issuer, string subject, PersonKind kind, string displayName, string? email, DateTimeOffset now, bool emailVerified = false) =>
+        new(id, issuer, subject, kind, displayName, email, now) { EmailVerified = email is not null && emailVerified };
 
-    public void UpdateProfile(string displayName, string? email)
+    public void UpdateProfile(string displayName, string? email, bool emailVerified)
     {
         DisplayName = displayName;
         Email = email;
+        EmailVerified = email is not null && emailVerified;
     }
 
     public void MarkSeen(DateTimeOffset now) => LastSeenAt = now;

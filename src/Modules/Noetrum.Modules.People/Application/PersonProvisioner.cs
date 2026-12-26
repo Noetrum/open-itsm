@@ -66,7 +66,7 @@ public sealed partial class PersonProvisioner(
             return person;
         }
 
-        person = Person.Create(OrderedIds.Next(now), profile.Issuer, profile.Subject, profile.Kind, profile.DisplayName, profile.Email, now);
+        person = Person.Create(OrderedIds.Next(now), profile.Issuer, profile.Subject, profile.Kind, profile.DisplayName, profile.Email, now, profile.EmailVerified);
         db.Persons.Add(person);
         LogProvisioned(logger, person.Id, person.Kind);
         return person;
@@ -74,9 +74,9 @@ public sealed partial class PersonProvisioner(
 
     private void RefreshProfile(Person person, SignInProfile profile, DateTimeOffset now)
     {
-        if (person.DisplayName != profile.DisplayName || person.Email != profile.Email)
+        if (person.DisplayName != profile.DisplayName || person.Email != profile.Email || person.EmailVerified != profile.EmailVerified)
         {
-            person.UpdateProfile(profile.DisplayName, profile.Email);
+            person.UpdateProfile(profile.DisplayName, profile.Email, profile.EmailVerified);
         }
 
         if (now - person.LastSeenAt >= options.CurrentValue.ClaimSyncInterval)

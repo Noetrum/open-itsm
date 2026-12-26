@@ -1,7 +1,12 @@
 namespace Noetrum.Persistence.Auditing;
 
-public sealed record AuditActor(string Id, AuditActorKind Kind)
+/// <param name="Via">The channel the change came through when it wasn't the API, e.g. <c>email:desk</c> (mailbox key).</param>
+/// <param name="ViaReference">What in that channel caused it, e.g. the email intake record's message key.</param>
+public sealed record AuditActor(string Id, AuditActorKind Kind, string? Via = null, string? ViaReference = null)
 {
+    public const int ViaMaxLength = 100;
+    public const int ViaReferenceMaxLength = 200;
+
     public static AuditActor System { get; } = new("system", AuditActorKind.System);
 
     public static AuditActor Automation(string ruleKey) => new($"automation:{ruleKey}", AuditActorKind.Automation);

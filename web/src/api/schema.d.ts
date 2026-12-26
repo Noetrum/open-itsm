@@ -1675,6 +1675,8 @@ export interface components {
             entityId: string;
             changes: components["schemas"]["AuditChangeDto"][];
             traceId: null | string;
+            via: null | string;
+            viaReference: null | string;
         };
         AuditPage: {
             items: components["schemas"]["AuditEntryDto"][];

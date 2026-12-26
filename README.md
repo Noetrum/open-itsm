@@ -552,8 +552,12 @@ Each message goes through these checks in order:
 3. **Allowed domain.** The sender's domain must be in `AllowedSenderDomains` (required). Senders
    are matched to people by the email address the identity provider gives them, so list only
    domains your identity provider is the authority for.
-4. **One active person.** Exactly one active person must have the sender's address. Unknown and
-   shared addresses are refused.
+4. **One active person, verified address.** Exactly one active person must have the sender's
+   address. Unknown and shared addresses are refused. The address must also be verified: the
+   person's last sign-in carried `email_verified: true`. Keycloak and most OIDC providers send this
+   claim. Microsoft Entra ID doesn't, so with Entra set `People:TrustUnverifiedEmail` to `true`. That's
+   safe for work accounts, whose addresses the tenant controls. People who signed in before this
+   check was added need to sign in again before their mail is accepted.
 5. **Hourly limit.** Each person can send at most `MaxMessagesPerSenderPerHour` new items and
    replies an hour (default 20).
 6. **Reply or new item.** If the subject names an item the sender requested and it isn't closed,
@@ -561,6 +565,10 @@ Each message goes through these checks in order:
    the mailbox's `DefaultTypeKey` is raised for the sender, with the subject as its title and the
    body as its description, and the type's defaults. Priority, routing and extension fields can't
    be set by email.
+
+**Audit.** Changes made from email are recorded under the sender, with `via` set to
+`email:<mailbox key>` and `viaReference` set to the processing log's message key. That way an
+auditor can tell them apart from changes made in the web app and find the message that caused them.
 
 **Refused mail.** Senders are never told why mail was refused, so the mailbox can't be used to
 bounce mail at third parties or to probe which addresses are known.
