@@ -1,4 +1,4 @@
-import type { ApiKey } from "@/api/integrations";
+import type { ApiKey, IntegrationClient } from "@/api/integrations";
 
 export const maxKeyLifetimeDays = 365;
 export const defaultKeyLifetimeDays = 90;
@@ -60,4 +60,12 @@ export function parseCondition(text: string): { condition: Record<string, unknow
   } catch {
     return { error: "The condition isn't valid JSON." };
   }
+}
+
+/**
+ * Identifies the details a client's form edits, so the form keeps unsaved edits when only other
+ * parts of the client change (saving permissions changes its ETag) and resets when the details do.
+ */
+export function detailsKey(client: IntegrationClient): string {
+  return JSON.stringify([client.clientId, client.name, client.description, client.isEnabled, client.rateLimitPerMinute]);
 }

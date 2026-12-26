@@ -24,7 +24,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { dateInputValue, defaultKeyLifetimeDays, keyExpiry, maxKeyLifetimeDays, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
+import { dateInputValue, defaultKeyLifetimeDays, detailsKey, keyExpiry, maxKeyLifetimeDays, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -440,7 +440,8 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
           {/* A failed refresh keeps the cards (and a just-issued key) on screen. */}
           {client.isError && <ErrorText error={client.error} />}
           {/* Keyed by ETag so the form restarts from the saved values after each change. */}
-          <DetailsCard key={client.data.etag} client={client.data.client} etag={client.data.etag} />
+          {/* Keyed by the details themselves, so saving permissions (which changes the ETag) keeps unsaved edits. */}
+          <DetailsCard key={detailsKey(client.data.client)} client={client.data.client} etag={client.data.etag} />
           <PermissionsCard client={client.data.client} />
           <NetworksCard clientId={clientId} />
           <ApiKeysCard client={client.data.client} />

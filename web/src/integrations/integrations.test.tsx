@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dateInputValue, keyExpiry, parseCondition, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
+import { dateInputValue, detailsKey, keyExpiry, parseCondition, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
 import { IntegrationClientPage } from "@/routes/IntegrationClientPage";
 import { IntegrationsPage } from "@/routes/IntegrationsPage";
 import { WebhookPage } from "@/routes/WebhooksPage";
@@ -109,6 +109,13 @@ vi.mock("@/api/integrations", () => ({
 }));
 
 describe("integration model", () => {
+  it("keys the details form by the details only", () => {
+    const same = detailsKey(client);
+    expect(detailsKey({ ...client, permissions: ["events.read"], updatedAt: "2026-12-26T00:00:00Z", activeApiKeys: 3 })).toBe(same);
+    expect(detailsKey({ ...client, name: "ERP 2" })).not.toBe(same);
+    expect(detailsKey({ ...client, rateLimitPerMinute: 60 })).not.toBe(same);
+  });
+
   it("checks key expiry, rate limits and conditions", () => {
     const now = new Date(2026, 11, 26, 10, 0);
     expect(dateInputValue(now, 90)).toBe("2027-03-26");
