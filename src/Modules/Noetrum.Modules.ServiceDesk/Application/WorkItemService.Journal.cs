@@ -82,7 +82,7 @@ public sealed partial class WorkItemService
 
     /// <summary>Adds a note as automation. The rule's configuration was checked when it was saved.</summary>
     internal async Task<WorkItemResult<NoteDto>> AddNoteCoreAsync(
-        WorkItem item, string? body, NoteVisibility visibility, string ruleKey, EventCause cause, CancellationToken cancellationToken)
+        WorkItem item, string? body, NoteVisibility visibility, string ruleKey, EventCause cause, CancellationToken cancellationToken, Guid? noteId = null)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var text = ValidateNoteBody(body, errors);
@@ -92,7 +92,7 @@ public sealed partial class WorkItemService
         }
 
         var now = timeProvider.GetUtcNow();
-        var note = Note.ByAutomation(Guid.CreateVersion7(now), item.Id, text!, visibility, ruleKey, now);
+        var note = Note.ByAutomation(noteId ?? Guid.CreateVersion7(now), item.Id, text!, visibility, ruleKey, now);
         return await SaveNoteAsync(note, item.TypeKey, cause, cancellationToken);
     }
 

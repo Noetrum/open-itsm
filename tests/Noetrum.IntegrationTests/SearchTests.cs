@@ -137,6 +137,8 @@ public sealed class SearchTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
         Assert.Contains("\"q\"", await tooLong.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
 
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.GetAsync($"{WorkItems}?q=a%00b")).StatusCode);
+
         // Blank search is no search; punctuation alone matches nothing rather than failing.
         Assert.Contains(item.Id, await SearchAsync(DeskManager, "   "));
         Assert.Empty(await SearchAsync(DeskManager, "&|!():*"));

@@ -82,7 +82,7 @@ internal sealed partial class WorkItemAutomation(
         }
     }
 
-    public async Task<WorkItemCommandResult> AddNoteAsync(Guid id, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
+    public async Task<WorkItemCommandResult> AddNoteAsync(Guid id, Guid noteId, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cause);
 
@@ -96,12 +96,19 @@ internal sealed partial class WorkItemAutomation(
                 return new WorkItemCommandResult(null, ["Work item not found."]);
             }
 
-            if (!Enum.TryParse<NoteVisibility>(visibility, ignoreCase: false, out var parsed) || !Enum.IsDefined(parsed))
+            if (await db.Notes.AsNoTracking().AnyAsync(n => n.Id == noteId && n.WorkItemId == id, cancellationToken))
+            {
+                LogNoteRepeated(logger, id, cause.AutomationRule, noteId);
+                return new WorkItemCommandResult(id, []);
+            }
+
+            if (visibility is not (nameof(NoteVisibility.Public) or nameof(NoteVisibility.Internal)))
             {
                 return new WorkItemCommandResult(id, ["visibility: Visibility must be Public or Internal."]);
             }
 
-            var result = await service.AddNoteCoreAsync(item, body, parsed, cause.AutomationRule, cause, cancellationToken);
+            var parsed = Enum.Parse<NoteVisibility>(visibility);
+            var result = await service.AddNoteCoreAsync(item, body, parsed, cause.AutomationRule, cause, cancellationToken, noteId);
             LogNote(logger, id, cause.AutomationRule, parsed, result.Error?.Kind);
             return ToCommandResult(result, id);
         }
@@ -140,6 +147,9 @@ internal sealed partial class WorkItemAutomation(
 
     [LoggerMessage(EventId = 4011, Level = LogLevel.Information, Message = "Automation rule {RuleKey} created a {TypeKey} work item (error: {ErrorKind})")]
     private static partial void LogCreate(ILogger logger, string? typeKey, string ruleKey, WorkItemErrorKind? errorKind);
+
+    [LoggerMessage(EventId = 4013, Level = LogLevel.Information, Message = "Automation rule {RuleKey} already added note {NoteId} to work item {WorkItemId}; not adding it again")]
+    private static partial void LogNoteRepeated(ILogger logger, Guid workItemId, string ruleKey, Guid noteId);
 
     [LoggerMessage(EventId = 4012, Level = LogLevel.Information, Message = "Automation rule {RuleKey} added a {Visibility} note to work item {WorkItemId} (error: {ErrorKind})")]
     private static partial void LogNote(ILogger logger, Guid workItemId, string ruleKey, NoteVisibility visibility, WorkItemErrorKind? errorKind);

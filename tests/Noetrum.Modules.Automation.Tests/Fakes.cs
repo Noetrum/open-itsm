@@ -36,7 +36,7 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
 
     public List<(AutomationWorkItemRequest Request, EventCause Cause)> Creates { get; } = [];
 
-    public List<(Guid Id, string Body, string Visibility, EventCause Cause)> Notes { get; } = [];
+    public List<(Guid Id, Guid NoteId, string Body, string Visibility, EventCause Cause)> Notes { get; } = [];
 
     /// <summary>Rejects the next update with these errors.</summary>
     public Queue<string[]> UpdateErrors { get; } = new();
@@ -103,9 +103,13 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
         return Task.FromResult(new WorkItemCommandResult(id, []));
     }
 
-    public Task<WorkItemCommandResult> AddNoteAsync(Guid id, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
+    public Task<WorkItemCommandResult> AddNoteAsync(Guid id, Guid noteId, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
     {
-        Notes.Add((id, body, visibility, cause));
+        if (!Notes.Exists(n => n.NoteId == noteId))
+        {
+            Notes.Add((id, noteId, body, visibility, cause));
+        }
+
         return Task.FromResult(new WorkItemCommandResult(id, []));
     }
 }

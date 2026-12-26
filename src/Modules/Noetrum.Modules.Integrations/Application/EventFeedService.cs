@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Integrations.Data;
 
 namespace Noetrum.Modules.Integrations.Application;
@@ -40,7 +41,8 @@ public sealed class EventFeedService(
         var cursor = after ?? 0;
         var take = limit ?? DefaultLimit;
         var settled = timeProvider.GetUtcNow() - settings.SettleDelay;
-        var query = db.Events.AsNoTracking().Where(e => e.Sequence > cursor && e.RecordedAt <= settled);
+        // Automation calls are recorded only so their deliveries have an event; they're meant for one webhook, not the feed.
+        var query = db.Events.AsNoTracking().Where(e => e.Sequence > cursor && e.RecordedAt <= settled && e.Type != AutomationEvents.Webhook);
         if (wanted.Count > 0)
         {
             query = query.Where(e => wanted.Contains(e.Type));

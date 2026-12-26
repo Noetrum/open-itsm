@@ -110,7 +110,7 @@ is audited.
 
 Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
 `workitem.note_added`) and automation calls (`automation.webhook`, sent only to the webhook a rule
-names) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
+names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
 with their own permissions. Only clients holding `events.read` get events, by either route:
 
@@ -245,15 +245,16 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
     item's id and type, and the rule as `automationRule`) to that webhook only, through the normal
     delivery pipeline with its retries, signatures and address checks. The webhook's owner must
     subscribe it to `automation.webhook`, so automation can't send traffic to webhooks meant for
-    something else. `GET /api/v1/automation/webhook-targets` lists them by name, without URLs.
+    something else; queued calls are dropped if the owner unsubscribes or disables it. `GET /api/v1/automation/webhook-targets` lists them by name, without URLs.
 - **Run log:** `GET /api/v1/automation/runs` records each run that matched: succeeded, failed (with
   the action and reason) or skipped. The audit trail shows changes as made by `automation:<rule key>`.
 - **Loops:** a rule never reacts to its own change, and a chain of rules triggering each other is
   stopped after `Automation:MaxChainDepth` steps (default 3) with a skipped run.
 - **Delivery** is at least once. A conflicting edit makes the run retry and resume after the last
   completed action. If the server stops between an action and recording it, that action can run
-  again on retry, so a `CreateWorkItem` or `AddNote` can very rarely run twice. `Notify` and
-  `CallWebhook` are queued together with the record of the action, so they're sent exactly once.
+  again on retry, so a `CreateWorkItem` can very rarely create a duplicate. `AddNote` reuses the
+  same note id on retry and never posts twice; `Notify` and `CallWebhook` are queued together with
+  the record of the action, so they're sent exactly once.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
   record you supply, never a stored item, and shows what it would do without changing anything.
 

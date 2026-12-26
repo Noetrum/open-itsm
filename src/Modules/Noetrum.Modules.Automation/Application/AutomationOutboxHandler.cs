@@ -31,6 +31,9 @@ internal sealed partial class AutomationOutboxHandler(
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+
+        // The outbox reuses one scope per batch; a failed save must not leave queued events or run changes for the next message.
+        db.ChangeTracker.Clear();
         var settings = options.CurrentValue;
         if (!settings.Enabled)
         {
@@ -156,7 +159,7 @@ internal sealed partial class AutomationOutboxHandler(
             {
                 { Patch: { } patch } => await workItems.UpdateAsync(item.Id, patch, cause, cancellationToken),
                 { Create: { } create } => await workItems.CreateAsync(create, cause, cancellationToken),
-                { Note: { } note } => await workItems.AddNoteAsync(item.Id, note.Body, note.Visibility, cause, cancellationToken),
+                { Note: { } note } => await workItems.AddNoteAsync(item.Id, ActionId(run.Id, i), note.Body, note.Visibility, cause, cancellationToken),
                 { Notify: { } notify } => Enqueue(item, AutomationEvents.Notify,
                     new AutomationEvents.NotifyPayload(item.Id, item.TypeKey, notify.Recipients, notify.Message, rule.Name, cause)),
                 { WebhookId: { } webhookId } => Enqueue(item, AutomationEvents.Webhook,
@@ -201,6 +204,18 @@ internal sealed partial class AutomationOutboxHandler(
         await db.SaveChangesAsync(cancellationToken);
         LogSucceeded(logger, rule.Key, item.Id, actions.Count);
         return item;
+    }
+
+    /// <summary>
+    /// A stable id for action <paramref name="index"/> of a run: the run's UUIDv7 with its last byte replaced, so it
+    /// stays time-ordered and is the same on every retry.
+    /// </summary>
+    internal static Guid ActionId(Guid runId, int index)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        runId.TryWriteBytes(bytes, bigEndian: true, out _);
+        bytes[15] = (byte)index;
+        return new Guid(bytes, bigEndian: true);
     }
 
     private WorkItemCommandResult Enqueue(WorkItemSnapshot item, string type, object payload)

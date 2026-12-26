@@ -123,7 +123,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         await HandleAsync(message);
 
         var note = Assert.Single(_items.Notes);
-        Assert.Equal((id, "Escalated: VPN down", "Internal", new EventCause("tell", 1)), note);
+        Assert.Equal((id, "Escalated: VPN down", "Internal", new EventCause("tell", 1)), (note.Id, note.Body, note.Visibility, note.Cause));
 
         await using var scope = _services.CreateAsyncScope();
         var queued = await scope.ServiceProvider.GetRequiredService<AutomationDbContext>().OutboxMessages.AsNoTracking().OrderBy(m => m.Type).ToListAsync(Ct);
@@ -352,7 +352,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         public Task<WorkItemCommandResult> CreateAsync(AutomationWorkItemRequest request, EventCause cause, CancellationToken cancellationToken) =>
             inner.CreateAsync(request, cause, cancellationToken);
 
-        public Task<WorkItemCommandResult> AddNoteAsync(Guid id, string body, string visibility, EventCause cause, CancellationToken cancellationToken) =>
-            inner.AddNoteAsync(id, body, visibility, cause, cancellationToken);
+        public Task<WorkItemCommandResult> AddNoteAsync(Guid id, Guid noteId, string body, string visibility, EventCause cause, CancellationToken cancellationToken) =>
+            inner.AddNoteAsync(id, noteId, body, visibility, cause, cancellationToken);
     }
 }

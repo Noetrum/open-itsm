@@ -2,15 +2,20 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Integrations.Application;
 using Noetrum.Modules.Integrations.Contracts;
+using Noetrum.Modules.Integrations.Data;
+using Noetrum.Modules.Integrations.Domain;
 using Noetrum.Modules.Notifications.Application;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Persistence.Outbox;
+using Noetrum.SharedKernel.Outbox;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -184,6 +189,81 @@ public sealed class AutomationActionsTests : IClassFixture<PostgresFixture>, IDi
         Assert.Null(body["data"]!["webhookId"]);
         Assert.DoesNotContain("Laptop screen cracked", call, StringComparison.Ordinal);
         Assert.Empty(_receiver.RequestsTo(otherUrl));
+
+        // The call isn't in the public event feed: it was meant for one webhook.
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        var feed = scope.ServiceProvider.GetRequiredService<EventFeedService>();
+        var types = new List<string>();
+        long? cursor = null;
+        for (var page = 0; page < 100; page++)
+        {
+            var read = (await feed.ReadAsync(cursor, 100, null, Ct)).Value!;
+            types.AddRange(read.Events.Select(e => e.Type));
+            cursor = read.Cursor;
+            if (!read.HasMore)
+            {
+                break;
+            }
+        }
+
+        Assert.Contains("workitem.created", types);
+        Assert.DoesNotContain(AutomationWebhook, types);
+    }
+
+    [Fact]
+    public async Task Calls_stop_when_the_owner_unsubscribes_and_repeated_notes_are_added_once()
+    {
+        _postgres.SkipIfUnavailable();
+        var clientId = $"client-{Guid.NewGuid():N}";
+        await IntegrationClientSetup.RegisterAsync(Root, clientId, ["events.read"]);
+        var url = UniqueUrl();
+        var webhook = await CreateWebhookAsync(clientId, url, AutomationOnly);
+        await GrantAutomationAdminAsync();
+        var type = $"uns_{Guid.NewGuid():N}"[..30];
+        Assert.Equal(HttpStatusCode.Created, (await ConfigAdmin.PostAsync("/api/v1/types", new { key = type, name = "Unsubscribed", parentKey = "incident" })).StatusCode);
+        var rule = await AutomationAdmin.PostAsync("/api/v1/automation/rules", new
+        {
+            key = $"call_{Guid.NewGuid():N}"[..20],
+            name = "Call",
+            typeKey = type,
+            triggers = OnCreated,
+            actions = new object[] { new { kind = "CallWebhook", webhookId = webhook } },
+        });
+        Assert.Equal(HttpStatusCode.Created, rule.StatusCode);
+        var item = await Alice.PostAsync("/api/v1/work-items", new { typeKey = type, title = "Queued call" });
+        var itemId = (await item.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Id;
+        await DrainAsync();
+
+        // The owner drops automation.webhook while the call is still queued: it's abandoned, not sent.
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            var subscription = await db.Webhooks.SingleAsync(w => w.Id == webhook, Ct);
+            subscription.Update(subscription.Name, subscription.Url, OnCreated, null, isEnabled: true, _time.GetUtcNow());
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await Worker.DeliverBatchAsync(Ct);
+        Assert.Empty(_receiver.RequestsTo(url));
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            var delivery = await scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>().WebhookDeliveries.AsNoTracking().SingleAsync(d => d.SubscriptionId == webhook, Ct);
+            Assert.Equal(WebhookDeliveryStatus.DeadLettered, delivery.Status);
+        }
+
+        // An AddNote retried with the same note id (after a crash between the note and the run's progress) adds one note.
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            var automation = scope.ServiceProvider.GetRequiredService<IWorkItemAutomation>();
+            var noteId = Guid.CreateVersion7();
+            var cause = new EventCause("call", 1);
+            Assert.True((await automation.AddNoteAsync(itemId, noteId, "Only once", "Internal", cause, Ct)).Succeeded);
+            Assert.True((await automation.AddNoteAsync(itemId, noteId, "Only once", "Internal", cause, Ct)).Succeeded);
+            Assert.False((await automation.AddNoteAsync(itemId, Guid.CreateVersion7(), "x", "1", cause, Ct)).Succeeded);
+        }
+
+        Assert.Single((await DeskManager.GetJsonAsync<NotePage>($"/api/v1/work-items/{itemId}/notes")).Items);
     }
 
     /// <summary>Stands in for receivers on the internet and records request bodies per URL.</summary>
