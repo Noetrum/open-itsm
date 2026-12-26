@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useMe, useTimeline, useType, useWorkItem, useWorkItemSla } from "@/api/queries";
+import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useWorkItemSla } from "@/api/queries";
 import type { ResolvedType, WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -109,6 +109,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const sla = useWorkItemSla(id, { enabled: !portal });
   const type = useType(item.data?.item.typeKey ?? "");
   const me = useMe();
+  const capabilities = useWorkItemCapabilities(id);
 
   if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
   if (item.isError) {
@@ -119,11 +120,12 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
     );
   }
 
-  // Only shapes the form; the server decides per item whether the caller may write internal notes.
+  // What this caller may do with this item, within each permission's scope; hidden until known. Only shapes the page:
+  // the server checks every action again.
   const permissions = me.data?.permissions.map((p) => p.permission) ?? [];
-  const canComment = permissions.includes("workitems.comment");
-  const canWriteInternal = canComment && permissions.includes("workitems.read_internal");
-  const canUpdate = permissions.includes("workitems.update");
+  const canComment = capabilities.data?.canComment ?? false;
+  const canWriteInternal = capabilities.data?.canWriteInternal ?? false;
+  const canUpdate = capabilities.data?.canUpdate ?? false;
   const canReadPeople = permissions.includes("people.read");
   const { item: workItem, etag } = item.data;
   const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
@@ -150,7 +152,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
       <Card className="grid gap-4">
         {!portal && editing && type.data ? (
-          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={permissions.includes("workitems.assign")} onDone={() => setEditing(false)} />
+          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={() => setEditing(false)} />
         ) : (
           <>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}

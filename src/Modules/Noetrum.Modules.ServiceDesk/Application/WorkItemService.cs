@@ -170,6 +170,29 @@ public sealed partial class WorkItemService(
             .AnyAsync(w => w.Id == id, cancellationToken);
     }
 
+    /// <summary>
+    /// What the caller may do with one item they can read, within each permission's scope, so clients show only the
+    /// controls that would work. Only a hint: every action is checked again when it's made.
+    /// </summary>
+    public async Task<WorkItemResult<WorkItemCapabilities>> GetCapabilitiesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        var item = await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return WorkItemError.NotFound;
+        }
+
+        var comment = WorkItemAccess.Allows(actor, CorePermissions.WorkItemsComment, item);
+        return new WorkItemCapabilities(
+            WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item),
+            WorkItemAccess.Allows(actor, CorePermissions.WorkItemsAssign, item),
+            comment,
+            comment && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item));
+    }
+
     /// <summary>Whether the caller may edit the item (see <see cref="IWorkItemVisibility"/>).</summary>
     public async Task<bool> CanUpdateAsync(Guid id, CancellationToken cancellationToken)
     {

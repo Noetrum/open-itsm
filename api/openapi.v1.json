@@ -6918,6 +6918,58 @@
         }
       }
     },
+    "/api/v1/work-items/{id}/capabilities": {
+      "get": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "What the caller may do with this item within their permissions\u0027 scopes (update, assign, comment, write internal notes), for showing only the controls that would work. Each action is still checked when made.",
+        "operationId": "GetWorkItemCapabilities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCapabilities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{id}/notes": {
       "post": {
         "tags": [
@@ -15587,6 +15639,29 @@
           },
           "end": {
             "type": "string"
+          }
+        }
+      },
+      "WorkItemCapabilities": {
+        "required": [
+          "canUpdate",
+          "canAssign",
+          "canComment",
+          "canWriteInternal"
+        ],
+        "type": "object",
+        "properties": {
+          "canUpdate": {
+            "type": "boolean"
+          },
+          "canAssign": {
+            "type": "boolean"
+          },
+          "canComment": {
+            "type": "boolean"
+          },
+          "canWriteInternal": {
+            "type": "boolean"
           }
         }
       },

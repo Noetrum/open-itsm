@@ -268,3 +268,7 @@ public sealed record WorkItemRelationDto(Guid Id, WorkItemRelationKind Kind, Rel
 
 public sealed record RelatedWorkItemDto(
     Guid Id, string Number, string TypeKey, string CoreTypeKey, string Title, string Status, string StatusLabel, StateCategory StateCategory, int Priority);
+
+/// <summary>What the caller may do with a work item, within their permissions' scopes. A hint for showing controls; actions are checked when made.</summary>
+/// <param name="CanWriteInternal">May add internal notes (comment and read internal notes on this item).</param>
+public sealed record WorkItemCapabilities(bool CanUpdate, bool CanAssign, bool CanComment, bool CanWriteInternal);

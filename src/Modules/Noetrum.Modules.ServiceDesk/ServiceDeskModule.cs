@@ -63,6 +63,12 @@ public static class ServiceDeskModule
             .WithSummary("A work item. The ETag header is the version to send as If-Match when updating.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        items.MapGet("/{id:guid}/capabilities", WorkItemEndpoints.Capabilities)
+            .WithName("GetWorkItemCapabilities")
+            .WithSummary("What the caller may do with this item within their permissions' scopes (update, assign, comment, write internal notes), "
+                + "for showing only the controls that would work. Each action is still checked when made.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapPatch("/{id:guid}", WorkItemEndpoints.Update)
             .WithName("UpdateWorkItem")
             .WithSummary("Update a work item with JSON Merge Patch. Requires If-Match.")

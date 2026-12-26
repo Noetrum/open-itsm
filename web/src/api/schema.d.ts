@@ -1406,6 +1406,23 @@ export interface paths {
         patch: operations["UpdateWorkItem"];
         trace?: never;
     };
+    "/api/v1/work-items/{id}/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do with this item within their permissions' scopes (update, assign, comment, write internal notes), for showing only the controls that would work. Each action is still checked when made. */
+        get: operations["GetWorkItemCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/notes": {
         parameters: {
             query?: never;
@@ -3281,6 +3298,12 @@ export interface components {
             day: components["schemas"]["DayOfWeek"];
             start: string;
             end: string;
+        };
+        WorkItemCapabilities: {
+            canUpdate: boolean;
+            canAssign: boolean;
+            canComment: boolean;
+            canWriteInternal: boolean;
         };
         WorkItemDto: {
             /** Format: uuid */
@@ -8330,6 +8353,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCapabilities"];
                 };
             };
             /** @description Bad Request */

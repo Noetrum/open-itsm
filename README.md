@@ -538,6 +538,13 @@ the items they're about.
 - **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
   are.
 
+## Work item capabilities
+
+`GET /api/v1/work-items/{id}/capabilities` says what the caller may do with one item they can read:
+`canUpdate`, `canAssign`, `canComment` and `canWriteInternal`, each within that permission's scope. An
+agent with `workitems.update` for their groups gets `canUpdate: false` on another group's item. The web
+app uses it to show only controls that would work; every action is still checked when it's made.
+
 ## Search
 
 `GET /api/v1/work-items?q=…` and `GET /api/v1/types/{key}/items?q=…` search the title,

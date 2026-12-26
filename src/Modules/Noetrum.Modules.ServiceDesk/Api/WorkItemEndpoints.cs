@@ -10,6 +10,13 @@ namespace Noetrum.Modules.ServiceDesk.Api;
 
 internal static class WorkItemEndpoints
 {
+    public static async Task<Results<Ok<WorkItemCapabilities>, ValidationProblem, ProblemHttpResult>> Capabilities(
+        Guid id, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.GetCapabilitiesAsync(id, cancellationToken);
+        return result.Value is { } capabilities ? TypedResults.Ok(capabilities) : ToProblem<Ok<WorkItemCapabilities>>(result.Error ?? WorkItemError.NotFound);
+    }
+
     public static async Task<Results<Created<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Create(CreateWorkItemRequest request, WorkItemService service, HttpResponse response, CancellationToken cancellationToken)
     {
         var result = await service.CreateAsync(request, cancellationToken);

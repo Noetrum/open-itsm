@@ -151,6 +151,14 @@ export function useWorkItem(id: string) {
   });
 }
 
+/** What the caller may do with one item, within their permissions' scopes; for showing controls only. */
+export function useWorkItemCapabilities(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "capabilities", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/capabilities", { params: { path: { id } }, signal })),
+  });
+}
+
 /** Changes a work item with a JSON Merge Patch. A stale ETag fails with 412, so nobody overwrites a newer change. */
 export function useUpdateWorkItem(id: string) {
   const queryClient = useQueryClient();
