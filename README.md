@@ -19,7 +19,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
-| `web/` | React web app and `packages/expressions`, the TypeScript twin of the evaluator. |
+| `web/` | React web app, `packages/expressions` (the TypeScript twin of the evaluator) and `packages/client` (a typed TypeScript API client). |
 | `api/openapi.v1.json` | The committed public API contract. CI rejects unintended changes. |
 | `spec/expressions` | Shared test vectors both evaluators must pass. |
 | `deploy/` | docker-compose environment, Dockerfile and the sample Keycloak realm. |
@@ -952,7 +952,7 @@ cd web && pnpm lint && pnpm typecheck && pnpm test
   they're skipped locally; CI always runs them.
 - Changing the API changes `api/openapi.v1.json`. Regenerate it with
   `UPDATE_SNAPSHOTS=1 dotnet test --project tests/Noetrum.Host.Tests`, then `pnpm generate:api` in
-  `web/`, and review the diff.
+  `web/` (it regenerates the web app's and the client package's types), and review the diff.
 - Migrations are generated with `dotnet tool run dotnet-ef`, never edited by hand.
 - Console logs are JSON outside Development (one object per line, with control characters escaped), so a
   line break in a mail subject or alert field can't forge log entries. Development keeps the plain

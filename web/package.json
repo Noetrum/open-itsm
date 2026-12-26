@@ -14,9 +14,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p packages/expressions",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p packages/expressions && tsc --noEmit -p packages/client",
     "test": "vitest run",
-    "generate:api": "openapi-typescript ../api/openapi.v1.json -o src/api/schema.d.ts"
+    "generate:api": "openapi-typescript ../api/openapi.v1.json -o src/api/schema.d.ts && openapi-typescript ../api/openapi.v1.json -o packages/client/src/schema.d.ts"
   },
   "dependencies": {
     "@noetrum/expressions": "workspace:*",
