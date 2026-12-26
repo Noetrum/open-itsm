@@ -157,7 +157,9 @@ public sealed partial class WorkItemService
                     r.Relation.Id,
                     r.Relation.Kind,
                     r.Outgoing ? RelationDirection.Outgoing : RelationDirection.Incoming,
-                    new RelatedWorkItemDto(other.Id, other.Number, other.TypeKey, other.CoreTypeKey, other.Title, other.Status, other.StatusLabel, other.StateCategory, other.Priority),
+                    new RelatedWorkItemDto(
+                        other.Id, other.Number, other.TypeKey, other.CoreTypeKey, other.Title, other.Status, other.StatusLabel, other.StateCategory, other.Priority,
+                        other.Itil.Workaround, other.Itil.KnownError),
                     r.Relation.CreatedAt);
             })];
     }

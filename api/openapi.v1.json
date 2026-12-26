@@ -13944,6 +13944,18 @@
           "priority": {
             "type": "integer",
             "format": "int32"
+          },
+          "workaround": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "knownError": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

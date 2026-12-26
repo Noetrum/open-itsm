@@ -14,7 +14,7 @@ vi.mock("@/api/queries", () => ({
   useWorkItemRelations: () => ({
     isPending: false,
     isError: false,
-    data: [{ id: "r-1", kind: "CausedBy", direction: "Outgoing", other: other("p-1", "PRB000001"), createdAt: "2026-12-01T00:00:00Z" }],
+    data: [{ id: "r-1", kind: "CausedBy", direction: "Outgoing", other: { ...other("p-1", "PRB000001"), workaround: "Reconnect.", knownError: true }, createdAt: "2026-12-01T00:00:00Z" }],
   }),
   useChangeWorkItemRelation: () => ({ mutate, isPending: false, isError: false, error: null }),
   useWorkItems: (filter: string | undefined, q: string) => {
@@ -50,6 +50,8 @@ describe("WorkItemRelations", () => {
     expect(link).toHaveAttribute("href", "/work-items/p-1");
     expect(screen.getByText("Caused by")).toBeInTheDocument();
     expect(document.querySelector("b")).toBeNull();
+    expect(screen.getByText("Known error")).toBeInTheDocument();
+    expect(screen.getByText("Reconnect.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     fireEvent.change(screen.getByLabelText("Find a work item"), { target: { value: "VPN" } });

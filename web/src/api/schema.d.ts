@@ -2913,6 +2913,8 @@ export interface components {
             stateCategory: components["schemas"]["StateCategory"];
             /** Format: int32 */
             priority: number;
+            workaround?: null | string;
+            knownError?: null | boolean;
         };
         /** @enum {unknown} */
         RelationDirection: "Outgoing" | "Incoming";

@@ -266,8 +266,11 @@ public enum RelationDirection
 /// <param name="Kind">May gain values; show unknown kinds by name.</param>
 public sealed record WorkItemRelationDto(Guid Id, WorkItemRelationKind Kind, RelationDirection Direction, RelatedWorkItemDto Other, DateTimeOffset CreatedAt);
 
+/// <param name="Workaround">A problem's workaround, so people working a related incident can apply it.</param>
+/// <param name="KnownError">Whether the problem is a known error.</param>
 public sealed record RelatedWorkItemDto(
-    Guid Id, string Number, string TypeKey, string CoreTypeKey, string Title, string Status, string StatusLabel, StateCategory StateCategory, int Priority);
+    Guid Id, string Number, string TypeKey, string CoreTypeKey, string Title, string Status, string StatusLabel, StateCategory StateCategory, int Priority,
+    string? Workaround = null, bool? KnownError = null);
 
 /// <summary>What the caller may do with a work item, within their permissions' scopes. A hint for showing controls; actions are checked when made.</summary>
 /// <param name="CanWriteInternal">May add internal notes (comment and read internal notes on this item).</param>

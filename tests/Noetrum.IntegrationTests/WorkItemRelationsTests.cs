@@ -55,6 +55,24 @@ public sealed class WorkItemRelationsTests : IClassFixture<PostgresFixture>, IDi
         await ReadAsync<WorkItemDto>(await client.PostAsync(WorkItems, new { typeKey, title }), HttpStatusCode.Created);
 
     [Fact]
+    public async Task Incidents_show_their_known_errors_workaround()
+    {
+        _postgres.SkipIfUnavailable();
+        var incident = await CreateAsync(DeskManager, "incident", "VPN dropped again");
+        var problem = await ReadAsync<WorkItemDto>(await DeskManager.PostAsync(WorkItems, new
+        {
+            typeKey = "problem",
+            title = "VPN drops every Monday",
+            workaround = "Reconnect after 9:05.",
+            knownError = true,
+        }), HttpStatusCode.Created);
+        await ReadAsync<WorkItemRelationDto>(await DeskManager.PostAsync($"{WorkItems}/{incident.Id}/relations", new { kind = "CausedBy", targetId = problem.Id }));
+
+        var other = Assert.Single(await DeskManager.GetJsonAsync<List<WorkItemRelationDto>>($"{WorkItems}/{incident.Id}/relations")).Other;
+        Assert.Equal(("Reconnect after 9:05.", true), (other.Workaround, other.KnownError));
+    }
+
+    [Fact]
     public async Task Incidents_link_to_problems_and_problems_to_changes()
     {
         _postgres.SkipIfUnavailable();

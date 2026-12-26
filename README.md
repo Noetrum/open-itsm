@@ -304,6 +304,9 @@ Adding needs `workitems.update` on the item and read access to the other one. Ea
 relations from both ends (`GET .../relations`), showing only those whose other item the caller can read.
 Either item can remove a relation. An item can have at most 200.
 
+A related problem's `workaround` and `knownError` flag come with the relation. An incident caused by a
+known error then shows the workaround on its page, where the person working it sees it.
+
 ## Change approval
 
 Changes that need approval can't start work (move to an Active or Resolved status) until they're
