@@ -8753,6 +8753,77 @@
                 "$ref": "#/components/schemas/JsonObject"
               }
             ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subcategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "severity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "impact": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "urgency": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "majorIncident": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "resolutionCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resolutionNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedForId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -11583,7 +11654,8 @@
           "updatedAt",
           "resolvedAt",
           "closedAt",
-          "ext"
+          "ext",
+          "itil"
         ],
         "type": "object",
         "properties": {
@@ -11672,6 +11744,101 @@
           },
           "ext": {
             "$ref": "#/components/schemas/JsonObject"
+          },
+          "itil": {
+            "$ref": "#/components/schemas/WorkItemItilDto"
+          }
+        }
+      },
+      "WorkItemItilDto": {
+        "required": [
+          "category",
+          "subcategory",
+          "channel",
+          "severity",
+          "impact",
+          "urgency",
+          "majorIncident",
+          "resolutionCode",
+          "resolutionNotes",
+          "requestedFor",
+          "dueAt"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subcategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "severity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "impact": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "urgency": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "majorIncident": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "resolutionCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resolutionNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedFor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRefDto"
+              }
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

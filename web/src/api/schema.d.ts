@@ -1750,6 +1750,22 @@ export interface components {
             /** Format: uuid */
             assigneeId: null | string;
             ext: null | components["schemas"]["JsonObject"];
+            category?: null | string;
+            subcategory?: null | string;
+            channel?: null | string;
+            /** Format: int32 */
+            severity?: null | number;
+            /** Format: int32 */
+            impact?: null | number;
+            /** Format: int32 */
+            urgency?: null | number;
+            majorIncident?: null | boolean;
+            resolutionCode?: null | string;
+            resolutionNotes?: null | string;
+            /** Format: uuid */
+            requestedForId?: null | string;
+            /** Format: date-time */
+            dueAt?: null | string;
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
@@ -2428,6 +2444,24 @@ export interface components {
             /** Format: date-time */
             closedAt: null | string;
             ext: components["schemas"]["JsonObject"];
+            itil: components["schemas"]["WorkItemItilDto"];
+        };
+        WorkItemItilDto: {
+            category: null | string;
+            subcategory: null | string;
+            channel: null | string;
+            /** Format: int32 */
+            severity: null | number;
+            /** Format: int32 */
+            impact: null | number;
+            /** Format: int32 */
+            urgency: null | number;
+            majorIncident: null | boolean;
+            resolutionCode: null | string;
+            resolutionNotes: null | string;
+            requestedFor: null | components["schemas"]["PersonRefDto"];
+            /** Format: date-time */
+            dueAt: null | string;
         };
         WorkItemPage: {
             items: components["schemas"]["WorkItemDto"][];

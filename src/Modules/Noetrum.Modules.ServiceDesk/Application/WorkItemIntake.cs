@@ -58,6 +58,7 @@ internal sealed partial class WorkItemIntake(
                 new WorkItemService.NewWorkItem(typeKey, title, description, null, sender.PersonId, sender.PersonId, null, null, null)
                 {
                     ExternalRef = new WorkItemService.NewExternalRef(source, externalId),
+                    DefaultChannel = "email",
                 },
                 errors,
                 cause: null,

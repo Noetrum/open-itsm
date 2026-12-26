@@ -135,6 +135,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("assignment_group_id");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("channel");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -158,10 +168,22 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(32000)")
                         .HasColumnName("description");
 
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
                     b.Property<string>("Ext")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("ext");
+
+                    b.Property<int?>("Impact")
+                        .HasColumnType("integer")
+                        .HasColumnName("impact");
+
+                    b.Property<bool?>("MajorIncident")
+                        .HasColumnType("boolean")
+                        .HasColumnName("major_incident");
 
                     b.Property<long>("Number")
                         .ValueGeneratedOnAdd()
@@ -173,9 +195,23 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("priority");
 
+                    b.Property<Guid?>("RequestedForId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_for_id");
+
                     b.Property<Guid>("RequesterId")
                         .HasColumnType("uuid")
                         .HasColumnName("requester_id");
+
+                    b.Property<string>("ResolutionCode")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("resolution_code");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("resolution_notes");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
@@ -186,6 +222,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("tsvector")
                         .HasColumnName("search_vector")
                         .HasComputedColumnSql("to_tsvector('simple', title || ' ' || coalesce(description, ''))", true);
+
+                    b.Property<int?>("Severity")
+                        .HasColumnType("integer")
+                        .HasColumnName("severity");
 
                     b.Property<string>("StateCategory")
                         .IsRequired()
@@ -198,6 +238,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasMaxLength(63)
                         .HasColumnType("character varying(63)")
                         .HasColumnName("status");
+
+                    b.Property<string>("Subcategory")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("subcategory");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -215,6 +260,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<int?>("Urgency")
+                        .HasColumnType("integer")
+                        .HasColumnName("urgency");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -230,12 +279,18 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.HasIndex("AssignmentGroupId")
                         .HasDatabaseName("ix_work_items_assignment_group_id");
 
+                    b.HasIndex("Category")
+                        .HasDatabaseName("ix_work_items_category");
+
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_work_items_created_by_id");
 
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_work_items_number");
+
+                    b.HasIndex("RequestedForId")
+                        .HasDatabaseName("ix_work_items_requested_for_id");
 
                     b.HasIndex("RequesterId")
                         .HasDatabaseName("ix_work_items_requester_id");

@@ -15,7 +15,7 @@ public sealed record Actor(Guid? PersonId, IReadOnlySet<Guid> GroupIds, Effectiv
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><c>Own</c>: the actor is the requester or the creator.</item>
+/// <item><c>Own</c>: the actor is the requester, the creator, or the person a service request is for.</item>
 /// <item><c>Assigned</c>: the actor is the assignee.</item>
 /// <item><c>Group</c>: the assignment group is one the actor belongs to.</item>
 /// <item><c>All</c>: every item.</item>
@@ -47,7 +47,7 @@ public static class WorkItemAccess
         var groups = actor.GroupIds.ToList();
 
         return w =>
-            (own && (w.RequesterId == me || w.CreatedById == me)) ||
+            (own && (w.RequesterId == me || w.CreatedById == me || w.RequestedForId == me)) ||
             (assigned && w.AssigneeId == me) ||
             (inGroup && w.AssignmentGroupId != null && groups.Contains(w.AssignmentGroupId.Value));
     }

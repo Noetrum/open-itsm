@@ -16,10 +16,11 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
     public const string OpenApiVersion = "3.1.1";
 
     /// <summary>Properties of <see cref="WorkItemDto"/>, described by hand; a test keeps them in step with the record.</summary>
-    internal static IReadOnlyList<string> ItemProperties => [.. ItemCore().Select(p => p.Key)];
+    internal static IReadOnlyList<string> ItemProperties => [.. ItemCore().Select(p => p.Key), "itil"];
 
     /// <summary>Properties of <see cref="CreateWorkItemRequest"/> except the type, which the path supplies.</summary>
-    internal static IReadOnlyList<string> CreateProperties => [.. CreateCore().Select(p => p.Key)];
+    /// <remarks>Each type's document lists only its own ITIL fields; this is all of them, as the request record has.</remarks>
+    internal static IReadOnlyList<string> CreateProperties => [.. CreateCore().Select(p => p.Key), .. CoreTypeFields.AllPaths];
 
     public async Task<JsonObject> BuildAsync(CancellationToken cancellationToken)
     {
@@ -195,6 +196,12 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
 
         properties["typeKey"] = new JsonObject { ["type"] = "string", ["const"] = type.Key };
         properties["ext"] = Ref($"{name}Ext");
+        properties["itil"] = new JsonObject
+        {
+            ["type"] = "object",
+            ["description"] = "Built-in ITIL fields; only those of this type are ever set. requestedForId appears as requestedFor.",
+            ["properties"] = ItilProperties(type, forRead: true),
+        };
         return new JsonObject
         {
             ["type"] = "object",
@@ -213,6 +220,11 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
         }
 
         properties["ext"] = Ref($"{name}Ext");
+        foreach (var (key, schema) in ItilProperties(type, forRead: false))
+        {
+            properties[key] = schema!.DeepClone();
+        }
+
         return new JsonObject
         {
             ["type"] = "object",
@@ -231,7 +243,7 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
             status["description"] = "Moves along the lifecycle: only transitions it allows succeed.";
         }
 
-        return new JsonObject
+        var patch = new JsonObject
         {
             ["type"] = "object",
             ["description"] = $"Changes to a {type.Name}, as JSON Merge Patch: send only what changes; null clears.",
@@ -247,6 +259,46 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
             },
             ["additionalProperties"] = false,
         };
+        foreach (var (key, schema) in ItilProperties(type, forRead: false))
+        {
+            patch["properties"]![key] = schema!.DeepClone();
+        }
+
+        return patch;
+    }
+
+    /// <summary>The type's built-in ITIL fields. Choice values are keys of admin-editable lists, so they aren't enumerated here.</summary>
+    private static JsonObject ItilProperties(TypeSchemaInfo type, bool forRead)
+    {
+        var properties = new JsonObject();
+        foreach (var field in CoreTypeFields.For(type.CoreTypeKey))
+        {
+            var schema = field.Kind switch
+            {
+                CoreFieldKind.Choice => WithDescription(Str(), $"{field.Label}: a value key from the '{field.ListKey}' list (GET /api/v1/lists/{field.ListKey})."
+                    + (field.ParentPath is { } parent ? $" It must belong under the chosen {parent}." : string.Empty)),
+                CoreFieldKind.Level => new JsonObject
+                {
+                    ["type"] = "integer",
+                    ["enum"] = new JsonArray([.. field.Levels!.Select(l => (JsonNode?)l.Value)]),
+                    ["description"] = $"{field.Label}: " + string.Join(", ", field.Levels!.Select(l => $"{l.Value} {l.Label}")) + ".",
+                },
+                CoreFieldKind.Boolean => new JsonObject { ["type"] = "boolean" },
+                CoreFieldKind.LongText => new JsonObject { ["type"] = "string", ["maxLength"] = field.MaxLength },
+                CoreFieldKind.Person when forRead => Ref("PersonRef"),
+                CoreFieldKind.Person => WithDescription(Uuid(), $"{field.Label}: a person id. They can see the item like its requester."),
+                CoreFieldKind.DateTime => DateTime(),
+                _ => new JsonObject(),
+            };
+            if (field.RequiredToResolve)
+            {
+                schema["description"] = ((string?)schema["description"] ?? field.Label) + " Required to resolve or close.";
+            }
+
+            properties[forRead && field.Kind == CoreFieldKind.Person ? field.Path[..^2] : field.Path] = Nullable(schema);
+        }
+
+        return properties;
     }
 
     private static List<KeyValuePair<string, JsonObject>> ItemCore() =>

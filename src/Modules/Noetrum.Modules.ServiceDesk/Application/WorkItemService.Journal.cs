@@ -273,7 +273,7 @@ public sealed partial class WorkItemService
         {
             switch (change.Path)
             {
-                case "assigneeId" or "requesterId" or "createdById":
+                case "assigneeId" or "requesterId" or "createdById" or "requestedForId":
                     AddId(personIds, change.Old);
                     AddId(personIds, change.New);
                     break;
@@ -312,7 +312,7 @@ public sealed partial class WorkItemService
         public string? Display(string path, JsonNode? value) => path switch
         {
             _ when value is null => null,
-            "assigneeId" or "requesterId" or "createdById" => AsGuid(value) is { } p ? People.GetValueOrDefault(p, "Unknown person") : null,
+            "assigneeId" or "requesterId" or "createdById" or "requestedForId" => AsGuid(value) is { } p ? People.GetValueOrDefault(p, "Unknown person") : null,
             "assignmentGroupId" => AsGuid(value) is { } g ? Groups.GetValueOrDefault(g, "Unknown group") : null,
             "status" => value is JsonValue v && v.TryGetValue<string>(out var key) ? Lifecycle?.Find(key)?.Label ?? key : null,
             _ => null,

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
 using NpgsqlTypes;
@@ -47,6 +48,15 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.TypeKey);
             item.HasIndex(w => w.Status);
             item.HasIndex(w => w.RequesterId);
+            item.Property(w => w.Category).HasMaxLength(63);
+            item.Property(w => w.Subcategory).HasMaxLength(63);
+            item.Property(w => w.Channel).HasMaxLength(63);
+            item.Property(w => w.ResolutionCode).HasMaxLength(63);
+            item.Property(w => w.ResolutionNotes).HasMaxLength(CoreTypeFields.ResolutionNotesMaxLength);
+
+            // Requested-for people see their requests like requesters do, so the access filter needs this index.
+            item.HasIndex(w => w.RequestedForId);
+            item.HasIndex(w => w.Category);
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);

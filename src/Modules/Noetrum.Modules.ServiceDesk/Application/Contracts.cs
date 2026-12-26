@@ -7,6 +7,12 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// <param name="RequesterId">Person id of the requester; defaults to the caller. Anyone else needs <c>workitems.create_on_behalf</c>.</param>
 /// <param name="AssigneeId">Requires <paramref name="AssignmentGroupId"/>, and the assignee must be a member of that group.</param>
 /// <param name="Ext">Values for admin-defined fields of the type and its ancestors.</param>
+/// <remarks>
+/// The built-in ITIL fields (category through dueAt) depend on the core type: see <c>coreFields</c> on
+/// <c>GET /types/{key}</c>. Incidents have severity, impact, urgency and majorIncident; service requests have
+/// requestedForId and dueAt; both have category, subcategory, channel and the resolution fields. Values for fields the
+/// type doesn't have are refused.
+/// </remarks>
 public sealed record CreateWorkItemRequest(
     string? TypeKey,
     string? Title,
@@ -15,7 +21,44 @@ public sealed record CreateWorkItemRequest(
     Guid? RequesterId,
     Guid? AssignmentGroupId,
     Guid? AssigneeId,
-    JsonObject? Ext);
+    JsonObject? Ext,
+    string? Category = null,
+    string? Subcategory = null,
+    string? Channel = null,
+    int? Severity = null,
+    int? Impact = null,
+    int? Urgency = null,
+    bool? MajorIncident = null,
+    string? ResolutionCode = null,
+    string? ResolutionNotes = null,
+    Guid? RequestedForId = null,
+    DateTimeOffset? DueAt = null)
+{
+    /// <summary>The ITIL values that were sent, by record path.</summary>
+    internal JsonObject ItilValues()
+    {
+        var values = new JsonObject
+        {
+            ["category"] = Category,
+            ["subcategory"] = Subcategory,
+            ["channel"] = Channel,
+            ["severity"] = Severity,
+            ["impact"] = Impact,
+            ["urgency"] = Urgency,
+            ["majorIncident"] = MajorIncident,
+            ["resolutionCode"] = ResolutionCode,
+            ["resolutionNotes"] = ResolutionNotes,
+            ["requestedForId"] = RequestedForId?.ToString(),
+            ["dueAt"] = DueAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        };
+        foreach (var key in values.Where(v => v.Value is null).Select(v => v.Key).ToList())
+        {
+            values.Remove(key);
+        }
+
+        return values;
+    }
+}
 
 public sealed record PersonRefDto(Guid Id, string DisplayName);
 
@@ -40,7 +83,29 @@ public sealed record WorkItemDto(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ResolvedAt,
     DateTimeOffset? ClosedAt,
-    JsonObject Ext);
+    JsonObject Ext,
+    WorkItemItilDto Itil);
+
+/// <summary>
+/// The built-in ITIL fields. Which ones a type has depends on its core type (see <c>coreFields</c> on
+/// <c>GET /types/{key}</c>); the others are always null. Choice values are list keys.
+/// </summary>
+/// <param name="Severity">Incidents: 1 (Critical) to 4 (Low).</param>
+/// <param name="Impact">Incidents: 1 (High) to 3 (Low).</param>
+/// <param name="Urgency">Incidents: 1 (High) to 3 (Low).</param>
+/// <param name="RequestedFor">Service requests: who the request is for; they can see it like the requester.</param>
+public sealed record WorkItemItilDto(
+    string? Category,
+    string? Subcategory,
+    string? Channel,
+    int? Severity,
+    int? Impact,
+    int? Urgency,
+    bool? MajorIncident,
+    string? ResolutionCode,
+    string? ResolutionNotes,
+    PersonRefDto? RequestedFor,
+    DateTimeOffset? DueAt);
 
 /// <param name="NextBefore">Pass as <c>before</c> to fetch the next (older) page; <c>null</c> on the last page.</param>
 public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);

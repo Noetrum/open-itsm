@@ -161,7 +161,7 @@ public sealed class ValueListsAndLifecyclesTests : IClassFixture<PostgresFixture
 
         var working = await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", """{"status":"working"}""", created.Headers.ETag!.ToString());
         Assert.Equal(HttpStatusCode.OK, working.StatusCode);
-        var done = await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", """{"status":"done"}""", working.Headers.ETag!.ToString());
+        var done = await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", """{"status":"done","resolutionCode":"solved_permanently"}""", working.Headers.ETag!.ToString());
         var closed = (await done.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
         Assert.Equal((StateCategory.Closed, "Done"), (closed.StateCategory, closed.StatusLabel));
         Assert.NotNull(closed.ClosedAt);

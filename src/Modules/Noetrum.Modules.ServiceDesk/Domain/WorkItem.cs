@@ -77,6 +77,33 @@ public sealed class WorkItem
 
     public JsonObject Ext { get; private set; }
 
+    // Built-in ITIL fields (Metadata's CoreTypeFields). Each core type uses some of them; the rest stay null.
+    // Property names match the record paths, so change detection reports them by those names.
+    public string? Category { get; private set; }
+
+    public string? Subcategory { get; private set; }
+
+    /// <summary>How the item was raised (phone, email, portal, ...).</summary>
+    public string? Channel { get; private set; }
+
+    /// <summary>Incidents: 1 (Critical) to 4 (Low).</summary>
+    public int? Severity { get; private set; }
+
+    public int? Impact { get; private set; }
+
+    public int? Urgency { get; private set; }
+
+    public bool? MajorIncident { get; private set; }
+
+    public string? ResolutionCode { get; private set; }
+
+    public string? ResolutionNotes { get; private set; }
+
+    /// <summary>Service requests: the person the request is for, who can see it like its requester.</summary>
+    public Guid? RequestedForId { get; private set; }
+
+    public DateTimeOffset? DueAt { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>; the optimistic concurrency token behind ETag / If-Match.</summary>
     [AuditIgnore]
     public uint Version { get; private set; }
@@ -93,6 +120,16 @@ public sealed class WorkItem
     public void SetPriority(int priority) => Priority = priority;
 
     public void SetExt(JsonObject ext) => Ext = ext;
+
+    public void SetClassification(string? category, string? subcategory, string? channel) =>
+        (Category, Subcategory, Channel) = (category, subcategory, channel);
+
+    public void SetImpact(int? severity, int? impact, int? urgency, bool? majorIncident) =>
+        (Severity, Impact, Urgency, MajorIncident) = (severity, impact, urgency, majorIncident);
+
+    public void SetResolution(string? code, string? notes) => (ResolutionCode, ResolutionNotes) = (code, notes);
+
+    public void SetRequest(Guid? requestedForId, DateTimeOffset? dueAt) => (RequestedForId, DueAt) = (requestedForId, dueAt);
 
     public void Assign(Guid? assignmentGroupId, Guid? assigneeId)
     {

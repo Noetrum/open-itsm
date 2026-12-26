@@ -207,6 +207,31 @@ and resolution timestamps rely on. Those categories are fixed once a lifecycle u
 recategorise a status, add a new one and deactivate the old. A work item left in a status its new
 lifecycle doesn't have can move to any active status, so it can always be repaired.
 
+## ITIL fields
+
+Incidents and service requests have built-in fields beyond title, description and priority. They differ
+by type, and types derived from incident or service request inherit them:
+
+| Field | Incident | Service request |
+|-------|----------|-----------------|
+| `category`, `subcategory` | ✓ | ✓ |
+| `channel` (phone, email, portal, chat, walk-in, monitoring, integration) | ✓ | ✓ |
+| `severity` (1 Critical to 4 Low), `impact` and `urgency` (1 High to 3 Low), `majorIncident` | ✓ | |
+| `requestedForId`: who the request is for; they can see it like its requester | | ✓ |
+| `dueAt` | | ✓ |
+| `resolutionCode` and `resolutionNotes` (shown as fulfilment code and notes on requests) | ✓ | ✓ |
+
+- Values for fields a type doesn't have (severity on a request) are refused. `GET /api/v1/types/{key}`
+  lists a type's `coreFields` with their choices; work items return them under `itil`.
+- Categories, subcategories, channels and resolution codes are value lists seeded with starter values.
+  Administrators edit them like any list (`/api/v1/lists/incident_category` and so on). Subcategory
+  values name their category in `parentKey` and must match the chosen category. These lists can't be
+  deleted while the built-in fields use them.
+- A resolution code is required when an incident or request moves to a Resolved or Closed status, and
+  can't be cleared while it stays there.
+- Email intake records the channel as email, and integrations as integration. Priority stays manual.
+- Rules can set the fields, and filters can query them.
+
 ## Automation
 
 Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never

@@ -200,7 +200,7 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         foreach (var status in new[] { "resolved", "closed" })
         {
             var current = await DeskManager.GetAsync($"/api/v1/work-items/{itemId}");
-            var patched = await DeskManager.PatchAsync($"/api/v1/work-items/{itemId}", $$"""{"status":"{{status}}"}""", current.Headers.ETag!.Tag);
+            var patched = await DeskManager.PatchAsync($"/api/v1/work-items/{itemId}", $$"""{"status":"{{status}}","resolutionCode":"solved_permanently"}""", current.Headers.ETag!.Tag);
             Assert.True(patched.IsSuccessStatusCode, await patched.Content.ReadAsStringAsync(Ct));
         }
 

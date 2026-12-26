@@ -223,6 +223,11 @@ Planned in milestones, roughly in this order:
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
   JSON) with deduplication and auto-resolve.
 
+- ITIL fields per type (built): incidents and service requests have category and subcategory
+  (editable, dependent lists), channel, resolution code and notes; incidents add severity, impact,
+  urgency and a major incident flag; requests add requested-for and a due date. Next: the same for
+  problems (root cause, workaround, known error) and changes (type, risk, planned window, backout plan).
+
 ### Phase 3: Asset discovery
 
 Discovery keeps the CMDB current without manual entry. Customer environments differ (on-prem

@@ -24,6 +24,19 @@ const item: WorkItem = {
   resolvedAt: null,
   closedAt: null,
   ext: {},
+  itil: {
+    category: null,
+    subcategory: null,
+    channel: null,
+    severity: null,
+    impact: null,
+    urgency: null,
+    majorIncident: null,
+    resolutionCode: null,
+    resolutionNotes: null,
+    requestedFor: null,
+    dueAt: null,
+  },
 };
 
 describe("WorkItemsTable", () => {
