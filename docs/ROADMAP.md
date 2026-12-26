@@ -278,7 +278,8 @@ several ways and mixed per environment:
 - Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
 - Commands (built): admin-defined one-click edits per type, applied as the person clicking.
 - Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
-  promote them between environments. Imports only add and refuse the whole package on any conflict.
+  promote them between environments. Imports add by default, or also update lists, rules and lifecycles
+  (`mode=update`); either way they never delete and refuse the whole package on any conflict.
 - Configuration-as-code API and published C# and TypeScript SDKs. Built so far: a typed TypeScript client
   (`web/packages/client`) generated from the OpenAPI document, not yet published.
 
