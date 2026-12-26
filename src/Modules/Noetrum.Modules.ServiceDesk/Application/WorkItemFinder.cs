@@ -10,7 +10,7 @@ internal sealed class WorkItemFinder(ServiceDeskDbContext db, TimeProvider timeP
     public string? Validate(string filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        return WorkItemFilter.TryParse(filter, timeProvider.GetUtcNow(), out _, out var error) ? null : error;
+        return WorkItemFilter.TryParse(filter, timeProvider.GetUtcNow(), WorkItemFilter.OperationalFields, out _, out var error) ? null : error;
     }
 
     public async Task<IReadOnlyList<WorkItemMatch>> FindAsync(IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, CancellationToken cancellationToken)
@@ -19,7 +19,7 @@ internal sealed class WorkItemFinder(ServiceDeskDbContext db, TimeProvider timeP
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
         // Filters were checked when saved; one that no longer translates (a field was unmapped) fails loudly here.
-        if (!WorkItemFilter.TryParse(filter, timeProvider.GetUtcNow(), out var predicate, out var error))
+        if (!WorkItemFilter.TryParse(filter, timeProvider.GetUtcNow(), WorkItemFilter.OperationalFields, out var predicate, out var error))
         {
             throw new ArgumentException($"The filter can't be used: {error}", nameof(filter));
         }

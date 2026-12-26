@@ -212,6 +212,9 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
 
         Assert.Contains("schedule.everyMinutes", await RejectedAsync(Rule(Unique("fast"), type, filter, everyMinutes: 5)), StringComparison.Ordinal);
         Assert.Contains("schedule.filter", await RejectedAsync(Rule(Unique("secret"), type, new Dictionary<string, object> { ["=="] = new object[] { new { var = "description" }, "x" } })), StringComparison.Ordinal);
+        // Schedules can't search what tickets say or who raised them: the run log would reveal the matches.
+        Assert.Contains("schedule.filter", await RejectedAsync(Rule(Unique("probe"), type, new Dictionary<string, object> { ["in"] = new object[] { "merger", new { var = "title" } } })), StringComparison.Ordinal);
+        Assert.Contains("schedule.filter", await RejectedAsync(Rule(Unique("who"), type, new Dictionary<string, object> { ["=="] = new object[] { new { var = "requesterId" }, Guid.NewGuid() } })), StringComparison.Ordinal);
         Assert.Contains("\"schedule\"", await RejectedAsync(new { key = Unique("nosched"), name = "No schedule", typeKey = type, triggers = OnSchedule, actions }), StringComparison.Ordinal);
         Assert.Contains("\"triggers\"", await RejectedAsync(new { key = Unique("mixed"), name = "Mixed", typeKey = type, triggers = Mixed, schedule = new { everyMinutes = 60, filter }, actions }), StringComparison.Ordinal);
         Assert.Contains("\"condition\"", await RejectedAsync(new { key = Unique("cond"), name = "Condition", typeKey = type, triggers = OnSchedule, schedule = new { everyMinutes = 60, filter }, condition = new { var = "x" }, actions }), StringComparison.Ordinal);

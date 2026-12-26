@@ -379,7 +379,9 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   the record of the action, so they're sent exactly once.
 - **Scheduled rules** have `"triggers": ["schedule"]` and a `schedule` with `everyMinutes` (15 to 10080) and a
   `filter` (see [Filters](#filters)), such as unresolved items untouched for three days. Instead of a condition,
-  the filter chooses the items, in the database. The rule acts on each matching item once, and again only after the
+  the filter chooses the items, in the database. Schedule filters may only use operational fields (type, status,
+  state, priority, assignment, dates and ITIL codes), not titles or the people a ticket is for: Automation Admins
+  can't read tickets, and every match shows in the run log. The rule acts on each matching item once, and again only after the
   item changes (its own changes don't count), at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
   least recently changed first. Each item is checked again just before the rule acts, and runs appear in the log
   as `automation.scheduled`. With several servers, each turn of a rule runs on one of them. `Automation:RunScheduler`

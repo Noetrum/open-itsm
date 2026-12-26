@@ -62,7 +62,16 @@ public sealed partial class ScheduledRuleRunner(
                 continue;
             }
 
-            queued += await RunAsync(rule, allTypes, settings, now, cancellationToken);
+            try
+            {
+                queued += await RunAsync(rule, allTypes, settings, now, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Each rule is its own unit of work: one failing (say, deleted mid-poll) mustn't stop the others.
+                db.ChangeTracker.Clear();
+                LogRuleFailed(logger, rule.Key, ex);
+            }
         }
 
         return queued;
@@ -111,7 +120,7 @@ public sealed partial class ScheduledRuleRunner(
         }
 
         var ids = matches.Select(m => m.Id).ToList();
-        var done = await ActedOnAsync(db, rule.Id, ids, cancellationToken);
+        var done = await ActedOnAsync(db, rule.Id, ids, now, cancellationToken);
         var toQueue = matches.Where(m => !AlreadyActedOn(done, m)).Take(settings.MaxScheduledItemsPerRun).ToList();
         foreach (var match in toQueue)
         {
@@ -128,15 +137,21 @@ public sealed partial class ScheduledRuleRunner(
         return toQueue.Count;
     }
 
+    /// <summary>How long an unfinished run counts as under way; older ones lost their outbox message.</summary>
+    internal static readonly TimeSpan StaleRunAfter = TimeSpan.FromHours(6);
+
     /// <summary>The rule's latest scheduled run on each of these items: still running, or when it finished.</summary>
     internal static async Task<Dictionary<Guid, (bool Running, DateTimeOffset? LastFinished)>> ActedOnAsync(
-        AutomationDbContext db, Guid ruleId, IReadOnlyCollection<Guid> workItemIds, CancellationToken cancellationToken) =>
-        (await db.Runs.AsNoTracking()
+        AutomationDbContext db, Guid ruleId, IReadOnlyCollection<Guid> workItemIds, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var staleBefore = now - StaleRunAfter;
+        return (await db.Runs.AsNoTracking()
             .Where(r => r.RuleId == ruleId && r.EventType == AutomationRule.ScheduledEvent && workItemIds.Contains(r.WorkItemId))
             .GroupBy(r => r.WorkItemId)
-            .Select(g => new { g.Key, Running = g.Any(r => r.FinishedAt == null), LastFinished = g.Max(r => r.FinishedAt) })
+            .Select(g => new { g.Key, Running = g.Any(r => r.FinishedAt == null && r.StartedAt > staleBefore), LastFinished = g.Max(r => r.FinishedAt) })
             .ToListAsync(cancellationToken))
-        .ToDictionary(x => x.Key, x => (x.Running, x.LastFinished));
+            .ToDictionary(x => x.Key, x => (x.Running, x.LastFinished));
+    }
 
     /// <summary>
     /// Whether the rule already handled the item as it is now: a run is under way, or one finished after the item's
@@ -150,6 +165,9 @@ public sealed partial class ScheduledRuleRunner(
 
     [LoggerMessage(EventId = 5201, Level = LogLevel.Warning, Message = "Scheduled automation rule {RuleKey} has a filter that can no longer run: {Error}")]
     private static partial void LogFilterBroken(ILogger logger, string ruleKey, string error);
+
+    [LoggerMessage(EventId = 5203, Level = LogLevel.Error, Message = "Scheduled automation rule {RuleKey} failed this turn")]
+    private static partial void LogRuleFailed(ILogger logger, string ruleKey, Exception exception);
 
     [LoggerMessage(EventId = 5202, Level = LogLevel.Warning, Message = "Scheduled automation rule {RuleKey} matched at least {Cap} work items; later ones wait (Automation:MaxScheduledCandidates)")]
     private static partial void LogCandidateCap(ILogger logger, string ruleKey, int cap);

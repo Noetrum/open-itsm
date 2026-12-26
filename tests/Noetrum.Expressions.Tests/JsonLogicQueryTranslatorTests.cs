@@ -77,6 +77,10 @@ public sealed class JsonLogicQueryTranslatorTests
     [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [1.5, "days"]}]}""", "whole number")]
     [InlineData("""{"<": [{"var": "dueAt"}, {"ago": 3}]}""", "whole number")]
     [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [6000, "weeks"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [2147483647, "minutes"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [2147483647, "hours"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"fromNow": [2147483647, "days"]}]}""", "at most 36500 days")]
+    [InlineData("""{"<": [{"var": "dueAt"}, {"ago": [2147483647, "weeks"]}]}""", "at most 36500 days")]
     [InlineData("""{"<": [{"ago": [1, "days"]}, {"ago": [2, "days"]}]}""", "at least one field")]
     public void Bad_relative_times_report_why(string rule, string expectedError)
     {

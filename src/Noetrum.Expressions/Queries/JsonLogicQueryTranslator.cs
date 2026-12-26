@@ -214,7 +214,7 @@ public static class JsonLogicQueryTranslator
         }
 
         /// <summary><c>{"ago": [3, "days"]}</c> or <c>{"fromNow": [3, "days"]}</c> as a constant of the date field's type.</summary>
-        private ConstantExpression Relative(string operation, IReadOnlyList<JsonNode?> args, Type? targetType)
+        private MemberExpression Relative(string operation, IReadOnlyList<JsonNode?> args, Type? targetType)
         {
             var target = targetType is null ? null : Nullable.GetUnderlyingType(targetType) ?? targetType;
             if (target != typeof(DateTimeOffset) && target != typeof(DateTime))
@@ -233,23 +233,26 @@ public static class JsonLogicQueryTranslator
                 throw new JsonLogicException($"'{operation}' takes a whole number and a unit, e.g. {{\"{operation}\": [3, \"days\"]}}.");
             }
 
-            var span = unit switch
+            // Checked in whole units before building the TimeSpan, which would overflow on huge amounts.
+            var minutesPerUnit = unit switch
             {
-                "minutes" => TimeSpan.FromMinutes(amount),
-                "hours" => TimeSpan.FromHours(amount),
-                "days" => TimeSpan.FromDays(amount),
-                "weeks" => TimeSpan.FromDays(7.0 * amount),
+                "minutes" => 1L,
+                "hours" => 60L,
+                "days" => 1440L,
+                "weeks" => 10080L,
                 _ => throw new JsonLogicException($"'{operation}' units are minutes, hours, days or weeks, not '{unit}'."),
             };
-            if (span > TimeSpan.FromDays(MaxRelativeDays))
+            if (amount * minutesPerUnit > MaxRelativeDays * 1440L)
             {
                 throw new JsonLogicException($"'{operation}' can reach at most {MaxRelativeDays} days.");
             }
 
+            var span = TimeSpan.FromMinutes(amount * minutesPerUnit);
             var moment = operation == "ago" ? current - span : current + span;
+            // A field of a captured object, not a constant, so EF sends it as a parameter and reuses the compiled query.
             return target == typeof(DateTime)
-                ? Expression.Constant(moment.UtcDateTime, typeof(DateTime))
-                : Expression.Constant(moment.ToUniversalTime(), typeof(DateTimeOffset));
+                ? Expression.Field(Expression.Constant(new Captured<DateTime>(moment.UtcDateTime)), nameof(Captured<DateTime>.Value))
+                : Expression.Field(Expression.Constant(new Captured<DateTimeOffset>(moment.ToUniversalTime())), nameof(Captured<DateTimeOffset>.Value));
         }
 
         private static (Expression Left, Expression Right) Unify(Expression left, Expression right)
@@ -293,6 +296,12 @@ public static class JsonLogicQueryTranslator
             JsonValueKind.True or JsonValueKind.False => typeof(bool),
             _ => typeof(object),
         };
+    }
+
+    /// <summary>Holds a value the way a lambda closure would, which query providers parameterize.</summary>
+    private sealed class Captured<TValue>(TValue value)
+    {
+        public readonly TValue Value = value;
     }
 
     internal static object? ConvertLiteral(JsonNode? node, Type type)

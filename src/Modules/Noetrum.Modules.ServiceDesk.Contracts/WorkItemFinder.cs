@@ -5,7 +5,9 @@ public sealed record WorkItemMatch(Guid Id, DateTimeOffset UpdatedAt);
 
 /// <summary>
 /// Finds work items with the work item list's JSON Logic filter, for background work such as scheduled automation.
-/// It ignores row-level scope, so callers must not show what it finds to anyone who couldn't read the items.
+/// It ignores row-level scope, so callers must not show what it finds to anyone who couldn't read the items, and it
+/// only offers operational fields (state, priority, type, assignment, dates, ITIL codes): not titles or the people
+/// a ticket is for.
 /// </summary>
 public interface IWorkItemFinder
 {

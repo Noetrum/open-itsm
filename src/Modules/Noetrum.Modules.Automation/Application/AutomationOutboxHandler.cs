@@ -140,7 +140,7 @@ internal sealed partial class AutomationOutboxHandler(
             return false;
         }
 
-        var done = await ScheduledRuleRunner.ActedOnAsync(db, rule.Id, [item.Id], cancellationToken);
+        var done = await ScheduledRuleRunner.ActedOnAsync(db, rule.Id, [item.Id], timeProvider.GetUtcNow(), cancellationToken);
         if (ScheduledRuleRunner.AlreadyActedOn(done, match))
         {
             LogScheduleSkipped(logger, rule.Key, item.Id, "the rule already acted on it since it last changed");
