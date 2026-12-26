@@ -56,9 +56,14 @@ export function CmdbPage() {
       <div className="flex items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Configuration items</h1>
         {canManageCmdb(me.data) && (
-          <Link to="/cmdb/new" className={linkButton}>
-            New item
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/cmdb/import" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+              Import CSV
+            </Link>
+            <Link to="/cmdb/new" className={linkButton}>
+              New item
+            </Link>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-4">

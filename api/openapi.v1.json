@@ -1442,6 +1442,69 @@
         }
       }
     },
+    "/api/v1/cmdb/items/import": {
+      "post": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Create up to 500 items at once, all or nothing: any invalid row refuses the import, with errors by row (rows[3].name). Rows naming an existing item of the same type and name are left alone. Set dryRun to check without saving.",
+        "operationId": "ImportConfigurationItems",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportConfigurationItemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cmdb/items/external/{externalId}": {
       "get": {
         "tags": [
@@ -10087,6 +10150,65 @@
           }
         }
       },
+      "CiImportOutcome": {
+        "enum": [
+          "Created",
+          "Existing",
+          "WouldCreate"
+        ]
+      },
+      "CiImportResult": {
+        "required": [
+          "dryRun",
+          "created",
+          "existing",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "existing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CiImportRowResult"
+            }
+          }
+        }
+      },
+      "CiImportRowResult": {
+        "required": [
+          "row",
+          "outcome",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CiImportOutcome"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "CiStatus": {
         "enum": [
           "Active",
@@ -11655,6 +11777,27 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "ImportConfigurationItemsRequest": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateConfigurationItemRequest"
+            }
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

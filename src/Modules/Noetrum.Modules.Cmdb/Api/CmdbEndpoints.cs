@@ -122,6 +122,13 @@ internal static class CmdbEndpoints
     public static async Task<Results<NoContent, NotFound>> Unlink(Guid id, Guid itemId, WorkItemLinkService service, CancellationToken cancellationToken) =>
         await service.UnlinkAsync(id, itemId, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
 
+    public static async Task<Results<Ok<CiImportResult>, ValidationProblem, ProblemHttpResult>> Import(
+        ImportConfigurationItemsRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ImportAsync(request, cancellationToken);
+        return result.Value is { } imported ? TypedResults.Ok(imported) : ToProblem<Ok<CiImportResult>>(result.Error);
+    }
+
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)
         where TSuccess : IResult => error?.Kind switch

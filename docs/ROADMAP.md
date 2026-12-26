@@ -220,7 +220,8 @@ Planned in milestones, roughly in this order:
   work items, respecting work item access; `cmdb.read`/`cmdb.manage` and a CMDB Manager role.
   Web: a CMDB page, item pages with relationships, and configuration items on work items; item forms
   edit the type's extension fields with its rules applied live. Integrations sync items by their own
-  ids, and `ci.*` events reach clients that also hold `cmdb.read` (built). Next: CSV import.
+  ids, and `ci.*` events reach clients that also hold `cmdb.read`, and CMDB Managers import CSV
+  files, checked row by row and saved all or nothing (built).
 - Scheduled rules and saved views built on the SQL translator.
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
   JSON) with deduplication and auto-resolve.

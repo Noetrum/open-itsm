@@ -466,6 +466,12 @@ the items they're about.
 - **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
+- **Import.** `POST /api/v1/cmdb/items/import` with `{"rows": [...], "dryRun": true}` creates up to 500
+  items, each as for a single create. Any invalid row refuses the whole import, with errors by row
+  (`rows[3].name`). Rows naming an existing item of the same type and name (ignoring case) are left
+  alone, so a file can be imported again. `dryRun` checks without saving. In the web app, CMDB
+  Managers import a CSV file of one type: a header row with `name`, `description`, `status` and the
+  type's fields by key or label, checked before anything is saved.
 - **Relationships.** Directed, and read "source kind target": `DependsOn`, `RunsOn`, `HostedOn`,
   `ConnectedTo`, `Contains`, `Uses`. Each item lists them in both directions. Duplicates, self
   links and new links to retired items are refused.

@@ -4,6 +4,7 @@ import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
 import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from "./ApprovalPoliciesPage";
 import { ApprovalsPage } from "./ApprovalsPage";
+import { CmdbImportPage } from "./CmdbImportPage";
 import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
 import { ArticlePage, KnowledgePage, NewArticlePage } from "./KnowledgePage";
@@ -110,6 +111,8 @@ const cmdbRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb", 
 
 const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/new", component: NewCiPage });
 
+const cmdbImportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/import", component: CmdbImportPage });
+
 const ciRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cmdb/$id",
@@ -191,6 +194,7 @@ export const router = createRouter({
     articleRoute,
     cmdbRoute,
     newCiRoute,
+    cmdbImportRoute,
     ciRoute,
     notificationsRoute,
     approvalsRoute,

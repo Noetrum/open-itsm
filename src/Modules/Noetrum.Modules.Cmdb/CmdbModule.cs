@@ -46,6 +46,12 @@ public static class CmdbModule
             .WithSummary("Create a configuration item of a concrete configuration item type. The type's rules run and its fields are validated.")
             .RequirePermission(CorePermissions.CmdbManage);
 
+        cmdb.MapPost("/items/import", CmdbEndpoints.Import)
+            .WithName("ImportConfigurationItems")
+            .WithSummary("Create up to 500 items at once, all or nothing: any invalid row refuses the import, with errors by row (rows[3].name). "
+                + "Rows naming an existing item of the same type and name are left alone. Set dryRun to check without saving.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
         cmdb.MapPut("/items/{id:guid}", CmdbEndpoints.Update)
             .WithName("UpdateConfigurationItem")
             .WithSummary("Replace a configuration item's fields (not its type). Requires If-Match. Retire items by setting status Retired.")

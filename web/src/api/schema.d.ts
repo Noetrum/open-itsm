@@ -319,6 +319,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create up to 500 items at once, all or nothing: any invalid row refuses the import, with errors by row (rows[3].name). Rows naming an existing item of the same type and name are left alone. Set dryRun to check without saving. */
+        post: operations["ImportConfigurationItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/items/external/{externalId}": {
         parameters: {
             query?: never;
@@ -2022,6 +2039,23 @@ export interface components {
             name: string;
         };
         /** @enum {unknown} */
+        CiImportOutcome: "Created" | "Existing" | "WouldCreate";
+        CiImportResult: {
+            dryRun: boolean;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            existing: number;
+            rows: components["schemas"]["CiImportRowResult"][];
+        };
+        CiImportRowResult: {
+            /** Format: int32 */
+            row: number;
+            outcome: components["schemas"]["CiImportOutcome"];
+            /** Format: uuid */
+            id: null | string;
+        };
+        /** @enum {unknown} */
         CiStatus: "Active" | "Inactive" | "Retired";
         ClientPermissionsDto: {
             clientId: string;
@@ -2368,6 +2402,11 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        ImportConfigurationItemsRequest: {
+            rows: null | components["schemas"]["CreateConfigurationItemRequest"][];
+            /** @default false */
+            dryRun: boolean;
         };
         IntegrationClientDto: {
             clientId: string;
@@ -4062,6 +4101,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportConfigurationItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportConfigurationItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiImportResult"];
                 };
             };
             /** @description Bad Request */

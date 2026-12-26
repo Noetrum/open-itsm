@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Noetrum.Modules.Cmdb.Domain;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -29,6 +30,31 @@ public sealed record ConfigurationItemPage(IReadOnlyList<ConfigurationItemSummar
 
 /// <param name="Status">Defaults to Active.</param>
 public sealed record CreateConfigurationItemRequest(string? TypeKey, string? Name, string? Description, CiStatus? Status, Guid? OwnerGroupId, JsonObject? Ext);
+
+/// <param name="Rows">Up to 500 items to create, each as for a single create.</param>
+/// <param name="DryRun">Validate every row and report what would happen, without saving anything.</param>
+public sealed record ImportConfigurationItemsRequest(IReadOnlyList<CreateConfigurationItemRequest?>? Rows, bool DryRun = false);
+
+/// <summary>What an import did with a row.</summary>
+/// <remarks>A code vocabulary that may gain values; show unknown outcomes as they are.</remarks>
+[JsonConverter(typeof(JsonStringEnumConverter<CiImportOutcome>))]
+public enum CiImportOutcome
+{
+    /// <summary>A new item was created.</summary>
+    Created,
+
+    /// <summary>An item of the same type and name already exists; it was left alone.</summary>
+    Existing,
+
+    /// <summary>A dry run: the row is valid and would create an item.</summary>
+    WouldCreate,
+}
+
+/// <param name="Row">The row's position in the request, from 0.</param>
+/// <param name="Id">The created or existing item; null in a dry run for new items.</param>
+public sealed record CiImportRowResult(int Row, CiImportOutcome Outcome, Guid? Id);
+
+public sealed record CiImportResult(bool DryRun, int Created, int Existing, IReadOnlyList<CiImportRowResult> Rows);
 
 /// <summary>Replaces the item's fields; its type can't change.</summary>
 public sealed record UpdateConfigurationItemRequest(string? Name, string? Description, CiStatus? Status, Guid? OwnerGroupId, JsonObject? Ext);

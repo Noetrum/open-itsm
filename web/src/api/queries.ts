@@ -706,6 +706,19 @@ export function useCreateConfigurationItem() {
   });
 }
 
+export type CiImportResult = Schemas["CiImportResult"];
+
+/** Creates many configuration items at once, all or nothing; with dryRun, only checks them (needs cmdb.manage). */
+export function useImportConfigurationItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["ImportConfigurationItemsRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items/import", { body: request })),
+    onSuccess: (result) => {
+      if (!result.dryRun) void queryClient.invalidateQueries({ queryKey: ["cmdb"] });
+    },
+  });
+}
+
 export function useUpdateConfigurationItem() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -95,6 +95,22 @@ public sealed partial class CmdbService(
     private async Task<CmdbResult<VersionedConfigurationItem>> CreateAsync(
         CreateConfigurationItemRequest request, (string Source, string Id)? external, CancellationToken cancellationToken)
     {
+        var built = await BuildAsync(request, external, cancellationToken);
+        if (built.Value is not { } item)
+        {
+            return built.Error!;
+        }
+
+        Add(item);
+        await db.SaveChangesAsync(cancellationToken);
+        LogCreated(logger, item.Id, item.TypeKey);
+        return await ToVersionedAsync(item, cancellationToken);
+    }
+
+    /// <summary>A validated new item with its type's rules applied, not yet added.</summary>
+    private async Task<CmdbResult<ConfigurationItem>> BuildAsync(
+        CreateConfigurationItemRequest request, (string Source, string Id)? external, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
@@ -114,16 +130,13 @@ public sealed partial class CmdbService(
             item.LinkExternal(link.Source, link.Id);
         }
 
-        if (await PrepareAsync(item, previous: null, cancellationToken) is { } invalid)
-        {
-            return invalid;
-        }
+        return await PrepareAsync(item, previous: null, cancellationToken) is { } invalid ? invalid : item;
+    }
 
+    private void Add(ConfigurationItem item)
+    {
         db.Items.Add(item);
-        db.EnqueueEvent(CmdbEvents.Created, new CmdbEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, item.Status.ToString(), item.ExternalSource), now);
-        await db.SaveChangesAsync(cancellationToken);
-        LogCreated(logger, item.Id, item.TypeKey);
-        return await ToVersionedAsync(item, cancellationToken);
+        db.EnqueueEvent(CmdbEvents.Created, new CmdbEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, item.Status.ToString(), item.ExternalSource), item.CreatedAt);
     }
 
     public async Task<CmdbResult<VersionedConfigurationItem>> UpdateAsync(Guid id, UpdateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
