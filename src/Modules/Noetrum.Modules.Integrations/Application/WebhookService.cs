@@ -8,6 +8,7 @@ using Noetrum.Expressions;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.Integrations.Application;
 
@@ -82,7 +83,7 @@ public sealed class WebhookService(
 
         var now = timeProvider.GetUtcNow();
         var secret = WebhookSignatures.NewSecret();
-        var webhook = new WebhookSubscription(Guid.CreateVersion7(now), client.Id, details.Name, details.Url, secret, now);
+        var webhook = new WebhookSubscription(OrderedIds.Next(now), client.Id, details.Name, details.Url, secret, now);
         webhook.Update(details.Name, details.Url, details.EventTypes, details.Condition, isEnabled: true, now);
         db.Webhooks.Add(webhook);
         await db.SaveChangesAsync(cancellationToken);

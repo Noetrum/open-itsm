@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Noetrum.SharedKernel.Auditing;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Persistence.Auditing;
 
@@ -88,7 +89,7 @@ internal sealed class AuditingInterceptor(IAuditActorAccessor actorAccessor, Tim
             }
 
             context.Add(new AuditEntry(
-                Guid.CreateVersion7(now),
+                OrderedIds.Next(now),
                 now,
                 actor.Id,
                 actor.Kind,

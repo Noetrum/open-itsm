@@ -5,6 +5,7 @@ using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -93,7 +94,7 @@ public sealed partial class WorkItemLinkService(
         }
 
         var now = timeProvider.GetUtcNow();
-        db.WorkItemLinks.Add(new WorkItemLink(Guid.CreateVersion7(now), workItemId, itemId, person.Id, now));
+        db.WorkItemLinks.Add(new WorkItemLink(OrderedIds.Next(now), workItemId, itemId, person.Id, now));
         try
         {
             await db.SaveChangesAsync(cancellationToken);

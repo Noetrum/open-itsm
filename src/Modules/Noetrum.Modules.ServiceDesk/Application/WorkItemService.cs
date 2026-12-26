@@ -108,7 +108,7 @@ public sealed partial class WorkItemService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var item = WorkItem.Create(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
+        var item = WorkItem.Create(OrderedIds.Next(now), type.Key, type.CoreTypeKey, title!, NullIfBlank(request.Description),
             priority, request.RequesterId, request.CreatedById, now, request.Ext?.DeepClone().AsObject(), initial.Key, initial.Category);
         item.Assign(group, assignee);
 
@@ -137,7 +137,7 @@ public sealed partial class WorkItemService(
         if (request.ExternalRef is { } externalRef)
         {
             // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
-            db.ExternalRefs.Add(new ExternalRef(Guid.CreateVersion7(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
+            db.ExternalRefs.Add(new ExternalRef(OrderedIds.Next(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
         }
 
         db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null, item.StateCategory.ToString()), now);

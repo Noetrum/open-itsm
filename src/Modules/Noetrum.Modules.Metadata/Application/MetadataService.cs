@@ -7,6 +7,7 @@ using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Modules.Metadata.Rules;
 using Noetrum.Modules.Metadata.Validation;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using static Noetrum.Modules.Metadata.Application.MetadataChecks;
 
 namespace Noetrum.Modules.Metadata.Application;
@@ -610,7 +611,7 @@ public sealed partial class MetadataService(
         return null;
     }
 
-    private Guid NewId() => Guid.CreateVersion7(timeProvider.GetUtcNow());
+    private Guid NewId() => OrderedIds.Next(timeProvider.GetUtcNow());
 
     [LoggerMessage(EventId = 3200, Level = LogLevel.Information, Message = "Created type {TypeKey} deriving from {ParentKey}")]
     private static partial void LogTypeCreated(ILogger logger, string typeKey, string parentKey);

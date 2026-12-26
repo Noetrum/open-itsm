@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.Metadata.Domain;
+using Noetrum.SharedKernel.Domain;
 using static Noetrum.Modules.Metadata.Application.MetadataChecks;
 
 namespace Noetrum.Modules.Metadata.Application;
@@ -296,7 +297,7 @@ public sealed partial class ValueListService(
             ParentKey = item.ParentKey,
         };
 
-    private Guid NewId() => Guid.CreateVersion7(timeProvider.GetUtcNow());
+    private Guid NewId() => OrderedIds.Next(timeProvider.GetUtcNow());
 
     [LoggerMessage(EventId = 3210, Level = LogLevel.Information, Message = "Created value list {ListKey} with {Count} values")]
     private static partial void LogListCreated(ILogger logger, string listKey, int count);

@@ -6,6 +6,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.Integrations.Application;
@@ -90,7 +91,7 @@ public sealed class IntegrationClientService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var client = new IntegrationClient(Guid.CreateVersion7(now), clientId, (request.Name ?? string.Empty).Trim(), request.Description?.Trim() ?? string.Empty, now);
+        var client = new IntegrationClient(OrderedIds.Next(now), clientId, (request.Name ?? string.Empty).Trim(), request.Description?.Trim() ?? string.Empty, now);
         client.Update(client.Name, client.Description, isEnabled: true, request.RateLimitPerMinute, now);
         db.Clients.Add(client);
         try
@@ -266,7 +267,7 @@ public sealed class IntegrationClientService(
         }
 
         var (secret, prefix, hash) = ApiKeySecrets.Generate();
-        var key = new ApiKey(Guid.CreateVersion7(now), client.Id, name, prefix, hash, now, expiresAt) { Permissions = permissions };
+        var key = new ApiKey(OrderedIds.Next(now), client.Id, name, prefix, hash, now, expiresAt) { Permissions = permissions };
         db.ApiKeys.Add(key);
         await db.SaveChangesAsync(cancellationToken);
 

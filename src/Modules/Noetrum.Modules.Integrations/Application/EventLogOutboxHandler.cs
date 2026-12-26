@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Expressions;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.Integrations.Application;
@@ -72,7 +73,7 @@ internal sealed partial class EventLogOutboxHandler(
                 continue;
             }
 
-            db.WebhookDeliveries.Add(new WebhookDelivery(Guid.CreateVersion7(now), subscription.Id, evt.Id, evt.Type, now));
+            db.WebhookDeliveries.Add(new WebhookDelivery(OrderedIds.Next(now), subscription.Id, evt.Id, evt.Type, now));
             count++;
         }
 

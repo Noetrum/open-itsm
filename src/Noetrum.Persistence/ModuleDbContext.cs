@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Noetrum.Persistence.Auditing;
 using Noetrum.Persistence.Outbox;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Persistence;
@@ -33,7 +34,7 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
     public void EnqueueEvent(string type, object payload, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        OutboxMessages.Add(new OutboxMessage(Guid.CreateVersion7(occurredAt), type, JsonSerializer.Serialize(payload, payload.GetType(), EventJson), occurredAt));
+        OutboxMessages.Add(new OutboxMessage(OrderedIds.Next(occurredAt), type, JsonSerializer.Serialize(payload, payload.GetType(), EventJson), occurredAt));
     }
 
     /// <summary>

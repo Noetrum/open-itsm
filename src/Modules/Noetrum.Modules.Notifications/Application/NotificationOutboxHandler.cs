@@ -9,6 +9,7 @@ using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.Sla.Contracts;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 using Npgsql;
 
@@ -108,7 +109,7 @@ internal sealed partial class NotificationOutboxHandler(
         var emails = 0;
         foreach (var (recipient, kind) in planned)
         {
-            var notification = new Notification(Guid.CreateVersion7(now), recipient, kind, item.Id, item.Number,
+            var notification = new Notification(OrderedIds.Next(now), recipient, kind, item.Id, item.Number,
                 NotificationText.Summary(kind, item, actorName, groupName, publicNote, evt.SlaTimer, evt.Automation?.RuleName),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
                 shownText is null ? null : NotificationText.Excerpt(shownText),
@@ -118,7 +119,7 @@ internal sealed partial class NotificationOutboxHandler(
             if (settings.Enabled && settings.AppBaseUrl is { } baseUrl && people[recipient].Email is { Length: > 0 } address
                 && !(muted.TryGetValue(recipient, out var kinds) && kinds.Contains(kind)))
             {
-                db.Emails.Add(new EmailMessage(Guid.CreateVersion7(now), notification.Id, recipient, address,
+                db.Emails.Add(new EmailMessage(OrderedIds.Next(now), notification.Id, recipient, address,
                     NotificationText.Subject(notification), NotificationText.EmailBody(notification, baseUrl, shownText), now));
                 emails++;
             }

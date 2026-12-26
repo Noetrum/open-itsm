@@ -9,6 +9,7 @@ using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -106,7 +107,7 @@ public sealed partial class CmdbService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var item = new ConfigurationItem(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, name!, description, request.Status ?? CiStatus.Active,
+        var item = new ConfigurationItem(OrderedIds.Next(now), type.Key, type.CoreTypeKey, name!, description, request.Status ?? CiStatus.Active,
             request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], now);
         if (external is { } link)
         {
@@ -269,7 +270,7 @@ public sealed partial class CmdbService(
             return CmdbError.Conflict($"An item can have at most {max} relationships. Remove some first.");
         }
 
-        var relationship = new CiRelationship(Guid.CreateVersion7(timeProvider.GetUtcNow()), sourceId, request.Kind!.Value, target.Id, timeProvider.GetUtcNow());
+        var relationship = new CiRelationship(OrderedIds.Next(timeProvider.GetUtcNow()), sourceId, request.Kind!.Value, target.Id, timeProvider.GetUtcNow());
         db.Relationships.Add(relationship);
         try
         {

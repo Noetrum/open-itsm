@@ -5,6 +5,7 @@ using Noetrum.Modules.Knowledge.Data;
 using Noetrum.Modules.Knowledge.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using NpgsqlTypes;
 
 namespace Noetrum.Modules.Knowledge.Application;
@@ -100,7 +101,7 @@ public sealed partial class ArticleService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var article = new Article(Guid.CreateVersion7(now), title!, summary, body!, request.Audience ?? ArticleAudience.Internal, person.Id, now);
+        var article = new Article(OrderedIds.Next(now), title!, summary, body!, request.Audience ?? ArticleAudience.Internal, person.Id, now);
         db.Articles.Add(article);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, article.Id, article.Audience);

@@ -8,6 +8,7 @@ using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence.Auditing;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
@@ -76,7 +77,7 @@ public sealed partial class WorkItemService
         }
 
         var now = timeProvider.GetUtcNow();
-        var note = Note.ByPerson(Guid.CreateVersion7(now), id, body!, request.Visibility!.Value, me, now);
+        var note = Note.ByPerson(OrderedIds.Next(now), id, body!, request.Visibility!.Value, me, now);
         return await SaveNoteAsync(note, item.TypeKey, cause: null, cancellationToken);
     }
 
@@ -92,7 +93,7 @@ public sealed partial class WorkItemService
         }
 
         var now = timeProvider.GetUtcNow();
-        var note = Note.ByAutomation(noteId ?? Guid.CreateVersion7(now), item.Id, text!, visibility, ruleKey, now);
+        var note = Note.ByAutomation(noteId ?? OrderedIds.Next(now), item.Id, text!, visibility, ruleKey, now);
         return await SaveNoteAsync(note, item.TypeKey, cause, cancellationToken);
     }
 

@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Modules.People.Domain;
+using Noetrum.SharedKernel.Domain;
 using Group = Noetrum.Modules.People.Domain.Group;
 
 namespace Noetrum.Modules.People.Application;
@@ -123,7 +124,7 @@ public sealed partial class PeopleService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var group = new Group(Guid.CreateVersion7(now), key, name, description, externalId, now);
+        var group = new Group(OrderedIds.Next(now), key, name, description, externalId, now);
         db.Groups.Add(group);
         try
         {
@@ -158,7 +159,7 @@ public sealed partial class PeopleService(
         var membership = await db.Memberships.SingleOrDefaultAsync(m => m.GroupId == groupId && m.PersonId == personId, cancellationToken);
         if (membership is null)
         {
-            db.Memberships.Add(new GroupMembership(Guid.CreateVersion7(timeProvider.GetUtcNow()), groupId, personId, MembershipSource.Manual, timeProvider.GetUtcNow()));
+            db.Memberships.Add(new GroupMembership(OrderedIds.Next(timeProvider.GetUtcNow()), groupId, personId, MembershipSource.Manual, timeProvider.GetUtcNow()));
         }
         else if (membership.Source != MembershipSource.Manual)
         {

@@ -6,6 +6,7 @@ using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Modules.Sla.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.Sla.Application;
@@ -57,7 +58,7 @@ public sealed partial class SlaPolicyService(
             return Duplicate(request.Key);
         }
 
-        var policy = new SlaPolicy(Guid.CreateVersion7(timeProvider.GetUtcNow()), request.Key, spec.Name.Trim(), spec.TypeKey, calendar);
+        var policy = new SlaPolicy(OrderedIds.Next(timeProvider.GetUtcNow()), request.Key, spec.Name.Trim(), spec.TypeKey, calendar);
         spec.ApplyTo(policy, calendar);
         db.Policies.Add(policy);
         try

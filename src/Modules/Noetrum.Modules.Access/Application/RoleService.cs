@@ -6,6 +6,7 @@ using Noetrum.Modules.Access.Data;
 using Noetrum.Modules.Access.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.Access.Application;
 
@@ -98,7 +99,7 @@ public sealed partial class RoleService(
         var privileged = permissions.IsPrivileged(grants);
 
         var now = timeProvider.GetUtcNow();
-        var role = new CustomRole(Guid.CreateVersion7(now), key, request.Name!.Trim(), request.Description?.Trim() ?? string.Empty,
+        var role = new CustomRole(OrderedIds.Next(now), key, request.Name!.Trim(), request.Description?.Trim() ?? string.Empty,
             CustomRole.ToJson(grants), privileged, now);
         db.Roles.Add(role);
         await db.SaveChangesAsync(cancellationToken);
@@ -277,7 +278,7 @@ public sealed partial class RoleService(
             return AccessError.Conflict("That role is already assigned there.");
         }
 
-        var assignment = new RoleAssignment(Guid.CreateVersion7(now), role.Key, request.PersonId, request.GroupId, request.ExpiresAt, reason, me.Id, now);
+        var assignment = new RoleAssignment(OrderedIds.Next(now), role.Key, request.PersonId, request.GroupId, request.ExpiresAt, reason, me.Id, now);
         db.Assignments.Add(assignment);
         await db.SaveChangesAsync(cancellationToken);
 
