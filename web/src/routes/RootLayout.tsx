@@ -109,6 +109,16 @@ function IntegrationsLink() {
   );
 }
 
+function RolesLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "roles.read")) return null;
+  return (
+    <Link to="/roles" className={navLink}>
+      Roles
+    </Link>
+  );
+}
+
 function SlaLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
@@ -209,6 +219,7 @@ export function RootLayout() {
               <MetadataPackageLink />
               <AuditLink />
               <IntegrationsLink />
+              <RolesLink />
           <ApprovalPoliciesLink />
           <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10" onClick={() => void signOut()}>

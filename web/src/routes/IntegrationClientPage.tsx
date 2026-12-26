@@ -136,6 +136,9 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
         </p>
       ) : catalog.isPending || current.isPending ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : catalog.isError ? (
+        // Listing permissions needs roles.read.
+        <ErrorText error={catalog.error} />
       ) : (
         <>
           <fieldset className="grid gap-1 sm:grid-cols-2">

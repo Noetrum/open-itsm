@@ -1,0 +1,78 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, unwrap, type Schemas } from "./client";
+
+export type Role = Schemas["RoleDto"];
+export type Grant = Schemas["GrantDto"];
+export type RoleAssignment = Schemas["RoleAssignmentDto"];
+
+function ensureOk(result: { error?: unknown; response: Response }) {
+  if (!result.response.ok) unwrap({ ...result, data: undefined });
+}
+
+export function useRoles() {
+  return useQuery({
+    queryKey: ["roles"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/roles", { signal })),
+  });
+}
+
+/** A role with the ETag to send back as If-Match. */
+export function useRole(key: string) {
+  return useQuery({
+    queryKey: ["roles", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/roles/{key}", { params: { path: { key } }, signal });
+      return { role: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useCreateRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["CreateRoleRequest"]) => unwrap(await api.POST("/api/v1/roles", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["roles"] }),
+  });
+}
+
+export function useUpdateRole(key: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag, request }: { etag: string | undefined; request: Schemas["UpdateRoleRequest"] }) =>
+      unwrap(await api.PUT("/api/v1/roles/{key}", { params: { path: { key }, header: { "If-Match": etag } }, body: request })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["roles"] }),
+  });
+}
+
+export function useDeleteRole(key: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (etag: string | undefined) => ensureOk(await api.DELETE("/api/v1/roles/{key}", { params: { path: { key }, header: { "If-Match": etag } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["roles"] }),
+  });
+}
+
+export type AssignmentFilter = { roleKey?: string; includeExpired?: boolean };
+
+export function useRoleAssignments(filter: AssignmentFilter) {
+  return useQuery({
+    queryKey: ["role-assignments", filter],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/role-assignments", { params: { query: filter }, signal })),
+  });
+}
+
+export function useAssignRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["AssignRoleRequest"]) => unwrap(await api.POST("/api/v1/role-assignments", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["role-assignments"] }),
+  });
+}
+
+export function useRevokeRoleAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/role-assignments/{id}", { params: { path: { id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["role-assignments"] }),
+  });
+}

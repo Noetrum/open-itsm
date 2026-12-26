@@ -6,6 +6,8 @@ import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from 
 import { ApprovalsPage } from "./ApprovalsPage";
 import { ChangeCalendarPage } from "./ChangeCalendarPage";
 import { AuditLogPage } from "./AuditLogPage";
+import { RoleAssignmentsPage } from "./RoleAssignmentsPage";
+import { NewRolePage, RolePage, RolesPage } from "./RolesPage";
 import { IntegrationClientPage } from "./IntegrationClientPage";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { WebhookPage, WebhooksPage } from "./WebhooksPage";
@@ -143,6 +145,30 @@ const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "
 const metadataPackageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/metadata-package", component: MetadataPackagePage });
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditLogPage });
 
+const rolesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles", component: RolesPage });
+
+const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles/new", component: NewRolePage });
+
+const roleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/roles/$key",
+  component: function RoleRoute() {
+    const { key } = roleRoute.useParams();
+    return <RolePage key={key} roleKey={key} />;
+  },
+});
+
+const roleAssignmentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/role-assignments",
+  validateSearch: (search: Record<string, unknown>): { role?: string } =>
+    typeof search.role === "string" && /^[a-z][a-z0-9_]{1,62}$/.test(search.role) ? { role: search.role } : {},
+  component: function RoleAssignmentsRoute() {
+    const { role } = roleAssignmentsRoute.useSearch();
+    return <RoleAssignmentsPage key={role ?? ""} role={role} />;
+  },
+});
+
 const integrationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/integrations", component: IntegrationsPage });
 
 const integrationClientRoute = createRoute({
@@ -240,6 +266,10 @@ export const router = createRouter({
     quickActionsRoute,
     metadataPackageRoute,
     auditRoute,
+    rolesRoute,
+    newRoleRoute,
+    roleRoute,
+    roleAssignmentsRoute,
     integrationsRoute,
     integrationClientRoute,
     webhooksRoute,

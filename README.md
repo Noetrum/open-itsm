@@ -161,6 +161,21 @@ Integration Admins also control two allow lists at runtime, through `/api/v1/int
 Behind a reverse proxy, list it in `ForwardedHeaders:TrustedProxies` so the API sees real client
 addresses. `X-Forwarded-For` from anyone else is ignored.
 
+## Roles and access
+
+Access is deny-by-default. People get permissions only from roles. Built-in roles cover least-privilege
+duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Integration Admin, Security
+Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
+assignment to a person or group. Scoped permissions say which records they cover: `Own`, `Assigned`,
+`Group` or `All`.
+
+- **Custom roles** (`/api/v1/roles`, `roles.manage`) are built from explicit grants or copied from
+  another role. Built-in roles can't change.
+- **Assignments** (`/api/v1/role-assignments`, `roles.assign`) can expire. Privileged roles need an
+  expiry, and assigning them also needs `roles.assign_privileged`.
+- **In the web app**, people with `roles.read` see the **Roles** page: every role and its grants, and
+  who holds which role. Security Admins edit custom roles there, and assign and revoke roles.
+
 ## Business rules
 
 Administrators with `rules.manage` attach rules to a type through `/api/v1/types/{key}/rules`;
