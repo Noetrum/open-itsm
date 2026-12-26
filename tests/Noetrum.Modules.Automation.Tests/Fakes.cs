@@ -36,11 +36,15 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
 
     public List<(AutomationWorkItemRequest Request, EventCause Cause)> Creates { get; } = [];
 
+    public List<(Guid Id, Guid NoteId, string Body, string Visibility, EventCause Cause)> Notes { get; } = [];
+
     /// <summary>Rejects the next update with these errors.</summary>
     public Queue<string[]> UpdateErrors { get; } = new();
 
     /// <summary>Reports a conflict on the next N updates.</summary>
     public int Conflicts { get; set; }
+
+    public Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken) => Task.FromResult<NoteSnapshot?>(null);
 
     public Guid Add(string typeKey, string json)
     {
@@ -98,4 +102,23 @@ internal sealed class FakeWorkItems : IWorkItemAutomation
         var id = Add(request.TypeKey, $$"""{"title": "{{request.Title}}"}""");
         return Task.FromResult(new WorkItemCommandResult(id, []));
     }
+
+    public Task<WorkItemCommandResult> AddNoteAsync(Guid id, Guid noteId, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
+    {
+        if (!Notes.Exists(n => n.NoteId == noteId))
+        {
+            Notes.Add((id, noteId, body, visibility, cause));
+        }
+
+        return Task.FromResult(new WorkItemCommandResult(id, []));
+    }
+}
+
+/// <summary>Webhooks that accept automation calls.</summary>
+internal sealed class FakeWebhookTargets : Noetrum.Modules.Integrations.Contracts.IWebhookTargets
+{
+    public static readonly Guid Active = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
+
+    public Task<IReadOnlyList<Noetrum.Modules.Integrations.Contracts.WebhookTarget>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Noetrum.Modules.Integrations.Contracts.WebhookTarget>>([new(Active, "Ops bridge", true)]);
 }

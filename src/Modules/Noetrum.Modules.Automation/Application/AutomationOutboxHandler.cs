@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Expressions;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
@@ -30,6 +31,9 @@ internal sealed partial class AutomationOutboxHandler(
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+
+        // The outbox reuses one scope per batch; a failed save must not leave queued events or run changes for the next message.
+        db.ChangeTracker.Clear();
         var settings = options.CurrentValue;
         if (!settings.Enabled)
         {
@@ -155,6 +159,11 @@ internal sealed partial class AutomationOutboxHandler(
             {
                 { Patch: { } patch } => await workItems.UpdateAsync(item.Id, patch, cause, cancellationToken),
                 { Create: { } create } => await workItems.CreateAsync(create, cause, cancellationToken),
+                { Note: { } note } => await workItems.AddNoteAsync(item.Id, ActionId(run.Id, i), note.Body, note.Visibility, cause, cancellationToken),
+                { Notify: { } notify } => Enqueue(item, AutomationEvents.Notify,
+                    new AutomationEvents.NotifyPayload(item.Id, item.TypeKey, notify.Recipients, notify.Message, rule.Name, cause)),
+                { WebhookId: { } webhookId } => Enqueue(item, AutomationEvents.Webhook,
+                    new AutomationEvents.WebhookPayload(item.Id, item.TypeKey, webhookId, cause)),
                 _ => throw new InvalidOperationException($"Action {i + 1} of rule '{rule.Key}' planned nothing."),
             };
 
@@ -171,8 +180,14 @@ internal sealed partial class AutomationOutboxHandler(
                 return item;
             }
 
+            // Queued requests (Notify, CallWebhook) are saved here with the progress, so each is sent exactly once.
             run.ActionCompleted(planned.Create is null ? null : $"Action {i + 1} created work item {result.WorkItemId}.");
             await db.SaveChangesAsync(cancellationToken);
+            if (planned.Patch is null && planned.Create is null)
+            {
+                // Notes, notifications and webhook calls leave the item as it was.
+                continue;
+            }
 
             var latest = await workItems.GetAsync(item.Id, cancellationToken);
             if (latest is null)
@@ -189,6 +204,24 @@ internal sealed partial class AutomationOutboxHandler(
         await db.SaveChangesAsync(cancellationToken);
         LogSucceeded(logger, rule.Key, item.Id, actions.Count);
         return item;
+    }
+
+    /// <summary>
+    /// A stable id for action <paramref name="index"/> of a run: the run's UUIDv7 with its last byte replaced, so it
+    /// stays time-ordered and is the same on every retry.
+    /// </summary>
+    internal static Guid ActionId(Guid runId, int index)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        runId.TryWriteBytes(bytes, bigEndian: true, out _);
+        bytes[15] = (byte)index;
+        return new Guid(bytes, bigEndian: true);
+    }
+
+    private WorkItemCommandResult Enqueue(WorkItemSnapshot item, string type, object payload)
+    {
+        db.EnqueueEvent(type, payload, timeProvider.GetUtcNow());
+        return new WorkItemCommandResult(item.Id, []);
     }
 
     private async Task FailAsync(AutomationRun run, AutomationRule rule, WorkItemSnapshot item, int index, string reason, CancellationToken cancellationToken)

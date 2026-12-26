@@ -37,7 +37,7 @@ These apply to every phase and every feature.
 | Frontend | React, TypeScript, Vite, TanStack, with a client generated from the OpenAPI document |
 | Rules | In-house JSON Logic evaluator (C# and TypeScript) plus a SQL translator |
 | Background work | Transactional outbox; Quartz.NET for scheduled jobs and SLA sweeps |
-| Workflows | Elsa 3, evaluated in Phase 3 for approvals and fulfilment |
+| Workflows | Elsa 3, evaluated in Phase 4 for approvals and fulfilment |
 | Search | PostgreSQL full-text search behind an interface, so an external engine can be added |
 | Dev and ops | .NET Aspire AppHost, OpenTelemetry, health checks, docker-compose reference deployment |
 
@@ -155,15 +155,57 @@ Planned in milestones, roughly in this order:
    - A run log per rule and work item; conflicts retry and resume after the last completed
      action. Testing runs against a sample record, never stored data.
    - Web: automation pages with a visual condition builder, an action editor and a tester.
-4. **Integration clients and API:** integration clients with scopes, hashed and expiring API
-   keys, per-client rate limiting, generic type endpoints with a live OpenAPI document, external
-   IDs with upsert, outbound webhooks (CloudEvents, HMAC signatures, retries, dead letters,
-   delivery log) and a pull event feed.
-5. **Incident handling:** timeline view, notes, notifications through the outbox, SLA with
-   business-hours calendars, and full-text search.
-6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
-   auto-reply loop guard.
-7. **Self-service portal:** submit and track requests.
+4. **Integration clients and API** (built)
+   - Integration clients (built): registered clients are the only source of service principal
+     permissions; unregistered or disabled clients get none, and token claims can only narrow a
+     client's grant. Granting permissions needs `roles.assign` (Security Admin); Integration Admins
+     manage clients, networks, keys and rate limits. An integration can't change itself.
+   - API keys (built): shown once, SHA-256 hashed, expiring within a year, revocable, optionally
+     narrowed; keys carrying privileged permissions need `roles.assign_privileged` to issue.
+   - Rate limiting (built): per client, per person and per address, with 429 and `Retry-After`.
+   - Webhooks and event feed (built): thin CloudEvents (ids, types, statuses, changed field
+     names) for clients holding `events.read`; Standard Webhooks HMAC signatures, conditions that
+     fail closed, exponential retries, dead letters, a delivery log with redelivery, and an
+     address check at connect time against server-side request forgery. A cursor-based pull feed
+     serves the same events.
+   - Typed endpoints and external ids (built): `/types/{key}/items` per type, a live OpenAPI 3.1
+     document generated from current metadata, and upsert by external id namespaced per
+     integration client (safe under concurrent upserts).
+   - Webhook actions in automation: built in milestone 5 (see automation actions).
+5. **Incident handling** (in progress)
+   - Notes and timeline (built): append-only Public and Internal notes; a timeline merging notes with
+     the audit history. Requesters see public notes and status changes; `workitems.read_internal`
+     adds internal notes and every field change. Web: a work item page with the timeline and a
+     note form that starts staff on Internal.
+   - Notifications (built): a Notifications module turning work item events into in-app
+     notifications and plain-text email over SMTP (STARTTLS), with per-kind email opt-out, retries
+     and retention. Internal note text never leaves the system. Web: a notifications page with an
+     unread count in the header.
+   - SLA with business-hours calendars (built): calendars in IANA time zones with several working
+     intervals a day, holidays and a 24x7 option; policies chosen at creation by type (including
+     derived types), order and a JSON Logic condition that fails closed; response and resolution
+     timers replayed from work item events (resolution pauses while Pending, reopening resumes
+     it); a worker emitting `sla.warning` and `sla.breached` once per timer, re-checked against the
+     current calendar; notifications to the assignee or group; the timers on the work item page,
+     behind the item's read access; admin pages for calendars and policies.
+   - Full-text search (built): `q` on the work item lists matches title, description and notes
+     with web-search syntax (words, quoted phrases, `-exclude`, `or`) and finds items by number;
+     internal notes match only where the caller may read them. Web: a search box on the list.
+   - Automation actions (built): `AddNote`, `Notify` (requester, assignee and/or group, in the app
+     and by email) and `CallWebhook` (one webhook whose owner opted in to `automation.webhook`,
+     through the signed delivery pipeline). Notifications and webhook calls are queued with the
+     run's progress, so each is sent exactly once. Web: editors for the new actions.
+6. **Email to ticket** (Graph built; IMAP pending): Microsoft 365 mailboxes read through Graph.
+   New mail from a verified sender (DMARC by the receiving system, or Exchange-internal) who
+   matches one active person raises an item for them. A reply with `[NUMBER]` in the subject adds
+   the new text as a public note, if the sender is the item's requester. Includes a loop guard,
+   an hourly limit per sender, an idempotent processing log with retention, and an advisory lock
+   per mailbox. IMAP (it needs a mail library) and an admin view of the log follow.
+7. **Self-service portal** (built): `/portal` in the web app. A catalog of the concrete types under
+   Incident ("Report an issue") and Service Request ("Request something"), including derived
+   types; the type's form with its rules; "My requests" with status; a request page with the
+   public timeline and replies. People with only the Self-Service role land there; staff keep the
+   console and get a Portal link.
 
 ### Phase 2: Knowledge and CMDB core
 
@@ -173,7 +215,31 @@ Planned in milestones, roughly in this order:
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
   JSON) with deduplication and auto-resolve.
 
-### Phase 3: Service catalog and approvals
+### Phase 3: Asset discovery
+
+Discovery keeps the CMDB current without manual entry. Customer environments differ (on-prem
+networks, cloud-only fleets, segmented or air-gapped sites), so collection can be deployed in
+several ways and mixed per environment:
+
+- **On-prem collectors:** a service that runs inside the customer's network and scans it agentlessly
+  (SNMP, WinRM/WMI, SSH, hypervisor and storage APIs). It only makes outbound connections to Noetrum,
+  so no inbound firewall rules are needed, and can relay for networks that can't reach the server.
+- **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
+  and configuration from the device itself, directly or through a collector. They suit laptops that
+  are rarely on the corporate network.
+- **API connectors:** no agent at all, for fleets already managed elsewhere (Intune, Entra, Jamf,
+  Configuration Manager, AWS, Azure, GCP, VMware).
+- **Security:** every collector and agent is a registered integration client with its own
+  credential, network allow list and a narrow discovery permission. Scan credentials stay on
+  premises and are never sent to the server. Agent builds and updates are signed, and the
+  administrator controls when updates roll out.
+- **Reconciliation:** identification rules (serial number, MAC address, cloud resource id) match
+  findings to existing CIs through external ids and upsert. Source precedence decides which source
+  owns which attribute, and CIs that stop being seen are flagged as stale rather than deleted.
+- Everything is built on the public API and event feed, so customers and partners can write their
+  own collectors.
+
+### Phase 4: Service catalog and approvals
 
 - Catalog items with dynamic forms.
 - Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
@@ -181,18 +247,18 @@ Planned in milestones, roughly in this order:
 - Metadata packages: export and import configuration to promote it between environments.
 - Configuration-as-code API and published C# and TypeScript SDKs.
 
-### Phase 4: Problem and change management
+### Phase 5: Problem and change management
 
 - Problem records linked to incidents.
 - Change requests with CAB approvals, a change calendar and risk assessment.
 
-### Phase 5: Reporting and connectors
+### Phase 6: Reporting and connectors
 
 - Read-only OData feed over reporting views (Power BI, Excel) and dashboards.
 - Importers from other ITSM tools.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only.
 
-### Phase 6: SQL Server support
+### Phase 7: SQL Server support
 
 - A second migration set and provider-specific query adapters.
 
@@ -205,6 +271,9 @@ Decisions that are deferred, to be revisited:
 - **Removing inherited fields.** Proposal: derived types can't remove inherited fields, only
   hide them on forms.
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
+- **Discovery agent technology.** Proposal: .NET single-file, cross-platform builds for the collector
+  and agents, sharing one discovery protocol over the public API. To be settled when Phase 3 starts,
+  along with packaging (MSI, pkg, deb/rpm, container) and update channels.
 
 ## Contributing
 

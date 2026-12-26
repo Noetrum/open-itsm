@@ -4,19 +4,22 @@ import { useWorkItems } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/input";
+import { SearchBox } from "@/workItems/SearchBox";
 import { stateCategories, stateFilter } from "./filters";
 import { WorkItemsTable } from "./WorkItemsTable";
 
 export function WorkItemsPage() {
   const [category, setCategory] = useState("");
-  const query = useWorkItems(stateFilter(category));
+  const [search, setSearch] = useState("");
+  const query = useWorkItems(stateFilter(category), search || undefined);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Work items</h1>
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <SearchBox onSearch={setSearch} />
           <div className="grid gap-1.5">
             <Label htmlFor="state">State</Label>
             <Select id="state" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -42,7 +45,7 @@ export function WorkItemsPage() {
         </p>
       ) : (
         <>
-          <WorkItemsTable items={items} />
+          {search && items.length === 0 ? <p className="text-muted-foreground">Nothing matches "{search}".</p> : <WorkItemsTable items={items} />}
           {query.hasNextPage && (
             <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
               {query.isFetchingNextPage ? "Loading…" : "Load more"}

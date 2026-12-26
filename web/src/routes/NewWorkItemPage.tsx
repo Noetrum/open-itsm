@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import { toCreateRequest, type FormRecord } from "@/forms/formRules";
 import { MetadataForm } from "@/forms/MetadataForm";
 
-export function NewWorkItemPage({ typeKey }: { typeKey: string }) {
+/** Creates a work item. In the portal, the requester lands on their new request afterwards. */
+export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; portal?: boolean }) {
   const type = useType(typeKey);
   const create = useCreateWorkItem();
   const navigate = useNavigate();
@@ -20,9 +21,9 @@ export function NewWorkItemPage({ typeKey }: { typeKey: string }) {
     create.mutate(
       { request, idempotencyKey: pending.current.key },
       {
-        onSuccess: () => {
+        onSuccess: (created) => {
           pending.current = null;
-          void navigate({ to: "/work-items" });
+          void (portal ? navigate({ to: "/portal/requests/$id", params: { id: created.id } }) : navigate({ to: "/work-items" }));
         },
       },
     );

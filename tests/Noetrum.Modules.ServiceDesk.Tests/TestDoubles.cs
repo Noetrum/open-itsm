@@ -80,6 +80,12 @@ internal sealed class FakeDirectory : IDirectory
     private static readonly HashSet<(Guid Group, Guid Person)> Members =
         [(Ids.Network, Ids.Bob), (Ids.Database, Ids.Carol), (Ids.Network, Ids.Lee), (Ids.Database, Ids.Lee), (Ids.Hr, Ids.Gone), (Ids.Network, Ids.Bot)];
 
+    /// <summary>Subjects are person ids, as <see cref="FakeIdentity"/> reports them.</summary>
+    public Task<IReadOnlyDictionary<string, PersonInfo>> GetPeopleBySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, PersonInfo>>(subjects.Distinct(StringComparer.Ordinal)
+            .Where(s => Guid.TryParse(s, out var id) && People.ContainsKey(id))
+            .ToDictionary(s => s, s => People[Guid.Parse(s)], StringComparer.Ordinal));
+
     public Task<IReadOnlyDictionary<Guid, PersonInfo>> GetPeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, PersonInfo>>(ids.Where(People.ContainsKey).Distinct().ToDictionary(id => id, id => People[id]));
 

@@ -33,4 +33,10 @@ public interface IDirectory
     Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// People by identity provider subject, for showing who an audit entry's actor was. When several issuers share
+    /// a subject, one of them is returned, so use the result for display only, never for access decisions.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, PersonInfo>> GetPeopleBySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken);
 }

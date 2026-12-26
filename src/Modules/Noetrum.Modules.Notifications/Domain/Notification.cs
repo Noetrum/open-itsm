@@ -1,0 +1,86 @@
+namespace Noetrum.Modules.Notifications.Domain;
+
+/// <summary>Why someone was notified.</summary>
+/// <remarks>A code vocabulary: new kinds will be added (approvals and more), so clients should show unknown kinds by their summary.</remarks>
+public enum NotificationKind
+{
+    /// <summary>To the requester: their item was raised.</summary>
+    Received = 0,
+
+    /// <summary>To the new assignee.</summary>
+    AssignedToYou = 1,
+
+    /// <summary>To the members of a group an unassigned item was routed to.</summary>
+    AssignedToGroup = 2,
+
+    /// <summary>To the requester: someone else added a public note.</summary>
+    Replied = 3,
+
+    /// <summary>To the assignee (or, for a requester's note on an unassigned item, the group): someone else added a note.</summary>
+    NoteAdded = 4,
+
+    /// <summary>To the requester: their item was resolved.</summary>
+    Resolved = 5,
+
+    /// <summary>To the assignee (or, when unassigned, the group): an SLA target is close.</summary>
+    SlaWarning = 6,
+
+    /// <summary>To the assignee (or, when unassigned, the group): an SLA target was missed.</summary>
+    SlaBreached = 7,
+
+    /// <summary>An automation rule's Notify action.</summary>
+    Automation = 8,
+}
+
+/// <summary>
+/// One in-app notification for one person, from one event. (<see cref="SourceEventId"/>, <see cref="RecipientId"/>,
+/// <see cref="Kind"/>) is unique, so handling the same event twice notifies nobody twice.
+/// </summary>
+public sealed class Notification
+{
+    public const int SummaryMaxLength = 300;
+    public const int ItemTitleMaxLength = 200;
+    public const int ExcerptMaxLength = 500;
+    public const int NumberMaxLength = 32;
+
+    public Notification(Guid id, Guid recipientId, NotificationKind kind, Guid workItemId, string workItemNumber, string summary,
+        string itemTitle, string? excerpt, Guid sourceEventId, DateTimeOffset createdAt)
+    {
+        Id = id;
+        RecipientId = recipientId;
+        Kind = kind;
+        WorkItemId = workItemId;
+        WorkItemNumber = workItemNumber;
+        Summary = summary;
+        ItemTitle = itemTitle;
+        Excerpt = excerpt;
+        SourceEventId = sourceEventId;
+        CreatedAt = createdAt;
+    }
+
+    public Guid Id { get; private init; }
+
+    public Guid RecipientId { get; private init; }
+
+    public NotificationKind Kind { get; private init; }
+
+    public Guid WorkItemId { get; private init; }
+
+    public string WorkItemNumber { get; private init; }
+
+    /// <summary>One line, such as "Nina replied on INC000042".</summary>
+    public string Summary { get; private init; }
+
+    public string ItemTitle { get; private init; }
+
+    /// <summary>The start of a public note; never set for internal notes.</summary>
+    public string? Excerpt { get; private init; }
+
+    public Guid SourceEventId { get; private init; }
+
+    public DateTimeOffset CreatedAt { get; private init; }
+
+    public DateTimeOffset? ReadAt { get; private set; }
+
+    public void MarkRead(DateTimeOffset now) => ReadAt ??= now;
+}

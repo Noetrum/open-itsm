@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Noetrum.Expressions;
 using Noetrum.Modules.Automation.Application;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
@@ -103,6 +104,58 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         var run = Assert.Single(await RunsAsync());
         Assert.Equal((RunStatus.Succeeded, 2, 1), (run.Status, run.CompletedActions, run.Depth));
         Assert.NotNull(run.FinishedAt);
+    }
+
+    [Fact]
+    public async Task Notes_notifications_and_webhook_calls_are_sent_once_with_the_rule_as_cause()
+    {
+        var id = _items.Add("incident", """{"priority": 1, "title": "VPN down"}""");
+        var webhook = Guid.NewGuid();
+        await AddRuleAsync("tell", "incident", P1, actions:
+        [
+            new AutomationActionDto(ActionKind.AddNote, Body: JsonNode.Parse("""{"cat": ["Escalated: ", {"var": "title"}]}"""), Visibility: "Internal"),
+            new AutomationActionDto(ActionKind.Notify, Recipients: [NotifyRecipient.Assignee, NotifyRecipient.Assignee], Message: JsonValue.Create("P1 raised")),
+            new AutomationActionDto(ActionKind.CallWebhook, WebhookId: webhook),
+        ]);
+
+        var message = Message(id);
+        await HandleAsync(message);
+        await HandleAsync(message);
+
+        var note = Assert.Single(_items.Notes);
+        Assert.Equal((id, "Escalated: VPN down", "Internal", new EventCause("tell", 1)), (note.Id, note.Body, note.Visibility, note.Cause));
+
+        await using var scope = _services.CreateAsyncScope();
+        var queued = await scope.ServiceProvider.GetRequiredService<AutomationDbContext>().OutboxMessages.AsNoTracking().OrderBy(m => m.Type).ToListAsync(Ct);
+        Assert.Equal([AutomationEvents.Notify, AutomationEvents.Webhook], queued.Select(m => m.Type));
+        var notify = JsonNode.Parse(queued[0].Payload)!;
+        Assert.Equal("P1 raised", notify["message"]!.GetValue<string>());
+        Assert.Equal("tell", notify["ruleName"]!.GetValue<string>());
+        Assert.Equal(["Assignee"], notify["recipients"]!.AsArray().Select(r => r!.GetValue<string>()));
+        Assert.Equal("tell", notify["cause"]!["automationRule"]!.GetValue<string>());
+        var call = JsonNode.Parse(queued[1].Payload)!;
+        Assert.Equal(webhook, call["webhookId"]!.GetValue<Guid>());
+        Assert.Equal(id, call["id"]!.GetValue<Guid>());
+        Assert.Empty(_items.Updates);
+        Assert.Equal((RunStatus.Succeeded, 3), Assert.Single(await RunsAsync()) is var run ? (run.Status, run.CompletedActions) : default);
+    }
+
+    [Fact]
+    public async Task Notes_and_messages_that_evaluate_to_nothing_fail_the_run()
+    {
+        var id = _items.Add("incident", """{"priority": 1, "title": "VPN down"}""");
+        await AddRuleAsync("blank", "incident", P1, actions:
+        [
+            new AutomationActionDto(ActionKind.Notify, Recipients: [NotifyRecipient.Requester], Message: JsonNode.Parse("""{"var": "missing"}""")),
+        ]);
+
+        await HandleAsync(Message(id));
+
+        var run = Assert.Single(await RunsAsync());
+        Assert.Equal(RunStatus.Failed, run.Status);
+        Assert.Contains("message must evaluate to non-empty text", run.Detail, StringComparison.Ordinal);
+        await using var scope = _services.CreateAsyncScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<AutomationDbContext>().OutboxMessages.ToListAsync(Ct));
     }
 
     [Fact]
@@ -291,10 +344,15 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
 
         public Task<WorkItemSnapshot?> GetAsync(Guid id, CancellationToken cancellationToken) => inner.GetAsync(id, cancellationToken);
 
+        public Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken) => inner.GetNoteAsync(noteId, cancellationToken);
+
         public Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken) =>
             ++_updates == 2 ? Task.FromResult(new WorkItemCommandResult(id, [], IsConflict: true)) : inner.UpdateAsync(id, patch, cause, cancellationToken);
 
         public Task<WorkItemCommandResult> CreateAsync(AutomationWorkItemRequest request, EventCause cause, CancellationToken cancellationToken) =>
             inner.CreateAsync(request, cause, cancellationToken);
+
+        public Task<WorkItemCommandResult> AddNoteAsync(Guid id, Guid noteId, string body, string visibility, EventCause cause, CancellationToken cancellationToken) =>
+            inner.AddNoteAsync(id, noteId, body, visibility, cause, cancellationToken);
     }
 }

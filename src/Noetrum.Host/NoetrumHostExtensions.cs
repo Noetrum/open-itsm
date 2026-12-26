@@ -5,10 +5,14 @@ using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Automation;
+using Noetrum.Modules.EmailIntake;
 using Noetrum.Modules.Integrations;
+using Noetrum.Modules.Integrations.Web;
 using Noetrum.Modules.Metadata;
+using Noetrum.Modules.Notifications;
 using Noetrum.Modules.People;
 using Noetrum.Modules.ServiceDesk;
+using Noetrum.Modules.Sla;
 using Noetrum.Persistence.Auditing;
 using Noetrum.ServiceDefaults;
 using Scalar.AspNetCore;
@@ -17,6 +21,8 @@ namespace Noetrum.Host;
 
 public static class NoetrumHostExtensions
 {
+    public const string CallerScheme = "Noetrum";
+
     public static WebApplicationBuilder AddNoetrum(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -52,7 +58,11 @@ public static class NoetrumHostExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        // One entry point: API keys ("Bearer nk_...") go to the Integrations module's handler, everything else is a JWT.
+        services.AddAuthentication(CallerScheme)
+            .AddPolicyScheme(CallerScheme, "Token or API key", options =>
+                options.ForwardDefaultSelector = context => ApiKeyAuthentication.IsApiKeyRequest(context) ? ApiKeyAuthentication.SchemeName : JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<IOptions<OidcOptions>>((jwt, oidc) =>
             {
@@ -70,10 +80,13 @@ public static class NoetrumHostExtensions
         services.AddAccessModule(configuration);
         services.AddAuditModule(configuration);
         services.AddAutomationModule(configuration);
+        services.AddEmailIntakeModule(configuration);
         services.AddIntegrationsModule(configuration);
         services.AddMetadataModule(configuration);
+        services.AddNotificationsModule(configuration);
         services.AddPeopleModule(configuration);
         services.AddServiceDeskModule(configuration);
+        services.AddSlaModule(configuration);
 
         return builder;
     }
@@ -105,6 +118,7 @@ public static class NoetrumHostExtensions
         app.UseIntegrationsCors();
         app.UseAuthentication();
         app.UseIntegrationNetworkRules();
+        app.UseIntegrationRateLimits();
         app.UseAuthorization();
         app.UseIdempotency();
 
@@ -123,8 +137,10 @@ public static class NoetrumHostExtensions
         api.MapAutomationEndpoints();
         api.MapIntegrationsEndpoints();
         api.MapMetadataEndpoints();
+        api.MapNotificationsEndpoints();
         api.MapPeopleEndpoints();
         api.MapServiceDeskEndpoints();
+        api.MapSlaEndpoints();
 
         return app;
     }

@@ -68,6 +68,10 @@ public static class AutomationModule
             .WithName("ListAutomationRuns")
             .WithSummary("The automation run log, newest first, optionally for one rule or work item.");
 
+        automation.MapGet("/webhook-targets", AutomationEndpoints.ListWebhookTargets)
+            .WithName("ListAutomationWebhookTargets")
+            .WithSummary("Webhooks that CallWebhook actions may use: those subscribed to automation.webhook by their owners. No URLs or secrets.");
+
         return api;
     }
 }

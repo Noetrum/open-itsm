@@ -1,18 +1,20 @@
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { actionKinds, emptyDraft, fromDraft, type ActionDraft, type ActionKind } from "./actionModel";
+import { actionKinds, emptyDraft, fromDraft, notifyRecipients, type ActionDraft, type ActionKind, type WebhookTarget } from "./actionModel";
 
 interface Props {
   drafts: readonly ActionDraft[];
   statuses: readonly { key: string; label: string }[];
+  /** Webhooks that accept automation calls; empty while loading or when none have opted in. */
+  webhookTargets?: readonly WebhookTarget[];
   onChange: (drafts: ActionDraft[]) => void;
 }
 
 const maxActions = 10;
 
 /** Edits a rule's actions in order. Each kind shows only the inputs it accepts; the server re-validates all of them. */
-export function ActionsEditor({ drafts, statuses, onChange }: Props) {
+export function ActionsEditor({ drafts, statuses, webhookTargets = [], onChange }: Props) {
   const set = (index: number, change: Partial<ActionDraft>) => onChange(drafts.map((d, i) => (i === index ? { ...d, ...change } : d)));
   const move = (index: number, by: number) => {
     const next = [...drafts];
@@ -132,6 +134,73 @@ export function ActionsEditor({ drafts, statuses, onChange }: Props) {
                 </div>
                 <p className="text-xs text-muted-foreground sm:col-span-2">
                   The new item has the same requester. Text starting with {"{"} is read as a JSON Logic expression.
+                </p>
+              </div>
+            )}
+
+            {draft.kind === "AddNote" && (
+              <div className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-visibility`}>Visibility</Label>
+                  <Select id={`${id}-visibility`} className="w-48" value={draft.visibility} onChange={(e) => set(index, { visibility: e.target.value })}>
+                    <option value="">(choose)</option>
+                    <option value="Internal">Internal (staff only)</option>
+                    <option value="Public">Public (the requester sees it)</option>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-body`}>Note</Label>
+                  <Textarea
+                    id={`${id}-body`}
+                    value={draft.body}
+                    onChange={(e) => set(index, { body: e.target.value })}
+                    placeholder='We have your request or {"cat": ["Escalated: ", {"var": "title"}]}'
+                  />
+                </div>
+              </div>
+            )}
+
+            {draft.kind === "Notify" && (
+              <div className="grid gap-3">
+                <fieldset className="grid gap-1.5">
+                  <legend className="text-sm font-medium">Recipients</legend>
+                  <div className="flex flex-wrap gap-4">
+                    {notifyRecipients.map((r) => (
+                      <label key={r.value} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={draft.recipients.includes(r.value)}
+                          onChange={(e) =>
+                            set(index, { recipients: e.target.checked ? [...draft.recipients, r.value] : draft.recipients.filter((x) => x !== r.value) })
+                          }
+                        />
+                        {r.label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${id}-message`}>Message</Label>
+                  <Textarea id={`${id}-message`} value={draft.message} onChange={(e) => set(index, { message: e.target.value })} />
+                  <p className="text-xs text-muted-foreground">Plain text, sent in the app and by email. Text starting with {"{"} is read as a JSON Logic expression.</p>
+                </div>
+              </div>
+            )}
+
+            {draft.kind === "CallWebhook" && (
+              <div className="grid gap-1.5">
+                <Label htmlFor={`${id}-webhook`}>Webhook</Label>
+                <Select id={`${id}-webhook`} value={draft.webhookId} onChange={(e) => set(index, { webhookId: e.target.value })}>
+                  <option value="">(choose)</option>
+                  {webhookTargets.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.isActive ? t.name : `${t.name} (inactive)`}
+                    </option>
+                  ))}
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Sends a signed automation.webhook event with the item&apos;s id and type. Only webhooks whose owners subscribed them to
+                  automation.webhook are listed.
                 </p>
               </div>
             )}

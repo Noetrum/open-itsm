@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Noetrum.Expressions;
+using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.SharedKernel.Outbox;
@@ -46,8 +47,18 @@ internal sealed record AutomationEvent(string Type, Guid WorkItemId, IReadOnlyLi
     private static string? Text(JsonObject payload, string key) => payload[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 }
 
-/// <summary>What one action would do: patch the triggering item, or create another.</summary>
-internal sealed record PlannedAction(ActionKind Kind, JsonObject? Patch, AutomationWorkItemRequest? Create);
+/// <summary>What one action would do: patch the triggering item, create another, add a note, notify or call a webhook.</summary>
+internal sealed record PlannedAction(
+    ActionKind Kind,
+    JsonObject? Patch,
+    AutomationWorkItemRequest? Create,
+    PlannedNote? Note = null,
+    PlannedNotify? Notify = null,
+    Guid? WebhookId = null);
+
+internal sealed record PlannedNote(string Body, string Visibility);
+
+internal sealed record PlannedNotify(IReadOnlyList<NotifyRecipient> Recipients, string Message);
 
 /// <summary>Thrown when an action's expressions can't produce a usable value. The run fails with the message.</summary>
 public sealed class ActionPlanException : Exception
@@ -158,16 +169,44 @@ internal sealed class AutomationEngine(JsonLogicEvaluator evaluator)
                 return new PlannedAction(action.Kind, null, new AutomationWorkItemRequest(
                     action.TypeKey ?? string.Empty, title, requesterId, description, action.Priority, action.AssignmentGroupId, action.AssigneeId, newExt));
 
+            case ActionKind.AddNote:
+                return new PlannedAction(action.Kind, null, null,
+                    Note: new PlannedNote(EvaluateText(action.Body, context, "body"), action.Visibility ?? string.Empty));
+
+            case ActionKind.Notify:
+                return new PlannedAction(action.Kind, null, null,
+                    Notify: new PlannedNotify([.. (action.Recipients ?? []).Distinct()], EvaluateText(action.Message, context, "message")));
+
+            case ActionKind.CallWebhook:
+                return new PlannedAction(action.Kind, null, null,
+                    WebhookId: action.WebhookId ?? throw new ActionPlanException("CallWebhook actions need a webhook."));
+
             default:
                 throw new ActionPlanException($"Action kind {action.Kind} is not supported.");
         }
     }
 
     /// <summary>The effect of a planned action, for dry runs.</summary>
-    public static JsonObject Describe(PlannedAction planned) =>
-        planned.Patch?.DeepClone().AsObject()
-        ?? JsonSerializer.SerializeToNode(planned.Create, ActionJson)?.AsObject()
-        ?? [];
+    public static JsonObject Describe(PlannedAction planned)
+    {
+        ArgumentNullException.ThrowIfNull(planned);
+        object? effect = planned switch
+        {
+            { Patch: { } patch } => patch,
+            { Create: { } create } => create,
+            { Note: { } note } => note,
+            { Notify: { } notify } => notify,
+            { WebhookId: { } webhookId } => new { webhookId },
+            _ => null,
+        };
+        return effect is JsonObject json ? json.DeepClone().AsObject() : JsonSerializer.SerializeToNode(effect, ActionJson)?.AsObject() ?? [];
+    }
+
+    /// <summary>Evaluates an expression that must produce non-blank text.</summary>
+    private string EvaluateText(JsonNode? expression, JsonObject context, string target) =>
+        Evaluate(expression, context, target) is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)
+            ? text.Trim()
+            : throw new ActionPlanException($"The {target} must evaluate to non-empty text.");
 
     private JsonNode? Evaluate(JsonNode? expression, JsonObject context, string target)
     {

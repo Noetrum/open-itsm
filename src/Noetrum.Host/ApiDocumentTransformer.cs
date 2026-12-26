@@ -27,8 +27,7 @@ internal sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
         {
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
-            BearerFormat = "JWT",
-            Description = "Access token from the configured OpenID Connect provider.",
+            Description = "An access token (JWT) from the configured OpenID Connect provider, or a Noetrum API key (nk_...) issued to a registered integration client.",
         };
 
         document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(SchemeName, document)] = [] }];

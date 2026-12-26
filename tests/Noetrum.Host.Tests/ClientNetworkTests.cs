@@ -4,7 +4,7 @@ using Noetrum.Testing;
 
 namespace Noetrum.Host.Tests;
 
-/// <summary>Service principals may only call from their allowed networks; people are never affected.</summary>
+/// <summary>Service principals must be registered clients calling from their allowed networks; people are never affected.</summary>
 public sealed class ClientNetworkTests
 {
     private const string Claims = "idtyp=app;azp=sync-job;roles=roles.read";
@@ -50,12 +50,25 @@ public sealed class ClientNetworkTests
     [InlineData("2001:db8::1", HttpStatusCode.Forbidden)]
     public async Task Service_principal_is_allowed_only_from_its_networks(string remoteAddress, HttpStatusCode expected)
     {
-        using var factory = new NoetrumFactory().WithAllowedNetwork("sync-job", "198.51.100.0/24");
+        using var factory = new NoetrumFactory().WithIntegrationClient("sync-job", "roles.read").WithAllowedNetwork("sync-job", "198.51.100.0/24");
         using var client = factory.CreateClient();
 
         var response = await client.SendAsync(AsService(remoteAddress), Ct);
 
         Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Unregistered_client_is_rejected_even_from_an_allowed_network()
+    {
+        using var factory = new NoetrumFactory().WithAllowedNetwork("sync-job", "127.0.0.1/32");
+        using var client = factory.CreateClient();
+
+        var response = await client.SendAsync(AsService(), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal("Integration client not registered", (string?)problem["title"]);
     }
 
     [Fact]
@@ -83,7 +96,7 @@ public sealed class ClientNetworkTests
     [InlineData("appid")]
     public async Task Client_id_is_read_from_any_standard_claim(string claimType)
     {
-        using var factory = new NoetrumFactory().WithAllowedNetwork("sync-job", "127.0.0.1/32");
+        using var factory = new NoetrumFactory().WithIntegrationClient("sync-job", "roles.read").WithAllowedNetwork("sync-job", "127.0.0.1/32");
         using var client = factory.CreateClient();
 
         var response = await client.SendAsync(AsService(claims: $"idtyp=app;{claimType}=sync-job;roles=roles.read"), Ct);
@@ -107,7 +120,7 @@ public sealed class ClientNetworkTests
     [Fact]
     public async Task Forwarded_for_is_ignored_unless_the_proxy_is_trusted()
     {
-        using var factory = new NoetrumFactory().WithAllowedNetwork("sync-job", "198.51.100.0/24");
+        using var factory = new NoetrumFactory().WithIntegrationClient("sync-job", "roles.read").WithAllowedNetwork("sync-job", "198.51.100.0/24");
         using var client = factory.CreateClient();
 
         var response = await client.SendAsync(AsService(forwardedFor: "198.51.100.7"), Ct);
@@ -121,7 +134,7 @@ public sealed class ClientNetworkTests
     public async Task Forwarded_for_from_a_trusted_proxy_identifies_the_caller(string trustedProxy)
     {
         using var factory = new NoetrumFactory()
-            .WithAllowedNetwork("sync-job", "198.51.100.0/24")
+            .WithIntegrationClient("sync-job", "roles.read").WithAllowedNetwork("sync-job", "198.51.100.0/24")
             .WithSetting("ForwardedHeaders:TrustedProxies:0", trustedProxy);
         using var client = factory.CreateClient();
 
@@ -133,7 +146,7 @@ public sealed class ClientNetworkTests
     public async Task Untrusted_proxies_cannot_spoof_an_allowed_address()
     {
         using var factory = new NoetrumFactory()
-            .WithAllowedNetwork("sync-job", "198.51.100.0/24")
+            .WithIntegrationClient("sync-job", "roles.read").WithAllowedNetwork("sync-job", "198.51.100.0/24")
             .WithSetting("ForwardedHeaders:TrustedProxies:0", "10.0.0.1");
         using var client = factory.CreateClient();
 
@@ -146,7 +159,7 @@ public sealed class ClientNetworkTests
     public async Task Only_the_rightmost_hop_is_believed_by_default()
     {
         using var factory = new NoetrumFactory()
-            .WithAllowedNetwork("sync-job", "198.51.100.0/24")
+            .WithIntegrationClient("sync-job", "roles.read").WithAllowedNetwork("sync-job", "198.51.100.0/24")
             .WithSetting("ForwardedHeaders:TrustedProxies:0", "127.0.0.1");
         using var client = factory.CreateClient();
 

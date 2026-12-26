@@ -23,9 +23,9 @@ internal static class WorkItemEndpoints
     }
 
     public static async Task<Results<Ok<WorkItemPage>, ValidationProblem, ProblemHttpResult>> List(
-        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, WorkItemService service, CancellationToken cancellationToken)
+        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, string? q, WorkItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter), cancellationToken);
+        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter, q), cancellationToken);
         return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
     }
 
@@ -41,7 +41,30 @@ internal static class WorkItemEndpoints
         CancellationToken cancellationToken) =>
         Versioned(await service.UpdateAsync(id, patch, ifMatch, cancellationToken), response);
 
-    private static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
+    public static async Task<Results<Created<NoteDto>, ValidationProblem, ProblemHttpResult>> AddNote(
+        Guid id, AddNoteRequest request, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.AddNoteAsync(id, request, cancellationToken);
+        return result.Value is { } note
+            ? TypedResults.Created($"/api/v1/work-items/{id}/notes/{note.Id}", note)
+            : ToProblem<Created<NoteDto>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<Ok<NotePage>, ValidationProblem, ProblemHttpResult>> ListNotes(
+        Guid id, Guid? before, int? limit, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListNotesAsync(id, before, limit, cancellationToken);
+        return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<NotePage>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<Ok<TimelinePage>, ValidationProblem, ProblemHttpResult>> Timeline(
+        Guid id, Guid? before, int? limit, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.GetTimelineAsync(id, before, limit, cancellationToken);
+        return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<TimelinePage>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    internal static Results<Ok<WorkItemDto>, ValidationProblem, ProblemHttpResult> Versioned(WorkItemResult<VersionedWorkItem> result, HttpResponse response)
     {
         if (result.Error is { } error)
         {
@@ -53,13 +76,14 @@ internal static class WorkItemEndpoints
         return TypedResults.Ok(result.Value.Item);
     }
 
-    private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(WorkItemError error)
+    internal static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(WorkItemError error)
         where TSuccess : IResult => error.Kind switch
         {
             WorkItemErrorKind.NotFound => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: error.Detail),
             WorkItemErrorKind.Forbidden => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: error.Detail),
             WorkItemErrorKind.PreconditionRequired => TypedResults.Problem(statusCode: StatusCodes.Status428PreconditionRequired, detail: error.Detail),
             WorkItemErrorKind.PreconditionFailed => TypedResults.Problem(statusCode: StatusCodes.Status412PreconditionFailed, detail: error.Detail),
+            WorkItemErrorKind.Conflict => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: error.Detail),
             _ => TypedResults.ValidationProblem(error.Errors),
         };
 }

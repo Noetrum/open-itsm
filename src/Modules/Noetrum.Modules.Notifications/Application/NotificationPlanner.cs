@@ -1,0 +1,139 @@
+using Noetrum.Modules.Automation.Contracts;
+using Noetrum.Modules.Notifications.Domain;
+using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Modules.Sla.Contracts;
+
+namespace Noetrum.Modules.Notifications.Application;
+
+internal sealed record ItemFacts(Guid Id, string Number, string Title, Guid RequesterId, Guid? AssigneeId, Guid? GroupId);
+
+/// <param name="IsPublic">Public notes reach the requester; internal ones never do.</param>
+internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string Body);
+
+/// <param name="ActorId">Who caused the event; they aren't notified about their own action.</param>
+/// <param name="StateCategory">The new state category, for state changes.</param>
+/// <param name="SlaTimer">For SLA events: <c>Response</c> or <c>Resolution</c>.</param>
+/// <param name="Automation">For an automation rule's Notify action: who to tell and what to say.</param>
+internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null,
+    AutomationNotice? Automation = null);
+
+internal sealed record AutomationNotice(IReadOnlyList<NotifyRecipient> Recipients, string Message, string RuleName);
+
+internal sealed record PlannedNotification(Guid RecipientId, NotificationKind Kind);
+
+/// <summary>The people to notify about one event, and whether the item's group should hear about it too.</summary>
+internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> People, NotificationKind? GroupKind);
+
+/// <summary>
+/// Decides who hears about what. Pure, so the rules are easy to read and test:
+/// <list type="bullet">
+/// <item>Created: the requester gets <see cref="NotificationKind.Received"/>; an assignee, or else the group, hears it was routed to them.</item>
+/// <item>Assignment changed: the new assignee, or (when unassigned) the new group.</item>
+/// <item>Resolved: the requester.</item>
+/// <item>Note: a public note reaches the requester; any note reaches the assignee; a requester's note on an unassigned item reaches the group.</item>
+/// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
+/// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
+/// </list>
+/// Nobody is notified of their own action, and each person gets at most one notification per event.
+/// </summary>
+internal static class NotificationPlanner
+{
+    public static NotificationPlan Plan(EventFacts evt, ItemFacts item)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        ArgumentNullException.ThrowIfNull(item);
+
+        var people = new List<PlannedNotification>();
+        NotificationKind? groupKind = null;
+        void Add(Guid? recipient, NotificationKind kind)
+        {
+            if (recipient is { } id && id != evt.ActorId && people.TrueForAll(p => p.RecipientId != id))
+            {
+                people.Add(new PlannedNotification(id, kind));
+            }
+        }
+
+        switch (evt.Type)
+        {
+            case WorkItemEvents.Created:
+                // An acknowledgement, so it goes to requesters who raised the item themselves too.
+                people.Add(new PlannedNotification(item.RequesterId, NotificationKind.Received));
+                RoutedTo(NotificationKind.AssignedToYou);
+                break;
+
+            case WorkItemEvents.Updated when evt.ChangedFields.Contains("assigneeId") || evt.ChangedFields.Contains("assignmentGroupId"):
+                RoutedTo(NotificationKind.AssignedToYou);
+                break;
+
+            case WorkItemEvents.StateChanged when evt.StateCategory == "Resolved":
+                Add(item.RequesterId, NotificationKind.Resolved);
+                break;
+
+            case WorkItemEvents.NoteAdded when evt.Note is { } note:
+                if (note.IsPublic)
+                {
+                    Add(item.RequesterId, NotificationKind.Replied);
+                }
+
+                Add(item.AssigneeId, NotificationKind.NoteAdded);
+                if (item.AssigneeId is null && item.GroupId is not null && note.AuthorId == item.RequesterId)
+                {
+                    groupKind = NotificationKind.NoteAdded;
+                }
+
+                break;
+
+            case SlaEvents.Warning:
+                Escalate(NotificationKind.SlaWarning);
+                break;
+
+            case SlaEvents.Breached:
+                Escalate(NotificationKind.SlaBreached);
+                break;
+
+            case AutomationEvents.Notify when evt.Automation is { } notice:
+                if (notice.Recipients.Contains(NotifyRecipient.Requester))
+                {
+                    Add(item.RequesterId, NotificationKind.Automation);
+                }
+
+                if (notice.Recipients.Contains(NotifyRecipient.Assignee))
+                {
+                    Add(item.AssigneeId, NotificationKind.Automation);
+                }
+
+                if (notice.Recipients.Contains(NotifyRecipient.AssignmentGroup) && item.GroupId is not null)
+                {
+                    groupKind = NotificationKind.Automation;
+                }
+
+                break;
+        }
+
+        return new NotificationPlan(people, groupKind);
+
+        void Escalate(NotificationKind kind)
+        {
+            if (item.AssigneeId is not null)
+            {
+                Add(item.AssigneeId, kind);
+            }
+            else if (item.GroupId is not null)
+            {
+                groupKind = kind;
+            }
+        }
+
+        void RoutedTo(NotificationKind assigneeKind)
+        {
+            if (item.AssigneeId is not null)
+            {
+                Add(item.AssigneeId, assigneeKind);
+            }
+            else if (item.GroupId is not null && (evt.Type == WorkItemEvents.Created || evt.ChangedFields.Contains("assignmentGroupId")))
+            {
+                groupKind = NotificationKind.AssignedToGroup;
+            }
+        }
+    }
+}

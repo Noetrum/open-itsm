@@ -174,23 +174,10 @@ public sealed class AllowListService(
         return true;
     }
 
-    private IntegrationsError? SelfChangeError(string clientId)
-    {
-        var user = httpContextAccessor.HttpContext?.User;
-        var settings = securityOptions.CurrentValue;
-        if (user is null || !ServicePrincipals.IsServicePrincipal(user, settings))
-        {
-            return null;
-        }
-
-        // A service principal without a recognizable client id can't prove it isn't changing itself.
-        var callerClientId = ServicePrincipals.GetClientId(user, settings);
-        return callerClientId is null
-            || !AllowListRules.TryNormalizeClientId(callerClientId, out var caller, out _)
-            || string.Equals(caller, clientId, StringComparison.Ordinal)
+    private IntegrationsError? SelfChangeError(string clientId) =>
+        IntegrationCallers.IsSelfOrUnidentified(httpContextAccessor.HttpContext?.User, securityOptions.CurrentValue, clientId)
             ? IntegrationsError.Forbidden("An integration can't change its own network allow list.")
             : null;
-    }
 
     /// <summary>Saves and drops the cache; false when a concurrent request inserted the same entry first.</summary>
     private async Task<bool> TrySaveAsync(CancellationToken cancellationToken)

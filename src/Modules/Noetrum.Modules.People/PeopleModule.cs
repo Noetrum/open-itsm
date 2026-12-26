@@ -27,7 +27,9 @@ public static class PeopleModule
         services.AddHttpContextAccessor();
         services.TryAddScoped<PersonProvisioner>();
         services.TryAddScoped<ICurrentPerson, HttpCurrentPerson>();
-        services.TryAddScoped<IDirectory, DirectoryService>();
+        services.TryAddScoped<DirectoryService>();
+        services.TryAddScoped<IDirectory>(sp => sp.GetRequiredService<DirectoryService>());
+        services.TryAddScoped<IContactDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<PeopleService>();
         return services;
     }

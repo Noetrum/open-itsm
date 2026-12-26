@@ -21,6 +21,8 @@
       "workitems.create_on_behalf:All",
       "workitems.read:Assigned",
       "workitems.read:Group",
+      "workitems.read_internal:Assigned",
+      "workitems.read_internal:Group",
       "workitems.update:Assigned",
       "workitems.update:Group"
     ]
@@ -39,6 +41,8 @@
       "workitems.create_on_behalf:All",
       "workitems.read:Assigned",
       "workitems.read:Group",
+      "workitems.read_internal:Assigned",
+      "workitems.read_internal:Group",
       "workitems.update:Assigned",
       "workitems.update:Group"
     ]
@@ -56,6 +60,7 @@
       "workitems.comment:All",
       "workitems.create_on_behalf:All",
       "workitems.read:All",
+      "workitems.read_internal:All",
       "workitems.update:All"
     ]
   },
@@ -113,7 +118,8 @@
       "people.read:All",
       "reports.read:All",
       "roles.read:All",
-      "workitems.read:All"
+      "workitems.read:All",
+      "workitems.read_internal:All"
     ]
   },
   {
@@ -122,6 +128,7 @@
     "Grants": [
       "audit.read:All",
       "automation.manage:All",
+      "events.read:All",
       "groups.manage:All",
       "integrations.manage:All",
       "kb.draft:All",
@@ -145,6 +152,7 @@
       "workitems.create_on_behalf:All",
       "workitems.delete:All",
       "workitems.read:All",
+      "workitems.read_internal:All",
       "workitems.update:All"
     ]
   }

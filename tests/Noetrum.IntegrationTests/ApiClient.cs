@@ -38,6 +38,24 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
     /// <summary>The caller's person id; signing in for the first time provisions the person.</summary>
     public async Task<Guid> PersonIdAsync() => (await GetJsonAsync<System.Text.Json.Nodes.JsonObject>("/api/v1/people/me"))["id"]!.GetValue<Guid>();
 
+    /// <summary>A JSON request with extra headers, e.g. If-None-Match.</summary>
+    public Task<HttpResponseMessage> SendHeadersAsync(HttpMethod method, string url, object? body, params (string Name, string Value)[] headers)
+    {
+        var request = TestRequests.Get(url, subject, groups, claims);
+        request.Method = method;
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.TryAddWithoutValidation(name, value);
+        }
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body, options: Json);
+        }
+
+        return http.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     /// <summary>JSON Merge Patch (<c>application/merge-patch+json</c>) with an optional If-Match header.</summary>
     public Task<HttpResponseMessage> PatchAsync(string url, string mergePatch, string? ifMatch)
     {

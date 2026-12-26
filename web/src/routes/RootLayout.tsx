@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { useMe } from "@/api/queries";
+import { useMe, useUnreadNotificationCount } from "@/api/queries";
+import { isStaff } from "@/portal/portalModel";
 import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
 
@@ -10,6 +11,48 @@ function AutomationLink() {
   return (
     <Link to="/automation" className="text-sm [&.active]:font-semibold">
       Automation
+    </Link>
+  );
+}
+
+function SlaLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
+  return (
+    <Link to="/sla" className="text-sm [&.active]:font-semibold">
+      SLAs
+    </Link>
+  );
+}
+
+// The console is for staff; everyone gets the portal. Only hides links; the API enforces access.
+function MainLinks() {
+  const me = useMe();
+  return (
+    <>
+      {isStaff(me.data) && (
+        <Link to="/work-items" className="text-sm [&.active]:font-semibold">
+          Work items
+        </Link>
+      )}
+      <Link to="/portal" className="text-sm [&.active]:font-semibold">
+        {isStaff(me.data) ? "Portal" : "My requests"}
+      </Link>
+    </>
+  );
+}
+
+function NotificationsLink() {
+  const unread = useUnreadNotificationCount();
+  const count = unread.data ?? 0;
+  return (
+    <Link to="/notifications" className="text-sm [&.active]:font-semibold">
+      Notifications
+      {count > 0 && (
+        <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground" aria-label={`${count} unread`}>
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
     </Link>
   );
 }
@@ -40,10 +83,10 @@ export function RootLayout() {
       <header className="border-b border-border">
         <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
           <span className="font-semibold">Noetrum</span>
-          <Link to="/work-items" className="text-sm [&.active]:font-semibold">
-            Work items
-          </Link>
+          <MainLinks />
+          <NotificationsLink />
           <AutomationLink />
+          <SlaLink />
           <span className="ml-auto text-sm text-muted-foreground">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" onClick={() => void signOut()}>
             Sign out

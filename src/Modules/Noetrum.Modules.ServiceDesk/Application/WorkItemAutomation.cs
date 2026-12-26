@@ -21,6 +21,12 @@ internal sealed partial class WorkItemAutomation(
         return item is null ? null : Snapshot(item);
     }
 
+    public async Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken)
+    {
+        var note = await db.Notes.AsNoTracking().SingleOrDefaultAsync(n => n.Id == noteId, cancellationToken);
+        return note is null ? null : new NoteSnapshot(note.Id, note.WorkItemId, note.Body, note.Visibility.ToString(), note.AuthorId, note.AuthorRule);
+    }
+
     public async Task<WorkItemCommandResult> UpdateAsync(Guid id, JsonObject patch, EventCause cause, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patch);
@@ -76,6 +82,42 @@ internal sealed partial class WorkItemAutomation(
         }
     }
 
+    public async Task<WorkItemCommandResult> AddNoteAsync(Guid id, Guid noteId, string body, string visibility, EventCause cause, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(cause);
+
+        using var actorScope = AuditActorScope.Begin(AuditActor.Automation(cause.AutomationRule));
+        try
+        {
+            db.ChangeTracker.Clear();
+            var item = await db.WorkItems.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
+            if (item is null)
+            {
+                return new WorkItemCommandResult(null, ["Work item not found."]);
+            }
+
+            if (await db.Notes.AsNoTracking().AnyAsync(n => n.Id == noteId && n.WorkItemId == id, cancellationToken))
+            {
+                LogNoteRepeated(logger, id, cause.AutomationRule, noteId);
+                return new WorkItemCommandResult(id, []);
+            }
+
+            if (visibility is not (nameof(NoteVisibility.Public) or nameof(NoteVisibility.Internal)))
+            {
+                return new WorkItemCommandResult(id, ["visibility: Visibility must be Public or Internal."]);
+            }
+
+            var parsed = Enum.Parse<NoteVisibility>(visibility);
+            var result = await service.AddNoteCoreAsync(item, body, parsed, cause.AutomationRule, cause, cancellationToken, noteId);
+            LogNote(logger, id, cause.AutomationRule, parsed, result.Error?.Kind);
+            return ToCommandResult(result, id);
+        }
+        finally
+        {
+            ForgetUnsavedChanges();
+        }
+    }
+
     /// <summary>
     /// The outbox runs a whole batch in one scope, so this context outlives a single change. A rejected change
     /// leaves modified entities (and queued events) tracked; dropping them keeps a later save in the same scope
@@ -92,7 +134,7 @@ internal sealed partial class WorkItemAutomation(
         return new WorkItemSnapshot(item.Id, item.TypeKey, item.RequesterId, record);
     }
 
-    private static WorkItemCommandResult ToCommandResult(WorkItemResult<VersionedWorkItem> result, Guid? id) =>
+    private static WorkItemCommandResult ToCommandResult<T>(WorkItemResult<T> result, Guid? id) =>
         result.Error switch
         {
             null => new WorkItemCommandResult(id, []),
@@ -105,4 +147,10 @@ internal sealed partial class WorkItemAutomation(
 
     [LoggerMessage(EventId = 4011, Level = LogLevel.Information, Message = "Automation rule {RuleKey} created a {TypeKey} work item (error: {ErrorKind})")]
     private static partial void LogCreate(ILogger logger, string? typeKey, string ruleKey, WorkItemErrorKind? errorKind);
+
+    [LoggerMessage(EventId = 4013, Level = LogLevel.Information, Message = "Automation rule {RuleKey} already added note {NoteId} to work item {WorkItemId}; not adding it again")]
+    private static partial void LogNoteRepeated(ILogger logger, Guid workItemId, string ruleKey, Guid noteId);
+
+    [LoggerMessage(EventId = 4012, Level = LogLevel.Information, Message = "Automation rule {RuleKey} added a {Visibility} note to work item {WorkItemId} (error: {ErrorKind})")]
+    private static partial void LogNote(ILogger logger, Guid workItemId, string ruleKey, NoteVisibility visibility, WorkItemErrorKind? errorKind);
 }

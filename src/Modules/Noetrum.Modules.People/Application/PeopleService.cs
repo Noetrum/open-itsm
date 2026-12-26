@@ -246,7 +246,7 @@ public sealed partial class PeopleService(
     private async Task<bool> CanManageGroupsAsync(CancellationToken cancellationToken) =>
         (await currentCaller.GetAsync(cancellationToken)).Permissions.Has(CorePermissions.GroupsManage);
 
-    private static string EscapeLike(string value) =>
+    internal static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     [GeneratedRegex("^[a-z][a-z0-9_-]{1,62}$")]

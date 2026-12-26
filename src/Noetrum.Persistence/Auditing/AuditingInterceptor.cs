@@ -106,7 +106,8 @@ internal sealed class AuditingInterceptor(IAuditActorAccessor actorAccessor, Tim
 
         foreach (var property in entry.Properties)
         {
-            if (property.Metadata.IsPrimaryKey())
+            // Computed columns (such as search vectors) derive from audited fields; recording them is noise.
+            if (property.Metadata.IsPrimaryKey() || property.Metadata.GetComputedColumnSql() is not null)
             {
                 continue;
             }

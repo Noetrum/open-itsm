@@ -77,7 +77,7 @@ public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<
     [Fact]
     public async Task Service_principal_without_explicit_grant_is_forbidden()
     {
-        using var factory = new NoetrumFactory().WithAllowedNetwork("svc-sync", "127.0.0.1/32");
+        using var factory = new NoetrumFactory().WithIntegrationClient("svc-sync", "workitems.read").WithAllowedNetwork("svc-sync", "127.0.0.1/32");
         using var client = factory.CreateClient();
 
         var response = await client.SendAsync(
@@ -87,9 +87,34 @@ public sealed class AccessEndpointTests(NoetrumFactory factory) : IClassFixture<
     }
 
     [Fact]
+    public async Task Token_claims_cannot_widen_a_client()
+    {
+        using var factory = new NoetrumFactory().WithIntegrationClient("svc-sync", "workitems.read").WithAllowedNetwork("svc-sync", "127.0.0.1/32");
+        using var client = factory.CreateClient();
+
+        var response = await client.SendAsync(
+            TestRequests.Get("/api/v1/permissions", "svc-sync", claims: "idtyp=app;azp=svc-sync;roles=roles.read system.manage"), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Token_claims_can_narrow_a_client()
+    {
+        using var factory = new NoetrumFactory().WithIntegrationClient("svc-audit", "roles.read", "audit.read").WithAllowedNetwork("svc-audit", "127.0.0.1/32");
+        using var client = factory.CreateClient();
+
+        var narrowed = await client.SendAsync(TestRequests.Get("/api/v1/permissions", "svc-audit", claims: "idtyp=app;azp=svc-audit;scope=audit.read"), Ct);
+        var full = await client.SendAsync(TestRequests.Get("/api/v1/permissions", "svc-audit", claims: "idtyp=app;azp=svc-audit"), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, narrowed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+    }
+
+    [Fact]
     public async Task Service_principal_with_explicit_grant_is_allowed()
     {
-        using var factory = new NoetrumFactory().WithAllowedNetwork("svc-audit", "127.0.0.1/32");
+        using var factory = new NoetrumFactory().WithIntegrationClient("svc-audit", "roles.read").WithAllowedNetwork("svc-audit", "127.0.0.1/32");
         using var client = factory.CreateClient();
 
         var response = await client.SendAsync(

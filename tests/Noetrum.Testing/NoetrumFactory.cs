@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Application;
+using Noetrum.Modules.Integrations.Web;
 
 namespace Noetrum.Testing;
 
@@ -20,6 +21,8 @@ namespace Noetrum.Testing;
 /// </summary>
 public sealed class NoetrumFactory : WebApplicationFactory<Program>
 {
+    private const string TestCallerScheme = "TestCaller";
+
     private readonly Dictionary<string, string?> _settings = new(StringComparer.Ordinal)
     {
         ["Oidc:Authority"] = "https://idp.example.test/realms/noetrum",
@@ -29,6 +32,16 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
 
         // Tests drive OutboxDispatcher.DispatchBatchAsync themselves, so runs are deterministic.
         ["Outbox:Enabled"] = "false",
+
+        // Likewise WebhookDeliveryWorker.DeliverBatchAsync.
+        ["Integrations:Webhooks:Enabled"] = "false",
+
+        // And EmailDeliveryWorker.DeliverBatchAsync.
+        ["Notifications:Email:RunWorker"] = "false",
+
+        // And SlaBreachWorker.CheckBatchAsync.
+        ["Sla:RunWorker"] = "false",
+        ["EmailIntake:RunWorker"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-config-admins:0"] = "configuration_admin",
@@ -38,6 +51,7 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     private readonly List<Action<IServiceCollection>> _services = [];
     private readonly List<string> _origins = [];
     private readonly List<KeyValuePair<string, string>> _networks = [];
+    private readonly List<ServiceClient> _clients = [];
     private bool _usesDatabase;
 
     /// <summary>Extra service registrations applied after the host's (e.g. test outbox handlers).</summary>
@@ -57,6 +71,13 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     public NoetrumFactory WithAllowedNetwork(string clientId, string network)
     {
         _networks.Add(KeyValuePair.Create(clientId, network));
+        return this;
+    }
+
+    /// <summary>Without a database: registers an integration client holding <paramref name="permissions"/> (scope All).</summary>
+    public NoetrumFactory WithIntegrationClient(string clientId, params string[] permissions)
+    {
+        _clients.Add(new ServiceClient(clientId, clientId, permissions, null));
         return this;
     }
 
@@ -86,19 +107,24 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
                 services.RemoveAll<IRoleAssignmentSource>();
                 services.RemoveAll<IAllowListStore>();
                 services.AddSingleton<IAllowListStore>(new InMemoryAllowListStore([.. _origins], [.. _networks]));
+                services.RemoveAll<IServiceClientSource>();
+                services.AddSingleton<IServiceClientSource>(new InMemoryServiceClientSource([.. _clients]));
             }
-            else if (_origins.Count > 0 || _networks.Count > 0)
+            else if (_origins.Count > 0 || _networks.Count > 0 || _clients.Count > 0)
             {
-                throw new InvalidOperationException("With a database, add allow-list entries through the API.");
+                throw new InvalidOperationException("With a database, add allow-list entries and integration clients through the API.");
             }
 
+            // Test headers instead of JWTs; real API keys still go to the API key handler.
             services.AddAuthentication()
-                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { })
+                .AddPolicyScheme(TestCallerScheme, "Test headers or API key", options =>
+                    options.ForwardDefaultSelector = context => ApiKeyAuthentication.IsApiKeyRequest(context) ? ApiKeyAuthentication.SchemeName : TestAuthHandler.SchemeName);
             services.PostConfigure<AuthenticationOptions>(options =>
             {
-                options.DefaultScheme = TestAuthHandler.SchemeName;
-                options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
-                options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                options.DefaultScheme = TestCallerScheme;
+                options.DefaultAuthenticateScheme = TestCallerScheme;
+                options.DefaultChallengeScheme = TestCallerScheme;
             });
 
             foreach (var configure in _services)

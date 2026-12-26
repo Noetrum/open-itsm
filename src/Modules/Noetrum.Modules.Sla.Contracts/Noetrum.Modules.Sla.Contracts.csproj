@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public surface of the SLA module: its event catalog. Other modules may reference this assembly, never Sla itself. -->
+
+</Project>

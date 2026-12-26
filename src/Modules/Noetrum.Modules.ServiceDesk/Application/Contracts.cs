@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
@@ -45,7 +46,56 @@ public sealed record WorkItemDto(
 public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);
 
 /// <param name="Filter">Optional JSON Logic expression over the fields in <see cref="WorkItemFilter.Fields"/>.</param>
-public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null);
+public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null, string? Search = null);
+
+/// <param name="Source">The integration client that linked the id; each integration has its own namespace.</param>
+public sealed record ExternalRefDto(string Source, string ExternalId, DateTimeOffset CreatedAt);
+
+/// <summary>The outcome of an upsert by external id.</summary>
+public sealed record UpsertedWorkItem(VersionedWorkItem Item, bool Created);
+
+/// <param name="Body">Plain text, at most 32,000 characters.</param>
+/// <param name="Visibility">Required. <c>Public</c> notes are shown to the requester; <c>Internal</c> ones need <c>workitems.read_internal</c>.</param>
+public sealed record AddNoteRequest(string? Body, NoteVisibility? Visibility);
+
+/// <summary>Who did something on the timeline.</summary>
+/// <remarks>A code vocabulary that may gain values; show unknown kinds by their display name.</remarks>
+public enum TimelineActorKind
+{
+    Person,
+    Integration,
+    Automation,
+    System,
+}
+
+/// <param name="PersonId">Set for people and integrations.</param>
+/// <param name="AutomationRule">Set when an automation rule acted.</param>
+public sealed record TimelineActorDto(TimelineActorKind Kind, Guid? PersonId, string DisplayName, string? AutomationRule);
+
+public sealed record NoteDto(Guid Id, Guid WorkItemId, string Body, NoteVisibility Visibility, TimelineActorDto Author, DateTimeOffset CreatedAt);
+
+/// <param name="NextBefore">Pass as <c>before</c> to fetch older notes; <c>null</c> on the last page.</param>
+public sealed record NotePage(IReadOnlyList<NoteDto> Items, Guid? NextBefore);
+
+/// <remarks>A code vocabulary that may gain values; skip kinds you don't know.</remarks>
+public enum TimelineEntryKind
+{
+    Created,
+    Changed,
+    Note,
+}
+
+/// <param name="Field">The field's path, such as <c>status</c>, <c>assigneeId</c> or <c>ext.severity</c>.</param>
+/// <param name="OldDisplay">Display text for people, groups and statuses; null for other fields.</param>
+/// <param name="RuleKey">Set when a business rule, rather than the actor, produced the new value.</param>
+public sealed record TimelineChangeDto(string Field, JsonNode? Old, JsonNode? New, string? OldDisplay, string? NewDisplay, string? RuleKey);
+
+/// <param name="Changes">Field changes for <c>created</c> and <c>changed</c> entries; empty for notes.</param>
+/// <param name="Note">Set for <c>note</c> entries.</param>
+public sealed record TimelineEntryDto(Guid Id, TimelineEntryKind Kind, DateTimeOffset OccurredAt, TimelineActorDto Actor, IReadOnlyList<TimelineChangeDto> Changes, NoteDto? Note);
+
+/// <param name="NextBefore">Pass as <c>before</c> to fetch older entries; <c>null</c> on the last page.</param>
+public sealed record TimelinePage(IReadOnlyList<TimelineEntryDto> Items, Guid? NextBefore);
 
 /// <summary>A work item together with its concurrency token (served as the ETag).</summary>
 public sealed record VersionedWorkItem(WorkItemDto Item, uint Version);
@@ -57,6 +107,7 @@ public enum WorkItemErrorKind
     Forbidden,
     PreconditionRequired,
     PreconditionFailed,
+    Conflict,
 }
 
 public sealed record WorkItemError(WorkItemErrorKind Kind, IReadOnlyDictionary<string, string[]> Errors)
@@ -76,6 +127,12 @@ public sealed record WorkItemError(WorkItemErrorKind Kind, IReadOnlyDictionary<s
 
     public static WorkItemError PreconditionFailed { get; } =
         Single(WorkItemErrorKind.PreconditionFailed, "The work item changed since you read it. Re-read it and try again.");
+
+    public static WorkItemError Conflict(string message) => Single(WorkItemErrorKind.Conflict, message);
+
+    public static WorkItemError Missing(string message) => Single(WorkItemErrorKind.NotFound, message);
+
+    public static WorkItemError PreconditionFailedBecause(string message) => Single(WorkItemErrorKind.PreconditionFailed, message);
 
     private static WorkItemError Single(WorkItemErrorKind kind, string message) =>
         new(kind, new Dictionary<string, string[]> { [string.Empty] = [message] });

@@ -129,6 +129,7 @@ public sealed class IntegrationsTests : IClassFixture<PostgresFixture>, IDisposa
     {
         _postgres.SkipIfUnavailable();
         var clientId = UniqueClient();
+        await IntegrationClientSetup.RegisterAsync(Root, clientId, "roles.read");
         var service = Service(clientId, "roles.read");
         Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync("/api/v1/permissions")).StatusCode);
 
@@ -159,6 +160,7 @@ public sealed class IntegrationsTests : IClassFixture<PostgresFixture>, IDisposa
     {
         _postgres.SkipIfUnavailable();
         var clientId = UniqueClient();
+        await IntegrationClientSetup.RegisterAsync(Root, clientId, "integrations.manage");
         var own = await AddNetworkAsync(clientId, "127.0.0.1/32");
         var admin = Service(clientId, "integrations.manage");
 
@@ -179,6 +181,7 @@ public sealed class IntegrationsTests : IClassFixture<PostgresFixture>, IDisposa
     {
         _postgres.SkipIfUnavailable();
         var clientId = Guid.NewGuid();
+        await IntegrationClientSetup.RegisterAsync(Root, clientId.ToString("D").ToUpperInvariant(), "roles.read");
         await AddNetworkAsync(clientId.ToString("D").ToUpperInvariant(), "127.0.0.1/32");
 
         var response = await Service(clientId.ToString("D"), "roles.read").GetAsync("/api/v1/permissions");
@@ -193,6 +196,7 @@ public sealed class IntegrationsTests : IClassFixture<PostgresFixture>, IDisposa
         var clientId = UniqueClient();
         var key = Guid.NewGuid().ToString();
         var body = new { origin = UniqueOrigin() };
+        await IntegrationClientSetup.RegisterAsync(Root, clientId, "integrations.manage");
 
         var service = Service(clientId, "integrations.manage");
 

@@ -56,6 +56,8 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+      mailpit:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__noetrum: Host=postgres;Database=noetrum;Username=noetrum;Password=${POSTGRES_PASSWORD}
@@ -73,6 +75,13 @@ services:
       Security__GroupRoleMappings__itsm-desk-managers__0: service_desk_manager
       Security__GroupRoleMappings__itsm-config-admins__0: configuration_admin
       Security__GroupRoleMappings__itsm-auditors__0: auditor
+      # Notification emails go to Mailpit (no TLS and no password, so only for this local environment).
+      Notifications__Email__Enabled: "true"
+      Notifications__Email__AppBaseUrl: http://localhost:5080/
+      Notifications__Email__From: Noetrum <noetrum@localhost.test>
+      Notifications__Email__Smtp__Host: mailpit
+      Notifications__Email__Smtp__Port: "1025"
+      Notifications__Email__Smtp__Security: None
     ports:
       - "127.0.0.1:5080:8080"
 

@@ -1,0 +1,293 @@
+using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Noetrum.Modules.EmailIntake;
+using Noetrum.Modules.EmailIntake.Application;
+using Noetrum.Modules.EmailIntake.Data;
+using Noetrum.Modules.EmailIntake.Domain;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Testing;
+
+namespace Noetrum.IntegrationTests;
+
+/// <summary>Email to ticket end to end, with a fake mailbox in place of Microsoft Graph.</summary>
+public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposable
+{
+    private const string Desk = "desk@noetrum.test";
+    private readonly PostgresFixture _postgres;
+    private readonly FakeMailbox _mailbox = new();
+    private readonly NoetrumFactory? _factory;
+    private readonly HttpClient? _http;
+
+    public EmailIntakeTests(PostgresFixture postgres)
+    {
+        _postgres = postgres;
+        if (postgres.ConnectionString is null)
+        {
+            return;
+        }
+
+        _factory = IntegrationFactory.Create(postgres.ConnectionString)
+            .WithSetting("EmailIntake:Enabled", "true")
+            .WithSetting("EmailIntake:MaxMessagesPerSenderPerHour", "2")
+            .WithSetting("EmailIntake:AllowedSenderDomains:0", "contoso.test")
+            .WithSetting("EmailIntake:SenderVerification:UseTopmostHeader", "true")
+            .WithSetting("EmailIntake:Mailboxes:0:Key", "desk")
+            .WithSetting("EmailIntake:Mailboxes:0:Address", Desk)
+            .WithSetting("EmailIntake:Mailboxes:0:Graph:TenantId", "tenant")
+            .WithSetting("EmailIntake:Mailboxes:0:Graph:ClientId", "client")
+            .WithSetting("EmailIntake:Mailboxes:0:Graph:ClientSecret", "not-used")
+            .WithServices(services =>
+            {
+                services.RemoveAll<IMailboxClient>();
+                services.AddSingleton<IMailboxClient>(_mailbox);
+
+                // Lookups for "boom" addresses throw, standing in for any message that can't be processed.
+                var contacts = services.Last(d => d.ServiceType == typeof(IContactDirectory));
+                services.Remove(contacts);
+                services.AddScoped<IContactDirectory>(sp => new ExplodingContacts((IContactDirectory)contacts.ImplementationFactory!(sp)));
+            });
+        _http = _factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _http?.Dispose();
+        _factory?.Dispose();
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ApiClient DeskManager => new(_http!, "mia", "itsm-desk-managers");
+
+    private async Task<(ApiClient Client, Guid Id, string Email)> PersonAsync(string name, string? email = null)
+    {
+        var subject = $"{name}-{Guid.NewGuid():N}"[..14];
+        email ??= $"{subject}@contoso.test";
+        var client = new ApiClient(_http!, subject, claims: $"email={email}");
+        return (client, await client.PersonIdAsync(), email);
+    }
+
+    private static MailboxMessage Mail(string from, string subject, string body, params (string Name, string Value)[] extraHeaders)
+    {
+        var domain = from[(from.IndexOf('@', StringComparison.Ordinal) + 1)..];
+        List<KeyValuePair<string, string>> headers = [KeyValuePair.Create("Authentication-Results", $"spf=pass; dmarc=pass action=none header.from={domain}")];
+        headers.AddRange(extraHeaders.Select(h => KeyValuePair.Create(h.Name, h.Value)));
+        return new MailboxMessage($"AAMk-{Guid.NewGuid():N}", $"<{Guid.NewGuid():N}@{domain}>", from, subject, body, headers, DateTimeOffset.UtcNow);
+    }
+
+    private async Task<int> PollAsync() => await _factory!.Services.GetRequiredService<EmailIntakeWorker>().PollAsync(Ct);
+
+    private async Task<InboundMessage> RecordAsync(MailboxMessage message)
+    {
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<EmailIntakeDbContext>();
+        var key = IntakeRules.MessageKey(message);
+        return await db.Messages.AsNoTracking().SingleAsync(m => m.MailboxKey == "desk" && m.MessageKey == key, Ct);
+    }
+
+    [Fact]
+    public async Task Verified_senders_raise_items_and_reply_to_their_own()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var sam = await PersonAsync("sam");
+
+        var first = Mail(pat.Email, "Printer on floor 3 is jammed", "It shows error E5.\n\nPat");
+        _mailbox.Deliver(first);
+        Assert.Equal(1, await PollAsync());
+        Assert.Contains(first.ProviderId, _mailbox.Read);
+
+        var record = await RecordAsync(first);
+        Assert.Equal(IntakeOutcome.Created, record.Outcome);
+        var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
+        Assert.Equal(("Printer on floor 3 is jammed", "It shows error E5.\n\nPat", pat.Id, pat.Id), (item.Title, item.Description, item.Requester.Id, item.CreatedBy.Id));
+
+        // A reply quoting the earlier thread adds only the new text, as a public note by the requester.
+        var reply = Mail(pat.Email, $"RE: [{item.Number}] Printer on floor 3 is jammed", "Still jammed after a restart.\n\nOn Mon, someone wrote:\n> old text");
+        _mailbox.Deliver(reply);
+        await PollAsync();
+        Assert.Equal((IntakeOutcome.Replied, item.Id), ((await RecordAsync(reply)).Outcome, (await RecordAsync(reply)).WorkItemId));
+        var note = Assert.Single((await DeskManager.GetJsonAsync<NotePage>($"/api/v1/work-items/{item.Id}/notes")).Items);
+        Assert.Equal(("Still jammed after a restart.", NoteVisibility.Public), (note.Body, note.Visibility));
+
+        // Someone else naming Pat's item gets a new item of their own; nothing is added to Pat's.
+        var hijack = Mail(sam.Email, $"[{item.Number}] please close this", "x");
+        _mailbox.Deliver(hijack);
+        await PollAsync();
+        var samsRecord = await RecordAsync(hijack);
+        Assert.Equal(IntakeOutcome.Created, samsRecord.Outcome);
+        Assert.NotEqual(item.Id, samsRecord.WorkItemId);
+        Assert.Single((await DeskManager.GetJsonAsync<NotePage>($"/api/v1/work-items/{item.Id}/notes")).Items);
+
+        // ServiceDesk enforces requester-only replies itself too, whatever the caller checked.
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            var intake = scope.ServiceProvider.GetRequiredService<IWorkItemIntake>();
+            var refused = await intake.AddReplyAsync(item.Id, new IntakeSender(sam.Id, "sam"), "Close it", Guid.CreateVersion7(), Ct);
+            Assert.False(refused.Succeeded);
+        }
+
+        // Reading the same message again (e.g. marking it read failed) changes nothing.
+        _mailbox.Deliver(first);
+        _mailbox.Deliver(reply);
+        Assert.Equal(2, await PollAsync());
+        Assert.Single((await DeskManager.GetJsonAsync<NotePage>($"/api/v1/work-items/{item.Id}/notes")).Items);
+        var mine = Uri.EscapeDataString($$"""{"==": [{"var": "requesterId"}, "{{pat.Id}}"]}""");
+        Assert.Single((await pat.Client.GetJsonAsync<WorkItemPage>($"/api/v1/work-items?filter={mine}")).Items);
+    }
+
+    [Fact]
+    public async Task Unverified_unknown_ambiguous_and_automatic_mail_is_refused()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var shared = $"shared-{Guid.NewGuid():N}"[..14] + "@contoso.test";
+        await PersonAsync("twin1", shared);
+        await PersonAsync("twin2", shared);
+
+        var forged = Mail(pat.Email, "Forged", "x") with
+        {
+            Headers = [KeyValuePair.Create("Authentication-Results", "spf=fail; dmarc=fail header.from=contoso.test")],
+        };
+        var stranger = Mail($"nobody-{Guid.NewGuid():N}@contoso.test", "Hello", "x");
+        var ambiguous = Mail(shared, "Which one am I", "x");
+        var autoReply = Mail(pat.Email, "Out of office", "Away", ("Auto-Submitted", "auto-replied"));
+        var fromDesk = Mail(Desk, "Notification", "x");
+        foreach (var message in new[] { forged, stranger, ambiguous, autoReply, fromDesk })
+        {
+            _mailbox.Deliver(message);
+        }
+
+        Assert.Equal(5, await PollAsync());
+
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(forged)).Outcome);
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(stranger)).Outcome);
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(ambiguous)).Outcome);
+        Assert.Equal(IntakeOutcome.Ignored, (await RecordAsync(autoReply)).Outcome);
+        Assert.Equal(IntakeOutcome.Ignored, (await RecordAsync(fromDesk)).Outcome);
+        Assert.All(new[] { forged, stranger, ambiguous, autoReply, fromDesk }, m => Assert.Contains(m.ProviderId, _mailbox.Read));
+        var mine = Uri.EscapeDataString($$"""{"==": [{"var": "requesterId"}, "{{pat.Id}}"]}""");
+        Assert.Empty((await pat.Client.GetJsonAsync<WorkItemPage>($"/api/v1/work-items?filter={mine}")).Items);
+    }
+
+    [Fact]
+    public async Task Senders_are_limited_to_a_few_new_items_an_hour()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var messages = Enumerable.Range(1, 3).Select(i => Mail(pat.Email, $"Issue {i}", "x")).ToList();
+        messages.ForEach(_mailbox.Deliver);
+
+        await PollAsync();
+
+        Assert.Equal([IntakeOutcome.Created, IntakeOutcome.Created, IntakeOutcome.Ignored], await Task.WhenAll(messages.Select(async m => (await RecordAsync(m)).Outcome)));
+    }
+
+    [Fact]
+    public async Task Replies_to_closed_items_raise_a_new_item_and_other_domains_are_refused()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var first = Mail(pat.Email, "Old problem", "x");
+        _mailbox.Deliver(first);
+        await PollAsync();
+        var itemId = (await RecordAsync(first)).WorkItemId!.Value;
+        foreach (var status in new[] { "resolved", "closed" })
+        {
+            var current = await DeskManager.GetAsync($"/api/v1/work-items/{itemId}");
+            var patched = await DeskManager.PatchAsync($"/api/v1/work-items/{itemId}", $$"""{"status":"{{status}}"}""", current.Headers.ETag!.Tag);
+            Assert.True(patched.IsSuccessStatusCode, await patched.Content.ReadAsStringAsync(Ct));
+        }
+
+        var item = await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{itemId}");
+        var lateReply = Mail(pat.Email, $"RE: [{item.Number}] Old problem", "It came back.");
+        _mailbox.Deliver(lateReply);
+        await PollAsync();
+        var record = await RecordAsync(lateReply);
+        Assert.Equal(IntakeOutcome.Created, record.Outcome);
+        Assert.NotEqual(itemId, record.WorkItemId);
+        Assert.Empty((await DeskManager.GetJsonAsync<NotePage>($"/api/v1/work-items/{itemId}/notes")).Items);
+
+        // A verified person whose domain isn't allowed (their identity provider may not own that address).
+        var outsider = await PersonAsync("out", $"out-{Guid.NewGuid():N}@fabrikam.test");
+        var outside = Mail(outsider.Email, "Hello", "x");
+        _mailbox.Deliver(outside);
+        await PollAsync();
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(outside)).Outcome);
+    }
+
+    [Fact]
+    public async Task A_message_that_keeps_failing_is_set_aside_without_blocking_the_rest()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+        var poison = Mail($"boom-{Guid.NewGuid():N}@contoso.test", "Breaks things", "x");
+        var awkward = Mail(pat.Email, new string('s', 198) + "\uD83D\uDE00 tail", "Body with \0 NUL and \uD83D lone surrogate");
+
+        for (var poll = 1; poll <= EmailIntakeWorker.MaxAttempts; poll++)
+        {
+            _mailbox.Deliver(poison);
+            if (poll == 1)
+            {
+                _mailbox.Deliver(awkward);
+            }
+
+            await PollAsync();
+            Assert.Equal(poll == EmailIntakeWorker.MaxAttempts, _mailbox.Read.Contains(poison.ProviderId));
+        }
+
+        Assert.Equal(IntakeOutcome.Failed, (await RecordAsync(poison)).Outcome);
+
+        // Content that can't be stored as is (emoji at the cut, NUL, lone surrogate) is cleaned, not fatal.
+        var record = await RecordAsync(awkward);
+        Assert.Equal(IntakeOutcome.Created, record.Outcome);
+        var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
+        Assert.Equal(new string('s', 198) + "…", item.Title);
+        Assert.Equal("Body with  NUL and  lone surrogate", item.Description);
+    }
+
+    private sealed class ExplodingContacts(IContactDirectory inner) : IContactDirectory
+    {
+        public Task<IReadOnlyDictionary<Guid, ContactInfo>> GetContactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+            inner.GetContactsAsync(ids, cancellationToken);
+
+        public Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>
+            inner.GetActiveMemberIdsAsync(groupId, limit, cancellationToken);
+
+        public Task<IReadOnlyList<EmailMatch>> FindActivePeopleByEmailAsync(string email, CancellationToken cancellationToken) =>
+            email.StartsWith("boom-", StringComparison.Ordinal)
+                ? throw new InvalidDataException("Simulated processing failure.")
+                : inner.FindActivePeopleByEmailAsync(email, cancellationToken);
+    }
+
+    private sealed class FakeMailbox : IMailboxClient
+    {
+        private readonly ConcurrentQueue<MailboxMessage> _unread = new();
+
+        public ConcurrentBag<string> Read { get; } = [];
+
+        public void Deliver(MailboxMessage message) => _unread.Enqueue(message);
+
+        public Task<IReadOnlyList<MailboxMessage>> FetchUnreadAsync(MailboxOptions mailbox, int max, CancellationToken cancellationToken)
+        {
+            var batch = new List<MailboxMessage>();
+            while (batch.Count < max && _unread.TryDequeue(out var message))
+            {
+                batch.Add(message);
+            }
+
+            return Task.FromResult<IReadOnlyList<MailboxMessage>>(batch);
+        }
+
+        public Task MarkReadAsync(MailboxOptions mailbox, string providerId, CancellationToken cancellationToken)
+        {
+            Read.Add(providerId);
+            return Task.CompletedTask;
+        }
+    }
+}

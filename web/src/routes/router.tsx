@@ -2,18 +2,20 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { HomeRedirect } from "./HomeRedirect";
+import { NotificationsPage } from "./NotificationsPage";
+import { PortalPage } from "./PortalPage";
 import { RootLayout } from "./RootLayout";
+import { NewSlaCalendarPage, SlaCalendarPage } from "./SlaCalendarPage";
+import { SlaPage } from "./SlaPage";
+import { NewSlaPolicyPage, SlaPolicyPage } from "./SlaPolicyPage";
+import { WorkItemPage } from "./WorkItemPage";
 import { WorkItemsPage } from "./WorkItemsPage";
 
 const rootRoute = createRootRoute({ component: RootLayout });
 
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  beforeLoad: () => {
-    throw redirect({ to: "/work-items" });
-  },
-});
+// Staff land on the console and everyone else on the portal; that needs the caller's permissions, so it's a component.
+const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeRedirect });
 
 const workItemsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work-items", component: WorkItemsPage });
 
@@ -31,6 +33,48 @@ const newWorkItemRoute = createRoute({
   },
 });
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const workItemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/work-items/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/work-items" });
+  },
+  component: function WorkItemRoute() {
+    const { id } = workItemRoute.useParams();
+    return <WorkItemPage id={id} />;
+  },
+});
+
+const portalRoute = createRoute({ getParentRoute: () => rootRoute, path: "/portal", component: PortalPage });
+
+const portalNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/new",
+  validateSearch: (search: Record<string, unknown>): { type: string } => ({
+    type: typeof search.type === "string" && typeKeyPattern.test(search.type) ? search.type : "incident",
+  }),
+  component: function PortalNewRoute() {
+    const { type } = portalNewRoute.useSearch();
+    return <NewWorkItemPage typeKey={type} portal />;
+  },
+});
+
+const portalRequestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/requests/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
+  },
+  component: function PortalRequestRoute() {
+    const { id } = portalRequestRoute.useParams();
+    return <WorkItemPage id={id} portal />;
+  },
+});
+
+const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage });
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -44,8 +88,49 @@ const automationRuleRoute = createRoute({
   },
 });
 
+const slaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla", component: SlaPage });
+
+const newSlaCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla/calendars/new", component: NewSlaCalendarPage });
+
+const slaCalendarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sla/calendars/$key",
+  component: function SlaCalendarRoute() {
+    const { key } = slaCalendarRoute.useParams();
+    return <SlaCalendarPage calendarKey={key} />;
+  },
+});
+
+const newSlaPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla/policies/new", component: NewSlaPolicyPage });
+
+const slaPolicyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sla/policies/$key",
+  component: function SlaPolicyRoute() {
+    const { key } = slaPolicyRoute.useParams();
+    return <SlaPolicyPage policyKey={key} />;
+  },
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, workItemsRoute, newWorkItemRoute, automationRoute, newAutomationRuleRoute, automationRuleRoute]),
+  routeTree: rootRoute.addChildren([
+    indexRoute,
+    workItemsRoute,
+    newWorkItemRoute,
+    workItemRoute,
+    portalRoute,
+    portalNewRoute,
+    portalRequestRoute,
+    notificationsRoute,
+    automationRoute,
+    newAutomationRuleRoute,
+    automationRuleRoute,
+    slaRoute,
+    newSlaCalendarRoute,
+    slaCalendarRoute,
+    newSlaPolicyRoute,
+    slaPolicyRoute,
+  ]),
 });
 
 declare module "@tanstack/react-router" {

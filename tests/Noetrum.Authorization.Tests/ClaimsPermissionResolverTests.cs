@@ -9,16 +9,27 @@ public sealed class ClaimsPermissionResolverTests
     private static readonly PermissionCatalog Catalog = new([new CorePermissions()]);
 
     private static (ClaimsPermissionResolver Resolver, CapturingLogger<ClaimsPermissionResolver> Logger) Create(
-        SecurityOptions? options = null, params IRoleAssignmentSource[] sources)
+        SecurityOptions? options = null, params IRoleAssignmentSource[] sources) => Create(options, sources, []);
+
+    private static (ClaimsPermissionResolver Resolver, CapturingLogger<ClaimsPermissionResolver> Logger) Create(
+        SecurityOptions? options, IRoleAssignmentSource[] sources, IServiceClientSource[] clients)
     {
         var logger = new CapturingLogger<ClaimsPermissionResolver>();
         var resolver = new ClaimsPermissionResolver(
-            new StaticOptionsMonitor<SecurityOptions>(options ?? new SecurityOptions()), Catalog, new BootstrapAdminTracker(), sources, logger);
+            new StaticOptionsMonitor<SecurityOptions>(options ?? new SecurityOptions()), Catalog, new BootstrapAdminTracker(), sources, clients, logger);
         return (resolver, logger);
     }
 
-    private static async Task<EffectivePermissions> Resolve(ClaimsPrincipal principal, SecurityOptions? options = null) =>
-        await Create(options).Resolver.ResolveAsync(principal, TestContext.Current.CancellationToken);
+    private static async Task<EffectivePermissions> Resolve(ClaimsPrincipal principal, SecurityOptions? options = null, params ServiceClient[] clients) =>
+        await Create(options, [], [new StaticClientSource(clients)]).Resolver.ResolveAsync(principal, TestContext.Current.CancellationToken);
+
+    private static ServiceClient Client(string clientId, params string[] permissions) => new(clientId, "Sync job", permissions, null);
+
+    private sealed class StaticClientSource(params ServiceClient[] clients) : IServiceClientSource
+    {
+        public ValueTask<ServiceClient?> FindAsync(string clientId, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(clients.FirstOrDefault(c => c.ClientId == clientId));
+    }
 
     [Fact]
     public async Task Anonymous_gets_nothing()
@@ -91,17 +102,73 @@ public sealed class ClaimsPermissionResolverTests
     }
 
     [Fact]
-    public async Task Service_principal_gets_only_explicit_known_permissions_and_no_self_service()
+    public async Task Registered_client_gets_its_grants_at_scope_all_and_no_self_service()
     {
-        var principal = Principals.Service(
-            new Claim("roles", WorkItemsCreate),
-            new Claim("scope", $"{WorkItemsRead} openid not.a_permission"));
+        var principal = Principals.Service(new Claim("azp", "sync-job"));
 
-        var result = await Resolve(principal);
+        var result = await Resolve(principal, null, Client("sync-job", WorkItemsRead, WorkItemsCreate, "not.a_permission"));
 
         Assert.Equal([WorkItemsCreate, WorkItemsRead], result.Permissions.Order(StringComparer.Ordinal));
+        Assert.True(result.Has(WorkItemsRead, PermissionScope.All));
         Assert.Empty(result.RoleKeys);
         Assert.False(result.Has(KnowledgeRead));
+    }
+
+    [Fact]
+    public async Task Token_claims_narrow_a_client_but_never_widen_it()
+    {
+        var principal = Principals.Service(
+            new Claim("azp", "sync-job"),
+            new Claim("roles", WorkItemsCreate),
+            new Claim("scope", $"{WorkItemsRead} {SystemManage} openid not.a_permission"));
+
+        var result = await Resolve(principal, null, Client("sync-job", WorkItemsRead, WorkItemsCreate, WorkItemsUpdate));
+
+        Assert.Equal([WorkItemsCreate, WorkItemsRead], result.Permissions.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Token_claims_that_name_no_permissions_leave_the_grant_as_is()
+    {
+        var principal = Principals.Service(new Claim("azp", "sync-job"), new Claim("scope", "openid api://noetrum/.default"));
+
+        var result = await Resolve(principal, null, Client("sync-job", WorkItemsRead));
+
+        Assert.Equal([WorkItemsRead], result.Permissions);
+    }
+
+    [Fact]
+    public async Task Unregistered_client_gets_nothing_whatever_its_token_claims()
+    {
+        var (resolver, logger) = Create(null, [], [new StaticClientSource(Client("someone-else", WorkItemsRead))]);
+        var principal = Principals.Service(new Claim("azp", "sync-job"), new Claim("roles", $"{WorkItemsRead} {SystemManage}"));
+
+        var result = await resolver.ResolveAsync(principal, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Permissions);
+        Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning && e.EventId.Id == 1005);
+    }
+
+    [Fact]
+    public async Task Without_a_client_source_service_principals_get_nothing()
+    {
+        var (resolver, _) = Create();
+
+        var result = await resolver.ResolveAsync(Principals.Service(new Claim("azp", "sync-job"), new Claim("roles", WorkItemsRead)), TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Permissions);
+    }
+
+    [Fact]
+    public async Task Service_principal_without_a_client_id_gets_nothing()
+    {
+        var (resolver, logger) = Create(null, [], [new StaticClientSource(Client("svc-1", WorkItemsRead))]);
+
+        // "svc-1" is only the subject; with no azp/appid/client_id claim it can't be matched to a client.
+        var result = await resolver.ResolveAsync(Principals.Service(), TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Permissions);
+        Assert.Single(logger.Entries, e => e.EventId.Id == 1004);
     }
 
     [Fact]
@@ -109,11 +176,13 @@ public sealed class ClaimsPermissionResolverTests
     {
         var options = new SecurityOptions { ServicePrincipalClaims = [new ClaimMatch("client_type", "service")] };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim("sub", "svc"), new Claim("client_type", "service")], authenticationType: "test"));
+            [new Claim("sub", "svc"), new Claim("client_type", "service"), new Claim("client_id", "svc")], authenticationType: "test"));
 
-        var result = await Resolve(principal, options);
+        var result = await Resolve(principal, options, Client("svc", AuditRead));
 
-        Assert.Empty(result.Permissions);
+        // Recognised as a service principal: the client's grant, not Self-Service.
+        Assert.Equal([AuditRead], result.Permissions);
+        Assert.Empty(result.RoleKeys);
     }
 
     private sealed class StaticRoleSource(params RoleDefinition[] roles) : IRoleAssignmentSource

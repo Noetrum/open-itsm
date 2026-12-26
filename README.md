@@ -1,6 +1,6 @@
 # Noetrum ITSM
 
-Coherent, open-source ITSM: more than a few firing neurons.
+Coherent, open-source ITSM: one codebase, one rule engine, zero Franken-ware.
 
 Noetrum is an open-source IT service management platform: incidents, requests, problems, changes,
 knowledge and a CMDB, built around types that administrators extend and derive from, one business
@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (allow lists), Metadata (types, fields, rules, value lists, lifecycles), People, ServiceDesk (work items). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -63,9 +63,80 @@ enums at all: they are strings validated against metadata.
 
 ## Integrations and network security
 
-Integrations are first-class: anything the web app does goes through the same public API. Integration
-Admins (`integrations.manage`) control two allow lists at runtime, through `/api/v1/integrations/*`.
-Every change is audited.
+Integrations are first-class: anything the web app does goes through the same public API. Every
+integration is a registered **integration client** (`/api/v1/integrations/clients`), and every change
+is audited.
+
+- **Clients and permissions.** A service principal gets Noetrum permissions only from its registered,
+  enabled client; an unregistered or disabled client gets none, whatever its token says. Clients start
+  with no permissions. Integration Admins (`integrations.manage`) register, disable and delete clients and
+  set their rate limits, but granting permissions is a role assignment: `PUT
+  /api/v1/integrations/clients/{clientId}/permissions` needs `roles.assign`, plus
+  `roles.assign_privileged` to add or remove a privileged permission (a Security Admin holds both). If a
+  token names Noetrum permissions in its `scope` or `roles` claims, only the overlap with the client's
+  grant applies, so tokens can be down-scoped but never widened.
+- **OAuth client credentials.** Register the client by the id its tokens carry (`azp`, `appid` or
+  `client_id`). Changes it makes are audited under its token subject.
+- **API keys** for tools that can't do OAuth: `POST /api/v1/integrations/clients/{clientId}/api-keys`
+  returns the key once (`nk_<prefix>_<secret>`); only a hash is stored. Send it as `Authorization: Bearer
+  nk_...`. Keys must expire within 365 days, can be revoked at once, and can be limited to some of the
+  client's permissions. A key acts as its client (same permissions, networks and rate limit) and is audited
+  as `client:<clientId>`. Issuing a key for a client with privileged permissions needs
+  `roles.assign_privileged`, because whoever holds the key can use them.
+- **No self-service.** An integration can't change its own client, network list or keys, so a leaked
+  credential can't widen or renew itself. (It may revoke its own keys.)
+- **Rate limits.** Requests to `/api` are limited per minute: per client (`Integrations:RateLimits:ClientPerMinute`,
+  default 600, or the client's own limit), per person (`UserPerMinute`, 1200) and per address for
+  unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
+  answers 429 with `Retry-After`.
+
+### Typed endpoints, external ids and the live OpenAPI document
+
+- **Per-type endpoints.** `/api/v1/types/{typeKey}/items` lists, creates, reads and merge-patches work
+  items of exactly that type, with the same permission and row-level checks as `/api/v1/work-items`.
+- **Live OpenAPI.** `GET /api/v1/openapi/types.json` (signed-in users) is an OpenAPI 3.1 document
+  generated from this installation's types: each type's extension fields with their JSON types,
+  choices as enums, and lifecycle statuses. Point a client generator at it to get typed models; it
+  changes when administrators add types or fields.
+- **External ids and upsert.** `PUT /api/v1/types/{typeKey}/items/external/{externalId}` creates the
+  item linked to an id from another system (201) or merge-patches it (200), so a sync job can send
+  the whole record every time. Ids are namespaced by the calling integration client, so one
+  integration can't claim or overwrite another's links, and only integrations can use them.
+  `If-None-Match: *` only creates; `If-Match` only updates that version. Concurrent upserts of one id
+  create one item. `GET .../external/{externalId}` finds it again, and
+  `GET /api/v1/work-items/{id}/external-refs` lists an item's links.
+
+### Webhooks and the event feed
+
+Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
+`workitem.note_added`) and automation calls (`automation.webhook`, sent only to the webhook a rule
+names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
+names of changed fields, never field values, so receivers fetch what they need through the API
+with their own permissions. Only clients holding `events.read` get events, by either route:
+
+- **Event feed.** `GET /api/v1/events?after=<cursor>&limit=&types=` returns events in order with a
+  `cursor` for the next call (start from 0). Events appear a couple of seconds after they happen
+  (`Integrations:Events:SettleDelay`) so a cursor never skips one that committed late, and are kept
+  for 30 days (`Integrations:Events:Retention`).
+- **Webhooks.** Integration Admins subscribe a client to event types at
+  `/api/v1/integrations/webhooks`, optionally with a JSON Logic condition over the event (`type`,
+  `subject`, `data`). A condition that can't be evaluated sends nothing. Each request is signed in the
+  [Standard Webhooks](https://www.standardwebhooks.com/) format: `webhook-id` (the same on every
+  retry, for de-duplication), `webhook-timestamp` and `webhook-signature` (`v1,` + base64
+  HMAC-SHA256 of `id.timestamp.body`, keyed with the `whsec_` secret shown once at creation or
+  rotation). Check the signature in constant time and reject old timestamps.
+- **Delivery.** Any 2xx is success. Failures are retried with exponential backoff (30 seconds
+  doubling to 6 hours, `Integrations:Webhooks:*`) and dead-lettered after 8 attempts, or at once on
+  410 Gone. `GET .../webhooks/{id}/deliveries` shows each attempt's status and error, and
+  `POST .../deliveries/{deliveryId}/redeliver` sends one again. Pending deliveries stop if the webhook
+  is disabled or the client loses `events.read`.
+- **Server-side request forgery protection.** Webhook URLs must be `https://`, without credentials.
+  Private, loopback, link-local (including cloud metadata), carrier-grade NAT and reserved addresses
+  are refused, checked on the address actually connected to, so DNS can't be used to get around it.
+  Redirects aren't followed and no proxy is used. Operators can allow internal receivers with
+  `Integrations:Webhooks:AllowedPrivateNetworks` (CIDR ranges).
+
+Integration Admins also control two allow lists at runtime, through `/api/v1/integrations/*`:
 
 - **Allowed networks, per integration client.** Client-credentials tokens are rejected unless the
   caller's address is in a range allowed for that client id (`azp`/`appid`/`client_id`). With no ranges,
@@ -162,17 +233,247 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   `fromStatus`, `toStatus`). The web app has a visual builder for simple conditions and a JSON view
   for the rest.
 - **Actions** run in order: `SetFields` (title, description, priority, `ext.*`; values may be
-  expressions), `Assign`, `SetStatus` (the lifecycle must allow it) and `CreateWorkItem` (same
-  requester). Notes, notifications and webhooks arrive with later milestones.
+  expressions), `Assign`, `SetStatus` (the lifecycle must allow it), `CreateWorkItem` (same
+  requester), and:
+  - `AddNote` with a `body` (text or expression) and `visibility` (`Public` or `Internal`). The note
+    is written by the rule and shows as automation on the timeline.
+  - `Notify` with `recipients` (`Requester`, `Assignee`, `AssignmentGroup`) and a `message` (text or
+    expression), delivered in the app and by email as the `Automation` notification kind, which
+    people can mute for email. Group members are told only when the group isn't too large
+    (`Notifications:MaxGroupRecipients`); integrations are never notified.
+  - `CallWebhook` with a `webhookId`: sends a signed, thin `automation.webhook` CloudEvent (the
+    item's id and type, and the rule as `automationRule`) to that webhook only, through the normal
+    delivery pipeline with its retries, signatures and address checks. The webhook's owner must
+    subscribe it to `automation.webhook`, so automation can't send traffic to webhooks meant for
+    something else; queued calls are dropped if the owner unsubscribes or disables it. `GET /api/v1/automation/webhook-targets` lists them by name, without URLs.
 - **Run log:** `GET /api/v1/automation/runs` records each run that matched: succeeded, failed (with
   the action and reason) or skipped. The audit trail shows changes as made by `automation:<rule key>`.
 - **Loops:** a rule never reacts to its own change, and a chain of rules triggering each other is
   stopped after `Automation:MaxChainDepth` steps (default 3) with a skipped run.
 - **Delivery** is at least once. A conflicting edit makes the run retry and resume after the last
   completed action. If the server stops between an action and recording it, that action can run
-  again on retry, so a `CreateWorkItem` can very rarely create a duplicate.
+  again on retry, so a `CreateWorkItem` can very rarely create a duplicate. `AddNote` reuses the
+  same note id on retry and never posts twice; `Notify` and `CallWebhook` are queued together with
+  the record of the action, so they're sent exactly once.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
   record you supply, never a stored item, and shows what it would do without changing anything.
+
+## Notes and the timeline
+
+Each work item has a journal of notes and a timeline that merges notes with the item's change
+history from the audit log, newest first.
+
+- `POST /api/v1/work-items/{id}/notes` with `{ "body": "…", "visibility": "Public" | "Internal" }`.
+  Visibility is required. Notes are plain text (at most 32,000 characters), never rendered as HTML,
+  and append-only: they can't be edited or deleted. Adding a note doesn't change the item's ETag,
+  so it never invalidates someone's pending edit.
+- Adding any note needs `workitems.comment` on the item; an internal note also needs
+  `workitems.read_internal` on it. Requesters (Self-Service) can reply publicly to their own items.
+- `GET /api/v1/work-items/{id}/timeline` and `GET /api/v1/work-items/{id}/notes` page with `before`.
+  Without `workitems.read_internal` on the item you see its creation, its status changes and public
+  notes only. With it (agents on their items, desk managers and auditors on all) you see internal
+  notes and every field change, with people, groups and statuses resolved to names.
+- Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
+
+## Self-service portal
+
+The web app has a portal at `/portal` for people raising requests. People whose only role is
+Self-Service land there; staff land on the work item console and can open the portal from the
+header.
+
+- **Catalog:** every concrete work item type under Incident ("Report an issue") or Service Request
+  ("Request something"), including types admins derive from them, each with its form and rules.
+- **My requests:** the items you're the requester of, with their status, newest first. It's the
+  normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
+- **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
+  routing details stay in the console.
+
+## Search
+
+`GET /api/v1/work-items?q=…` and `GET /api/v1/types/{key}/items?q=…` search the title,
+description and notes of the items you can read, combined with any other filters and paged the same
+way (newest first).
+
+- Web-search syntax: words must all match, `"a phrase"` matches in order, `-word` excludes and `or`
+  gives alternatives. Matching ignores case. It doesn't stem words, so `printer` doesn't find
+  `printers`; it behaves the same in every language.
+- An item number (`INC000123`, `INC-123`, `#123` or `123`) also finds that item.
+- Public notes count for anyone who can read the item. Internal notes count only where you have
+  `workitems.read_internal`, so a search never reveals what an internal note says.
+- At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
+  up to date by the database).
+
+## Notifications
+
+Work item events become notifications through the outbox, so a slow mail server never delays a
+save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the unread count, and
+`POST …/{id}/read` or `…/read-all`); when email is configured they're emailed too.
+
+| Kind | Who | When |
+|------|-----|------|
+| `Received` | Requester | Their item is created |
+| `AssignedToYou` | New assignee | An item is assigned to them |
+| `AssignedToGroup` | Group members | An unassigned item is routed to their group |
+| `Replied` | Requester | Someone else adds a public note |
+| `NoteAdded` | Assignee (or the group, for a requester's note on an unassigned item) | Someone else adds a note |
+| `Resolved` | Requester | Their item reaches a Resolved status |
+| `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
+| `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
+
+- Nobody is notified of their own action, people get one notification per event, and repeated
+  delivery of an event never notifies twice. Integrations and inactive people get none.
+- Notifications carry the item's number and title. Public notes include an excerpt (emails the
+  whole note); internal notes never include their text, in the app or by email.
+- Groups with more than `Notifications:MaxGroupRecipients` active members (default 50) aren't
+  notified member by member.
+- `PUT /api/v1/me/notification-preferences` with `{ "emailMuted": ["Received"] }` stops emails of
+  those kinds; they still appear in the app.
+- Notification kinds are a code vocabulary that will grow (approvals and more): show unknown kinds
+  by their summary.
+
+Email is off by default. To turn it on, set `Notifications:Email:Enabled`, `AppBaseUrl` (https,
+used for links), `From` and `Smtp:Host` (and `Port`, `Username` and `Password` as needed). Mail is
+sent with STARTTLS; `Smtp:Security: None` is only accepted without a password, for a local relay or
+a mail catcher such as the Mailpit container in `deploy/`. Messages are plain text and marked
+`Auto-Submitted: auto-generated` so other systems don't auto-reply. Failed sends are retried with
+backoff; permanent refusals aren't. Sent emails are deleted after `Email:Retention` (14 days) and
+notifications after `Retention` (90 days).
+
+## Service levels (SLA)
+
+SLA timers measure how long work items take to get a first response and to be resolved, in business
+time. Calendars and policies are managed through `/api/v1/sla/calendars` and `/api/v1/sla/policies`
+with `sla.manage` (Configuration Admin and Service Desk Manager); updates and deletes need `If-Match`.
+
+```json
+{ "key": "uk_office", "name": "UK office", "timeZone": "Europe/London",
+  "hours": [{ "day": "Monday", "start": "09:00", "end": "17:30" }],
+  "holidays": [{ "date": "2027-12-27", "name": "Christmas (substitute day)" }] }
+```
+
+```json
+{ "key": "p1_incidents", "name": "P1 incidents", "typeKey": "incident", "calendarKey": "uk_office",
+  "condition": { "==": [{ "var": "priority" }, 1] }, "responseMinutes": 30, "resolutionMinutes": 240, "order": 1 }
+```
+
+- **Calendars:** weekly working hours as local times in an IANA time zone (several intervals a day;
+  `24:00` ends a day; overnight hours are two intervals), and holidays as whole local days. Or
+  `alwaysOpen: true` for 24x7. Hours follow daylight saving time: a bound in the skipped hour moves to
+  the moment clocks change, a bound in the repeated hour means its first occurrence. A calendar used
+  by a policy or a timer can't be deleted.
+- **Policies:** when a work item is created, the first enabled policy (by `order`, then key) whose
+  type is the item's type or an ancestor, and whose JSON Logic condition holds for the new item,
+  starts its timers. A condition that fails to evaluate doesn't match. Priority targets are several
+  policies with conditions. The policy is chosen once: later changes to the item, or to the policy,
+  don't change targets already running.
+- **Response** is met by the first public note from someone other than the requester (automation's
+  and internal notes don't count), or the first move out of the New state category. **Resolution**
+  runs in New and Active, pauses in Pending and is met in Resolved or Closed. Reopening resumes it
+  with the time already used, and the next resolution becomes its met time. Meeting a target exactly
+  on time is in time.
+- **Warnings and breaches:** a worker checks every `Sla:PollInterval` (30 seconds) and emits
+  `sla.warning` once a running timer has used `Sla:WarningPercent` of its target (75; 0 turns
+  warnings off) and `sla.breached` once it passes it. Each timer warns and breaches at most once; a
+  timer met late is recorded as breached without an alert. Before deciding, the worker recomputes the
+  timer against the calendar as it is now, so an added holiday never causes a false breach (a removed
+  one takes effect at the item's next event or check). Notifications tell the assignee, or the group
+  when the item is unassigned.
+- `GET /api/v1/work-items/{id}/sla` shows the policy and each timer: target, business minutes used
+  and left (negative when overdue), status (`Running`, `Paused`, `Met`), whether it's breached, and
+  when it's due or was met. It follows the item's read access: an item you can't read is 404. Timer
+  kinds and statuses are code vocabularies that may grow.
+- Timers are replayed from the item's events, so repeated or out-of-order delivery gives the same
+  result, and work on one item is serialized with an advisory lock.
+
+## Email to ticket
+
+Noetrum can read Microsoft 365 mailboxes through Microsoft Graph. A new email raises a work item
+for its sender. A reply whose subject carries the item's number, such as
+`RE: [INC000123] VPN drops`, becomes a public note on that item. Notification emails already use
+that subject format, so people can simply reply to them.
+
+Each message goes through these checks in order:
+
+1. **Loop guard.** These are ignored:
+   - auto-replies, bounces, mailing lists and bulk mail (`Auto-Submitted`, `Precedence`, `List-Id`,
+     an empty `Return-Path`, mailer-daemon and similar headers);
+   - mail from the intake mailboxes themselves;
+   - addresses in `IgnoreSenders`, such as the notification `From` address.
+2. **Sender verification.** A From address is easy to forge, so mail only counts when the
+   receiving mail system vouches for it (see below). With no verification setting turned on,
+   nothing is processed.
+3. **Allowed domain.** The sender's domain must be in `AllowedSenderDomains` (required). Senders
+   are matched to people by the email address the identity provider gives them, so list only
+   domains your identity provider is the authority for.
+4. **One active person.** Exactly one active person must have the sender's address. Unknown and
+   shared addresses are refused.
+5. **Hourly limit.** Each person can send at most `MaxMessagesPerSenderPerHour` new items and
+   replies an hour (default 20).
+6. **Reply or new item.** If the subject names an item the sender requested and it isn't closed,
+   the new text becomes a public note on it; the quoted thread is dropped. Otherwise a new item of
+   the mailbox's `DefaultTypeKey` is raised for the sender, with the subject as its title and the
+   body as its description, and the type's defaults. Priority, routing and extension fields can't
+   be set by email.
+
+**Refused mail.** Senders are never told why mail was refused, so the mailbox can't be used to
+bounce mail at third parties or to probe which addresses are known.
+
+**Processing log.** Every message is marked read and recorded once with its outcome (`Created`,
+`Replied`, `Ignored`, `Rejected` or `Failed`). Reading a message again changes nothing. The log
+holds sender addresses and subjects, and is deleted after `Retention` (30 days).
+
+**Failures.**
+
+- Text is cleaned before it's stored: no control characters, and cut between whole characters.
+- Messages over 4 MiB aren't read; they're refused.
+- A message that fails in three polls running is recorded as `Failed` and marked read, so it can't
+  block the mailbox. If the database is unavailable, the poll stops instead.
+- One mailbox failing doesn't stop the others.
+- `Enabled` is checked on every poll, so intake can be switched off without a restart.
+
+**Several instances.** A Postgres session advisory lock lets only one instance read a given mailbox
+at a time. This needs a direct connection or a session-mode pooler, not PgBouncer in transaction
+mode or Npgsql multiplexing.
+
+Configuration (all off by default):
+
+```json
+"EmailIntake": {
+  "Enabled": true,
+  "AllowedSenderDomains": [ "example.com" ],
+  "IgnoreSenders": [ "noreply@example.com" ],
+  "SenderVerification": { "UseTopmostHeader": true, "TrustExchangeInternal": true },
+  "Mailboxes": [
+    {
+      "Key": "servicedesk",
+      "Address": "servicedesk@example.com",
+      "DefaultTypeKey": "incident",
+      "Graph": { "TenantId": "…", "ClientId": "…", "ClientSecret": "…" }
+    }
+  ]
+}
+```
+
+Keep `ClientSecret` in a secret store or an environment variable, for example
+`EmailIntake__Mailboxes__0__Graph__ClientSecret`.
+
+**Graph permissions.** Give the app registration the `Mail.ReadWrite` application permission
+(needed to mark messages read). Then limit it to the intake mailboxes with Exchange Online RBAC for
+Applications, or an application access policy. Without that limit, the app can read every mailbox
+in the tenant.
+
+**Sender verification options** (`EmailIntake:SenderVerification`):
+
+| Setting | Accepts |
+|---------|---------|
+| *(none set)* | Nothing: no mail is processed |
+| `UseTopmostHeader` | For Exchange Online: `dmarc=pass` for the sender's domain in the topmost `Authentication-Results` header, which Exchange adds above any the sender wrote |
+| `AuthServId` | The same check in the first header with this authserv-id, for mail servers that add one. The server should strip incoming headers claiming its id |
+| `AcceptCompositeAuthPass` | Also Microsoft 365 `compauth=pass` when DMARC didn't pass (for domains without a DMARC record) |
+| `TrustExchangeInternal` | Mail Exchange marks as sent inside your organization (`X-MS-Exchange-Organization-AuthAs: Internal`) |
+| `AllowUnverifiedSenders` | Any From address. Development only: anyone could raise items as anyone. It logs a warning |
+
+IMAP mailboxes are planned.
 
 ## Development
 
@@ -199,3 +500,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require signing the [CLA](
 ## License
 
 Noetrum is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+[^1]: *Noetrum* (from Greek **nous**, mind + Latin **-trum**, instrument).

@@ -2,16 +2,18 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
 
 export const queryKeys = {
-  workItems: (filter: string | undefined) => ["work-items", { filter }] as const,
+  workItems: (filter: string | undefined, q: string | undefined) => ["work-items", { filter, q }] as const,
   type: (key: string) => ["types", key] as const,
 };
 
-export function useWorkItems(filter: string | undefined) {
+/** Work items visible to the caller, narrowed by a JSON Logic filter and/or full-text search. */
+export function useWorkItems(filter: string | undefined, q?: string, options?: { enabled?: boolean }) {
   return useInfiniteQuery({
-    queryKey: queryKeys.workItems(filter),
+    enabled: options?.enabled ?? true,
+    queryKey: queryKeys.workItems(filter, q),
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/work-items", { params: { query: { before: pageParam, filter, limit: 50 } }, signal })),
+      unwrap(await api.GET("/api/v1/work-items", { params: { query: { before: pageParam, filter, q, limit: 50 } }, signal })),
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }
@@ -20,6 +22,7 @@ export function useType(key: string) {
   return useQuery({
     queryKey: queryKeys.type(key),
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
+    enabled: key !== "",
     staleTime: 5 * 60_000,
   });
 }
@@ -45,6 +48,24 @@ export function useMe() {
   return useQuery({
     queryKey: ["me"],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me", { signal })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The caller's person record (id and groups). */
+export function useMyPerson() {
+  return useQuery({
+    queryKey: ["people", "me"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/people/me", { signal })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Every type, as summaries. */
+export function useTypes() {
+  return useQuery({
+    queryKey: ["types"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types", { signal })),
     staleTime: 5 * 60_000,
   });
 }
@@ -77,6 +98,15 @@ export function useAutomationRuns(ruleKey: string | undefined) {
   });
 }
 
+/** Webhooks whose owners let automation call them (no URLs or secrets). */
+export function useAutomationWebhookTargets() {
+  return useQuery({
+    queryKey: ["automation", "webhook-targets"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/automation/webhook-targets", { signal })),
+    staleTime: 60_000,
+  });
+}
+
 export function useSaveAutomationRule() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -105,5 +135,193 @@ export function useDeleteAutomationRule() {
 export function useTestAutomationRule() {
   return useMutation({
     mutationFn: async (request: Schemas["AutomationTestRequest"]) => unwrap(await api.POST("/api/v1/automation/rules/test", { body: request })),
+  });
+}
+
+export type TimelineEntry = Schemas["TimelineEntryDto"];
+
+export function useWorkItem(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "item", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useTimeline(id: string) {
+  return useInfiniteQuery({
+    queryKey: ["work-items", "timeline", id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/work-items/{id}/timeline", { params: { path: { id }, query: { before: pageParam, limit: 50 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+export function useAddNote(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas["AddNoteRequest"]) =>
+      unwrap(await api.POST("/api/v1/work-items/{id}/notes", { params: { path: { id } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "timeline", id] }),
+  });
+}
+
+export type AppNotification = Schemas["NotificationDto"];
+export type NotificationKind = Schemas["NotificationKind"];
+
+export function useNotifications() {
+  return useInfiniteQuery({
+    queryKey: ["notifications", "list"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/me/notifications", { params: { query: { before: pageParam, limit: 30 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+/** The unread count for the header, refreshed every minute while the app is open. */
+export function useUnreadNotificationCount() {
+  return useQuery({
+    queryKey: ["notifications", "unread"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/me/notifications", { params: { query: { unread: true, limit: 1 } }, signal })).unreadCount,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api.POST("/api/v1/me/notifications/{id}/read", { params: { path: { id } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const result = await api.POST("/api/v1/me/notifications/read-all");
+      if (!result.response.ok) throw new ApiError(result.response.status, undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+export function useNotificationPreferences() {
+  return useQuery({
+    queryKey: ["notifications", "preferences"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/notification-preferences", { signal })),
+  });
+}
+
+export function useSaveNotificationPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (emailMuted: NotificationKind[]) =>
+      unwrap(await api.PUT("/api/v1/me/notification-preferences", { body: { emailMuted } })),
+    onSuccess: (data) => queryClient.setQueryData(["notifications", "preferences"], data),
+  });
+}
+
+export type WorkItemSla = Schemas["WorkItemSlaDto"];
+export type SlaTimer = Schemas["SlaTimerDto"];
+export type SlaCalendar = Schemas["SlaCalendarDto"];
+export type SlaCalendarRequest = Schemas["CreateSlaCalendarRequest"];
+export type SlaPolicy = Schemas["SlaPolicyDto"];
+export type SlaPolicyRequest = Schemas["CreateSlaPolicyRequest"];
+
+/** The item's SLA timers, refreshed every minute so elapsed and remaining time stay current. */
+export function useWorkItemSla(id: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["work-items", "sla", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/sla", { params: { path: { id } }, signal })),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useSlaCalendars() {
+  return useQuery({
+    queryKey: ["sla", "calendars"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/sla/calendars", { signal })),
+  });
+}
+
+/** A calendar with the ETag to send back as If-Match when saving or deleting it. */
+export function useSlaCalendar(key: string) {
+  return useQuery({
+    queryKey: ["sla", "calendars", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/sla/calendars/{key}", { params: { path: { key } }, signal });
+      return { calendar: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveSlaCalendar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: SlaCalendarRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/sla/calendars", { body: request }));
+      const { key, ...update } = request;
+      return unwrap(await api.PUT("/api/v1/sla/calendars/{key}", { params: { path: { key }, header: { "If-Match": existing.etag } }, body: update }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export function useDeleteSlaCalendar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/sla/calendars/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export function useSlaPolicies() {
+  return useQuery({
+    queryKey: ["sla", "policies"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/sla/policies", { signal })),
+  });
+}
+
+/** A policy with the ETag to send back as If-Match when saving or deleting it. */
+export function useSlaPolicy(key: string) {
+  return useQuery({
+    queryKey: ["sla", "policies", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/sla/policies/{key}", { params: { path: { key } }, signal });
+      return { policy: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveSlaPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: SlaPolicyRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/sla/policies", { body: request }));
+      const { key, ...update } = request;
+      return unwrap(await api.PUT("/api/v1/sla/policies/{key}", { params: { path: { key }, header: { "If-Match": existing.etag } }, body: update }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
+  });
+}
+
+export function useDeleteSlaPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/sla/policies/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
   });
 }

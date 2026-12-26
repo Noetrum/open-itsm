@@ -16,6 +16,7 @@ namespace Noetrum.IntegrationTests;
 /// Automation end to end against real Postgres: rules react to outbox events, act as the rule (audited as such),
 /// log their runs, and the loop guard stops rules that keep triggering each other.
 /// </summary>
+[Collection(OutboxTestGroup.Name)]
 public sealed class AutomationTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private readonly PostgresFixture _postgres;

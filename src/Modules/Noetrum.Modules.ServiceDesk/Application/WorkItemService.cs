@@ -34,7 +34,10 @@ public sealed partial class WorkItemService(
     private static readonly string[] ReadOnlyFields =
         ["id", "number", "typeKey", "coreTypeKey", "stateCategory", "requester", "requesterId", "createdBy", "createdById", "assignmentGroup", "assignee", "createdAt", "updatedAt", "resolvedAt", "closedAt"];
 
-    public async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken)
+    public Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken) =>
+        CreateAsync(request, externalRef: null, cancellationToken);
+
+    private async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var actor = await GetActorAsync(cancellationToken);
@@ -61,7 +64,7 @@ public sealed partial class WorkItemService(
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         await ValidateRequesterAsync(requester, me, errors, cancellationToken);
         return await CreateCoreAsync(
-            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext),
+            new NewWorkItem(request.TypeKey, request.Title, request.Description, request.Priority, requester, me, group, assignee, request.Ext) { ExternalRef = externalRef },
             errors,
             cause: null,
             cancellationToken);
@@ -114,7 +117,13 @@ public sealed partial class WorkItemService(
         }
 
         db.WorkItems.Add(item);
-        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause), now);
+        if (request.ExternalRef is { } externalRef)
+        {
+            // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
+            db.ExternalRefs.Add(new ExternalRef(Guid.CreateVersion7(now), item.Id, externalRef.Source, externalRef.ExternalId, now));
+        }
+
+        db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null, item.StateCategory.ToString()), now);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -128,6 +137,15 @@ public sealed partial class WorkItemService(
             .SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
 
         return item is null ? WorkItemError.NotFound : await VersionedAsync(item, cancellationToken);
+    }
+
+    /// <summary>Whether the caller may read the item (see <see cref="IWorkItemVisibility"/>).</summary>
+    public async Task<bool> CanReadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        return await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .AnyAsync(w => w.Id == id, cancellationToken);
     }
 
     public async Task<WorkItemResult<WorkItemPage>> ListAsync(WorkItemQuery query, CancellationToken cancellationToken)
@@ -165,6 +183,22 @@ public sealed partial class WorkItemService(
             }
 
             items = items.Where(predicate!);
+        }
+
+        if (query.Search?.Trim() is { Length: > 0 } search)
+        {
+            if (search.Length > SearchMaxLength)
+            {
+                return WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters.");
+            }
+
+            // Postgres rejects NUL in text, and other control characters never belong in a search.
+            if (search.Any(char.IsControl))
+            {
+                return WorkItemError.Invalid("q", "Search text can't contain control characters.");
+            }
+
+            items = ApplySearch(items, actor, search);
         }
 
         if (query.Before is { } before)
@@ -295,11 +329,11 @@ public sealed partial class WorkItemService(
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
         db.EnqueueEvent(WorkItemEvents.Updated,
-            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause), now);
+            new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause, actor?.PersonId), now);
         if (item.Status != previousStatus)
         {
             db.EnqueueEvent(WorkItemEvents.StateChanged,
-                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause), now);
+                new WorkItemEvents.StateChangedPayload(item.Id, previousStatus, item.Status, item.StateCategory.ToString(), cause, item.TypeKey, actor?.PersonId), now);
         }
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
@@ -775,7 +809,12 @@ public sealed partial class WorkItemService(
 
     /// <summary>A work item to create, after the caller's permission checks.</summary>
     internal sealed record NewWorkItem(
-        string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext);
+        string? TypeKey, string? Title, string? Description, int? Priority, Guid RequesterId, Guid CreatedById, Guid? AssignmentGroupId, Guid? AssigneeId, JsonObject? Ext)
+    {
+        public NewExternalRef? ExternalRef { get; init; }
+    }
+
+    internal sealed record NewExternalRef(string Source, string ExternalId);
 
     private readonly record struct Optional<T>(T Value)
     {

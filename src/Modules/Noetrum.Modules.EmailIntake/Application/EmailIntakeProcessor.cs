@@ -1,0 +1,168 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Noetrum.Modules.EmailIntake.Data;
+using Noetrum.Modules.EmailIntake.Domain;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.SharedKernel.Domain;
+using Npgsql;
+
+namespace Noetrum.Modules.EmailIntake.Application;
+
+/// <summary>
+/// Turns one email into a new work item or a reply, or refuses it. In order: loop guard, sender verification, a
+/// single active person with that address, then a reply when the subject names one of their items (and the item
+/// isn't closed), or else a new item within the hourly limit. Senders are never told why mail was refused, so
+/// intake can't be used to bounce mail at third parties or probe which addresses are known.
+/// </summary>
+internal sealed partial class EmailIntakeProcessor(
+    EmailIntakeDbContext db,
+    IContactDirectory contacts,
+    IWorkItemIntake workItems,
+    IOptionsMonitor<EmailIntakeOptions> options,
+    TimeProvider timeProvider,
+    ILogger<EmailIntakeProcessor> logger)
+{
+    private const int TitleMaxLength = 200;
+    private const int BodyMaxLength = 32_000;
+
+    /// <summary>Processes a message unless it already was. Returns its outcome.</summary>
+    public async Task<IntakeOutcome> ProcessAsync(MailboxOptions mailbox, MailboxMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mailbox);
+        ArgumentNullException.ThrowIfNull(message);
+        db.ChangeTracker.Clear();
+
+        var key = IntakeRules.MessageKey(message);
+        var done = await db.Messages.AsNoTracking()
+            .Where(m => m.MailboxKey == mailbox.Key && m.MessageKey == key)
+            .Select(m => (IntakeOutcome?)m.Outcome)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (done is { } previous)
+        {
+            return previous;
+        }
+
+        var (outcome, reason, workItemId, personId) = await DecideAsync(mailbox, message, key, cancellationToken);
+        Record(mailbox, message, key, outcome, reason, workItemId, personId);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Another instance recorded it first; creating and replying are idempotent, so nothing was doubled.
+            LogRaced(logger, mailbox.Key);
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+
+        LogProcessed(logger, mailbox.Key, outcome, workItemId, reason);
+        return outcome;
+    }
+
+    /// <summary>Records a message that kept failing, so it's set aside instead of blocking the mailbox.</summary>
+    public async Task RecordFailureAsync(MailboxOptions mailbox, MailboxMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mailbox);
+        ArgumentNullException.ThrowIfNull(message);
+        db.ChangeTracker.Clear();
+        Record(mailbox, message, IntakeRules.MessageKey(message), IntakeOutcome.Failed, "Processing failed repeatedly; see the logs.", null, null);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            LogRaced(logger, mailbox.Key);
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private void Record(MailboxOptions mailbox, MailboxMessage message, string key, IntakeOutcome outcome, string? reason, Guid? workItemId, Guid? personId)
+    {
+        var now = timeProvider.GetUtcNow();
+        var sender = IntakeRules.Sender(message.From)?.Address.ToLowerInvariant();
+        db.Messages.Add(new InboundMessage(Guid.CreateVersion7(now), mailbox.Key, key, sender, personId,
+            IntakeRules.Clean(message.Subject, InboundMessage.SubjectMaxLength), outcome,
+            reason is null ? null : IntakeRules.Clean(reason, InboundMessage.ReasonMaxLength), workItemId, message.ReceivedAt, now));
+    }
+
+    private async Task<(IntakeOutcome, string?, Guid?, Guid?)> DecideAsync(MailboxOptions mailbox, MailboxMessage message, string key, CancellationToken cancellationToken)
+    {
+        var settings = options.CurrentValue;
+        if (IntakeRules.Sender(message.From) is not { } sender)
+        {
+            return (IntakeOutcome.Rejected, "No usable From address.", null, null);
+        }
+
+        var ignored = new HashSet<string>([.. settings.Mailboxes.Select(m => m.Address), .. settings.IgnoreSenders], StringComparer.OrdinalIgnoreCase);
+        if (IntakeRules.LoopReason(message, sender, ignored) is { } loop)
+        {
+            return (IntakeOutcome.Ignored, loop, null, null);
+        }
+
+        if (message.TooLarge)
+        {
+            return (IntakeOutcome.Rejected, "The message is too large to process.", null, null);
+        }
+
+        if (!IntakeRules.IsVerified(message, sender, settings.SenderVerification))
+        {
+            return (IntakeOutcome.Rejected, "The receiving mail system didn't verify the sender (DMARC).", null, null);
+        }
+
+        if (!settings.AllowedSenderDomains.Contains(sender.Host, StringComparer.OrdinalIgnoreCase))
+        {
+            return (IntakeOutcome.Rejected, "The sender's domain isn't in AllowedSenderDomains.", null, null);
+        }
+
+        var people = await contacts.FindActivePeopleByEmailAsync(sender.Address, cancellationToken);
+        if (people.Count != 1)
+        {
+            return (IntakeOutcome.Rejected, people.Count == 0 ? "No active person has this address." : "More than one person has this address.", null, null);
+        }
+
+        var person = new IntakeSender(people[0].Id, people[0].Subject);
+        var since = timeProvider.GetUtcNow().AddHours(-1);
+        var recent = await db.Messages.AsNoTracking()
+            .CountAsync(m => m.PersonId == person.PersonId && m.ProcessedAt >= since && (m.Outcome == IntakeOutcome.Created || m.Outcome == IntakeOutcome.Replied), cancellationToken);
+        if (recent >= settings.MaxMessagesPerSenderPerHour)
+        {
+            return (IntakeOutcome.Ignored, $"The sender already sent {recent} items and replies in the last hour.", null, person.PersonId);
+        }
+
+        // A reply to one of their own open items; replies to closed items (or others' items) raise a new item instead.
+        if (IntakeRules.ReferencedNumber(message.Subject) is { } number
+            && await workItems.FindByNumberAsync(number, cancellationToken) is { } item
+            && item.RequesterId == person.PersonId
+            && item.StateCategory != nameof(StateCategory.Closed))
+        {
+            var text = IntakeRules.Clean(IntakeRules.NewText(IntakeRules.Clean(message.Body, 2 * BodyMaxLength, multiline: true)), BodyMaxLength, multiline: true);
+            var reply = await workItems.AddReplyAsync(item.Id, person, text, IntakeRules.StableId(message.ReceivedAt, key), cancellationToken);
+            return reply.Succeeded
+                ? (IntakeOutcome.Replied, null, item.Id, person.PersonId)
+                : (IntakeOutcome.Rejected, $"Reply to {item.Number} refused: {string.Join(" ", reply.Errors)}", item.Id, person.PersonId);
+        }
+
+        var title = IntakeRules.Clean(message.Subject, TitleMaxLength).Trim();
+        var body = IntakeRules.Clean(message.Body, BodyMaxLength, multiline: true).Trim();
+        var created = await workItems.CreateAsync(person, mailbox.DefaultTypeKey, title.Length == 0 ? "(no subject)" : title, body.Length == 0 ? null : body,
+            $"email:{mailbox.Key}", key, cancellationToken);
+        return created.Succeeded
+            ? (IntakeOutcome.Created, null, created.WorkItemId, person.PersonId)
+            : (IntakeOutcome.Rejected, $"The item couldn't be raised: {string.Join(" ", created.Errors)}", null, person.PersonId);
+    }
+
+    [LoggerMessage(EventId = 11010, Level = LogLevel.Information, Message = "Mailbox {MailboxKey}: message {Outcome} (work item {WorkItemId}) {Reason}")]
+    private static partial void LogProcessed(ILogger logger, string mailboxKey, IntakeOutcome outcome, Guid? workItemId, string? reason);
+
+    [LoggerMessage(EventId = 11011, Level = LogLevel.Information, Message = "Mailbox {MailboxKey}: a message was recorded concurrently by another instance")]
+    private static partial void LogRaced(ILogger logger, string mailboxKey);
+}

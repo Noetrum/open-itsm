@@ -4,7 +4,7 @@ using Noetrum.Modules.People.Data;
 
 namespace Noetrum.Modules.People.Application;
 
-internal sealed class DirectoryService(PeopleDbContext db) : IDirectory
+internal sealed class DirectoryService(PeopleDbContext db) : IDirectory, IContactDirectory
 {
     public async Task<IReadOnlyDictionary<Guid, PersonInfo>> GetPeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
@@ -36,6 +36,71 @@ internal sealed class DirectoryService(PeopleDbContext db) : IDirectory
             .ToDictionaryAsync(g => g.Id, cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<string, PersonInfo>> GetPeopleBySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        if (subjects.Count == 0)
+        {
+            return new Dictionary<string, PersonInfo>(StringComparer.Ordinal);
+        }
+
+        var wanted = subjects.Distinct(StringComparer.Ordinal).ToList();
+        var found = await db.Persons.AsNoTracking()
+            .Where(p => wanted.Contains(p.Subject))
+            .OrderBy(p => p.Id)
+            .Select(p => new { p.Subject, Info = new PersonInfo(p.Id, p.DisplayName, p.Kind, p.IsActive) })
+            .ToListAsync(cancellationToken);
+
+        var bySubject = new Dictionary<string, PersonInfo>(StringComparer.Ordinal);
+        foreach (var person in found)
+        {
+            bySubject.TryAdd(person.Subject, person.Info);
+        }
+
+        return bySubject;
+    }
+
     public Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking().AnyAsync(m => m.GroupId == groupId && m.PersonId == personId, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, ContactInfo>> GetContactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, ContactInfo>();
+        }
+
+        var wanted = ids.Distinct().ToList();
+        return await db.Persons.AsNoTracking()
+            .Where(p => wanted.Contains(p.Id))
+            .Select(p => new ContactInfo(p.Id, p.DisplayName, p.Email, p.Kind, p.IsActive))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EmailMatch>> FindActivePeopleByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        var wanted = email.Trim();
+        if (wanted.Length == 0 || wanted.Length > Domain.Person.EmailMaxLength)
+        {
+            return [];
+        }
+
+        // Two is enough to know the address is ambiguous.
+        return await db.Persons.AsNoTracking()
+            .Where(p => p.IsActive && p.Kind == PersonKind.Person && p.Email != null && EF.Functions.ILike(p.Email, PeopleService.EscapeLike(wanted), "\\"))
+            .OrderBy(p => p.Id)
+            .Select(p => new EmailMatch(p.Id, p.Subject, p.DisplayName))
+            .Take(2)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>
+        await db.Memberships.AsNoTracking()
+            .Where(m => m.GroupId == groupId)
+            .Join(db.Persons.Where(p => p.IsActive), m => m.PersonId, p => p.Id, (m, p) => p.Id)
+            .OrderBy(id => id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
 }

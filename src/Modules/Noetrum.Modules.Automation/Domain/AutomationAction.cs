@@ -2,7 +2,7 @@ namespace Noetrum.Modules.Automation.Domain;
 
 /// <summary>
 /// What an automation action does. Clients must accept values added in later versions (the API treats
-/// response enums as extensible); notes, notifications and webhooks arrive with their modules.
+/// response enums as extensible).
 /// </summary>
 public enum ActionKind
 {
@@ -17,4 +17,13 @@ public enum ActionKind
 
     /// <summary>Creates another work item (e.g. a follow-up task) for the same requester.</summary>
     CreateWorkItem = 3,
+
+    /// <summary>Adds a public or internal note written by the rule.</summary>
+    AddNote = 4,
+
+    /// <summary>Notifies the requester, assignee and/or assignment group in the app and by email.</summary>
+    Notify = 5,
+
+    /// <summary>Sends a signed event about the item to one webhook whose owner subscribed it to <c>automation.webhook</c>.</summary>
+    CallWebhook = 6,
 }

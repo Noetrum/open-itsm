@@ -102,8 +102,16 @@ public sealed class BuiltInRoleTests
         Assert.All(
             BuiltInRoles.Auditor.Grants,
             g => Assert.True(
-                g.Permission.EndsWith(".read", StringComparison.Ordinal),
+                g.Permission.EndsWith(".read", StringComparison.Ordinal) || g.Permission == WorkItemsReadInternal,
                 $"Auditor grants non-read permission {g.Permission}"));
+    }
+
+    [Fact]
+    public void Only_staff_see_internal_notes()
+    {
+        Assert.DoesNotContain(BuiltInRoles.SelfService.Grants, g => g.Permission == WorkItemsReadInternal);
+        Assert.Equal([PermissionScope.Assigned, PermissionScope.Group],
+            BuiltInRoles.Agent.Grants.Where(g => g.Permission == WorkItemsReadInternal).Select(g => g.Scope));
     }
 
     [Fact]

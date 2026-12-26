@@ -2,12 +2,16 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Noetrum.Modules.Automation.Application;
+using Noetrum.Modules.Integrations.Contracts;
 using Noetrum.SharedKernel.Concurrency;
 
 namespace Noetrum.Modules.Automation.Api;
 
 internal static class AutomationEndpoints
 {
+    public static async Task<Ok<IReadOnlyList<WebhookTarget>>> ListWebhookTargets(IWebhookTargets targets, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await targets.ListAsync(cancellationToken));
+
     public static async Task<Ok<IReadOnlyList<AutomationRuleDto>>> ListRules(AutomationRuleService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListAsync(cancellationToken));
 

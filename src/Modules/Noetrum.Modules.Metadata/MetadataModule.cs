@@ -29,6 +29,7 @@ public static class MetadataModule
         services.TryAddScoped<ValueListService>();
         services.TryAddScoped<LifecycleService>();
         services.TryAddSingleton<ITypeSchemaService, TypeSchemaService>();
+        services.TryAddSingleton<ITypeCatalog, TypeCatalog>();
         return services;
     }
 

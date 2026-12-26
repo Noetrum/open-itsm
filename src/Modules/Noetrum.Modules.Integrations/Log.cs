@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace Noetrum.Modules.Integrations;
@@ -25,4 +26,52 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 7007, Level = LogLevel.Debug, Message = "Cross-origin request from {Origin} isn't in the allow list; no CORS headers sent")]
     public static partial void OriginNotAllowed(ILogger logger, string origin);
+
+    [LoggerMessage(EventId = 7008, Level = LogLevel.Warning, Message = "Rejected service principal {ClientId}: the integration client isn't registered or is disabled")]
+    public static partial void ClientNotRegistered(ILogger logger, string clientId);
+
+    [LoggerMessage(EventId = 7009, Level = LogLevel.Warning, Message = "Rejected API key {KeyPrefix}: {Reason}")]
+    public static partial void ApiKeyRejected(ILogger logger, string keyPrefix, string reason);
+
+    [LoggerMessage(EventId = 7010, Level = LogLevel.Debug, Message = "Authenticated integration client {ClientId} with API key {KeyPrefix}")]
+    public static partial void ApiKeyAccepted(ILogger logger, string clientId, string keyPrefix);
+
+    [LoggerMessage(EventId = 7011, Level = LogLevel.Warning, Message = "Rate limit reached for {Caller} on {Path}; retry after {RetryAfterSeconds}s")]
+    public static partial void RateLimited(ILogger logger, string caller, PathString path, int retryAfterSeconds);
+
+    [LoggerMessage(EventId = 7020, Level = LogLevel.Information, Message = "Integration client {ClientId} {Change}")]
+    public static partial void ClientChanged(ILogger logger, string clientId, string change);
+
+    [LoggerMessage(EventId = 7021, Level = LogLevel.Warning, Message = "Integration client {ClientId} now holds {Count} permissions (privileged change: {Privileged})")]
+    public static partial void ClientPermissionsChanged(ILogger logger, string clientId, int count, bool privileged);
+
+    [LoggerMessage(EventId = 7022, Level = LogLevel.Warning, Message = "Denied changing privileged permissions {Permissions} of integration client {ClientId}")]
+    public static partial void ClientPermissionsDenied(ILogger logger, string clientId, string permissions);
+
+    [LoggerMessage(EventId = 7023, Level = LogLevel.Information, Message = "Integration client {ClientId} changed concurrently; rejected a stale write")]
+    public static partial void ClientConflict(ILogger logger, string clientId);
+
+    [LoggerMessage(EventId = 7024, Level = LogLevel.Warning, Message = "Issued API key {KeyPrefix} for integration client {ClientId}, expiring {ExpiresAt}")]
+    public static partial void ApiKeyIssued(ILogger logger, string clientId, string keyPrefix, DateTimeOffset expiresAt);
+
+    [LoggerMessage(EventId = 7025, Level = LogLevel.Warning, Message = "Revoked API key {KeyPrefix} of integration client {ClientId}")]
+    public static partial void ApiKeyRevoked(ILogger logger, string clientId, string keyPrefix);
+
+    [LoggerMessage(EventId = 7026, Level = LogLevel.Warning, Message = "Denied issuing a privileged API key for integration client {ClientId}")]
+    public static partial void ApiKeyDenied(ILogger logger, string clientId);
+
+    [LoggerMessage(EventId = 7030, Level = LogLevel.Information, Message = "Webhook {WebhookId} of integration client {ClientId} {Change}")]
+    public static partial void WebhookChanged(ILogger logger, Guid webhookId, string clientId, string change);
+
+    [LoggerMessage(EventId = 7031, Level = LogLevel.Warning, Message = "Webhook {WebhookId} won't receive events until integration client {ClientId} is enabled and holds events.read")]
+    public static partial void WebhookNotEntitled(ILogger logger, Guid webhookId, string clientId);
+
+    [LoggerMessage(EventId = 7032, Level = LogLevel.Information, Message = "Webhook {WebhookId} changed concurrently; rejected a stale write")]
+    public static partial void WebhookConflict(ILogger logger, Guid webhookId);
+
+    [LoggerMessage(EventId = 7033, Level = LogLevel.Information, Message = "Queued delivery {DeliveryId} of webhook {WebhookId} for redelivery")]
+    public static partial void WebhookRedelivered(ILogger logger, Guid deliveryId, Guid webhookId);
+
+    [LoggerMessage(EventId = 7034, Level = LogLevel.Debug, Message = "Event feed read after {After}: {Count} events")]
+    public static partial void EventFeedRead(ILogger logger, long after, int count);
 }
