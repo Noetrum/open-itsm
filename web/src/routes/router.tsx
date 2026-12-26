@@ -1,35 +1,51 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
-import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
-import { AutomationRulesPage } from "./AutomationRulesPage";
-import { NewWorkItemPage } from "./NewWorkItemPage";
-import { ApprovalPoliciesPage, ApprovalPolicyPage, NewApprovalPolicyPage } from "./ApprovalPoliciesPage";
-import { ApprovalsPage } from "./ApprovalsPage";
-import { ChangeCalendarPage } from "./ChangeCalendarPage";
-import { AuditLogPage } from "./AuditLogPage";
-import { EmailIntakePage } from "./EmailIntakePage";
-import { GroupPage, GroupsPage } from "./GroupsPage";
-import { RoleAssignmentsPage } from "./RoleAssignmentsPage";
-import { NewRolePage, RolePage, RolesPage } from "./RolesPage";
-import { IntegrationClientPage } from "./IntegrationClientPage";
-import { IntegrationsPage } from "./IntegrationsPage";
-import { WebhookPage, WebhooksPage } from "./WebhooksPage";
-import { MetadataPackagePage } from "./MetadataPackagePage";
-import { QuickActionsPage } from "./QuickActionsPage";
-import { DashboardPage } from "./DashboardPage";
-import { CmdbIdentificationPage } from "./CmdbIdentificationPage";
-import { CmdbImportPage } from "./CmdbImportPage";
-import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
+import {
+  AutomationRulePage,
+  NewAutomationRulePage,
+  AutomationRulesPage,
+  NewWorkItemPage,
+  ApprovalPoliciesPage,
+  ApprovalPolicyPage,
+  NewApprovalPolicyPage,
+  ApprovalsPage,
+  ChangeCalendarPage,
+  AuditLogPage,
+  EmailIntakePage,
+  GroupPage,
+  GroupsPage,
+  RoleAssignmentsPage,
+  NewRolePage,
+  RolePage,
+  RolesPage,
+  IntegrationClientPage,
+  IntegrationsPage,
+  WebhookPage,
+  WebhooksPage,
+  MetadataPackagePage,
+  QuickActionsPage,
+  DashboardPage,
+  CmdbIdentificationPage,
+  CmdbImportPage,
+  CiPage,
+  CmdbPage,
+  NewCiPage,
+  ArticlePage,
+  KnowledgePage,
+  NewArticlePage,
+  NotificationsPage,
+  PortalArticlePage,
+  PortalPage,
+  NewSlaCalendarPage,
+  SlaCalendarPage,
+  SlaPage,
+  NewSlaPolicyPage,
+  SlaPolicyPage,
+  WorkItemPage,
+  WorkItemsPage,
+} from "./pages";
 import { HomeRedirect } from "./HomeRedirect";
-import { ArticlePage, KnowledgePage, NewArticlePage } from "./KnowledgePage";
-import { NotificationsPage } from "./NotificationsPage";
-import { PortalArticlePage } from "./PortalArticlePage";
-import { PortalPage } from "./PortalPage";
 import { RootLayout } from "./RootLayout";
-import { NewSlaCalendarPage, SlaCalendarPage } from "./SlaCalendarPage";
-import { SlaPage } from "./SlaPage";
-import { NewSlaPolicyPage, SlaPolicyPage } from "./SlaPolicyPage";
-import { WorkItemPage } from "./WorkItemPage";
-import { WorkItemsPage } from "./WorkItemsPage";
+
 
 const rootRoute = createRootRoute({ component: RootLayout });
 
