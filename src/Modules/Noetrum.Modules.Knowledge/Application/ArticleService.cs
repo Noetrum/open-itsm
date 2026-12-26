@@ -381,10 +381,10 @@ public sealed partial class ArticleService(
         list.Add(message);
     }
 
-    private static readonly System.Linq.Expressions.Expression<Func<Article, ArticleRow>> Summary = a =>
+    internal static readonly System.Linq.Expressions.Expression<Func<Article, ArticleRow>> Summary = a =>
         new ArticleRow(a.Id, a.Number, a.Title, a.Summary, a.Audience, a.Status, a.UpdatedAt, a.PublishedAt);
 
-    private sealed record ArticleRow(Guid Id, long Number, string Title, string? Summary, ArticleAudience Audience, ArticleStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt)
+    internal sealed record ArticleRow(Guid Id, long Number, string Title, string? Summary, ArticleAudience Audience, ArticleStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt)
     {
         public ArticleSummaryDto ToDto() => new(Id, Article.FormatNumber(Number), Title, Summary, Audience, Status, UpdatedAt, PublishedAt);
     }

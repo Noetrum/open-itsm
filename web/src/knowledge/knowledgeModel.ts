@@ -4,6 +4,9 @@ type Me = { permissions: readonly { permission: string }[] } | undefined;
 
 const has = (me: Me, permission: string) => me?.permissions.some((p) => p.permission === permission) ?? false;
 
+/** Reads articles (kb.read): published public ones, or more with kb.draft. Only hides controls; the API enforces access. */
+export const canReadArticles = (me: Me) => has(me, "kb.read") || has(me, "kb.draft") || has(me, "kb.publish");
+
 /** Writes drafts (kb.draft). Only hides controls; the API enforces access. */
 export const canWriteArticles = (me: Me) => has(me, "kb.draft") || has(me, "kb.publish");
 

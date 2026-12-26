@@ -16,6 +16,8 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
 
     public DbSet<ArticleRevision> Revisions => Set<ArticleRevision>();
 
+    public DbSet<ArticleWorkItemLink> WorkItemLinks => Set<ArticleWorkItemLink>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -56,6 +58,17 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
 
             // At most one open revision per article, enforced by the database against concurrent starts.
             r.HasIndex(x => x.ArticleId).IsUnique().HasFilter("status IN ('Draft', 'InReview')").HasDatabaseName("ix_article_revisions_one_open");
+        });
+
+        // Work items live in another module, so only the article end has a foreign key. Deleting a draft removes its links.
+        modelBuilder.Entity<ArticleWorkItemLink>(l =>
+        {
+            l.ToTable("work_item_links");
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Id).ValueGeneratedNever();
+            l.HasIndex(x => new { x.WorkItemId, x.ArticleId }).IsUnique();
+            l.HasIndex(x => x.ArticleId);
+            l.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.

@@ -209,6 +209,41 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                     b.ToTable("article_revisions", "knowledge");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Knowledge.Domain.ArticleWorkItemLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("article_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_item_links");
+
+                    b.HasIndex("ArticleId")
+                        .HasDatabaseName("ix_work_item_links_article_id");
+
+                    b.HasIndex("WorkItemId", "ArticleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_item_links_work_item_id_article_id");
+
+                    b.ToTable("work_item_links", "knowledge");
+                });
+
             modelBuilder.Entity("Noetrum.Persistence.Auditing.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -346,6 +381,16 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_article_revisions_articles_article_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Knowledge.Domain.ArticleWorkItemLink", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Knowledge.Domain.Article", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_item_links_articles_article_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -137,6 +137,22 @@ internal static class KnowledgeEndpoints
         return TypedResults.Ok(article.Article);
     }
 
+    public static async Task<Results<Ok<IReadOnlyList<ArticleWorkItemDto>>, NotFound>> ListWorkItems(Guid id, ArticleLinkService service, CancellationToken cancellationToken) =>
+        await service.ListForArticleAsync(id, cancellationToken) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<IReadOnlyList<ArticleSummaryDto>>, NotFound>> ListForWorkItem(Guid id, ArticleLinkService service, CancellationToken cancellationToken) =>
+        await service.ListForWorkItemAsync(id, cancellationToken) is { } list ? TypedResults.Ok(list) : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<ArticleSummaryDto>, ValidationProblem, ProblemHttpResult>> Link(
+        Guid id, Guid articleId, ArticleLinkService service, CancellationToken cancellationToken)
+    {
+        var result = await service.LinkAsync(id, articleId, cancellationToken);
+        return result.Value is { } linked ? TypedResults.Ok(linked) : ToProblem<Ok<ArticleSummaryDto>>(result.Error);
+    }
+
+    public static async Task<Results<NoContent, NotFound>> Unlink(Guid id, Guid articleId, ArticleLinkService service, CancellationToken cancellationToken) =>
+        await service.UnlinkAsync(id, articleId, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(KnowledgeError? error)
         where TSuccess : IResult => error?.Kind switch

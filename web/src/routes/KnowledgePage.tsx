@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { ArticleForm } from "@/knowledge/ArticleForm";
 import { ArticleList } from "@/knowledge/ArticleList";
 import { ArticleView } from "@/knowledge/ArticleView";
+import { ArticleWorkItems } from "@/knowledge/ArticleWorkItems";
 import { RevisionHistory, RevisionPanel } from "@/knowledge/RevisionPanel";
 import { audienceLabel, canEdit, canPublishArticles, canWriteArticles, statusLabel } from "@/knowledge/knowledgeModel";
 import { SearchBox } from "@/workItems/SearchBox";
@@ -215,6 +216,7 @@ export function ArticlePage({ id }: { id: string }) {
           <RevisionHistory articleId={current.id} />
         </>
       )}
+      <ArticleWorkItems articleId={current.id} />
     </section>
   );
 }

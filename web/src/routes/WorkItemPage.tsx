@@ -16,6 +16,8 @@ import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
 import { extensionDisplay } from "@/forms/extensionDisplay";
+import { canReadArticles } from "@/knowledge/knowledgeModel";
+import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -175,6 +177,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
       {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
 
       {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
+
+      {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
 
       <div className="grid gap-3">
         <h2 className="font-semibold">Timeline</h2>

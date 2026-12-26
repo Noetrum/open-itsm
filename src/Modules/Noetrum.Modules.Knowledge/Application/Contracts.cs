@@ -31,6 +31,10 @@ public sealed record ArticleSummaryDto(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt);
 
+/// <summary>A work item an article is linked to.</summary>
+/// <param name="StateCategory"><c>New</c>, <c>Active</c>, <c>Pending</c>, <c>Resolved</c> or <c>Closed</c>; may gain values.</param>
+public sealed record ArticleWorkItemDto(Guid Id, string Number, string TypeKey, string Title, string Status, string StateCategory);
+
 /// <param name="NextBefore">Pass as <c>before</c> for the next page; <c>null</c> on the last page and for searches.</param>
 public sealed record ArticlePage(IReadOnlyList<ArticleSummaryDto> Items, Guid? NextBefore);
 
@@ -84,6 +88,8 @@ public sealed record KnowledgeError(KnowledgeErrorKind Kind, IReadOnlyDictionary
     public static KnowledgeError NotFound { get; } = Of(KnowledgeErrorKind.NotFound, "Article not found.");
 
     public static KnowledgeError RevisionNotFound { get; } = Of(KnowledgeErrorKind.NotFound, "Revision not found.");
+
+    public static KnowledgeError WorkItemNotFound { get; } = Of(KnowledgeErrorKind.NotFound, "Work item not found.");
 
     public static KnowledgeError Forbidden(string message) => Of(KnowledgeErrorKind.Forbidden, message);
 

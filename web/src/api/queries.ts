@@ -526,8 +526,9 @@ export type ArticleRequest = Schemas["CreateArticleRequest"];
 export type ArticleStatus = Article["status"];
 
 /** Articles the caller may read: newest first, or the best matches for `q` (searches aren't paged). */
-export function useArticles(q: string | undefined, status?: ArticleStatus) {
+export function useArticles(q: string | undefined, status?: ArticleStatus, options?: { enabled?: boolean }) {
   return useInfiniteQuery({
+    enabled: options?.enabled ?? true,
     queryKey: ["knowledge", "articles", { q, status }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
@@ -749,6 +750,37 @@ export function useItemWorkItems(id: string) {
 }
 
 /** Configuration items a work item is about. */
+export type ArticleWorkItem = Schemas["ArticleWorkItemDto"];
+
+/** Knowledge articles linked to a work item that the caller may read (needs kb.read). */
+export function useWorkItemArticles(workItemId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["knowledge", "for-work-item", workItemId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/articles", { params: { path: { id: workItemId } }, signal })),
+  });
+}
+
+/** Work items an article is linked to, among those the caller may read. */
+export function useArticleWorkItems(articleId: string) {
+  return useQuery({
+    queryKey: ["knowledge", "work-items", articleId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/knowledge/articles/{id}/work-items", { params: { path: { id: articleId } }, signal })),
+  });
+}
+
+export function useLinkArticle(workItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ articleId, link }: { articleId: string; link: boolean }) => {
+      const options = { params: { path: { id: workItemId, articleId } } };
+      const result = link ? await api.PUT("/api/v1/work-items/{id}/articles/{articleId}", options) : await api.DELETE("/api/v1/work-items/{id}/articles/{articleId}", options);
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
 export function useWorkItemConfigurationItems(workItemId: string, options?: { enabled?: boolean }) {
   return useQuery({
     enabled: options?.enabled ?? true,

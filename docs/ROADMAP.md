@@ -212,8 +212,9 @@ Planned in milestones, roughly in this order:
 - Knowledge articles (built): drafts by writers (`kb.draft`), published to staff (Internal) or
   everyone (Public) and retired by Knowledge Managers (`kb.publish`), with ranked full-text search.
   Web: a Knowledge page and help search in the portal. Markdown bodies (sanitized), drafts owned by
-  their author, a review step, and revisions for published articles with history. Next: linking
-  articles to work items, and categories.
+  their author, a review step, and revisions for published articles with history. Articles link
+  to the work items they help with, and requesters see linked public articles in the portal. Next:
+  categories.
 - CMDB core (built): configuration items typed by Metadata (Computer, Server, Application and
   derived types, with validated extension fields and rules); directed relationships; links from
   work items, respecting work item access; `cmdb.read`/`cmdb.manage` and a CMDB Manager role.

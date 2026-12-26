@@ -448,6 +448,12 @@ staff and a help search on the portal.
   source.
 - Statuses and audiences are code vocabularies that may grow. Treat an unknown status as not
   published and an unknown audience as restricted.
+- Articles link to the work items they help with: `PUT` or `DELETE
+  /api/v1/work-items/{id}/articles/{articleId}` (needs `workitems.update` on the work item and `kb.read`;
+  linking twice is fine, retired articles can't be linked, and a work item has at most 20). `GET` on
+  `/api/v1/work-items/{id}/articles` and `/api/v1/knowledge/articles/{id}/work-items` lists each side,
+  showing only the articles and work items the caller may read. Requesters see the published public
+  articles linked to their own requests in the portal. Deleting a draft removes its links.
 
 ## Configuration items (CMDB)
 
