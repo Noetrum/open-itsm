@@ -46,6 +46,7 @@ const item: WorkItem = {
     implementationPlan: null,
     backoutPlan: null,
     testPlan: null,
+    businessJustification: null,
   },
 };
 

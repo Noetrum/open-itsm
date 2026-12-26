@@ -2675,6 +2675,7 @@ export interface components {
             implementationPlan?: null | string;
             backoutPlan?: null | string;
             testPlan?: null | string;
+            businessJustification?: null | string;
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
@@ -3558,6 +3559,7 @@ export interface components {
             implementationPlan: null | string;
             backoutPlan: null | string;
             testPlan: null | string;
+            businessJustification: null | string;
         };
         WorkItemPage: {
             items: components["schemas"]["WorkItemDto"][];

@@ -78,6 +78,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.Property(w => w.ImplementationPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
             item.Property(w => w.BackoutPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
             item.Property(w => w.TestPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
+            item.Property(w => w.BusinessJustification).HasMaxLength(CoreTypeFields.ResolutionNotesMaxLength);
 
             // Requested-for people see their requests like requesters do, so the access filter needs this index.
             item.HasIndex(w => w.RequestedForId);

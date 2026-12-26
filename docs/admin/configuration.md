@@ -21,8 +21,17 @@ records of it directly. Type keys are lowercase (`a-z`, `0-9`, `_`) and permanen
 
 ## Fields
 
-Core types have built-in fields stored in their own columns (for incidents: category, subcategory, channel,
-impact, urgency, severity, major incident, resolution code and notes; similar sets for the other types). Add your
+Core work item types have built-in ITIL fields stored in their own columns:
+
+| Type | Built-in fields |
+| --- | --- |
+| Incident | Category, subcategory, channel, severity, impact, urgency, major incident, resolution code and notes |
+| Service request | Category, subcategory, channel, impact, urgency, requested for, due, business justification, fulfilment code and notes |
+| Problem | Category, subcategory, impact, urgency, root cause, workaround, known error, resolution code and notes |
+| Change | Category, change type, risk, impact, planned start and end, implementation, backout and test plans, closure code and notes |
+
+Requesters see category, subcategory and business justification in the portal; agents see the rest. Configuration
+item types come with built-in extension fields instead (see [CMDB](cmdb.md#built-in-attributes)). Add your
 own **extension fields** to any type; derived types inherit them.
 
 | Field type | Holds |
@@ -36,8 +45,8 @@ own **extension fields** to any type; derived types inherit them.
 | Reference | Another record of a given type |
 
 Options when adding a field: label and description, required (always or *required when* a condition holds), sort
-order on the form, and **indexed**. Indexed fields get a database index so filters and views on them stay fast;
-index only fields people filter on often. Fields can't be removed once records may hold values; hide them with a
+order on the form, and **indexed**, which marks fields people look records up by. (Creating the matching database
+index automatically is planned; until then, ask your database administrator to index heavily filtered fields.) Fields can't be removed once records may hold values; hide them with a
 *visible when* rule instead.
 
 ## Value lists

@@ -10,7 +10,7 @@ public sealed class TypeHierarchyTests
     {
         Assert.True(TypeHierarchy.CoreOnly.TryResolve(CoreTypes.Server, out var server));
 
-        Assert.Equal(["configuration_item", "computer", "server"], server.Lineage);
+        Assert.Equal(["configuration_item", "hardware", "computer", "server"], server.Lineage);
         Assert.True(server.Type.IsCore);
         Assert.Equal(BaseFamily.ConfigurationItem, server.Type.Family);
     }

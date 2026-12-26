@@ -26,7 +26,7 @@ public sealed class WorkItemCsvTests
             Guid.NewGuid(), "INC000042", "incident", "incident", "VPN down", null, "new", "New", Noetrum.SharedKernel.Domain.StateCategory.New, 2,
             requester, requester, new GroupRefDto(Guid.NewGuid(), "net", "Network"), null,
             new DateTimeOffset(2026, 12, 26, 9, 30, 0, TimeSpan.FromHours(-8)), new DateTimeOffset(2026, 12, 26, 18, 0, 0, TimeSpan.Zero), null, null,
-            [], new WorkItemItilDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+            [], new WorkItemItilDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
         var lines = WorkItemCsv.Write([item]).Split("\r\n");
 

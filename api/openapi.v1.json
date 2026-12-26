@@ -13040,6 +13040,12 @@
               "null",
               "string"
             ]
+          },
+          "businessJustification": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16698,7 +16704,8 @@
           "plannedEndAt",
           "implementationPlan",
           "backoutPlan",
-          "testPlan"
+          "testPlan",
+          "businessJustification"
         ],
         "type": "object",
         "properties": {
@@ -16834,6 +16841,12 @@
             ]
           },
           "testPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "businessJustification": {
             "type": [
               "null",
               "string"

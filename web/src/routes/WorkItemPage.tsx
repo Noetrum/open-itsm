@@ -17,6 +17,7 @@ import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
 import { extensionDisplay } from "@/forms/extensionDisplay";
+import { ExtensionValue } from "@/forms/ExtensionValue";
 import { canReadArticles } from "@/knowledge/knowledgeModel";
 import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
 
@@ -87,7 +88,9 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
       {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
         <Detail key={`ext-${v.key}`} label={v.label}>
-          <span className="break-words whitespace-pre-wrap">{v.text}</span>
+          <span className="break-words whitespace-pre-wrap">
+            <ExtensionValue value={v} />
+          </span>
         </Detail>
       ))}
       {(type?.coreFields ?? [])

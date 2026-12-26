@@ -511,6 +511,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(8000)")
                         .HasColumnName("backout_plan");
 
+                    b.Property<string>("BusinessJustification")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("business_justification");
+
                     b.Property<string>("Category")
                         .HasMaxLength(63)
                         .HasColumnType("character varying(63)")

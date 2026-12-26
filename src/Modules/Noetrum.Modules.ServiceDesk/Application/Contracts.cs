@@ -43,7 +43,8 @@ public sealed record CreateWorkItemRequest(
     DateTimeOffset? PlannedEndAt = null,
     string? ImplementationPlan = null,
     string? BackoutPlan = null,
-    string? TestPlan = null)
+    string? TestPlan = null,
+    string? BusinessJustification = null)
 {
     /// <summary>The ITIL values that were sent, by record path.</summary>
     internal JsonObject ItilValues()
@@ -71,6 +72,7 @@ public sealed record CreateWorkItemRequest(
             ["implementationPlan"] = ImplementationPlan,
             ["backoutPlan"] = BackoutPlan,
             ["testPlan"] = TestPlan,
+            ["businessJustification"] = BusinessJustification,
         };
         foreach (var key in values.Where(v => v.Value is null).Select(v => v.Key).ToList())
         {
@@ -114,13 +116,14 @@ public sealed record WorkItemDto(
 /// <c>GET /types/{key}</c>); the others are always null. Choice values are list keys.
 /// </summary>
 /// <param name="Severity">Incidents: 1 (Critical) to 4 (Low).</param>
-/// <param name="Impact">Incidents, problems and changes: 1 (High) to 3 (Low).</param>
-/// <param name="Urgency">Incidents and problems: 1 (High) to 3 (Low).</param>
+/// <param name="Impact">Incidents, service requests, problems and changes: 1 (High) to 3 (Low).</param>
+/// <param name="Urgency">Incidents, service requests and problems: 1 (High) to 3 (Low).</param>
 /// <param name="RequestedFor">Service requests: who the request is for; they can see it like the requester.</param>
 /// <param name="KnownError">Problems: the root cause or a workaround is documented.</param>
 /// <param name="ChangeType">Changes: a key from the change_type list (standard, normal, emergency by default).</param>
 /// <param name="Risk">Changes: 1 (High) to 3 (Low).</param>
 /// <param name="PlannedEndAt">Changes: never before <paramref name="PlannedStartAt"/>.</param>
+/// <param name="BusinessJustification">Service requests: why it's needed.</param>
 public sealed record WorkItemItilDto(
     string? Category,
     string? Subcategory,
@@ -142,7 +145,8 @@ public sealed record WorkItemItilDto(
     DateTimeOffset? PlannedEndAt,
     string? ImplementationPlan,
     string? BackoutPlan,
-    string? TestPlan);
+    string? TestPlan,
+    string? BusinessJustification);
 
 /// <param name="NextBefore">Pass as <c>before</c> to fetch the next (older) page; <c>null</c> on the last page.</param>
 public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);

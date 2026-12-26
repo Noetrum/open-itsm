@@ -93,6 +93,13 @@ public sealed class BuiltInRoleTests
     }
 
     [Fact]
+    public void Cmdb_managers_can_look_up_people_to_name_owners()
+    {
+        Assert.Contains(BuiltInRoles.CmdbManager.Grants, g => g.Permission == PeopleRead);
+        Assert.DoesNotContain(BuiltInRoles.CmdbManager.Grants, g => g.Permission == PeopleManage);
+    }
+
+    [Fact]
     public void Configuration_admin_cannot_manage_security()
     {
         Assert.DoesNotContain(BuiltInRoles.ConfigurationAdmin.Grants, g => g.Permission.StartsWith("roles.", StringComparison.Ordinal));

@@ -61,6 +61,7 @@ public static class CoreTypeFields
     public const string ResolutionNotes = "resolutionNotes";
     public const string RequestedForId = "requestedForId";
     public const string DueAt = "dueAt";
+    public const string BusinessJustification = "businessJustification";
     public const string RootCause = "rootCause";
     public const string Workaround = "workaround";
     public const string KnownError = "knownError";
@@ -116,8 +117,11 @@ public static class CoreTypeFields
                 new(Category, "Category", CoreFieldKind.Choice, Lists.RequestCategory),
                 new(Subcategory, "Subcategory", CoreFieldKind.Choice, Lists.RequestSubcategory, ParentPath: Category),
                 new(Channel, "Channel", CoreFieldKind.Choice, Lists.Channel),
+                new(Impact, "Impact", CoreFieldKind.Level, Levels: ImpactLevels),
+                new(Urgency, "Urgency", CoreFieldKind.Level, Levels: ImpactLevels),
                 new(RequestedForId, "Requested for", CoreFieldKind.Person),
                 new(DueAt, "Due", CoreFieldKind.DateTime),
+                new(BusinessJustification, "Business justification", CoreFieldKind.LongText, MaxLength: ResolutionNotesMaxLength),
                 new(ResolutionCode, "Fulfilment code", CoreFieldKind.Choice, Lists.RequestFulfilment, RequiredToResolve: true),
                 new(ResolutionNotes, "Fulfilment notes", CoreFieldKind.LongText, MaxLength: ResolutionNotesMaxLength),
             ],

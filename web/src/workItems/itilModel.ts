@@ -5,7 +5,7 @@ export type ItilValue = string | number | boolean | null;
 export type ItilValues = Record<string, ItilValue>;
 
 /** Paths the requester sees in the portal; the rest is for the service desk. */
-export const portalPaths: readonly string[] = ["category", "subcategory"];
+export const portalPaths: readonly string[] = ["category", "subcategory", "businessJustification"];
 
 /** Paths that only matter when resolving, so the create form leaves them out. */
 export const resolutionPaths: readonly string[] = ["resolutionCode", "resolutionNotes"];

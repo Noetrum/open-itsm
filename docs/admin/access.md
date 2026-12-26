@@ -30,7 +30,7 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Service Desk Manager | `service_desk_manager` | All tickets, queues and SLAs, reports | |
 | Change Approver | `change_approver` | Decide approvals they're named on (such as CAB members); no other ticket access | |
 | Knowledge Manager | `knowledge_manager` | Review, publish and retire articles | |
-| CMDB Manager | `cmdb_manager` | Maintain configuration items and relationships; no ticket access | |
+| CMDB Manager | `cmdb_manager` | Maintain configuration items and relationships, look up people (owners); no ticket access | |
 | Configuration Admin | `configuration_admin` | Types, fields, rules, SLAs, queues, commands; no ticket access | |
 | Approval Policy Admin | `approval_admin` | Approval policies | Yes |
 | Integration Admin | `integration_admin` | Integration clients, API keys, webhooks | Yes |

@@ -89,7 +89,8 @@
     "IsPrivileged": false,
     "Grants": [
       "cmdb.manage:All",
-      "cmdb.read:All"
+      "cmdb.read:All",
+      "people.read:All"
     ]
   },
   {

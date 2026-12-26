@@ -65,7 +65,7 @@ const all = [category, subcategory, impact, major, requestedFor, resolutionCode,
 const emptyItil = {
   category: null, subcategory: null, channel: null, severity: null, impact: null, urgency: null, majorIncident: null,
   resolutionCode: null, resolutionNotes: null, requestedFor: null, dueAt: null, rootCause: null, workaround: null, knownError: null,
-  changeType: null, risk: null, plannedStartAt: null, plannedEndAt: null, implementationPlan: null, backoutPlan: null, testPlan: null,
+  changeType: null, risk: null, plannedStartAt: null, plannedEndAt: null, implementationPlan: null, backoutPlan: null, testPlan: null, businessJustification: null,
 };
 
 const item: WorkItem = {
@@ -116,6 +116,11 @@ describe("itil model", () => {
     expect(createFormFields(all, { portal: true, canReadPeople: true }).map((f) => f.path)).toEqual(["category", "subcategory"]);
     expect(createFormFields(all, { portal: false, canReadPeople: false }).map((f) => f.path)).toEqual(["category", "subcategory", "impact", "majorIncident"]);
     expect(createFormFields(all, { portal: false, canReadPeople: true }).map((f) => f.path)).toContain("requestedForId");
+  });
+
+  it("asks requesters in the portal why they need a service request", () => {
+    const justification = field({ path: "businessJustification", label: "Business justification", kind: "LongText", maxLength: 4000 });
+    expect(createFormFields([...all, justification], { portal: true, canReadPeople: false }).map((f) => f.path)).toContain("businessJustification");
   });
 
   it("refuses a planned end before the planned start", () => {
