@@ -12,9 +12,11 @@ const state = vi.hoisted(() => ({
   listed: [] as [string | undefined, string | undefined][],
   save: vi.fn(),
   remove: vi.fn(),
+  exported: vi.fn(),
 }));
 
 vi.mock("@/api/queries", () => ({
+  exportWorkItems: state.exported,
   useMyPerson: () => ({ data: { id: me } }),
   useSavedViews: () => ({
     data: [
@@ -92,5 +94,13 @@ describe("WorkItemsPage views", () => {
     await user.selectOptions(await screen.findByLabelText("View"), "v1");
     await user.click(screen.getByRole("button", { name: "Delete view" }));
     expect(state.remove).toHaveBeenCalledWith("v1", expect.anything());
+  });
+
+  it("exports the list as filtered now, and says why an export was refused", async () => {
+    state.exported.mockRejectedValueOnce(new Error("More than 5000 work items match. Narrow the filter to export them."));
+    await renderWithRouter(<WorkItemsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+    expect(state.exported).toHaveBeenCalledWith(state.listed.at(-1)?.[0], undefined);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Narrow the filter");
   });
 });

@@ -1002,3 +1002,9 @@ export function useAuditLog(filter: AuditFilter) {
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }
+
+/** The work items matching the list's filter and search, as a CSV file (at most 5,000). */
+export async function exportWorkItems(filter: string | undefined, q: string | undefined): Promise<Blob> {
+  const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q } }, parseAs: "blob" });
+  return unwrap(result as { data?: Blob; error?: unknown; response: Response });
+}

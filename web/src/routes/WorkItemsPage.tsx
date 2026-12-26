@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useDeleteView, useMyPerson, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
+import { exportWorkItems, useDeleteView, useMyPerson, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
@@ -8,6 +8,42 @@ import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
 import { stateCategories } from "./filters";
 import { WorkItemsTable } from "./WorkItemsTable";
+
+/** Downloads the list as filtered and searched now, as CSV. */
+function ExportButton({ filter, search }: { filter: string | undefined; search: string | undefined }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="grid gap-1">
+      <Button
+        variant="outline"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setError(null);
+          exportWorkItems(filter, search)
+            .then((blob) => {
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = `work-items-${new Date().toISOString().slice(0, 10)}.csv`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 60_000);
+            })
+            .catch((e: unknown) => setError(e instanceof Error ? e.message : "The export failed."))
+            .finally(() => setBusy(false));
+        }}
+      >
+        {busy ? "Exporting…" : "Export CSV"}
+      </Button>
+      {error && (
+        <p role="alert" className="max-w-xs text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function WorkItemsPage() {
   const me = useMyPerson();
@@ -68,6 +104,7 @@ export function WorkItemsPage() {
         <h1 className="text-xl font-semibold">Work items</h1>
         <div className="flex flex-wrap items-end gap-3">
           <SearchBox key={searchKey} initial={search} onSearch={setSearch} />
+          <ExportButton filter={filter} search={search || undefined} />
           <Link to="/work-items/new" search={{ type: "incident" }} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
             New incident
           </Link>

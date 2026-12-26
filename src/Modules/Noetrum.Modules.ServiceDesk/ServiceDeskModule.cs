@@ -58,6 +58,12 @@ public static class ServiceDeskModule
             .WithSummary("Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        items.MapGet("/export", WorkItemEndpoints.Export)
+            .WithName("ExportWorkItems")
+            .WithSummary("Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more).")
+            .Produces<string>(StatusCodes.Status200OK, "text/csv")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapGet("/{id:guid}", WorkItemEndpoints.Get)
             .WithName("GetWorkItem")
             .WithSummary("A work item. The ETag header is the version to send as If-Match when updating.")

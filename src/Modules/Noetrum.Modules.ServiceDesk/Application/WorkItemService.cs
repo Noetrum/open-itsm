@@ -30,6 +30,7 @@ public sealed partial class WorkItemService(
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
+    public const int MaxExportRows = 5000;
 
     private static readonly string[] PatchableFields =
         ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext", .. ItilFields.Paths.Order(StringComparer.Ordinal)];
@@ -233,6 +234,59 @@ public sealed partial class WorkItemService(
         }
 
         var actor = await GetActorAsync(cancellationToken);
+        var (items, invalid) = Query(actor, query);
+        if (items is null)
+        {
+            return invalid!;
+        }
+
+        if (query.Before is { } before)
+        {
+            // UUIDv7 ids sort by creation time, so the id doubles as a stable keyset cursor.
+            items = items.Where(w => w.Id.CompareTo(before) < 0);
+        }
+
+        var page = await items
+            .OrderByDescending(w => w.Id)
+            .Take(limit + 1)
+            .ToListAsync(cancellationToken);
+
+        var hasMore = page.Count > limit;
+        if (hasMore)
+        {
+            page.RemoveAt(page.Count - 1);
+        }
+
+        return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore ? page[^1].Id : null);
+    }
+
+    /// <summary>
+    /// Every item matching the list filters (not paged), newest first, for a CSV export. Refused when more than
+    /// <see cref="MaxExportRows"/> match, rather than silently cutting the export short.
+    /// </summary>
+    public async Task<WorkItemResult<IReadOnlyList<WorkItemDto>>> ExportAsync(WorkItemQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var actor = await GetActorAsync(cancellationToken);
+        var (items, invalid) = Query(actor, query);
+        if (items is null)
+        {
+            return invalid!;
+        }
+
+        var rows = await items.OrderByDescending(w => w.Id).Take(MaxExportRows + 1).ToListAsync(cancellationToken);
+        if (rows.Count > MaxExportRows)
+        {
+            return WorkItemError.Invalid("filter", $"More than {MaxExportRows} work items match. Narrow the filter to export them.");
+        }
+
+        LogExported(logger, rows.Count);
+        return new WorkItemResult<IReadOnlyList<WorkItemDto>>(await ToDtosAsync(rows, cancellationToken), null);
+    }
+
+    /// <summary>The caller's readable items narrowed by the list filters, or why the filters are invalid.</summary>
+    private (IQueryable<WorkItem>? Items, WorkItemError? Error) Query(Actor actor, WorkItemQuery query)
+    {
         var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead));
 
         if (!string.IsNullOrEmpty(query.TypeKey))
@@ -254,7 +308,7 @@ public sealed partial class WorkItemService(
         {
             if (!WorkItemFilter.TryParse(query.Filter, timeProvider.GetUtcNow(), out var predicate, out var filterError))
             {
-                return WorkItemError.Invalid("filter", filterError!);
+                return (null, WorkItemError.Invalid("filter", filterError!));
             }
 
             items = items.Where(predicate!);
@@ -264,36 +318,19 @@ public sealed partial class WorkItemService(
         {
             if (search.Length > SearchMaxLength)
             {
-                return WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters.");
+                return (null, WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters."));
             }
 
             // Postgres rejects NUL in text, and other control characters never belong in a search.
             if (search.Any(char.IsControl))
             {
-                return WorkItemError.Invalid("q", "Search text can't contain control characters.");
+                return (null, WorkItemError.Invalid("q", "Search text can't contain control characters."));
             }
 
             items = ApplySearch(items, actor, search);
         }
 
-        if (query.Before is { } before)
-        {
-            // UUIDv7 ids sort by creation time, so the id doubles as a stable keyset cursor.
-            items = items.Where(w => w.Id.CompareTo(before) < 0);
-        }
-
-        var page = await items
-            .OrderByDescending(w => w.Id)
-            .Take(limit + 1)
-            .ToListAsync(cancellationToken);
-
-        var hasMore = page.Count > limit;
-        if (hasMore)
-        {
-            page.RemoveAt(page.Count - 1);
-        }
-
-        return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore ? page[^1].Id : null);
+        return (items, null);
     }
 
     /// <summary>Applies a JSON Merge Patch. <paramref name="ifMatch"/> must carry the ETag from the caller's last read.</summary>
@@ -1053,4 +1090,7 @@ public sealed partial class WorkItemService(
 
     [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Rules produced invalid values for work item {WorkItemId}: {Fields}")]
     private static partial void LogRuleResultRejected(ILogger logger, Guid workItemId, IReadOnlyList<string> fields);
+
+    [LoggerMessage(EventId = 4330, Level = LogLevel.Information, Message = "Exported {Count} work items as CSV")]
+    private static partial void LogExported(ILogger logger, int count);
 }

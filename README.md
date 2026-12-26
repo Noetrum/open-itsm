@@ -625,6 +625,15 @@ way (newest first).
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database).
 
+## Exporting work items
+
+`GET /api/v1/work-items/export` returns the items the caller can read that match the list's filters
+(`filter`, `q`, `typeKey`, `coreType`, `status`) as a CSV file. The **Export CSV** button on the Work items
+page sends the current view. An export holds at most 5,000 items; if more match, it's refused and the
+filter needs narrowing, rather than being cut short silently. Text that a spreadsheet would run as a
+formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) gets a leading apostrophe. Each export is
+logged with its size.
+
 ## Filters
 
 `GET /api/v1/work-items?filter=…` takes JSON Logic over the list's fields (`typeKey`, `status`,
