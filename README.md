@@ -347,7 +347,10 @@ an integration that can update changes can't remove the approval they need. The 
 Create the `cab` and `ecab` groups (or edit the policies) before requesting approval. A stage's
 approvers are the members of the item's assignment group, the members of a named group, or one named
 person. A policy can have up to 5 stages, and only one active policy may cover each change type,
-which must be an active value of the `change_type` list.
+which must be an active value of the `change_type` list. Anyone who can update a change can route it to
+another group before asking for approval, so an assignment-group stage lets the requester choose its
+approvers: give high-risk change types a named group or person stage too (the defaults end with the
+CAB).
 A change with no change type can't start work while any policy is active, so unclassified changes
 can't skip approval.
 
