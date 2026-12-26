@@ -7,6 +7,7 @@ import {
   useArticles,
   useArticleTransition,
   useDeleteArticle,
+  useMyPerson,
   useMe,
   useSaveArticle,
   type Article,
@@ -107,8 +108,10 @@ export function NewArticlePage() {
 
 function Actions({ article, etag, onEdit }: { article: Article; etag: string | undefined; onEdit: () => void }) {
   const me = useMe();
+  const myPerson = useMyPerson();
   const navigate = useNavigate();
   const transition = useArticleTransition();
+  const editable = canEdit(article, me.data, myPerson.data?.id);
   const remove = useDeleteArticle();
   const publisher = canPublishArticles(me.data);
   const error = generalError(transition.error) ?? generalError(remove.error);
@@ -116,7 +119,7 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-2">
-        {canEdit(article, me.data) && (
+        {editable && (
           <Button variant="outline" onClick={onEdit}>
             Edit
           </Button>
@@ -131,7 +134,7 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
             Retire
           </Button>
         )}
-        {article.publishedAt == null && canEdit(article, me.data) && (
+        {article.publishedAt == null && editable && (
           <Button
             variant="outline"
             disabled={remove.isPending}

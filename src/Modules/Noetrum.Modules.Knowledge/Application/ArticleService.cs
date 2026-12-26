@@ -117,7 +117,7 @@ public sealed partial class ArticleService(
             return error;
         }
 
-        if (ArticleAccess.CannotEdit(article!, (await caller.GetAsync(cancellationToken)).Permissions) is { } denied)
+        if (ArticleAccess.CannotEdit(article!, (await caller.GetAsync(cancellationToken)).Permissions, person!.Id) is { } denied)
         {
             return KnowledgeError.Forbidden(denied);
         }
@@ -151,7 +151,7 @@ public sealed partial class ArticleService(
     /// <summary>Deletes a draft that was never published; published knowledge is retired instead, so its history stays.</summary>
     public async Task<KnowledgeResult<bool>> DeleteAsync(Guid id, string? ifMatch, CancellationToken cancellationToken)
     {
-        var (article, _, error) = await FindForWriteAsync(id, ifMatch, cancellationToken);
+        var (article, person, error) = await FindForWriteAsync(id, ifMatch, cancellationToken);
         if (error is not null)
         {
             return error;
@@ -162,7 +162,7 @@ public sealed partial class ArticleService(
             return KnowledgeError.Conflict("Articles that were published can't be deleted. Retire them instead.");
         }
 
-        if (ArticleAccess.CannotEdit(article, (await caller.GetAsync(cancellationToken)).Permissions) is { } denied)
+        if (ArticleAccess.CannotEdit(article, (await caller.GetAsync(cancellationToken)).Permissions, person!.Id) is { } denied)
         {
             return KnowledgeError.Forbidden(denied);
         }

@@ -139,4 +139,22 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await Agent.SendIfMatchAsync(HttpMethod.Delete, url, null, current)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Agent.GetAsync(url)).StatusCode);
     }
+
+    [Fact]
+    public async Task Only_the_author_or_a_knowledge_manager_changes_a_draft()
+    {
+        _postgres.SkipIfUnavailable();
+        var colleague = new ApiClient(_http!, "kb-colleague", "itsm-agents");
+        var (draft, etag) = await ReadAsync(await Agent.PostAsync(Articles, new { title = "Printer setup", body = "Steps" }), HttpStatusCode.Created);
+        var url = $"{Articles}/{draft.Id}";
+
+        // Other writers can read the draft but not change or delete it.
+        await ReadAsync(await colleague.GetAsync(url));
+        Assert.Equal(HttpStatusCode.Forbidden, (await colleague.SendIfMatchAsync(HttpMethod.Put, url, new { title = "Mine now", body = "Steps" }, etag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await colleague.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
+
+        // Knowledge managers can.
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = "Printer setup (edited)", body = "Steps" }, etag));
+        Assert.Equal(HttpStatusCode.NoContent, (await Manager.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
+    }
 }

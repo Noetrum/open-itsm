@@ -29,10 +29,15 @@ describe("knowledge permissions", () => {
     expect(canWriteArticles(me("kb.read"))).toBe(false);
     expect(canWriteArticles(me("kb.draft"))).toBe(true);
     expect(canPublishArticles(me("kb.draft"))).toBe(false);
-    expect(canEdit({ status: "Draft" }, me("kb.draft"))).toBe(true);
-    expect(canEdit({ status: "Published" }, me("kb.draft"))).toBe(false);
-    expect(canEdit({ status: "Retired" }, me("kb.draft", "kb.publish"))).toBe(true);
-    expect(canEdit({ status: "Draft" }, undefined)).toBe(false);
+    const mine = { id: "me", displayName: "Me" };
+    const theirs = { id: "them", displayName: "Them" };
+    expect(canEdit({ status: "Draft", author: mine }, me("kb.draft"), "me")).toBe(true);
+    expect(canEdit({ status: "Draft", author: theirs }, me("kb.draft"), "me")).toBe(false);
+    expect(canEdit({ status: "Draft", author: theirs }, me("kb.draft", "kb.publish"), "me")).toBe(true);
+    expect(canEdit({ status: "Published", author: mine }, me("kb.draft"), "me")).toBe(false);
+    expect(canEdit({ status: "Retired", author: theirs }, me("kb.draft", "kb.publish"), "me")).toBe(true);
+    expect(canEdit({ status: "Draft", author: mine }, me("kb.draft"), undefined)).toBe(false);
+    expect(canEdit({ status: "Draft", author: mine }, undefined, "me")).toBe(false);
   });
 
   it("labels unknown states as they are and unknown audiences as restricted", () => {

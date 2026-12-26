@@ -50,16 +50,18 @@ public sealed class ArticleRulesTests
     }
 
     [Fact]
-    public void Writers_edit_drafts_but_only_publishers_change_what_readers_see()
+    public void Writers_edit_their_own_drafts_but_only_publishers_change_others_or_what_readers_see()
     {
         var draft = Make(ArticleAudience.Internal, ArticleStatus.Draft);
-        Assert.Null(ArticleAccess.CannotEdit(draft, Writer));
-        Assert.NotNull(ArticleAccess.CannotEdit(draft, Reader));
+        Assert.Null(ArticleAccess.CannotEdit(draft, Writer, draft.AuthorId));
+        Assert.NotNull(ArticleAccess.CannotEdit(draft, Writer, Guid.NewGuid()));
+        Assert.Null(ArticleAccess.CannotEdit(draft, Publisher, Guid.NewGuid()));
+        Assert.NotNull(ArticleAccess.CannotEdit(draft, Reader, draft.AuthorId));
         foreach (var status in new[] { ArticleStatus.Published, ArticleStatus.Retired })
         {
             var article = Make(ArticleAudience.Public, status);
-            Assert.NotNull(ArticleAccess.CannotEdit(article, Writer));
-            Assert.Null(ArticleAccess.CannotEdit(article, Publisher));
+            Assert.NotNull(ArticleAccess.CannotEdit(article, Writer, article.AuthorId));
+            Assert.Null(ArticleAccess.CannotEdit(article, Publisher, Guid.NewGuid()));
         }
     }
 

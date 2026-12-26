@@ -10,9 +10,13 @@ export const canWriteArticles = (me: Me) => has(me, "kb.draft") || has(me, "kb.p
 /** Publishes, retires and edits what readers see (kb.publish). */
 export const canPublishArticles = (me: Me) => has(me, "kb.publish");
 
-/** Whether the caller may edit this article: drafts with kb.draft, anything else with kb.publish. */
-export function canEdit(article: Pick<Article, "status">, me: Me): boolean {
-  return article.status === "Draft" ? canWriteArticles(me) : canPublishArticles(me);
+/**
+ * Whether the caller may edit (or delete) this article: knowledge managers (kb.publish) anything; writers (kb.draft)
+ * only their own drafts.
+ */
+export function canEdit(article: Pick<Article, "status" | "author">, me: Me, myPersonId: string | undefined): boolean {
+  if (canPublishArticles(me)) return true;
+  return article.status === "Draft" && has(me, "kb.draft") && myPersonId !== undefined && article.author.id === myPersonId;
 }
 
 /** Server limits (Article.*MaxLength). */

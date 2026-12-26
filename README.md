@@ -352,7 +352,8 @@ staff and a help search on the portal.
 | `Published`, audience `Public` | Everyone with `kb.read` (every person), including the portal |
 | `Retired` | Writers; readers no longer see it |
 
-- Writers create and edit drafts. New articles default to `Internal`, so nothing reaches the portal
+- Writers create drafts. Every writer can read every draft, but only its author or a Knowledge
+  Manager can change or delete it. New articles default to `Internal`, so nothing reaches the portal
   by accident.
 - Only Knowledge Managers (`kb.publish`) publish, retire, restore, or edit an article that is
   already published or retired.
