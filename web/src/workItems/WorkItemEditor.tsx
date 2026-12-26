@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ItilFieldsInput } from "./ItilFieldsInput";
-import { itilPatch, itilValuesOf, missingToResolve, statusOptions, type ItilValues } from "./itilModel";
+import { itilPatch, itilValuesOf, missingToResolve, orderErrors, statusOptions, type ItilValues } from "./itilModel";
 import type { PickedPerson } from "./PersonPicker";
 
 const priorities = [1, 2, 3, 4, 5];
@@ -53,8 +53,9 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
     event.preventDefault();
     const statusChanged = status !== item.status;
     const missing = resolving ? missingToResolve(type.coreFields, itil).filter((f) => statusChanged || original[f.path] !== null) : [];
-    if (missing.length > 0) {
-      setLocalErrors(Object.fromEntries(missing.map((f) => [f.path, `${f.label} is required to resolve.`])));
+    const problems = { ...orderErrors(type.coreFields, itil), ...Object.fromEntries(missing.map((f) => [f.path, `${f.label} is required to resolve.`])) };
+    if (Object.keys(problems).length > 0) {
+      setLocalErrors(problems);
       return;
     }
     setLocalErrors({});

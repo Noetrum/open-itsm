@@ -104,6 +104,31 @@ public sealed class WorkItem
 
     public DateTimeOffset? DueAt { get; private set; }
 
+    /// <summary>Problems: what caused the incidents behind it.</summary>
+    public string? RootCause { get; private set; }
+
+    /// <summary>Problems: how to restore service until the root cause is fixed.</summary>
+    public string? Workaround { get; private set; }
+
+    /// <summary>Problems: the root cause or a workaround is documented.</summary>
+    public bool? KnownError { get; private set; }
+
+    /// <summary>Changes: standard, normal or emergency (a list key).</summary>
+    public string? ChangeType { get; private set; }
+
+    /// <summary>Changes: 1 (High) to 3 (Low).</summary>
+    public int? Risk { get; private set; }
+
+    public DateTimeOffset? PlannedStartAt { get; private set; }
+
+    public DateTimeOffset? PlannedEndAt { get; private set; }
+
+    public string? ImplementationPlan { get; private set; }
+
+    public string? BackoutPlan { get; private set; }
+
+    public string? TestPlan { get; private set; }
+
     /// <summary>Postgres <c>xmin</c>; the optimistic concurrency token behind ETag / If-Match.</summary>
     [AuditIgnore]
     public uint Version { get; private set; }
@@ -130,6 +155,15 @@ public sealed class WorkItem
     public void SetResolution(string? code, string? notes) => (ResolutionCode, ResolutionNotes) = (code, notes);
 
     public void SetRequest(Guid? requestedForId, DateTimeOffset? dueAt) => (RequestedForId, DueAt) = (requestedForId, dueAt);
+
+    public void SetProblem(string? rootCause, string? workaround, bool? knownError) =>
+        (RootCause, Workaround, KnownError) = (rootCause, workaround, knownError);
+
+    public void SetChange(string? changeType, int? risk, DateTimeOffset? plannedStartAt, DateTimeOffset? plannedEndAt) =>
+        (ChangeType, Risk, PlannedStartAt, PlannedEndAt) = (changeType, risk, plannedStartAt, plannedEndAt);
+
+    public void SetChangePlans(string? implementationPlan, string? backoutPlan, string? testPlan) =>
+        (ImplementationPlan, BackoutPlan, TestPlan) = (implementationPlan, backoutPlan, testPlan);
 
     public void Assign(Guid? assignmentGroupId, Guid? assigneeId)
     {

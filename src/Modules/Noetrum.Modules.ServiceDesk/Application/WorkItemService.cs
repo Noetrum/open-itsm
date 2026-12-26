@@ -449,7 +449,8 @@ public sealed partial class WorkItemService(
             w.Status, StatusLabel(w), w.StateCategory, w.Priority, Person(w.RequesterId), Person(w.CreatedById), Group(w.AssignmentGroupId),
             w.AssigneeId is { } a ? Person(a) : null, w.CreatedAt, w.UpdatedAt, w.ResolvedAt, w.ClosedAt, (JsonObject)w.Ext.DeepClone(),
             new WorkItemItilDto(w.Category, w.Subcategory, w.Channel, w.Severity, w.Impact, w.Urgency, w.MajorIncident, w.ResolutionCode, w.ResolutionNotes,
-                w.RequestedForId is { } f ? Person(f) : null, w.DueAt)))];
+                w.RequestedForId is { } f ? Person(f) : null, w.DueAt, w.RootCause, w.Workaround, w.KnownError, w.ChangeType, w.Risk,
+                w.PlannedStartAt, w.PlannedEndAt, w.ImplementationPlan, w.BackoutPlan, w.TestPlan)))];
     }
 
     internal async Task ValidateRequesterAsync(Guid requester, Guid me, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)

@@ -209,25 +209,32 @@ lifecycle doesn't have can move to any active status, so it can always be repair
 
 ## ITIL fields
 
-Incidents and service requests have built-in fields beyond title, description and priority. They differ
-by type, and types derived from incident or service request inherit them:
+Incidents, service requests, problems and changes have built-in fields beyond title, description and
+priority. They differ by type, and derived types inherit them from their core type:
 
-| Field | Incident | Service request |
-|-------|----------|-----------------|
-| `category`, `subcategory` | ✓ | ✓ |
-| `channel` (phone, email, portal, chat, walk-in, monitoring, integration) | ✓ | ✓ |
-| `severity` (1 Critical to 4 Low), `impact` and `urgency` (1 High to 3 Low), `majorIncident` | ✓ | |
-| `requestedForId`: who the request is for; they can see it like its requester | | ✓ |
-| `dueAt` | | ✓ |
-| `resolutionCode` and `resolutionNotes` (shown as fulfilment code and notes on requests) | ✓ | ✓ |
+| Field | Incident | Service request | Problem | Change |
+|-------|----------|-----------------|---------|--------|
+| `category` | ✓ | ✓ | ✓ (incident categories) | ✓ |
+| `subcategory` | ✓ | ✓ | ✓ | |
+| `channel` (phone, email, portal, chat, walk-in, monitoring, integration) | ✓ | ✓ | | |
+| `severity` (1 Critical to 4 Low), `majorIncident` | ✓ | | | |
+| `impact` (1 High to 3 Low) | ✓ | | ✓ | ✓ |
+| `urgency` (1 High to 3 Low) | ✓ | | ✓ | |
+| `requestedForId`: who the request is for; they can see it like its requester | | ✓ | | |
+| `dueAt` | | ✓ | | |
+| `rootCause`, `workaround`, `knownError` | | | ✓ | |
+| `changeType` (standard, normal, emergency), `risk` (1 High to 3 Low) | | | | ✓ |
+| `plannedStartAt`, `plannedEndAt` (the end can't be before the start) | | | | ✓ |
+| `implementationPlan`, `backoutPlan`, `testPlan` | | | | ✓ |
+| `resolutionCode` and `resolutionNotes` (fulfilment code on requests, closure code on changes) | ✓ | ✓ | ✓ | ✓ |
 
 - Values for fields a type doesn't have (severity on a request) are refused. `GET /api/v1/types/{key}`
   lists a type's `coreFields` with their choices; work items return them under `itil`.
-- Categories, subcategories, channels and resolution codes are value lists seeded with starter values.
+- Categories, subcategories, channels, change types and resolution codes are value lists seeded with starter values.
   Administrators edit them like any list (`/api/v1/lists/incident_category` and so on). Subcategory
   values name their category in `parentKey` and must match the chosen category. These lists can't be
   deleted while the built-in fields use them.
-- A resolution code is required when an incident or request moves to a Resolved or Closed status, and
+- A resolution code is required when an item moves to a Resolved or Closed status, and
   can't be cleared while it stays there.
 - Email intake records the channel as email, and integrations as integration. Priority stays manual.
 - Rules can set the fields, and filters can query them.

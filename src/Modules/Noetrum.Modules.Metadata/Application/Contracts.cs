@@ -142,6 +142,7 @@ public sealed record ResolvedTypeDto(
 /// <param name="ParentPath">For dependent choices: offer only the choices whose parent key equals this field's value.</param>
 /// <param name="Levels">For levels: the allowed numbers and their labels, most severe first.</param>
 /// <param name="RequiredToResolve">Must have a value before the item moves to a Resolved or Closed status.</param>
+/// <param name="NotBeforePath">For date-times: the field this one can't be earlier than (planned end → planned start).</param>
 public sealed record CoreFieldDto(
     string Path,
     string Label,
@@ -151,7 +152,8 @@ public sealed record CoreFieldDto(
     IReadOnlyList<FieldLevel> Levels,
     int? MaxLength,
     bool RequiredToResolve,
-    IReadOnlyList<ChoiceDto> Choices);
+    IReadOnlyList<ChoiceDto> Choices,
+    string? NotBeforePath);
 
 /// <param name="Key">Stable key stored on records; never changes.</param>
 /// <param name="SortOrder">Display order; when omitted, the value's position in the request.</param>
@@ -253,7 +255,7 @@ internal static class Mapping
         resolved.Lifecycle?.ToDto(),
         [.. resolved.CoreFields.Select(f => new CoreFieldDto(
             f.Path, f.Label, f.Kind, f.ListKey, f.ParentPath, f.Levels ?? [], f.MaxLength, f.RequiredToResolve,
-            [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive, c.ParentKey))]))]);
+            [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive, c.ParentKey))], f.NotBeforePath))]);
 
     public static LifecycleDto ToDto(this LifecycleSnapshot lifecycle) => new(
         lifecycle.DeclaredOn,

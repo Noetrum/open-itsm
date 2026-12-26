@@ -1614,6 +1614,7 @@ export interface components {
             maxLength: null | number;
             requiredToResolve: boolean;
             choices: components["schemas"]["ChoiceDto"][];
+            notBeforePath: null | string;
         };
         /** @enum {unknown} */
         CoreFieldKind: "Choice" | "Level" | "Boolean" | "LongText" | "Person" | "DateTime";
@@ -1766,6 +1767,19 @@ export interface components {
             requestedForId?: null | string;
             /** Format: date-time */
             dueAt?: null | string;
+            rootCause?: null | string;
+            workaround?: null | string;
+            knownError?: null | boolean;
+            changeType?: null | string;
+            /** Format: int32 */
+            risk?: null | number;
+            /** Format: date-time */
+            plannedStartAt?: null | string;
+            /** Format: date-time */
+            plannedEndAt?: null | string;
+            implementationPlan?: null | string;
+            backoutPlan?: null | string;
+            testPlan?: null | string;
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
@@ -2462,6 +2476,19 @@ export interface components {
             requestedFor: null | components["schemas"]["PersonRefDto"];
             /** Format: date-time */
             dueAt: null | string;
+            rootCause: null | string;
+            workaround: null | string;
+            knownError: null | boolean;
+            changeType: null | string;
+            /** Format: int32 */
+            risk: null | number;
+            /** Format: date-time */
+            plannedStartAt: null | string;
+            /** Format: date-time */
+            plannedEndAt: null | string;
+            implementationPlan: null | string;
+            backoutPlan: null | string;
+            testPlan: null | string;
         };
         WorkItemPage: {
             items: components["schemas"]["WorkItemDto"][];

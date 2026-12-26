@@ -36,6 +36,16 @@ const item: WorkItem = {
     resolutionNotes: null,
     requestedFor: null,
     dueAt: null,
+    rootCause: null,
+    workaround: null,
+    knownError: null,
+    changeType: null,
+    risk: null,
+    plannedStartAt: null,
+    plannedEndAt: null,
+    implementationPlan: null,
+    backoutPlan: null,
+    testPlan: null,
   },
 };
 

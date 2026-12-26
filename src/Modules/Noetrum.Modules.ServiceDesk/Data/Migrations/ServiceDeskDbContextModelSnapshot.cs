@@ -135,10 +135,20 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("assignment_group_id");
 
+                    b.Property<string>("BackoutPlan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("backout_plan");
+
                     b.Property<string>("Category")
                         .HasMaxLength(63)
                         .HasColumnType("character varying(63)")
                         .HasColumnName("category");
+
+                    b.Property<string>("ChangeType")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("change_type");
 
                     b.Property<string>("Channel")
                         .HasMaxLength(63)
@@ -181,6 +191,15 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("impact");
 
+                    b.Property<string>("ImplementationPlan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("implementation_plan");
+
+                    b.Property<bool?>("KnownError")
+                        .HasColumnType("boolean")
+                        .HasColumnName("known_error");
+
                     b.Property<bool?>("MajorIncident")
                         .HasColumnType("boolean")
                         .HasColumnName("major_incident");
@@ -190,6 +209,14 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("number")
                         .HasDefaultValueSql("nextval('servicedesk.work_item_number_seq')");
+
+                    b.Property<DateTimeOffset?>("PlannedEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_end_at");
+
+                    b.Property<DateTimeOffset?>("PlannedStartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_start_at");
 
                     b.Property<int>("Priority")
                         .HasColumnType("integer")
@@ -216,6 +243,15 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
+
+                    b.Property<int?>("Risk")
+                        .HasColumnType("integer")
+                        .HasColumnName("risk");
+
+                    b.Property<string>("RootCause")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("root_cause");
 
                     b.Property<NpgsqlTsVector>("SearchVector")
                         .ValueGeneratedOnAddOrUpdate()
@@ -244,6 +280,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(63)")
                         .HasColumnName("subcategory");
 
+                    b.Property<string>("TestPlan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("test_plan");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -269,6 +310,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Workaround")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("workaround");
 
                     b.HasKey("Id")
                         .HasName("pk_work_items");

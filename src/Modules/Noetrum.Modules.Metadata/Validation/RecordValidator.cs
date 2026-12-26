@@ -144,15 +144,26 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
             case CoreFieldKind.Person:
                 return value.GetValueKind() == JsonValueKind.String && Guid.TryParse(value.GetValue<string>(), out _) ? null : "must be a person id";
             case CoreFieldKind.DateTime:
-                return value.GetValueKind() == JsonValueKind.String
-                    && IsoDateTimeWithOffset().IsMatch(value.GetValue<string>())
-                    && DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
-                    ? null
-                    : "must be an ISO 8601 date and time with an offset";
+                if (TryReadDateTime(value) is not { } at)
+                {
+                    return "must be an ISO 8601 date and time with an offset";
+                }
+
+                // Only compared when the other value is valid too; if it isn't, its own error says so.
+                return field.NotBeforePath is { } otherPath && TryReadDateTime(record[otherPath]) is { } other && at < other
+                    ? $"can't be before {CoreTypeFields.For(type.CoreTypeKey).First(f => f.Path == otherPath).Label.ToLowerInvariant()}"
+                    : null;
             default:
                 return "has an unsupported type";
         }
     }
+
+    private static DateTimeOffset? TryReadDateTime(JsonNode? value) =>
+        value is JsonValue v && v.GetValueKind() == JsonValueKind.String
+        && IsoDateTimeWithOffset().IsMatch(v.GetValue<string>())
+        && DateTimeOffset.TryParse(v.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+            ? at
+            : null;
 
     private void ValidateField(ResolvedType type, FieldDefinition field, JsonNode? value, JsonNode? previousValue, EvaluationContext context, List<FieldError> errors)
     {

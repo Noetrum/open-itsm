@@ -38,7 +38,12 @@ public static class WorkItemFilter
         .Map("majorIncident", w => w.MajorIncident)
         .Map("resolutionCode", w => w.ResolutionCode)
         .Map("requestedForId", w => w.RequestedForId)
-        .Map("dueAt", w => w.DueAt);
+        .Map("dueAt", w => w.DueAt)
+        .Map("knownError", w => w.KnownError)
+        .Map("changeType", w => w.ChangeType)
+        .Map("risk", w => w.Risk)
+        .Map("plannedStartAt", w => w.PlannedStartAt)
+        .Map("plannedEndAt", w => w.PlannedEndAt);
 
     public static bool TryParse(string filter, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error)
     {

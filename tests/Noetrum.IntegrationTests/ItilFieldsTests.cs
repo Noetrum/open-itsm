@@ -91,6 +91,51 @@ public sealed class ItilFieldsTests : IClassFixture<PostgresFixture>, IDisposabl
     }
 
     [Fact]
+    public async Task Problems_and_changes_have_their_own_fields()
+    {
+        _postgres.SkipIfUnavailable();
+        var (problem, problemEtag) = await ReadAsync(await DeskManager.PostAsync(WorkItems, new
+        {
+            typeKey = "problem",
+            title = "VPN drops every Monday",
+            category = "network",
+            subcategory = "vpn",
+            impact = 2,
+            rootCause = "The certificate rotation job restarts the gateway.",
+            knownError = true,
+        }), HttpStatusCode.Created);
+        Assert.Equal(("vpn", true, "The certificate rotation job restarts the gateway."), (problem.Itil.Subcategory, problem.Itil.KnownError, problem.Itil.RootCause));
+        Assert.True((await ErrorsAsync(await DeskManager.PostAsync(WorkItems, new { typeKey = "problem", title = "x", severity = 1 }))).ContainsKey("severity"));
+
+        var (fixedProblem, _) = await ReadAsync(await DeskManager.PatchAsync(
+            $"{WorkItems}/{problem.Id}", """{"workaround":"Reconnect.","status":"resolved","resolutionCode":"root_cause_fixed"}""", problemEtag));
+        Assert.Equal(("Reconnect.", "root_cause_fixed"), (fixedProblem.Itil.Workaround, fixedProblem.Itil.ResolutionCode));
+
+        var (change, changeEtag) = await ReadAsync(await DeskManager.PostAsync(WorkItems, new
+        {
+            typeKey = "change",
+            title = "Replace the VPN gateway",
+            category = "network",
+            changeType = "normal",
+            risk = 2,
+            plannedStartAt = "2027-01-09T22:00:00Z",
+            plannedEndAt = "2027-01-10T01:00:00+01:00",
+            backoutPlan = "Re-enable the old gateway.",
+        }), HttpStatusCode.Created);
+        Assert.Equal(("normal", 2, new DateTimeOffset(2027, 1, 10, 0, 0, 0, TimeSpan.Zero)), (change.Itil.ChangeType, change.Itil.Risk, change.Itil.PlannedEndAt));
+        Assert.Equal("Re-enable the old gateway.", change.Itil.BackoutPlan);
+
+        // The window can't run backwards, a change has no subcategory, and closing it needs a closure code.
+        Assert.True((await ErrorsAsync(await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"plannedEndAt":"2027-01-09T21:00:00Z"}""", changeEtag))).ContainsKey("plannedEndAt"));
+        Assert.True((await ErrorsAsync(await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"subcategory":"vpn"}""", changeEtag))).ContainsKey("subcategory"));
+        var refused = await ErrorsAsync(await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"status":"resolved"}""", changeEtag));
+        Assert.Contains("Closure code", refused["resolutionCode"]![0]!.GetValue<string>(), StringComparison.Ordinal);
+
+        var filter = Uri.EscapeDataString("""{"and":[{"==":[{"var":"changeType"},"normal"]},{"<=":[{"var":"risk"},2]}]}""");
+        Assert.Contains((await DeskManager.GetJsonAsync<WorkItemPage>($"{WorkItems}?filter={filter}&limit=100")).Items, i => i.Id == change.Id);
+    }
+
+    [Fact]
     public async Task Resolving_needs_a_resolution_code()
     {
         _postgres.SkipIfUnavailable();

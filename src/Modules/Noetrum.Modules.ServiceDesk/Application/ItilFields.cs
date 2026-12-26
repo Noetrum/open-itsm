@@ -13,10 +13,8 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// </summary>
 internal static class ItilFields
 {
-    private static readonly Dictionary<string, CoreFieldKind> Kinds = CoreTypeFields.AllPaths.ToDictionary(
-        path => path,
-        path => (CoreTypeFields.TryGet("incident", path, out var f) || CoreTypeFields.TryGet("service_request", path, out f)) ? f.Kind : CoreFieldKind.Choice,
-        StringComparer.Ordinal);
+    private static readonly Dictionary<string, CoreFieldKind> Kinds =
+        CoreTypeFields.AllPaths.ToDictionary(path => path, CoreTypeFields.KindOf, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<string> Paths => CoreTypeFields.AllPaths;
 
@@ -34,8 +32,20 @@ internal static class ItilFields
         record[CoreTypeFields.ResolutionCode] = w.ResolutionCode;
         record[CoreTypeFields.ResolutionNotes] = w.ResolutionNotes;
         record[CoreTypeFields.RequestedForId] = w.RequestedForId?.ToString();
-        record[CoreTypeFields.DueAt] = w.DueAt?.ToString("O", CultureInfo.InvariantCulture);
+        record[CoreTypeFields.DueAt] = Iso(w.DueAt);
+        record[CoreTypeFields.RootCause] = w.RootCause;
+        record[CoreTypeFields.Workaround] = w.Workaround;
+        record[CoreTypeFields.KnownError] = w.KnownError;
+        record[CoreTypeFields.ChangeType] = w.ChangeType;
+        record[CoreTypeFields.Risk] = w.Risk;
+        record[CoreTypeFields.PlannedStartAt] = Iso(w.PlannedStartAt);
+        record[CoreTypeFields.PlannedEndAt] = Iso(w.PlannedEndAt);
+        record[CoreTypeFields.ImplementationPlan] = w.ImplementationPlan;
+        record[CoreTypeFields.BackoutPlan] = w.BackoutPlan;
+        record[CoreTypeFields.TestPlan] = w.TestPlan;
     }
+
+    private static string? Iso(DateTimeOffset? at) => at?.ToString("O", CultureInfo.InvariantCulture);
 
     /// <summary>Checks that <paramref name="value"/> has the JSON shape of <paramref name="path"/>; null always fits (it clears the field).</summary>
     public static string? ShapeError(string path, JsonNode? value)
@@ -73,8 +83,18 @@ internal static class ItilFields
         w.SetResolution(Text(record, CoreTypeFields.ResolutionCode), Text(record, CoreTypeFields.ResolutionNotes));
         w.SetRequest(
             Text(record, CoreTypeFields.RequestedForId) is { } person ? Guid.Parse(person) : null,
-            Text(record, CoreTypeFields.DueAt) is { } due ? DateTimeOffset.Parse(due, CultureInfo.InvariantCulture).ToUniversalTime() : null);
+            Instant(record, CoreTypeFields.DueAt));
+        w.SetProblem(Text(record, CoreTypeFields.RootCause), Text(record, CoreTypeFields.Workaround), record[CoreTypeFields.KnownError]?.GetValue<bool>());
+        w.SetChange(
+            Text(record, CoreTypeFields.ChangeType),
+            record[CoreTypeFields.Risk]?.GetValue<int>(),
+            Instant(record, CoreTypeFields.PlannedStartAt),
+            Instant(record, CoreTypeFields.PlannedEndAt));
+        w.SetChangePlans(Text(record, CoreTypeFields.ImplementationPlan), Text(record, CoreTypeFields.BackoutPlan), Text(record, CoreTypeFields.TestPlan));
     }
+
+    private static DateTimeOffset? Instant(JsonObject record, string path) =>
+        Text(record, path) is { } at ? DateTimeOffset.Parse(at, CultureInfo.InvariantCulture).ToUniversalTime() : null;
 
     /// <summary>The fields the type needs before it may be resolved, that are still empty.</summary>
     public static IReadOnlyList<CoreTypeField> MissingToResolve(WorkItem w)

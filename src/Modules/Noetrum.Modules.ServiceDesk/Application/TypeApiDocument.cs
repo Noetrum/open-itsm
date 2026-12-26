@@ -287,6 +287,7 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
                 CoreFieldKind.LongText => new JsonObject { ["type"] = "string", ["maxLength"] = field.MaxLength },
                 CoreFieldKind.Person when forRead => Ref("PersonRef"),
                 CoreFieldKind.Person => WithDescription(Uuid(), $"{field.Label}: a person id. They can see the item like its requester."),
+                CoreFieldKind.DateTime when field.NotBeforePath is { } earliest => WithDescription(DateTime(), $"{field.Label}: never before {earliest}."),
                 CoreFieldKind.DateTime => DateTime(),
                 _ => new JsonObject(),
             };

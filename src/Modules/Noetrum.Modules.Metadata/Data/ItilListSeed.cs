@@ -57,6 +57,26 @@ internal static class ItilListSeed
             ("fulfilled", "Fulfilled", null), ("partially_fulfilled", "Partially fulfilled", null),
             ("rejected", "Rejected", null), ("duplicate", "Duplicate", null), ("cancelled", "Cancelled", null),
         ]),
+        new(Keys.ProblemResolution, "Problem resolution codes", "How a problem was resolved.",
+        [
+            ("root_cause_fixed", "Root cause fixed", null), ("change_raised", "Fixed by a change", null),
+            ("workaround_accepted", "Workaround accepted", null), ("not_reproducible", "Not reproducible", null),
+            ("duplicate", "Duplicate", null), ("cancelled", "Cancelled", null),
+        ]),
+        new(Keys.ChangeCategory, "Change categories", "Categories of changes.",
+        [
+            ("application", "Application", null), ("infrastructure", "Infrastructure", null), ("network", "Network", null),
+            ("security", "Security", null), ("end_user", "End-user devices", null), ("other", "Other", null),
+        ]),
+        new(Keys.ChangeType, "Change types", "Standard changes are pre-approved; normal changes are assessed; emergency changes are expedited.",
+        [
+            ("standard", "Standard", null), ("normal", "Normal", null), ("emergency", "Emergency", null),
+        ]),
+        new(Keys.ChangeClosure, "Change closure codes", "How a change ended.",
+        [
+            ("successful", "Successful", null), ("successful_with_issues", "Successful with issues", null),
+            ("unsuccessful", "Unsuccessful", null), ("backed_out", "Backed out", null), ("cancelled", "Cancelled", null),
+        ]),
     ];
 
     public static void Apply(ModelBuilder modelBuilder)

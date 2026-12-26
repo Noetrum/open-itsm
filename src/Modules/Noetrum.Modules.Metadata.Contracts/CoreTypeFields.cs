@@ -32,6 +32,7 @@ public sealed record FieldLevel(int Value, string Label);
 /// <param name="ListKey">For choices: the admin-editable value list holding the options.</param>
 /// <param name="ParentPath">For choices: the field whose value each option's parent key must match (subcategory → category).</param>
 /// <param name="RequiredToResolve">Must have a value before the item moves to a Resolved or Closed status.</param>
+/// <param name="NotBeforePath">For date-times: a field this one can't be earlier than (planned end → planned start).</param>
 public sealed record CoreTypeField(
     string Path,
     string Label,
@@ -40,9 +41,13 @@ public sealed record CoreTypeField(
     string? ParentPath = null,
     IReadOnlyList<FieldLevel>? Levels = null,
     int? MaxLength = null,
-    bool RequiredToResolve = false);
+    bool RequiredToResolve = false,
+    string? NotBeforePath = null);
 
-/// <summary>The built-in fields of each core type. Incidents and service requests differ: only incidents have severity.</summary>
+/// <summary>
+/// The built-in fields of each core type. They differ by type: only incidents have severity, only problems a root
+/// cause, only changes a risk and a planned window. A path means the same thing (and has the same kind) on every type.
+/// </summary>
 public static class CoreTypeFields
 {
     public const string Category = "category";
@@ -56,8 +61,21 @@ public static class CoreTypeFields
     public const string ResolutionNotes = "resolutionNotes";
     public const string RequestedForId = "requestedForId";
     public const string DueAt = "dueAt";
+    public const string RootCause = "rootCause";
+    public const string Workaround = "workaround";
+    public const string KnownError = "knownError";
+    public const string ChangeType = "changeType";
+    public const string Risk = "risk";
+    public const string PlannedStartAt = "plannedStartAt";
+    public const string PlannedEndAt = "plannedEndAt";
+    public const string ImplementationPlan = "implementationPlan";
+    public const string BackoutPlan = "backoutPlan";
+    public const string TestPlan = "testPlan";
 
     public const int ResolutionNotesMaxLength = 4000;
+
+    /// <summary>Root cause, workaround and the change plans can run long.</summary>
+    public const int PlanMaxLength = 8000;
 
     public static class Lists
     {
@@ -68,6 +86,10 @@ public static class CoreTypeFields
         public const string Channel = "work_item_channel";
         public const string IncidentResolution = "incident_resolution_code";
         public const string RequestFulfilment = "request_fulfilment_code";
+        public const string ProblemResolution = "problem_resolution_code";
+        public const string ChangeCategory = "change_category";
+        public const string ChangeType = "change_type";
+        public const string ChangeClosure = "change_closure_code";
     }
 
     private static readonly FieldLevel[] SeverityLevels = [new(1, "Critical"), new(2, "High"), new(3, "Medium"), new(4, "Low")];
@@ -99,11 +121,41 @@ public static class CoreTypeFields
                 new(ResolutionCode, "Fulfilment code", CoreFieldKind.Choice, Lists.RequestFulfilment, RequiredToResolve: true),
                 new(ResolutionNotes, "Fulfilment notes", CoreFieldKind.LongText, MaxLength: ResolutionNotesMaxLength),
             ],
+            // Problems share the incident categories, so a problem can be matched to the incidents behind it.
+            ["problem"] =
+            [
+                new(Category, "Category", CoreFieldKind.Choice, Lists.IncidentCategory),
+                new(Subcategory, "Subcategory", CoreFieldKind.Choice, Lists.IncidentSubcategory, ParentPath: Category),
+                new(Impact, "Impact", CoreFieldKind.Level, Levels: ImpactLevels),
+                new(Urgency, "Urgency", CoreFieldKind.Level, Levels: ImpactLevels),
+                new(RootCause, "Root cause", CoreFieldKind.LongText, MaxLength: PlanMaxLength),
+                new(Workaround, "Workaround", CoreFieldKind.LongText, MaxLength: PlanMaxLength),
+                new(KnownError, "Known error", CoreFieldKind.Boolean),
+                new(ResolutionCode, "Resolution code", CoreFieldKind.Choice, Lists.ProblemResolution, RequiredToResolve: true),
+                new(ResolutionNotes, "Resolution notes", CoreFieldKind.LongText, MaxLength: ResolutionNotesMaxLength),
+            ],
+            ["change"] =
+            [
+                new(Category, "Category", CoreFieldKind.Choice, Lists.ChangeCategory),
+                new(ChangeType, "Change type", CoreFieldKind.Choice, Lists.ChangeType),
+                new(Risk, "Risk", CoreFieldKind.Level, Levels: ImpactLevels),
+                new(Impact, "Impact", CoreFieldKind.Level, Levels: ImpactLevels),
+                new(PlannedStartAt, "Planned start", CoreFieldKind.DateTime),
+                new(PlannedEndAt, "Planned end", CoreFieldKind.DateTime, NotBeforePath: PlannedStartAt),
+                new(ImplementationPlan, "Implementation plan", CoreFieldKind.LongText, MaxLength: PlanMaxLength),
+                new(BackoutPlan, "Backout plan", CoreFieldKind.LongText, MaxLength: PlanMaxLength),
+                new(TestPlan, "Test plan", CoreFieldKind.LongText, MaxLength: PlanMaxLength),
+                new(ResolutionCode, "Closure code", CoreFieldKind.Choice, Lists.ChangeClosure, RequiredToResolve: true),
+                new(ResolutionNotes, "Closure notes", CoreFieldKind.LongText, MaxLength: ResolutionNotesMaxLength),
+            ],
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Every path any core type uses, so a value for a field the type lacks can be told from an unknown key.</summary>
     public static IReadOnlySet<string> AllPaths { get; } =
         ByCoreType.Values.SelectMany(f => f).Select(f => f.Path).ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>A path's kind, which is the same on every core type that has it.</summary>
+    public static CoreFieldKind KindOf(string path) => ByCoreType.Values.SelectMany(f => f).First(f => f.Path == path).Kind;
 
     /// <summary>The fields of <paramref name="coreTypeKey"/> (and so of every type derived from it); empty for other types.</summary>
     public static IReadOnlyList<CoreTypeField> For(string coreTypeKey) => ByCoreType.GetValueOrDefault(coreTypeKey, []);

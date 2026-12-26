@@ -8054,7 +8054,8 @@
           "levels",
           "maxLength",
           "requiredToResolve",
-          "choices"
+          "choices",
+          "notBeforePath"
         ],
         "type": "object",
         "properties": {
@@ -8100,6 +8101,12 @@
             "items": {
               "$ref": "#/components/schemas/ChoiceDto"
             }
+          },
+          "notBeforePath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8824,6 +8831,69 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "rootCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workaround": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "knownError": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "changeType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "risk": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "plannedStartAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "plannedEndAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "implementationPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backoutPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "testPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11762,7 +11832,17 @@
           "resolutionCode",
           "resolutionNotes",
           "requestedFor",
-          "dueAt"
+          "dueAt",
+          "rootCause",
+          "workaround",
+          "knownError",
+          "changeType",
+          "risk",
+          "plannedStartAt",
+          "plannedEndAt",
+          "implementationPlan",
+          "backoutPlan",
+          "testPlan"
         ],
         "type": "object",
         "properties": {
@@ -11839,6 +11919,69 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "rootCause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workaround": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "knownError": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "changeType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "risk": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "plannedStartAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "plannedEndAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "implementationPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backoutPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "testPlan": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

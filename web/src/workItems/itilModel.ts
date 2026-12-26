@@ -110,3 +110,17 @@ export function statusOptions(type: Pick<ResolvedType, "lifecycle">, current: st
 export function withPortalChannel(fields: readonly CoreField[], values: Readonly<ItilValues>): ItilValues {
   return fields.some((f) => f.path === "channel") ? { ...values, channel: "portal" } : { ...values };
 }
+
+/** Date-times earlier than the field they can't precede (planned end before planned start), keyed by path. */
+export function orderErrors(fields: readonly CoreField[], values: Readonly<ItilValues>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const field of fields) {
+    const earliest = field.notBeforePath ? fields.find((f) => f.path === field.notBeforePath) : undefined;
+    const at = values[field.path];
+    const from = earliest ? values[earliest.path] : undefined;
+    if (earliest && typeof at === "string" && typeof from === "string" && Date.parse(at) < Date.parse(from)) {
+      errors[field.path] = `${field.label} can't be before ${earliest.label.toLowerCase()}.`;
+    }
+  }
+  return errors;
+}

@@ -365,6 +365,34 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                             Description = "How a service request was completed.",
                             Key = "request_fulfilment_code",
                             Name = "Request fulfilment codes"
+                        },
+                        new
+                        {
+                            Id = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            Description = "How a problem was resolved.",
+                            Key = "problem_resolution_code",
+                            Name = "Problem resolution codes"
+                        },
+                        new
+                        {
+                            Id = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            Description = "Categories of changes.",
+                            Key = "change_category",
+                            Name = "Change categories"
+                        },
+                        new
+                        {
+                            Id = new Guid("4e8716cd-7a96-4cf8-b03e-a6ff7c2ce18e"),
+                            Description = "Standard changes are pre-approved; normal changes are assessed; emergency changes are expedited.",
+                            Key = "change_type",
+                            Name = "Change types"
+                        },
+                        new
+                        {
+                            Id = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
+                            Description = "How a change ended.",
+                            Key = "change_closure_code",
+                            Name = "Change closure codes"
                         });
                 });
 
@@ -937,6 +965,186 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                             Key = "cancelled",
                             Label = "Cancelled",
                             ListId = new Guid("7e684f22-6803-d610-5514-b1815456ffcf"),
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = new Guid("ea22068d-8999-e953-e0d7-bd3b43e24d8b"),
+                            IsActive = true,
+                            Key = "root_cause_fixed",
+                            Label = "Root cause fixed",
+                            ListId = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("fd43126f-171d-a700-9864-d5b7d59cd1d2"),
+                            IsActive = true,
+                            Key = "change_raised",
+                            Label = "Fixed by a change",
+                            ListId = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("189bd1bb-d849-0864-2da4-a2ce8255eeb3"),
+                            IsActive = true,
+                            Key = "workaround_accepted",
+                            Label = "Workaround accepted",
+                            ListId = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("ad6c55a5-ec58-6b83-0ac2-77bd049f45d3"),
+                            IsActive = true,
+                            Key = "not_reproducible",
+                            Label = "Not reproducible",
+                            ListId = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("4837df37-4ca2-b9b1-8b42-27e4edd5dcd3"),
+                            IsActive = true,
+                            Key = "duplicate",
+                            Label = "Duplicate",
+                            ListId = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = new Guid("069e4a17-01a8-d11d-3ec4-4330d4b620cf"),
+                            IsActive = true,
+                            Key = "cancelled",
+                            Label = "Cancelled",
+                            ListId = new Guid("abbd5395-320a-938b-8569-6e70d003c086"),
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Id = new Guid("9e3ecff0-d02c-5208-b2d1-49fd0498ad31"),
+                            IsActive = true,
+                            Key = "application",
+                            Label = "Application",
+                            ListId = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("799905b9-14d4-d221-42a2-9a58bfd3671e"),
+                            IsActive = true,
+                            Key = "infrastructure",
+                            Label = "Infrastructure",
+                            ListId = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("0307f921-38c9-bb73-48e2-cf68e8d642a1"),
+                            IsActive = true,
+                            Key = "network",
+                            Label = "Network",
+                            ListId = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("4f4adc43-0f34-7322-ddc4-84c4def25cd5"),
+                            IsActive = true,
+                            Key = "security",
+                            Label = "Security",
+                            ListId = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("34b10ec7-9e3a-3015-4cc5-a4a09e6a5271"),
+                            IsActive = true,
+                            Key = "end_user",
+                            Label = "End-user devices",
+                            ListId = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Id = new Guid("c50e8537-05c5-e1ec-f06b-7ba310cb5ef8"),
+                            IsActive = true,
+                            Key = "other",
+                            Label = "Other",
+                            ListId = new Guid("d774db94-9297-86b8-2bc3-0cf3699f4d0c"),
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Id = new Guid("e8020ed7-a7f3-486b-5bdd-3d853f99b631"),
+                            IsActive = true,
+                            Key = "standard",
+                            Label = "Standard",
+                            ListId = new Guid("4e8716cd-7a96-4cf8-b03e-a6ff7c2ce18e"),
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("46fd2dbe-ae00-d563-f9e4-78f51a9142ed"),
+                            IsActive = true,
+                            Key = "normal",
+                            Label = "Normal",
+                            ListId = new Guid("4e8716cd-7a96-4cf8-b03e-a6ff7c2ce18e"),
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("c9312e14-ba79-fdf7-d75d-997932179bea"),
+                            IsActive = true,
+                            Key = "emergency",
+                            Label = "Emergency",
+                            ListId = new Guid("4e8716cd-7a96-4cf8-b03e-a6ff7c2ce18e"),
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("7fd52d74-6b22-d334-2ecb-2409a7af5a4d"),
+                            IsActive = true,
+                            Key = "successful",
+                            Label = "Successful",
+                            ListId = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = new Guid("fcfa3c3a-b79f-0a10-059c-f894ce4701e3"),
+                            IsActive = true,
+                            Key = "successful_with_issues",
+                            Label = "Successful with issues",
+                            ListId = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("3fa38e35-aee4-868f-96b5-98036d66911d"),
+                            IsActive = true,
+                            Key = "unsuccessful",
+                            Label = "Unsuccessful",
+                            ListId = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = new Guid("67c83e8e-530c-c0fe-e9ec-892cf6af5c30"),
+                            IsActive = true,
+                            Key = "backed_out",
+                            Label = "Backed out",
+                            ListId = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("12ecbd20-d5fd-dc9f-a51a-0ae929b1f0e7"),
+                            IsActive = true,
+                            Key = "cancelled",
+                            Label = "Cancelled",
+                            ListId = new Guid("ef3957d3-d613-76b1-5fce-3c33615d0a0d"),
                             SortOrder = 50
                         });
                 });

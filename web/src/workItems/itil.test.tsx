@@ -6,7 +6,7 @@ import { ApiError } from "@/api/client";
 import type { TimelineEntry } from "@/api/queries";
 import { toCreateRequest } from "@/forms/formRules";
 import { MetadataForm } from "@/forms/MetadataForm";
-import { coreChoices, createFormFields, withPortalChannel, displayItil, itilPatch, itilValuesOf, missingToResolve, statusOptions, withValue, type CoreField } from "./itilModel";
+import { coreChoices, createFormFields, orderErrors, withPortalChannel, displayItil, itilPatch, itilValuesOf, missingToResolve, statusOptions, withValue, type CoreField } from "./itilModel";
 import { Timeline } from "./Timeline";
 import { WorkItemEditor } from "./WorkItemEditor";
 
@@ -26,7 +26,7 @@ vi.mock("@/api/queries", () => ({
 }));
 
 const field = (f: Partial<CoreField> & Pick<CoreField, "path" | "label" | "kind">): CoreField => ({
-  listKey: null, parentPath: null, levels: [], maxLength: null, requiredToResolve: false, choices: [], ...f,
+  listKey: null, parentPath: null, levels: [], maxLength: null, requiredToResolve: false, choices: [], notBeforePath: null, ...f,
 });
 
 const category = field({
@@ -57,7 +57,8 @@ const all = [category, subcategory, impact, major, requestedFor, resolutionCode,
 
 const emptyItil = {
   category: null, subcategory: null, channel: null, severity: null, impact: null, urgency: null, majorIncident: null,
-  resolutionCode: null, resolutionNotes: null, requestedFor: null, dueAt: null,
+  resolutionCode: null, resolutionNotes: null, requestedFor: null, dueAt: null, rootCause: null, workaround: null, knownError: null,
+  changeType: null, risk: null, plannedStartAt: null, plannedEndAt: null, implementationPlan: null, backoutPlan: null, testPlan: null,
 };
 
 const item: WorkItem = {
@@ -108,6 +109,16 @@ describe("itil model", () => {
     expect(createFormFields(all, { portal: true, canReadPeople: true }).map((f) => f.path)).toEqual(["category", "subcategory"]);
     expect(createFormFields(all, { portal: false, canReadPeople: false }).map((f) => f.path)).toEqual(["category", "subcategory", "impact", "majorIncident"]);
     expect(createFormFields(all, { portal: false, canReadPeople: true }).map((f) => f.path)).toContain("requestedForId");
+  });
+
+  it("refuses a planned end before the planned start", () => {
+    const start = field({ path: "plannedStartAt", label: "Planned start", kind: "DateTime" });
+    const end = field({ path: "plannedEndAt", label: "Planned end", kind: "DateTime", notBeforePath: "plannedStartAt" });
+    expect(orderErrors([start, end], { plannedStartAt: "2027-01-09T22:00:00Z", plannedEndAt: "2027-01-09T22:30:00+01:00" })).toEqual({
+      plannedEndAt: "Planned end can't be before planned start.",
+    });
+    expect(orderErrors([start, end], { plannedStartAt: "2027-01-09T22:00:00Z", plannedEndAt: "2027-01-09T22:00:00Z" })).toEqual({});
+    expect(orderErrors([start, end], { plannedStartAt: null, plannedEndAt: "2020-01-01T00:00:00Z" })).toEqual({});
   });
 
   it("marks portal submissions only for types with a channel", () => {

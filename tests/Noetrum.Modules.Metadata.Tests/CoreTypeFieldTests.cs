@@ -8,7 +8,7 @@ using static Noetrum.Modules.Metadata.Tests.Definitions;
 
 namespace Noetrum.Modules.Metadata.Tests;
 
-/// <summary>The ITIL fields built into incidents and service requests: per core type, validated at the record root.</summary>
+/// <summary>The ITIL fields built into incidents, requests, problems and changes: per core type, validated at the record root.</summary>
 public sealed class CoreTypeFieldTests
 {
     private static readonly RecordValidator Validator = new(JsonLogicEvaluator.CreateDefault(), NullLogger<RecordValidator>.Instance);
@@ -29,6 +29,10 @@ public sealed class CoreTypeFieldTests
             List(CoreTypeFields.Lists.IncidentSubcategory, ("laptop", true, "hardware"), ("vpn", true, "network"), ("anything", true, null)),
             List(CoreTypeFields.Lists.Channel, ("phone", true, null)),
             List(CoreTypeFields.Lists.IncidentResolution, ("solved", true, null)),
+            List(CoreTypeFields.Lists.ProblemResolution, ("root_cause_fixed", true, null)),
+            List(CoreTypeFields.Lists.ChangeCategory, ("network", true, null)),
+            List(CoreTypeFields.Lists.ChangeType, ("normal", true, null)),
+            List(CoreTypeFields.Lists.ChangeClosure, ("successful", true, null)),
         ]);
 
     private static ResolvedType Resolve(string key)
@@ -125,5 +129,73 @@ public sealed class CoreTypeFieldTests
     {
         Assert.Contains("built-in field incident.category", Hierarchy.ListUsages(CoreTypeFields.Lists.IncidentCategory));
         Assert.Contains("built-in field service_request.channel", Hierarchy.ListUsages(CoreTypeFields.Lists.Channel));
+    }
+
+    [Fact]
+    public void Valid_problem_and_change_fields_pass()
+    {
+        Assert.Empty(Check(CoreTypes.Problem, """
+            {"category": "network", "subcategory": "vpn", "impact": 1, "urgency": 2, "rootCause": "Expired certificate.",
+             "workaround": "Reconnect.", "knownError": true, "resolutionCode": "root_cause_fixed"}
+            """));
+        Assert.Empty(Check(CoreTypes.Change, """
+            {"category": "network", "changeType": "normal", "risk": 2, "impact": 3, "plannedStartAt": "2027-01-09T22:00:00Z",
+             "plannedEndAt": "2027-01-09T23:00:00+01:00", "implementationPlan": "Swap the firewall.", "backoutPlan": "Swap back.",
+             "testPlan": "Ping.", "resolutionCode": "successful"}
+            """));
+    }
+
+    [Theory]
+    [InlineData(CoreTypes.Problem, """{"severity": 1}""", "severity")]
+    [InlineData(CoreTypes.Problem, """{"channel": "phone"}""", "channel")]
+    [InlineData(CoreTypes.Change, """{"subcategory": "vpn"}""", "subcategory")]
+    [InlineData(CoreTypes.Change, """{"urgency": 1}""", "urgency")]
+    [InlineData(CoreTypes.Incident, """{"risk": 1}""", "risk")]
+    [InlineData(CoreTypes.ServiceRequest, """{"rootCause": "x"}""", "rootCause")]
+    public void Problem_and_change_fields_belong_to_their_types(string typeKey, string json, string path)
+    {
+        var error = Assert.Single(Check(typeKey, json));
+        Assert.Equal((path, "unknown_field"), (error.Path, error.Code));
+    }
+
+    [Theory]
+    [InlineData(CoreTypes.Problem, """{"resolutionCode": "solved"}""", "resolutionCode")]
+    [InlineData(CoreTypes.Change, """{"changeType": "whenever"}""", "changeType")]
+    [InlineData(CoreTypes.Change, """{"risk": 4}""", "risk")]
+    [InlineData(CoreTypes.Change, """{"plannedStartAt": "tomorrow"}""", "plannedStartAt")]
+    [InlineData(CoreTypes.Change, """{"knownError": true}""", "knownError")]
+    public void Invalid_problem_and_change_fields_are_refused(string typeKey, string json, string path)
+    {
+        var error = Assert.Single(Check(typeKey, json));
+        Assert.Equal(path, error.Path);
+    }
+
+    [Fact]
+    public void A_change_cant_end_before_it_starts()
+    {
+        var error = Assert.Single(Check(CoreTypes.Change, """{"plannedStartAt": "2027-01-09T22:00:00Z", "plannedEndAt": "2027-01-09T22:59:00+01:00"}"""));
+        Assert.Equal(("plannedEndAt", "Planned end can't be before planned start."), (error.Path, error.Message));
+        Assert.Empty(Check(CoreTypes.Change, """{"plannedStartAt": "2027-01-09T22:00:00Z", "plannedEndAt": "2027-01-09T22:00:00Z"}"""));
+        Assert.Empty(Check(CoreTypes.Change, """{"plannedEndAt": "2020-01-01T00:00:00Z"}"""));
+
+        // A bad start is reported once, on the start.
+        Assert.Equal("plannedStartAt", Assert.Single(Check(CoreTypes.Change, """{"plannedStartAt": "soon", "plannedEndAt": "2020-01-01T00:00:00Z"}""")).Path);
+    }
+
+    [Fact]
+    public void A_path_has_the_same_kind_on_every_core_type()
+    {
+        foreach (var path in CoreTypeFields.AllPaths)
+        {
+            var kinds = CoreTypes.All.SelectMany(t => CoreTypeFields.For(t.Key)).Where(f => f.Path == path).Select(f => f.Kind).Distinct();
+            Assert.Equal(CoreTypeFields.KindOf(path), Assert.Single(kinds));
+        }
+    }
+
+    [Fact]
+    public void Problems_share_the_incident_categories()
+    {
+        Assert.Contains("built-in field problem.category", Hierarchy.ListUsages(CoreTypeFields.Lists.IncidentCategory));
+        Assert.Contains("built-in field change.changeType", Hierarchy.ListUsages(CoreTypeFields.Lists.ChangeType));
     }
 }

@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 import { FieldInput } from "./FieldInput";
 import { ItilFieldsInput } from "@/workItems/ItilFieldsInput";
-import type { CoreField, ItilValues } from "@/workItems/itilModel";
+import { orderErrors, type CoreField, type ItilValues } from "@/workItems/itilModel";
 import type { PickedPerson } from "@/workItems/PersonPicker";
 
 interface MetadataFormProps {
@@ -22,6 +22,7 @@ interface MetadataFormProps {
 }
 
 const priorities = [1, 2, 3, 4, 5];
+const noCoreFields: readonly CoreField[] = [];
 
 /**
  * A create form rendered from a type's metadata. Field rules (defaults, calculated values,
@@ -34,7 +35,7 @@ export function MetadataForm({
   rules,
   submitting = false,
   serverErrors = {},
-  coreFields = [],
+  coreFields = noCoreFields,
   allCoreFields = coreFields,
   onSubmit,
 }: MetadataFormProps) {
@@ -45,7 +46,10 @@ export function MetadataForm({
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
 
   // Rules see built-in fields at the record root, as on the server.
-  const evaluation = useMemo(() => evaluateForm(fields, rules, { ...itil, ...record }), [fields, rules, record, itil]);
+  const evaluation = useMemo(() => {
+    const result = evaluateForm(fields, rules, { ...itil, ...record });
+    return { ...result, errors: { ...orderErrors(allCoreFields, itil), ...result.errors } };
+  }, [fields, rules, record, itil, allCoreFields]);
 
   const messageFor = (path: string): string | undefined =>
     (attempted ? evaluation.errors[path] : undefined) ?? (edited.has(path) ? undefined : serverErrors[path]);
