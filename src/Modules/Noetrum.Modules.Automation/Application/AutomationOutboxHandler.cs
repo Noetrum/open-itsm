@@ -140,7 +140,7 @@ internal sealed partial class AutomationOutboxHandler(
             return false;
         }
 
-        var done = await ScheduledRuleRunner.ActedOnAsync(db, rule.Id, [item.Id], timeProvider.GetUtcNow(), cancellationToken);
+        var done = await ScheduledRuleRunner.ActedOnAsync(db, rule, [item.Id], timeProvider.GetUtcNow(), cancellationToken);
         if (ScheduledRuleRunner.AlreadyActedOn(done, match))
         {
             LogScheduleSkipped(logger, rule.Key, item.Id, "the rule already acted on it since it last changed");
@@ -161,7 +161,10 @@ internal sealed partial class AutomationOutboxHandler(
             return null;
         }
 
-        var run = new AutomationRun(OrderedIds.Next(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow());
+        var run = new AutomationRun(OrderedIds.Next(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow())
+        {
+            RootRule = automationEvent.Cause is { } cause ? cause.RootRule ?? cause.AutomationRule : rule.Key,
+        };
         bool matched;
         try
         {
@@ -199,7 +202,7 @@ internal sealed partial class AutomationOutboxHandler(
     private async Task<WorkItemSnapshot?> ExecuteAsync(AutomationRule rule, AutomationRun run, AutomationEvent automationEvent, WorkItemSnapshot item, CancellationToken cancellationToken)
     {
         var actions = AutomationEngine.ReadActions(rule.Actions);
-        var cause = new EventCause(rule.Key, run.Depth);
+        var cause = new EventCause(rule.Key, run.Depth, run.RootRule ?? rule.Key);
         for (var i = run.CompletedActions; i < actions.Count; i++)
         {
             PlannedAction planned;

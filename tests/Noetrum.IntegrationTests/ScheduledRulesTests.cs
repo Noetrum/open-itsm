@@ -18,6 +18,7 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
 {
     private static readonly string[] OnSchedule = ["schedule"];
     private static readonly string[] OnCreated = ["workitem.created"];
+    private static readonly string[] OnUpdated = ["workitem.updated"];
     private static readonly string[] Mixed = ["schedule", "workitem.created"];
 
     private readonly PostgresFixture _postgres;
@@ -168,6 +169,38 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
         await DrainAsync();
         Assert.Equal("Nudged", (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{match.Id}")).Description);
         Assert.Equal(2, (await AutomationAdmin.GetJsonAsync<AutomationRunPage>($"/api/v1/automation/runs?ruleKey={key}")).Items.Count);
+    }
+
+    [Fact]
+    public async Task Rules_reacting_to_a_scheduled_change_do_not_make_it_act_again()
+    {
+        _postgres.SkipIfUnavailable();
+        await GrantAutomationAdminAsync();
+        var type = await CreateTypeAsync();
+        var key = Unique("chain");
+        var filter = new Dictionary<string, object> { ["=="] = new object[] { new { var = "priority" }, 2 } };
+        Assert.Equal(HttpStatusCode.Created, (await AutomationAdmin.PostAsync("/api/v1/automation/rules", Rule(key, type, filter))).StatusCode);
+
+        // Reacts to the scheduled rule's change with one of its own, after the scheduled run finished.
+        var follow = await AutomationAdmin.PostAsync("/api/v1/automation/rules", new
+        {
+            key = Unique("follow"),
+            name = "Tag nudged items",
+            typeKey = type,
+            triggers = OnUpdated,
+            condition = new Dictionary<string, object> { ["=="] = new object[] { new { var = "description" }, "Nudged" } },
+            actions = new object[] { new { kind = "SetFields", assignments = new { title = "Nudged item" } } },
+        });
+        Assert.Equal(HttpStatusCode.Created, follow.StatusCode);
+
+        var item = await CreateItemAsync(type, "Waiting", 2);
+        await DrainAsync();
+        Assert.Equal(1, await RunSchedulerAsync());
+        await DrainAsync();
+        Assert.Equal("Nudged item", (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Title);
+
+        await RewindSchedulesAsync();
+        Assert.Equal(0, await RunSchedulerAsync());
     }
 
     [Fact]

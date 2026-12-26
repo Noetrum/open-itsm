@@ -120,7 +120,7 @@ public sealed partial class ScheduledRuleRunner(
         }
 
         var ids = matches.Select(m => m.Id).ToList();
-        var done = await ActedOnAsync(db, rule.Id, ids, now, cancellationToken);
+        var done = await ActedOnAsync(db, rule, ids, now, cancellationToken);
         var toQueue = matches.Where(m => !AlreadyActedOn(done, m)).Take(settings.MaxScheduledItemsPerRun).ToList();
         foreach (var match in toQueue)
         {
@@ -140,15 +140,26 @@ public sealed partial class ScheduledRuleRunner(
     /// <summary>How long an unfinished run counts as under way; older ones lost their outbox message.</summary>
     internal static readonly TimeSpan StaleRunAfter = TimeSpan.FromHours(6);
 
-    /// <summary>The rule's latest scheduled run on each of these items: still running, or when it finished.</summary>
+    /// <summary>
+    /// The rule's latest scheduled run on each of these items (still running?) and when automation started by it last
+    /// finished there: its own runs and those of rules reacting to its changes, down the chain.
+    /// </summary>
     internal static async Task<Dictionary<Guid, (bool Running, DateTimeOffset? LastFinished)>> ActedOnAsync(
-        AutomationDbContext db, Guid ruleId, IReadOnlyCollection<Guid> workItemIds, DateTimeOffset now, CancellationToken cancellationToken)
+        AutomationDbContext db, AutomationRule rule, IReadOnlyCollection<Guid> workItemIds, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var staleBefore = now - StaleRunAfter;
+        var ruleId = rule.Id;
+        var ruleKey = rule.Key;
         return (await db.Runs.AsNoTracking()
-            .Where(r => r.RuleId == ruleId && r.EventType == AutomationRule.ScheduledEvent && workItemIds.Contains(r.WorkItemId))
+            .Where(r => workItemIds.Contains(r.WorkItemId)
+                && ((r.RuleId == ruleId && r.EventType == AutomationRule.ScheduledEvent) || r.RootRule == ruleKey))
             .GroupBy(r => r.WorkItemId)
-            .Select(g => new { g.Key, Running = g.Any(r => r.FinishedAt == null && r.StartedAt > staleBefore), LastFinished = g.Max(r => r.FinishedAt) })
+            .Select(g => new
+            {
+                g.Key,
+                Running = g.Any(r => r.RuleId == ruleId && r.EventType == AutomationRule.ScheduledEvent && r.FinishedAt == null && r.StartedAt > staleBefore),
+                LastFinished = g.Max(r => r.FinishedAt),
+            })
             .ToListAsync(cancellationToken))
             .ToDictionary(x => x.Key, x => (x.Running, x.LastFinished));
     }

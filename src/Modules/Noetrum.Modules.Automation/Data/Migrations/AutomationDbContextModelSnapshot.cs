@@ -134,6 +134,11 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("message_id");
 
+                    b.Property<string>("RootRule")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("root_rule");
+
                     b.Property<Guid>("RuleId")
                         .HasColumnType("uuid")
                         .HasColumnName("rule_id");
@@ -164,6 +169,9 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                     b.HasIndex("MessageId", "RuleId")
                         .IsUnique()
                         .HasDatabaseName("ix_runs_message_id_rule_id");
+
+                    b.HasIndex("RootRule", "WorkItemId")
+                        .HasDatabaseName("ix_runs_root_rule_work_item_id");
 
                     b.HasIndex("RuleId", "WorkItemId")
                         .HasDatabaseName("ix_runs_rule_id_work_item_id");

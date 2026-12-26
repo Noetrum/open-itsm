@@ -53,6 +53,8 @@ public sealed class AutomationDbContext(DbContextOptions<AutomationDbContext> op
 
             // Scheduled runs look up what a rule last did to each item.
             run.HasIndex(r => new { r.RuleId, r.WorkItemId });
+            run.Property(r => r.RootRule).HasMaxLength(63);
+            run.HasIndex(r => new { r.RootRule, r.WorkItemId });
         });
 
         modelBuilder.Entity<ScheduleState>(state =>
