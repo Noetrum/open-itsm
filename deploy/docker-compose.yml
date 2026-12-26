@@ -51,6 +51,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      # Always refresh base images: a stale cached sdk:10.0 can be older than global.json requires.
+      pull: true
     depends_on:
       postgres:
         condition: service_healthy
