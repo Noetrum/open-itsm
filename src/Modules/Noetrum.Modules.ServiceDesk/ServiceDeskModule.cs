@@ -23,6 +23,7 @@ public static class ServiceDeskModule
     {
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.TryAddScoped<WorkItemService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ApprovalPolicyUpgrades>());
         services.TryAddScoped<ApprovalService>();
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();

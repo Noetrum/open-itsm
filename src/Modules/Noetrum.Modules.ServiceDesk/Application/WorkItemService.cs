@@ -25,6 +25,7 @@ public sealed partial class WorkItemService(
     ICurrentPerson currentPerson,
     IDirectory directory,
     ITypeSchemaService schemas,
+    IValueListReader valueLists,
     TimeProvider timeProvider,
     ILogger<WorkItemService> logger)
 {

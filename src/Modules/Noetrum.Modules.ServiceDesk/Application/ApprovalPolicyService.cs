@@ -248,9 +248,11 @@ public sealed partial class ApprovalPolicyService(
         null => "A stage is required.",
         { Key: var key } when key is null || !KeyPattern().IsMatch(key) => "The stage key must be 2 to 63 lowercase letters, digits and underscores.",
         { Name: var name } when string.IsNullOrWhiteSpace(name) || name.Trim().Length > ApprovalPolicy.NameMaxLength => $"The stage needs a name of at most {ApprovalPolicy.NameMaxLength} characters.",
-        { Source: var source } when !Enum.IsDefined(source) => "Source must be AssignmentGroup, Group or Person.",
+        { Source: var source } when !Enum.IsDefined(source) => "Source must be AssignmentGroup, TeamApprovers, Group or Person.",
         { Source: ApproverSource.Group, GroupKey: var groupKey } when groupKey is null || groupKey.Length > 63 => "Name the approving group by its key.",
         { Source: ApproverSource.Person, PersonId: null } => "Name the approving person by their id.",
+        { Source: ApproverSource.TeamApprovers, ApproverGroupSuffix: var suffix } when suffix is null || !SuffixPattern().IsMatch(suffix)
+            => $"Name the approvers group suffix: a hyphen or underscore, then up to {ApprovalStage.SuffixMaxLength - 1} lowercase letters, digits, hyphens and underscores, such as '{ApprovalStage.DefaultApproverGroupSuffix}'.",
         _ => null,
     };
 
@@ -260,6 +262,7 @@ public sealed partial class ApprovalPolicyService(
         Name = stage.Name.Trim(),
         GroupKey = stage.Source == ApproverSource.Group ? stage.GroupKey : null,
         PersonId = stage.Source == ApproverSource.Person ? stage.PersonId : null,
+        ApproverGroupSuffix = stage.Source == ApproverSource.TeamApprovers ? stage.ApproverGroupSuffix : null,
     };
 
     private static ApprovalPolicyDto ToDto(ApprovalPolicy p) =>
@@ -267,6 +270,10 @@ public sealed partial class ApprovalPolicyService(
 
     [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]
     private static partial Regex KeyPattern();
+
+    // Starts with a separator, so team "net" never maps to an unrelated group such as "nets".
+    [GeneratedRegex("^[-_][a-z0-9_-]{1,29}$")]
+    private static partial Regex SuffixPattern();
 
     [LoggerMessage(EventId = 4080, Level = LogLevel.Information, Message = "Created approval policy {PolicyKey} for change type {ChangeType} with {StageCount} stages")]
     private static partial void LogCreated(ILogger logger, string policyKey, string? changeType, int stageCount);

@@ -27,3 +27,10 @@ public interface IValueListReader
     /// <summary>The list's values in order, inactive ones included, or <c>null</c> if there's no such list.</summary>
     Task<IReadOnlyList<ListValueInfo>?> GetValuesAsync(string listKey, CancellationToken cancellationToken);
 }
+
+/// <summary>Built-in value keys other modules use by default.</summary>
+public static class ResolutionCodes
+{
+    /// <summary>Incident resolution code for incidents a monitoring alert resolved when it cleared.</summary>
+    public const string AlertCleared = "alert_cleared";
+}

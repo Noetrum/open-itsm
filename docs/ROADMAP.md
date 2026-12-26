@@ -234,7 +234,7 @@ Planned in milestones, roughly in this order:
   urgency and a major incident flag; requests add requested-for and a due date. The web app creates,
   shows and edits them, along with status and priority. Problems add root cause, workaround and a known
   error flag; changes add change type, risk, a planned window and implementation, backout and test plans.
-- Change approval (built): admin-defined policies per change type with ordered stages (assignment group,
+- Change approval (built): admin-defined policies per change type with ordered stages (the team's approvers group,
   named group or person); ITIL defaults (standard pre-authorized; normal: team then CAB; emergency: ECAB); any
   one approver completes a stage, a rejection rejects; separation of duties; changes can't start work unapproved,
   and edits to what was approved need approval again. Web: an approvals panel on changes, an Approvals page for

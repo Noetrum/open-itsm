@@ -159,3 +159,9 @@ internal sealed class FakeTypeSchemaService : ITypeSchemaService
             ? lifecycle
             : Types.GetValueOrDefault(typeKey)?.Family == BaseFamily.WorkItem ? DefaultLifecycle : null);
 }
+
+internal sealed class FakeValueListReader : IValueListReader
+{
+    public Task<IReadOnlyList<ListValueInfo>?> GetValuesAsync(string listKey, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ListValueInfo>?>(null);
+}

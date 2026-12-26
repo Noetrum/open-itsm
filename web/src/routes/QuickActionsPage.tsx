@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
-import { useDeleteQuickAction, useQuickAction, useQuickActions, useSaveQuickAction, useTypes, type QuickAction } from "@/api/queries";
+import { useDeleteQuickAction, useQuickAction, useQuickActions, useSaveQuickAction, useTypes, type NoteVisibility, type QuickAction } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,19 +28,26 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
   const [patchText, setPatchText] = useState(initial ? JSON.stringify(initial.patch, null, 2) : '{\n  "priority": 1\n}');
   const [order, setOrder] = useState(initial?.order ?? 0);
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
+  const [noteTemplate, setNoteTemplate] = useState(initial?.noteTemplate ?? "");
+  const [noteVisibility, setNoteVisibility] = useState<NoteVisibility>(initial?.noteVisibility ?? "Internal");
   const [problem, setProblem] = useState<string | null>(null);
   const server = fieldErrors(save.error);
-  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? quickActionError(save.error)) : null);
+  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? server.noteTemplate ?? quickActionError(save.error)) : null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parsePatch(patchText);
+    const note = noteTemplate.trim();
+    if (note.length > quickActionLimits.note) return setProblem(`The note can be at most ${quickActionLimits.note} characters.`);
+    const parsed = parsePatch(patchText, { hasNote: note !== "" });
     if ("error" in parsed) return setProblem(parsed.error);
     if (!initial && !isValidActionKey(key)) return setProblem("The key is 2 to 63 lowercase letters, digits and underscores, starting with a letter.");
     if (name.trim() === "") return setProblem("A name is required.");
     setProblem(null);
     save.mutate(
-      { request: { key, name: name.trim(), typeKey, patch: parsed.patch, order, isActive }, existing: initial ? { etag } : undefined },
+      {
+        request: { key, name: name.trim(), typeKey, patch: parsed.patch, order, isActive, noteTemplate: note === "" ? null : note, noteVisibility },
+        existing: initial ? { etag } : undefined,
+      },
       { onSuccess: onDone },
     );
   };
@@ -85,6 +92,29 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
           that item.
         </span>
       </label>
+      <div className="flex flex-wrap gap-3">
+        <label className="grid min-w-72 flex-1 gap-1.5 text-sm">
+          Note (optional)
+          <textarea
+            className="min-h-20 rounded-md border bg-background p-2 text-sm"
+            value={noteTemplate}
+            onChange={(e) => setNoteTemplate(e.target.value)}
+            maxLength={quickActionLimits.note}
+            placeholder="Waiting on the vendor; next update by Friday."
+          />
+          <span className="text-xs text-muted-foreground">
+            Offered when someone applies the action; they can edit or clear it. It&apos;s posted as their note, so they need permission to add notes (and, for internal
+            notes, to read them).
+          </span>
+        </label>
+        <label className="grid h-fit gap-1.5 text-sm">
+          Note visibility
+          <select className={input} value={noteVisibility} onChange={(e) => setNoteVisibility(e.target.value as NoteVisibility)}>
+            <option value="Internal">Internal</option>
+            <option value="Public">Public (the requester sees it)</option>
+          </select>
+        </label>
+      </div>
       {message && (
         <p role="alert" className="text-sm text-destructive">
           {message}

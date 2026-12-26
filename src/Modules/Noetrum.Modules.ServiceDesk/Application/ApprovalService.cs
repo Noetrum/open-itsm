@@ -307,6 +307,27 @@ public sealed partial class ApprovalService(
                 candidates = await PeopleOnlyAsync(await contacts.GetActiveMemberIdsAsync(groupId, Approval.MaxApproversPerStage + excluded.Count, cancellationToken), cancellationToken);
                 from = "the assigned group";
                 break;
+            case ApproverSource.TeamApprovers:
+                if (item.AssignmentGroupId is not { } teamId)
+                {
+                    return ([], $"{stage.Name} is given by the change's team: assign the change to a group first.");
+                }
+
+                if (stage.ApproverGroupSuffix is not { } suffix || (await directory.GetGroupsAsync([teamId], cancellationToken)).GetValueOrDefault(teamId) is not { } team)
+                {
+                    return ([], $"{stage.Name} is given by the team's approvers group, which can't be found. Ask an administrator to check the approval policy.");
+                }
+
+                // The team's approvers group, by key: only its members decide, not everyone on the team.
+                var approversKey = team.Key + suffix;
+                if (await directory.FindGroupByKeyAsync(approversKey, cancellationToken) is not { } approversGroup)
+                {
+                    return ([], $"{stage.Name} is given by the team's approvers group '{approversKey}', which doesn't exist. Ask an administrator to create it and add the team's approvers.");
+                }
+
+                candidates = await PeopleOnlyAsync(await contacts.GetActiveMemberIdsAsync(approversGroup.Id, Approval.MaxApproversPerStage + excluded.Count, cancellationToken), cancellationToken);
+                from = $"the group '{approversGroup.Name}'";
+                break;
             case ApproverSource.Group:
                 if (stage.GroupKey is null || await directory.FindGroupByKeyAsync(stage.GroupKey, cancellationToken) is not { } group)
                 {

@@ -81,14 +81,11 @@ internal sealed partial class AutomationOutboxHandler(
                 continue;
             }
 
-            if (run is null && scheduled && !await StillDueAsync(rule, item, cancellationToken))
-            {
-                continue;
-            }
-
             if (run is null)
             {
-                run = await StartRunAsync(rule, message, automationEvent, item, depth, settings.MaxChainDepth, cancellationToken);
+                run = scheduled
+                    ? await StartScheduledRunAsync(rule, message, automationEvent, item, depth, settings.MaxChainDepth, cancellationToken)
+                    : await StartRunAsync(rule, message, automationEvent, item, depth, settings.MaxChainDepth, cancellationToken);
                 if (run is null || run.IsFinished)
                 {
                     continue;
@@ -115,6 +112,45 @@ internal sealed partial class AutomationOutboxHandler(
         return await db.Rules.AsNoTracking()
             .Where(r => r.Id == ruleId && r.IsEnabled && r.Triggers.Contains(AutomationRule.ScheduleTrigger) && r.ScheduleFilter != null)
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Namespace of the module's advisory locks, so they never collide with another module's.</summary>
+    private const int LockSpace = 0x415554;
+
+    /// <summary>
+    /// Starts a scheduled rule's run on the item if it's still due. Two deliveries for the same rule and item (a turn
+    /// queued again while the outbox was backed up, handled by two instances at once) would both find it due before
+    /// either recorded its run, so the check and the start hold an advisory lock on the pair; the loser skips, and
+    /// the recorded run then makes later deliveries skip too.
+    /// </summary>
+    private async Task<AutomationRun?> StartScheduledRunAsync(
+        AutomationRule rule, OutboxMessage message, AutomationEvent automationEvent, WorkItemSnapshot item, int depth, int maxDepth, CancellationToken cancellationToken)
+    {
+        if (!db.Database.IsRelational())
+        {
+            return await StillDueAsync(rule, item, cancellationToken)
+                ? await StartRunAsync(rule, message, automationEvent, item, depth, maxDepth, cancellationToken)
+                : null;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // One lock per (rule, work item), hashed by Postgres so every instance agrees; a collision only makes an
+        // unrelated pair wait for the rule's next turn.
+        var key = $"{rule.Id:N}:{item.Id:N}";
+        if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({LockSpace}, hashtext({key})) AS \"Value\"").SingleAsync(cancellationToken))
+        {
+            LogScheduleSkipped(logger, rule.Key, item.Id, "another delivery for the same item is starting the rule");
+            return null;
+        }
+
+        if (!await StillDueAsync(rule, item, cancellationToken))
+        {
+            return null;
+        }
+
+        var run = await StartRunAsync(rule, message, automationEvent, item, depth, maxDepth, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return run;
     }
 
     /// <summary>

@@ -164,8 +164,8 @@ addresses. `X-Forwarded-For` from anyone else is ignored.
 ## Roles and access
 
 Access is deny-by-default. People get permissions only from roles. Built-in roles cover least-privilege
-duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Integration Admin, Security
-Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
+duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Approval Policy Admin,
+Integration Admin, Security Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
 assignment to a person or group. Scoped permissions say which records they cover: `Own`, `Assigned`,
 `Group` or `All`.
 
@@ -228,6 +228,13 @@ existing row …`. The database is untouched, so the previous version still runs
 then upgrade again. Every module is checked before any of them migrates, so the database is never left
 half upgraded. To avoid clashes, give your own lists keys that a built-in list is unlikely to use, such as a
 prefix for your organization (`acme_risk`).
+
+Some built-in rows can't come from migrations: new values in lists an earlier release created (such as
+`alert_cleared`) and new defaults for seeded policies nobody edited. They're added at startup after
+migrations, keeping anything an administrator already has. With `Database:ApplyMigrationsOnStartup`, that
+happens on its own. If a deploy step applies migrations instead, set `Database:RunStartupSeeds=true`: the
+seeds then run on any start where no migration is pending (otherwise event 2005 or 2006 warns they were
+skipped).
 
 A lifecycle is declared on a type with `PUT /api/v1/types/{key}/lifecycle`:
 
@@ -334,19 +341,25 @@ Changes that need approval can't start work (move to an Active or Resolved statu
 approved. This is enforced on every save, including rules and automation. Closing (cancelling) a change
 never needs approval.
 
-**Policies** (`/api/v1/approval-policies`, `approvals.manage`: Configuration Admins) say which change
-types need approval and the stages it goes through. Only people change them (integrations get 403), so
+**Policies** (`/api/v1/approval-policies`, `approvals.manage`: the privileged Approval Policy Admin role,
+assigned with an expiry like other privileged roles) say which change types need approval and the stages
+it goes through. Only people change them (integrations get 403), so
 an integration that can update changes can't remove the approval they need. The defaults follow ITIL change enablement:
 
 | Change type | Approval |
 |-------------|----------|
 | `standard` | None: standard changes are pre-authorized |
-| `normal` | The team doing the work (members of the change's assignment group), then the change advisory board (group `cab`) |
+| `normal` | The team doing the work (members of the assignment group's approvers group, keyed `{team}-approvers`), then the change advisory board (group `cab`) |
 | `emergency` | The emergency change advisory board (group `ecab`) |
 
-Create the `cab` and `ecab` groups (or edit the policies) before requesting approval. A stage's
-approvers are the members of the item's assignment group, the members of a named group, or one named
-person. A policy can have up to 5 stages, and only one active policy may cover each change type,
+Create the `cab` and `ecab` groups, and an approvers group for each team that makes normal changes
+(`network-approvers` for the `network` team), or edit the policies, before requesting approval. A stage's
+approvers are the members of a named group, one named person, or the team doing the work: `TeamApprovers`
+with an `approverGroupSuffix` (a hyphen or underscore first, such as `-approvers`) takes the members of the
+group whose key is the assignment group's key plus the suffix, so only the people each team chooses decide;
+`AssignmentGroup` takes any member of the assignment group. A team with no approvers group can't be asked
+(the request is refused and names the group to create). The seeded normal change policy moves to
+`TeamApprovers` with `-approvers` when startup seeds run (see [Upgrades and built-in list keys](#upgrades-and-built-in-list-keys)), unless an administrator already edited it. A policy can have up to 5 stages, and only one active policy may cover each change type,
 which must be an active value of the `change_type` list. Anyone who can update a change can route it to
 another group before asking for approval, so an assignment-group stage lets the requester choose its
 approvers: give high-risk change types a named group or person stage too (the defaults end with the
@@ -475,7 +488,8 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   item changes (its own changes don't count), at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
   least recently changed first. Each turn looks at up to `Automation:MaxScheduledCandidates` (1000) matches and the
   next continues where it stopped, so items the rule already handled can't keep others waiting. Each item is checked again just before the rule acts, and runs appear in the log
-  as `automation.scheduled`. With several servers, each turn of a rule runs on one of them. `Automation:RunScheduler`
+  as `automation.scheduled`. With several servers, each turn of a rule runs on one of them, and an advisory lock
+  per rule and item stops two servers acting on the same item at once (say, when a backed-up outbox delivers it twice). `Automation:RunScheduler`
   turns the scheduler off in a process.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
   record you supply, never a stored item, and shows what it would do without changing anything.
@@ -620,13 +634,16 @@ the items they're about.
     `cmdb.manage`: the rules decide which items a sync may take over.
   - When a sync's upsert finds nothing linked to its external id, the rules are tried in order. A rule
     applies only if the sync sends a value (text, number or true/false) for each of its fields, and
-    matches items of the same type with exactly those values, after the type's rules (defaults, derived
-    fields) have run on what was sent (case and format matter, for the name too: normalize MAC addresses
-    and serial numbers in the sync).
+    matches items of the same type with those values, after the type's rules (defaults, derived
+    fields) have run on what was sent. Text fields and the name match ignoring case and surrounding
+    spaces; other values must be equal. Format still matters (normalize MAC address separators in the
+    sync). Rules made only of text fields or the name scan the type's items rather than use an index.
   - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
     `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
     or another integration), are refused with 409 rather than merged; the message doesn't reveal
-    another integration's id. No match creates a new item as before. A claim raises `ci.updated` with
+    another integration's id. No match creates a new item as before. A sync can tell from the outcome
+    that some item of the type has the values it sent (an existence check). This is accepted: the rules
+    are chosen by people, and the outcome never reveals which item or another integration's id. A claim raises `ci.updated` with
     `externalSource` and `externalId` as the changed fields.
   - A wrong link is undone by people with `cmdb.manage` (never integrations):
     `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item
@@ -696,9 +713,13 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
   resolve opens a new incident. Generic senders must use a new `dedupKey` for each episode; a key reused after a
   resolve finds the old incident. Routing is left to business rules and automation (for example on `channel`).
 - A resolved alert moves its incident to the first resolved status its lifecycle allows. Incidents need a resolution
-  code to resolve, so name one in the URL (`?resolutionCode=solved_workaround`, or a code you add for alerts); a code
-  someone already chose is kept. Without one, the incident stays open for a person and the result says why. Incidents
+  code to resolve: by default they get `alert_cleared` ("Alert cleared"), or name another in the URL
+  (`?resolutionCode=solved_workaround`); a code someone already chose is kept. If an administrator deactivates
+  `alert_cleared` and the sender names none, the incident stays open for a person and the result says why. Incidents
   already resolved or closed are left alone.
+- `alert_cleared` is added to the incident resolution codes by the startup seeds when that list has no value with that key, so
+  upgrades keep a value an administrator already made with the same key (built-in values for lists from earlier
+  releases are added this way rather than by migrations).
 - Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
   monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
 - The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,
@@ -743,6 +764,11 @@ type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-
   grants nothing.
 - A patch may set any patchable field except `title` and `description`. Values are checked when applied,
   since whether a status or assignee is allowed depends on the item. There are at most 200 actions.
+- An action may carry a `noteTemplate` (up to 4000 characters) with a `noteVisibility` (`Internal`, the
+  default, or `Public`). The web app offers the note for editing before applying; the person clicking can
+  change or clear it, and it's posted after the patch through `POST /api/v1/work-items/{id}/notes` as their
+  own note, so it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). An
+  action with a note may have an empty patch, such as "Chased the vendor".
 - In the web app, actions appear as buttons on the work item page, and Configuration Admins edit them
   under **Quick actions**.
 

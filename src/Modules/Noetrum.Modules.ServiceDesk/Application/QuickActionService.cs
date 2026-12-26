@@ -13,13 +13,20 @@ using Npgsql;
 namespace Noetrum.Modules.ServiceDesk.Application;
 
 /// <param name="Patch">The JSON Merge Patch the action applies (<c>PATCH /api/v1/work-items/{id}</c>).</param>
-public sealed record QuickActionDto(Guid Id, string Key, string TypeKey, string Name, JsonObject Patch, int Order, bool IsActive, DateTimeOffset UpdatedAt);
+/// <param name="NoteTemplate">Offered as a note when applying; the person clicking may edit or clear it.</param>
+public sealed record QuickActionDto(
+    Guid Id, string Key, string TypeKey, string Name, JsonObject Patch, int Order, bool IsActive, DateTimeOffset UpdatedAt,
+    string? NoteTemplate, NoteVisibility NoteVisibility);
 
 public sealed record VersionedQuickAction(QuickActionDto Action, uint Version);
 
-public sealed record CreateQuickActionRequest(string Key, string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true);
+public sealed record CreateQuickActionRequest(
+    string Key, string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
+    string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
 
-public sealed record UpdateQuickActionRequest(string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true);
+public sealed record UpdateQuickActionRequest(
+    string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
+    string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
 
 /// <summary>
 /// Quick actions: Configuration Admins (<c>metadata.manage</c>) define them, and anyone who can update work items
@@ -68,7 +75,7 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
             errors["key"] = ["Use 2 to 63 lowercase letters, digits and underscores, starting with a letter."];
         }
 
-        await ValidateAsync(request.TypeKey, request.Name, request.Patch, request.Order, errors, cancellationToken);
+        await ValidateAsync(request.TypeKey, request.Name, request.Patch, request.Order, request.NoteTemplate, request.NoteVisibility, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
@@ -81,10 +88,11 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         }
 
         var now = timeProvider.GetUtcNow();
-        var action = new QuickAction(OrderedIds.Next(now), request.Key!, request.TypeKey, request.Name.Trim(), (JsonObject)request.Patch.DeepClone(), request.Order, now)
+        var action = new QuickAction(OrderedIds.Next(now), request.Key!, request.TypeKey, request.Name.Trim(), (JsonObject)(request.Patch?.DeepClone() ?? new JsonObject()), request.Order, now)
         {
             IsActive = request.IsActive,
         };
+        action.SetNote(NormalizeNote(request.NoteTemplate), request.NoteVisibility);
         db.QuickActions.Add(action);
         if (await SaveAsync(action.Key, cancellationToken) is { } conflict)
         {
@@ -105,13 +113,14 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         }
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        await ValidateAsync(request.TypeKey, request.Name, request.Patch, request.Order, errors, cancellationToken);
+        await ValidateAsync(request.TypeKey, request.Name, request.Patch, request.Order, request.NoteTemplate, request.NoteVisibility, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
         }
 
-        action!.Replace(request.TypeKey, request.Name.Trim(), (JsonObject)request.Patch.DeepClone(), request.Order, request.IsActive, timeProvider.GetUtcNow());
+        action!.Replace(request.TypeKey, request.Name.Trim(), (JsonObject)(request.Patch?.DeepClone() ?? new JsonObject()), request.Order, request.IsActive, timeProvider.GetUtcNow());
+        action.SetNote(NormalizeNote(request.NoteTemplate), request.NoteVisibility);
         if (await SaveAsync(key, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -173,8 +182,22 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         }
     }
 
-    private async Task ValidateAsync(string? typeKey, string? name, JsonObject? patch, int order, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
+    private static string? NormalizeNote(string? template) => string.IsNullOrWhiteSpace(template) ? null : template.Trim();
+
+    private async Task ValidateAsync(
+        string? typeKey, string? name, JsonObject? patch, int order, string? noteTemplate, NoteVisibility noteVisibility, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
     {
+        var note = NormalizeNote(noteTemplate);
+        if (note is { Length: > QuickAction.NoteMaxLength })
+        {
+            errors["noteTemplate"] = [$"The note can be at most {QuickAction.NoteMaxLength} characters."];
+        }
+
+        if (!Enum.IsDefined(noteVisibility))
+        {
+            errors["noteVisibility"] = ["Choose Public (the requester sees it) or Internal."];
+        }
+
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > QuickAction.NameMaxLength || name.Any(char.IsControl))
         {
             errors["name"] = [$"A name of at most {QuickAction.NameMaxLength} characters, without control characters, is required."];
@@ -193,7 +216,12 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
 
         if (patch is null || patch.Count == 0)
         {
-            errors["patch"] = ["Set at least one field."];
+            // A note-only action (say, "Chased the vendor") is fine; an action that does nothing isn't.
+            if (note is null)
+            {
+                errors["patch"] = ["Set at least one field, or give the action a note."];
+            }
+
             return;
         }
 
@@ -215,7 +243,8 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
     // Measures what an admin wrote, as the web app does: non-ASCII text isn't inflated to \uXXXX escapes. Only used for length.
     private static readonly JsonSerializerOptions CompactJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private static QuickActionDto ToDto(QuickAction a) => new(a.Id, a.Key, a.TypeKey, a.Name, (JsonObject)a.Patch.DeepClone(), a.Order, a.IsActive, a.UpdatedAt);
+    private static QuickActionDto ToDto(QuickAction a) =>
+        new(a.Id, a.Key, a.TypeKey, a.Name, (JsonObject)a.Patch.DeepClone(), a.Order, a.IsActive, a.UpdatedAt, a.NoteTemplate, a.NoteVisibility);
 
     [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]
     private static partial Regex KeyPattern();

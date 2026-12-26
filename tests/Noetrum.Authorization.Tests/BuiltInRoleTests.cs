@@ -72,6 +72,7 @@ public sealed class BuiltInRoleTests
     [InlineData("security_admin")]
     [InlineData("integration_admin")]
     [InlineData("automation_admin")]
+    [InlineData("approval_admin")]
     [InlineData("knowledge_manager")]
     [InlineData("cmdb_manager")]
     public void Administrative_roles_have_no_ticket_data_access(string key)

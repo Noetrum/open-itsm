@@ -209,6 +209,24 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
     }
 
     [Fact]
+    public async Task Text_and_names_match_whatever_their_case_and_surrounding_spaces()
+    {
+        _postgres.SkipIfUnavailable();
+        var (type, _) = await TypesAsync();
+        Assert.Equal(HttpStatusCode.OK, (await Manager.PutAsync($"{Rules}/{type}", Body("serial", "mac,name"))).StatusCode);
+        var serial = Unique("sn");
+        var mac = Unique("aa");
+        var bySerial = await ManualAsync(type, "lap-x", new { serial = $" {serial} " });
+        var byMac = await ManualAsync(type, "Lap-Y", new { mac });
+        var discovery = await RegisterAsync();
+
+        var first = await ItemAsync(await discovery.PutAsync($"{Items}/external/x-{serial}", new { typeKey = type, name = "lap-x", ext = new { serial = serial.ToUpperInvariant() } }), HttpStatusCode.OK);
+        Assert.Equal(bySerial, first.Id);
+        var second = await ItemAsync(await discovery.PutAsync($"{Items}/external/y-{mac}", new { typeKey = type, name = "  LAP-y ", ext = new { mac = $"{mac.ToUpperInvariant()}  " } }), HttpStatusCode.OK);
+        Assert.Equal(byMac, second.Id);
+    }
+
+    [Fact]
     public async Task Concurrent_syncs_claim_an_item_once()
     {
         _postgres.SkipIfUnavailable();

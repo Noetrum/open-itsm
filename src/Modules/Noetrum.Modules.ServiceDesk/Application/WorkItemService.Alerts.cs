@@ -198,17 +198,25 @@ public sealed partial class WorkItemService
             return new AlertResult(alert.DedupKey, AlertOutcome.Failed, id, $"The lifecycle has no resolved status to move to from '{item.Status}'.");
         }
 
-        // Incidents need a resolution code to resolve. The sender may name one; a code a person already chose is kept.
+        // Incidents need a resolution code to resolve. The sender may name one, else "alert cleared" is used while
+        // that value is active; a code a person already chose is kept.
         var patch = new JsonObject { ["status"] = target.Key };
-        if (string.IsNullOrEmpty(item.ResolutionCode) && !string.IsNullOrWhiteSpace(resolutionCode))
+        if (string.IsNullOrEmpty(item.ResolutionCode)
+            && (!string.IsNullOrWhiteSpace(resolutionCode) ? resolutionCode.Trim() : await DefaultResolutionCodeAsync(cancellationToken)) is { } code)
         {
-            patch["resolutionCode"] = resolutionCode.Trim();
+            patch["resolutionCode"] = code;
         }
 
         var updated = await UpdateCoreAsync(item, patch, item.Version, actor, cause: null, cancellationToken);
         return updated.Value is not null
             ? new AlertResult(alert.DedupKey, AlertOutcome.Resolved, id)
             : new AlertResult(alert.DedupKey, AlertOutcome.Failed, id, Describe(updated.Error));
+    }
+
+    private async Task<string?> DefaultResolutionCodeAsync(CancellationToken cancellationToken)
+    {
+        var values = await valueLists.GetValuesAsync(CoreTypeFields.Lists.IncidentResolution, cancellationToken);
+        return values?.Any(v => v.Key == ResolutionCodes.AlertCleared && v.IsActive) == true ? ResolutionCodes.AlertCleared : null;
     }
 
     private async Task<bool> IsIncidentAsync(Guid id, CancellationToken cancellationToken) =>
