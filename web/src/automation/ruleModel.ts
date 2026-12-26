@@ -9,6 +9,20 @@ export const triggerOptions = [
   { key: "workitem.state_changed", label: "Status changed" },
 ] as const;
 
+/** The trigger of rules that run on a schedule instead of reacting to changes. */
+export const scheduleTrigger = "schedule";
+
+// Matches the server (AutomationRuleService.MinScheduleMinutes and MaxScheduleMinutes).
+export const minScheduleMinutes = 15;
+export const maxScheduleMinutes = 10080;
+
+/** A starting filter: items untouched for three days that aren't resolved or closed. */
+export const exampleScheduleFilter = JSON.stringify(
+  { and: [{ "<": [{ var: "updatedAt" }, { ago: [3, "days"] }] }, { in: [{ var: "stateCategory" }, ["New", "Active", "Pending"]] }] },
+  null,
+  2,
+);
+
 // Matches the server: 2-63 characters.
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
@@ -24,12 +38,16 @@ export function buildRequest(state: {
   condition: Condition;
   conditionValid: boolean;
   drafts: readonly ActionDraft[];
+  /** Set for scheduled rules: minutes between runs and the JSON Logic filter choosing items, as typed. */
+  schedule?: { everyMinutes: string; filter: string } | null;
 }): { request: AutomationRuleRequest } | { error: string } {
   if (!keyPattern.test(state.key)) return { error: "Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter." };
   if (state.name.trim() === "") return { error: "Name is required." };
   if (state.typeKey.trim() === "") return { error: "Type is required." };
-  if (state.triggers.length === 0) return { error: "Choose at least one trigger." };
-  if (!state.conditionValid) return { error: "Fix the condition first." };
+  const schedule = state.schedule ? parseSchedule(state.schedule) : undefined;
+  if (schedule && "error" in schedule) return { error: schedule.error };
+  if (!schedule && state.triggers.length === 0) return { error: "Choose at least one trigger." };
+  if (!schedule && !state.conditionValid) return { error: "Fix the condition first." };
   if (state.drafts.length === 0) return { error: "Add at least one action." };
   const actions: AutomationAction[] = [];
   for (const [i, draft] of state.drafts.entries()) {
@@ -45,13 +63,30 @@ export function buildRequest(state: {
       name: state.name.trim(),
       description: state.description.trim() === "" ? null : state.description.trim(),
       typeKey: state.typeKey.trim(),
-      triggers: [...state.triggers],
-      condition: state.condition as Schemas["JsonObject"] | null,
+      triggers: schedule ? [scheduleTrigger] : [...state.triggers],
+      // Scheduled rules choose items with their filter alone.
+      condition: schedule ? null : (state.condition as Schemas["JsonObject"] | null),
       actions,
       isEnabled: state.isEnabled,
       order,
+      ...(schedule ? { schedule: schedule.schedule } : {}),
     },
   };
+}
+
+function parseSchedule(input: { everyMinutes: string; filter: string }): { schedule: Schemas["AutomationScheduleDto"] } | { error: string } {
+  const everyMinutes = Number(input.everyMinutes);
+  if (!Number.isInteger(everyMinutes) || everyMinutes < minScheduleMinutes || everyMinutes > maxScheduleMinutes) {
+    return { error: `Run every ${minScheduleMinutes} to ${maxScheduleMinutes} minutes.` };
+  }
+  let filter: unknown;
+  try {
+    filter = JSON.parse(input.filter);
+  } catch {
+    filter = undefined;
+  }
+  if (typeof filter !== "object" || filter === null || Array.isArray(filter)) return { error: "The filter must be a JSON Logic object." };
+  return { schedule: { everyMinutes, filter: filter as Schemas["JsonObject"] } };
 }
 
 /** A sample work-item record for the tester, in the shape rule conditions see. */

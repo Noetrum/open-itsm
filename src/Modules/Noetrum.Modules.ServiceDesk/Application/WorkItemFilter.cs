@@ -45,7 +45,8 @@ public static class WorkItemFilter
         .Map("plannedStartAt", w => w.PlannedStartAt)
         .Map("plannedEndAt", w => w.PlannedEndAt);
 
-    public static bool TryParse(string filter, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error)
+    /// <param name="now">What relative times (<c>ago</c>, <c>fromNow</c>) are relative to.</param>
+    public static bool TryParse(string filter, DateTimeOffset now, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error)
     {
         predicate = null;
         if (filter.Length > MaxLength)
@@ -67,7 +68,7 @@ public static class WorkItemFilter
 
         try
         {
-            predicate = JsonLogicQueryTranslator.ToPredicate(rule, Fields);
+            predicate = JsonLogicQueryTranslator.ToPredicate(rule, Fields, now);
             error = null;
             return true;
         }

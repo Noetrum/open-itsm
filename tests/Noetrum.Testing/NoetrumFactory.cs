@@ -42,6 +42,9 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         // And SlaBreachWorker.CheckBatchAsync.
         ["Sla:RunWorker"] = "false",
         ["EmailIntake:RunWorker"] = "false",
+
+        // And ScheduledRuleRunner.RunDueAsync.
+        ["Automation:RunScheduler"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-team-leads:0"] = "team_lead",

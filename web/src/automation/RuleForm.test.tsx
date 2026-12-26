@@ -73,13 +73,72 @@ describe("buildRequest", () => {
     [{ drafts: [] }, "Add at least one action."],
     [{ drafts: [{ ...emptyDraft("SetFields"), assignments: "nope" }] }, "Action 1: Assignments must be a JSON object."],
     [{ order: "1.5" }, "Order must be a whole number."],
+    [{ schedule: { everyMinutes: "5", filter: "{}" } }, "Run every 15 to 10080 minutes."],
+    [{ schedule: { everyMinutes: "60.5", filter: "{}" } }, "Run every 15 to 10080 minutes."],
+    [{ schedule: { everyMinutes: "60", filter: "[1]" } }, "The filter must be a JSON Logic object."],
+    [{ schedule: { everyMinutes: "60", filter: "{" } }, "The filter must be a JSON Logic object."],
   ])("refuses %j", (change, message) => {
     const result = buildRequest({ ...base, ...change });
     expect("error" in result && result.error).toContain(message);
   });
 });
 
+describe("buildRequest for scheduled rules", () => {
+  it("sends the schedule trigger alone and no condition, whatever the event fields hold", () => {
+    const filter = { "==": [{ var: "priority" }, 2] };
+    const result = buildRequest({
+      ...base,
+      triggers: ["workitem.updated"],
+      condition: { "==": [{ var: "title" }, "x"] },
+      conditionValid: false,
+      schedule: { everyMinutes: "60", filter: JSON.stringify(filter) },
+    });
+    expect("request" in result && result.request).toMatchObject({ triggers: ["schedule"], condition: null, schedule: { everyMinutes: 60, filter } });
+  });
+});
+
 describe("RuleForm", () => {
+  it("creates and reopens a scheduled rule", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<RuleForm type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Key"), "nudge");
+    await user.type(screen.getByLabelText("Name"), "Nudge");
+    await user.click(screen.getByLabelText("On a schedule"));
+    expect(screen.queryByText("Only if")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Every (minutes)"));
+    await user.type(screen.getByLabelText("Every (minutes)"), "120");
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.selectOptions(screen.getByLabelText("Action 1 kind"), "SetStatus");
+    await user.selectOptions(screen.getByLabelText("Status"), "in_progress");
+    await user.click(screen.getByRole("button", { name: "Create rule" }));
+
+    const request = onSubmit.mock.calls[0]?.[0] as AutomationRule;
+    expect(request.triggers).toEqual(["schedule"]);
+    expect(request.schedule?.everyMinutes).toBe(120);
+    expect(JSON.stringify(request.schedule?.filter)).toContain('"ago":[3,"days"]');
+  });
+
+  it("opens a saved scheduled rule in schedule mode", () => {
+    const rule = {
+      key: "nudge",
+      name: "Nudge",
+      description: null,
+      isEnabled: true,
+      typeKey: "incident",
+      triggers: ["schedule"],
+      condition: null,
+      actions: [{ kind: "SetStatus", status: "in_progress" }],
+      order: 0,
+      schedule: { everyMinutes: 30, filter: { "==": [{ var: "priority" }, 1] } },
+    } as AutomationRule;
+    render(<RuleForm initial={rule} type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={vi.fn()} />);
+    expect(screen.getByLabelText("On a schedule")).toBeChecked();
+    expect(screen.getByLabelText("Every (minutes)")).toHaveValue(30);
+    expect(screen.getByLabelText("Items to act on (JSON Logic filter)")).toHaveValue(JSON.stringify(rule.schedule?.filter, null, 2));
+  });
+
   it("creates a rule from the condition builder and action editor", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

@@ -228,7 +228,7 @@ public sealed partial class WorkItemService(
 
         if (!string.IsNullOrWhiteSpace(query.Filter))
         {
-            if (!WorkItemFilter.TryParse(query.Filter, out var predicate, out var filterError))
+            if (!WorkItemFilter.TryParse(query.Filter, timeProvider.GetUtcNow(), out var predicate, out var filterError))
             {
                 return WorkItemError.Invalid("filter", filterError!);
             }

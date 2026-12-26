@@ -1,0 +1,156 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Noetrum.Modules.Automation.Data;
+using Noetrum.Modules.Automation.Domain;
+using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.SharedKernel.Outbox;
+using Npgsql;
+
+namespace Noetrum.Modules.Automation.Application;
+
+/// <param name="ScheduledRuleId">The one rule this message is for.</param>
+internal sealed record ScheduledPayload(Guid Id, Guid ScheduledRuleId, string RuleKey);
+
+/// <summary>
+/// Runs scheduled rules that are due: finds the work items each rule's filter matches and queues one
+/// <see cref="AutomationRule.ScheduledEvent"/> per item through the outbox, where <see cref="AutomationOutboxHandler"/>
+/// runs the actions like any other rule (run log, loop guard, retries). A rule acts on an item once, and again only
+/// after the item changes, and at most <see cref="AutomationOptions.MaxScheduledItemsPerRun"/> items per turn.
+/// </summary>
+public sealed partial class ScheduledRuleRunner(
+    AutomationDbContext db,
+    IWorkItemFinder finder,
+    ITypeCatalog types,
+    IOptionsMonitor<AutomationOptions> options,
+    TimeProvider timeProvider,
+    ILogger<ScheduledRuleRunner> logger)
+{
+    /// <summary>Runs every scheduled rule whose turn has come. Returns how many work items were queued.</summary>
+    public async Task<int> RunDueAsync(CancellationToken cancellationToken)
+    {
+        var settings = options.CurrentValue;
+        if (!settings.Enabled)
+        {
+            return 0;
+        }
+
+        var rules = await db.Rules.AsNoTracking()
+            .Where(r => r.IsEnabled && r.Triggers.Contains(AutomationRule.ScheduleTrigger) && r.ScheduleEveryMinutes != null && r.ScheduleFilter != null)
+            .OrderBy(r => r.Order).ThenBy(r => r.Key)
+            .ToListAsync(cancellationToken);
+        if (rules.Count == 0)
+        {
+            return 0;
+        }
+
+        var ruleIds = rules.Select(r => r.Id).ToList();
+        var lastRuns = await db.ScheduleStates.AsNoTracking()
+            .Where(s => ruleIds.Contains(s.RuleId))
+            .ToDictionaryAsync(s => s.RuleId, s => s.LastRunAt, cancellationToken);
+        var allTypes = await types.ListTypesAsync(cancellationToken);
+
+        var queued = 0;
+        foreach (var rule in rules)
+        {
+            var now = timeProvider.GetUtcNow();
+            DateTimeOffset? lastRun = lastRuns.TryGetValue(rule.Id, out var last) ? last : null;
+            var due = lastRun is null || lastRun.Value + TimeSpan.FromMinutes(rule.ScheduleEveryMinutes!.Value) <= now;
+            if (!due || !await ClaimAsync(rule.Id, lastRun, now, cancellationToken))
+            {
+                continue;
+            }
+
+            queued += await RunAsync(rule, allTypes, settings, now, cancellationToken);
+        }
+
+        return queued;
+    }
+
+    /// <summary>
+    /// Takes this turn of the rule with a compare-and-set on its last run time, so when several instances poll at
+    /// once only one runs it.
+    /// </summary>
+    private async Task<bool> ClaimAsync(Guid ruleId, DateTimeOffset? lastRun, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (lastRun is { } previous)
+        {
+            return await db.ScheduleStates
+                .Where(s => s.RuleId == ruleId && s.LastRunAt == previous)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastRunAt, now), cancellationToken) == 1;
+        }
+
+        db.ScheduleStates.Add(new ScheduleState(ruleId, now));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Another instance claimed the rule's first turn.
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    private async Task<int> RunAsync(AutomationRule rule, IReadOnlyList<TypeSchemaInfo> allTypes, AutomationOptions settings, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var typeKeys = allTypes.Where(t => t.Lineage.Contains(rule.TypeKey, StringComparer.Ordinal)).Select(t => t.Key).ToList();
+        IReadOnlyList<WorkItemMatch> matches;
+        try
+        {
+            matches = await finder.FindAsync(typeKeys, rule.ScheduleFilter!.ToJsonString(), settings.MaxScheduledCandidates, onlyId: null, cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            // The filter was valid when saved; a field it uses has since gone. The rule stays inert until fixed.
+            LogFilterBroken(logger, rule.Key, ex.Message);
+            return 0;
+        }
+
+        var ids = matches.Select(m => m.Id).ToList();
+        var done = await ActedOnAsync(db, rule.Id, ids, cancellationToken);
+        var toQueue = matches.Where(m => !AlreadyActedOn(done, m)).Take(settings.MaxScheduledItemsPerRun).ToList();
+        foreach (var match in toQueue)
+        {
+            db.EnqueueEvent(AutomationRule.ScheduledEvent, new ScheduledPayload(match.Id, rule.Id, rule.Key), now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (matches.Count >= settings.MaxScheduledCandidates)
+        {
+            LogCandidateCap(logger, rule.Key, settings.MaxScheduledCandidates);
+        }
+
+        LogRan(logger, rule.Key, matches.Count, toQueue.Count);
+        return toQueue.Count;
+    }
+
+    /// <summary>The rule's latest scheduled run on each of these items: still running, or when it finished.</summary>
+    internal static async Task<Dictionary<Guid, (bool Running, DateTimeOffset? LastFinished)>> ActedOnAsync(
+        AutomationDbContext db, Guid ruleId, IReadOnlyCollection<Guid> workItemIds, CancellationToken cancellationToken) =>
+        (await db.Runs.AsNoTracking()
+            .Where(r => r.RuleId == ruleId && r.EventType == AutomationRule.ScheduledEvent && workItemIds.Contains(r.WorkItemId))
+            .GroupBy(r => r.WorkItemId)
+            .Select(g => new { g.Key, Running = g.Any(r => r.FinishedAt == null), LastFinished = g.Max(r => r.FinishedAt) })
+            .ToListAsync(cancellationToken))
+        .ToDictionary(x => x.Key, x => (x.Running, x.LastFinished));
+
+    /// <summary>
+    /// Whether the rule already handled the item as it is now: a run is under way, or one finished after the item's
+    /// last change. Comparing with the finish time means the rule's own changes don't make it act again.
+    /// </summary>
+    internal static bool AlreadyActedOn(Dictionary<Guid, (bool Running, DateTimeOffset? LastFinished)> done, WorkItemMatch match) =>
+        done.TryGetValue(match.Id, out var last) && (last.Running || last.LastFinished >= match.UpdatedAt);
+
+    [LoggerMessage(EventId = 5200, Level = LogLevel.Information, Message = "Scheduled automation rule {RuleKey} matched {Matched} work items and queued {Queued}")]
+    private static partial void LogRan(ILogger logger, string ruleKey, int matched, int queued);
+
+    [LoggerMessage(EventId = 5201, Level = LogLevel.Warning, Message = "Scheduled automation rule {RuleKey} has a filter that can no longer run: {Error}")]
+    private static partial void LogFilterBroken(ILogger logger, string ruleKey, string error);
+
+    [LoggerMessage(EventId = 5202, Level = LogLevel.Warning, Message = "Scheduled automation rule {RuleKey} matched at least {Cap} work items; later ones wait (Automation:MaxScheduledCandidates)")]
+    private static partial void LogCandidateCap(ILogger logger, string ruleKey, int cap);
+}

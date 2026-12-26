@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { sampleRecord, triggerOptions } from "./ruleModel";
+import { sampleRecord, scheduleTrigger, triggerOptions } from "./ruleModel";
 
 type TestRequest = Schemas["AutomationTestRequest"];
 type TestResponse = Schemas["AutomationTestResponse"];
@@ -25,7 +25,8 @@ interface Props {
  */
 export function RuleTester({ draft, initialStatus, testing, result, error, onTest }: Props) {
   const [record, setRecord] = useState(() => sampleRecord(draft?.typeKey ?? "incident", initialStatus));
-  const [eventType, setEventType] = useState<string>(draft?.triggers[0] ?? "workitem.updated");
+  // Scheduled rules are tried as if an update brought the item into their filter.
+  const [eventType, setEventType] = useState<string>(draft?.triggers[0] && draft.triggers[0] !== scheduleTrigger ? draft.triggers[0] : "workitem.updated");
   const [changedFields, setChangedFields] = useState("");
   const [toStatus, setToStatus] = useState("");
   const [recordError, setRecordError] = useState<string>();

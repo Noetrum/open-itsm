@@ -2023,6 +2023,7 @@ export interface components {
             actions: components["schemas"]["AutomationActionDto"][];
             /** Format: int32 */
             order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
         };
         AutomationRunDto: {
             /** Format: uuid */
@@ -2048,6 +2049,11 @@ export interface components {
             items: components["schemas"]["AutomationRunDto"][];
             /** Format: uuid */
             nextBefore: null | string;
+        };
+        AutomationScheduleDto: {
+            /** Format: int32 */
+            everyMinutes: number;
+            filter: components["schemas"]["JsonObject"];
         };
         AutomationTestRequest: {
             record: components["schemas"]["JsonObject"];
@@ -2197,6 +2203,7 @@ export interface components {
              * @default 0
              */
             order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
         };
         CreateConfigurationItemRequest: {
             typeKey: null | string;
@@ -2875,6 +2882,7 @@ export interface components {
              * @default 0
              */
             order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
         };
         UpdateConfigurationItemRequest: {
             name: null | string;

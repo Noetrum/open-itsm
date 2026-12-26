@@ -10,6 +10,12 @@ namespace Noetrum.Modules.Automation.Domain;
 [Audited("automation.rule")]
 public sealed class AutomationRule
 {
+    /// <summary>The trigger of rules that run on a schedule instead of reacting to events.</summary>
+    public const string ScheduleTrigger = "schedule";
+
+    /// <summary>The outbox message asking a scheduled rule to act on one work item.</summary>
+    public const string ScheduledEvent = "automation.scheduled";
+
     public AutomationRule(Guid id, string key, string name, string typeKey)
     {
         Id = id;
@@ -39,6 +45,12 @@ public sealed class AutomationRule
 
     /// <summary>The actions, as a JSON array of <c>AutomationActionDto</c>.</summary>
     public JsonNode Actions { get; set; } = new JsonArray();
+
+    /// <summary>For scheduled rules: minutes between runs.</summary>
+    public int? ScheduleEveryMinutes { get; set; }
+
+    /// <summary>For scheduled rules: the work item list filter (JSON Logic, run in SQL) choosing the items to act on.</summary>
+    public JsonObject? ScheduleFilter { get; set; }
 
     /// <summary>Rules for the same event run in ascending order, then by key.</summary>
     public int Order { get; set; }

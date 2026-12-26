@@ -222,8 +222,9 @@ Planned in milestones, roughly in this order:
   edit the type's extension fields with its rules applied live. Integrations sync items by their own
   ids, and `ci.*` events reach clients that also hold `cmdb.read`, and CMDB Managers import CSV
   files, checked row by row and saved all or nothing (built).
-- Saved views (built): personal named filters of the work item list, built on the SQL translator, with a filter
-  bar on the Work items page. Scheduled rules are next.
+- Saved views and scheduled rules (built), on the SQL translator: personal named filters of the work item list,
+  with a filter bar on the Work items page, and automation rules that run every few minutes to hours on the items
+  a filter matches, once per change. Filters can use relative dates (`ago`, `fromNow`).
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic
   JSON) with deduplication and auto-resolve.
 

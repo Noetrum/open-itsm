@@ -28,6 +28,7 @@ public sealed class AutomationRuleServiceTests : IAsyncDisposable
             .AddDbContext<AutomationDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton<ITypeSchemaService, FakeSchemas>()
             .AddSingleton<Noetrum.Modules.Integrations.Contracts.IWebhookTargets, FakeWebhookTargets>()
+            .AddSingleton<Noetrum.Modules.ServiceDesk.Contracts.IWorkItemFinder, FakeWorkItemFinder>()
             .AddSingleton(JsonLogicEvaluator.CreateDefault())
             .AddSingleton<AutomationEngine>()
             .AddScoped<AutomationRuleService>()
@@ -53,6 +54,29 @@ public sealed class AutomationRuleServiceTests : IAsyncDisposable
 
     private static CreateAutomationRuleRequest Rule(string key = "escalate_p1", string typeKey = "incident", AutomationActionDto[]? actions = null, string[]? triggers = null, JsonObject? condition = null) =>
         new(key, "Escalate P1", typeKey, triggers ?? ["workitem.created", "workitem.updated"], actions ?? [SetP2], condition ?? Json("""{"==": [{"var": "priority"}, 1]}"""));
+
+    [Fact]
+    public async Task Scheduled_rules_keep_their_schedule_and_switching_to_events_drops_it()
+    {
+        var schedule = new AutomationScheduleDto(60, Json("""{"<": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}"""));
+        var created = await Service.CreateAsync(Rule("nudge", triggers: ["schedule"]) with { Condition = null, Schedule = schedule }, Ct);
+        Assert.True(created.IsSuccess, string.Join(" ", created.Error?.Errors.SelectMany(e => e.Value) ?? []));
+        Assert.Equal(60, created.Value!.Rule.Schedule?.EveryMinutes);
+        Assert.Equal(schedule.Filter.ToJsonString(), created.Value.Rule.Schedule?.Filter.ToJsonString());
+
+        var updated = await Service.UpdateAsync("nudge", new UpdateAutomationRuleRequest("Nudge", "incident", ["workitem.created"], [SetP2]), EntityTag.Format(created.Value.Version), Ct);
+        Assert.Null(updated.Value!.Rule.Schedule);
+    }
+
+    [Theory]
+    [InlineData(10, """{"==": [{"var": "priority"}, 1]}""", "schedule.everyMinutes")]
+    [InlineData(10081, """{"==": [{"var": "priority"}, 1]}""", "schedule.everyMinutes")]
+    [InlineData(60, """{"==": [{"var": "description"}, "x"]}""", "schedule.filter")]
+    public async Task Schedules_are_validated(int everyMinutes, string filter, string field)
+    {
+        var result = await Service.CreateAsync(Rule("nudge", triggers: ["schedule"]) with { Condition = null, Schedule = new AutomationScheduleDto(everyMinutes, Json(filter)) }, Ct);
+        Assert.Contains(field, result.Error!.Errors.Keys);
+    }
 
     [Fact]
     public async Task Rules_are_created_listed_updated_and_deleted()

@@ -116,7 +116,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
         return null;
     }
 
-    private static WorkItemError? Validate(SaveViewRequest request)
+    private WorkItemError? Validate(SaveViewRequest request)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > SavedView.NameMaxLength)
@@ -127,9 +127,9 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
         // The same check the list applies, so a saved view can always be run.
         if (string.IsNullOrWhiteSpace(request.Filter))
         {
-            errors["filter"] = ["A JSON Logic filter is required; use {\"==\":[1,1]} for everything."];
+            errors["filter"] = ["A JSON Logic filter is required; use true for everything."];
         }
-        else if (!WorkItemFilter.TryParse(request.Filter, out _, out var filterError))
+        else if (!WorkItemFilter.TryParse(request.Filter, timeProvider.GetUtcNow(), out _, out var filterError))
         {
             errors["filter"] = [filterError ?? "Invalid filter."];
         }

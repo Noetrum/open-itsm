@@ -377,6 +377,13 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   again on retry, so a `CreateWorkItem` can very rarely create a duplicate. `AddNote` reuses the
   same note id on retry and never posts twice; `Notify` and `CallWebhook` are queued together with
   the record of the action, so they're sent exactly once.
+- **Scheduled rules** have `"triggers": ["schedule"]` and a `schedule` with `everyMinutes` (15 to 10080) and a
+  `filter` (see [Filters](#filters)), such as unresolved items untouched for three days. Instead of a condition,
+  the filter chooses the items, in the database. The rule acts on each matching item once, and again only after the
+  item changes (its own changes don't count), at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
+  least recently changed first. Each item is checked again just before the rule acts, and runs appear in the log
+  as `automation.scheduled`. With several servers, each turn of a rule runs on one of them. `Automation:RunScheduler`
+  turns the scheduler off in a process.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample
   record you supply, never a stored item, and shows what it would do without changing anything.
 
@@ -520,6 +527,16 @@ way (newest first).
   `workitems.read_internal`, so a search never reveals what an internal note says.
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database).
+
+## Filters
+
+`GET /api/v1/work-items?filter=…` takes JSON Logic over the list's fields (`typeKey`, `status`,
+`stateCategory`, `priority`, `assigneeId`, `assignmentGroupId`, `createdAt`, `updatedAt`, `dueAt`, the
+ITIL fields and so on), translated to SQL inside your row-level access, so a filter only ever narrows what you
+could read anyway. Operators: `and`, `or`, `!`, `==`, `!=`, `<`, `<=`, `>`, `>=` (with the three-argument
+between form) and `in`. Dates can be relative to now: `{"<": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}`, or
+`{"fromNow": [2, "hours"]}`, in minutes, hours, days or weeks. Relative times work in queries only, not in
+business rule or automation conditions.
 
 ## Saved views
 

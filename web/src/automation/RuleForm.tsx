@@ -8,7 +8,7 @@ import { toDraft, type ActionDraft, type WebhookTarget } from "./actionModel";
 import { ActionsEditor } from "./ActionsEditor";
 import { ConditionBuilder, type Condition } from "./ConditionBuilder";
 import { builderFields } from "./conditionModel";
-import { buildRequest, triggerOptions } from "./ruleModel";
+import { buildRequest, exampleScheduleFilter, maxScheduleMinutes, minScheduleMinutes, triggerOptions } from "./ruleModel";
 
 interface Props {
   initial?: AutomationRule;
@@ -29,18 +29,23 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [typeKey, setTypeKey] = useState(initial?.typeKey ?? "incident");
-  const [triggers, setTriggers] = useState<string[]>(initial?.triggers ?? ["workitem.created"]);
+  // A scheduled rule's only trigger is "schedule"; switching it to events starts from "created".
+  const [triggers, setTriggers] = useState<string[]>(initial?.schedule ? ["workitem.created"] : (initial?.triggers ?? ["workitem.created"]));
   const [isEnabled, setIsEnabled] = useState(initial?.isEnabled ?? true);
   const [order, setOrder] = useState(String(initial?.order ?? 0));
   const [condition, setCondition] = useState<Condition>((initial?.condition as Condition | undefined) ?? null);
   const [conditionValid, setConditionValid] = useState(true);
   const [drafts, setDrafts] = useState<ActionDraft[]>(() => (initial?.actions ?? []).map(toDraft));
   const [attempted, setAttempted] = useState(false);
+  const [scheduled, setScheduled] = useState(initial?.schedule != null);
+  const [everyMinutes, setEveryMinutes] = useState(String(initial?.schedule?.everyMinutes ?? 60));
+  const [filter, setFilter] = useState(initial?.schedule ? JSON.stringify(initial.schedule.filter, null, 2) : exampleScheduleFilter);
 
   const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: s.label })), [type]);
   const fields = useMemo(() => builderFields(type?.fields ?? [], statuses), [type, statuses]);
 
-  const built = buildRequest({ key, name, description, typeKey, triggers, isEnabled, order, condition, conditionValid, drafts });
+  const schedule = scheduled ? { everyMinutes, filter } : null;
+  const built = buildRequest({ key, name, description, typeKey, triggers, isEnabled, order, condition, conditionValid, drafts, schedule });
   const localError = attempted && "error" in built ? built.error : undefined;
   const serverMessages = Object.entries(serverErrors);
 
@@ -81,30 +86,64 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
         </div>
 
         <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Run when an item is</legend>
+          <legend className="text-sm font-medium">Run</legend>
           <div className="flex flex-wrap gap-4">
-            {triggerOptions.map((t) => (
-              <label key={t.key} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={triggers.includes(t.key)} onChange={(e) => toggleTrigger(t.key, e.target.checked)} />
-                {t.label}
-              </label>
-            ))}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="rule-mode" checked={!scheduled} onChange={() => setScheduled(false)} />
+              When an item changes
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="rule-mode" checked={scheduled} onChange={() => setScheduled(true)} />
+              On a schedule
+            </label>
           </div>
         </fieldset>
 
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Only if</legend>
-          {/* Remount when the type's fields arrive so choices and field kinds are right. */}
-          <ConditionBuilder
-            key={type?.key ?? "none"}
-            fields={fields}
-            initial={condition}
-            onChange={(next, valid) => {
-              setCondition(next);
-              setConditionValid(valid);
-            }}
-          />
-        </fieldset>
+        {scheduled ? (
+          <fieldset className="grid gap-3">
+            <legend className="text-sm font-medium">Schedule</legend>
+            <div className="grid max-w-48 gap-1.5">
+              <Label htmlFor="rule-every">Every (minutes)</Label>
+              <Input id="rule-every" type="number" min={minScheduleMinutes} max={maxScheduleMinutes} value={everyMinutes} onChange={(e) => setEveryMinutes(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="rule-filter">Items to act on (JSON Logic filter)</Label>
+              <Textarea id="rule-filter" className="min-h-40 font-mono text-xs" spellCheck={false} value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <p className="text-xs text-muted-foreground">
+                The work item list&apos;s filter fields. Dates can be relative, like {'{"ago": [3, "days"]}'}. The rule acts on each matching item once, and again
+                only after the item changes; at most 100 items per run.
+              </p>
+            </div>
+          </fieldset>
+        ) : (
+          <>
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">Run when an item is</legend>
+              <div className="flex flex-wrap gap-4">
+                {triggerOptions.map((t) => (
+                  <label key={t.key} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={triggers.includes(t.key)} onChange={(e) => toggleTrigger(t.key, e.target.checked)} />
+                    {t.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">Only if</legend>
+              {/* Remount when the type's fields arrive so choices and field kinds are right. */}
+              <ConditionBuilder
+                key={type?.key ?? "none"}
+                fields={fields}
+                initial={condition}
+                onChange={(next, valid) => {
+                  setCondition(next);
+                  setConditionValid(valid);
+                }}
+              />
+            </fieldset>
+          </>
+        )}
 
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Then</legend>

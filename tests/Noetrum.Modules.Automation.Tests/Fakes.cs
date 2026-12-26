@@ -122,3 +122,14 @@ internal sealed class FakeWebhookTargets : Noetrum.Modules.Integrations.Contract
     public Task<IReadOnlyList<Noetrum.Modules.Integrations.Contracts.WebhookTarget>> ListAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Noetrum.Modules.Integrations.Contracts.WebhookTarget>>([new(Active, "Ops bridge", true)]);
 }
+
+/// <summary>Accepts any filter that doesn't mention <c>description</c> and finds the items it was given.</summary>
+internal sealed class FakeWorkItemFinder : IWorkItemFinder
+{
+    public List<WorkItemMatch> Matches { get; } = [];
+
+    public string? Validate(string filter) => filter.Contains("description", StringComparison.Ordinal) ? "Field 'description' is not queryable." : null;
+
+    public Task<IReadOnlyList<WorkItemMatch>> FindAsync(IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<WorkItemMatch>>([.. Matches.Where(m => onlyId is null || m.Id == onlyId).Take(limit)]);
+}

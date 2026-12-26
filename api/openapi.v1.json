@@ -10164,6 +10164,16 @@
           "order": {
             "type": "integer",
             "format": "int32"
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AutomationScheduleDto"
+              }
+            ]
           }
         }
       },
@@ -10250,6 +10260,22 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "AutomationScheduleDto": {
+        "required": [
+          "everyMinutes",
+          "filter"
+        ],
+        "type": "object",
+        "properties": {
+          "everyMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/JsonObject"
           }
         }
       },
@@ -10888,6 +10914,16 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AutomationScheduleDto"
+              }
+            ]
           }
         }
       },
@@ -13869,6 +13905,16 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AutomationScheduleDto"
+              }
+            ]
           }
         }
       },

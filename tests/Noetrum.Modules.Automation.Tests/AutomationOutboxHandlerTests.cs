@@ -28,6 +28,7 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
             .AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero)))
             .AddDbContext<AutomationDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton<IWorkItemAutomation>(_items)
+            .AddSingleton<IWorkItemFinder, FakeWorkItemFinder>()
             .AddSingleton<ITypeSchemaService, FakeSchemas>()
             .AddSingleton(new AutomationEngine(JsonLogicEvaluator.CreateDefault()))
             .AddSingleton<IOptionsMonitor<AutomationOptions>>(new StaticOptions(_options))

@@ -64,6 +64,14 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("order");
 
+                    b.Property<int?>("ScheduleEveryMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("schedule_every_minutes");
+
+                    b.Property<string>("ScheduleFilter")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("schedule_filter");
+
                     b.PrimitiveCollection<List<string>>("Triggers")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -157,6 +165,9 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_runs_message_id_rule_id");
 
+                    b.HasIndex("RuleId", "WorkItemId")
+                        .HasDatabaseName("ix_runs_rule_id_work_item_id");
+
                     b.HasIndex("RuleKey", "StartedAt")
                         .HasDatabaseName("ix_runs_rule_key_started_at");
 
@@ -164,6 +175,22 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         .HasDatabaseName("ix_runs_work_item_id_started_at");
 
                     b.ToTable("runs", "automation");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Automation.Domain.ScheduleState", b =>
+                {
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateTimeOffset>("LastRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_run_at");
+
+                    b.HasKey("RuleId")
+                        .HasName("pk_schedule_states");
+
+                    b.ToTable("schedule_states", "automation");
                 });
 
             modelBuilder.Entity("Noetrum.Persistence.Auditing.AuditEntry", b =>
@@ -293,6 +320,16 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Automation.Domain.ScheduleState", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Automation.Domain.AutomationRule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_states_rules_rule_id");
                 });
 #pragma warning restore 612, 618
         }

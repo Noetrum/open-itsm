@@ -23,7 +23,7 @@ export const priorities = ["1", "2", "3", "4", "5"] as const;
 export const viewNameMaxLength = 100;
 
 /** Matches everything; the server needs some filter on a saved view. */
-const matchAll = { "==": [1, 1] };
+const matchAll = true;
 
 type Condition = Record<string, unknown[]>;
 
@@ -94,7 +94,7 @@ export function parseFilter(filter: string, meId: string | undefined): ViewCrite
   }
 
   const criteria = { ...emptyCriteria };
-  if (JSON.stringify(rule) === JSON.stringify(matchAll)) return criteria;
+  if (rule === matchAll) return criteria;
   const conditions = isRecord(rule) && Object.keys(rule).length === 1 && Array.isArray(rule.and) ? (rule.and as unknown[]) : [rule];
   return conditions.every((c) => readCondition(c, criteria, meId)) ? criteria : null;
 }

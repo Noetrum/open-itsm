@@ -13,6 +13,8 @@ public sealed class AutomationDbContext(DbContextOptions<AutomationDbContext> op
 
     public DbSet<AutomationRun> Runs => Set<AutomationRun>();
 
+    public DbSet<ScheduleState> ScheduleStates => Set<ScheduleState>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -31,6 +33,7 @@ public sealed class AutomationDbContext(DbContextOptions<AutomationDbContext> op
             rule.Property(r => r.Triggers).HasDefaultValueSql("'{}'::text[]");
             rule.Property(r => r.Condition!).HasJsonbConversion();
             rule.Property(r => r.Actions).HasJsonbConversion();
+            rule.Property(r => r.ScheduleFilter!).HasJsonbConversion();
             rule.Property(r => r.Version).IsRowVersion();
             rule.HasIndex(r => r.Key).IsUnique();
         });
@@ -47,6 +50,16 @@ public sealed class AutomationDbContext(DbContextOptions<AutomationDbContext> op
             run.HasIndex(r => new { r.MessageId, r.RuleId }).IsUnique();
             run.HasIndex(r => new { r.RuleKey, r.StartedAt });
             run.HasIndex(r => new { r.WorkItemId, r.StartedAt });
+
+            // Scheduled runs look up what a rule last did to each item.
+            run.HasIndex(r => new { r.RuleId, r.WorkItemId });
+        });
+
+        modelBuilder.Entity<ScheduleState>(state =>
+        {
+            state.ToTable("schedule_states");
+            state.HasKey(s => s.RuleId);
+            state.HasOne<AutomationRule>().WithMany().HasForeignKey(s => s.RuleId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

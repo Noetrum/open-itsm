@@ -54,7 +54,7 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         var created = await CreateAsync(owner, "  New tickets  ", search: "  printer ");
         Assert.Equal("New tickets", created.Name);
         Assert.Equal("printer", created.Search);
-        await CreateAsync(owner, "Another");
+        await CreateAsync(owner, "Another", filter: "true");
 
         var mine = await owner.GetJsonAsync<List<SavedViewDto>>(Views);
         Assert.Equal(["Another", "New tickets"], mine.Select(v => v.Name));
@@ -97,6 +97,10 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         var body = await noName.Content.ReadAsStringAsync(Ct);
         Assert.Contains("\"name\"", body, StringComparison.Ordinal);
         Assert.Contains("\"search\"", body, StringComparison.Ordinal);
+
+        // Relative dates are resolved when the view runs.
+        var stale = await CreateAsync(owner, "Stale", """{"<":[{"var":"updatedAt"},{"ago":[3,"days"]}]}""");
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/v1/work-items?filter={Uri.EscapeDataString(stale.Filter)}")).StatusCode);
 
         await CreateAsync(owner, "Mine");
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsync(Views, new { name = "Mine", filter = OpenFilter })).StatusCode);

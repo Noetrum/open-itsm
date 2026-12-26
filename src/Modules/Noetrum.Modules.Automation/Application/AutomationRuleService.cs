@@ -19,6 +19,7 @@ public sealed partial class AutomationRuleService(
     AutomationDbContext db,
     ITypeSchemaService schemas,
     IWebhookTargets webhookTargets,
+    IWorkItemFinder finder,
     JsonLogicEvaluator evaluator,
     TimeProvider timeProvider,
     ILogger<AutomationRuleService> logger)
@@ -26,6 +27,8 @@ public sealed partial class AutomationRuleService(
     public const int MaxActions = 10;
     public const int MaxAssignments = 20;
     public const int MaxRunPageSize = 100;
+    public const int MinScheduleMinutes = 15;
+    public const int MaxScheduleMinutes = 10080;
 
     private static readonly string[] CoreSettablePaths = ["title", "description", "priority"];
 
@@ -276,9 +279,17 @@ public sealed partial class AutomationRuleService(
             ValidateCondition(spec.Condition, prefix + "condition"),
         };
 
-        if (spec.Triggers.Count == 0 || spec.Triggers.Any(t => !WorkItemEvents.All.Contains(t)) || spec.Triggers.Distinct(StringComparer.Ordinal).Count() != spec.Triggers.Count)
+        if (spec.Triggers.Contains(AutomationRule.ScheduleTrigger))
         {
-            checks.Add((prefix + "triggers", $"List one or more of {string.Join(", ", WorkItemEvents.All)}, each once."));
+            checks.AddRange(ValidateSchedule(spec, prefix));
+        }
+        else if (spec.Triggers.Count == 0 || spec.Triggers.Any(t => !WorkItemEvents.All.Contains(t)) || spec.Triggers.Distinct(StringComparer.Ordinal).Count() != spec.Triggers.Count)
+        {
+            checks.Add((prefix + "triggers", $"List one or more of {string.Join(", ", WorkItemEvents.All)}, each once; or schedule alone."));
+        }
+        else if (spec.Schedule is not null)
+        {
+            checks.Add((prefix + "schedule", "Only scheduled rules (triggers [\"schedule\"]) take a schedule."));
         }
 
         if (spec.Actions.Count is 0 or > MaxActions)
@@ -305,6 +316,44 @@ public sealed partial class AutomationRuleService(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A scheduled rule acts on every item its filter matches, so the filter is its only condition: an in-memory
+    /// condition would leave matching items it rejects to be fetched again on every run.
+    /// </summary>
+    private IEnumerable<(string Field, string Message)?> ValidateSchedule(Spec spec, string prefix)
+    {
+        if (spec.Triggers.Count != 1)
+        {
+            yield return (prefix + "triggers", "A scheduled rule has the schedule trigger alone.");
+        }
+
+        if (spec.Condition is not null)
+        {
+            yield return (prefix + "condition", "Scheduled rules choose items with schedule.filter; leave the condition out.");
+        }
+
+        if (spec.Schedule is not { } schedule)
+        {
+            yield return (prefix + "schedule", "Scheduled rules need a schedule: everyMinutes and a filter.");
+            yield break;
+        }
+
+        if (schedule.EveryMinutes is < MinScheduleMinutes or > MaxScheduleMinutes)
+        {
+            yield return (prefix + "schedule.everyMinutes", $"Run every {MinScheduleMinutes} to {MaxScheduleMinutes} minutes.");
+        }
+
+        var filter = schedule.Filter?.ToJsonString();
+        if (filter is null)
+        {
+            yield return (prefix + "schedule.filter", "A filter is required, so a schedule never acts on every item by accident.");
+        }
+        else if (finder.Validate(filter) is { } error)
+        {
+            yield return (prefix + "schedule.filter", error);
+        }
     }
 
     private async Task<(string Field, string Message)?> ValidateActionAsync(AutomationActionDto? action, string field, CancellationToken cancellationToken)
@@ -481,20 +530,22 @@ public sealed partial class AutomationRuleService(
 
     internal static AutomationRuleDto ToDto(AutomationRule rule) => new(
         rule.Key, rule.Name, rule.Description, rule.IsEnabled, rule.TypeKey, [.. rule.Triggers], (JsonObject?)rule.Condition?.DeepClone(),
-        AutomationEngine.ReadActions(rule.Actions), rule.Order);
+        AutomationEngine.ReadActions(rule.Actions), rule.Order,
+        rule.ScheduleEveryMinutes is { } every && rule.ScheduleFilter is { } filter ? new AutomationScheduleDto(every, (JsonObject)filter.DeepClone()) : null);
 
     /// <summary>The definition shared by create and update requests.</summary>
     private sealed record Spec(
-        string Name, string? Description, bool IsEnabled, string TypeKey, IReadOnlyList<string> Triggers, JsonObject? Condition, IReadOnlyList<AutomationActionDto> Actions, int Order)
+        string Name, string? Description, bool IsEnabled, string TypeKey, IReadOnlyList<string> Triggers, JsonObject? Condition, IReadOnlyList<AutomationActionDto> Actions, int Order,
+        AutomationScheduleDto? Schedule)
     {
         public static Spec From(CreateAutomationRuleRequest r) =>
-            new(r.Name, NullIfBlank(r.Description), r.IsEnabled, r.TypeKey, r.Triggers ?? [], r.Condition, r.Actions ?? [], r.Order);
+            new(r.Name, NullIfBlank(r.Description), r.IsEnabled, r.TypeKey, r.Triggers ?? [], r.Condition, r.Actions ?? [], r.Order, r.Schedule);
 
         public static Spec From(UpdateAutomationRuleRequest r) =>
-            new(r.Name, NullIfBlank(r.Description), r.IsEnabled, r.TypeKey, r.Triggers ?? [], r.Condition, r.Actions ?? [], r.Order);
+            new(r.Name, NullIfBlank(r.Description), r.IsEnabled, r.TypeKey, r.Triggers ?? [], r.Condition, r.Actions ?? [], r.Order, r.Schedule);
 
         public static Spec From(AutomationRule r) =>
-            new(r.Name, r.Description, r.IsEnabled, r.TypeKey, r.Triggers, r.Condition, AutomationEngine.ReadActions(r.Actions), r.Order);
+            new(r.Name, r.Description, r.IsEnabled, r.TypeKey, r.Triggers, r.Condition, AutomationEngine.ReadActions(r.Actions), r.Order, ToDto(r).Schedule);
 
         public void ApplyTo(AutomationRule rule)
         {
@@ -506,6 +557,8 @@ public sealed partial class AutomationRuleService(
             rule.Condition = (JsonObject?)Condition?.DeepClone();
             rule.Actions = AutomationEngine.WriteActions(Actions);
             rule.Order = Order;
+            rule.ScheduleEveryMinutes = Schedule?.EveryMinutes;
+            rule.ScheduleFilter = (JsonObject?)Schedule?.Filter?.DeepClone();
         }
 
         private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
