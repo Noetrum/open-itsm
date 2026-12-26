@@ -59,6 +59,16 @@ function ApprovalPoliciesLink() {
   );
 }
 
+function DashboardLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "reports.read")) return null;
+  return (
+    <Link to="/dashboard" className={navLink}>
+      Dashboard
+    </Link>
+  );
+}
+
 function QuickActionsLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
@@ -163,7 +173,8 @@ export function RootLayout() {
           <ApprovalsLink />
           <NotificationsLink />
           <AutomationLink />
-          <SlaLink />
+          <DashboardLink />
+              <SlaLink />
               <QuickActionsLink />
           <ApprovalPoliciesLink />
           <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>

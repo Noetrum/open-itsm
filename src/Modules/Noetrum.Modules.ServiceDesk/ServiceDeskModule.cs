@@ -27,6 +27,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<QuickActionService>();
+        services.TryAddScoped<WorkItemReportService>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
@@ -148,6 +149,13 @@ public static class ServiceDeskModule
             .WithName("DeleteSavedView")
             .WithSummary("Delete one of your saved views.")
             .RequirePermission(CorePermissions.WorkItemsRead);
+
+        api.MapGet("/reports/work-items", ReportEndpoints.Summary)
+            .WithTags("Reports")
+            .WithName("GetWorkItemReport")
+            .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
+                + "items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
+            .RequirePermission(CorePermissions.ReportsRead);
 
         var quick = api.MapGroup("/quick-actions").WithTags("Quick actions");
 

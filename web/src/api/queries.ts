@@ -361,6 +361,19 @@ export function useDeleteQuickAction() {
   });
 }
 
+export type WorkItemReport = Schemas["WorkItemReport"];
+
+/** Dashboard counts over the items within the caller's reports.read scope. */
+export function useWorkItemReport(coreType: string, days: number, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["reports", "work-items", { coreType, days }],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/reports/work-items", { params: { query: { coreType: coreType || undefined, days } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
 /** One person (needs people.read). */
 export function usePerson(id: string | null, options?: { enabled?: boolean }) {
   return useQuery({

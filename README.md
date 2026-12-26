@@ -627,6 +627,17 @@ type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-
 - In the web app, actions appear as buttons on the work item page, and Configuration Admins edit them
   under **Quick actions**.
 
+## Reports
+
+`GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:
+open items by state, priority and core type, items created and resolved on each UTC day of the window
+(1-90 days), and the mean time to resolve the items resolved in it.
+
+- Only counts are returned, never items, and only over the items within the caller's `reports.read`
+  scope: their groups' items for Team Leads, everything for Service Desk Managers.
+- The web **Dashboard** shows them as headline numbers, a created-and-resolved chart (with a table view)
+  and breakdowns.
+
 ## Notifications
 
 Work item events become notifications through the outbox, so a slow mail server never delays a

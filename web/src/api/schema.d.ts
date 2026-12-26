@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type. */
+        get: operations["GetWorkItemReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/types/{typeKey}/quick-actions": {
         parameters: {
             query?: never;
@@ -2834,6 +2851,19 @@ export interface components {
         RenameValueListRequest: {
             key: string;
         };
+        ReportCount: {
+            key: string;
+            /** Format: int32 */
+            count: number;
+        };
+        ReportDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            resolved: number;
+        };
         RequestApprovalRequest: {
             comment?: null | string;
         };
@@ -3326,6 +3356,22 @@ export interface components {
         };
         /** @enum {unknown} */
         WorkItemRelationKind: "CausedBy" | "FixedBy" | "DuplicateOf" | "RelatedTo";
+        WorkItemReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            open: number;
+            openByState: components["schemas"]["ReportCount"][];
+            openByPriority: components["schemas"]["ReportCount"][];
+            openByCoreType: components["schemas"]["ReportCount"][];
+            daily: components["schemas"]["ReportDay"][];
+            /** Format: int32 */
+            resolved: number;
+            /** Format: double */
+            meanHoursToResolve: null | number;
+        };
         WorkItemSlaDto: {
             /** Format: uuid */
             workItemId: string;
@@ -3543,6 +3589,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertIngestResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemReport: {
+        parameters: {
+            query?: {
+                coreType?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemReport"];
                 };
             };
             /** @description Bad Request */

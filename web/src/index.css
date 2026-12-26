@@ -18,6 +18,9 @@
   --color-nav: oklch(0.36 0.13 270);
   --color-nav-foreground: oklch(0.97 0.01 270);
   --color-destructive: oklch(0.55 0.2 27);
+  /* Chart series, in fixed order; validated for color-vision deficiency on both surfaces. */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
   --radius-md: 0.5rem;
 }
 
@@ -36,6 +39,8 @@
     --color-nav: oklch(0.25 0.07 270);
     --color-nav-foreground: oklch(0.95 0.01 270);
     --color-destructive: oklch(0.68 0.19 25);
+    --color-series-1: #338ced;
+    --color-series-2: #e76624;
     color-scheme: dark;
   }
 }

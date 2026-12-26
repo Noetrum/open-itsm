@@ -285,7 +285,8 @@ several ways and mixed per environment:
 
 ### Phase 6: Reporting and connectors
 
-- Read-only OData feed over reporting views (Power BI, Excel) and dashboards.
+- Read-only OData feed over reporting views (Power BI, Excel) and dashboards. Built so far: a work item
+  summary API and Dashboard page, scoped by `reports.read`.
 - Importers from other ITSM tools.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only.
 

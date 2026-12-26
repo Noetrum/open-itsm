@@ -340,6 +340,64 @@
         }
       }
     },
+    "/api/v1/reports/work-items": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Dashboard counts over the work items within the caller\u0027s reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last \u0060days\u0060 (1-90, default 30), and the mean time to resolve. Optionally one core type.",
+        "operationId": "GetWorkItemReport",
+        "parameters": [
+          {
+            "name": "coreType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/types/{typeKey}/quick-actions": {
       "get": {
         "tags": [
@@ -13622,6 +13680,44 @@
           }
         }
       },
+      "ReportCount": {
+        "required": [
+          "key",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReportDay": {
+        "required": [
+          "date",
+          "created",
+          "resolved"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resolved": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "RequestApprovalRequest": {
         "type": "object",
         "properties": {
@@ -15833,6 +15929,69 @@
           "RelatedTo"
         ]
       },
+      "WorkItemReport": {
+        "required": [
+          "from",
+          "to",
+          "open",
+          "openByState",
+          "openByPriority",
+          "openByCoreType",
+          "daily",
+          "resolved",
+          "meanHoursToResolve"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openByState": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCount"
+            }
+          },
+          "openByPriority": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCount"
+            }
+          },
+          "openByCoreType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCount"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportDay"
+            }
+          },
+          "resolved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanHoursToResolve": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "WorkItemSlaDto": {
         "required": [
           "workItemId",
@@ -15892,6 +16051,9 @@
     },
     {
       "name": "Work items"
+    },
+    {
+      "name": "Reports"
     },
     {
       "name": "Quick actions"
