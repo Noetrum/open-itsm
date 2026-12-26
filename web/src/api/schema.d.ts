@@ -2566,6 +2566,8 @@ export interface components {
             order: number;
             /** @default true */
             isActive: boolean;
+            noteTemplate?: null | string;
+            noteVisibility?: components["schemas"]["NoteVisibility"];
         };
         CreateRelationshipRequest: {
             kind: null | components["schemas"]["RelationshipKind"];
@@ -3019,6 +3021,8 @@ export interface components {
             isActive: boolean;
             /** Format: date-time */
             updatedAt: string;
+            noteTemplate: null | string;
+            noteVisibility: components["schemas"]["NoteVisibility"];
         };
         RelatedWorkItemDto: {
             /** Format: uuid */
@@ -3338,6 +3342,8 @@ export interface components {
             order: number;
             /** @default true */
             isActive: boolean;
+            noteTemplate?: null | string;
+            noteVisibility?: components["schemas"]["NoteVisibility"];
         };
         UpdateRoleRequest: {
             name: null | string;

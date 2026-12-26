@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -82,6 +83,30 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         var applied = await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", own.Patch.ToJsonString(), current.Headers.ETag!.ToString());
         Assert.Equal(HttpStatusCode.OK, applied.StatusCode);
         Assert.Equal(1, (await applied.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Priority);
+    }
+
+    [Fact]
+    public async Task Actions_carry_an_optional_note_that_defaults_to_internal()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+
+        var withNote = await ConfigAdmin.PostAsync(Actions, new { key = Unique("vendor"), typeKey = type, name = "Pending vendor", patch = new { priority = 3 }, noteTemplate = "  Waiting on the vendor.  " });
+        var note = await withNote.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct);
+        Assert.Equal(HttpStatusCode.Created, withNote.StatusCode);
+        Assert.Equal(("Waiting on the vendor.", NoteVisibility.Internal), (note!.NoteTemplate, note.NoteVisibility));
+
+        // A note alone is an action; nothing at all isn't.
+        var noteOnly = await ConfigAdmin.PostAsync(Actions, new { key = Unique("chased"), typeKey = type, name = "Chased", patch = new { }, noteTemplate = "Chased the requester.", noteVisibility = "Public" });
+        Assert.Equal(HttpStatusCode.Created, noteOnly.StatusCode);
+        Assert.Equal(NoteVisibility.Public, (await noteOnly.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!.NoteVisibility);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync(Actions, new { key = Unique("empty"), typeKey = type, name = "Empty", patch = new { }, noteTemplate = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync(Actions, new { key = Unique("long"), typeKey = type, name = "Long", patch = new { priority = 1 }, noteTemplate = new string('x', 4001) })).StatusCode);
+
+        // Clearing the template on update removes the note.
+        var current = await ConfigAdmin.GetAsync($"{Actions}/{note.Key}");
+        var cleared = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, $"{Actions}/{note.Key}", new { typeKey = type, name = "Pending vendor", patch = new { priority = 3 } }, current.Headers.ETag!.Tag);
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!.NoteTemplate);
     }
 
     [Fact]

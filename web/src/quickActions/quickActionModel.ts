@@ -2,7 +2,7 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 
 /** Server limits (QuickAction.*). */
-export const quickActionLimits = { name: 100, patch: 4096 } as const;
+export const quickActionLimits = { name: 100, patch: 4096, note: 4000 } as const;
 
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
@@ -11,8 +11,12 @@ export const isValidActionKey = (key: string) => keyPattern.test(key);
 /** Fields people wrote, which a quick action may not overwrite (the server enforces the full list). */
 const forbidden = new Set(["title", "description"]);
 
-/** Parses the patch text an admin typed: a non-empty JSON object, without title or description. */
-export function parsePatch(text: string): { patch: Record<string, unknown> } | { error: string } {
+/**
+ * Parses the patch text an admin typed: a JSON object without title or description, non-empty unless the action
+ * has a note (a note-only action such as "Chased the vendor").
+ */
+export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolean } = {}): { patch: Record<string, unknown> } | { error: string } {
+  if (hasNote && text.trim() === "") return { patch: {} };
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -21,7 +25,7 @@ export function parsePatch(text: string): { patch: Record<string, unknown> } | {
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: "Enter a JSON object of fields to set." };
   const keys = Object.keys(value);
-  if (keys.length === 0) return { error: "Set at least one field." };
+  if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the action a note." };
   const blocked = keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A quick action can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.

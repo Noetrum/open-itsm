@@ -12530,6 +12530,15 @@
           "isActive": {
             "type": "boolean",
             "default": true
+          },
+          "noteTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteVisibility": {
+            "$ref": "#/components/schemas/NoteVisibility"
           }
         }
       },
@@ -14418,7 +14427,9 @@
           "patch",
           "order",
           "isActive",
-          "updatedAt"
+          "updatedAt",
+          "noteTemplate",
+          "noteVisibility"
         ],
         "type": "object",
         "properties": {
@@ -14448,6 +14459,15 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "noteTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteVisibility": {
+            "$ref": "#/components/schemas/NoteVisibility"
           }
         }
       },
@@ -15883,6 +15903,15 @@
           "isActive": {
             "type": "boolean",
             "default": true
+          },
+          "noteTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteVisibility": {
+            "$ref": "#/components/schemas/NoteVisibility"
           }
         }
       },

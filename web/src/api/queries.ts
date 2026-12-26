@@ -316,6 +316,7 @@ export function useDeleteApprovalPolicy() {
 
 export type QuickAction = Schemas["QuickActionDto"];
 export type QuickActionRequest = Schemas["CreateQuickActionRequest"];
+export type NoteVisibility = Schemas["NoteVisibility"];
 
 /** The active quick actions for items of a type (needs workitems.update). */
 export function useQuickActionsForType(typeKey: string, options?: { enabled?: boolean }) {
@@ -350,11 +351,11 @@ export function useSaveQuickAction() {
   return useMutation({
     mutationFn: async ({ request, existing }: { request: QuickActionRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/quick-actions", { body: request }));
-      const { key, typeKey, name, patch, order, isActive } = request;
+      const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility } = request;
       return unwrap(
         await api.PUT("/api/v1/quick-actions/{key}", {
           params: { path: { key }, header: { "If-Match": existing.etag } },
-          body: { typeKey, name, patch, order, isActive },
+          body: { typeKey, name, patch, order, isActive, noteTemplate, noteVisibility },
         }),
       );
     },

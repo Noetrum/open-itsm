@@ -757,6 +757,11 @@ type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-
   grants nothing.
 - A patch may set any patchable field except `title` and `description`. Values are checked when applied,
   since whether a status or assignee is allowed depends on the item. There are at most 200 actions.
+- An action may carry a `noteTemplate` (up to 4000 characters) with a `noteVisibility` (`Internal`, the
+  default, or `Public`). The web app offers the note for editing before applying; the person clicking can
+  change or clear it, and it's posted after the patch through `POST /api/v1/work-items/{id}/notes` as their
+  own note, so it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). An
+  action with a note may have an empty patch, such as "Chased the vendor".
 - In the web app, actions appear as buttons on the work item page, and Configuration Admins edit them
   under **Quick actions**.
 

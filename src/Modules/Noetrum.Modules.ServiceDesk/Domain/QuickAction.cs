@@ -4,8 +4,8 @@ namespace Noetrum.Modules.ServiceDesk.Domain;
 
 /// <summary>
 /// A one-click edit for work items of a type and the types derived from it, such as "Escalate to network team" or
-/// "Mark as pending vendor". Applying one is an ordinary JSON Merge Patch by the person clicking, with their
-/// permissions, row-level access, rules and lifecycle, so a quick action grants nothing.
+/// "Mark as pending vendor". Applying one is an ordinary JSON Merge Patch (and optionally a note) by the person
+/// clicking, with their permissions, row-level access, rules and lifecycle, so a quick action grants nothing.
 /// </summary>
 public sealed class QuickAction
 {
@@ -13,6 +13,7 @@ public sealed class QuickAction
     public const int NameMaxLength = 100;
     public const int PatchMaxLength = 4096;
     public const int MaxCount = 200;
+    public const int NoteMaxLength = 4000;
 
     public QuickAction(Guid id, string key, string typeKey, string name, JsonObject patch, int order, DateTimeOffset createdAt)
     {
@@ -43,6 +44,14 @@ public sealed class QuickAction
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// A note offered when the action is applied, which the person clicking can edit or clear. It's posted as their
+    /// note, so it needs their permission to comment (and, when internal, to read internal notes).
+    /// </summary>
+    public string? NoteTemplate { get; private set; }
+
+    public NoteVisibility NoteVisibility { get; private set; } = NoteVisibility.Internal;
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -53,4 +62,6 @@ public sealed class QuickAction
     {
         (TypeKey, Name, Patch, Order, IsActive, UpdatedAt) = (typeKey, name, patch, order, isActive, now);
     }
+
+    public void SetNote(string? template, NoteVisibility visibility) => (NoteTemplate, NoteVisibility) = (template, visibility);
 }
