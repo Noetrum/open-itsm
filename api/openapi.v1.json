@@ -8708,6 +8708,7 @@
           "currentStage",
           "stages",
           "requestedBy",
+          "requestComment",
           "requestedAt",
           "completedAt",
           "canDecide"
@@ -8743,6 +8744,12 @@
           },
           "requestedBy": {
             "$ref": "#/components/schemas/ApprovalPersonDto"
+          },
+          "requestComment": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "requestedAt": {
             "type": "string",
@@ -8899,7 +8906,8 @@
           "Pending",
           "Approved",
           "Rejected",
-          "Cancelled"
+          "Cancelled",
+          "Superseded"
         ]
       },
       "ApprovalSubjectDto": {

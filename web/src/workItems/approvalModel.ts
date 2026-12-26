@@ -22,7 +22,7 @@ export function approvalTone(status: string): BadgeTone {
 }
 
 export function approvalStatusLabel(status: string): string {
-  const labels: Record<string, string> = { Pending: "Awaiting approval", Approved: "Approved", Rejected: "Rejected", Cancelled: "Withdrawn", Waiting: "Not reached" };
+  const labels: Record<string, string> = { Pending: "Awaiting approval", Approved: "Approved", Rejected: "Rejected", Cancelled: "Withdrawn", Superseded: "Superseded by an edit", Waiting: "Not reached" };
   return labels[status] ?? status;
 }
 

@@ -23,6 +23,7 @@ internal static class ApprovalPolicySeed
             CoreTypeKey = "change",
             ChangeType = (string?)"normal",
             IsActive = true,
+            Revision = 1,
             Stages = new List<ApprovalStage>
             {
                 new("team", "Team approval", ApproverSource.AssignmentGroup),
@@ -40,6 +41,7 @@ internal static class ApprovalPolicySeed
             CoreTypeKey = "change",
             ChangeType = (string?)"emergency",
             IsActive = true,
+            Revision = 1,
             Stages = new List<ApprovalStage>
             {
                 new("ecab", "Emergency change advisory board", ApproverSource.Group, GroupKey: "ecab"),

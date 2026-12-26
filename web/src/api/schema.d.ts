@@ -1687,6 +1687,7 @@ export interface components {
             currentStage: number;
             stages: components["schemas"]["ApprovalStageDto"][];
             requestedBy: components["schemas"]["ApprovalPersonDto"];
+            requestComment: null | string;
             /** Format: date-time */
             requestedAt: string;
             /** Format: date-time */
@@ -1726,7 +1727,7 @@ export interface components {
             decisions: components["schemas"]["ApprovalDecisionDto"][];
         };
         /** @enum {unknown} */
-        ApprovalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
+        ApprovalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled" | "Superseded";
         ApprovalSubjectDto: {
             /** Format: uuid */
             id: string;

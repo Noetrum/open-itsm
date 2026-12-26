@@ -70,5 +70,15 @@ public sealed class ApprovalPolicy
     [AuditIgnore]
     public uint Version { get; private set; }
 
-    public void Touch(DateTimeOffset at) => UpdatedAt = at;
+    /// <summary>
+    /// Goes up with every edit. Approvals remember the revision they were given under, so a change approved under
+    /// an older version of the policy needs approving again.
+    /// </summary>
+    public int Revision { get; private set; } = 1;
+
+    public void Touch(DateTimeOffset at)
+    {
+        UpdatedAt = at;
+        Revision++;
+    }
 }

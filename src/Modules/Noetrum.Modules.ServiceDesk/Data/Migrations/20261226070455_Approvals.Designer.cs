@@ -13,7 +13,7 @@ using NpgsqlTypes;
 namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 {
     [DbContext(typeof(ServiceDeskDbContext))]
-    [Migration("20261226064722_Approvals")]
+    [Migration("20261226070455_Approvals")]
     partial class Approvals
     {
         /// <inheritdoc />
@@ -43,6 +43,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("current_stage");
 
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
                     b.Property<string>("PolicyKey")
                         .IsRequired()
                         .HasMaxLength(63)
@@ -54,6 +58,15 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("policy_name");
+
+                    b.Property<int>("PolicyRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_revision");
+
+                    b.Property<string>("RequestComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("request_comment");
 
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone")
@@ -214,6 +227,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
                     b.Property<string>("Stages")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -254,6 +271,7 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                             IsActive = true,
                             Key = "normal_change",
                             Name = "Normal change",
+                            Revision = 1,
                             Stages = "[{\"key\":\"team\",\"name\":\"Team approval\",\"source\":\"AssignmentGroup\",\"groupKey\":null,\"personId\":null},{\"key\":\"cab\",\"name\":\"Change advisory board\",\"source\":\"Group\",\"groupKey\":\"cab\",\"personId\":null}]",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -267,6 +285,7 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                             IsActive = true,
                             Key = "emergency_change",
                             Name = "Emergency change",
+                            Revision = 1,
                             Stages = "[{\"key\":\"ecab\",\"name\":\"Emergency change advisory board\",\"source\":\"Group\",\"groupKey\":\"ecab\",\"personId\":null}]",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });

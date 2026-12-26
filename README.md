@@ -293,10 +293,19 @@ can't skip approval.
 
 **Requests.** `POST /api/v1/work-items/{id}/approvals` (needs `workitems.update` on the change) asks
 for approval under the matching policy. Every stage's approvers are fixed at that point, so later
-edits to the policy or to group memberships don't change it. The change's requester, its creator and
-whoever asks for approval are never its approvers (separation of duties). If a stage would have no
-approvers, the request is refused. There can be one pending request per change, and the requester can
+edits to group memberships don't change it. The change's requester, its creator, the person it's for,
+its assignee and whoever asks for approval are never its approvers. Each person decides at most one
+stage of a request, so someone in both the team and the CAB can't give both approvals. Service accounts
+are never approvers. If a stage would have no approvers, the request is refused. Whoever becomes
+involved in the change later can't decide it either. There can be one pending request per change, and the requester can
 withdraw it (`POST .../approvals/{approvalId}/cancel`).
+
+**What an approval covers.** An approval is for the change as it was and the policy as it was.
+Editing the description, plans, planned window, risk, impact, change type or assignment group
+supersedes pending and approved requests (status `Superseded`), so approval is needed again. Once
+work has started, those fields are fixed. Move the change back to a status before work starts to edit
+them. Editing a policy, or deleting and recreating it, means approvals given under the old version no
+longer count.
 
 **Decisions.** Stages run in order. One approval completes a stage. One rejection rejects the whole
 request and needs a comment. Deciding needs `workitems.approve` (Team Leads, Service Desk Managers and

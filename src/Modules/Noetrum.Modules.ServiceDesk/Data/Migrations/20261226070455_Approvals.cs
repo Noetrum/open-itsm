@@ -28,7 +28,8 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     stages = table.Column<string>(type: "jsonb", nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
+                    revision = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -42,12 +43,15 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
                     work_item_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    policy_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    policy_revision = table.Column<int>(type: "integer", nullable: false),
                     policy_key = table.Column<string>(type: "character varying(63)", maxLength: 63, nullable: false),
                     policy_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     stages = table.Column<string>(type: "jsonb", nullable: false),
                     current_stage = table.Column<int>(type: "integer", nullable: false),
                     status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                     requested_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    request_comment = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     requested_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     completed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
@@ -114,11 +118,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
             migrationBuilder.InsertData(
                 schema: "servicedesk",
                 table: "approval_policies",
-                columns: new[] { "id", "change_type", "core_type_key", "created_at", "description", "is_active", "key", "name", "stages", "updated_at" },
+                columns: new[] { "id", "change_type", "core_type_key", "created_at", "description", "is_active", "key", "name", "revision", "stages", "updated_at" },
                 values: new object[,]
                 {
-                    { new Guid("0194f3c0-0000-7000-8000-0000000000a1"), "normal", "change", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Assessed by the team doing the work, then authorized by the change advisory board.", true, "normal_change", "Normal change", "[{\"key\":\"team\",\"name\":\"Team approval\",\"source\":\"AssignmentGroup\",\"groupKey\":null,\"personId\":null},{\"key\":\"cab\",\"name\":\"Change advisory board\",\"source\":\"Group\",\"groupKey\":\"cab\",\"personId\":null}]", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)) },
-                    { new Guid("0194f3c0-0000-7000-8000-0000000000a2"), "emergency", "change", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Authorized quickly by the emergency change advisory board.", true, "emergency_change", "Emergency change", "[{\"key\":\"ecab\",\"name\":\"Emergency change advisory board\",\"source\":\"Group\",\"groupKey\":\"ecab\",\"personId\":null}]", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)) }
+                    { new Guid("0194f3c0-0000-7000-8000-0000000000a1"), "normal", "change", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Assessed by the team doing the work, then authorized by the change advisory board.", true, "normal_change", "Normal change", 1, "[{\"key\":\"team\",\"name\":\"Team approval\",\"source\":\"AssignmentGroup\",\"groupKey\":null,\"personId\":null},{\"key\":\"cab\",\"name\":\"Change advisory board\",\"source\":\"Group\",\"groupKey\":\"cab\",\"personId\":null}]", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)) },
+                    { new Guid("0194f3c0-0000-7000-8000-0000000000a2"), "emergency", "change", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Authorized quickly by the emergency change advisory board.", true, "emergency_change", "Emergency change", 1, "[{\"key\":\"ecab\",\"name\":\"Emergency change advisory board\",\"source\":\"Group\",\"groupKey\":\"ecab\",\"personId\":null}]", new DateTimeOffset(new DateTime(2026, 12, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)) }
                 });
 
             migrationBuilder.CreateIndex(

@@ -41,7 +41,7 @@ export function WorkItemApprovals({ workItemId, canRequest }: WorkItemApprovalsP
       ) : approvals.isPending ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Not requested. Normal and emergency changes need approval before work starts.</p>
+        <p className="text-sm text-muted-foreground">Not requested. Normal and emergency changes need approval before work starts, and editing the plan, window, risk, type or team afterwards needs it again.</p>
       ) : (
         <div className="grid gap-3">
           {list.map((approval) => (

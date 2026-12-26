@@ -33,6 +33,7 @@ function approval(overrides: Partial<Approval> = {}): Approval {
       { key: "cab", name: "Change advisory board", source: "Group", status: "Waiting", approvers: [person("p-2", "Cam Cab")], decisions: [] },
     ],
     requestedBy: person("p-0", "Mia Manager"),
+    requestComment: "Needed before the audit",
     requestedAt: "2026-12-26T10:00:00Z",
     completedAt: null,
     canDecide: false,
@@ -59,6 +60,7 @@ describe("approval model", () => {
 
   it("labels and colors states, keeping unknown ones neutral", () => {
     expect(approvalStatusLabel("Cancelled")).toBe("Withdrawn");
+    expect(approvalStatusLabel("Superseded")).toBe("Superseded by an edit");
     expect(approvalStatusLabel("Escalated")).toBe("Escalated");
     expect(approvalTone("Approved")).toBe("success");
     expect(approvalTone("Escalated")).toBe("neutral");
@@ -78,6 +80,7 @@ describe("WorkItemApprovals", () => {
     render(<WorkItemApprovals workItemId="w-1" canRequest />);
     expect(screen.queryByRole("button", { name: "Request approval" })).toBeNull();
     expect(screen.getByText("Approvers: Lee Lead")).toBeInTheDocument();
+    expect(screen.getByText("Needed before the audit")).toBeInTheDocument();
     expect(screen.getByText("Not reached")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
     expect(mutate).toHaveBeenCalledWith({ action: "cancel", approvalId: "a-1" });

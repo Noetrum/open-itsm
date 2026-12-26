@@ -9,6 +9,9 @@ public enum ApprovalStatus
     Approved = 1,
     Rejected = 2,
     Cancelled = 3,
+
+    /// <summary>The change was edited materially (plans, window, risk, type, team) after approval was requested.</summary>
+    Superseded = 4,
 }
 
 public enum ApprovalVerdict
@@ -30,10 +33,18 @@ public sealed class Approval
     /// <summary>Most approvers one stage can have, so a large group doesn't make an unbounded request.</summary>
     public const int MaxApproversPerStage = 100;
 
-    public Approval(Guid id, Guid workItemId, string policyKey, string policyName, List<ApprovalStage> stages, Guid requestedById, DateTimeOffset requestedAt)
+    public Approval(Guid id, Guid workItemId, ApprovalPolicy policy, Guid requestedById, string? comment, DateTimeOffset requestedAt)
+        : this(id, workItemId, policy.Id, policy.Revision, policy.Key, policy.Name, [.. policy.Stages], requestedById, requestedAt)
+    {
+        RequestComment = comment;
+    }
+
+    private Approval(Guid id, Guid workItemId, Guid policyId, int policyRevision, string policyKey, string policyName, List<ApprovalStage> stages, Guid requestedById, DateTimeOffset requestedAt)
     {
         Id = id;
         WorkItemId = workItemId;
+        PolicyId = policyId;
+        PolicyRevision = policyRevision;
         PolicyKey = policyKey;
         PolicyName = policyName;
         Stages = stages;
@@ -44,6 +55,11 @@ public sealed class Approval
     public Guid Id { get; private init; }
 
     public Guid WorkItemId { get; private init; }
+
+    /// <summary>The policy and its revision when approval was requested; only an approval under the current revision counts.</summary>
+    public Guid PolicyId { get; private init; }
+
+    public int PolicyRevision { get; private init; }
 
     public string PolicyKey { get; private init; }
 
@@ -57,6 +73,8 @@ public sealed class Approval
     public ApprovalStatus Status { get; private set; }
 
     public Guid RequestedById { get; private init; }
+
+    public string? RequestComment { get; private init; }
 
     public DateTimeOffset RequestedAt { get; private init; }
 
@@ -101,6 +119,19 @@ public sealed class Approval
         }
 
         Status = ApprovalStatus.Cancelled;
+        CompletedAt = at;
+        return true;
+    }
+
+    /// <summary>Voids a pending or approved request because what was approved has changed.</summary>
+    public bool Supersede(DateTimeOffset at)
+    {
+        if (Status is not (ApprovalStatus.Pending or ApprovalStatus.Approved))
+        {
+            return false;
+        }
+
+        Status = ApprovalStatus.Superseded;
         CompletedAt = at;
         return true;
     }

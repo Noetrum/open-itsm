@@ -65,7 +65,7 @@ public sealed partial class ApprovalService(
         var pending = await db.Approvals.AsNoTracking()
             .Where(a => a.Status == ApprovalStatus.Pending)
             .Where(a => db.ApprovalApprovers.Any(p => p.ApprovalId == a.Id && p.Stage == a.CurrentStage && p.PersonId == me))
-            .Where(a => !db.ApprovalDecisions.Any(d => d.ApprovalId == a.Id && d.Stage == a.CurrentStage && d.PersonId == me))
+            .Where(a => !db.ApprovalDecisions.Any(d => d.ApprovalId == a.Id && d.PersonId == me))
             .OrderBy(a => a.Id)
             .Take(MaxApprovalsListed)
             .ToListAsync(cancellationToken);
@@ -113,13 +113,18 @@ public sealed partial class ApprovalService(
             return WorkItemError.Conflict($"No approval policy covers '{item.ChangeType}' changes, so this change needs no approval.");
         }
 
-        if (await db.Approvals.AnyAsync(a => a.WorkItemId == workItemId && a.Status == ApprovalStatus.Approved && a.PolicyKey == policy.Key, cancellationToken))
+        if (await ApprovalGate.IsApprovedAsync(db, workItemId, policy, cancellationToken))
         {
             return WorkItemError.Conflict("The change is already approved.");
         }
 
-        // Whoever the change is for, raised it or asks for approval can't approve it.
-        var excluded = new HashSet<Guid> { me, item.RequesterId, item.CreatedById };
+        var comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+        if (comment is { Length: > Approval.CommentMaxLength })
+        {
+            return WorkItemError.Invalid("comment", $"At most {Approval.CommentMaxLength} characters.");
+        }
+
+        var excluded = Involved(item, me);
         var approversByStage = new List<IReadOnlyList<Guid>>();
         for (var stage = 0; stage < policy.Stages.Count; stage++)
         {
@@ -133,7 +138,7 @@ public sealed partial class ApprovalService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var approval = new Approval(OrderedIds.Next(now), workItemId, policy.Key, policy.Name, [.. policy.Stages], me, now);
+        var approval = new Approval(OrderedIds.Next(now), workItemId, policy, me, comment, now);
         db.Approvals.Add(approval);
         for (var stage = 0; stage < approversByStage.Count; stage++)
         {
@@ -202,11 +207,24 @@ public sealed partial class ApprovalService(
             return WorkItemError.Forbidden("You aren't an approver of the stage awaiting a decision.");
         }
 
+        // One person, one decision: someone in both the team and the CAB can't approve both stages.
+        if (await db.ApprovalDecisions.AnyAsync(d => d.ApprovalId == approvalId && d.PersonId == me, cancellationToken))
+        {
+            return WorkItemError.Forbidden("You already decided an earlier stage of this approval; another approver has to decide this one.");
+        }
+
+        // The item may have changed hands since approval was requested: whoever is involved now can't decide.
+        var item = await db.WorkItems.AsNoTracking().SingleAsync(w => w.Id == workItemId, cancellationToken);
+        if (Involved(item, approval.RequestedById).Contains(me))
+        {
+            return WorkItemError.Forbidden("You are the change's requester, creator, assignee or the person it is for, so you can't approve it.");
+        }
+
         var now = timeProvider.GetUtcNow();
         db.ApprovalDecisions.Add(new ApprovalDecision(OrderedIds.Next(now), approvalId, stage, me, verdict, comment, now));
         approval.Apply(verdict, now);
 
-        var typeKey = await db.WorkItems.Where(w => w.Id == workItemId).Select(w => w.TypeKey).SingleAsync(cancellationToken);
+        var typeKey = item.TypeKey;
         var next = approval.Status == ApprovalStatus.Pending
             ? await db.ApprovalApprovers.Where(p => p.ApprovalId == approvalId && p.Stage == approval.CurrentStage).Select(p => p.PersonId).ToListAsync(cancellationToken)
             : [];
@@ -286,7 +304,7 @@ public sealed partial class ApprovalService(
                     return ([], $"{stage.Name} is given by the change's team: assign the change to a group first.");
                 }
 
-                candidates = await contacts.GetActiveMemberIdsAsync(groupId, Approval.MaxApproversPerStage + excluded.Count, cancellationToken);
+                candidates = await PeopleOnlyAsync(await contacts.GetActiveMemberIdsAsync(groupId, Approval.MaxApproversPerStage + excluded.Count, cancellationToken), cancellationToken);
                 from = "the assigned group";
                 break;
             case ApproverSource.Group:
@@ -295,7 +313,7 @@ public sealed partial class ApprovalService(
                     return ([], $"{stage.Name} is given by the group '{stage.GroupKey}', which doesn't exist. Ask an administrator to create it or change the approval policy.");
                 }
 
-                candidates = await contacts.GetActiveMemberIdsAsync(group.Id, Approval.MaxApproversPerStage + excluded.Count, cancellationToken);
+                candidates = await PeopleOnlyAsync(await contacts.GetActiveMemberIdsAsync(group.Id, Approval.MaxApproversPerStage + excluded.Count, cancellationToken), cancellationToken);
                 from = $"the group '{group.Name}'";
                 break;
             case ApproverSource.Person:
@@ -312,6 +330,30 @@ public sealed partial class ApprovalService(
         return approvers.Count == 0
             ? ([], $"No one can give {stage.Name}: {from} has no active members other than the people the change is for or who asked for approval.")
             : (approvers, null);
+    }
+
+    /// <summary>Who the change involves, and so may never approve it (separation of duties).</summary>
+    private static HashSet<Guid> Involved(WorkItem item, Guid askedBy)
+    {
+        var involved = new HashSet<Guid> { askedBy, item.RequesterId, item.CreatedById };
+        if (item.RequestedForId is { } requestedFor)
+        {
+            involved.Add(requestedFor);
+        }
+
+        if (item.AssigneeId is { } assignee)
+        {
+            involved.Add(assignee);
+        }
+
+        return involved;
+    }
+
+    /// <summary>Drops integrations' service accounts: approval is a person's judgement.</summary>
+    private async Task<IReadOnlyList<Guid>> PeopleOnlyAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
+    {
+        var people = await directory.GetPeopleAsync([.. ids], cancellationToken);
+        return [.. ids.Where(id => people.TryGetValue(id, out var p) && p.IsActive && p.Kind == PersonKind.Person)];
     }
 
     private async Task<IReadOnlyList<ApprovalDto>> ToDtosAsync(List<Approval> approvals, Actor actor, CancellationToken cancellationToken)
@@ -340,8 +382,8 @@ public sealed partial class ApprovalService(
                 [.. decisions.Where(d => d.ApprovalId == a.Id && d.Stage == index).Select(d => new ApprovalDecisionDto(Person(d.PersonId), d.Verdict, d.Comment, d.DecidedAt))])).ToList();
             var canDecide = canApprove && a.Status == ApprovalStatus.Pending && actor.PersonId is { } me
                 && approvers.Any(p => p.ApprovalId == a.Id && p.Stage == a.CurrentStage && p.PersonId == me)
-                && !decisions.Any(d => d.ApprovalId == a.Id && d.Stage == a.CurrentStage && d.PersonId == me);
-            return new ApprovalDto(a.Id, a.WorkItemId, a.PolicyKey, a.PolicyName, a.Status, a.CurrentStage, stages, Person(a.RequestedById), a.RequestedAt, a.CompletedAt, canDecide);
+                && !decisions.Any(d => d.ApprovalId == a.Id && d.PersonId == me);
+            return new ApprovalDto(a.Id, a.WorkItemId, a.PolicyKey, a.PolicyName, a.Status, a.CurrentStage, stages, Person(a.RequestedById), a.RequestComment, a.RequestedAt, a.CompletedAt, canDecide);
         })];
     }
 
@@ -362,6 +404,7 @@ public sealed partial class ApprovalService(
             ApprovalStatus.Pending => "Pending",
             ApprovalStatus.Rejected => "Rejected",
             ApprovalStatus.Cancelled => "Cancelled",
+            ApprovalStatus.Superseded => "Superseded",
             _ => "Approved",
         };
     }

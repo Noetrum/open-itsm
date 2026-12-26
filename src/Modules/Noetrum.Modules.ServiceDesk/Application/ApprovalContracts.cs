@@ -34,6 +34,7 @@ public sealed record UpdateApprovalPolicyRequest(
     IReadOnlyList<ApprovalStage>? Stages = null);
 
 /// <summary>Asks for approval under the policy that matches the item now.</summary>
+/// <param name="Comment">Shown to the approvers, e.g. why the change is needed now.</param>
 public sealed record RequestApprovalRequest(string? Comment = null);
 
 /// <param name="Comment">Required when rejecting, so the requester knows what to change.</param>
@@ -62,6 +63,7 @@ public sealed record ApprovalDto(
     int CurrentStage,
     IReadOnlyList<ApprovalStageDto> Stages,
     ApprovalPersonDto RequestedBy,
+    string? RequestComment,
     DateTimeOffset RequestedAt,
     DateTimeOffset? CompletedAt,
     bool CanDecide);

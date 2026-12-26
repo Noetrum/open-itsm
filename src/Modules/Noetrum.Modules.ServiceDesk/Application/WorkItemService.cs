@@ -128,7 +128,7 @@ public sealed partial class WorkItemService(
 
         var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
         await ValidateRequestedForAsync(item, previous: null, ruleErrors, cancellationToken);
-        if (await ApprovalGate.RefusalAsync(db, item, previousStatus: null, previousChangeType: null, cancellationToken) is { } unapproved)
+        if (await ApprovalGate.RefusalAsync(db, item, previousStatus: null, materialEdit: false, cancellationToken) is { } unapproved)
         {
             AddError(ruleErrors, "status", unapproved);
         }
@@ -384,7 +384,10 @@ public sealed partial class WorkItemService(
             }
         }
 
-        if (await ApprovalGate.RefusalAsync(db, item, previousStatus, previous[CoreTypeFields.ChangeType]?.GetValue<string>(), cancellationToken) is { } unapproved)
+        var current = ToRecord(item);
+        var materialEdit = ApprovalPolicyService.SupportedCoreTypes.Contains(item.CoreTypeKey)
+            && ApprovalGate.MaterialFields.Any(f => !JsonNode.DeepEquals(previous[f], current[f]));
+        if (await ApprovalGate.RefusalAsync(db, item, previousStatus, materialEdit, cancellationToken) is { } unapproved)
         {
             AddError(ruleErrors, "status", unapproved);
         }
@@ -408,6 +411,11 @@ public sealed partial class WorkItemService(
 
         // The UPDATE carries "WHERE xmin = <If-Match>", so a write that lands between our read and
         // this save is detected by the database rather than silently overwritten.
+        if (materialEdit && await ApprovalGate.SupersedeAsync(db, item, actor?.PersonId, now, cancellationToken) > 0)
+        {
+            LogApprovalSuperseded(logger, id);
+        }
+
         entry.Property(w => w.Version).OriginalValue = expectedVersion;
         try
         {
@@ -1009,6 +1017,9 @@ public sealed partial class WorkItemService(
 
     [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Concurrency conflict on work item {WorkItemId}")]
     private static partial void LogConflict(ILogger logger, Guid workItemId);
+
+    [LoggerMessage(EventId = 4007, Level = LogLevel.Information, Message = "Work item {WorkItemId} was edited materially; its approval requests were superseded")]
+    private static partial void LogApprovalSuperseded(ILogger logger, Guid workItemId);
 
     [LoggerMessage(EventId = 4005, Level = LogLevel.Error, Message = "Work item type {TypeKey} has no usable lifecycle")]
     private static partial void LogNoLifecycle(ILogger logger, string typeKey);

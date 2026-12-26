@@ -178,6 +178,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             approval.Property(a => a.Id).ValueGeneratedNever();
             approval.Property(a => a.PolicyKey).HasMaxLength(ApprovalPolicy.KeyMaxLength);
             approval.Property(a => a.PolicyName).HasMaxLength(ApprovalPolicy.NameMaxLength);
+            approval.Property(a => a.RequestComment).HasMaxLength(Approval.CommentMaxLength);
             approval.Property(a => a.Status).HasConversion<string>().HasMaxLength(32);
             approval.Property(a => a.Stages)
                 .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<ApprovalStage>>(v, StageJson) ?? new List<ApprovalStage>(), stages)

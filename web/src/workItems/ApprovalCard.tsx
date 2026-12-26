@@ -74,6 +74,7 @@ export function ApprovalCard({ approval, canWithdraw }: { approval: Approval; ca
           </Button>
         )}
       </div>
+      {approval.requestComment && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{approval.requestComment}</p>}
       <ol className="grid gap-2">
         {approval.stages.map((stage, index) => (
           <li key={stage.key} className="grid gap-1 text-sm">
