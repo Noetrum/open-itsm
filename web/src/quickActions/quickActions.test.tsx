@@ -32,6 +32,9 @@ describe("quick action model", () => {
     expect(parsePatch("[1]")).toHaveProperty("error");
     expect(parsePatch("{}")).toHaveProperty("error");
     expect(parsePatch('{"title": "x"}')).toEqual({ error: "A quick action can't set title." });
+    // Indentation doesn't count against the limit.
+    expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4000) } }, null, 8))).toHaveProperty("patch");
+    expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4100) } }))).toHaveProperty("error");
     expect(describePatch({ priority: 1, ext: { tier: "gold" } })).toBe('priority 1, ext {"tier":"gold"}');
   });
 });
@@ -67,6 +70,13 @@ describe("QuickActionsPage", () => {
   beforeEach(() => {
     state.save.mockClear();
     state.actions = [escalate];
+  });
+
+  it("doesn't let another action be opened while one is being edited", async () => {
+    const user = userEvent.setup();
+    render(<QuickActionsPage />);
+    await user.click(screen.getByRole("button", { name: "Edit Escalate" }));
+    expect(screen.getByRole("button", { name: "Edit Escalate" })).toBeDisabled();
   });
 
   it("lists actions and creates one from a checked patch", async () => {

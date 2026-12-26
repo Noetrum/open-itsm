@@ -24,7 +24,8 @@ export function parsePatch(text: string): { patch: Record<string, unknown> } | {
   if (keys.length === 0) return { error: "Set at least one field." };
   const blocked = keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A quick action can't set ${blocked.join(" or ")}.` };
-  if (text.length > quickActionLimits.patch) return { error: `At most ${quickActionLimits.patch} characters.` };
+  // Measured as compact JSON, as the server does, so indentation doesn't count.
+  if (JSON.stringify(value).length > quickActionLimits.patch) return { error: `At most ${quickActionLimits.patch} characters of JSON.` };
   return { patch: value as Record<string, unknown> };
 }
 

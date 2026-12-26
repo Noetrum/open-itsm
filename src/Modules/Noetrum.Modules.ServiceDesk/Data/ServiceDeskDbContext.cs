@@ -83,6 +83,11 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);
+
+            // Dashboards count open items by state and type, and items created or resolved in a window.
+            item.HasIndex(w => new { w.StateCategory, w.CoreTypeKey });
+            item.HasIndex(w => w.CreatedAt);
+            item.HasIndex(w => w.ResolvedAt).HasFilter("resolved_at IS NOT NULL");
         });
 
         modelBuilder.Entity<WorkItemRelation>(relation =>

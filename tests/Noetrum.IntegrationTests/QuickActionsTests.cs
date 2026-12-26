@@ -114,6 +114,10 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         Assert.Contains("key", (await ErrorsAsync(new { priority = 1 }, key: "Bad Key")).Select(p => p.Key));
         Assert.Contains("typeKey", (await ErrorsAsync(new { priority = 1 }, typeKey: "server")).Select(p => p.Key));
 
+        // The size limit counts characters as written, not JSON escapes of non-ASCII text.
+        await CreateActionAsync(Unique("accents"), type, new { ext = new { note = new string('é', 1500) } });
+        Assert.Contains("patch", (await ErrorsAsync(new { ext = new { note = new string('é', 4100) } })).Select(p => p.Key));
+
         var action = await CreateActionAsync(Unique("pending"), type, new { status = "pending", impact = 2 });
         Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.PostAsync(Actions, new { key = action.Key, typeKey = type, name = "Again", patch = new { priority = 1 } })).StatusCode);
 

@@ -711,6 +711,9 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.HasIndex("Category")
                         .HasDatabaseName("ix_work_items_category");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_work_items_created_at");
+
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_work_items_created_by_id");
 
@@ -724,6 +727,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.HasIndex("RequesterId")
                         .HasDatabaseName("ix_work_items_requester_id");
 
+                    b.HasIndex("ResolvedAt")
+                        .HasDatabaseName("ix_work_items_resolved_at")
+                        .HasFilter("resolved_at IS NOT NULL");
+
                     b.HasIndex("SearchVector")
                         .HasDatabaseName("ix_work_items_search_vector");
 
@@ -734,6 +741,9 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 
                     b.HasIndex("TypeKey")
                         .HasDatabaseName("ix_work_items_type_key");
+
+                    b.HasIndex("StateCategory", "CoreTypeKey")
+                        .HasDatabaseName("ix_work_items_state_category_core_type_key");
 
                     b.ToTable("work_items", "servicedesk");
                 });

@@ -164,6 +164,10 @@ export function useUpdateWorkItem(id: string) {
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+    // After a conflict, reload the item so the next attempt starts from its current version.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 412) void queryClient.invalidateQueries({ queryKey: ["work-items", "item", id] });
+    },
   });
 }
 

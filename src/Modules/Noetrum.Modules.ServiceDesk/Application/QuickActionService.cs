@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -205,11 +206,14 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         {
             errors["patch"] = ["'ext' must be an object of extension fields."];
         }
-        else if (patch.ToJsonString().Length > QuickAction.PatchMaxLength)
+        else if (patch.ToJsonString(CompactJson).Length > QuickAction.PatchMaxLength)
         {
             errors["patch"] = [$"The patch can be at most {QuickAction.PatchMaxLength} characters of JSON."];
         }
     }
+
+    // Measures what an admin wrote, as the web app does: non-ASCII text isn't inflated to \uXXXX escapes. Only used for length.
+    private static readonly JsonSerializerOptions CompactJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static QuickActionDto ToDto(QuickAction a) => new(a.Id, a.Key, a.TypeKey, a.Name, (JsonObject)a.Patch.DeepClone(), a.Order, a.IsActive, a.UpdatedAt);
 

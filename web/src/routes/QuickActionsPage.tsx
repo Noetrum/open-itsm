@@ -16,7 +16,10 @@ function useWorkItemTypes() {
 
 type FormProps = { initial?: QuickAction; etag?: string; onDone: () => void };
 
-function QuickActionForm({ initial, etag, onDone }: FormProps) {
+function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
+  // The version the form's values came from, fixed when it opens: a refetch mustn't pair old values with a newer
+  // ETag, or saving would silently overwrite someone else's change instead of failing with 412.
+  const [etag] = useState(shownEtag);
   const types = useWorkItemTypes();
   const save = useSaveQuickAction();
   const [key, setKey] = useState(initial?.key ?? "");
@@ -142,7 +145,7 @@ export function QuickActionsPage() {
         {editing === null && <Button onClick={() => setEditing("new")}>New quick action</Button>}
       </div>
       {editing !== null && (
-        <Card>{editing === "new" ? <QuickActionForm onDone={() => setEditing(null)} /> : <EditQuickAction actionKey={editing} onDone={() => setEditing(null)} />}</Card>
+        <Card>{editing === "new" ? <QuickActionForm onDone={() => setEditing(null)} /> : <EditQuickAction key={editing} actionKey={editing} onDone={() => setEditing(null)} />}</Card>
       )}
       {actions.isPending ? (
         <p className="text-muted-foreground">Loading…</p>
@@ -173,7 +176,7 @@ export function QuickActionsPage() {
                 <TableCell className="max-w-md truncate font-mono text-xs">{describePatch(a.patch)}</TableCell>
                 <TableCell>{a.order}</TableCell>
                 <TableCell>
-                  <Button variant="outline" size="sm" onClick={() => setEditing(a.key)} aria-label={`Edit ${a.name}`}>
+                  <Button variant="outline" size="sm" disabled={editing !== null} onClick={() => setEditing(a.key)} aria-label={`Edit ${a.name}`}>
                     Edit
                   </Button>
                 </TableCell>
