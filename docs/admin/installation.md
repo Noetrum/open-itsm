@@ -1,0 +1,191 @@
+# Installation and settings
+
+Noetrum is one ASP.NET Core application (the API, which also serves the web app) backed by PostgreSQL, plus an
+OpenID Connect identity provider you already run or choose. Optional: an SMTP relay for outgoing email and a
+Microsoft 365 mailbox for email intake.
+
+## Try it locally
+
+[`deploy/README.md`](../../deploy/README.md) runs the whole stack (PostgreSQL, Keycloak with a sample realm,
+Mailpit) with .NET Aspire or `docker compose`. Neither is a production deployment: Keycloak runs in dev mode with
+well-known test passwords. To fill a test environment with demo data, see [Sample data](#sample-data).
+
+## Production checklist
+
+1. **PostgreSQL 17** (16 works) with a dedicated database and login. Each module keeps its tables in its own schema.
+2. **Identity provider**: register the API and the web app as described in [Identity and sign-in](identity.md).
+3. **Container image**: build `deploy/Dockerfile` (it builds the web app into the API image) and run it behind
+   HTTPS. Set `ASPNETCORE_ENVIRONMENT=Production`.
+4. **Settings**: at least the connection string, `Oidc__Authority`, `Oidc__Audience` and one entry in
+   `Security__BootstrapAdmins` for the first sign-in. Supply secrets (database password, SMTP password, Graph
+   client secret) through environment variables or a secret store, never a committed settings file.
+5. **Migrations**: apply them as a deploy step, or set `Database__ApplyMigrationsOnStartup=true` on a single
+   instance (see [Database](#database)).
+6. **Reverse proxy**: list it in `ForwardedHeaders__TrustedProxies` (see [Reverse proxies](#reverse-proxies)).
+7. **First administrator**: sign in as the bootstrap admin, assign real roles ([Roles and access](access.md)),
+   then remove the bootstrap entry.
+
+## Database
+
+- The connection string is `ConnectionStrings__noetrum` (the name .NET Aspire injects).
+- `Database__ApplyMigrationsOnStartup` applies pending migrations when the app starts. Convenient for one instance;
+  with several, apply migrations once from a deploy step so instances don't race.
+- Some built-in rows (for example values added to built-in value lists in later releases) can't come from
+  migrations without overwriting your edits, so they are added at startup by *startup seeds*. They run when
+  `Database__RunStartupSeeds` is `true`, or, if it is unset, whenever migrations are applied on startup. If a deploy
+  step applies migrations, set `Database__RunStartupSeeds=true` on the app.
+- Never edit tables directly: the audit log, row versions and the outbox all assume changes go through the app.
+
+## Reverse proxies
+
+By default no `X-Forwarded-For` or `X-Forwarded-Proto` header is believed, so callers can't spoof their address.
+Behind a proxy, list it, or every request appears to come from the proxy and per-integration
+[allowed networks](integrations.md#allowed-networks) can't tell callers apart:
+
+```bash
+ForwardedHeaders__TrustedProxies__0=10.0.0.5        # or a range that holds nothing but proxies: 10.0.0.0/24
+ForwardedHeaders__ForwardLimit=1                     # proxies (hops) to unwind
+```
+
+## Web app
+
+The API serves the web app from the same origin, with a strict Content Security Policy. Sign-in settings reach the
+browser at runtime through `/app-config.json`, so one image works with any identity provider:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `WebApp__Enabled` | `true` | `false` serves the API only |
+| `WebApp__OidcAuthority` | `Oidc__Authority` | The issuer as browsers reach it, when the API reaches the provider at another address |
+| `WebApp__OidcClientId` | `noetrum-web` | The public (PKCE) client the web app signs in with |
+| `WebApp__DocsBaseUrl` | this guide on GitHub | Where the in-app **Help** links point; set it to your own copy of `docs/admin` |
+
+## Sample data
+
+For a demo or test environment, load a small sample organisation:
+
+```bash
+NOETRUM_SAMPLE_DATA=true docker compose -f deploy/docker-compose.yml up --build      # compose
+dotnet user-secrets set SampleData:Load true --project src/Noetrum.AppHost           # Aspire
+```
+
+or set `SampleData__Load=true` yourself. It loads, once:
+
+- **People and teams**: the sample Keycloak realm's users (sign in as `agent`, `lead`, `manager`, `user`, ... to
+  see their own queues and tickets) plus a few requesters, and the groups Service Desk, Network, Server Team,
+  Applications, `network-approvers`, `cab` and `ecab`.
+- **CMDB**: four business services (email, payroll, VPN, website) with the applications, database, servers and
+  network devices behind them, related to each other, plus end-user laptops, with the built-in attributes filled in.
+- **Tickets**: incidents (including a major incident), service requests, a known-error problem and changes, in
+  different states, with notes, linked CIs and incident → problem → change relations. They're created through the
+  normal rules and lifecycles, so SLA timers and the audit trail work; all of them are created at load time.
+- **Knowledge**: published self-service and internal articles, some linked to tickets.
+
+It only loads into a database with no work items, configuration items or knowledge articles, and refuses to start
+when `ASPNETCORE_ENVIRONMENT` is `Production` unless `SampleData__AllowInProduction=true` is also set (the compose
+file sets both from `NOETRUM_SAMPLE_DATA`). Sample people belong to the token issuer `SampleData__Issuer`, which
+defaults to `WebApp__OidcAuthority`, then `Oidc__Authority`. Don't enable it on a real installation.
+
+## Settings reference
+
+Settings use the standard .NET configuration sources: `appsettings.json`, then environment variables (`__` separates
+levels, `Section__Name=value`), then command-line arguments. Durations are `hh:mm:ss` or `d.hh:mm:ss`. Defaults
+shown are what applies when the setting is absent. Invalid settings stop the app at startup with a message naming
+the setting.
+
+### Core
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `ConnectionStrings__noetrum` | (required) | PostgreSQL connection string |
+| `Database__ApplyMigrationsOnStartup` | `false` | Apply pending migrations at startup |
+| `Database__RunStartupSeeds` | follows the above | Add built-in rows at startup; see [Database](#database) |
+| `Oidc__Authority` | (required) | Issuer URL of your identity provider |
+| `Oidc__Audience` | (required) | Expected `aud` claim of API access tokens |
+| `Oidc__RequireHttpsMetadata` | `true` | Only turn off for local development |
+| `ApiDocs__Enabled` | `false` | Serve the OpenAPI document and the Scalar reference at `/scalar` anonymously |
+| `SampleData__Load` | `false` | Load the [sample organisation](#sample-data) into an empty database |
+| `SampleData__AllowInProduction` | `false` | Allow that in the Production environment (demo installations) |
+| `ForwardedHeaders__TrustedProxies` | none | See [Reverse proxies](#reverse-proxies) |
+| `ForwardedHeaders__ForwardLimit` | `1` | Proxy hops to unwind |
+
+### Security and people
+
+See [Identity and sign-in](identity.md) for how these fit together.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Security__BootstrapAdmins` | none | Subjects granted System Administrator so the first admin can sign in; remove once real assignments exist |
+| `Security__SubjectClaimType` | `sub` | Claim identifying a person |
+| `Security__GroupClaimType` | `groups` | Claim listing a person's identity provider groups |
+| `Security__GroupRoleMappings__<group>` | none | Identity provider group → built-in role keys |
+| `Security__AllowPrivilegedGroupMappings` | `false` | Allow mapping groups to privileged roles |
+| `Security__ServicePrincipalClaims` | none | Extra claim type/value pairs marking a token as an integration (Entra `idtyp=app` is always recognised) |
+| `Security__ClientIdClaimTypes` | `azp`, `appid`, `client_id` | Claims holding an integration's client id |
+| `People__ClaimSyncInterval` | `00:05:00` | How often linked group memberships are reconciled with token claims |
+| `People__DisplayNameClaimType` | `name` | Display name claim |
+| `People__EmailClaimType` | `email` | Email claim |
+| `People__EmailVerifiedClaimType` | `email_verified` | Claim saying the provider verified the address |
+| `People__TrustUnverifiedEmail` | `false` | Let email intake match unverified addresses (only for providers that own the address but never send `email_verified`) |
+
+### Service desk
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Sla__RunWorker` | `true` | Run the warning and breach worker in this process |
+| `Sla__PollInterval` | `00:00:30` | How often timers are checked |
+| `Sla__WarningPercent` | `75` | Warn once this share of a target is used; `0` turns warnings off |
+| `Approvals__RunReminders` | `true` | Send approval reminders from this process |
+| `Approvals__ReminderAfter` | `1.00:00:00` | Wait before the first reminder, and between reminders |
+| `Approvals__MaxReminders` | `3` | Reminders per stage; `0` turns them off |
+| `Approvals__ExpireAfter` | off | Expire a stage still waiting after this long |
+| `Alerts__MaxIncidentsPerHour` | `3` | Incidents one monitoring alert may open per hour; `0` turns the limit off |
+| `Cmdb__MaxRelationshipsPerItem` | `500` | Relationships per configuration item |
+| `Cmdb__MaxLinksPerWorkItem` | `100` | Configuration items per work item |
+| `Automation__Enabled` | `true` | Turn all automation off without deleting rules |
+| `Automation__MaxChainDepth` | `3` | Rules reacting to rules, at most this deep |
+| `Automation__RunScheduler` | `true` | Run scheduled rules from this process |
+| `Automation__SchedulerPollInterval` | `00:01:00` | How often due scheduled rules are looked for |
+| `Automation__MaxScheduledItemsPerRun` | `100` | Work items one scheduled run acts on |
+| `Automation__MaxScheduledCandidates` | `1000` | Matching items one scheduled run looks at |
+
+### Email
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Notifications__Email__Enabled` | `false` | Send email notifications (otherwise in-app only) |
+| `Notifications__Email__AppBaseUrl` | (needed for links) | Public address of the web app, for links in emails |
+| `Notifications__Email__From` | (required when enabled) | Sender, e.g. `Noetrum <itsm@example.com>` |
+| `Notifications__Email__Smtp__Host` / `Port` | — / `587` | SMTP relay |
+| `Notifications__Email__Smtp__Security` | `StartTls` | `StartTls`, or `None` for a local relay or development mail catcher |
+| `Notifications__Email__Smtp__Username` / `Password` | none | Leave empty for a relay without sign-in; supply the password as a secret |
+| `Notifications__MaxGroupRecipients` | `50` | Larger groups aren't emailed member by member |
+| `EmailIntake__*` | off | See [Email intake](email-and-alerts.md#email-intake) |
+
+### Integrations
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Integrations__RateLimits__ClientPerMinute` | `600` | Default per integration client (a client can have its own) |
+| `Integrations__RateLimits__UserPerMinute` | `1200` | Per signed-in person |
+| `Integrations__RateLimits__AnonymousPerMinute` | `120` | Per address for unauthenticated calls (limits key guessing) |
+| `Integrations__AllowListRefreshInterval` | `00:00:30` | How long each instance caches allow lists |
+| `Integrations__AllowInsecureLoopbackOrigins` | `false` | Allow `http://localhost` browser origins (development) |
+| `Integrations__Webhooks__AllowInsecureUrls` | `false` | Allow `http://` webhooks (development) |
+| `Integrations__Webhooks__AllowedPrivateNetworks` | none | Private ranges webhooks may reach (blocked by default against SSRF) |
+| `Integrations__Webhooks__Timeout` | `00:00:10` | Per delivery attempt |
+| `Integrations__Webhooks__MaxAttempts` | `8` | Attempts before a delivery is dead-lettered |
+| `Integrations__Events__Retention` | `30.00:00:00` | How long events and deliveries are kept |
+
+### Background work and retention
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Outbox__Enabled` | `true` | Dispatch internal events from this process |
+| `Outbox__MaxAttempts` | `10` | Failed attempts before a message is left dead for an operator |
+| `Idempotency__Retention` | `1.00:00:00` | How long `Idempotency-Key`s are remembered |
+| `Notifications__Retention` | `90.00:00:00` | In-app notifications |
+| `Notifications__Email__Retention` | `14.00:00:00` | Sent and failed emails (they hold addresses) |
+| `EmailIntake__Retention` | `30.00:00:00` | The email intake log (senders and subjects) |
+
+Every worker has a `RunWorker`/`Enabled` switch so you can run them on some instances only; see
+[Operations](operations.md#background-workers).

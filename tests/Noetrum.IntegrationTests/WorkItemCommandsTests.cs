@@ -7,14 +7,14 @@ using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
 
-public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposable
+public sealed class WorkItemCommandsTests : IClassFixture<PostgresFixture>, IDisposable
 {
-    private const string Actions = "/api/v1/quick-actions";
+    private const string Actions = "/api/v1/commands";
     private readonly PostgresFixture _postgres;
     private readonly NoetrumFactory? _factory;
     private readonly HttpClient? _http;
 
-    public QuickActionsTests(PostgresFixture postgres)
+    public WorkItemCommandsTests(PostgresFixture postgres)
     {
         _postgres = postgres;
         if (postgres.ConnectionString is null)
@@ -51,11 +51,11 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         return type;
     }
 
-    private async Task<QuickActionDto> CreateActionAsync(string key, string typeKey, object patch, int order = 0, bool isActive = true)
+    private async Task<WorkItemCommandDto> CreateActionAsync(string key, string typeKey, object patch, int order = 0, bool isActive = true)
     {
         var response = await ConfigAdmin.PostAsync(Actions, new { key, typeKey, name = $"Action {key}", patch, order, isActive });
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!;
+        return (await response.Content.ReadFromJsonAsync<WorkItemCommandDto>(ApiClient.Json, Ct))!;
     }
 
     [Fact]
@@ -68,12 +68,12 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         await CreateActionAsync(Unique("off"), type, new { priority = 3 }, isActive: false);
         var otherType = await CreateTypeAsync();
 
-        var listed = await Agent.GetJsonAsync<List<QuickActionDto>>($"/api/v1/types/{type}/quick-actions");
+        var listed = await Agent.GetJsonAsync<List<WorkItemCommandDto>>($"/api/v1/types/{type}/commands");
         // Other tests add actions for incident too; these two keep their relative order.
         var mine = listed.Where(a => a.Key == own.Key || a.TypeKey == type || a.Key == inherited.Key).Select(a => a.Key).ToList();
         Assert.Equal([inherited.Key, own.Key], mine);
-        Assert.DoesNotContain(await Agent.GetJsonAsync<List<QuickActionDto>>($"/api/v1/types/{otherType}/quick-actions"), a => a.Key == own.Key);
-        Assert.Equal(HttpStatusCode.NotFound, (await Agent.GetAsync("/api/v1/types/no_such_type/quick-actions")).StatusCode);
+        Assert.DoesNotContain(await Agent.GetJsonAsync<List<WorkItemCommandDto>>($"/api/v1/types/{otherType}/commands"), a => a.Key == own.Key);
+        Assert.Equal(HttpStatusCode.NotFound, (await Agent.GetAsync("/api/v1/types/no_such_type/commands")).StatusCode);
 
         // Applying is a normal edit by whoever clicks, within their own access.
         var created = await Requester.PostAsync("/api/v1/work-items", new { typeKey = type, title = "Printer on fire" });
@@ -92,21 +92,21 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         var type = await CreateTypeAsync();
 
         var withNote = await ConfigAdmin.PostAsync(Actions, new { key = Unique("vendor"), typeKey = type, name = "Pending vendor", patch = new { priority = 3 }, noteTemplate = "  Waiting on the vendor.  " });
-        var note = await withNote.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct);
+        var note = await withNote.Content.ReadFromJsonAsync<WorkItemCommandDto>(ApiClient.Json, Ct);
         Assert.Equal(HttpStatusCode.Created, withNote.StatusCode);
         Assert.Equal(("Waiting on the vendor.", NoteVisibility.Internal), (note!.NoteTemplate, note.NoteVisibility));
 
         // A note alone is an action; nothing at all isn't.
         var noteOnly = await ConfigAdmin.PostAsync(Actions, new { key = Unique("chased"), typeKey = type, name = "Chased", patch = new { }, noteTemplate = "Chased the requester.", noteVisibility = "Public" });
         Assert.Equal(HttpStatusCode.Created, noteOnly.StatusCode);
-        Assert.Equal(NoteVisibility.Public, (await noteOnly.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!.NoteVisibility);
+        Assert.Equal(NoteVisibility.Public, (await noteOnly.Content.ReadFromJsonAsync<WorkItemCommandDto>(ApiClient.Json, Ct))!.NoteVisibility);
         Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync(Actions, new { key = Unique("empty"), typeKey = type, name = "Empty", patch = new { }, noteTemplate = " " })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync(Actions, new { key = Unique("long"), typeKey = type, name = "Long", patch = new { priority = 1 }, noteTemplate = new string('x', 4001) })).StatusCode);
 
         // Clearing the template on update removes the note.
         var current = await ConfigAdmin.GetAsync($"{Actions}/{note.Key}");
         var cleared = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, $"{Actions}/{note.Key}", new { typeKey = type, name = "Pending vendor", patch = new { priority = 3 } }, current.Headers.ETag!.Tag);
-        Assert.Null((await cleared.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!.NoteTemplate);
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<WorkItemCommandDto>(ApiClient.Json, Ct))!.NoteTemplate);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         var body = new { key = Unique("x"), typeKey = type, name = "x", patch = new { priority = 1 } };
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(Actions, body)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.GetAsync(Actions)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Requester.GetAsync($"/api/v1/types/{type}/quick-actions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Requester.GetAsync($"/api/v1/types/{type}/commands")).StatusCode);
     }
 
     [Fact]
@@ -153,9 +153,9 @@ public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposa
         var etag = (await ConfigAdmin.GetAsync(url)).Headers.ETag!.ToString();
         var updated = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, url, update, etag);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-        var saved = (await updated.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!;
+        var saved = (await updated.Content.ReadFromJsonAsync<WorkItemCommandDto>(ApiClient.Json, Ct))!;
         Assert.Equal(("Renamed", false, 5, 2), (saved.Name, saved.IsActive, saved.Order, saved.Patch["priority"]!.GetValue<int>()));
-        Assert.DoesNotContain(await Agent.GetJsonAsync<List<QuickActionDto>>($"/api/v1/types/{type}/quick-actions"), a => a.Key == action.Key);
+        Assert.DoesNotContain(await Agent.GetJsonAsync<List<WorkItemCommandDto>>($"/api/v1/types/{type}/commands"), a => a.Key == action.Key);
 
         Assert.Equal(HttpStatusCode.PreconditionFailed, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, url, null, updated.Headers.ETag!.ToString())).StatusCode);

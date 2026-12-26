@@ -1,0 +1,91 @@
+# Email and alerts
+
+## Outgoing email
+
+Notifications always appear in the app (the bell). To also send them by email, configure an SMTP relay:
+
+```bash
+Notifications__Email__Enabled=true
+Notifications__Email__AppBaseUrl=https://itsm.example.com
+Notifications__Email__From="Noetrum <itsm@example.com>"
+Notifications__Email__Smtp__Host=smtp.example.com
+Notifications__Email__Smtp__Port=587
+Notifications__Email__Smtp__Username=itsm@example.com
+Notifications__Email__Smtp__Password=<secret>
+```
+
+Emails are queued and retried (`Notifications__Email__MaxAttempts`, default 6). People choose which notifications
+they get by email in their notification preferences. Sent and failed emails are deleted after
+`Notifications__Email__Retention` (default 14 days), since they hold addresses.
+
+## Email intake
+
+Email intake turns mail sent to a service desk mailbox into tickets, and replies into notes on them. It reads unread
+messages in the inbox of Microsoft 365 mailboxes through Microsoft Graph, marks them read once processed, and is off
+by default.
+
+### How a message is handled
+
+In order: loop guard (the notification sender and the mailboxes themselves are ignored), **sender verification**,
+then the sender must be exactly one active person with that address (a *verified* address, see below). A message
+whose subject names one of the sender's open items becomes a public note on it (quoted text below the reply is
+dropped); anything else raises a new item of the mailbox's default type, within the per-sender hourly limit
+(`EmailIntake__MaxMessagesPerSenderPerHour`, default 20). Senders are never told why mail was refused, so intake
+can't be used to bounce mail at third parties or to probe which addresses are known.
+
+### Sender verification
+
+A From address is easy to forge, so a message only counts as coming from its sender when your receiving mail system
+vouches for it. With none of these on, nothing is processed:
+
+| Setting | When to use |
+| --- | --- |
+| `SenderVerification__AuthServId` | Your mail server writes `Authentication-Results` with this authserv-id; DMARC must pass |
+| `SenderVerification__UseTopmostHeader` | Exchange Online (it always adds its own header on top) |
+| `SenderVerification__AcceptCompositeAuthPass` | Also accept Microsoft 365 composite authentication (`compauth=pass`) |
+| `SenderVerification__TrustExchangeInternal` | Accept mail Exchange marks as sent inside your organisation |
+| `SenderVerification__AllowUnverifiedSenders` | Development only: anyone could raise items as anyone |
+
+Also list the domains whose people may raise items by email in `EmailIntake__AllowedSenderDomains` (exact match;
+list subdomains too), only domains for which your identity provider is the authority. Addresses the identity
+provider didn't mark verified are ignored unless `People__TrustUnverifiedEmail=true`.
+
+### Mailboxes
+
+```bash
+EmailIntake__Enabled=true
+EmailIntake__AllowedSenderDomains__0=example.com
+EmailIntake__SenderVerification__UseTopmostHeader=true
+EmailIntake__Mailboxes__0__Key=servicedesk
+EmailIntake__Mailboxes__0__Address=servicedesk@example.com
+EmailIntake__Mailboxes__0__DefaultTypeKey=incident
+EmailIntake__Mailboxes__0__Graph__TenantId=<tenant id>
+EmailIntake__Mailboxes__0__Graph__ClientId=<app registration id>
+EmailIntake__Mailboxes__0__Graph__ClientSecret=<secret>
+```
+
+The app registration needs the Graph application permission `Mail.ReadWrite`, which you should restrict to the
+service desk mailboxes with an Exchange application access policy.
+
+### Intake log
+
+**Email intake log** (Security Admin, `audit.read`) shows each processed message, what it became (created, replied,
+ignored, rejected, failed) and why. It holds senders and subjects, so it is deleted after `EmailIntake__Retention`
+(default 30 days).
+
+## Monitoring alerts
+
+Monitoring tools open incidents by posting alerts to `POST /api/v1/alerts/{format}`, as an
+[integration](integrations.md) holding `workitems.create`. Supported formats: `generic`, `alertmanager` (Prometheus
+Alertmanager), `azure-monitor` (common alert schema) and `datadog`.
+
+- A firing alert opens an incident; repeats of the same firing episode change nothing.
+- When the alert resolves, its incident is resolved (with `resolutionCode` from the request, default
+  `alert_cleared`) unless it is already resolved or closed.
+- If an alert fires again after resolving, a new incident opens.
+- **Flapping**: one alert may open at most `Alerts__MaxIncidentsPerHour` incidents per hour (default 3). Past that,
+  new episodes add a note to its latest incident instead.
+- Query parameter `type` picks the incident type (default `incident`), for example a derived `monitoring_incident`
+  type with its own SLA policy and routing rule.
+
+All alert text is treated as untrusted plain text and trimmed to field limits.

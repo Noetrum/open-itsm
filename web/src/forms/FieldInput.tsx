@@ -1,6 +1,7 @@
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { choicesFor, type Field } from "./formRules";
 import { toLocalInput } from "./localDateTime";
+import { PersonFieldInput } from "./PersonFieldInput";
 
 interface FieldInputProps {
   field: Field;
@@ -84,8 +85,10 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
         </Select>
       );
     }
+    case "Person":
+      return <PersonFieldInput id={id} value={value} invalid={invalid} describedBy={describedBy} disabled={disabled} onChange={onChange} />;
     default:
-      // Text, and (until pickers exist) Person/Group/Reference ids.
+      // Text, and (until pickers exist) Group/Reference ids.
       return <Input {...common} value={asString(value)} maxLength={field.maxLength ?? undefined} onChange={(e) => onChange(e.target.value)} />;
   }
 }

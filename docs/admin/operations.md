@@ -1,0 +1,78 @@
+# Operations
+
+## Health checks
+
+| Endpoint | Use for |
+| --- | --- |
+| `/health/live` | Liveness: the process is running |
+| `/health/ready` | Readiness: the database is reachable; send traffic |
+| `/health` | Everything, for a dashboard |
+
+They are anonymous and excluded from request tracing.
+
+## Logging and telemetry
+
+Logs go to the console as JSON (one object per line) for your log collector. Default levels are Information, and
+Warning for ASP.NET Core internals; adjust with `Logging__LogLevel__<category>`. Logs are written not to hold secrets or
+tokens. Security-relevant events are logged at Warning, including bootstrap admin use, privileged role
+assignments, refused integration calls and dead-lettered messages, so alert on Warning and above.
+
+Traces and metrics use OpenTelemetry. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to an OTLP collector.
+
+## Background workers
+
+Work that doesn't belong in a request runs in background workers inside the app. Every worker can be turned off
+per instance, so you can run them on some instances only (for example one "worker" instance and several web
+instances). Where several instances run the same worker, each piece of work is claimed by one.
+
+| Worker | Switch | Does |
+| --- | --- | --- |
+| Outbox dispatcher | `Outbox__Enabled` | Delivers internal events (notifications, automation, SLA, the event feed) after each save |
+| Automation scheduler | `Automation__RunScheduler` | Runs scheduled rules |
+| SLA worker | `Sla__RunWorker` | Raises SLA warnings and breaches |
+| Approval reminders | `Approvals__RunReminders` | Reminds approvers and expires stale approvals |
+| Email delivery | `Notifications__Email__RunWorker` | Sends queued emails |
+| Email intake | `EmailIntake__RunWorker` | Reads the intake mailboxes |
+| Webhook delivery | `Integrations__Webhooks__Enabled` | Sends webhooks |
+
+A message the outbox fails to deliver `Outbox__MaxAttempts` times (default 10) is left *dead* with its last error
+and logged at Warning, for an operator to investigate.
+
+## Retention
+
+Noetrum deletes personal and operational data it no longer needs. Tickets, CIs, knowledge and the audit log are
+never deleted automatically.
+
+| Data | Kept for | Setting |
+| --- | --- | --- |
+| In-app notifications | 90 days | `Notifications__Retention` |
+| Sent and failed emails | 14 days | `Notifications__Email__Retention` |
+| Email intake log | 30 days | `EmailIntake__Retention` |
+| Events and webhook deliveries | 30 days | `Integrations__Events__Retention` |
+| Idempotency keys | 24 hours | `Idempotency__Retention` |
+
+## Backups
+
+Everything lives in the PostgreSQL database: back it up with your usual tooling (`pg_dump`, or continuous archiving
+for point-in-time recovery) and test restores. Settings and secrets live outside the database; keep them in your
+deployment configuration or secret store.
+
+## Upgrading
+
+1. Read the release notes for changes to settings and permissions.
+2. Back up the database.
+3. Apply migrations (deploy step, or `Database__ApplyMigrationsOnStartup` on one instance) and start the new
+   version. Built-in rows new in the release are added by startup seeds (see [Database](installation.md#database)) without overwriting your edits.
+4. Roll out the remaining instances. Keep the time old and new versions run side by side short.
+
+## Security checklist
+
+- HTTPS everywhere; `Oidc__RequireHttpsMetadata` left on.
+- `Security__BootstrapAdmins` removed after the first sign-in.
+- Privileged roles assigned to named people with short expiries; System Administrator kept for emergencies.
+- No privileged group mappings unless you've decided you need them.
+- `ApiDocs__Enabled` off on public deployments unless you want the API reference anonymous.
+- Trusted proxies set exactly; integrations limited to their own networks.
+- Development-only switches (`AllowUnverifiedSenders`, `AllowInsecureUrls`, `AllowInsecureLoopbackOrigins`,
+  `SampleData__Load`) off.
+- Alerts on Warning-level logs and on audit log entries for role changes.

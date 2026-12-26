@@ -34,6 +34,10 @@ docker compose -f deploy/docker-compose.yml up --build
 
 All ports are bound to `127.0.0.1` only.
 
+To start with demo data (sample people, tickets, configuration items and articles; loaded once, into an empty
+database), set `NOETRUM_SAMPLE_DATA=true` before `docker compose up`, then sign in as one of the sample realm's users.
+See the [administrator guide](../docs/admin/installation.md#sample-data).
+
 The image (`deploy/Dockerfile`) builds `web/` and the API serves it from the same origin, so the app
 needs no CORS. Sign-in settings reach the app at runtime through `/app-config.json`:
 

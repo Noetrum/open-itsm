@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Noetrum.Persistence.Auditing;
 using Noetrum.Persistence.Outbox;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Persistence;
 
@@ -66,6 +67,13 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<AuditingInterceptor>();
         services.AddHostedService<MigrationRunner>();
 
+        services.AddOptions<SampleDataOptions>()
+            .Bind(configuration.GetSection(SampleDataOptions.SectionName))
+            .Configure(options => options.Issuer ??= NonBlank(configuration["WebApp:OidcAuthority"]) ?? NonBlank(configuration["Oidc:Authority"]))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SampleDataOptions>, SampleDataOptionsValidator>();
+        services.AddSingleton<SampleDataRunner>();
+
         services.AddOptions<OutboxOptions>()
             .Bind(configuration.GetSection(OutboxOptions.SectionName))
             .Validate(o => o.IsValid(), "Outbox: PollInterval, BatchSize (1-1000), MaxAttempts (1-100) and retry delays must be valid.")
@@ -75,4 +83,6 @@ public static class PersistenceServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<OutboxDispatcher>());
         return services;
     }
+
+    private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

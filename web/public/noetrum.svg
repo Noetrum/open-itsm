@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Noetrum icon">
+  <defs>
+    <linearGradient id="noetrum-n-grad" x1="11.5" y1="13" x2="52.5" y2="51" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6B5BFF" />
+      <stop offset="52%" stop-color="#2BA2FF" />
+      <stop offset="100%" stop-color="#00F0E0" />
+    </linearGradient>
+  </defs>
+  <path fill="url(#noetrum-n-grad)" d="M15 13C13.067 13 11.5 14.567 11.5 16.5V47.5C11.5 49.433 13.067 51 15 51H20C21.933 51 23.5 49.433 23.5 47.5V32.5C23.5 27.253 27.306 23.5 32.25 23.5C37.194 23.5 40.5 27.053 40.5 32.5V47.5C40.5 49.433 42.067 51 44 51H49C50.933 51 52.5 49.433 52.5 47.5V31.5C52.5 20.178 44.792 13 33.75 13C29.15 13 25.35 14.65 23 17.4V16.5C23 14.567 21.433 13 19.5 13H15Z" />
+</svg>

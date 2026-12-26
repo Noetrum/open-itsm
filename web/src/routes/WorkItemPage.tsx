@@ -12,11 +12,12 @@ import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
 import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
-import { QuickActions } from "@/workItems/QuickActions";
+import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
 import { extensionDisplay } from "@/forms/extensionDisplay";
+import { ExtensionValue } from "@/forms/ExtensionValue";
 import { canReadArticles } from "@/knowledge/knowledgeModel";
 import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
 
@@ -87,7 +88,9 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
       {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
         <Detail key={`ext-${v.key}`} label={v.label}>
-          <span className="break-words whitespace-pre-wrap">{v.text}</span>
+          <span className="break-words whitespace-pre-wrap">
+            <ExtensionValue value={v} />
+          </span>
         </Detail>
       ))}
       {(type?.coreFields ?? [])
@@ -164,7 +167,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
                     Edit
                   </Button>
                 </div>
-                <QuickActions workItemId={id} typeKey={workItem.typeKey} etag={etag} />
+                <WorkItemCommands workItemId={id} typeKey={workItem.typeKey} etag={etag} />
               </div>
             )}
           </>

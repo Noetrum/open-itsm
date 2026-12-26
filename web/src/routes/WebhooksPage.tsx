@@ -21,6 +21,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { parseCondition, webhookEvents } from "@/integrations/integrationModel";
+import { HelpLink } from "@/help/HelpLink";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -176,7 +177,7 @@ export function WebhooksPage() {
           <Link to="/integrations" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             ← Integrations
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">Webhooks</h1>
+          <h1 className="mt-1 text-xl font-semibold">Webhooks <HelpLink topic="webhooks" /></h1>
           <p className="text-sm text-muted-foreground">Each webhook sends one client&apos;s chosen events, signed with its own secret.</p>
         </div>
         {!adding && <Button onClick={() => setAdding(true)}>New webhook</Button>}

@@ -63,7 +63,7 @@ override or disable an inherited rule by its rule key.
 | Before-save rules | Synchronously, inside the save transaction | Set fields, or reject the save with a message. No external side effects | 1 |
 | After-save automation | Asynchronously from the outbox | Assign, set a field, add a note, notify, create a task, call a webhook | 1 |
 | Scheduled rules | On a schedule; the condition is translated to SQL | The same actions as after-save automation | 2 |
-| Quick actions | When an agent clicks a button | A predefined list of actions, optionally prompting for input | 3 |
+| Commands | When an agent clicks a button | A predefined list of actions, optionally prompting for input | 3 |
 | Start workflow | From any automation | Hands multi-step, long-running work to a workflow | 3 |
 
 Safety rules for the engine:
@@ -276,7 +276,7 @@ several ways and mixed per environment:
 
 - Catalog items with dynamic forms.
 - Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
-- Quick actions (built): admin-defined one-click edits per type, applied as the person clicking.
+- Commands (built): admin-defined one-click edits per type, applied as the person clicking.
 - Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
   promote them between environments. Imports only add and refuse the whole package on any conflict.
 - Configuration-as-code API and published C# and TypeScript SDKs. Built so far: a typed TypeScript client

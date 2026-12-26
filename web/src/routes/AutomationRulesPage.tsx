@@ -3,6 +3,7 @@ import { useAutomationRules, useAutomationRuns } from "@/api/queries";
 import { RunsTable } from "@/automation/RunsTable";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 export function AutomationRulesPage() {
   const rules = useAutomationRules();
@@ -12,7 +13,7 @@ export function AutomationRulesPage() {
     <section className="grid gap-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Automation</h1>
+          <h1 className="text-xl font-semibold">Automation <HelpLink topic="automation" /></h1>
           <p className="text-sm text-muted-foreground">Rules run after a work item is saved and act as the rule, not as the person who saved it.</p>
         </div>
         <Link to="/automation/new" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">

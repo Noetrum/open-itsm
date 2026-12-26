@@ -69,12 +69,12 @@ function DashboardLink() {
   );
 }
 
-function QuickActionsLink() {
+function CommandsLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
   return (
-    <Link to="/quick-actions" className={navLink}>
-      Quick actions
+    <Link to="/commands" className={navLink}>
+      Commands
     </Link>
   );
 }
@@ -172,7 +172,8 @@ function NotificationsLink() {
 }
 
 function Logo() {
-  return <span aria-hidden className="inline-block size-5 rounded-md bg-gradient-to-br from-sky-400 to-indigo-500 ring-1 ring-white/30" />;
+  // Decorative: the product name is always written next to it.
+  return <img src="/noetrum.svg" alt="" className="size-6" />;
 }
 
 export function RootLayout() {
@@ -215,7 +216,7 @@ export function RootLayout() {
           <AutomationLink />
           <DashboardLink />
               <SlaLink />
-              <QuickActionsLink />
+              <CommandsLink />
               <MetadataPackageLink />
               <AuditLink />
               <IntegrationsLink />

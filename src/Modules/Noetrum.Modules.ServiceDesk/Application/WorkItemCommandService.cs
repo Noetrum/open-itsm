@@ -14,38 +14,38 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 
 /// <param name="Patch">The JSON Merge Patch the action applies (<c>PATCH /api/v1/work-items/{id}</c>).</param>
 /// <param name="NoteTemplate">Offered as a note when applying; the person clicking may edit or clear it.</param>
-public sealed record QuickActionDto(
+public sealed record WorkItemCommandDto(
     Guid Id, string Key, string TypeKey, string Name, JsonObject Patch, int Order, bool IsActive, DateTimeOffset UpdatedAt,
     string? NoteTemplate, NoteVisibility NoteVisibility);
 
-public sealed record VersionedQuickAction(QuickActionDto Action, uint Version);
+public sealed record VersionedWorkItemCommand(WorkItemCommandDto Action, uint Version);
 
-public sealed record CreateQuickActionRequest(
+public sealed record CreateWorkItemCommandRequest(
     string Key, string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
     string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
 
-public sealed record UpdateQuickActionRequest(
+public sealed record UpdateWorkItemCommandRequest(
     string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
     string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
 
 /// <summary>
-/// Quick actions: Configuration Admins (<c>metadata.manage</c>) define them, and anyone who can update work items
+/// Commands: Configuration Admins (<c>metadata.manage</c>) define them, and anyone who can update work items
 /// lists the active ones for a type. The patch is only checked for which fields it sets; its values are validated
 /// when applied, like any edit, because whether a status or assignee is allowed depends on the item.
 /// </summary>
-public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCatalog catalog, TimeProvider timeProvider, ILogger<QuickActionService> logger)
+public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITypeCatalog catalog, TimeProvider timeProvider, ILogger<WorkItemCommandService> logger)
 {
     public const int MaxOrder = 10_000;
 
-    /// <summary>Fields a quick action may set: what a merge patch accepts, except the title and description a person wrote.</summary>
+    /// <summary>Fields a command may set: what a merge patch accepts, except the title and description a person wrote.</summary>
     public static readonly IReadOnlySet<string> AllowedFields = new HashSet<string>(
         ["priority", "status", "assignmentGroupId", "assigneeId", "ext", .. ItilFields.Paths], StringComparer.Ordinal);
 
-    public async Task<IReadOnlyList<QuickActionDto>> ListAsync(CancellationToken cancellationToken) =>
-        [.. (await db.QuickActions.AsNoTracking().OrderBy(a => a.TypeKey).ThenBy(a => a.Order).ThenBy(a => a.Name).ToListAsync(cancellationToken)).Select(ToDto)];
+    public async Task<IReadOnlyList<WorkItemCommandDto>> ListAsync(CancellationToken cancellationToken) =>
+        [.. (await db.WorkItemCommands.AsNoTracking().OrderBy(a => a.TypeKey).ThenBy(a => a.Order).ThenBy(a => a.Name).ToListAsync(cancellationToken)).Select(ToDto)];
 
     /// <summary>The active actions for items of this type: its own and those of the types it derives from. Null for an unknown type.</summary>
-    public async Task<IReadOnlyList<QuickActionDto>?> ListForTypeAsync(string typeKey, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WorkItemCommandDto>?> ListForTypeAsync(string typeKey, CancellationToken cancellationToken)
     {
         var type = (await catalog.ListTypesAsync(cancellationToken)).FirstOrDefault(t => t.Key == typeKey && t.Family == BaseFamily.WorkItem);
         if (type is null)
@@ -54,19 +54,19 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         }
 
         var lineage = type.Lineage.ToList();
-        var actions = await db.QuickActions.AsNoTracking()
+        var actions = await db.WorkItemCommands.AsNoTracking()
             .Where(a => a.IsActive && lineage.Contains(a.TypeKey))
             .OrderBy(a => a.Order).ThenBy(a => a.Name)
             .ToListAsync(cancellationToken);
         return [.. actions.Select(ToDto)];
     }
 
-    public async Task<VersionedQuickAction?> GetAsync(string key, CancellationToken cancellationToken) =>
-        await db.QuickActions.AsNoTracking().SingleOrDefaultAsync(a => a.Key == key, cancellationToken) is { } action
-            ? new VersionedQuickAction(ToDto(action), action.Version)
+    public async Task<VersionedWorkItemCommand?> GetAsync(string key, CancellationToken cancellationToken) =>
+        await db.WorkItemCommands.AsNoTracking().SingleOrDefaultAsync(a => a.Key == key, cancellationToken) is { } action
+            ? new VersionedWorkItemCommand(ToDto(action), action.Version)
             : null;
 
-    public async Task<WorkItemResult<VersionedQuickAction>> CreateAsync(CreateQuickActionRequest request, CancellationToken cancellationToken)
+    public async Task<WorkItemResult<VersionedWorkItemCommand>> CreateAsync(CreateWorkItemCommandRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -82,28 +82,28 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         }
 
         // Concurrent creates could pass this check together and overshoot by a few; the cap only bounds what's listed.
-        if (await db.QuickActions.CountAsync(cancellationToken) >= QuickAction.MaxCount)
+        if (await db.WorkItemCommands.CountAsync(cancellationToken) >= WorkItemCommand.MaxCount)
         {
-            return WorkItemError.Conflict($"There can be at most {QuickAction.MaxCount} quick actions. Delete one first.");
+            return WorkItemError.Conflict($"There can be at most {WorkItemCommand.MaxCount} commands. Delete one first.");
         }
 
         var now = timeProvider.GetUtcNow();
-        var action = new QuickAction(OrderedIds.Next(now), request.Key!, request.TypeKey, request.Name.Trim(), (JsonObject)(request.Patch?.DeepClone() ?? new JsonObject()), request.Order, now)
+        var action = new WorkItemCommand(OrderedIds.Next(now), request.Key!, request.TypeKey, request.Name.Trim(), (JsonObject)(request.Patch?.DeepClone() ?? new JsonObject()), request.Order, now)
         {
             IsActive = request.IsActive,
         };
         action.SetNote(NormalizeNote(request.NoteTemplate), request.NoteVisibility);
-        db.QuickActions.Add(action);
+        db.WorkItemCommands.Add(action);
         if (await SaveAsync(action.Key, cancellationToken) is { } conflict)
         {
             return conflict;
         }
 
         LogCreated(logger, action.Key, action.TypeKey);
-        return new VersionedQuickAction(ToDto(action), action.Version);
+        return new VersionedWorkItemCommand(ToDto(action), action.Version);
     }
 
-    public async Task<WorkItemResult<VersionedQuickAction>> UpdateAsync(string key, UpdateQuickActionRequest request, string? ifMatch, CancellationToken cancellationToken)
+    public async Task<WorkItemResult<VersionedWorkItemCommand>> UpdateAsync(string key, UpdateWorkItemCommandRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (action, error) = await FindForWriteAsync(key, ifMatch, cancellationToken);
@@ -127,7 +127,7 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         }
 
         LogUpdated(logger, key, action.TypeKey, action.IsActive);
-        return new VersionedQuickAction(ToDto(action), action.Version);
+        return new VersionedWorkItemCommand(ToDto(action), action.Version);
     }
 
     public async Task<WorkItemError?> DeleteAsync(string key, string? ifMatch, CancellationToken cancellationToken)
@@ -138,7 +138,7 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
             return error;
         }
 
-        db.QuickActions.Remove(action!);
+        db.WorkItemCommands.Remove(action!);
         if (await SaveAsync(key, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -148,17 +148,17 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         return null;
     }
 
-    private async Task<(QuickAction? Action, WorkItemError? Error)> FindForWriteAsync(string key, string? ifMatch, CancellationToken cancellationToken)
+    private async Task<(WorkItemCommand? Action, WorkItemError? Error)> FindForWriteAsync(string key, string? ifMatch, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(ifMatch))
         {
             return (null, WorkItemError.PreconditionRequired);
         }
 
-        var action = await db.QuickActions.SingleOrDefaultAsync(a => a.Key == key, cancellationToken);
+        var action = await db.WorkItemCommands.SingleOrDefaultAsync(a => a.Key == key, cancellationToken);
         if (action is null)
         {
-            return (null, WorkItemError.Missing($"Quick action '{key}' does not exist."));
+            return (null, WorkItemError.Missing($"Command '{key}' does not exist."));
         }
 
         return EntityTag.TryParse(ifMatch, out var expected) && expected == action.Version ? (action, null) : (null, WorkItemError.PreconditionFailed);
@@ -178,7 +178,7 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             db.ChangeTracker.Clear();
-            return WorkItemError.Conflict($"A quick action with key '{key}' already exists.");
+            return WorkItemError.Conflict($"A command with key '{key}' already exists.");
         }
     }
 
@@ -188,9 +188,9 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         string? typeKey, string? name, JsonObject? patch, int order, string? noteTemplate, NoteVisibility noteVisibility, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
     {
         var note = NormalizeNote(noteTemplate);
-        if (note is { Length: > QuickAction.NoteMaxLength })
+        if (note is { Length: > WorkItemCommand.NoteMaxLength })
         {
-            errors["noteTemplate"] = [$"The note can be at most {QuickAction.NoteMaxLength} characters."];
+            errors["noteTemplate"] = [$"The note can be at most {WorkItemCommand.NoteMaxLength} characters."];
         }
 
         if (!Enum.IsDefined(noteVisibility))
@@ -198,9 +198,9 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
             errors["noteVisibility"] = ["Choose Public (the requester sees it) or Internal."];
         }
 
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > QuickAction.NameMaxLength || name.Any(char.IsControl))
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > WorkItemCommand.NameMaxLength || name.Any(char.IsControl))
         {
-            errors["name"] = [$"A name of at most {QuickAction.NameMaxLength} characters, without control characters, is required."];
+            errors["name"] = [$"A name of at most {WorkItemCommand.NameMaxLength} characters, without control characters, is required."];
         }
 
         if (order is < 0 or > MaxOrder)
@@ -228,33 +228,33 @@ public sealed partial class QuickActionService(ServiceDeskDbContext db, ITypeCat
         var unknown = patch.Select(p => p.Key).Where(k => !AllowedFields.Contains(k)).ToList();
         if (unknown.Count > 0)
         {
-            errors["patch"] = [$"A quick action can't set {string.Join(", ", unknown.Take(5).Select(k => $"'{k}'"))}. It may set: {string.Join(", ", AllowedFields.Order(StringComparer.Ordinal))}."];
+            errors["patch"] = [$"A command can't set {string.Join(", ", unknown.Take(5).Select(k => $"'{k}'"))}. It may set: {string.Join(", ", AllowedFields.Order(StringComparer.Ordinal))}."];
         }
         else if (patch["ext"] is { } ext && ext is not JsonObject)
         {
             errors["patch"] = ["'ext' must be an object of extension fields."];
         }
-        else if (patch.ToJsonString(CompactJson).Length > QuickAction.PatchMaxLength)
+        else if (patch.ToJsonString(CompactJson).Length > WorkItemCommand.PatchMaxLength)
         {
-            errors["patch"] = [$"The patch can be at most {QuickAction.PatchMaxLength} characters of JSON."];
+            errors["patch"] = [$"The patch can be at most {WorkItemCommand.PatchMaxLength} characters of JSON."];
         }
     }
 
     // Measures what an admin wrote, as the web app does: non-ASCII text isn't inflated to \uXXXX escapes. Only used for length.
     private static readonly JsonSerializerOptions CompactJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private static QuickActionDto ToDto(QuickAction a) =>
+    private static WorkItemCommandDto ToDto(WorkItemCommand a) =>
         new(a.Id, a.Key, a.TypeKey, a.Name, (JsonObject)a.Patch.DeepClone(), a.Order, a.IsActive, a.UpdatedAt, a.NoteTemplate, a.NoteVisibility);
 
     [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]
     private static partial Regex KeyPattern();
 
-    [LoggerMessage(EventId = 4300, Level = LogLevel.Information, Message = "Created quick action {Key} for {TypeKey}")]
+    [LoggerMessage(EventId = 4300, Level = LogLevel.Information, Message = "Created command {Key} for {TypeKey}")]
     private static partial void LogCreated(ILogger logger, string key, string typeKey);
 
-    [LoggerMessage(EventId = 4301, Level = LogLevel.Information, Message = "Updated quick action {Key} for {TypeKey} (active: {IsActive})")]
+    [LoggerMessage(EventId = 4301, Level = LogLevel.Information, Message = "Updated command {Key} for {TypeKey} (active: {IsActive})")]
     private static partial void LogUpdated(ILogger logger, string key, string typeKey, bool isActive);
 
-    [LoggerMessage(EventId = 4302, Level = LogLevel.Information, Message = "Deleted quick action {Key}")]
+    [LoggerMessage(EventId = 4302, Level = LogLevel.Information, Message = "Deleted command {Key}")]
     private static partial void LogDeleted(ILogger logger, string key);
 }

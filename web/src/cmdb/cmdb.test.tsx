@@ -124,6 +124,22 @@ describe("extension values", () => {
       { key: "zone", label: "zone", text: "eu" },
     ]);
   });
+  it("marks person values so they can be shown by name, and shows dates as the calendar date", () => {
+    const fields = [
+      field({ key: "business_owner", label: "Business owner", type: "Person" }),
+      field({ key: "warranty_expires_on", label: "Warranty expires", type: "Date" }),
+    ];
+
+    const shown = extensionDisplay(fields, { business_owner: "0194f3c0-0000-7000-8000-000000000001", warranty_expires_on: "2027-01-31" });
+
+    expect(shown[0]).toEqual({
+      key: "business_owner",
+      label: "Business owner",
+      text: "0194f3c0-0000-7000-8000-000000000001",
+      personId: "0194f3c0-0000-7000-8000-000000000001",
+    });
+    expect(shown[1]?.text).toBe(new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(Date.UTC(2027, 0, 31)));
+  });
 });
 
 const saved: ConfigurationItem = {

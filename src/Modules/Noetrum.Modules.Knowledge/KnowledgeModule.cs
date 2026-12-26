@@ -9,6 +9,7 @@ using Noetrum.Modules.Knowledge.Api;
 using Noetrum.Modules.Knowledge.Application;
 using Noetrum.Modules.Knowledge.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Modules.Knowledge;
 
@@ -19,6 +20,7 @@ public static class KnowledgeModule
     {
         services.AddModuleDbContext<KnowledgeDbContext>(configuration, KnowledgeDbContext.SchemaName, migrationOrder: 90);
         services.TryAddScoped<ArticleService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, KnowledgeSampleData>());
         services.TryAddScoped<ArticleLinkService>();
         return services;
     }

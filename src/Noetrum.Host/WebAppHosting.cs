@@ -28,7 +28,7 @@ internal static class WebAppHosting
         app.MapGet(ConfigPath, (HttpContext context) =>
             {
                 context.Response.Headers.CacheControl = "no-cache";
-                return TypedResults.Json(new WebAppConfig(authority.ToString(), options.OidcClientId));
+                return TypedResults.Json(new WebAppConfig(authority.ToString(), options.OidcClientId, DocsBase(options.DocsBaseUrl)));
             })
             .AllowAnonymous()
             .ExcludeFromDescription();
@@ -89,6 +89,13 @@ internal static class WebAppHosting
             "object-src 'none'");
     }
 
+    /// <summary>Help links append a page name, so the base must end in a slash.</summary>
+    private static string DocsBase(Uri url)
+    {
+        var value = url.ToString();
+        return value.EndsWith('/') ? value : value + "/";
+    }
+
     private static void ApplyHeaders(HttpContext context, string contentSecurityPolicy)
     {
         var headers = context.Response.Headers;
@@ -103,4 +110,4 @@ internal static class WebAppHosting
 }
 
 /// <summary>Deployment settings for the web app; see <c>web/src/config.ts</c>.</summary>
-internal sealed record WebAppConfig(string OidcAuthority, string OidcClientId);
+internal sealed record WebAppConfig(string OidcAuthority, string OidcClientId, string DocsBaseUrl);

@@ -58,7 +58,7 @@ public sealed class MetadataServiceTests : IAsyncDisposable
 
         Assert.True(result.IsSuccess);
         Assert.Equal(BaseFamily.ConfigurationItem, result.Value!.Family);
-        Assert.Equal(["configuration_item", "computer", "laptop"], result.Value.Lineage);
+        Assert.Equal(["configuration_item", "hardware", "computer", "laptop"], result.Value.Lineage);
         Assert.Contains(await Service.ListTypesAsync(Ct), t => t.Key == "laptop" && !t.IsCore);
     }
 

@@ -70,6 +70,10 @@ services:
       # Browsers reach Keycloak on localhost, not on the container network.
       WebApp__OidcAuthority: http://localhost:8080/realms/noetrum
       ApiDocs__Enabled: "true"
+      # Demo data (people, tickets, CIs, articles), loaded once into an empty database:
+      #   NOETRUM_SAMPLE_DATA=true docker compose -f deploy/docker-compose.yml up --build
+      SampleData__Load: ${NOETRUM_SAMPLE_DATA:-false}
+      SampleData__AllowInProduction: ${NOETRUM_SAMPLE_DATA:-false}
       # The realm's "admin" user. Remove once real role assignments exist.
       Security__BootstrapAdmins__0: 2f0c7c52-8b0e-4f4e-9a53-000000000001
       Security__GroupRoleMappings__itsm-agents__0: agent

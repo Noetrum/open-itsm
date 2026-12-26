@@ -117,7 +117,7 @@ public sealed class WebAppHostingTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
         var config = await response.Content.ReadFromJsonAsync<WebAppConfig>(Ct);
-        Assert.Equal(new WebAppConfig("https://idp.example.test/realms/noetrum", "noetrum-web"), config);
+        Assert.Equal(new WebAppConfig("https://idp.example.test/realms/noetrum", "noetrum-web", "https://github.com/Noetrum/open-itsm/blob/main/docs/admin/"), config);
     }
 
     [Fact]
@@ -126,13 +126,14 @@ public sealed class WebAppHostingTests : IDisposable
         using var factory = new NoetrumFactory()
             .WithSetting("WebApp:RootPath", _webRoot.FullName)
             .WithSetting("WebApp:OidcAuthority", "https://login.example.com/realms/noetrum")
-            .WithSetting("WebApp:OidcClientId", "itsm-spa");
+            .WithSetting("WebApp:OidcClientId", "itsm-spa")
+            .WithSetting("WebApp:DocsBaseUrl", "https://docs.example.com/noetrum");
         using var client = factory.CreateClient();
 
         var config = await client.GetFromJsonAsync<WebAppConfig>(WebAppHosting.ConfigPath, Ct);
         var csp = (await client.GetAsync("/", Ct)).Headers.GetValues("Content-Security-Policy").Single();
 
-        Assert.Equal(new WebAppConfig("https://login.example.com/realms/noetrum", "itsm-spa"), config);
+        Assert.Equal(new WebAppConfig("https://login.example.com/realms/noetrum", "itsm-spa", "https://docs.example.com/noetrum/"), config);
         Assert.Contains("connect-src 'self' https://login.example.com;", csp, StringComparison.Ordinal);
     }
 

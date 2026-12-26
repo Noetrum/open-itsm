@@ -1,14 +1,14 @@
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 
-/** Server limits (QuickAction.*). */
-export const quickActionLimits = { name: 100, patch: 4096, note: 4000 } as const;
+/** Server limits (WorkItemCommand.*). */
+export const workItemCommandLimits = { name: 100, patch: 4096, note: 4000 } as const;
 
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
 export const isValidActionKey = (key: string) => keyPattern.test(key);
 
-/** Fields people wrote, which a quick action may not overwrite (the server enforces the full list). */
+/** Fields people wrote, which a command may not overwrite (the server enforces the full list). */
 const forbidden = new Set(["title", "description"]);
 
 /**
@@ -27,9 +27,9 @@ export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolea
   const keys = Object.keys(value);
   if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the action a note." };
   const blocked = keys.filter((k) => forbidden.has(k));
-  if (blocked.length > 0) return { error: `A quick action can't set ${blocked.join(" or ")}.` };
+  if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
-  if (JSON.stringify(value).length > quickActionLimits.patch) return { error: `At most ${quickActionLimits.patch} characters of JSON.` };
+  if (JSON.stringify(value).length > workItemCommandLimits.patch) return { error: `At most ${workItemCommandLimits.patch} characters of JSON.` };
   return { patch: value as Record<string, unknown> };
 }
 
@@ -41,7 +41,7 @@ export function describePatch(patch: Record<string, unknown>): string {
 }
 
 /** Why applying failed, in words: the action's values are checked against this item like any edit. */
-export function quickActionError(error: unknown): string {
+export function workItemCommandError(error: unknown): string {
   if (error instanceof ApiError && error.status === 412) return "Someone else changed this item. Reload it, then try again.";
   const fields = Object.entries(fieldErrors(error)).map(([path, message]) => (path ? `${path}: ${message}` : message));
   if (fields.length > 0) return fields.join(" ");

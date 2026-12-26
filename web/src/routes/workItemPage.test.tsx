@@ -37,7 +37,7 @@ vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: [{ permission: "workitems.update" }, { permission: "workitems.comment" }] } }),
 }));
 
-vi.mock("@/workItems/QuickActions", () => ({ QuickActions: () => <p>quick actions</p> }));
+vi.mock("@/workItems/WorkItemCommands", () => ({ WorkItemCommands: () => <p>commands</p> }));
 vi.mock("@/workItems/WorkItemRelations", () => ({ WorkItemRelations: ({ canEdit }: { canEdit: boolean }) => <p>relations {canEdit ? "editable" : "read-only"}</p> }));
 vi.mock("@/workItems/Timeline", () => ({ Timeline: () => null }));
 vi.mock("@/workItems/AddNoteForm", () => ({ AddNoteForm: ({ canWriteInternal }: { canWriteInternal: boolean }) => <p>note form {canWriteInternal ? "internal" : "public"}</p> }));
@@ -51,7 +51,7 @@ describe("WorkItemPage", () => {
     await renderWithRouter(<WorkItemPage id={item.id} />);
     expect(await screen.findByText("relations read-only")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-    expect(screen.queryByText("quick actions")).not.toBeInTheDocument();
+    expect(screen.queryByText("commands")).not.toBeInTheDocument();
     expect(screen.queryByText(/note form/)).not.toBeInTheDocument();
   });
 
@@ -65,7 +65,7 @@ describe("WorkItemPage", () => {
     state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true };
     await renderWithRouter(<WorkItemPage id={item.id} />);
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
-    expect(screen.getByText("quick actions")).toBeInTheDocument();
+    expect(screen.getByText("commands")).toBeInTheDocument();
     expect(screen.getByText("relations editable")).toBeInTheDocument();
     expect(screen.getByText("note form internal")).toBeInTheDocument();
   });

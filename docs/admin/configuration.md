@@ -1,0 +1,111 @@
+# Types, fields and rules
+
+Noetrum is extended by configuration, not code. Configuration Admins (`metadata.manage`, `rules.manage`) shape what
+tickets and configuration items look like and how forms behave. Everything here is also available through the API
+(`/api/v1/types`, `/api/v1/lists`).
+
+## Types
+
+Every record has a **type**. Types form a tree:
+
+- **Families** shipped in code: work items (`work_item`), configuration items (`configuration_item`) and records.
+- **Core types** derived from them: Incident, Service Request, Problem, Change and Task for work items; Computer,
+  Server and Application (and the others listed in [CMDB](cmdb.md#configuration-item-types)) for configuration
+  items. Core types come with their own built-in fields (category, impact, urgency, ...).
+- **Your types**, derived from any core type or from another of your types, to any depth: for example
+  `hardware_request` from Service Request, or `laptop` from Computer.
+
+A derived type inherits its ancestors' fields, rules and lifecycle, and behaves as its core type everywhere else
+(SLA, approvals, reports, the portal). Mark a type *abstract* when it only groups others and nobody should create
+records of it directly. Type keys are lowercase (`a-z`, `0-9`, `_`) and permanent.
+
+## Fields
+
+Core work item types have built-in ITIL fields stored in their own columns:
+
+| Type | Built-in fields |
+| --- | --- |
+| Incident | Category, subcategory, channel, severity, impact, urgency, major incident, resolution code and notes |
+| Service request | Category, subcategory, channel, impact, urgency, requested for, due, business justification, fulfilment code and notes |
+| Problem | Category, subcategory, impact, urgency, root cause, workaround, known error, resolution code and notes |
+| Change | Category, change type, risk, impact, planned start and end, implementation, backout and test plans, closure code and notes |
+
+Requesters see category, subcategory and business justification in the portal; agents see the rest. Configuration
+item types come with built-in extension fields instead (see [CMDB](cmdb.md#built-in-attributes)). Add your
+own **extension fields** to any type; derived types inherit them.
+
+| Field type | Holds |
+| --- | --- |
+| Text, Long text | Text, with an optional maximum length |
+| Whole number, Number | Numbers |
+| Boolean | Yes/no |
+| Date, Date and time | Dates (date-times are stored in UTC and shown in the viewer's time zone) |
+| Choice, Multiple choice | Values from a [value list](#value-lists) or inline options |
+| Person, Group | A person or group |
+| Reference | Another record of a given type |
+
+Options when adding a field: label and description, required (always or *required when* a condition holds), sort
+order on the form, and **indexed**, which marks fields people look records up by. (Creating the matching database
+index automatically is planned; until then, ask your database administrator to index heavily filtered fields.) Fields can't be removed once records may hold values; hide them with a
+*visible when* rule instead.
+
+## Value lists
+
+Choice fields and statuses take their values from **value lists** (`/api/v1/lists`). Each value has a permanent
+key, a label, a sort order, an active flag and, for status lists, a state category. Values can be relabelled or
+deactivated but never removed, so stored records stay valid: a record keeps an inactive value it already has but
+can't pick one anew. A value can name a parent value (subcategory → category) so forms show only the children of
+the selected parent.
+
+Noetrum seeds lists for the built-in fields (incident and request categories and subcategories, channels,
+resolution codes, ...). Edit their values to match your organisation; the lists themselves can't be deleted while
+fields use them.
+
+## Lifecycles
+
+A **lifecycle** is a type's statuses, its initial status and the transitions allowed between them. Types without
+their own lifecycle inherit their parent's, or use the built-in default. Every status maps to a fixed state
+category (New, Active, Pending, Resolved, Closed), which is what SLAs, reports and automation rely on, so a custom
+lifecycle never breaks them. A status's category can't change once a lifecycle uses it: add a new status and
+deactivate the old one instead. The editor warns about unreachable statuses and lifecycles that can never finish.
+
+## Rules
+
+Rules are attached to a type and inherited by its derived types. A derived type can override or disable an
+inherited rule by using the same rule key. Conditions are JSON Logic expressions, evaluated the same way in the
+browser and on the server.
+
+| Kind | Effect |
+| --- | --- |
+| Validation | The record can only be saved when the condition holds; otherwise the message is shown |
+| Default | On create, fills an empty field |
+| Calculated | The field is always computed; people can't set it |
+| Read-only | People can't change the field while the condition holds |
+| Visible | Shows the field on the form only while the condition holds (a form hint, not a security control) |
+| Allowed options | Limits a choice field's options (dependent picklists) |
+| Set fields | Before save, sets fields (including assignment) when the condition holds |
+
+Rules run in a fixed order on every save, from any source (web, API, email, automation): read-only check, defaults
+(create only), calculated values, set-field rules, calculated values again, then validation. Rule-made changes are
+tagged with the rule in the audit trail. If a condition can't be evaluated, the rule **fails closed** (a validation
+fails, a field stays required or read-only). Use **Dry run** to try a draft rule against a sample record before
+saving it.
+
+## Commands
+
+**Commands** (**Commands** page, `metadata.manage`) are one-click updates agents run from a ticket: a preset set of
+field changes, such as *Escalate to network team* (assignment group and priority) or *Waiting for customer* (status
+Pending), optionally with a note. The note template is editable before the agent runs the command, and its
+visibility (public or internal) is set per command.
+
+A command belongs to a type and is offered on that type and its derived types. It can change any field except the
+title and description. It runs as the agent clicking it, with their permissions, rules and lifecycle, so a command
+never grants anything: if the agent couldn't make the change by hand, the command fails the same way.
+
+## Moving configuration between environments
+
+**Metadata package** (`/api/v1/metadata/package`) exports your value lists, types, fields, rules and lifecycles as
+one JSON document, to import into another environment (test to production, for example). Imports are additive
+and all-or-nothing: anything new is added, values are added to existing lists, and if anything conflicts with what's
+already there or is invalid, nothing is imported and every problem is reported. Run with **dry run** first to see
+what would happen.

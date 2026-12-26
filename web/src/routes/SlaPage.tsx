@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useSlaCalendars, useSlaPolicies } from "@/api/queries";
 import { formatMinutes } from "@/sla/slaModel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
 
@@ -13,7 +14,7 @@ export function SlaPage() {
   return (
     <section className="grid gap-8">
       <div>
-        <h1 className="text-xl font-semibold">Service levels</h1>
+        <h1 className="text-xl font-semibold">Service levels <HelpLink topic="serviceLevels" /></h1>
         <p className="text-sm text-muted-foreground">
           When a work item is created, the first enabled policy that applies starts its response and resolution timers, measured in business time.
         </p>

@@ -33,6 +33,7 @@ public static class MetadataModule
         services.TryAddSingleton<ITypeCatalog, TypeCatalog>();
         services.TryAddSingleton<IValueListReader, ValueListReader>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ValueListAdditions>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, BuiltInCiFields>());
         return services;
     }
 

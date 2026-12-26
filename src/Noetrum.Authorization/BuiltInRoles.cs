@@ -84,10 +84,11 @@ public static class BuiltInRoles
     public static readonly RoleDefinition CmdbManager = Role(
         "cmdb_manager",
         "CMDB Manager",
-        "Maintains configuration items and their relationships. Has no access to ticket data.",
+        "Maintains configuration items and their relationships, and looks up people (such as owners). Has no access to ticket data.",
         isPrivileged: false,
         new(CmdbRead),
-        new(CmdbManage));
+        new(CmdbManage),
+        new(PeopleRead));
 
     public static readonly RoleDefinition ConfigurationAdmin = Role(
         "configuration_admin",

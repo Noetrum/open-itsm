@@ -33,6 +33,7 @@ internal static class ItilFields
         record[CoreTypeFields.ResolutionNotes] = w.ResolutionNotes;
         record[CoreTypeFields.RequestedForId] = w.RequestedForId?.ToString();
         record[CoreTypeFields.DueAt] = Iso(w.DueAt);
+        record[CoreTypeFields.BusinessJustification] = w.BusinessJustification;
         record[CoreTypeFields.RootCause] = w.RootCause;
         record[CoreTypeFields.Workaround] = w.Workaround;
         record[CoreTypeFields.KnownError] = w.KnownError;
@@ -83,7 +84,8 @@ internal static class ItilFields
         w.SetResolution(Text(record, CoreTypeFields.ResolutionCode), Text(record, CoreTypeFields.ResolutionNotes));
         w.SetRequest(
             Text(record, CoreTypeFields.RequestedForId) is { } person ? Guid.Parse(person) : null,
-            Instant(record, CoreTypeFields.DueAt));
+            Instant(record, CoreTypeFields.DueAt),
+            Text(record, CoreTypeFields.BusinessJustification));
         w.SetProblem(Text(record, CoreTypeFields.RootCause), Text(record, CoreTypeFields.Workaround), record[CoreTypeFields.KnownError]?.GetValue<bool>());
         w.SetChange(
             Text(record, CoreTypeFields.ChangeType),

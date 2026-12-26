@@ -23,6 +23,7 @@ import { CiForm } from "@/cmdb/CiForm";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
+import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -392,10 +393,12 @@ export function CiPage({ id }: { id: string }) {
           {current.description ? <p className="whitespace-pre-wrap text-sm">{current.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
           {ext.length > 0 && (
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {ext.map(({ key, label, text }) => (
-                <div key={key}>
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="text-sm break-words">{text}</dd>
+              {ext.map((value) => (
+                <div key={value.key}>
+                  <dt className="text-xs text-muted-foreground">{value.label}</dt>
+                  <dd className="text-sm break-words">
+                    <ExtensionValue value={value} />
+                  </dd>
                 </div>
               ))}
             </dl>

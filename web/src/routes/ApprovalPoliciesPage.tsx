@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
 
@@ -37,7 +38,7 @@ export function ApprovalPoliciesPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Change approval</h1>
+          <h1 className="text-xl font-semibold">Change approval <HelpLink topic="approvalPolicies" /></h1>
           <p className="text-sm text-muted-foreground">
             Which change types need approval before work starts, and who gives it. Change types without an active policy, such as standard changes, need none.
           </p>

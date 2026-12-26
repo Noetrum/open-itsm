@@ -14,7 +14,11 @@ public static class CoreTypes
     public const string Change = "change";
     public const string Task = "task";
     public const string ConfigurationItem = "configuration_item";
+    public const string Hardware = "hardware";
     public const string Computer = "computer";
+    public const string NetworkDevice = "network_device";
+    public const string BusinessService = "business_service";
+    public const string Database = "database";
     public const string Server = "server";
     public const string Application = "application";
     public const string Record = "record";
@@ -28,9 +32,15 @@ public static class CoreTypes
         new(Change, "Change", BaseFamily.WorkItem, WorkItem, IsAbstract: false),
         new(Task, "Task", BaseFamily.WorkItem, WorkItem, IsAbstract: false),
         new(ConfigurationItem, "Configuration Item", BaseFamily.ConfigurationItem, null, IsAbstract: true),
-        new(Computer, "Computer", BaseFamily.ConfigurationItem, ConfigurationItem, IsAbstract: false),
+        // Physical or virtual equipment: what serial numbers, asset tags and network addresses belong to.
+        new(Hardware, "Hardware", BaseFamily.ConfigurationItem, ConfigurationItem, IsAbstract: true),
+        new(Computer, "Computer", BaseFamily.ConfigurationItem, Hardware, IsAbstract: false),
         new(Server, "Server", BaseFamily.ConfigurationItem, Computer, IsAbstract: false),
+        new(NetworkDevice, "Network Device", BaseFamily.ConfigurationItem, Hardware, IsAbstract: false),
         new(Application, "Application", BaseFamily.ConfigurationItem, ConfigurationItem, IsAbstract: false),
+        new(Database, "Database", BaseFamily.ConfigurationItem, Application, IsAbstract: false),
+        // A service as the business sees it (email, payroll), which the other items support (ITIL service-based CMDB).
+        new(BusinessService, "Business Service", BaseFamily.ConfigurationItem, ConfigurationItem, IsAbstract: false),
         new(Record, "Record", BaseFamily.Record, null, IsAbstract: true),
     ];
 

@@ -23,7 +23,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | `api/openapi.v1.json` | The committed public API contract. CI rejects unintended changes. |
 | `spec/expressions` | Shared test vectors both evaluators must pass. |
 | `deploy/` | docker-compose environment, Dockerfile and the sample Keycloak realm. |
-| `docs/` | Project documentation, including the [roadmap](docs/ROADMAP.md). |
+| `docs/` | Project documentation: the [administrator guide](docs/admin/README.md) and the [roadmap](docs/ROADMAP.md). |
 
 ## Getting started
 

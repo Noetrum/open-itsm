@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Persistence;
 
@@ -9,6 +10,7 @@ internal sealed partial class MigrationRunner(
     IServiceScopeFactory scopeFactory,
     IEnumerable<IModuleDatabase> databases,
     IOptions<DatabaseOptions> options,
+    SampleDataRunner sampleData,
     ILogger<MigrationRunner> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -79,6 +81,9 @@ internal sealed partial class MigrationRunner(
             LogSeeding(logger, seed.GetType().Name);
             await seed.SeedAsync(cancellationToken);
         }
+
+        // After the seeds, so sample data can use built-in lists and fields.
+        await sampleData.RunAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

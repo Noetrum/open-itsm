@@ -24,11 +24,22 @@ public sealed class WebAppOptions : IValidatableObject
     [Required]
     public string OidcClientId { get; set; } = "noetrum-web";
 
+    /// <summary>
+    /// Where the app's Help links point: the administrator guide (<c>docs/admin</c>). Defaults to the guide on GitHub;
+    /// point it at your own copy to match your release or keep people inside your network.
+    /// </summary>
+    public Uri DocsBaseUrl { get; set; } = new("https://github.com/Noetrum/open-itsm/blob/main/docs/admin/");
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (OidcAuthority is not null && (!OidcAuthority.IsAbsoluteUri || (OidcAuthority.Scheme != Uri.UriSchemeHttps && OidcAuthority.Scheme != Uri.UriSchemeHttp)))
         {
             yield return new ValidationResult("WebApp:OidcAuthority must be an absolute http(s) URL.", [nameof(OidcAuthority)]);
+        }
+
+        if (!DocsBaseUrl.IsAbsoluteUri || (DocsBaseUrl.Scheme != Uri.UriSchemeHttps && DocsBaseUrl.Scheme != Uri.UriSchemeHttp))
+        {
+            yield return new ValidationResult("WebApp:DocsBaseUrl must be an absolute http(s) URL.", [nameof(DocsBaseUrl)]);
         }
     }
 }

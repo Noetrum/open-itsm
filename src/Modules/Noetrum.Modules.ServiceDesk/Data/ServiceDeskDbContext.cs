@@ -38,7 +38,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 
-    public DbSet<QuickAction> QuickActions => Set<QuickAction>();
+    public DbSet<WorkItemCommand> WorkItemCommands => Set<WorkItemCommand>();
 
     protected override string Schema => SchemaName;
 
@@ -78,6 +78,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.Property(w => w.ImplementationPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
             item.Property(w => w.BackoutPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
             item.Property(w => w.TestPlan).HasMaxLength(CoreTypeFields.PlanMaxLength);
+            item.Property(w => w.BusinessJustification).HasMaxLength(CoreTypeFields.ResolutionNotesMaxLength);
 
             // Requested-for people see their requests like requesters do, so the access filter needs this index.
             item.HasIndex(w => w.RequestedForId);
@@ -195,16 +196,16 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             policy.HasData(ApprovalPolicySeed.Policies);
         });
 
-        modelBuilder.Entity<QuickAction>(action =>
+        modelBuilder.Entity<WorkItemCommand>(action =>
         {
-            action.ToTable("quick_actions");
+            action.ToTable("work_item_commands");
             action.HasKey(a => a.Id);
             action.Property(a => a.Id).ValueGeneratedNever();
-            action.Property(a => a.Key).HasMaxLength(QuickAction.KeyMaxLength);
+            action.Property(a => a.Key).HasMaxLength(WorkItemCommand.KeyMaxLength);
             action.Property(a => a.TypeKey).HasMaxLength(63);
-            action.Property(a => a.Name).HasMaxLength(QuickAction.NameMaxLength);
+            action.Property(a => a.Name).HasMaxLength(WorkItemCommand.NameMaxLength);
             action.Property(a => a.Patch).HasJsonbConversion();
-            action.Property(a => a.NoteTemplate).HasMaxLength(QuickAction.NoteMaxLength);
+            action.Property(a => a.NoteTemplate).HasMaxLength(WorkItemCommand.NoteMaxLength);
             action.Property(a => a.NoteVisibility).HasConversion<string>().HasMaxLength(32).HasDefaultValue(NoteVisibility.Internal);
             action.Property(a => a.Version).IsRowVersion();
             action.HasIndex(a => a.Key).IsUnique();

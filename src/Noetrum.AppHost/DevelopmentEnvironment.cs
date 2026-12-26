@@ -53,6 +53,8 @@ internal static class DevelopmentEnvironment
             .WithEnvironment("Oidc__RequireHttpsMetadata", "false")
             .WithEnvironment("Database__ApplyMigrationsOnStartup", "true")
             .WithEnvironment("ApiDocs__Enabled", "true")
+            // Demo data, loaded once into an empty database: dotnet user-secrets set SampleData:Load true --project src/Noetrum.AppHost
+            .WithEnvironment("SampleData__Load", builder.Configuration["SampleData:Load"] ?? "false")
             .WithEnvironment("Security__BootstrapAdmins__0", BootstrapAdminSubject)
             .WithEnvironment("Security__GroupRoleMappings__itsm-agents__0", "agent")
             .WithEnvironment("Security__GroupRoleMappings__itsm-team-leads__0", "team_lead")

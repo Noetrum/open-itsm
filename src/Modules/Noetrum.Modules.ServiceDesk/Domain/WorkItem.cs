@@ -104,6 +104,9 @@ public sealed class WorkItem
 
     public DateTimeOffset? DueAt { get; private set; }
 
+    /// <summary>Service requests: why the requester needs it, for whoever approves or fulfils it.</summary>
+    public string? BusinessJustification { get; private set; }
+
     /// <summary>Problems: what caused the incidents behind it.</summary>
     public string? RootCause { get; private set; }
 
@@ -154,7 +157,8 @@ public sealed class WorkItem
 
     public void SetResolution(string? code, string? notes) => (ResolutionCode, ResolutionNotes) = (code, notes);
 
-    public void SetRequest(Guid? requestedForId, DateTimeOffset? dueAt) => (RequestedForId, DueAt) = (requestedForId, dueAt);
+    public void SetRequest(Guid? requestedForId, DateTimeOffset? dueAt, string? businessJustification) =>
+        (RequestedForId, DueAt, BusinessJustification) = (requestedForId, dueAt, businessJustification);
 
     public void SetProblem(string? rootCause, string? workaround, bool? knownError) =>
         (RootCause, Workaround, KnownError) = (rootCause, workaround, knownError);

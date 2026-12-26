@@ -5,9 +5,9 @@ namespace Noetrum.Modules.ServiceDesk.Domain;
 /// <summary>
 /// A one-click edit for work items of a type and the types derived from it, such as "Escalate to network team" or
 /// "Mark as pending vendor". Applying one is an ordinary JSON Merge Patch (and optionally a note) by the person
-/// clicking, with their permissions, row-level access, rules and lifecycle, so a quick action grants nothing.
+/// clicking, with their permissions, row-level access, rules and lifecycle, so a command grants nothing.
 /// </summary>
-public sealed class QuickAction
+public sealed class WorkItemCommand
 {
     public const int KeyMaxLength = 63;
     public const int NameMaxLength = 100;
@@ -15,7 +15,7 @@ public sealed class QuickAction
     public const int MaxCount = 200;
     public const int NoteMaxLength = 4000;
 
-    public QuickAction(Guid id, string key, string typeKey, string name, JsonObject patch, int order, DateTimeOffset createdAt)
+    public WorkItemCommand(Guid id, string key, string typeKey, string name, JsonObject patch, int order, DateTimeOffset createdAt)
     {
         Id = id;
         Key = key;
@@ -39,7 +39,7 @@ public sealed class QuickAction
     /// <summary>The merge patch to apply: work item fields other than title and description.</summary>
     public JsonObject Patch { get; private set; }
 
-    /// <summary>Position among a type's quick actions, lowest first.</summary>
+    /// <summary>Position among a type's commands, lowest first.</summary>
     public int Order { get; private set; }
 
     public bool IsActive { get; set; } = true;

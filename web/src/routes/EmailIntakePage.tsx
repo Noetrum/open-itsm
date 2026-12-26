@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -23,7 +24,7 @@ export function EmailIntakePage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Email intake log</h1>
+          <h1 className="text-xl font-semibold">Email intake log <HelpLink topic="emailIntake" /></h1>
           <p className="text-sm text-muted-foreground">Messages read from the intake mailboxes and what each became, newest first. Kept for the retention period.</p>
         </div>
         <Link to="/audit" className="text-sm underline-offset-4 hover:underline">

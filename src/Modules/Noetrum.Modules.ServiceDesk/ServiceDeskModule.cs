@@ -11,6 +11,7 @@ using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Modules.ServiceDesk;
 
@@ -27,7 +28,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<ApprovalService>();
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
-        services.TryAddScoped<QuickActionService>();
+        services.TryAddScoped<WorkItemCommandService>();
         services.TryAddScoped<WorkItemReportService>();
         services.AddOptions<AlertOptions>()
             .BindConfiguration(AlertOptions.SectionName)
@@ -40,6 +41,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<ApprovalReminderRunner>();
         services.AddHostedService<ApprovalReminderScheduler>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, ServiceDeskSampleData>());
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
         services.TryAddScoped<IWorkItemVisibility, WorkItemVisibility>();
@@ -180,38 +182,38 @@ public static class ServiceDeskModule
                 + "items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
             .RequirePermission(CorePermissions.ReportsRead);
 
-        var quick = api.MapGroup("/quick-actions").WithTags("Quick actions");
+        var commands = api.MapGroup("/commands").WithTags("Commands");
 
-        quick.MapGet("/", QuickActionEndpoints.List)
-            .WithName("ListQuickActions")
-            .WithSummary("Every quick action, active or not, for configuring them.")
+        commands.MapGet("/", WorkItemCommandEndpoints.List)
+            .WithName("ListWorkItemCommands")
+            .WithSummary("Every command, active or not, for configuring them.")
             .RequirePermission(CorePermissions.MetadataManage);
 
-        quick.MapGet("/{key}", QuickActionEndpoints.Get)
-            .WithName("GetQuickAction")
-            .WithSummary("A quick action. The ETag header is the version to send as If-Match.")
+        commands.MapGet("/{key}", WorkItemCommandEndpoints.Get)
+            .WithName("GetWorkItemCommand")
+            .WithSummary("A command. The ETag header is the version to send as If-Match.")
             .RequirePermission(CorePermissions.MetadataManage);
 
-        quick.MapPost("/", QuickActionEndpoints.Create)
-            .WithName("CreateQuickAction")
+        commands.MapPost("/", WorkItemCommandEndpoints.Create)
+            .WithName("CreateWorkItemCommand")
             .WithSummary("Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. "
                 + "It's applied as the person clicking, so its values are checked then, like any edit.")
             .RequirePermission(CorePermissions.MetadataManage);
 
-        quick.MapPut("/{key}", QuickActionEndpoints.Update)
-            .WithName("UpdateQuickAction")
-            .WithSummary("Replace a quick action's type, name, patch, order and active flag. Requires If-Match.")
+        commands.MapPut("/{key}", WorkItemCommandEndpoints.Update)
+            .WithName("UpdateWorkItemCommand")
+            .WithSummary("Replace a command's type, name, patch, order and active flag. Requires If-Match.")
             .RequirePermission(CorePermissions.MetadataManage);
 
-        quick.MapDelete("/{key}", QuickActionEndpoints.Delete)
-            .WithName("DeleteQuickAction")
-            .WithSummary("Delete a quick action. Requires If-Match.")
+        commands.MapDelete("/{key}", WorkItemCommandEndpoints.Delete)
+            .WithName("DeleteWorkItemCommand")
+            .WithSummary("Delete a command. Requires If-Match.")
             .RequirePermission(CorePermissions.MetadataManage);
 
-        api.MapGet("/types/{typeKey}/quick-actions", QuickActionEndpoints.ListForType)
-            .WithTags("Quick actions")
-            .WithName("ListQuickActionsForType")
-            .WithSummary("The active quick actions for items of this type, including those of the types it derives from, in order. "
+        api.MapGet("/types/{typeKey}/commands", WorkItemCommandEndpoints.ListForType)
+            .WithTags("Commands")
+            .WithName("ListWorkItemCommandsForType")
+            .WithSummary("The active commands for items of this type, including those of the types it derives from, in order. "
                 + "Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 

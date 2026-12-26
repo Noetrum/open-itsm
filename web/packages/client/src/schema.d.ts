@@ -140,15 +140,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/types/{typeKey}/quick-actions": {
+    "/api/v1/types/{typeKey}/commands": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The active quick actions for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match. */
-        get: operations["ListQuickActionsForType"];
+        /** The active commands for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match. */
+        get: operations["ListWorkItemCommandsForType"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1719,38 +1719,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/quick-actions": {
+    "/api/v1/commands": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Every quick action, active or not, for configuring them. */
-        get: operations["ListQuickActions"];
+        /** Every command, active or not, for configuring them. */
+        get: operations["ListWorkItemCommands"];
         put?: never;
         /** Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. It's applied as the person clicking, so its values are checked then, like any edit. */
-        post: operations["CreateQuickAction"];
+        post: operations["CreateWorkItemCommand"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/quick-actions/{key}": {
+    "/api/v1/commands/{key}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** A quick action. The ETag header is the version to send as If-Match. */
-        get: operations["GetQuickAction"];
-        /** Replace a quick action's type, name, patch, order and active flag. Requires If-Match. */
-        put: operations["UpdateQuickAction"];
+        /** A command. The ETag header is the version to send as If-Match. */
+        get: operations["GetWorkItemCommand"];
+        /** Replace a command's type, name, patch, order and active flag. Requires If-Match. */
+        put: operations["UpdateWorkItemCommand"];
         post?: never;
-        /** Delete a quick action. Requires If-Match. */
-        delete: operations["DeleteQuickAction"];
+        /** Delete a command. Requires If-Match. */
+        delete: operations["DeleteWorkItemCommand"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2556,21 +2556,6 @@ export interface components {
             /** Format: int32 */
             rateLimitPerMinute?: null | number;
         };
-        CreateQuickActionRequest: {
-            key: string;
-            typeKey: string;
-            name: string;
-            patch: components["schemas"]["JsonObject"];
-            /**
-             * Format: int32
-             * @default 0
-             */
-            order: number;
-            /** @default true */
-            isActive: boolean;
-            noteTemplate?: null | string;
-            noteVisibility?: components["schemas"]["NoteVisibility"];
-        };
         CreateRelationshipRequest: {
             kind: null | components["schemas"]["RelationshipKind"];
             /** Format: uuid */
@@ -2633,6 +2618,21 @@ export interface components {
             eventTypes: null | string[];
             condition?: null | components["schemas"]["JsonObject"];
         };
+        CreateWorkItemCommandRequest: {
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+            noteTemplate?: null | string;
+            noteVisibility?: components["schemas"]["NoteVisibility"];
+        };
         CreateWorkItemRequest: {
             typeKey: null | string;
             title: null | string;
@@ -2675,6 +2675,7 @@ export interface components {
             implementationPlan?: null | string;
             backoutPlan?: null | string;
             testPlan?: null | string;
+            businessJustification?: null | string;
         };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
@@ -3011,21 +3012,6 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
-        QuickActionDto: {
-            /** Format: uuid */
-            id: string;
-            key: string;
-            typeKey: string;
-            name: string;
-            patch: components["schemas"]["JsonObject"];
-            /** Format: int32 */
-            order: number;
-            isActive: boolean;
-            /** Format: date-time */
-            updatedAt: string;
-            noteTemplate: null | string;
-            noteVisibility: components["schemas"]["NoteVisibility"];
-        };
         RelatedWorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -3333,20 +3319,6 @@ export interface components {
         UpdateNotificationPreferencesRequest: {
             emailMuted: null | components["schemas"]["NotificationKind"][];
         };
-        UpdateQuickActionRequest: {
-            typeKey: string;
-            name: string;
-            patch: components["schemas"]["JsonObject"];
-            /**
-             * Format: int32
-             * @default 0
-             */
-            order: number;
-            /** @default true */
-            isActive: boolean;
-            noteTemplate?: null | string;
-            noteVisibility?: components["schemas"]["NoteVisibility"];
-        };
         UpdateRoleRequest: {
             name: null | string;
             description: null | string;
@@ -3406,6 +3378,20 @@ export interface components {
             condition?: null | components["schemas"]["JsonObject"];
             /** @default true */
             isEnabled: boolean;
+        };
+        UpdateWorkItemCommandRequest: {
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+            noteTemplate?: null | string;
+            noteVisibility?: components["schemas"]["NoteVisibility"];
         };
         ValidateRecordRequest: {
             record: components["schemas"]["JsonObject"];
@@ -3501,6 +3487,21 @@ export interface components {
             canComment: boolean;
             canWriteInternal: boolean;
         };
+        WorkItemCommandDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            order: number;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            noteTemplate: null | string;
+            noteVisibility: components["schemas"]["NoteVisibility"];
+        };
         WorkItemDto: {
             /** Format: uuid */
             id: string;
@@ -3558,6 +3559,7 @@ export interface components {
             implementationPlan: null | string;
             backoutPlan: null | string;
             testPlan: null | string;
+            businessJustification: null | string;
         };
         WorkItemPage: {
             items: components["schemas"]["WorkItemDto"][];
@@ -3916,7 +3918,7 @@ export interface operations {
             };
         };
     };
-    ListQuickActionsForType: {
+    ListWorkItemCommandsForType: {
         parameters: {
             query?: never;
             header?: never;
@@ -3933,7 +3935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuickActionDto"][];
+                    "application/json": components["schemas"]["WorkItemCommandDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -9616,7 +9618,7 @@ export interface operations {
             };
         };
     };
-    ListQuickActions: {
+    ListWorkItemCommands: {
         parameters: {
             query?: never;
             header?: never;
@@ -9631,7 +9633,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuickActionDto"][];
+                    "application/json": components["schemas"]["WorkItemCommandDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -9645,7 +9647,7 @@ export interface operations {
             };
         };
     };
-    CreateQuickAction: {
+    CreateWorkItemCommand: {
         parameters: {
             query?: never;
             header?: {
@@ -9657,7 +9659,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateQuickActionRequest"];
+                "application/json": components["schemas"]["CreateWorkItemCommandRequest"];
             };
         };
         responses: {
@@ -9667,7 +9669,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuickActionDto"];
+                    "application/json": components["schemas"]["WorkItemCommandDto"];
                 };
             };
             /** @description Bad Request */
@@ -9690,7 +9692,7 @@ export interface operations {
             };
         };
     };
-    GetQuickAction: {
+    GetWorkItemCommand: {
         parameters: {
             query?: never;
             header?: never;
@@ -9707,7 +9709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuickActionDto"];
+                    "application/json": components["schemas"]["WorkItemCommandDto"];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -9721,7 +9723,7 @@ export interface operations {
             };
         };
     };
-    UpdateQuickAction: {
+    UpdateWorkItemCommand: {
         parameters: {
             query?: never;
             header?: {
@@ -9734,7 +9736,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateQuickActionRequest"];
+                "application/json": components["schemas"]["UpdateWorkItemCommandRequest"];
             };
         };
         responses: {
@@ -9744,7 +9746,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuickActionDto"];
+                    "application/json": components["schemas"]["WorkItemCommandDto"];
                 };
             };
             /** @description Bad Request */
@@ -9767,7 +9769,7 @@ export interface operations {
             };
         };
     };
-    DeleteQuickAction: {
+    DeleteWorkItemCommand: {
         parameters: {
             query?: never;
             header?: {
