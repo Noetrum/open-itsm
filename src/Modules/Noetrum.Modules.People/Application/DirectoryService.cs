@@ -78,6 +78,24 @@ internal sealed class DirectoryService(PeopleDbContext db) : IDirectory, IContac
             .ToDictionaryAsync(p => p.Id, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<EmailMatch>> FindActivePeopleByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        var wanted = email.Trim();
+        if (wanted.Length == 0 || wanted.Length > Domain.Person.EmailMaxLength)
+        {
+            return [];
+        }
+
+        // Two is enough to know the address is ambiguous.
+        return await db.Persons.AsNoTracking()
+            .Where(p => p.IsActive && p.Kind == PersonKind.Person && p.Email != null && EF.Functions.ILike(p.Email, PeopleService.EscapeLike(wanted), "\\"))
+            .OrderBy(p => p.Id)
+            .Select(p => new EmailMatch(p.Id, p.Subject, p.DisplayName))
+            .Take(2)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>
         await db.Memberships.AsNoTracking()
             .Where(m => m.GroupId == groupId)

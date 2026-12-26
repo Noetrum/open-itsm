@@ -12,6 +12,7 @@ contexts=(
   "src/Modules/Noetrum.Modules.Access/Noetrum.Modules.Access.csproj AccessDbContext"
   "src/Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj AuditDbContext"
   "src/Modules/Noetrum.Modules.Automation/Noetrum.Modules.Automation.csproj AutomationDbContext"
+  "src/Modules/Noetrum.Modules.EmailIntake/Noetrum.Modules.EmailIntake.csproj EmailIntakeDbContext"
   "src/Modules/Noetrum.Modules.Integrations/Noetrum.Modules.Integrations.csproj IntegrationsDbContext"
   "src/Modules/Noetrum.Modules.Metadata/Noetrum.Modules.Metadata.csproj MetadataDbContext"
   "src/Modules/Noetrum.Modules.Notifications/Noetrum.Modules.Notifications.csproj NotificationsDbContext"

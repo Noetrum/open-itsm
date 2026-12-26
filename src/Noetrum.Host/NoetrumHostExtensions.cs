@@ -5,6 +5,7 @@ using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Automation;
+using Noetrum.Modules.EmailIntake;
 using Noetrum.Modules.Integrations;
 using Noetrum.Modules.Integrations.Web;
 using Noetrum.Modules.Metadata;
@@ -79,6 +80,7 @@ public static class NoetrumHostExtensions
         services.AddAccessModule(configuration);
         services.AddAuditModule(configuration);
         services.AddAutomationModule(configuration);
+        services.AddEmailIntakeModule(configuration);
         services.AddIntegrationsModule(configuration);
         services.AddMetadataModule(configuration);
         services.AddNotificationsModule(configuration);

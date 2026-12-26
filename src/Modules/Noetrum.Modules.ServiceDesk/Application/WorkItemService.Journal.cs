@@ -96,7 +96,7 @@ public sealed partial class WorkItemService
         return await SaveNoteAsync(note, item.TypeKey, cause, cancellationToken);
     }
 
-    private async Task<WorkItemResult<NoteDto>> SaveNoteAsync(Note note, string typeKey, EventCause? cause, CancellationToken cancellationToken)
+    internal async Task<WorkItemResult<NoteDto>> SaveNoteAsync(Note note, string typeKey, EventCause? cause, CancellationToken cancellationToken)
     {
         db.Notes.Add(note);
         db.EnqueueEvent(WorkItemEvents.NoteAdded,
@@ -348,7 +348,7 @@ public sealed partial class WorkItemService
     private static NoteDto ToNoteDto(Note note, JournalActors actors) =>
         new(note.Id, note.WorkItemId, note.Body, note.Visibility, NoteAuthor(note, actors), note.CreatedAt);
 
-    private static string? ValidateNoteBody(string? body, Dictionary<string, List<string>> errors)
+    internal static string? ValidateNoteBody(string? body, Dictionary<string, List<string>> errors)
     {
         var text = body?.Trim();
         if (string.IsNullOrEmpty(text))

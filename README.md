@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -384,6 +384,81 @@ with `sla.manage` (Configuration Admin and Service Desk Manager); updates and de
   kinds and statuses are code vocabularies that may grow.
 - Timers are replayed from the item's events, so repeated or out-of-order delivery gives the same
   result, and work on one item is serialized with an advisory lock.
+
+## Email to ticket
+
+Noetrum can read Microsoft 365 mailboxes through Microsoft Graph. A new email raises a work item
+for its sender. A reply whose subject carries the item's number, such as
+`RE: [INC000123] VPN drops`, becomes a public note on that item. Notification emails already use
+that subject format, so people can simply reply to them.
+
+Each message goes through these checks in order:
+
+1. **Loop guard.** These are ignored:
+   - auto-replies, bounces, mailing lists and bulk mail (`Auto-Submitted`, `Precedence`, `List-Id`,
+     an empty `Return-Path`, mailer-daemon and similar headers);
+   - mail from the intake mailboxes themselves;
+   - addresses in `IgnoreSenders`, such as the notification `From` address.
+2. **Sender verification.** A From address is easy to forge, so mail only counts when the
+   receiving mail system vouches for it (see below). With no verification setting turned on,
+   nothing is processed.
+3. **One active person.** Exactly one active person must have the sender's address. Unknown and
+   shared addresses are refused.
+4. **Reply or new item.** If the subject names an item the sender requested and it isn't closed,
+   the new text becomes a public note on it; the quoted thread is dropped. Otherwise a new item of
+   the mailbox's `DefaultTypeKey` is raised for the sender, with the subject as its title and the
+   body as its description, and the type's defaults. Priority, routing and extension fields can't
+   be set by email.
+5. **Hourly limit.** Each sender can raise at most `MaxItemsPerSenderPerHour` new items an hour
+   (default 20).
+
+**Refused mail.** Senders are never told why mail was refused, so the mailbox can't be used to
+bounce mail at third parties or to probe which addresses are known.
+
+**Processing log.** Every message is marked read and recorded once with its outcome (`Created`,
+`Replied`, `Ignored` or `Rejected`). Reading a message again changes nothing. The log holds sender
+addresses and subjects, and is deleted after `Retention` (30 days).
+
+**Several instances.** A Postgres advisory lock lets only one instance read a given mailbox at a
+time.
+
+Configuration (all off by default):
+
+```json
+"EmailIntake": {
+  "Enabled": true,
+  "IgnoreSenders": [ "noreply@example.com" ],
+  "SenderVerification": { "TrustExchangeInternal": true },
+  "Mailboxes": [
+    {
+      "Key": "servicedesk",
+      "Address": "servicedesk@example.com",
+      "DefaultTypeKey": "incident",
+      "Graph": { "TenantId": "…", "ClientId": "…", "ClientSecret": "…" }
+    }
+  ]
+}
+```
+
+Keep `ClientSecret` in a secret store or an environment variable, for example
+`EmailIntake__Mailboxes__0__Graph__ClientSecret`.
+
+**Graph permissions.** Give the app registration the `Mail.ReadWrite` application permission
+(needed to mark messages read). Then limit it to the intake mailboxes with Exchange Online RBAC for
+Applications, or an application access policy. Without that limit, the app can read every mailbox
+in the tenant.
+
+**Sender verification options** (`EmailIntake:SenderVerification`):
+
+| Setting | Accepts |
+|---------|---------|
+| *(default)* | `dmarc=pass` for the sender's domain (`header.from`) in the topmost `Authentication-Results` header, which Exchange Online adds above any the sender wrote |
+| `AuthServId` | The same check, but only in headers with this authserv-id, for mail servers that add one |
+| `AcceptCompositeAuthPass` | Also Microsoft 365 `compauth=pass` when DMARC didn't pass (for domains without a DMARC record) |
+| `TrustExchangeInternal` | Mail Exchange marks as sent inside your organization (`X-MS-Exchange-Organization-AuthAs: Internal`) |
+| `AllowUnverifiedSenders` | Any From address. Development only: anyone could raise items as anyone. It logs a warning |
+
+IMAP mailboxes are planned.
 
 ## Development
 

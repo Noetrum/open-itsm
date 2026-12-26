@@ -195,8 +195,12 @@ Planned in milestones, roughly in this order:
      and by email) and `CallWebhook` (one webhook whose owner opted in to `automation.webhook`,
      through the signed delivery pipeline). Notifications and webhook calls are queued with the
      run's progress, so each is sent exactly once. Web: editors for the new actions.
-6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
-   auto-reply loop guard.
+6. **Email to ticket** (Graph built; IMAP pending): Microsoft 365 mailboxes read through Graph.
+   New mail from a verified sender (DMARC by the receiving system, or Exchange-internal) who
+   matches one active person raises an item for them. A reply with `[NUMBER]` in the subject adds
+   the new text as a public note, if the sender is the item's requester. Includes a loop guard,
+   an hourly limit per sender, an idempotent processing log with retention, and an advisory lock
+   per mailbox. IMAP (it needs a mail library) and an admin view of the log follow.
 7. **Self-service portal** (built): `/portal` in the web app. A catalog of the concrete types under
    Incident ("Report an issue") and Service Request ("Request something"), including derived
    types; the type's form with its rules; "My requests" with status; a request page with the
