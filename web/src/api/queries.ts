@@ -325,3 +325,78 @@ export function useDeleteSlaPolicy() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sla"] }),
   });
 }
+
+export type Article = Schemas["ArticleDto"];
+export type ArticleSummary = Schemas["ArticleSummaryDto"];
+export type ArticleRequest = Schemas["CreateArticleRequest"];
+export type ArticleStatus = Article["status"];
+
+/** Articles the caller may read: newest first, or the best matches for `q` (searches aren't paged). */
+export function useArticles(q: string | undefined, status?: ArticleStatus) {
+  return useInfiniteQuery({
+    queryKey: ["knowledge", "articles", { q, status }],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(
+        await api.GET("/api/v1/knowledge/articles", {
+          params: { query: { q: q || undefined, status, before: pageParam } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  });
+}
+
+/** An article with the ETag to send back as If-Match when changing it. */
+export function useArticle(id: string) {
+  return useQuery({
+    queryKey: ["knowledge", "articles", id],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/knowledge/articles/{id}", { params: { path: { id } }, signal });
+      return { article: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: ArticleRequest; existing?: { id: string; etag: string | undefined } }) =>
+      existing === undefined
+        ? unwrap(await api.POST("/api/v1/knowledge/articles", { body: request }))
+        : unwrap(
+            await api.PUT("/api/v1/knowledge/articles/{id}", {
+              params: { path: { id: existing.id }, header: { "If-Match": existing.etag } },
+              body: request,
+            }),
+          ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+/** Publishes (or restores) or retires an article. */
+export function useArticleTransition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag, to }: { id: string; etag: string | undefined; to: "publish" | "retire" }) => {
+      const options = { params: { path: { id }, header: { "If-Match": etag } } };
+      return unwrap(
+        to === "publish"
+          ? await api.POST("/api/v1/knowledge/articles/{id}/publish", options)
+          : await api.POST("/api/v1/knowledge/articles/{id}/retire", options),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+export function useDeleteArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/knowledge/articles/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}

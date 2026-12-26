@@ -209,7 +209,10 @@ Planned in milestones, roughly in this order:
 
 ### Phase 2: Knowledge and CMDB core
 
-- Knowledge articles with publish and retire.
+- Knowledge articles (built): drafts by writers (`kb.draft`), published to staff (Internal) or
+  everyone (Public) and retired by Knowledge Managers (`kb.publish`), with ranked full-text search.
+  Web: a Knowledge page and help search in the portal. Next: linking articles to work items,
+  categories, and review before publishing.
 - CI class hierarchy, relationships, linking CIs to tickets, CSV and API import.
 - Scheduled rules and saved views built on the SQL translator.
 - Bulk upsert jobs and inbound alert ingestion (Alertmanager, Azure Monitor, Datadog, generic

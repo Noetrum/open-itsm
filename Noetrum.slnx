@@ -15,6 +15,7 @@
     <Project Path="src/Modules/Noetrum.Modules.Automation.Contracts/Noetrum.Modules.Automation.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Automation/Noetrum.Modules.Automation.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.EmailIntake/Noetrum.Modules.EmailIntake.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Knowledge/Noetrum.Modules.Knowledge.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Integrations.Contracts/Noetrum.Modules.Integrations.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Integrations/Noetrum.Modules.Integrations.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Metadata.Contracts/Noetrum.Modules.Metadata.Contracts.csproj" />
@@ -35,6 +36,7 @@
     <Project Path="tests/Noetrum.Modules.Access.Tests/Noetrum.Modules.Access.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.Automation.Tests/Noetrum.Modules.Automation.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.EmailIntake.Tests/Noetrum.Modules.EmailIntake.Tests.csproj" />
+    <Project Path="tests/Noetrum.Modules.Knowledge.Tests/Noetrum.Modules.Knowledge.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.Integrations.Tests/Noetrum.Modules.Integrations.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.Metadata.Tests/Noetrum.Modules.Metadata.Tests.csproj" />
     <Project Path="tests/Noetrum.Modules.Notifications.Tests/Noetrum.Modules.Notifications.Tests.csproj" />

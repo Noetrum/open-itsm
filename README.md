@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -287,6 +287,31 @@ header.
   normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
 - **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
   routing details stay in the console.
+
+## Knowledge
+
+Knowledge articles live under `/api/v1/knowledge/articles`; the web app has a Knowledge page for
+staff and a help search on the portal.
+
+| Status | Who sees it |
+|--------|-------------|
+| `Draft` | Writers (`kb.draft`: Agents, Service Desk Managers, Knowledge Managers) |
+| `Published`, audience `Internal` | Writers |
+| `Published`, audience `Public` | Everyone with `kb.read` (every person), including the portal |
+| `Retired` | Writers; readers no longer see it |
+
+- Writers create and edit drafts. New articles default to `Internal`, so nothing reaches the portal
+  by accident.
+- Only Knowledge Managers (`kb.publish`) publish, retire, restore, or edit an article that is
+  already published or retired.
+- Drafts that were never published can be deleted. Published knowledge is retired instead, so its
+  history (in the audit log) stays.
+- Changes need the article's ETag in `If-Match`.
+- `q` searches titles, summaries and bodies with web-search syntax, best match first. Title
+  matches rank highest. Searches return the top results; they aren't paged.
+- Bodies are plain text, shown with their line breaks and never rendered as HTML.
+- Statuses and audiences are code vocabularies that may grow (for example a review step). Treat an
+  unknown audience as restricted.
 
 ## Search
 

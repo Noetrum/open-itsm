@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { useMe, useUnreadNotificationCount } from "@/api/queries";
+import { canWriteArticles } from "@/knowledge/knowledgeModel";
 import { isStaff } from "@/portal/portalModel";
 import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,11 @@ function MainLinks() {
       <Link to="/portal" className="text-sm [&.active]:font-semibold">
         {isStaff(me.data) ? "Portal" : "My requests"}
       </Link>
+      {(isStaff(me.data) || canWriteArticles(me.data)) && (
+        <Link to="/knowledge" className="text-sm [&.active]:font-semibold">
+          Knowledge
+        </Link>
+      )}
     </>
   );
 }

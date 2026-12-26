@@ -8,6 +8,7 @@ using Noetrum.Modules.Automation;
 using Noetrum.Modules.EmailIntake;
 using Noetrum.Modules.Integrations;
 using Noetrum.Modules.Integrations.Web;
+using Noetrum.Modules.Knowledge;
 using Noetrum.Modules.Metadata;
 using Noetrum.Modules.Notifications;
 using Noetrum.Modules.People;
@@ -82,6 +83,7 @@ public static class NoetrumHostExtensions
         services.AddAutomationModule(configuration);
         services.AddEmailIntakeModule(configuration);
         services.AddIntegrationsModule(configuration);
+        services.AddKnowledgeModule(configuration);
         services.AddMetadataModule(configuration);
         services.AddNotificationsModule(configuration);
         services.AddPeopleModule(configuration);
@@ -136,6 +138,7 @@ public static class NoetrumHostExtensions
         api.MapAuditEndpoints();
         api.MapAutomationEndpoints();
         api.MapIntegrationsEndpoints();
+        api.MapKnowledgeEndpoints();
         api.MapMetadataEndpoints();
         api.MapNotificationsEndpoints();
         api.MapPeopleEndpoints();

@@ -46,6 +46,7 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
         ["Security:GroupRoleMappings:itsm-config-admins:0"] = "configuration_admin",
         ["Security:GroupRoleMappings:itsm-desk-managers:0"] = "service_desk_manager",
+        ["Security:GroupRoleMappings:itsm-knowledge-managers:0"] = "knowledge_manager",
     };
 
     private readonly List<Action<IServiceCollection>> _services = [];
