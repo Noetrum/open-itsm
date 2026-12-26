@@ -59,7 +59,7 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
         new(WorkItemsDelete, "Delete work items.", IsScoped: true),
         new(WorkItemsApprove, "Approve or reject work items (such as changes) when named as an approver, and see what is being approved.", IsScoped: false),
-        new(ApprovalsManage, "Manage approval policies: which changes need approval, and the approval stages.", IsScoped: false),
+        new(ApprovalsManage, "Manage approval policies: which changes need approval, and the approval stages. Privileged because policies decide who gates changes.", IsScoped: false, IsPrivileged: true),
 
         new(KnowledgeRead, "Read published knowledge articles.", IsScoped: false),
         new(KnowledgeDraft, "Write and edit draft knowledge articles.", IsScoped: false),

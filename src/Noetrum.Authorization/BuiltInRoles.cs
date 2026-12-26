@@ -92,13 +92,21 @@ public static class BuiltInRoles
     public static readonly RoleDefinition ConfigurationAdmin = Role(
         "configuration_admin",
         "Configuration Admin",
-        "Configures types, forms, rules, SLAs and queues. Has no access to ticket data.",
+        "Configures types, forms, rules, SLAs and queues, and looks up people. Has no access to ticket data.",
         isPrivileged: false,
         new(MetadataManage),
         new(RulesManage),
         new(SlaManage),
         new(QueuesManage),
-        new(ApprovalsManage));
+        new(PeopleRead));
+
+    public static readonly RoleDefinition ApprovalAdmin = Role(
+        "approval_admin",
+        "Approval Policy Admin",
+        "Manages approval policies: which changes need approval and who approves each stage. Privileged because policies decide who gates changes. Has no access to ticket data.",
+        isPrivileged: true,
+        new(ApprovalsManage),
+        new(PeopleRead));
 
     public static readonly RoleDefinition IntegrationAdmin = Role(
         "integration_admin",
@@ -118,7 +126,7 @@ public static class BuiltInRoles
     public static readonly RoleDefinition SecurityAdmin = Role(
         "security_admin",
         "Security Admin",
-        "Manages roles, role assignments and groups, and reads the audit log. Has no access to ticket data.",
+        "Manages roles, role assignments and groups, and reads the audit log and email intake log, which show ticket field changes and mail senders and subjects. Can't read or change tickets themselves.",
         isPrivileged: true,
         new(RolesRead),
         new(RolesManage),
@@ -159,6 +167,7 @@ public static class BuiltInRoles
         KnowledgeManager,
         CmdbManager,
         ConfigurationAdmin,
+        ApprovalAdmin,
         IntegrationAdmin,
         AutomationAdmin,
         SecurityAdmin,

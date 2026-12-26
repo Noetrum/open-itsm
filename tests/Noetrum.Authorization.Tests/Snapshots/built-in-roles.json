@@ -96,11 +96,19 @@
     "Key": "configuration_admin",
     "IsPrivileged": false,
     "Grants": [
-      "approvals.manage:All",
       "metadata.manage:All",
+      "people.read:All",
       "queues.manage:All",
       "rules.manage:All",
       "sla.manage:All"
+    ]
+  },
+  {
+    "Key": "approval_admin",
+    "IsPrivileged": true,
+    "Grants": [
+      "approvals.manage:All",
+      "people.read:All"
     ]
   },
   {

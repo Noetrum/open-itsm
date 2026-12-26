@@ -164,8 +164,8 @@ addresses. `X-Forwarded-For` from anyone else is ignored.
 ## Roles and access
 
 Access is deny-by-default. People get permissions only from roles. Built-in roles cover least-privilege
-duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Integration Admin, Security
-Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
+duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Approval Policy Admin,
+Integration Admin, Security Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
 assignment to a person or group. Scoped permissions say which records they cover: `Own`, `Assigned`,
 `Group` or `All`.
 
@@ -334,8 +334,9 @@ Changes that need approval can't start work (move to an Active or Resolved statu
 approved. This is enforced on every save, including rules and automation. Closing (cancelling) a change
 never needs approval.
 
-**Policies** (`/api/v1/approval-policies`, `approvals.manage`: Configuration Admins) say which change
-types need approval and the stages it goes through. Only people change them (integrations get 403), so
+**Policies** (`/api/v1/approval-policies`, `approvals.manage`: the privileged Approval Policy Admin role,
+assigned with an expiry like other privileged roles) say which change types need approval and the stages
+it goes through. Only people change them (integrations get 403), so
 an integration that can update changes can't remove the approval they need. The defaults follow ITIL change enablement:
 
 | Change type | Approval |
