@@ -93,10 +93,15 @@ export function toUpdatePatch(previous: FormRecord, record: FormRecord, hidden: 
   return patch;
 }
 
-/** Builds the API request, leaving out empty extension values so "not set" stays absent. */
-export function toCreateRequest(record: FormRecord): Schemas["CreateWorkItemRequest"] {
+/**
+ * Builds the API request, leaving out empty extension and ITIL values so "not set" stays absent.
+ * ITIL values (category, impact and so on) go at the root, as the API expects.
+ */
+export function toCreateRequest(record: FormRecord, itil: Readonly<Record<string, string | number | boolean | null>> = {}): Schemas["CreateWorkItemRequest"] {
   const ext = Object.fromEntries(Object.entries(record.ext).filter(([, value]) => !isEmpty(value)));
+  const itilSet = Object.fromEntries(Object.entries(itil).filter(([, value]) => !isEmpty(value)));
   return {
+    ...itilSet,
     typeKey: record.typeKey,
     title: record.title.trim(),
     description: record.description.trim() === "" ? null : record.description,

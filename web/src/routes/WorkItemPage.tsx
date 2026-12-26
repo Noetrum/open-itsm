@@ -1,12 +1,15 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useMe, useTimeline, useType, useWorkItem, useWorkItemSla } from "@/api/queries";
-import type { WorkItem } from "@/api/client";
+import type { ResolvedType, WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { WorkItemCis } from "@/cmdb/WorkItemCis";
 import { SlaTimers } from "@/sla/SlaTimers";
 import { AddNoteForm } from "@/workItems/AddNoteForm";
+import { displayItil, itilValuesOf, portalPaths, type CoreField } from "@/workItems/itilModel";
+import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { Timeline } from "@/workItems/Timeline";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -20,19 +23,40 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+const formatDate = (iso: string) => dateFormat.format(new Date(iso));
+
+/** The built-in ITIL values, labelled from the type's lists; unset ones show as a dash. */
+function ItilDetails({ item, fields }: { item: WorkItem; fields: readonly CoreField[] }) {
+  const values = itilValuesOf(item);
+  return (
+    <>
+      {fields.map((field) => (
+        <Detail key={field.path} label={field.label}>
+          {field.kind === "Person"
+            ? (item.itil.requestedFor?.displayName ?? "—")
+            : field.kind === "LongText"
+              ? <span className="whitespace-pre-wrap">{displayItil(field, values[field.path]) ?? "—"}</span>
+              : (displayItil(field, values[field.path], formatDate) ?? "—")}
+        </Detail>
+      ))}
+    </>
+  );
+}
+
 /** What a requester needs to follow their request; routing details stay in the console. */
-function PortalSummary({ item, typeName }: { item: WorkItem; typeName: string }) {
+function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <Detail label="Status">{item.statusLabel}</Detail>
-      <Detail label="Type">{typeName}</Detail>
-      <Detail label="Raised">{dateFormat.format(new Date(item.createdAt))}</Detail>
-      <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
+      <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
+      <Detail label="Raised">{formatDate(item.createdAt)}</Detail>
+      <Detail label="Updated">{formatDate(item.updatedAt)}</Detail>
+      <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => portalPaths.includes(f.path))} />
     </dl>
   );
 }
 
-function Summary({ item }: { item: WorkItem }) {
+function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <Detail label="Status">{item.statusLabel}</Detail>
@@ -43,6 +67,14 @@ function Summary({ item }: { item: WorkItem }) {
       <Detail label="Assignee">{item.assignee?.displayName ?? "—"}</Detail>
       <Detail label="Type">{item.typeKey}</Detail>
       <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
+      <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
+      {(type?.coreFields ?? [])
+        .filter((f) => f.kind === "LongText")
+        .map((f) => (
+          <div key={f.path} className="col-span-2 sm:col-span-4">
+            <ItilDetails item={item} fields={[f]} />
+          </div>
+        ))}
     </dl>
   );
 }
@@ -50,9 +82,10 @@ function Summary({ item }: { item: WorkItem }) {
 /** A work item with its timeline. The portal variant is the requester's view: plainer, and without SLA details. */
 export function WorkItemPage({ id, portal = false }: { id: string; portal?: boolean }) {
   const item = useWorkItem(id);
+  const [editing, setEditing] = useState(false);
   const timeline = useTimeline(id);
   const sla = useWorkItemSla(id, { enabled: !portal });
-  const type = useType(item.data?.typeKey ?? "");
+  const type = useType(item.data?.item.typeKey ?? "");
   const me = useMe();
 
   if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
@@ -69,6 +102,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const canComment = permissions.includes("workitems.comment");
   const canWriteInternal = canComment && permissions.includes("workitems.read_internal");
   const canUpdate = permissions.includes("workitems.update");
+  const canReadPeople = permissions.includes("people.read");
+  const { item: workItem, etag } = item.data;
   const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
 
   return (
@@ -84,14 +119,27 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           </Link>
         )}
         <h1 className="mt-1 text-xl font-semibold">
-          <span className="mr-2 font-mono text-muted-foreground">{item.data.number}</span>
-          {item.data.title}
+          <span className="mr-2 font-mono text-muted-foreground">{workItem.number}</span>
+          {workItem.title}
         </h1>
       </div>
 
       <Card className="grid gap-4">
-        {portal ? <PortalSummary item={item.data} typeName={type.data?.name ?? item.data.typeKey} /> : <Summary item={item.data} />}
-        {item.data.description && <p className="whitespace-pre-wrap text-sm">{item.data.description}</p>}
+        {!portal && editing && type.data ? (
+          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} onDone={() => setEditing(false)} />
+        ) : (
+          <>
+            {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
+            {workItem.description && <p className="whitespace-pre-wrap text-sm">{workItem.description}</p>}
+            {!portal && canUpdate && type.data && (
+              <div>
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+              </div>
+            )}
+          </>
+        )}
       </Card>
 
       {!portal && sla.data && sla.data.timers.length > 0 && (
@@ -118,7 +166,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           <p className="text-muted-foreground">Loading…</p>
         ) : (
           <>
-            <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} />
+            <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} coreFields={type.data?.coreFields} />
             {timeline.hasNextPage && (
               <Button variant="outline" onClick={() => void timeline.fetchNextPage()} disabled={timeline.isFetchingNextPage}>
                 {timeline.isFetchingNextPage ? "Loading…" : "Load older"}

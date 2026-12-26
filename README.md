@@ -231,6 +231,9 @@ by type, and types derived from incident or service request inherit them:
   can't be cleared while it stays there.
 - Email intake records the channel as email, and integrations as integration. Priority stays manual.
 - Rules can set the fields, and filters can query them.
+- In the web app, the new-item form asks for them (the portal asks only for category and subcategory, and
+  records the channel as portal). A work item's page shows them, and people with `workitems.update` can
+  edit status, priority and the fields there. Picking requested-for needs `people.read`.
 
 ## Automation
 

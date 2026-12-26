@@ -53,6 +53,7 @@ describe("MetadataForm", () => {
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Suspicious login", priority: 1, ext: { severity: "high" } }),
+      {},
     );
   });
 
@@ -114,6 +115,6 @@ describe("MetadataForm", () => {
     await user.selectOptions(screen.getByLabelText(/Severity/), "low");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ ext: { severity: "low" } }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ ext: { severity: "low" } }), {});
   });
 });

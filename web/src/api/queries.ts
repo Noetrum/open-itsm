@@ -140,10 +140,39 @@ export function useTestAutomationRule() {
 
 export type TimelineEntry = Schemas["TimelineEntryDto"];
 
+/** A work item with its ETag, which an update must send back as If-Match. */
 export function useWorkItem(id: string) {
   return useQuery({
     queryKey: ["work-items", "item", id],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}", { params: { path: { id } }, signal })),
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/work-items/{id}", { params: { path: { id } }, signal });
+      return { item: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+/** Changes a work item with a JSON Merge Patch. A stale ETag fails with 412, so nobody overwrites a newer change. */
+export function useUpdateWorkItem(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag, patch }: { etag: string | undefined; patch: Record<string, unknown> }) =>
+      unwrap(
+        await api.PATCH("/api/v1/work-items/{id}", {
+          params: { path: { id }, header: { "If-Match": etag } },
+          body: patch,
+          headers: { "Content-Type": "application/merge-patch+json" },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
+/** People matching a name or email (needs people.read). */
+export function usePeopleSearch(search: string) {
+  return useQuery({
+    queryKey: ["people", "search", search],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/people", { params: { query: { search, limit: 10 } }, signal })),
+    enabled: search !== "",
   });
 }
 

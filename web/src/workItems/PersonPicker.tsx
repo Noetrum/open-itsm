@@ -1,0 +1,89 @@
+import { useState, type KeyboardEvent } from "react";
+import { usePeopleSearch } from "@/api/queries";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export interface PickedPerson {
+  id: string;
+  displayName: string;
+}
+
+interface PersonPickerProps {
+  id: string;
+  value: PickedPerson | null;
+  invalid?: boolean;
+  describedBy?: string;
+  onChange: (person: PickedPerson | null) => void;
+}
+
+/**
+ * Picks an active person by name or email. Not a <form>, so it can sit inside one: Enter searches
+ * instead of submitting the surrounding form.
+ */
+export function PersonPicker({ id, value, invalid = false, describedBy, onChange }: PersonPickerProps) {
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const found = usePeopleSearch(search);
+  const people = (found.data ?? []).filter((p) => p.isActive);
+
+  if (value) {
+    return (
+      <div className="flex items-center gap-2 text-sm">
+        <span id={id}>{value.displayName}</span>
+        <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+          Change
+        </Button>
+      </div>
+    );
+  }
+
+  const run = () => setSearch(draft.trim());
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      run();
+    }
+  };
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          type="search"
+          value={draft}
+          maxLength={200}
+          placeholder="Name or email"
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <Button variant="outline" onClick={run}>
+          Find
+        </Button>
+      </div>
+      {search !== "" &&
+        (found.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {found.error.message}
+          </p>
+        ) : found.isPending ? (
+          <p className="text-sm text-muted-foreground">Searching…</p>
+        ) : people.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No matching people.</p>
+        ) : (
+          <ul className="grid gap-1">
+            {people.map((person) => (
+              <li key={person.id} className="flex items-center justify-between gap-2 text-sm">
+                <span>{person.displayName}</span>
+                <Button size="sm" variant="outline" onClick={() => onChange({ id: person.id, displayName: person.displayName })}>
+                  Select
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ))}
+    </div>
+  );
+}
