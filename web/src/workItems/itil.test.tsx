@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedType, WorkItem } from "@/api/client";
+import type { Field, Rule } from "@/forms/formRules";
 import { ApiError } from "@/api/client";
 import type { TimelineEntry } from "@/api/queries";
 import { toCreateRequest } from "@/forms/formRules";
@@ -78,7 +79,7 @@ const item: WorkItem = {
 
 const status = (key: string, label: string, stateCategory: string) => ({ key, label, isActive: true, parentKey: null, sortOrder: 0, stateCategory });
 const type = {
-  key: "incident", name: "Incident", coreFields: all,
+  key: "incident", name: "Incident", coreFields: all, fields: [], rules: [],
   lifecycle: {
     declaredOn: "incident", isCore: true, statusListKey: "incident_status", initialStatus: "new",
     statuses: [status("new", "New", "New"), status("in_progress", "In progress", "Active"), status("resolved", "Resolved", "Resolved")],
@@ -185,6 +186,31 @@ describe("WorkItemEditor", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutate).toHaveBeenCalledWith({ etag: '"5"', patch: { priority: 2, category: "network", subcategory: null } }, expect.anything());
+  });
+
+  it("edits extension fields, keeping the saved value of one the rules hide", async () => {
+    const user = userEvent.setup();
+    const field = (key: string, label: string, fieldType: Field["type"]): Field => ({
+      key, label, type: fieldType, description: null, declaredOn: "incident", isRequired: false, requiredWhen: null,
+      options: [], referenceTypeKey: null, maxLength: null, isIndexed: false, listKey: null, choices: [],
+    });
+    // Outage notes only show once the item is being resolved.
+    const showNotes: Rule = {
+      ruleKey: "notes_on_resolve", declaredOn: "incident", kind: "Visible", condition: { "==": [{ var: "stateCategory" }, "Resolved"] },
+      message: null, fieldKey: "outage_notes", priority: 0, value: null, assignments: null, allowedOptions: [],
+    };
+    const withExt = { ...type, fields: [field("customer_ref", "Customer reference", "Text"), field("outage_notes", "Outage notes", "LongText")], rules: [showNotes] } as ResolvedType;
+    render(<WorkItemEditor item={{ ...item, ext: { customer_ref: "C-1", outage_notes: "Saved notes" } }} etag='"5"' type={withExt} canReadPeople onDone={vi.fn()} />);
+
+    expect(screen.queryByLabelText("Outage notes")).toBeNull();
+    await user.clear(screen.getByLabelText("Customer reference"));
+    await user.type(screen.getByLabelText("Customer reference"), "C-2");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(mutate).toHaveBeenCalledWith({ etag: '"5"', patch: { ext: { customer_ref: "C-2" } } }, expect.anything());
+
+    await user.selectOptions(screen.getByLabelText("Status"), "in_progress");
+    await user.selectOptions(screen.getByLabelText("Status"), "resolved");
+    expect(screen.getByLabelText("Outage notes")).toHaveValue("Saved notes");
   });
 
   it("needs a resolution code to resolve", async () => {

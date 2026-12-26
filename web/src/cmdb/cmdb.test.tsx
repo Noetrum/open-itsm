@@ -4,7 +4,8 @@ import type { Field, Rule } from "@/forms/formRules";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { CiForm } from "./CiForm";
-import { canManageCmdb, canReadCmdb, extensionDisplay, extensionValues, relationshipKinds, relationshipPhrase } from "./cmdbModel";
+import { extensionDisplay } from "@/forms/extensionDisplay";
+import { canManageCmdb, canReadCmdb, extensionValues, relationshipKinds, relationshipPhrase } from "./cmdbModel";
 import { WorkItemCis } from "./WorkItemCis";
 
 const mutate = vi.fn();

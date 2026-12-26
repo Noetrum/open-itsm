@@ -15,6 +15,7 @@ import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
+import { extensionDisplay } from "@/forms/extensionDisplay";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -81,6 +82,11 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
       <Detail label="Type">{item.typeKey}</Detail>
       <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
+      {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
+        <Detail key={`ext-${v.key}`} label={v.label}>
+          <span className="break-words whitespace-pre-wrap">{v.text}</span>
+        </Detail>
+      ))}
       {(type?.coreFields ?? [])
         .filter((f) => f.kind === "LongText")
         .map((f) => (

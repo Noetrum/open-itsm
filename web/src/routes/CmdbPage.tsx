@@ -20,7 +20,8 @@ import {
 } from "@/api/queries";
 import { CiForm } from "@/cmdb/CiForm";
 import { CiPicker } from "@/cmdb/CiPicker";
-import { canManageCmdb, extensionDisplay, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
+import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
+import { extensionDisplay } from "@/forms/extensionDisplay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";

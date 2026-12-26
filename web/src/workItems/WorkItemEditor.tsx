@@ -5,6 +5,8 @@ import { useUpdateWorkItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ExtensionFields } from "@/forms/ExtensionFields";
+import { evaluateRecord, toUpdatePatch, type FormRecord } from "@/forms/formRules";
 import { AssignmentInput, type Assignment } from "./AssignmentInput";
 import { ItilFieldsInput } from "./ItilFieldsInput";
 import { itilPatch, itilValuesOf, missingToResolve, orderErrors, statusOptions, type ItilValues } from "./itilModel";
@@ -18,6 +20,23 @@ function updateError(error: unknown): string | undefined {
   return Object.keys(fieldErrors(error)).length > 0 ? undefined : error.message;
 }
 
+/** The saved work item as the server's rules see it, with `itil` values at the root. */
+function recordOf(item: WorkItem, itil: Readonly<ItilValues>): Record<string, unknown> {
+  return {
+    ...itil,
+    typeKey: item.typeKey,
+    title: item.title,
+    description: item.description,
+    status: item.status,
+    stateCategory: item.stateCategory,
+    priority: item.priority,
+    requesterId: item.requester.id,
+    assignmentGroupId: item.assignmentGroup?.id ?? null,
+    assigneeId: item.assignee?.id ?? null,
+    ext: item.ext,
+  };
+}
+
 interface WorkItemEditorProps {
   item: WorkItem;
   etag: string | undefined;
@@ -29,8 +48,9 @@ interface WorkItemEditorProps {
 }
 
 /**
- * Edits status, priority and the type's built-in ITIL fields. Sends only what changed, as a merge
- * patch with If-Match. Resolving needs the resolution fields, which the server checks again.
+ * Edits status, priority, the type's built-in ITIL fields and its extension fields (with the type's rules applied
+ * live). Sends only what changed, as a merge patch with If-Match. Resolving needs the resolution fields, which
+ * the server checks again, along with the rules.
  */
 export function WorkItemEditor({ item: current, etag: currentEtag, type, canReadPeople, canAssign = false, onDone }: WorkItemEditorProps) {
   // Edit against the version the form opened with: a background refetch mustn't move the baseline
@@ -43,6 +63,7 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
   const [assignment, setAssignment] = useState<Assignment>({ groupId: item.assignmentGroup?.id ?? null, assigneeId: item.assignee?.id ?? null });
   const [itil, setItil] = useState<ItilValues>(original);
   const [requestedFor, setRequestedFor] = useState<PickedPerson | null>(item.itil.requestedFor ?? null);
+  const [ext, setExt] = useState<Record<string, unknown>>(() => ({ ...item.ext }));
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
   const [nothingChanged, setNothingChanged] = useState(false);
 
@@ -53,11 +74,31 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
   const fields = type.coreFields.filter((f) => f.kind !== "Person" || canReadPeople);
   const required = new Set(resolving ? type.coreFields.filter((f) => f.requiredToResolve).map((f) => f.path) : []);
 
+  // Rules see the record as the server does: core and ITIL fields at the root, extension fields under ext.
+  const evaluation = evaluateRecord(
+    type.fields,
+    type.rules,
+    {
+      ...recordOf(item, itil),
+      status,
+      stateCategory: target?.stateCategory ?? item.stateCategory,
+      priority,
+      assignmentGroupId: assignment.groupId,
+      assigneeId: assignment.assigneeId,
+      ext,
+    },
+    recordOf(item, original),
+  );
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const statusChanged = status !== item.status;
     const missing = resolving ? missingToResolve(type.coreFields, itil).filter((f) => statusChanged || original[f.path] !== null) : [];
-    const problems = { ...orderErrors(type.coreFields, itil), ...Object.fromEntries(missing.map((f) => [f.path, `${f.label} is required to resolve.`])) };
+    const problems = {
+      ...evaluation.errors,
+      ...orderErrors(type.coreFields, itil),
+      ...Object.fromEntries(missing.map((f) => [f.path, `${f.label} is required to resolve.`])),
+    };
     if (Object.keys(problems).length > 0) {
       setLocalErrors(problems);
       return;
@@ -65,6 +106,10 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
     setLocalErrors({});
 
     const patch: Record<string, unknown> = { ...itilPatch(fields, original, itil) };
+    // Fields the rules hide are left out, so their saved values are kept.
+    const base: FormRecord = { typeKey: item.typeKey, title: item.title, description: item.description ?? "", priority: item.priority, ext: item.ext };
+    const extChanges = toUpdatePatch(base, { ...base, ext }, evaluation.hidden).ext;
+    if (extChanges) patch.ext = extChanges;
     if (statusChanged) patch.status = status;
     if (priority !== item.priority) patch.priority = priority;
     if (assignment.groupId !== (item.assignmentGroup?.id ?? null)) patch.assignmentGroupId = assignment.groupId;
@@ -122,6 +167,13 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
           onRequestedForChange={setRequestedFor}
         />
       )}
+
+      <ExtensionFields
+        fields={type.fields}
+        evaluation={evaluation}
+        messageFor={(path) => errors[path]}
+        onChange={(key, value) => setExt((current) => ({ ...current, [key]: value }))}
+      />
 
       {general && (
         <p role="alert" className="text-sm text-destructive">
