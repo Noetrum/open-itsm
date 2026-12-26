@@ -6,4 +6,9 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 internal sealed class WorkItemVisibility(WorkItemService service) : IWorkItemVisibility
 {
     public Task<bool> CanReadAsync(Guid workItemId, CancellationToken cancellationToken) => service.CanReadAsync(workItemId, cancellationToken);
+
+    public Task<bool> CanUpdateAsync(Guid workItemId, CancellationToken cancellationToken) => service.CanUpdateAsync(workItemId, cancellationToken);
+
+    public Task<IReadOnlyList<WorkItemSummary>> GetReadableAsync(IReadOnlyCollection<Guid> workItemIds, CancellationToken cancellationToken) =>
+        service.GetReadableAsync(workItemIds, cancellationToken);
 }

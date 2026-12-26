@@ -5,6 +5,7 @@ using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Automation;
+using Noetrum.Modules.Cmdb;
 using Noetrum.Modules.EmailIntake;
 using Noetrum.Modules.Integrations;
 using Noetrum.Modules.Integrations.Web;
@@ -81,6 +82,7 @@ public static class NoetrumHostExtensions
         services.AddAccessModule(configuration);
         services.AddAuditModule(configuration);
         services.AddAutomationModule(configuration);
+        services.AddCmdbModule(configuration);
         services.AddEmailIntakeModule(configuration);
         services.AddIntegrationsModule(configuration);
         services.AddKnowledgeModule(configuration);
@@ -137,6 +139,7 @@ public static class NoetrumHostExtensions
         api.MapAccessEndpoints();
         api.MapAuditEndpoints();
         api.MapAutomationEndpoints();
+        api.MapCmdbEndpoints();
         api.MapIntegrationsEndpoints();
         api.MapKnowledgeEndpoints();
         api.MapMetadataEndpoints();

@@ -20,6 +20,9 @@ public sealed class CorePermissions : IPermissionSource
     public const string KnowledgeDraft = "kb.draft";
     public const string KnowledgePublish = "kb.publish";
 
+    public const string CmdbRead = "cmdb.read";
+    public const string CmdbManage = "cmdb.manage";
+
     public const string PeopleRead = "people.read";
     public const string PeopleManage = "people.manage";
     public const string GroupsManage = "groups.manage";
@@ -57,6 +60,9 @@ public sealed class CorePermissions : IPermissionSource
         new(KnowledgeRead, "Read published knowledge articles.", IsScoped: false),
         new(KnowledgeDraft, "Write and edit draft knowledge articles.", IsScoped: false),
         new(KnowledgePublish, "Publish and retire knowledge articles.", IsScoped: false),
+
+        new(CmdbRead, "View configuration items, their relationships and the work items they're linked to.", IsScoped: false),
+        new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
         new(PeopleManage, "Edit people records.", IsScoped: false),

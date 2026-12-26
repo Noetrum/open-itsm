@@ -148,6 +148,35 @@ public sealed partial class WorkItemService(
             .AnyAsync(w => w.Id == id, cancellationToken);
     }
 
+    /// <summary>Whether the caller may edit the item (see <see cref="IWorkItemVisibility"/>).</summary>
+    public async Task<bool> CanUpdateAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        return await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsUpdate))
+            .AnyAsync(w => w.Id == id, cancellationToken);
+    }
+
+    /// <summary>Summaries of the given items the caller may read (see <see cref="IWorkItemVisibility"/>).</summary>
+    public async Task<IReadOnlyList<WorkItemSummary>> GetReadableAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var actor = await GetActorAsync(cancellationToken);
+        var wanted = ids.Distinct().ToList();
+        var items = await db.WorkItems.AsNoTracking()
+            .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead))
+            .Where(w => wanted.Contains(w.Id))
+            .OrderByDescending(w => w.Id)
+            .Select(w => new { w.Id, w.Number, w.TypeKey, w.CoreTypeKey, w.Title, w.Status, w.StateCategory })
+            .ToListAsync(cancellationToken);
+        return [.. items.Select(w => new WorkItemSummary(w.Id, WorkItem.FormatNumber(w.CoreTypeKey, w.Number), w.TypeKey, w.Title, w.Status, w.StateCategory.ToString()))];
+    }
+
     public async Task<WorkItemResult<WorkItemPage>> ListAsync(WorkItemQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);

@@ -1,0 +1,394 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Cmdb.Data;
+using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.People.Contracts;
+using Noetrum.SharedKernel.Concurrency;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Noetrum.Modules.Cmdb.Application;
+
+/// <summary>
+/// Configuration items and their relationships. Endpoints require <c>cmdb.read</c> to read and <c>cmdb.manage</c> to
+/// change. Items are typed by Metadata (family ConfigurationItem): extension fields are validated and the type's rules
+/// run on every save, as for work items.
+/// </summary>
+public sealed partial class CmdbService(
+    CmdbDbContext db,
+    ITypeSchemaService schemas,
+    ITypeCatalog catalog,
+    IDirectory directory,
+    TimeProvider timeProvider,
+    ILogger<CmdbService> logger)
+{
+    public const int DefaultPageSize = 50;
+    public const int MaxPageSize = 200;
+    public const int SearchMaxLength = 200;
+
+    public async Task<CmdbResult<ConfigurationItemPage>> ListAsync(ConfigurationItemQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var take = query.Limit ?? DefaultPageSize;
+        if (take is < 1 or > MaxPageSize)
+        {
+            return CmdbError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
+        }
+
+        var text = query.Q?.Trim();
+        if (text is { Length: > SearchMaxLength } || (text is not null && text.Any(char.IsControl)))
+        {
+            return CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters.");
+        }
+
+        var items = db.Items.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query.Type))
+        {
+            // The type and everything derived from it (servers are computers).
+            var types = await catalog.ListTypesAsync(cancellationToken);
+            var keys = types.Where(t => t.Family == BaseFamily.ConfigurationItem && t.Lineage.Contains(query.Type, StringComparer.Ordinal)).Select(t => t.Key).ToList();
+            items = items.Where(i => keys.Contains(i.TypeKey));
+        }
+
+        if (query.Status is { } status)
+        {
+            items = items.Where(i => i.Status == status);
+        }
+
+        if (!string.IsNullOrEmpty(text))
+        {
+            var hits = await items
+                .Where(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Matches(EF.Functions.WebSearchToTsQuery("simple", text)))
+                .OrderByDescending(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Rank(EF.Functions.WebSearchToTsQuery("simple", text)))
+                .ThenByDescending(i => i.Id)
+                .Take(take)
+                .Select(Summary)
+                .ToListAsync(cancellationToken);
+            return new ConfigurationItemPage(hits, null);
+        }
+
+        if (query.Before is { } before)
+        {
+            items = items.Where(i => i.Id < before);
+        }
+
+        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(Summary).ToListAsync(cancellationToken);
+        return new ConfigurationItemPage([.. page.Take(take)], page.Count > take ? page[take - 1].Id : null);
+    }
+
+    public async Task<VersionedConfigurationItem?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken) is { } item
+            ? await ToVersionedAsync(item, cancellationToken)
+            : null;
+
+    public async Task<CmdbResult<VersionedConfigurationItem>> CreateAsync(CreateConfigurationItemRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var type = await ResolveTypeAsync(request.TypeKey, errors, cancellationToken);
+        var (name, description) = ValidateText(request.Name, request.Description, errors);
+        ValidateStatus(request.Status, errors);
+        await ValidateGroupAsync(request.OwnerGroupId, errors, cancellationToken);
+        if (errors.Count > 0 || type is null)
+        {
+            return CmdbError.Invalid(errors);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var item = new ConfigurationItem(Guid.CreateVersion7(now), type.Key, type.CoreTypeKey, name!, description, request.Status ?? CiStatus.Active,
+            request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], now);
+        if (await PrepareAsync(item, previous: null, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        db.Items.Add(item);
+        await db.SaveChangesAsync(cancellationToken);
+        LogCreated(logger, item.Id, item.TypeKey);
+        return await ToVersionedAsync(item, cancellationToken);
+    }
+
+    public async Task<CmdbResult<VersionedConfigurationItem>> UpdateAsync(Guid id, UpdateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return CmdbError.NotFound;
+        }
+
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return CmdbError.PreconditionRequired;
+        }
+
+        if (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version)
+        {
+            LogConflict(logger, id);
+            return CmdbError.PreconditionFailed;
+        }
+
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var (name, description) = ValidateText(request.Name, request.Description, errors);
+        ValidateStatus(request.Status, errors);
+        await ValidateGroupAsync(request.OwnerGroupId, errors, cancellationToken);
+        if (errors.Count > 0)
+        {
+            return CmdbError.Invalid(errors);
+        }
+
+        var previous = ToRecord(item);
+        item.Update(name!, description, request.Status ?? item.Status, request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], timeProvider.GetUtcNow());
+        if (await PrepareAsync(item, previous, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            LogConflict(logger, id);
+            return CmdbError.PreconditionFailed;
+        }
+
+        LogUpdated(logger, id, item.Status);
+        return await ToVersionedAsync(item, cancellationToken);
+    }
+
+    public async Task<CmdbResult<IReadOnlyList<RelationshipDto>>> ListRelationshipsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await db.Items.AnyAsync(i => i.Id == id, cancellationToken))
+        {
+            return CmdbError.NotFound;
+        }
+
+        var outgoing = await db.Relationships.AsNoTracking().Where(r => r.SourceId == id)
+            .Join(db.Items, r => r.TargetId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Outgoing, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt), r.CreatedAt })
+            .ToListAsync(cancellationToken);
+        var incoming = await db.Relationships.AsNoTracking().Where(r => r.TargetId == id)
+            .Join(db.Items, r => r.SourceId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Incoming, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt), r.CreatedAt })
+            .ToListAsync(cancellationToken);
+        return outgoing.Concat(incoming)
+            .OrderBy(r => r.Direction).ThenBy(r => r.Kind).ThenBy(r => r.Other.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(r => new RelationshipDto(r.Id, r.Kind, r.Direction, r.Other, r.CreatedAt))
+            .ToList();
+    }
+
+    public async Task<CmdbResult<RelationshipDto>> AddRelationshipAsync(Guid sourceId, CreateRelationshipRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var source = await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sourceId, cancellationToken);
+        if (source is null)
+        {
+            return CmdbError.NotFound;
+        }
+
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        if (request.Kind is not { } kind || !Enum.IsDefined(kind))
+        {
+            Add(errors, "kind", $"Kind must be one of {string.Join(", ", Enum.GetNames<RelationshipKind>())}.");
+        }
+
+        ConfigurationItem? target = null;
+        if (request.TargetId is not { } targetId)
+        {
+            Add(errors, "targetId", "A target item is required.");
+        }
+        else if (targetId == sourceId)
+        {
+            Add(errors, "targetId", "An item can't be related to itself.");
+        }
+        else if ((target = await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.Id == targetId, cancellationToken)) is null)
+        {
+            Add(errors, "targetId", "The target item doesn't exist.");
+        }
+
+        if (errors.Count > 0)
+        {
+            return CmdbError.Invalid(errors);
+        }
+
+        if (source.Status == CiStatus.Retired || target!.Status == CiStatus.Retired)
+        {
+            return CmdbError.Conflict("Retired items can't gain relationships.");
+        }
+
+        var relationship = new CiRelationship(Guid.CreateVersion7(timeProvider.GetUtcNow()), sourceId, request.Kind!.Value, target.Id, timeProvider.GetUtcNow());
+        db.Relationships.Add(relationship);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return CmdbError.Conflict("These items already have that relationship.");
+        }
+
+        LogRelated(logger, sourceId, relationship.Kind, target.Id);
+        return new RelationshipDto(relationship.Id, relationship.Kind, RelationshipDirection.Outgoing,
+            new ConfigurationItemSummaryDto(target.Id, target.TypeKey, target.Name, target.Status, target.UpdatedAt), relationship.CreatedAt);
+    }
+
+    public async Task<bool> RemoveRelationshipAsync(Guid relationshipId, CancellationToken cancellationToken)
+    {
+        var removed = await db.Relationships.SingleOrDefaultAsync(r => r.Id == relationshipId, cancellationToken);
+        if (removed is null)
+        {
+            return false;
+        }
+
+        // Removed through the change tracker so the audit log records it.
+        db.Relationships.Remove(removed);
+        await db.SaveChangesAsync(cancellationToken);
+        LogUnrelated(logger, removed.SourceId, removed.Kind, removed.TargetId);
+        return true;
+    }
+
+    /// <summary>Runs the type's rules and validates extension fields; rules can only change <c>ext</c> on this family.</summary>
+    private async Task<CmdbError?> PrepareAsync(ConfigurationItem item, JsonObject? previous, CancellationToken cancellationToken)
+    {
+        var prepared = await schemas.PrepareAsync(item.TypeKey, ToRecord(item), previous, cancellationToken);
+        if (!prepared.IsValid)
+        {
+            return new CmdbError(CmdbErrorKind.Validation, prepared.Errors
+                .GroupBy(e => e.Path, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray(), StringComparer.Ordinal));
+        }
+
+        if (prepared.Record["ext"] is JsonObject ext)
+        {
+            item.Update(item.Name, item.Description, item.Status, item.OwnerGroupId, ext.DeepClone().AsObject(), item.UpdatedAt);
+        }
+
+        return null;
+    }
+
+    private async Task<TypeSchemaInfo?> ResolveTypeAsync(string? typeKey, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(typeKey))
+        {
+            Add(errors, "typeKey", "Type is required.");
+            return null;
+        }
+
+        var type = await schemas.GetTypeAsync(typeKey, cancellationToken);
+        if (type is null)
+        {
+            Add(errors, "typeKey", $"Type '{typeKey}' does not exist.");
+        }
+        else if (type.Family != BaseFamily.ConfigurationItem)
+        {
+            Add(errors, "typeKey", $"'{type.Name}' is not a configuration item type.");
+        }
+        else if (type.IsAbstract)
+        {
+            Add(errors, "typeKey", $"'{type.Name}' is abstract; choose a concrete type.");
+        }
+
+        return errors.ContainsKey("typeKey") ? null : type;
+    }
+
+    // JSON numbers bind to any enum value, so check it's one we know.
+    private static void ValidateStatus(CiStatus? status, Dictionary<string, List<string>> errors)
+    {
+        if (status is { } value && !Enum.IsDefined(value))
+        {
+            Add(errors, "status", $"Status must be one of {string.Join(", ", Enum.GetNames<CiStatus>())}.");
+        }
+    }
+
+    private async Task ValidateGroupAsync(Guid? groupId, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (groupId is { } id && !(await directory.GetGroupsAsync([id], cancellationToken)).ContainsKey(id))
+        {
+            Add(errors, "ownerGroupId", "The group doesn't exist.");
+        }
+    }
+
+    internal static (string? Name, string? Description) ValidateText(string? name, string? description, Dictionary<string, List<string>> errors)
+    {
+        var cleanName = name?.Trim();
+        if (string.IsNullOrEmpty(cleanName))
+        {
+            Add(errors, "name", "A name is required.");
+        }
+        else if (cleanName.Length > ConfigurationItem.NameMaxLength)
+        {
+            Add(errors, "name", $"Names can be at most {ConfigurationItem.NameMaxLength} characters.");
+        }
+        else if (cleanName.Any(char.IsControl))
+        {
+            Add(errors, "name", "Names can't contain control characters or line breaks.");
+        }
+
+        var cleanDescription = string.IsNullOrWhiteSpace(description) ? null : description.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        if (cleanDescription is { Length: > ConfigurationItem.DescriptionMaxLength })
+        {
+            Add(errors, "description", $"Descriptions can be at most {ConfigurationItem.DescriptionMaxLength} characters.");
+        }
+        else if (cleanDescription is not null && cleanDescription.Any(c => char.IsControl(c) && c is not ('\n' or '\t')))
+        {
+            Add(errors, "description", "Descriptions can't contain control characters other than line breaks and tabs.");
+        }
+
+        return (cleanName, cleanDescription);
+    }
+
+    private static void Add(Dictionary<string, List<string>> errors, string field, string message)
+    {
+        if (!errors.TryGetValue(field, out var list))
+        {
+            errors[field] = list = [];
+        }
+
+        list.Add(message);
+    }
+
+    internal static JsonObject ToRecord(ConfigurationItem i) => new()
+    {
+        ["typeKey"] = i.TypeKey,
+        ["name"] = i.Name,
+        ["description"] = i.Description,
+        ["status"] = i.Status.ToString(),
+        ["ownerGroupId"] = i.OwnerGroupId?.ToString(),
+        ["ext"] = i.Ext.DeepClone(),
+    };
+
+    private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ConfigurationItemSummaryDto>> Summary = i =>
+        new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt);
+
+    private async Task<VersionedConfigurationItem> ToVersionedAsync(ConfigurationItem item, CancellationToken cancellationToken)
+    {
+        CiGroupDto? group = null;
+        if (item.OwnerGroupId is { } groupId)
+        {
+            var groups = await directory.GetGroupsAsync([groupId], cancellationToken);
+            group = new CiGroupDto(groupId, groups.TryGetValue(groupId, out var g) ? g.Name : "Unknown group");
+        }
+
+        return new VersionedConfigurationItem(
+            new ConfigurationItemDto(item.Id, item.TypeKey, item.CoreTypeKey, item.Name, item.Description, item.Status, group, item.Ext.DeepClone().AsObject(), item.CreatedAt, item.UpdatedAt),
+            item.Version);
+    }
+
+    [LoggerMessage(EventId = 12000, Level = LogLevel.Information, Message = "Created configuration item {ItemId} of type {TypeKey}")]
+    private static partial void LogCreated(ILogger logger, Guid itemId, string typeKey);
+
+    [LoggerMessage(EventId = 12001, Level = LogLevel.Information, Message = "Updated configuration item {ItemId} ({Status})")]
+    private static partial void LogUpdated(ILogger logger, Guid itemId, CiStatus status);
+
+    [LoggerMessage(EventId = 12002, Level = LogLevel.Information, Message = "Concurrency conflict on configuration item {ItemId}")]
+    private static partial void LogConflict(ILogger logger, Guid itemId);
+
+    [LoggerMessage(EventId = 12003, Level = LogLevel.Information, Message = "Related configuration item {SourceId} {Kind} {TargetId}")]
+    private static partial void LogRelated(ILogger logger, Guid sourceId, RelationshipKind kind, Guid targetId);
+
+    [LoggerMessage(EventId = 12004, Level = LogLevel.Information, Message = "Removed relationship {SourceId} {Kind} {TargetId}")]
+    private static partial void LogUnrelated(ILogger logger, Guid sourceId, RelationshipKind kind, Guid targetId);
+}

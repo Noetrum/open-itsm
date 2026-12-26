@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Noetrum.Authorization/Noetrum.Authorization.csproj" />
+    <ProjectReference Include="../../Noetrum.Persistence/Noetrum.Persistence.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.Metadata.Contracts/Noetrum.Modules.Metadata.Contracts.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.People.Contracts/Noetrum.Modules.People.Contracts.csproj" />
+    <ProjectReference Include="../Noetrum.Modules.ServiceDesk.Contracts/Noetrum.Modules.ServiceDesk.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noetrum.Modules.Cmdb.Tests" />
+    <InternalsVisibleTo Include="Noetrum.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

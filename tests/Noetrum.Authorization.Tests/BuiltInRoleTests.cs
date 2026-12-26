@@ -73,12 +73,22 @@ public sealed class BuiltInRoleTests
     [InlineData("integration_admin")]
     [InlineData("automation_admin")]
     [InlineData("knowledge_manager")]
+    [InlineData("cmdb_manager")]
     public void Administrative_roles_have_no_ticket_data_access(string key)
     {
         BuiltInRoles.TryGet(key, out var role);
 
         Assert.DoesNotContain(role.Grants, g => g.Permission.StartsWith("workitems.", StringComparison.Ordinal));
         Assert.DoesNotContain(role.Grants, g => g.Permission == ReportsRead);
+    }
+
+    [Fact]
+    public void Self_service_users_cannot_see_the_cmdb_and_only_cmdb_managers_change_it()
+    {
+        Assert.DoesNotContain(BuiltInRoles.SelfService.Grants, g => g.Permission.StartsWith("cmdb.", StringComparison.Ordinal));
+        Assert.Equal(
+            [BuiltInRoles.CmdbManager.Key, BuiltInRoles.SystemAdministrator.Key],
+            BuiltInRoles.All.Where(r => r.Grants.Any(g => g.Permission == CmdbManage)).Select(r => r.Key));
     }
 
     [Fact]

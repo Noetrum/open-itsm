@@ -14,6 +14,7 @@
     <Project Path="src/Modules/Noetrum.Modules.Audit/Noetrum.Modules.Audit.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Automation.Contracts/Noetrum.Modules.Automation.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Automation/Noetrum.Modules.Automation.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Cmdb/Noetrum.Modules.Cmdb.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.EmailIntake/Noetrum.Modules.EmailIntake.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Knowledge/Noetrum.Modules.Knowledge.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Integrations.Contracts/Noetrum.Modules.Integrations.Contracts.csproj" />
