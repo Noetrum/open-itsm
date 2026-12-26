@@ -73,7 +73,13 @@ export function ApprovalPoliciesPage() {
                   </Link>
                   <div className="font-mono text-xs text-muted-foreground">{policy.key}</div>
                 </TableCell>
-                <TableCell>{policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}</TableCell>
+                <TableCell>
+                  {policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}
+                  {/* A policy for a value that isn't (or is no longer) in the list matches no change, so those changes aren't gated. */}
+                  {policy.isActive && changeTypes.data && (!policy.changeType || !typeLabels.has(policy.changeType)) && (
+                    <p className="text-xs text-destructive">Not an active change type: this policy applies to no changes.</p>
+                  )}
+                </TableCell>
                 <TableCell>
                   <ol className="list-decimal pl-4 text-sm">
                     {policy.stages.map((stage) => (
