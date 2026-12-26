@@ -288,7 +288,8 @@ types need approval and the stages it goes through. The defaults follow ITIL cha
 
 Create the `cab` and `ecab` groups (or edit the policies) before requesting approval. A stage's
 approvers are the members of the item's assignment group, the members of a named group, or one named
-person. A policy can have up to 5 stages, and only one active policy may cover each change type.
+person. A policy can have up to 5 stages, and only one active policy may cover each change type,
+which must be an active value of the `change_type` list.
 A change with no change type can't start work while any policy is active, so unclassified changes
 can't skip approval.
 

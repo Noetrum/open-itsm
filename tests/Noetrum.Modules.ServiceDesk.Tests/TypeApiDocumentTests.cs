@@ -100,5 +100,8 @@ public sealed class TypeApiDocumentTests
 
         public Task<IReadOnlyList<FieldSchemaInfo>?> GetFieldsAsync(string typeKey, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FieldSchemaInfo>?>(fields.TryGetValue(typeKey, out var found) ? found : Types.Any(t => t.Key == typeKey) ? [] : null);
+
+        public Task<IReadOnlyList<string>?> GetCoreChoicesAsync(string typeKey, string path, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>?>(null);
     }
 }

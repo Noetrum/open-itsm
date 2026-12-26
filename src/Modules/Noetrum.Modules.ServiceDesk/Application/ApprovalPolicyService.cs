@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.SharedKernel.Concurrency;
@@ -13,7 +14,7 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// Manages approval policies (<c>approvals.manage</c>). Approvals already requested keep the stages they started
 /// with, so editing or deleting a policy only affects later requests.
 /// </summary>
-public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, TimeProvider timeProvider, ILogger<ApprovalPolicyService> logger)
+public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, ITypeCatalog catalog, TimeProvider timeProvider, ILogger<ApprovalPolicyService> logger)
 {
     /// <summary>The core types approval policies can cover.</summary>
     public static readonly IReadOnlySet<string> SupportedCoreTypes = new HashSet<string>(StringComparer.Ordinal) { "change" };
@@ -42,6 +43,7 @@ public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, TimeP
         }
 
         Validate(request.Name, request.Description, request.ChangeType, request.Stages, errors);
+        await ValidateChangeTypeAsync(coreType, request.ChangeType, unchanged: null, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
@@ -80,12 +82,13 @@ public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, TimeP
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         Validate(request.Name, request.Description, request.ChangeType, request.Stages, errors);
+        await ValidateChangeTypeAsync(policy!.CoreTypeKey, request.ChangeType, unchanged: policy.ChangeType, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
         }
 
-        policy!.Name = request.Name.Trim();
+        policy.Name = request.Name.Trim();
         policy.Description = request.Description?.Trim();
         policy.ChangeType = request.ChangeType;
         policy.IsActive = request.IsActive;
@@ -156,6 +159,24 @@ public sealed partial class ApprovalPolicyService(ServiceDeskDbContext db, TimeP
             return unique.ConstraintName == "ix_approval_policies_one_active"
                 ? WorkItemError.Conflict($"Another active policy already covers change type '{policy.ChangeType}'. Deactivate it first.")
                 : WorkItemError.Conflict($"An approval policy with key '{policy.Key}' already exists.");
+        }
+    }
+
+    /// <summary>
+    /// The change type must be an active value of the change_type list, so a typo can't leave changes ungated. A policy
+    /// keeping a value an admin has since deactivated is left alone.
+    /// </summary>
+    private async Task ValidateChangeTypeAsync(string coreType, string? changeType, string? unchanged, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
+    {
+        if (errors.ContainsKey("changeType") || errors.ContainsKey("coreTypeKey") || changeType is null || changeType == unchanged)
+        {
+            return;
+        }
+
+        var choices = await catalog.GetCoreChoicesAsync(coreType, Metadata.Contracts.CoreTypeFields.ChangeType, cancellationToken) ?? [];
+        if (!choices.Contains(changeType, StringComparer.Ordinal))
+        {
+            errors["changeType"] = [$"'{changeType}' isn't an active value of the change_type list (GET /api/v1/lists/change_type)."];
         }
     }
 

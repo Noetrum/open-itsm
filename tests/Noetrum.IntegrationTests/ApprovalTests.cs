@@ -98,6 +98,16 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
     private static async Task<List<NotificationDto>> NotificationsAsync(ApiClient person) =>
         (await person.GetJsonAsync<NotificationPage>("/api/v1/me/notifications")).Items.ToList();
 
+    private async Task AddChangeTypeAsync(string key, string label)
+    {
+        var read = await ConfigAdmin.GetAsync("/api/v1/lists/change_type");
+        var list = (await read.Content.ReadFromJsonAsync<JsonObject>(Ct))!;
+        var items = new JsonArray([.. list["values"]!.AsArray().Select(v => (JsonNode?)new JsonObject { ["key"] = v!["key"]!.DeepClone(), ["label"] = v["label"]!.DeepClone() })]);
+        items.Add(new JsonObject { ["key"] = key, ["label"] = label });
+        var updated = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, "/api/v1/lists/change_type", new JsonObject { ["name"] = list["name"]!.DeepClone(), ["items"] = items }, read.Headers.ETag!.Tag);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+    }
+
     private Task<HttpResponseMessage> StartWorkAsync(WorkItemDto item, string etag) =>
         DeskManager.PatchAsync($"{WorkItems}/{item.Id}", """{"status":"in_progress"}""", etag);
 
@@ -318,6 +328,10 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "second_normal", name = "Second", changeType = "normal", stages })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad", name = "Bad", changeType = "minor", stages = Array.Empty<object>() })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad", name = "Bad", changeType = "minor", stages = new[] { new { key = "g", name = "G", source = "Group" } } })).StatusCode);
+
+        // The change type must be a value of the change_type list.
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "minor_change", name = "Minor change", changeType = "minor", stages })).StatusCode);
+        await AddChangeTypeAsync("minor", "Minor");
 
         var created = await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "minor_change", name = "Minor change", changeType = "minor", stages });
         var policy = await ReadAsync<ApprovalPolicyDto>(created, HttpStatusCode.Created);
