@@ -433,10 +433,12 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
       </div>
       {client.isPending ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : client.isError ? (
+      ) : !client.data ? (
         <ErrorText error={client.error} />
       ) : (
         <>
+          {/* A failed refresh keeps the cards (and a just-issued key) on screen. */}
+          {client.isError && <ErrorText error={client.error} />}
           {/* Keyed by ETag so the form restarts from the saved values after each change. */}
           <DetailsCard key={client.data.etag} client={client.data.client} etag={client.data.etag} />
           <PermissionsCard client={client.data.client} />

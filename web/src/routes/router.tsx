@@ -162,7 +162,7 @@ const groupRoute = createRoute({
   },
 });
 
-const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roles/new", component: NewRolePage });
+const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/new-role", component: NewRolePage });
 
 const roleRoute = createRoute({
   getParentRoute: () => rootRoute,

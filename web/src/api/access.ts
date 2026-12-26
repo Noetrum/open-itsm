@@ -1,9 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Schemas } from "./client";
 
 export type Role = Schemas["RoleDto"];
 export type Grant = Schemas["GrantDto"];
 export type RoleAssignment = Schemas["RoleAssignmentDto"];
+
+/** Refreshes the changed data and the caller's own access, which the change may have altered. */
+function refreshAccess(queryClient: QueryClient, queryKey: readonly string[]) {
+  void queryClient.invalidateQueries({ queryKey: ["me"] });
+  void queryClient.invalidateQueries({ queryKey: ["people", "me"] });
+  return queryClient.invalidateQueries({ queryKey });
+}
 
 function ensureOk(result: { error?: unknown; response: Response }) {
   if (!result.response.ok) unwrap({ ...result, data: undefined });
@@ -40,7 +47,8 @@ export function useUpdateRole(key: string) {
   return useMutation({
     mutationFn: async ({ etag, request }: { etag: string | undefined; request: Schemas["UpdateRoleRequest"] }) =>
       unwrap(await api.PUT("/api/v1/roles/{key}", { params: { path: { key }, header: { "If-Match": etag } }, body: request })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["roles"] }),
+    // Not after a failure: reloading would restart the form and drop the person's edits and the error.
+    onSuccess: () => refreshAccess(queryClient, ["roles"]),
   });
 }
 
@@ -65,7 +73,7 @@ export function useAssignRole() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (request: Schemas["AssignRoleRequest"]) => unwrap(await api.POST("/api/v1/role-assignments", { body: request })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["role-assignments"] }),
+    onSuccess: () => refreshAccess(queryClient, ["role-assignments"]),
   });
 }
 
@@ -73,7 +81,7 @@ export function useRevokeRoleAssignment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/role-assignments/{id}", { params: { path: { id } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["role-assignments"] }),
+    onSettled: () => refreshAccess(queryClient, ["role-assignments"]),
   });
 }
 
@@ -100,6 +108,6 @@ export function useChangeGroupMember(id: string) {
       const params = { params: { path: { id, personId } } };
       ensureOk(add ? await api.PUT("/api/v1/groups/{id}/members/{personId}", params) : await api.DELETE("/api/v1/groups/{id}/members/{personId}", params));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["groups"] }),
+    onSettled: () => refreshAccess(queryClient, ["groups"]),
   });
 }

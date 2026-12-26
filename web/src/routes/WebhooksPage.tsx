@@ -105,7 +105,13 @@ function NewWebhookForm({ onClose }: { onClose: () => void }) {
 
   if (secret) {
     return (
-      <Secret secret={secret.secret} onDone={() => void navigate({ to: "/integrations/webhooks/$id", params: { id: secret.id } })} />
+      <Secret
+        secret={secret.secret}
+        onDone={() => {
+          create.reset();
+          void navigate({ to: "/integrations/webhooks/$id", params: { id: secret.id } });
+        }}
+      />
     );
   }
 

@@ -62,7 +62,7 @@ export function RolesPage() {
             Groups
           </Link>
           {canManage && (
-            <Link to="/roles/new" className={linkButton}>
+            <Link to="/new-role" className={linkButton}>
               New role
             </Link>
           )}

@@ -92,6 +92,7 @@ function AssignForm({ initialRole }: { initialRole: string }) {
         ) : (
           <div className="grid gap-1.5">
             <Label htmlFor="assign-group">Group</Label>
+            {groups.isError && <ErrorText error={groups.error} />}
             <Select id="assign-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">Choose…</option>
               {(groups.data ?? []).map((g) => (

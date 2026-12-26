@@ -48,8 +48,8 @@ export function useUpdateIntegrationClient(clientId: string) {
   return useMutation({
     mutationFn: async ({ etag, request }: { etag: string | undefined; request: Schemas["UpdateIntegrationClientRequest"] }) =>
       unwrap(await api.PUT("/api/v1/integrations/clients/{clientId}", { params: { path: { clientId }, header: { "If-Match": etag } }, body: request })),
-    // A 412 means someone else changed it, so reload either way.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
+    // Not after a failure: reloading would restart the form and drop the person's edits and the error.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
   });
 }
 
@@ -90,7 +90,7 @@ export function useSetClientPermissions(clientId: string) {
       unwrap(
         await api.PUT("/api/v1/integrations/clients/{clientId}/permissions", { params: { path: { clientId }, header: { "If-Match": etag } }, body: { permissions } }),
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
   });
 }
 
@@ -105,6 +105,8 @@ export function useApiKeys(clientId: string) {
 export function useCreateApiKey(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // Don't keep the secret in the mutation cache once the page is gone.
+    gcTime: 0,
     mutationFn: async (request: Schemas["CreateApiKeyRequest"]) =>
       unwrap(await api.POST("/api/v1/integrations/clients/{clientId}/api-keys", { params: { path: { clientId } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
@@ -172,6 +174,7 @@ export function useWebhook(id: string) {
 export function useCreateWebhook() {
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: async (request: Schemas["CreateWebhookRequest"]) => unwrap(await api.POST("/api/v1/integrations/webhooks", { body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: webhookKeys.all }),
   });
@@ -182,7 +185,8 @@ export function useUpdateWebhook(id: string) {
   return useMutation({
     mutationFn: async ({ etag, request }: { etag: string | undefined; request: Schemas["UpdateWebhookRequest"] }) =>
       unwrap(await api.PUT("/api/v1/integrations/webhooks/{id}", { params: { path: { id }, header: { "If-Match": etag } }, body: request })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: webhookKeys.all }),
+    // Not after a failure: reloading would restart the form and drop the person's edits and the error.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: webhookKeys.all }),
   });
 }
 
@@ -199,9 +203,10 @@ export function useDeleteWebhook(id: string) {
 export function useRotateWebhookSecret(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: async (etag: string | undefined) =>
       unwrap(await api.POST("/api/v1/integrations/webhooks/{id}/rotate-secret", { params: { path: { id }, header: { "If-Match": etag } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: webhookKeys.one(id) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: webhookKeys.one(id) }),
   });
 }
 
