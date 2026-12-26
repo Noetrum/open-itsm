@@ -23,6 +23,8 @@ export function initUserManager(config: AppConfig): UserManager {
     scope: "openid profile email",
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
     automaticSilentRenew: true,
+    // The library default is 10 s; a provider that answers at all answers well within this.
+    silentRequestTimeoutInSeconds: 5,
   });
   return instance;
 }
