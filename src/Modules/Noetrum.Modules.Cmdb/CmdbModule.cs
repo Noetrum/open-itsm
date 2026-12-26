@@ -9,6 +9,7 @@ using Noetrum.Modules.Cmdb.Api;
 using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Modules.Cmdb;
 
@@ -23,6 +24,8 @@ public static class CmdbModule
             .Validate(o => o.IsValid(), "Cmdb settings are invalid: MaxRelationshipsPerItem 1-10000 and MaxLinksPerWorkItem 1-1000.")
             .ValidateOnStart();
         services.TryAddScoped<CmdbService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
         services.TryAddScoped<WorkItemLinkService>();
         return services;
     }

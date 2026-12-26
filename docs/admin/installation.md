@@ -61,10 +61,29 @@ browser at runtime through `/app-config.json`, so one image works with any ident
 
 ## Sample data
 
-For a demo or test environment, `SampleData__Load=true` loads a sample organisation once: people and groups,
-configuration items with relationships, incidents, service requests, problems, changes and knowledge articles. It
-only loads into a database that has no work items yet, and refuses to run when `ASPNETCORE_ENVIRONMENT` is
-`Production` unless `SampleData__AllowInProduction=true` is also set. Don't enable it on a real installation.
+For a demo or test environment, load a small sample organisation:
+
+```bash
+NOETRUM_SAMPLE_DATA=true docker compose -f deploy/docker-compose.yml up --build      # compose
+dotnet user-secrets set SampleData:Load true --project src/Noetrum.AppHost           # Aspire
+```
+
+or set `SampleData__Load=true` yourself. It loads, once:
+
+- **People and teams**: the sample Keycloak realm's users (sign in as `agent`, `lead`, `manager`, `user`, ... to
+  see their own queues and tickets) plus a few requesters, and the groups Service Desk, Network, Server Team,
+  Applications, `network-approvers`, `cab` and `ecab`.
+- **CMDB**: four business services (email, payroll, VPN, website) with the applications, database, servers and
+  network devices behind them, related to each other, plus end-user laptops, with the built-in attributes filled in.
+- **Tickets**: incidents (including a major incident), service requests, a known-error problem and changes, in
+  different states, with notes, linked CIs and incident → problem → change relations. They're created through the
+  normal rules and lifecycles, so SLA timers and the audit trail work; all of them are created at load time.
+- **Knowledge**: published self-service and internal articles, some linked to tickets.
+
+It only loads into a database with no work items, configuration items or knowledge articles, and refuses to start
+when `ASPNETCORE_ENVIRONMENT` is `Production` unless `SampleData__AllowInProduction=true` is also set (the compose
+file sets both from `NOETRUM_SAMPLE_DATA`). Sample people belong to the token issuer `SampleData__Issuer`, which
+defaults to `WebApp__OidcAuthority`, then `Oidc__Authority`. Don't enable it on a real installation.
 
 ## Settings reference
 
@@ -84,6 +103,8 @@ the setting.
 | `Oidc__Audience` | (required) | Expected `aud` claim of API access tokens |
 | `Oidc__RequireHttpsMetadata` | `true` | Only turn off for local development |
 | `ApiDocs__Enabled` | `false` | Serve the OpenAPI document and the Scalar reference at `/scalar` anonymously |
+| `SampleData__Load` | `false` | Load the [sample organisation](#sample-data) into an empty database |
+| `SampleData__AllowInProduction` | `false` | Allow that in the Production environment (demo installations) |
 | `ForwardedHeaders__TrustedProxies` | none | See [Reverse proxies](#reverse-proxies) |
 | `ForwardedHeaders__ForwardLimit` | `1` | Proxy hops to unwind |
 

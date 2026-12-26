@@ -11,6 +11,7 @@ using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Modules.ServiceDesk;
 
@@ -40,6 +41,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<ApprovalReminderRunner>();
         services.AddHostedService<ApprovalReminderScheduler>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, ServiceDeskSampleData>());
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
         services.TryAddScoped<IWorkItemVisibility, WorkItemVisibility>();

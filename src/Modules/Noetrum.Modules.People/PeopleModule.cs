@@ -10,6 +10,7 @@ using Noetrum.Modules.People.Application;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 
 namespace Noetrum.Modules.People;
 
@@ -28,6 +29,7 @@ public static class PeopleModule
         services.TryAddScoped<PersonProvisioner>();
         services.TryAddScoped<ICurrentPerson, HttpCurrentPerson>();
         services.TryAddScoped<DirectoryService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, PeopleSampleData>());
         services.TryAddScoped<IDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<IContactDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<PeopleService>();

@@ -16,6 +16,7 @@ public sealed class StartupValidationTests
     [InlineData("WebApp:OidcClientId", "")]
     [InlineData("WebApp:DocsBaseUrl", "javascript:alert(1)")]
     [InlineData("WebApp:DocsBaseUrl", "/docs")]
+    [InlineData("SampleData:Load", "true")]
     [InlineData("ForwardedHeaders:TrustedProxies:0", "proxy.internal")]
     [InlineData("ForwardedHeaders:ForwardLimit", "0")]
     [InlineData("Integrations:AllowListRefreshInterval", "00:00:00")]
