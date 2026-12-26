@@ -126,6 +126,11 @@ public static class MetadataModule
             .WithSummary("Replace a list's name, description and values. Values can be relabelled or deactivated, never removed. Requires If-Match.")
             .RequirePermission(CorePermissions.MetadataManage);
 
+        lists.MapPost("/{key}/rename", MetadataEndpoints.RenameValueList)
+            .WithName("RenameValueList")
+            .WithSummary("Change an admin-defined list's key; fields and lifecycles that use it move with it. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
         lists.MapDelete("/{key}", MetadataEndpoints.DeleteValueList)
             .WithName("DeleteValueList")
             .WithSummary("Delete a value list no field or lifecycle uses. Requires If-Match.")

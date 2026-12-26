@@ -190,6 +190,20 @@ or lifecycles at it.
 A choice field takes its values from a list (`listKey`) or from inline `options`. A record can keep a
 deactivated value it already has, but can't choose one.
 
+`POST /api/v1/lists/{key}/rename` with `{"key": "new_key"}` (and the list's ETag in `If-Match`) changes
+an admin-defined list's key. Fields and lifecycles that use the list move with it; records store value
+keys, not list keys, so they don't change. Lists behind built-in fields keep their keys.
+
+### Upgrades and built-in list keys
+
+Releases can add built-in lists and values (seeded by database migrations). If one of your lists already
+has a key a new release needs, the upgrade stops at startup before changing anything. The log names
+each clash (event 2003), for example `metadata.value_lists: key = 'change_risk' … is already used by the
+existing row …`. The database is untouched, so the previous version still runs. Start it, rename your list,
+then upgrade again. Every module is checked before any of them migrates, so the database is never left
+half upgraded. To avoid clashes, give your own lists keys that a built-in list is unlikely to use, such as a
+prefix for your organization (`acme_risk`).
+
 A lifecycle is declared on a type with `PUT /api/v1/types/{key}/lifecycle`:
 
 ```json

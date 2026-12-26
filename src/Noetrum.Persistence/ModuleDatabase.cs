@@ -12,6 +12,9 @@ public interface IModuleDatabase
     int MigrationOrder { get; }
 
     Task MigrateAsync(IServiceProvider scopedServices, CancellationToken cancellationToken);
+
+    /// <summary>Seed rows of pending migrations that would clash with existing rows; see <see cref="SeedConflicts"/>.</summary>
+    Task<IReadOnlyList<SeedConflict>> FindSeedConflictsAsync(IServiceProvider scopedServices, CancellationToken cancellationToken);
 }
 
 internal sealed class ModuleDatabase<TContext>(string schema, int migrationOrder) : IModuleDatabase
@@ -23,4 +26,7 @@ internal sealed class ModuleDatabase<TContext>(string schema, int migrationOrder
 
     public Task MigrateAsync(IServiceProvider scopedServices, CancellationToken cancellationToken) =>
         scopedServices.GetRequiredService<TContext>().Database.MigrateAsync(cancellationToken);
+
+    public Task<IReadOnlyList<SeedConflict>> FindSeedConflictsAsync(IServiceProvider scopedServices, CancellationToken cancellationToken) =>
+        SeedConflicts.FindAsync(scopedServices.GetRequiredService<TContext>(), cancellationToken);
 }

@@ -124,6 +124,24 @@ internal static class MetadataEndpoints
         return TypedResults.Ok(result.Value.List);
     }
 
+    public static async Task<Results<Ok<ValueListDto>, ValidationProblem, ProblemHttpResult>> RenameValueList(
+        string key,
+        RenameValueListRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        ValueListService service,
+        HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.RenameAsync(key, request, ifMatch, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<ValueListDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.List);
+    }
+
     public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteValueList(
         string key, [FromHeader(Name = "If-Match")] string? ifMatch, ValueListService service, CancellationToken cancellationToken)
     {

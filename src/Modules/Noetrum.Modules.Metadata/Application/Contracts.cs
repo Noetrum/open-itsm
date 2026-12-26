@@ -166,6 +166,9 @@ public sealed record CreateValueListRequest(string Key, string Name, string? Des
 /// <summary>Replaces a list's name, description and values. Existing values can't be removed; set <c>isActive</c> to false instead.</summary>
 public sealed record UpdateValueListRequest(string Name, string? Description = null, IReadOnlyList<ValueListItemRequest>? Items = null);
 
+/// <summary>The list's new key. Fields and lifecycles that use the list move with it.</summary>
+public sealed record RenameValueListRequest(string Key);
+
 public sealed record ValueListSummaryDto(string Key, string Name, string? Description, bool IsCore, int ValueCount);
 
 /// <param name="UsedBy">Fields and lifecycles using the list, e.g. <c>field incident.category</c>.</param>

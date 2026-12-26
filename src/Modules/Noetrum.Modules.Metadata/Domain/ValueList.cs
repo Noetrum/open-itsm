@@ -20,11 +20,14 @@ public sealed class ValueList
 
     public Guid Id { get; private init; }
 
-    public string Key { get; private init; }
+    public string Key { get; private set; }
 
     public string Name { get; set; }
 
     public string? Description { get; set; }
+
+    /// <summary>Changes the key. Callers move every field and lifecycle that refers to the old key in the same save.</summary>
+    public void Rename(string key) => Key = key;
 
     public List<ValueListItem> Items { get; init; } = [];
 

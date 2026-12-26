@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.Metadata.Domain;
 using Noetrum.SharedKernel.Domain;
@@ -144,6 +145,71 @@ public sealed partial class ValueListService(
 
         LogListUpdated(logger, key, list.Items.Count);
         return MetadataResult.Success((await GetAsync(key, cancellationToken))!);
+    }
+
+    /// <summary>
+    /// Changes an admin-defined list's key, moving the fields and lifecycles that use it in the same transaction.
+    /// Stored records hold value keys, not list keys, so they are unaffected. Lists behind built-in fields keep
+    /// their keys because the code refers to them. This is also how an administrator clears a key that a new
+    /// release wants for a built-in list (see the upgrade check in the README).
+    /// </summary>
+    public async Task<MetadataResult<VersionedValueList>> RenameAsync(string key, RenameValueListRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var (list, error) = await FindForWriteAsync(key, ifMatch, cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (Invalid(ValidateKey(request.Key, "key")) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (CoreTypeFields.ListBindings.Where(b => b.Field.ListKey == key).Select(b => $"{b.CoreTypeKey}.{b.Field.Path}").FirstOrDefault() is { } builtIn)
+        {
+            return MetadataError.Conflict("key", $"Value list '{key}' is behind the built-in field {builtIn}, so its key can't change.");
+        }
+
+        if (request.Key == key)
+        {
+            return MetadataResult.Success((await GetAsync(key, cancellationToken))!);
+        }
+
+        var hierarchy = await registry.GetAsync(cancellationToken);
+        if (hierarchy.TryGetList(request.Key, out _) || await db.ValueLists.AnyAsync(l => l.Key == request.Key, cancellationToken))
+        {
+            return MetadataError.Conflict("key", $"A value list with key '{request.Key}' already exists.");
+        }
+
+        var fields = await db.Fields.Where(f => f.ListKey == key).ToListAsync(cancellationToken);
+        var lifecycles = await db.Lifecycles.Where(l => l.StatusListKey == key).ToListAsync(cancellationToken);
+        list!.Rename(request.Key);
+        fields.ForEach(f => f.ListKey = request.Key);
+        lifecycles.ForEach(l => l.StatusListKey = request.Key);
+
+        try
+        {
+            if (await SaveAsync(key, cancellationToken) is { } conflict)
+            {
+                return conflict;
+            }
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent create or rename took the key first.
+            if (!await db.ValueLists.AsNoTracking().AnyAsync(l => l.Key == request.Key && l.Id != list.Id, cancellationToken))
+            {
+                throw;
+            }
+
+            return MetadataError.Conflict("key", $"A value list with key '{request.Key}' already exists.");
+        }
+
+        LogListRenamed(logger, key, request.Key, fields.Count, lifecycles.Count);
+        return MetadataResult.Success((await GetAsync(request.Key, cancellationToken))!);
     }
 
     public async Task<MetadataResult<bool>> DeleteAsync(string key, string? ifMatch, CancellationToken cancellationToken)
@@ -307,6 +373,9 @@ public sealed partial class ValueListService(
 
     [LoggerMessage(EventId = 3212, Level = LogLevel.Information, Message = "Deleted value list {ListKey}")]
     private static partial void LogListDeleted(ILogger logger, string listKey);
+
+    [LoggerMessage(EventId = 3214, Level = LogLevel.Information, Message = "Renamed value list {ListKey} to {NewKey}, moving {FieldCount} fields and {LifecycleCount} lifecycles")]
+    private static partial void LogListRenamed(ILogger logger, string listKey, string newKey, int fieldCount, int lifecycleCount);
 
     [LoggerMessage(EventId = 3213, Level = LogLevel.Information, Message = "Concurrency conflict on value list {ListKey}")]
     private static partial void LogListConflict(ILogger logger, string listKey);
