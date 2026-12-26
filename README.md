@@ -274,6 +274,19 @@ history from the audit log, newest first.
   notes and every field change, with people, groups and statuses resolved to names.
 - Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
 
+## Self-service portal
+
+The web app has a portal at `/portal` for people raising requests. People whose only role is
+Self-Service land there; staff land on the work item console and can open the portal from the
+header.
+
+- **Catalog:** every concrete work item type under Incident ("Report an issue") or Service Request
+  ("Request something"), including types admins derive from them, each with its form and rules.
+- **My requests:** the items you're the requester of, with their status, newest first. It's the
+  normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
+- **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
+  routing details stay in the console.
+
 ## Search
 
 `GET /api/v1/work-items?q=…` and `GET /api/v1/types/{key}/items?q=…` search the title,

@@ -7,8 +7,9 @@ export const queryKeys = {
 };
 
 /** Work items visible to the caller, narrowed by a JSON Logic filter and/or full-text search. */
-export function useWorkItems(filter: string | undefined, q?: string) {
+export function useWorkItems(filter: string | undefined, q?: string, options?: { enabled?: boolean }) {
   return useInfiniteQuery({
+    enabled: options?.enabled ?? true,
     queryKey: queryKeys.workItems(filter, q),
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
@@ -47,6 +48,24 @@ export function useMe() {
   return useQuery({
     queryKey: ["me"],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me", { signal })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The caller's person record (id and groups). */
+export function useMyPerson() {
+  return useQuery({
+    queryKey: ["people", "me"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/people/me", { signal })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Every type, as summaries. */
+export function useTypes() {
+  return useQuery({
+    queryKey: ["types"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types", { signal })),
     staleTime: 5 * 60_000,
   });
 }
@@ -216,8 +235,9 @@ export type SlaPolicy = Schemas["SlaPolicyDto"];
 export type SlaPolicyRequest = Schemas["CreateSlaPolicyRequest"];
 
 /** The item's SLA timers, refreshed every minute so elapsed and remaining time stay current. */
-export function useWorkItemSla(id: string) {
+export function useWorkItemSla(id: string, options?: { enabled?: boolean }) {
   return useQuery({
+    enabled: options?.enabled ?? true,
     queryKey: ["work-items", "sla", id],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/sla", { params: { path: { id } }, signal })),
     refetchInterval: 60_000,

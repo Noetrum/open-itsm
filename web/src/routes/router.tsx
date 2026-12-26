@@ -2,7 +2,9 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { AutomationRulePage, NewAutomationRulePage } from "./AutomationRulePage";
 import { AutomationRulesPage } from "./AutomationRulesPage";
 import { NewWorkItemPage } from "./NewWorkItemPage";
+import { HomeRedirect } from "./HomeRedirect";
 import { NotificationsPage } from "./NotificationsPage";
+import { PortalPage } from "./PortalPage";
 import { RootLayout } from "./RootLayout";
 import { NewSlaCalendarPage, SlaCalendarPage } from "./SlaCalendarPage";
 import { SlaPage } from "./SlaPage";
@@ -12,13 +14,8 @@ import { WorkItemsPage } from "./WorkItemsPage";
 
 const rootRoute = createRootRoute({ component: RootLayout });
 
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  beforeLoad: () => {
-    throw redirect({ to: "/work-items" });
-  },
-});
+// Staff land on the console and everyone else on the portal; that needs the caller's permissions, so it's a component.
+const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeRedirect });
 
 const workItemsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work-items", component: WorkItemsPage });
 
@@ -47,6 +44,32 @@ const workItemRoute = createRoute({
   component: function WorkItemRoute() {
     const { id } = workItemRoute.useParams();
     return <WorkItemPage id={id} />;
+  },
+});
+
+const portalRoute = createRoute({ getParentRoute: () => rootRoute, path: "/portal", component: PortalPage });
+
+const portalNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/new",
+  validateSearch: (search: Record<string, unknown>): { type: string } => ({
+    type: typeof search.type === "string" && typeKeyPattern.test(search.type) ? search.type : "incident",
+  }),
+  component: function PortalNewRoute() {
+    const { type } = portalNewRoute.useSearch();
+    return <NewWorkItemPage typeKey={type} portal />;
+  },
+});
+
+const portalRequestRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/requests/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/portal" });
+  },
+  component: function PortalRequestRoute() {
+    const { id } = portalRequestRoute.useParams();
+    return <WorkItemPage id={id} portal />;
   },
 });
 
@@ -95,6 +118,9 @@ export const router = createRouter({
     workItemsRoute,
     newWorkItemRoute,
     workItemRoute,
+    portalRoute,
+    portalNewRoute,
+    portalRequestRoute,
     notificationsRoute,
     automationRoute,
     newAutomationRuleRoute,

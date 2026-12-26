@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { useMe, useUnreadNotificationCount } from "@/api/queries";
+import { isStaff } from "@/portal/portalModel";
 import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +22,23 @@ function SlaLink() {
     <Link to="/sla" className="text-sm [&.active]:font-semibold">
       SLAs
     </Link>
+  );
+}
+
+// The console is for staff; everyone gets the portal. Only hides links; the API enforces access.
+function MainLinks() {
+  const me = useMe();
+  return (
+    <>
+      {isStaff(me.data) && (
+        <Link to="/work-items" className="text-sm [&.active]:font-semibold">
+          Work items
+        </Link>
+      )}
+      <Link to="/portal" className="text-sm [&.active]:font-semibold">
+        {isStaff(me.data) ? "Portal" : "My requests"}
+      </Link>
+    </>
   );
 }
 
@@ -65,9 +83,7 @@ export function RootLayout() {
       <header className="border-b border-border">
         <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
           <span className="font-semibold">Noetrum</span>
-          <Link to="/work-items" className="text-sm [&.active]:font-semibold">
-            Work items
-          </Link>
+          <MainLinks />
           <NotificationsLink />
           <AutomationLink />
           <SlaLink />

@@ -18,6 +18,18 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/** What a requester needs to follow their request; routing details stay in the console. */
+function PortalSummary({ item, typeName }: { item: WorkItem; typeName: string }) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Detail label="Status">{item.statusLabel}</Detail>
+      <Detail label="Type">{typeName}</Detail>
+      <Detail label="Raised">{dateFormat.format(new Date(item.createdAt))}</Detail>
+      <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
+    </dl>
+  );
+}
+
 function Summary({ item }: { item: WorkItem }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -33,10 +45,11 @@ function Summary({ item }: { item: WorkItem }) {
   );
 }
 
-export function WorkItemPage({ id }: { id: string }) {
+/** A work item with its timeline. The portal variant is the requester's view: plainer, and without SLA details. */
+export function WorkItemPage({ id, portal = false }: { id: string; portal?: boolean }) {
   const item = useWorkItem(id);
   const timeline = useTimeline(id);
-  const sla = useWorkItemSla(id);
+  const sla = useWorkItemSla(id, { enabled: !portal });
   const type = useType(item.data?.typeKey ?? "");
   const me = useMe();
 
@@ -58,9 +71,15 @@ export function WorkItemPage({ id }: { id: string }) {
   return (
     <section className="grid gap-6">
       <div>
-        <Link to="/work-items" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Work items
-        </Link>
+        {portal ? (
+          <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            ← My requests
+          </Link>
+        ) : (
+          <Link to="/work-items" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            ← Work items
+          </Link>
+        )}
         <h1 className="mt-1 text-xl font-semibold">
           <span className="mr-2 font-mono text-muted-foreground">{item.data.number}</span>
           {item.data.title}
@@ -68,11 +87,11 @@ export function WorkItemPage({ id }: { id: string }) {
       </div>
 
       <Card className="grid gap-4">
-        <Summary item={item.data} />
+        {portal ? <PortalSummary item={item.data} typeName={type.data?.name ?? item.data.typeKey} /> : <Summary item={item.data} />}
         {item.data.description && <p className="whitespace-pre-wrap text-sm">{item.data.description}</p>}
       </Card>
 
-      {sla.data && sla.data.timers.length > 0 && (
+      {!portal && sla.data && sla.data.timers.length > 0 && (
         <Card className="grid gap-3">
           <h2 className="font-semibold">SLA</h2>
           <SlaTimers sla={sla.data} />
@@ -83,7 +102,7 @@ export function WorkItemPage({ id }: { id: string }) {
         <h2 className="font-semibold">Timeline</h2>
         {canComment && (
           <Card>
-            <AddNoteForm workItemId={id} canWriteInternal={canWriteInternal} />
+            <AddNoteForm workItemId={id} canWriteInternal={canWriteInternal && !portal} />
           </Card>
         )}
         {timeline.isError ? (

@@ -197,7 +197,11 @@ Planned in milestones, roughly in this order:
      run's progress, so each is sent exactly once. Web: editors for the new actions.
 6. **Email to ticket:** IMAP and Microsoft Graph mailboxes, threading by message headers, and an
    auto-reply loop guard.
-7. **Self-service portal:** submit and track requests.
+7. **Self-service portal** (built): `/portal` in the web app. A catalog of the concrete types under
+   Incident ("Report an issue") and Service Request ("Request something"), including derived
+   types; the type's form with its rules; "My requests" with status; a request page with the
+   public timeline and replies. People with only the Self-Service role land there; staff keep the
+   console and get a Portal link.
 
 ### Phase 2: Knowledge and CMDB core
 
