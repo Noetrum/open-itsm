@@ -18,11 +18,12 @@ import { Card } from "@/components/ui/card";
 import { ArticleForm } from "@/knowledge/ArticleForm";
 import { ArticleList } from "@/knowledge/ArticleList";
 import { ArticleView } from "@/knowledge/ArticleView";
+import { RevisionHistory, RevisionPanel } from "@/knowledge/RevisionPanel";
 import { audienceLabel, canEdit, canPublishArticles, canWriteArticles, statusLabel } from "@/knowledge/knowledgeModel";
 import { SearchBox } from "@/workItems/SearchBox";
 
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
-const statuses: (ArticleStatus | "")[] = ["", "Draft", "Published", "Retired"];
+const statuses: (ArticleStatus | "")[] = ["", "Draft", "InReview", "Published", "Retired"];
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
@@ -124,6 +125,16 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
             Edit
           </Button>
         )}
+        {editable && article.status === "Draft" && (
+          <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "submit" })}>
+            Submit for review
+          </Button>
+        )}
+        {publisher && article.status === "InReview" && (
+          <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "return" })}>
+            Return to draft
+          </Button>
+        )}
         {publisher && article.status !== "Published" && (
           <Button disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "publish" })}>
             {article.status === "Retired" ? "Restore" : "Publish"}
@@ -159,6 +170,8 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
 export function ArticlePage({ id }: { id: string }) {
   const article = useArticle(id);
   const save = useSaveArticle();
+  const me = useMe();
+  const myPerson = useMyPerson();
   const [editing, setEditing] = useState(false);
 
   if (article.isPending) return <p className="text-muted-foreground">Loading…</p>;
@@ -195,6 +208,12 @@ export function ArticlePage({ id }: { id: string }) {
         </>
       ) : (
         <ArticleView article={current} />
+      )}
+      {canWriteArticles(me.data) && (
+        <>
+          <RevisionPanel article={current} me={me.data} myPersonId={myPerson.data?.id} />
+          <RevisionHistory articleId={current.id} />
+        </>
       )}
     </section>
   );

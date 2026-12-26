@@ -67,10 +67,12 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
         // Published to Internal: still hidden from readers.
         Assert.Equal(HttpStatusCode.NotFound, (await Requester.GetAsync(url)).StatusCode);
 
-        // Only knowledge managers change what's published.
+        // What's published changes through a revision that a knowledge manager publishes.
         var edit = new { title = $"Reset a VPN token {token}", body = "1. Open the portal.\n2. Choose Reset.", audience = "Public" };
-        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Put, url, edit, etag)).StatusCode);
-        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, edit, etag));
+        Assert.Equal(HttpStatusCode.Conflict, (await Agent.SendIfMatchAsync(HttpMethod.Put, url, edit, etag)).StatusCode);
+        var (revision, revEtag) = await ReadRevisionAsync(await Agent.PostAsync($"{url}/revisions", new { }), HttpStatusCode.Created);
+        (_, revEtag) = await ReadRevisionAsync(await Agent.SendIfMatchAsync(HttpMethod.Put, $"{url}/revisions/{revision.Id}", edit, revEtag));
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/revisions/{revision.Id}/publish", null, revEtag));
 
         var (seen, _) = await ReadAsync(await Requester.GetAsync(url));
         Assert.Equal(ArticleAudience.Public, seen.Audience);
@@ -156,5 +158,88 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
         // Knowledge managers can.
         (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = "Printer setup (edited)", body = "Steps" }, etag));
         Assert.Equal(HttpStatusCode.NoContent, (await Manager.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
+    }
+
+    private static async Task<(ArticleRevisionDto Revision, string ETag)> ReadRevisionAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        Assert.True(response.StatusCode == expected, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        return ((await response.Content.ReadFromJsonAsync<ArticleRevisionDto>(ApiClient.Json, Ct))!, response.Headers.ETag!.ToString());
+    }
+
+    [Fact]
+    public async Task Drafts_go_through_review_before_publishing()
+    {
+        _postgres.SkipIfUnavailable();
+        var colleague = new ApiClient(_http!, "kb-colleague-2", "itsm-agents");
+        var (draft, etag) = await ReadAsync(await Agent.PostAsync(Articles, new { title = "Map a network drive", body = "Steps" }), HttpStatusCode.Created);
+        var url = $"{Articles}/{draft.Id}";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await colleague.SendIfMatchAsync(HttpMethod.Post, $"{url}/submit", null, etag)).StatusCode);
+        (var inReview, etag) = await ReadAsync(await Agent.SendIfMatchAsync(HttpMethod.Post, $"{url}/submit", null, etag));
+        Assert.Equal(ArticleStatus.InReview, inReview.Status);
+
+        // In review, only knowledge managers change it; they can send it back.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Put, url, new { title = "Map a drive", body = "Steps" }, etag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Post, $"{url}/return", null, etag)).StatusCode);
+        (var returned, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/return", null, etag));
+        Assert.Equal(ArticleStatus.Draft, returned.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/return", null, etag)).StatusCode);
+
+        (_, etag) = await ReadAsync(await Agent.SendIfMatchAsync(HttpMethod.Put, url, new { title = "Map a network drive", body = "1. Open Explorer." }, etag));
+        (_, etag) = await ReadAsync(await Agent.SendIfMatchAsync(HttpMethod.Post, $"{url}/submit", null, etag));
+        var (published, _) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/publish", null, etag));
+        Assert.Equal(ArticleStatus.Published, published.Status);
+
+        // Publishing starts the article's history.
+        var history = Assert.Single(await Agent.GetJsonAsync<List<ArticleRevisionSummaryDto>>($"{url}/revisions"));
+        Assert.Equal((1, RevisionStatus.Published), (history.Number, history.Status));
+    }
+
+    [Fact]
+    public async Task Published_articles_change_through_revisions()
+    {
+        _postgres.SkipIfUnavailable();
+        var colleague = new ApiClient(_http!, "kb-colleague-3", "itsm-agents");
+        var token = Token();
+        var (draft, etag) = await ReadAsync(await Manager.PostAsync(Articles, new { title = $"Join Wi-Fi {token}", body = "Old steps", audience = "Public" }), HttpStatusCode.Created);
+        var url = $"{Articles}/{draft.Id}";
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/publish", null, etag));
+
+        // Direct edits are refused, even for managers.
+        Assert.Equal(HttpStatusCode.Conflict, (await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = "x", body = "y" }, etag)).StatusCode);
+
+        var (revision, revEtag) = await ReadRevisionAsync(await Agent.PostAsync($"{url}/revisions", new { }), HttpStatusCode.Created);
+        Assert.Equal((2, RevisionStatus.Draft, "Old steps"), (revision.Number, revision.Status, revision.Body));
+        Assert.Equal(HttpStatusCode.Conflict, (await colleague.PostAsync($"{url}/revisions", new { })).StatusCode);
+        var revUrl = $"{url}/revisions/{revision.Id}";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await colleague.SendIfMatchAsync(HttpMethod.Put, revUrl, new { title = $"Join Wi-Fi {token}", body = "Hijacked" }, revEtag)).StatusCode);
+        (_, revEtag) = await ReadRevisionAsync(await Agent.SendIfMatchAsync(HttpMethod.Put, revUrl, new { title = $"Join Wi-Fi {token}", body = "New steps", audience = "Public" }, revEtag));
+
+        // Readers still see the live text and nothing of the pending change; writers see that a change is open.
+        var (live, _) = await ReadAsync(await Requester.GetAsync(url));
+        Assert.Equal(("Old steps", (Guid?)null), (live.Body, live.OpenRevisionId));
+        Assert.Equal(revision.Id, (await ReadAsync(await Agent.GetAsync(url))).Article.OpenRevisionId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Requester.GetAsync($"{url}/revisions")).StatusCode);
+
+        (_, revEtag) = await ReadRevisionAsync(await Agent.SendIfMatchAsync(HttpMethod.Post, $"{revUrl}/submit", null, revEtag));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Put, revUrl, new { title = "x", body = "y" }, revEtag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Post, $"{revUrl}/publish", null, revEtag)).StatusCode);
+
+        var (updated, _) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{revUrl}/publish", null, revEtag));
+        Assert.Equal(("New steps", (Guid?)null), (updated.Body, updated.OpenRevisionId));
+        Assert.Equal("New steps", (await ReadAsync(await Requester.GetAsync(url))).Article.Body);
+
+        var history = await Agent.GetJsonAsync<List<ArticleRevisionSummaryDto>>($"{url}/revisions");
+        Assert.Equal([2, 1], history.Select(r => r.Number));
+        Assert.All(history, r => Assert.Equal(RevisionStatus.Published, r.Status));
+        var (_, publishedEtag) = await ReadRevisionAsync(await Agent.GetAsync(revUrl));
+        Assert.Equal(HttpStatusCode.Conflict, (await Manager.SendIfMatchAsync(HttpMethod.Delete, revUrl, null, publishedEtag)).StatusCode);
+
+        // An unwanted change is discarded by its author.
+        var (next, nextEtag) = await ReadRevisionAsync(await colleague.PostAsync($"{url}/revisions", new { }), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.SendIfMatchAsync(HttpMethod.Delete, $"{url}/revisions/{next.Id}", null, nextEtag)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await colleague.SendIfMatchAsync(HttpMethod.Delete, $"{url}/revisions/{next.Id}", null, nextEtag)).StatusCode);
+        Assert.Null((await ReadAsync(await Agent.GetAsync(url))).Article.OpenRevisionId);
     }
 }

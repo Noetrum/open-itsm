@@ -15,13 +15,16 @@ public enum ArticleAudience
     Public = 1,
 }
 
-/// <remarks>A code vocabulary that may gain values (such as a review step); skip states you don't know.</remarks>
+/// <remarks>A code vocabulary that may gain values; skip states you don't know.</remarks>
 [JsonConverter(typeof(JsonStringEnumConverter<ArticleStatus>))]
 public enum ArticleStatus
 {
     Draft = 0,
     Published = 1,
     Retired = 2,
+
+    /// <summary>Submitted for a knowledge manager to publish or return to draft; only managers edit it meanwhile.</summary>
+    InReview = 3,
 }
 
 /// <summary>A knowledge article: written as a draft, published to its audience, and retired when out of date.</summary>
@@ -55,7 +58,7 @@ public sealed class Article
 
     public string? Summary { get; private set; }
 
-    /// <summary>Plain text (Markdown conventions are fine; clients must not render it as HTML).</summary>
+    /// <summary>Markdown. Clients render it sanitized (no raw HTML, scripts or images).</summary>
     public string Body { get; private set; }
 
     public ArticleAudience Audience { get; private set; }
@@ -87,6 +90,22 @@ public sealed class Article
     public void Edit(string title, string? summary, string body, ArticleAudience audience, Guid byId, DateTimeOffset at)
     {
         (Title, Summary, Body, Audience) = (title, summary, body, audience);
+        Touch(byId, at);
+    }
+
+    /// <summary>Sends a draft for review, or returns one in review to draft.</summary>
+    public void SetReview(bool inReview, Guid byId, DateTimeOffset at)
+    {
+        Status = inReview ? ArticleStatus.InReview : ArticleStatus.Draft;
+        Touch(byId, at);
+    }
+
+    /// <summary>Puts a published revision's text live.</summary>
+    public void Apply(ArticleRevision revision, Guid byId, DateTimeOffset at)
+    {
+        (Title, Summary, Body, Audience) = (revision.Title, revision.Summary, revision.Body, revision.Audience);
+        PublishedAt = at;
+        PublishedById = byId;
         Touch(byId, at);
     }
 

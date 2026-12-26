@@ -26,14 +26,19 @@ internal static class ArticleAccess
 
     /// <summary>
     /// A draft belongs to its author: other writers can read it, but only the author or a knowledge manager
-    /// (<c>kb.publish</c>) can change or delete it. Changing what readers already see (published or retired articles)
-    /// takes <c>kb.publish</c>.
+    /// (<c>kb.publish</c>) can change or delete it. Once submitted for review, and for retired articles, only knowledge
+    /// managers can. (Published articles change through revisions; see <see cref="ArticleService"/>.)
     /// </summary>
     public static string? CannotEdit(Article article, EffectivePermissions permissions, Guid personId)
     {
         if (permissions.Has(CorePermissions.KnowledgePublish))
         {
             return null;
+        }
+
+        if (article.Status == ArticleStatus.InReview)
+        {
+            return "Only knowledge managers (kb.publish) can change an article in review.";
         }
 
         if (article.Status != ArticleStatus.Draft)
@@ -49,3 +54,4 @@ internal static class ArticleAccess
         return article.AuthorId == personId ? null : "Only the draft's author or a knowledge manager (kb.publish) can change it.";
     }
 }
+

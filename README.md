@@ -348,6 +348,7 @@ staff and a help search on the portal.
 | Status | Who sees it |
 |--------|-------------|
 | `Draft` | Writers (`kb.draft`: Agents, Service Desk Managers, Knowledge Managers) |
+| `InReview` | Writers |
 | `Published`, audience `Internal` | Writers |
 | `Published`, audience `Public` | Everyone with `kb.read` (every person), including the portal |
 | `Retired` | Writers; readers no longer see it |
@@ -355,19 +356,28 @@ staff and a help search on the portal.
 - Writers create drafts. Every writer can read every draft, but only its author or a Knowledge
   Manager can change or delete it. New articles default to `Internal`, so nothing reaches the portal
   by accident.
-- Only Knowledge Managers (`kb.publish`) publish, retire, restore, or edit an article that is
-  already published or retired.
+- The author (or a Knowledge Manager) submits a draft for review (`POST .../{id}/submit`). An
+  article in review is locked to Knowledge Managers, who publish it or return it to draft
+  (`POST .../{id}/return`). Knowledge Managers can also publish a draft directly.
+- Only Knowledge Managers (`kb.publish`) publish, retire, restore, or edit a retired article.
+- A published article isn't edited in place (`PUT` returns 409). A writer proposes changes as a
+  revision (`POST .../{id}/revisions`), which goes through the same draft, review and publish
+  steps under `.../{id}/revisions/{revisionId}`. Readers keep seeing the live text until a
+  Knowledge Manager publishes the revision. An article has at most one open revision; its id is
+  in `openRevisionId` for writers. Every publish is kept as a numbered revision, so writers can
+  see the article's history. Open revisions can be discarded by their author or a Knowledge
+  Manager.
 - Drafts that were never published can be deleted. Published knowledge is retired instead, so its
   history (in the audit log) stays.
-- Changes need the article's ETag in `If-Match`.
+- Changes need the article's (or the revision's) ETag in `If-Match`.
 - `q` searches titles, summaries and bodies with web-search syntax, best match first. Title
   matches rank highest. Searches return the top results; they aren't paged.
 - Bodies are Markdown (headings, lists, emphasis, code, tables, links). The web app renders them with
   `marked` and sanitizes the result with DOMPurify: HTML typed into an article shows as text, images
   aren't shown, and links only go to http(s) and mailto addresses. The API stores and returns the Markdown
   source.
-- Statuses and audiences are code vocabularies that may grow (for example a review step). Treat an
-  unknown audience as restricted.
+- Statuses and audiences are code vocabularies that may grow. Treat an unknown status as not
+  published and an unknown audience as restricted.
 
 ## Configuration items (CMDB)
 

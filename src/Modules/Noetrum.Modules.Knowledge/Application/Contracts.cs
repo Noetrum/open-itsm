@@ -4,6 +4,7 @@ namespace Noetrum.Modules.Knowledge.Application;
 
 public sealed record ArticlePersonDto(Guid Id, string DisplayName);
 
+/// <param name="OpenRevisionId">For writers: the revision with pending changes to this published article, if any.</param>
 public sealed record ArticleDto(
     Guid Id,
     string Number,
@@ -16,7 +17,8 @@ public sealed record ArticleDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt,
-    DateTimeOffset? RetiredAt);
+    DateTimeOffset? RetiredAt,
+    Guid? OpenRevisionId);
 
 /// <summary>An article in a list: everything but the body.</summary>
 public sealed record ArticleSummaryDto(
@@ -43,6 +45,26 @@ public sealed record ArticleQuery(ArticleStatus? Status, ArticleAudience? Audien
 
 public sealed record VersionedArticle(ArticleDto Article, uint Version);
 
+/// <summary>A version of an article's text: pending changes (Draft, InReview) or history (Published).</summary>
+public sealed record ArticleRevisionDto(
+    Guid Id,
+    Guid ArticleId,
+    int Number,
+    string Title,
+    string? Summary,
+    string Body,
+    ArticleAudience Audience,
+    RevisionStatus Status,
+    ArticlePersonDto Author,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? PublishedAt);
+
+/// <summary>A revision in a list: everything but the text.</summary>
+public sealed record ArticleRevisionSummaryDto(Guid Id, int Number, string Title, RevisionStatus Status, ArticlePersonDto Author, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt);
+
+public sealed record VersionedRevision(ArticleRevisionDto Revision, uint Version);
+
 public enum KnowledgeErrorKind
 {
     Validation,
@@ -60,6 +82,8 @@ public sealed record KnowledgeError(KnowledgeErrorKind Kind, IReadOnlyDictionary
     public static KnowledgeError PreconditionFailed { get; } = Of(KnowledgeErrorKind.PreconditionFailed, "It changed since you read it. Reload it and try again.");
 
     public static KnowledgeError NotFound { get; } = Of(KnowledgeErrorKind.NotFound, "Article not found.");
+
+    public static KnowledgeError RevisionNotFound { get; } = Of(KnowledgeErrorKind.NotFound, "Revision not found.");
 
     public static KnowledgeError Forbidden(string message) => Of(KnowledgeErrorKind.Forbidden, message);
 

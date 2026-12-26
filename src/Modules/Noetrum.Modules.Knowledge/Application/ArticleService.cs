@@ -117,7 +117,12 @@ public sealed partial class ArticleService(
             return error;
         }
 
-        if (ArticleAccess.CannotEdit(article!, (await caller.GetAsync(cancellationToken)).Permissions, person!.Id) is { } denied)
+        if (article!.Status == ArticleStatus.Published)
+        {
+            return KnowledgeError.Conflict("Published articles change through a revision: propose your changes with POST /knowledge/articles/{id}/revisions.");
+        }
+
+        if (ArticleAccess.CannotEdit(article, (await caller.GetAsync(cancellationToken)).Permissions, person!.Id) is { } denied)
         {
             return KnowledgeError.Forbidden(denied);
         }
@@ -130,7 +135,7 @@ public sealed partial class ArticleService(
             return KnowledgeError.Invalid(errors);
         }
 
-        article!.Edit(title!, summary, body!, request.Audience ?? article.Audience, person!.Id, timeProvider.GetUtcNow());
+        article.Edit(title!, summary, body!, request.Audience ?? article.Audience, person.Id, timeProvider.GetUtcNow());
         if (await SaveAsync(id, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -140,7 +145,63 @@ public sealed partial class ArticleService(
         return await ToVersionedAsync(article, cancellationToken);
     }
 
-    /// <summary>Publishes a draft or restores a retired article. The endpoint requires <c>kb.publish</c>.</summary>
+    /// <summary>Sends a draft for review. Only its author or a knowledge manager can.</summary>
+    public async Task<KnowledgeResult<VersionedArticle>> SubmitAsync(Guid id, string? ifMatch, CancellationToken cancellationToken)
+    {
+        var (article, person, error) = await FindForWriteAsync(id, ifMatch, cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (article!.Status != ArticleStatus.Draft)
+        {
+            return KnowledgeError.Conflict($"Only drafts can be submitted for review; this article is {article.Status}.");
+        }
+
+        if (ArticleAccess.CannotEdit(article, (await caller.GetAsync(cancellationToken)).Permissions, person!.Id) is { } denied)
+        {
+            return KnowledgeError.Forbidden(denied);
+        }
+
+        article.SetReview(inReview: true, person.Id, timeProvider.GetUtcNow());
+        if (await SaveAsync(id, cancellationToken) is { } conflict)
+        {
+            return conflict;
+        }
+
+        LogTransitioned(logger, id, article.Status);
+        return await ToVersionedAsync(article, cancellationToken);
+    }
+
+    /// <summary>Returns an article in review to its author as a draft. The endpoint requires <c>kb.publish</c>.</summary>
+    public async Task<KnowledgeResult<VersionedArticle>> ReturnToDraftAsync(Guid id, string? ifMatch, CancellationToken cancellationToken)
+    {
+        var (article, person, error) = await FindForWriteAsync(id, ifMatch, cancellationToken);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (article!.Status != ArticleStatus.InReview)
+        {
+            return KnowledgeError.Conflict($"Only articles in review can be returned to draft; this article is {article.Status}.");
+        }
+
+        article.SetReview(inReview: false, person!.Id, timeProvider.GetUtcNow());
+        if (await SaveAsync(id, cancellationToken) is { } conflict)
+        {
+            return conflict;
+        }
+
+        LogTransitioned(logger, id, article.Status);
+        return await ToVersionedAsync(article, cancellationToken);
+    }
+
+    /// <summary>
+    /// Publishes a draft (in review or not: knowledge managers may skip review) or restores a retired article. Each
+    /// publish records a published revision. The endpoint requires <c>kb.publish</c>.
+    /// </summary>
     public Task<KnowledgeResult<VersionedArticle>> PublishAsync(Guid id, string? ifMatch, CancellationToken cancellationToken) =>
         TransitionAsync(id, ifMatch, ArticleStatus.Published, cancellationToken);
 
@@ -193,8 +254,9 @@ public sealed partial class ArticleService(
         var now = timeProvider.GetUtcNow();
         switch (to, article!.Status)
         {
-            case (ArticleStatus.Published, ArticleStatus.Draft or ArticleStatus.Retired):
+            case (ArticleStatus.Published, ArticleStatus.Draft or ArticleStatus.InReview or ArticleStatus.Retired):
                 article.Publish(person!.Id, now);
+                await RecordPublishedRevisionAsync(article, person.Id, now, cancellationToken);
                 break;
             case (ArticleStatus.Retired, ArticleStatus.Published):
                 article.Retire(person!.Id, now);
@@ -331,9 +393,17 @@ public sealed partial class ArticleService(
     {
         var people = await directory.GetPeopleAsync([article.AuthorId], cancellationToken);
         var author = new ArticlePersonDto(article.AuthorId, people.TryGetValue(article.AuthorId, out var p) ? p.DisplayName : "Unknown person");
+
+        // Pending changes are for writers; readers only ever see the live text.
+        Guid? openRevision = ArticleAccess.CanSeeAll((await caller.GetAsync(cancellationToken)).Permissions)
+            ? await db.Revisions.AsNoTracking()
+                .Where(r => r.ArticleId == article.Id && (r.Status == RevisionStatus.Draft || r.Status == RevisionStatus.InReview))
+                .Select(r => (Guid?)r.Id)
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
         return new VersionedArticle(
             new ArticleDto(article.Id, Article.FormatNumber(article.Number), article.Title, article.Summary, article.Body, article.Audience, article.Status,
-                author, article.CreatedAt, article.UpdatedAt, article.PublishedAt, article.RetiredAt),
+                author, article.CreatedAt, article.UpdatedAt, article.PublishedAt, article.RetiredAt, openRevision),
             article.Version);
     }
 

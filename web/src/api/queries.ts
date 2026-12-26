@@ -451,17 +451,22 @@ export function useSaveArticle() {
   });
 }
 
-/** Publishes (or restores) or retires an article. */
+/** Publishes (or restores), retires, submits for review, or returns to draft an article. */
 export function useArticleTransition() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, etag, to }: { id: string; etag: string | undefined; to: "publish" | "retire" }) => {
+    mutationFn: async ({ id, etag, to }: { id: string; etag: string | undefined; to: "publish" | "retire" | "submit" | "return" }) => {
       const options = { params: { path: { id }, header: { "If-Match": etag } } };
-      return unwrap(
-        to === "publish"
-          ? await api.POST("/api/v1/knowledge/articles/{id}/publish", options)
-          : await api.POST("/api/v1/knowledge/articles/{id}/retire", options),
-      );
+      switch (to) {
+        case "publish":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/publish", options));
+        case "retire":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/retire", options));
+        case "submit":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/submit", options));
+        case "return":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/return", options));
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
   });
@@ -473,6 +478,68 @@ export function useDeleteArticle() {
     mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/knowledge/articles/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
+  });
+}
+
+export type ArticleRevision = Schemas["ArticleRevisionDto"];
+export type ArticleRevisionSummary = Schemas["ArticleRevisionSummaryDto"];
+
+/** An article's revisions, newest first (writers only). */
+export function useArticleRevisions(articleId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["knowledge", "revisions", articleId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/knowledge/articles/{id}/revisions", { params: { path: { id: articleId } }, signal })),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/** A revision with the ETag to send back as If-Match. */
+export function useArticleRevision(articleId: string, revisionId: string | null) {
+  return useQuery({
+    queryKey: ["knowledge", "revisions", articleId, revisionId],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/knowledge/articles/{id}/revisions/{revisionId}", {
+        params: { path: { id: articleId, revisionId: revisionId ?? "" } },
+        signal,
+      });
+      return { revision: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+    enabled: revisionId !== null,
+  });
+}
+
+type RevisionChange =
+  | { action: "start" }
+  | { action: "save"; revisionId: string; etag: string | undefined; request: ArticleRequest }
+  | { action: "submit" | "return" | "publish" | "discard"; revisionId: string; etag: string | undefined };
+
+/** Starts, saves, submits, returns, publishes or discards a revision of the article. */
+export function useChangeRevision(articleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: RevisionChange): Promise<unknown> => {
+      if (change.action === "start") {
+        return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions", { params: { path: { id: articleId } } }));
+      }
+
+      const options = { params: { path: { id: articleId, revisionId: change.revisionId }, header: { "If-Match": change.etag } } };
+      switch (change.action) {
+        case "save":
+          return unwrap(await api.PUT("/api/v1/knowledge/articles/{id}/revisions/{revisionId}", { ...options, body: change.request }));
+        case "submit":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions/{revisionId}/submit", options));
+        case "return":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions/{revisionId}/return", options));
+        case "publish":
+          return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions/{revisionId}/publish", options));
+        case "discard": {
+          const result = await api.DELETE("/api/v1/knowledge/articles/{id}/revisions/{revisionId}", options);
+          if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+          return null;
+        }
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["knowledge"] }),
   });

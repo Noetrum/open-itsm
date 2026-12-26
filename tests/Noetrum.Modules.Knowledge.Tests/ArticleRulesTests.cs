@@ -14,7 +14,11 @@ public sealed class ArticleRulesTests
     private static Article Make(ArticleAudience audience, ArticleStatus status)
     {
         var article = new Article(Guid.CreateVersion7(Now), $"{audience} {status}", null, "Body", audience, Guid.NewGuid(), Now);
-        if (status != ArticleStatus.Draft)
+        if (status == ArticleStatus.InReview)
+        {
+            article.SetReview(inReview: true, Guid.NewGuid(), Now);
+        }
+        else if (status != ArticleStatus.Draft)
         {
             article.Publish(Guid.NewGuid(), Now);
         }
@@ -57,6 +61,10 @@ public sealed class ArticleRulesTests
         Assert.NotNull(ArticleAccess.CannotEdit(draft, Writer, Guid.NewGuid()));
         Assert.Null(ArticleAccess.CannotEdit(draft, Publisher, Guid.NewGuid()));
         Assert.NotNull(ArticleAccess.CannotEdit(draft, Reader, draft.AuthorId));
+
+        var inReview = Make(ArticleAudience.Internal, ArticleStatus.InReview);
+        Assert.NotNull(ArticleAccess.CannotEdit(inReview, Writer, inReview.AuthorId));
+        Assert.Null(ArticleAccess.CannotEdit(inReview, Publisher, Guid.NewGuid()));
         foreach (var status in new[] { ArticleStatus.Published, ArticleStatus.Retired })
         {
             var article = Make(ArticleAudience.Public, status);

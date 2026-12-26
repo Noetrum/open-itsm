@@ -6,7 +6,7 @@ import { ArticleForm } from "./ArticleForm";
 import { ArticleList } from "./ArticleList";
 import { ArticleView } from "./ArticleView";
 import { renderMarkdown } from "./markdown";
-import { audienceLabel, canEdit, canPublishArticles, canWriteArticles, statusLabel, validateArticle } from "./knowledgeModel";
+import { audienceLabel, canChangeRevision, canEdit, canPublishArticles, canWriteArticles, statusLabel, validateArticle } from "./knowledgeModel";
 
 const me = (...permissions: string[]) => ({ permissions: permissions.map((permission) => ({ permission })) });
 
@@ -23,6 +23,7 @@ const article: Article = {
   updatedAt: "2026-12-01T11:00:00Z",
   publishedAt: null,
   retiredAt: null,
+  openRevisionId: null,
 };
 
 describe("knowledge permissions", () => {
@@ -39,10 +40,24 @@ describe("knowledge permissions", () => {
     expect(canEdit({ status: "Retired", author: theirs }, me("kb.draft", "kb.publish"), "me")).toBe(true);
     expect(canEdit({ status: "Draft", author: mine }, me("kb.draft"), undefined)).toBe(false);
     expect(canEdit({ status: "Draft", author: mine }, undefined, "me")).toBe(false);
+    expect(canEdit({ status: "InReview", author: mine }, me("kb.draft"), "me")).toBe(false);
+    expect(canEdit({ status: "InReview", author: theirs }, me("kb.draft", "kb.publish"), "me")).toBe(true);
+    expect(canEdit({ status: "Published", author: mine }, me("kb.draft", "kb.publish"), "me")).toBe(false);
+  });
+
+  it("lets the author change a draft revision and a publisher change any open one", () => {
+    const mine = { id: "me", displayName: "Me" };
+    const theirs = { id: "them", displayName: "Them" };
+    expect(canChangeRevision({ status: "Draft", author: mine }, me("kb.draft"), "me")).toBe(true);
+    expect(canChangeRevision({ status: "Draft", author: theirs }, me("kb.draft"), "me")).toBe(false);
+    expect(canChangeRevision({ status: "InReview", author: mine }, me("kb.draft"), "me")).toBe(false);
+    expect(canChangeRevision({ status: "InReview", author: theirs }, me("kb.draft", "kb.publish"), "me")).toBe(true);
+    expect(canChangeRevision({ status: "Published", author: mine }, me("kb.draft", "kb.publish"), "me")).toBe(false);
   });
 
   it("labels unknown states as they are and unknown audiences as restricted", () => {
-    expect(statusLabel("InReview")).toBe("InReview");
+    expect(statusLabel("InReview")).toBe("In review");
+    expect(statusLabel("Archived")).toBe("Archived");
     expect(audienceLabel("Public")).toBe("Everyone (portal)");
     expect(audienceLabel("Partners")).toBe("Staff only");
   });

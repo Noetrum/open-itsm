@@ -59,6 +59,73 @@ internal static class KnowledgeEndpoints
         return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
     }
 
+    public static async Task<Results<Ok<ArticleDto>, ValidationProblem, ProblemHttpResult>> Submit(
+        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        Versioned(await service.SubmitAsync(id, ifMatch, cancellationToken), response);
+
+    public static async Task<Results<Ok<ArticleDto>, ValidationProblem, ProblemHttpResult>> ReturnToDraft(
+        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        Versioned(await service.ReturnToDraftAsync(id, ifMatch, cancellationToken), response);
+
+    public static async Task<Results<Ok<IReadOnlyList<ArticleRevisionSummaryDto>>, ValidationProblem, ProblemHttpResult>> ListRevisions(
+        Guid id, ArticleService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListRevisionsAsync(id, cancellationToken);
+        return result.Value is { } list ? TypedResults.Ok(list) : ToProblem<Ok<IReadOnlyList<ArticleRevisionSummaryDto>>>(result.Error);
+    }
+
+    public static async Task<Results<Ok<ArticleRevisionDto>, ValidationProblem, ProblemHttpResult>> GetRevision(
+        Guid id, Guid revisionId, ArticleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        VersionedRevision(await service.GetRevisionAsync(id, revisionId, cancellationToken), response);
+
+    public static async Task<Results<Created<ArticleRevisionDto>, ValidationProblem, ProblemHttpResult>> StartRevision(
+        Guid id, ArticleService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.StartRevisionAsync(id, cancellationToken);
+        if (result.Value is not { } created)
+        {
+            return ToProblem<Created<ArticleRevisionDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(created.Version);
+        return TypedResults.Created($"/api/v1/knowledge/articles/{id}/revisions/{created.Revision.Id}", created.Revision);
+    }
+
+    public static async Task<Results<Ok<ArticleRevisionDto>, ValidationProblem, ProblemHttpResult>> UpdateRevision(
+        Guid id, Guid revisionId, UpdateArticleRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, HttpResponse response,
+        CancellationToken cancellationToken) =>
+        VersionedRevision(await service.UpdateRevisionAsync(id, revisionId, request, ifMatch, cancellationToken), response);
+
+    public static async Task<Results<Ok<ArticleRevisionDto>, ValidationProblem, ProblemHttpResult>> SubmitRevision(
+        Guid id, Guid revisionId, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        VersionedRevision(await service.SubmitRevisionAsync(id, revisionId, ifMatch, cancellationToken), response);
+
+    public static async Task<Results<Ok<ArticleRevisionDto>, ValidationProblem, ProblemHttpResult>> ReturnRevision(
+        Guid id, Guid revisionId, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        VersionedRevision(await service.ReturnRevisionAsync(id, revisionId, ifMatch, cancellationToken), response);
+
+    public static async Task<Results<Ok<ArticleDto>, ValidationProblem, ProblemHttpResult>> PublishRevision(
+        Guid id, Guid revisionId, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, HttpResponse response, CancellationToken cancellationToken) =>
+        Versioned(await service.PublishRevisionAsync(id, revisionId, ifMatch, cancellationToken), response);
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DiscardRevision(
+        Guid id, Guid revisionId, [FromHeader(Name = "If-Match")] string? ifMatch, ArticleService service, CancellationToken cancellationToken)
+    {
+        var result = await service.DiscardRevisionAsync(id, revisionId, ifMatch, cancellationToken);
+        return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
+    }
+
+    private static Results<Ok<ArticleRevisionDto>, ValidationProblem, ProblemHttpResult> VersionedRevision(KnowledgeResult<VersionedRevision> result, HttpResponse response)
+    {
+        if (result.Value is not { } revision)
+        {
+            return ToProblem<Ok<ArticleRevisionDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(revision.Version);
+        return TypedResults.Ok(revision.Revision);
+    }
+
     private static Results<Ok<ArticleDto>, ValidationProblem, ProblemHttpResult> Versioned(KnowledgeResult<VersionedArticle> result, HttpResponse response)
     {
         if (result.Value is not { } article)

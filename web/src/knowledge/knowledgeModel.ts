@@ -1,4 +1,4 @@
-import type { Article, ArticleRequest } from "@/api/queries";
+import type { Article, ArticleRequest, ArticleRevision } from "@/api/queries";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -11,12 +11,20 @@ export const canWriteArticles = (me: Me) => has(me, "kb.draft") || has(me, "kb.p
 export const canPublishArticles = (me: Me) => has(me, "kb.publish");
 
 /**
- * Whether the caller may edit (or delete) this article: knowledge managers (kb.publish) anything; writers (kb.draft)
- * only their own drafts.
+ * Whether the caller may edit (or delete) this article directly: writers (kb.draft) their own drafts; knowledge
+ * managers (kb.publish) drafts, articles in review and retired ones. Published articles change through revisions.
  */
 export function canEdit(article: Pick<Article, "status" | "author">, me: Me, myPersonId: string | undefined): boolean {
+  if (article.status === "Published") return false;
   if (canPublishArticles(me)) return true;
   return article.status === "Draft" && has(me, "kb.draft") && myPersonId !== undefined && article.author.id === myPersonId;
+}
+
+/** Whether the caller may change this revision: its author while it's a draft, knowledge managers always. */
+export function canChangeRevision(revision: Pick<ArticleRevision, "status" | "author">, me: Me, myPersonId: string | undefined): boolean {
+  if (revision.status === "Published") return false;
+  if (canPublishArticles(me)) return true;
+  return revision.status === "Draft" && has(me, "kb.draft") && myPersonId !== undefined && revision.author.id === myPersonId;
 }
 
 /** Server limits (Article.*MaxLength). */
@@ -36,7 +44,8 @@ export function validateArticle(request: ArticleRequest): Record<string, string>
 
 /** Label for a status, tolerating values added later. */
 export function statusLabel(status: string): string {
-  return status === "Draft" ? "Draft" : status === "Published" ? "Published" : status === "Retired" ? "Retired" : status;
+  const labels: Record<string, string> = { Draft: "Draft", InReview: "In review", Published: "Published", Retired: "Retired" };
+  return labels[status] ?? status;
 }
 
 /** Label for an audience; unknown values are shown as restricted. */

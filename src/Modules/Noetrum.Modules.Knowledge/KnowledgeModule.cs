@@ -43,18 +43,68 @@ public static class KnowledgeModule
 
         articles.MapPut("/{id:guid}", KnowledgeEndpoints.Update)
             .WithName("UpdateKnowledgeArticle")
-            .WithSummary("Replace an article's text and audience. Requires If-Match. Published and retired articles need kb.publish.")
+            .WithSummary("Replace a draft's or retired article's text and audience. Requires If-Match. Drafts: author or kb.publish; in review or retired: kb.publish. Published articles change through revisions (409).")
             .RequirePermission(CorePermissions.KnowledgeDraft);
 
         articles.MapPost("/{id:guid}/publish", KnowledgeEndpoints.Publish)
             .WithName("PublishKnowledgeArticle")
-            .WithSummary("Publish a draft, or restore a retired article. Requires If-Match.")
+            .WithSummary("Publish a draft (in review or not), or restore a retired article. Records a published revision. Requires If-Match.")
             .RequirePermission(CorePermissions.KnowledgePublish);
 
         articles.MapPost("/{id:guid}/retire", KnowledgeEndpoints.Retire)
             .WithName("RetireKnowledgeArticle")
             .WithSummary("Retire a published article: readers no longer see it. Requires If-Match.")
             .RequirePermission(CorePermissions.KnowledgePublish);
+
+        articles.MapPost("/{id:guid}/submit", KnowledgeEndpoints.Submit)
+            .WithName("SubmitKnowledgeArticle")
+            .WithSummary("Send a draft for review. Its author or a knowledge manager can. Requires If-Match.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        articles.MapPost("/{id:guid}/return", KnowledgeEndpoints.ReturnToDraft)
+            .WithName("ReturnKnowledgeArticleToDraft")
+            .WithSummary("Return an article in review to draft. Requires If-Match.")
+            .RequirePermission(CorePermissions.KnowledgePublish);
+
+        articles.MapGet("/{id:guid}/revisions", KnowledgeEndpoints.ListRevisions)
+            .WithName("ListKnowledgeArticleRevisions")
+            .WithSummary("The article's revisions, newest first: open changes (Draft, InReview) and its published history.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        articles.MapPost("/{id:guid}/revisions", KnowledgeEndpoints.StartRevision)
+            .WithName("StartKnowledgeArticleRevision")
+            .WithSummary("Start changing a published article: a draft revision copied from the live text. One open revision per article.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        articles.MapGet("/{id:guid}/revisions/{revisionId:guid}", KnowledgeEndpoints.GetRevision)
+            .WithName("GetKnowledgeArticleRevision")
+            .WithSummary("A revision with its text and ETag.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        articles.MapPut("/{id:guid}/revisions/{revisionId:guid}", KnowledgeEndpoints.UpdateRevision)
+            .WithName("UpdateKnowledgeArticleRevision")
+            .WithSummary("Replace an open revision's text and audience. Drafts: author or kb.publish; in review: kb.publish. Requires If-Match.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        articles.MapPost("/{id:guid}/revisions/{revisionId:guid}/submit", KnowledgeEndpoints.SubmitRevision)
+            .WithName("SubmitKnowledgeArticleRevision")
+            .WithSummary("Send a draft revision for review. Requires If-Match.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
+
+        articles.MapPost("/{id:guid}/revisions/{revisionId:guid}/return", KnowledgeEndpoints.ReturnRevision)
+            .WithName("ReturnKnowledgeArticleRevision")
+            .WithSummary("Return a revision in review to draft. Requires If-Match.")
+            .RequirePermission(CorePermissions.KnowledgePublish);
+
+        articles.MapPost("/{id:guid}/revisions/{revisionId:guid}/publish", KnowledgeEndpoints.PublishRevision)
+            .WithName("PublishKnowledgeArticleRevision")
+            .WithSummary("Put an open revision live. Returns the article. Requires the revision's If-Match.")
+            .RequirePermission(CorePermissions.KnowledgePublish);
+
+        articles.MapDelete("/{id:guid}/revisions/{revisionId:guid}", KnowledgeEndpoints.DiscardRevision)
+            .WithName("DiscardKnowledgeArticleRevision")
+            .WithSummary("Discard an open revision. Requires If-Match.")
+            .RequirePermission(CorePermissions.KnowledgeDraft);
 
         articles.MapDelete("/{id:guid}", KnowledgeEndpoints.Delete)
             .WithName("DeleteKnowledgeArticle")

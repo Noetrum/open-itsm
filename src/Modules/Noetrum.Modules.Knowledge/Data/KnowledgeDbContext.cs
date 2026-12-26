@@ -14,6 +14,8 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
 
     public DbSet<Article> Articles => Set<Article>();
 
+    public DbSet<ArticleRevision> Revisions => Set<ArticleRevision>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -35,6 +37,25 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
             a.Property(x => x.Version).IsRowVersion();
             a.HasIndex(x => x.Number).IsUnique();
             a.HasIndex(x => new { x.Status, x.Audience });
+        });
+
+        modelBuilder.Entity<ArticleRevision>(r =>
+        {
+            r.ToTable("article_revisions");
+            r.HasKey(x => x.Id);
+            r.Property(x => x.Id).ValueGeneratedNever();
+            r.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength);
+            r.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength);
+            r.Property(x => x.Body).HasMaxLength(Article.BodyMaxLength);
+            r.Property(x => x.Audience).HasConversion<string>().HasMaxLength(16);
+            r.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            r.Property(x => x.Version).IsRowVersion();
+            r.Ignore(x => x.IsOpen);
+            r.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
+            r.HasIndex(x => new { x.ArticleId, x.Number }).IsUnique();
+
+            // At most one open revision per article, enforced by the database against concurrent starts.
+            r.HasIndex(x => x.ArticleId).IsUnique().HasFilter("status IN ('Draft', 'InReview')").HasDatabaseName("ix_article_revisions_one_open");
         });
 
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.
