@@ -26,6 +26,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<ApprovalService>();
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
+        services.TryAddScoped<QuickActionService>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
@@ -147,6 +148,41 @@ public static class ServiceDeskModule
             .WithName("DeleteSavedView")
             .WithSummary("Delete one of your saved views.")
             .RequirePermission(CorePermissions.WorkItemsRead);
+
+        var quick = api.MapGroup("/quick-actions").WithTags("Quick actions");
+
+        quick.MapGet("/", QuickActionEndpoints.List)
+            .WithName("ListQuickActions")
+            .WithSummary("Every quick action, active or not, for configuring them.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapGet("/{key}", QuickActionEndpoints.Get)
+            .WithName("GetQuickAction")
+            .WithSummary("A quick action. The ETag header is the version to send as If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapPost("/", QuickActionEndpoints.Create)
+            .WithName("CreateQuickAction")
+            .WithSummary("Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. "
+                + "It's applied as the person clicking, so its values are checked then, like any edit.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapPut("/{key}", QuickActionEndpoints.Update)
+            .WithName("UpdateQuickAction")
+            .WithSummary("Replace a quick action's type, name, patch, order and active flag. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        quick.MapDelete("/{key}", QuickActionEndpoints.Delete)
+            .WithName("DeleteQuickAction")
+            .WithSummary("Delete a quick action. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        api.MapGet("/types/{typeKey}/quick-actions", QuickActionEndpoints.ListForType)
+            .WithTags("Quick actions")
+            .WithName("ListQuickActionsForType")
+            .WithSummary("The active quick actions for items of this type, including those of the types it derives from, in order. "
+                + "Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
 
         var policies = api.MapGroup("/approval-policies").WithTags("Approval policies");
 

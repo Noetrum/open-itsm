@@ -340,6 +340,50 @@
         }
       }
     },
+    "/api/v1/types/{typeKey}/quick-actions": {
+      "get": {
+        "tags": [
+          "Quick actions"
+        ],
+        "summary": "The active quick actions for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.",
+        "operationId": "ListQuickActionsForType",
+        "parameters": [
+          {
+            "name": "typeKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuickActionDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/openapi/types.json": {
       "get": {
         "tags": [
@@ -7733,6 +7777,257 @@
         }
       }
     },
+    "/api/v1/quick-actions": {
+      "get": {
+        "tags": [
+          "Quick actions"
+        ],
+        "summary": "Every quick action, active or not, for configuring them.",
+        "operationId": "ListQuickActions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuickActionDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Quick actions"
+        ],
+        "summary": "Add a one-click edit for a work item type and its derived types: a merge patch of fields other than title and description. It\u0027s applied as the person clicking, so its values are checked then, like any edit.",
+        "operationId": "CreateQuickAction",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuickActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickActionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quick-actions/{key}": {
+      "get": {
+        "tags": [
+          "Quick actions"
+        ],
+        "summary": "A quick action. The ETag header is the version to send as If-Match.",
+        "operationId": "GetQuickAction",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickActionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Quick actions"
+        ],
+        "summary": "Replace a quick action\u0027s type, name, patch, order and active flag. Requires If-Match.",
+        "operationId": "UpdateQuickAction",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateQuickActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickActionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Quick actions"
+        ],
+        "summary": "Delete a quick action. Requires If-Match.",
+        "operationId": "DeleteQuickAction",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/approval-policies": {
       "get": {
         "tags": [
@@ -11550,6 +11845,38 @@
           }
         }
       },
+      "CreateQuickActionRequest": {
+        "required": [
+          "key",
+          "typeKey",
+          "name",
+          "patch"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "CreateRelationshipRequest": {
         "required": [
           "kind",
@@ -13146,6 +13473,48 @@
           }
         }
       },
+      "QuickActionDto": {
+        "required": [
+          "id",
+          "key",
+          "typeKey",
+          "name",
+          "patch",
+          "order",
+          "isActive",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RelatedWorkItemDto": {
         "required": [
           "id",
@@ -14483,6 +14852,34 @@
           }
         }
       },
+      "UpdateQuickActionRequest": {
+        "required": [
+          "typeKey",
+          "name",
+          "patch"
+        ],
+        "type": "object",
+        "properties": {
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "UpdateRoleRequest": {
         "required": [
           "name",
@@ -15495,6 +15892,9 @@
     },
     {
       "name": "Work items"
+    },
+    {
+      "name": "Quick actions"
     },
     {
       "name": "Work items by type"

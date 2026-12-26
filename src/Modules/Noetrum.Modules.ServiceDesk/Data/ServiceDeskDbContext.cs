@@ -36,6 +36,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 
+    public DbSet<QuickAction> QuickActions => Set<QuickAction>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -171,6 +173,20 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             // One active policy per change type, so which one applies is never ambiguous.
             policy.HasIndex(p => new { p.CoreTypeKey, p.ChangeType }).IsUnique().HasFilter("is_active").HasDatabaseName("ix_approval_policies_one_active");
             policy.HasData(ApprovalPolicySeed.Policies);
+        });
+
+        modelBuilder.Entity<QuickAction>(action =>
+        {
+            action.ToTable("quick_actions");
+            action.HasKey(a => a.Id);
+            action.Property(a => a.Id).ValueGeneratedNever();
+            action.Property(a => a.Key).HasMaxLength(QuickAction.KeyMaxLength);
+            action.Property(a => a.TypeKey).HasMaxLength(63);
+            action.Property(a => a.Name).HasMaxLength(QuickAction.NameMaxLength);
+            action.Property(a => a.Patch).HasJsonbConversion();
+            action.Property(a => a.Version).IsRowVersion();
+            action.HasIndex(a => a.Key).IsUnique();
+            action.HasIndex(a => new { a.TypeKey, a.Order });
         });
 
         modelBuilder.Entity<SavedView>(view =>

@@ -1,0 +1,135 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Testing;
+
+namespace Noetrum.IntegrationTests;
+
+public sealed class QuickActionsTests : IClassFixture<PostgresFixture>, IDisposable
+{
+    private const string Actions = "/api/v1/quick-actions";
+    private readonly PostgresFixture _postgres;
+    private readonly NoetrumFactory? _factory;
+    private readonly HttpClient? _http;
+
+    public QuickActionsTests(PostgresFixture postgres)
+    {
+        _postgres = postgres;
+        if (postgres.ConnectionString is null)
+        {
+            return;
+        }
+
+        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _http = _factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _http?.Dispose();
+        _factory?.Dispose();
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ApiClient ConfigAdmin => new(_http!, "qa-config", "itsm-config-admins");
+
+    private ApiClient Agent => new(_http!, "qa-agent", "itsm-agents");
+
+    private ApiClient DeskManager => new(_http!, "qa-desk", "itsm-desk-managers");
+
+    private ApiClient Requester => new(_http!, "qa-requester");
+
+    private static string Unique(string prefix) => $"{prefix}_{Guid.NewGuid():N}"[..30];
+
+    private async Task<string> CreateTypeAsync()
+    {
+        var type = Unique("qa");
+        Assert.Equal(HttpStatusCode.Created, (await ConfigAdmin.PostAsync("/api/v1/types", new { key = type, name = "Quick", parentKey = "incident" })).StatusCode);
+        return type;
+    }
+
+    private async Task<QuickActionDto> CreateActionAsync(string key, string typeKey, object patch, int order = 0, bool isActive = true)
+    {
+        var response = await ConfigAdmin.PostAsync(Actions, new { key, typeKey, name = $"Action {key}", patch, order, isActive });
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!;
+    }
+
+    [Fact]
+    public async Task Agents_list_the_active_actions_of_a_type_and_its_ancestors_and_apply_them_as_edits()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var own = await CreateActionAsync(Unique("urgent"), type, new { priority = 1 }, order: 2);
+        var inherited = await CreateActionAsync(Unique("inherited"), "incident", new { priority = 2 }, order: 1);
+        await CreateActionAsync(Unique("off"), type, new { priority = 3 }, isActive: false);
+        var otherType = await CreateTypeAsync();
+
+        var listed = await Agent.GetJsonAsync<List<QuickActionDto>>($"/api/v1/types/{type}/quick-actions");
+        // Other tests add actions for incident too; these two keep their relative order.
+        var mine = listed.Where(a => a.Key == own.Key || a.TypeKey == type || a.Key == inherited.Key).Select(a => a.Key).ToList();
+        Assert.Equal([inherited.Key, own.Key], mine);
+        Assert.DoesNotContain(await Agent.GetJsonAsync<List<QuickActionDto>>($"/api/v1/types/{otherType}/quick-actions"), a => a.Key == own.Key);
+        Assert.Equal(HttpStatusCode.NotFound, (await Agent.GetAsync("/api/v1/types/no_such_type/quick-actions")).StatusCode);
+
+        // Applying is a normal edit by whoever clicks, within their own access.
+        var created = await Requester.PostAsync("/api/v1/work-items", new { typeKey = type, title = "Printer on fire" });
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var item = (await created.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
+        var current = await DeskManager.GetAsync($"/api/v1/work-items/{item.Id}");
+        var applied = await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", own.Patch.ToJsonString(), current.Headers.ETag!.ToString());
+        Assert.Equal(HttpStatusCode.OK, applied.StatusCode);
+        Assert.Equal(1, (await applied.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Priority);
+    }
+
+    [Fact]
+    public async Task Only_configuration_admins_manage_actions_and_only_staff_list_them()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var body = new { key = Unique("x"), typeKey = type, name = "x", patch = new { priority = 1 } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(Actions, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.GetAsync(Actions)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Requester.GetAsync($"/api/v1/types/{type}/quick-actions")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Actions_set_only_editable_fields_and_change_with_if_match()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        async Task<JsonObject> ErrorsAsync(object patch, string? key = null, string? typeKey = null)
+        {
+            var response = await ConfigAdmin.PostAsync(Actions, new { key = key ?? Unique("bad"), typeKey = typeKey ?? type, name = "Bad", patch });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!["errors"]!.AsObject();
+        }
+
+        Assert.Contains("patch", (await ErrorsAsync(new { title = "Overwritten" })).Select(p => p.Key));
+        Assert.Contains("patch", (await ErrorsAsync(new { description = "Overwritten" })).Select(p => p.Key));
+        Assert.Contains("patch", (await ErrorsAsync(new { })).Select(p => p.Key));
+        Assert.Contains("patch", (await ErrorsAsync(new { ext = "not an object" })).Select(p => p.Key));
+        Assert.Contains("key", (await ErrorsAsync(new { priority = 1 }, key: "Bad Key")).Select(p => p.Key));
+        Assert.Contains("typeKey", (await ErrorsAsync(new { priority = 1 }, typeKey: "server")).Select(p => p.Key));
+
+        var action = await CreateActionAsync(Unique("pending"), type, new { status = "pending", impact = 2 });
+        Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.PostAsync(Actions, new { key = action.Key, typeKey = type, name = "Again", patch = new { priority = 1 } })).StatusCode);
+
+        var url = $"{Actions}/{action.Key}";
+        var update = new { typeKey = type, name = "Renamed", patch = new { priority = 2 }, order = 5, isActive = false };
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await ConfigAdmin.PutAsync(url, update)).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, url, update, "\"1\"")).StatusCode);
+        var etag = (await ConfigAdmin.GetAsync(url)).Headers.ETag!.ToString();
+        var updated = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, url, update, etag);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var saved = (await updated.Content.ReadFromJsonAsync<QuickActionDto>(ApiClient.Json, Ct))!;
+        Assert.Equal(("Renamed", false, 5, 2), (saved.Name, saved.IsActive, saved.Order, saved.Patch["priority"]!.GetValue<int>()));
+        Assert.DoesNotContain(await Agent.GetJsonAsync<List<QuickActionDto>>($"/api/v1/types/{type}/quick-actions"), a => a.Key == action.Key);
+
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, url, null, updated.Headers.ETag!.ToString())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ConfigAdmin.GetAsync(url)).StatusCode);
+    }
+}

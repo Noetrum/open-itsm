@@ -1,0 +1,56 @@
+using System.Text.Json.Nodes;
+
+namespace Noetrum.Modules.ServiceDesk.Domain;
+
+/// <summary>
+/// A one-click edit for work items of a type and the types derived from it, such as "Escalate to network team" or
+/// "Mark as pending vendor". Applying one is an ordinary JSON Merge Patch by the person clicking, with their
+/// permissions, row-level access, rules and lifecycle, so a quick action grants nothing.
+/// </summary>
+public sealed class QuickAction
+{
+    public const int KeyMaxLength = 63;
+    public const int NameMaxLength = 100;
+    public const int PatchMaxLength = 4096;
+    public const int MaxCount = 200;
+
+    public QuickAction(Guid id, string key, string typeKey, string name, JsonObject patch, int order, DateTimeOffset createdAt)
+    {
+        Id = id;
+        Key = key;
+        TypeKey = typeKey;
+        Name = name;
+        Patch = patch;
+        Order = order;
+        CreatedAt = createdAt;
+        UpdatedAt = createdAt;
+    }
+
+    public Guid Id { get; private init; }
+
+    public string Key { get; private init; }
+
+    /// <summary>Offered on items of this type and of types derived from it.</summary>
+    public string TypeKey { get; private set; }
+
+    public string Name { get; private set; }
+
+    /// <summary>The merge patch to apply: work item fields other than title and description.</summary>
+    public JsonObject Patch { get; private set; }
+
+    /// <summary>Position among a type's quick actions, lowest first.</summary>
+    public int Order { get; private set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public DateTimeOffset CreatedAt { get; private init; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public uint Version { get; private set; }
+
+    public void Replace(string typeKey, string name, JsonObject patch, int order, bool isActive, DateTimeOffset now)
+    {
+        (TypeKey, Name, Patch, Order, IsActive, UpdatedAt) = (typeKey, name, patch, order, isActive, now);
+    }
+}
