@@ -1,0 +1,125 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useChangeWorkItemRelation, useWorkItemRelations, useWorkItems, type WorkItemRelationKind } from "@/api/queries";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { kindsFrom, relationPhrase } from "./relationModel";
+import { SearchBox } from "./SearchBox";
+import { StatusBadge } from "./WorkItemBadges";
+
+interface WorkItemRelationsProps {
+  workItemId: string;
+  coreTypeKey: string;
+  /** Only shapes the UI; the server checks edit rights on this item and read access to the other. */
+  canEdit: boolean;
+}
+
+/** Problems, changes and other work items related to this one. */
+export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItemRelationsProps) {
+  const relations = useWorkItemRelations(workItemId);
+  const change = useChangeWorkItemRelation(workItemId);
+  const kinds = kindsFrom(coreTypeKey);
+  const [adding, setAdding] = useState(false);
+  const [kind, setKind] = useState<WorkItemRelationKind>(kinds[0].kind);
+  const [q, setQ] = useState("");
+  const target = kinds.find((k) => k.kind === kind)?.targetCoreType;
+  const found = useWorkItems(target ? JSON.stringify({ "==": [{ var: "coreTypeKey" }, target] }) : undefined, q, { enabled: q !== "" });
+  const linked = new Set((relations.data ?? []).map((r) => r.other.id));
+  const candidates = (found.data?.pages.flatMap((p) => p.items) ?? []).filter((i) => i.id !== workItemId && !linked.has(i.id)).slice(0, 10);
+
+  return (
+    <Card className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Related work items</h2>
+        {canEdit && !adding && (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            Add
+          </Button>
+        )}
+      </div>
+      {relations.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {relations.error.message}
+        </p>
+      ) : relations.isPending ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : relations.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">None.</p>
+      ) : (
+        <ul className="grid gap-1.5">
+          {relations.data.map((relation) => (
+            <li key={relation.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-28 text-xs font-medium text-muted-foreground">{relationPhrase(relation)}</span>
+              <Link to="/work-items/$id" params={{ id: relation.other.id }} className="font-mono text-primary underline-offset-4 hover:underline">
+                {relation.other.number}
+              </Link>
+              <span>{relation.other.title}</span>
+              <StatusBadge label={relation.other.statusLabel} stateCategory={relation.other.stateCategory} />
+              {canEdit && (
+                <Button size="sm" variant="ghost" className="ml-auto" disabled={change.isPending} onClick={() => change.mutate({ relationId: relation.id })}>
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && (
+        <div className="grid gap-3 rounded-md border border-border p-3">
+          <div className="grid gap-1.5 sm:max-w-xs">
+            <Label htmlFor={`relation-kind-${workItemId}`}>Relation</Label>
+            <Select id={`relation-kind-${workItemId}`} value={kind} onChange={(e) => setKind(kinds.find((k) => k.kind === e.target.value)?.kind ?? kind)}>
+              {kinds.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <SearchBox id={`relation-search-${workItemId}`} label="Find a work item" placeholder="Number or words" onSearch={setQ} />
+          {q !== "" &&
+            (found.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {found.error.message}
+              </p>
+            ) : found.isPending ? (
+              <p className="text-sm text-muted-foreground">Searching…</p>
+            ) : candidates.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No matching work items.</p>
+            ) : (
+              <ul className="grid gap-1">
+                {candidates.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span>
+                      <span className="mr-2 font-mono text-muted-foreground">{item.number}</span>
+                      {item.title}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={change.isPending}
+                      onClick={() => change.mutate({ kind, targetId: item.id }, { onSuccess: () => setAdding(false) })}
+                    >
+                      Select
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          <div>
+            <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {change.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {change.error.message}
+        </p>
+      )}
+    </Card>
+  );
+}

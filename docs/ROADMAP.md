@@ -228,7 +228,9 @@ Planned in milestones, roughly in this order:
   urgency and a major incident flag; requests add requested-for and a due date. The web app creates,
   shows and edits them, along with status and priority. Problems add root cause, workaround and a known
   error flag; changes add change type, risk, a planned window and implementation, backout and test plans.
-  Next: change approval (CAB) and problem–incident links.
+  Next: change approval (CAB).
+- Related work items (built): incident caused by problem, fixed by change, duplicate of, related to, with
+  row-level security on both ends and a panel on the ticket page.
 
 ### Phase 3: Asset discovery
 

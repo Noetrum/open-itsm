@@ -19,6 +19,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<ExternalRef> ExternalRefs => Set<ExternalRef>();
 
+    public DbSet<WorkItemRelation> Relations => Set<WorkItemRelation>();
+
     public DbSet<Note> Notes => Set<Note>();
 
     protected override string Schema => SchemaName;
@@ -66,6 +68,18 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);
+        });
+
+        modelBuilder.Entity<WorkItemRelation>(relation =>
+        {
+            relation.ToTable("work_item_relations");
+            relation.HasKey(r => r.Id);
+            relation.Property(r => r.Id).ValueGeneratedNever();
+            relation.Property(r => r.Kind).HasConversion<string>().HasMaxLength(32);
+            relation.HasIndex(r => new { r.SourceId, r.Kind, r.TargetId }).IsUnique();
+            relation.HasIndex(r => r.TargetId);
+            relation.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.SourceId).OnDelete(DeleteBehavior.Cascade);
+            relation.HasOne<WorkItem>().WithMany().HasForeignKey(r => r.TargetId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ExternalRef>(reference =>

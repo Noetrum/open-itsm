@@ -167,6 +167,34 @@ export function useUpdateWorkItem(id: string) {
   });
 }
 
+export type WorkItemRelation = Schemas["WorkItemRelationDto"];
+export type WorkItemRelationKind = Schemas["WorkItemRelationKind"];
+
+/** Work items related to this one that the caller can read. */
+export function useWorkItemRelations(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "relations", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/relations", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Adds (`targetId` + `kind`) or removes (`relationId`) a relation of the item. */
+export function useChangeWorkItemRelation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: { kind: WorkItemRelationKind; targetId: string } | { relationId: string }) => {
+      if ("relationId" in change) {
+        const result = await api.DELETE("/api/v1/work-items/{id}/relations/{relationId}", { params: { path: { id, relationId: change.relationId } } });
+        if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+        return null;
+      }
+      return unwrap(await api.POST("/api/v1/work-items/{id}/relations", { params: { path: { id } }, body: change }));
+    },
+    // Both ends list the relation.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "relations"] }),
+  });
+}
+
 /** All groups (needs people.read). */
 export function useGroups(options?: { enabled?: boolean }) {
   return useQuery({

@@ -77,6 +77,21 @@ public static class ServiceDeskModule
             .WithSummary("Ids of this work item in other systems, by the integration that linked them.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        items.MapGet("/{id:guid}/relations", WorkItemEndpoints.ListRelations)
+            .WithName("ListWorkItemRelations")
+            .WithSummary("Work items related to this one (caused by, fixed by, duplicate of, related to), among those the caller can read.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPost("/{id:guid}/relations", WorkItemEndpoints.AddRelation)
+            .WithName("AddWorkItemRelation")
+            .WithSummary("Relate this work item to another. Needs workitems.update on this item and read access to the other. Adding an existing relation returns it.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        items.MapDelete("/{id:guid}/relations/{relationId:guid}", WorkItemEndpoints.RemoveRelation)
+            .WithName("RemoveWorkItemRelation")
+            .WithSummary("Remove a relation from either of its items. Needs workitems.update on the item in the path.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
         // The same operations scoped to one type, so generated clients get a typed model per type (see the live document).
         var typed = api.MapGroup("/types/{typeKey}/items").WithTags("Work items by type");
 

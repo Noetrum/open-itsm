@@ -246,3 +246,25 @@ public sealed record WorkItemResult<T>(T? Value, WorkItemError? Error)
 
     public static implicit operator WorkItemResult<T>(T value) => new(value, null);
 }
+
+/// <param name="Kind"><c>CausedBy</c> (incident → problem), <c>FixedBy</c> (incident or problem → change), <c>DuplicateOf</c> or <c>RelatedTo</c>.</param>
+/// <param name="TargetId">The other work item; the caller must be able to read it.</param>
+public sealed record AddRelationRequest(WorkItemRelationKind? Kind, Guid? TargetId);
+
+/// <summary>Which end of the relation the item you asked about is.</summary>
+/// <remarks>A code vocabulary that may gain values.</remarks>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RelationDirection>))]
+public enum RelationDirection
+{
+    /// <summary>This item is the source: "this item {kind} the other".</summary>
+    Outgoing,
+
+    /// <summary>This item is the target: "the other item {kind} this one".</summary>
+    Incoming,
+}
+
+/// <param name="Kind">May gain values; show unknown kinds by name.</param>
+public sealed record WorkItemRelationDto(Guid Id, WorkItemRelationKind Kind, RelationDirection Direction, RelatedWorkItemDto Other, DateTimeOffset CreatedAt);
+
+public sealed record RelatedWorkItemDto(
+    Guid Id, string Number, string TypeKey, string CoreTypeKey, string Title, string Status, string StatusLabel, StateCategory StateCategory, int Priority);

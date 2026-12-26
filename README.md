@@ -243,6 +243,19 @@ priority. They differ by type, and derived types inherit them from their core ty
   edit status, priority and the fields there. Picking requested-for needs `people.read`; changing the
   assignment group and assignee also needs `workitems.assign`.
 
+## Related work items
+
+Work items link to each other with `POST /api/v1/work-items/{id}/relations` (`kind` and `targetId`):
+
+- `CausedBy`: an incident caused by a problem.
+- `FixedBy`: an incident or problem fixed by a change.
+- `DuplicateOf`: the same issue reported twice (same kind of item).
+- `RelatedTo`: any other connection; it reads the same from both items.
+
+Adding needs `workitems.update` on the item and read access to the other one. Each item lists its
+relations from both ends (`GET .../relations`), showing only those whose other item the caller can read.
+Either item can remove a relation. An item can have at most 200.
+
 ## Automation
 
 Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never

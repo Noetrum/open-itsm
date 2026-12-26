@@ -1165,6 +1165,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Work items related to this one (caused by, fixed by, duplicate of, related to), among those the caller can read. */
+        get: operations["ListWorkItemRelations"];
+        put?: never;
+        /** Relate this work item to another. Needs workitems.update on this item and read access to the other. Adding an existing relation returns it. */
+        post: operations["AddWorkItemRelation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/relations/{relationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a relation from either of its items. Needs workitems.update on the item in the path. */
+        delete: operations["RemoveWorkItemRelation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/types/{typeKey}/items": {
         parameters: {
             query?: never;
@@ -1332,6 +1367,11 @@ export interface components {
         AddNoteRequest: {
             body: null | string;
             visibility: null | components["schemas"]["NoteVisibility"];
+        };
+        AddRelationRequest: {
+            kind: null | components["schemas"]["WorkItemRelationKind"];
+            /** Format: uuid */
+            targetId: null | string;
         };
         AddRuleRequest: {
             ruleKey: string;
@@ -2042,6 +2082,21 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        RelatedWorkItemDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            typeKey: string;
+            coreTypeKey: string;
+            title: string;
+            status: string;
+            statusLabel: string;
+            stateCategory: components["schemas"]["StateCategory"];
+            /** Format: int32 */
+            priority: number;
+        };
+        /** @enum {unknown} */
+        RelationDirection: "Outgoing" | "Incoming";
         /** @enum {unknown} */
         RelationshipDirection: "Outgoing" | "Incoming";
         RelationshipDto: {
@@ -2495,6 +2550,17 @@ export interface components {
             /** Format: uuid */
             nextBefore: null | string;
         };
+        WorkItemRelationDto: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WorkItemRelationKind"];
+            direction: components["schemas"]["RelationDirection"];
+            other: components["schemas"]["RelatedWorkItemDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {unknown} */
+        WorkItemRelationKind: "CausedBy" | "FixedBy" | "DuplicateOf" | "RelatedTo";
         WorkItemSlaDto: {
             /** Format: uuid */
             workItemId: string;
@@ -6747,6 +6813,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExternalRefDto"][];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListWorkItemRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemRelationDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddWorkItemRelation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRelationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemRelationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveWorkItemRelation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                relationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
