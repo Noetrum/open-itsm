@@ -82,6 +82,11 @@ function MainLinks() {
       <Link to="/portal" className={navLink}>
         {isStaff(me.data) ? "Portal" : "My requests"}
       </Link>
+      {isStaff(me.data) && (
+        <Link to="/change-calendar" className={navLink}>
+          Changes
+        </Link>
+      )}
       {(isStaff(me.data) || canWriteArticles(me.data)) && (
         <Link to="/knowledge" className={navLink}>
           Knowledge

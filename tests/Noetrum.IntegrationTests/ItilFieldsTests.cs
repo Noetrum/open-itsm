@@ -133,6 +133,12 @@ public sealed class ItilFieldsTests : IClassFixture<PostgresFixture>, IDisposabl
 
         var filter = Uri.EscapeDataString("""{"and":[{"==":[{"var":"changeType"},"normal"]},{"<=":[{"var":"risk"},2]}]}""");
         Assert.Contains((await DeskManager.GetJsonAsync<WorkItemPage>($"{WorkItems}?filter={filter}&limit=100")).Items, i => i.Id == change.Id);
+
+        // The change calendar's query: changes whose window overlaps a range (it ends exactly when the second starts).
+        static string Overlapping(string from, string to) => Uri.EscapeDataString(
+            $$"""{"and":[{"==":[{"var":"coreTypeKey"},"change"]},{"<":[{"var":"plannedStartAt"},"{{to}}"]},{">":[{"var":"plannedEndAt"},"{{from}}"]}]}""");
+        Assert.Contains((await DeskManager.GetJsonAsync<WorkItemPage>($"{WorkItems}?filter={Overlapping("2027-01-09T23:00:00Z", "2027-01-11T00:00:00Z")}&limit=100")).Items, i => i.Id == change.Id);
+        Assert.DoesNotContain((await DeskManager.GetJsonAsync<WorkItemPage>($"{WorkItems}?filter={Overlapping("2027-01-10T00:00:00Z", "2027-01-11T00:00:00Z")}&limit=100")).Items, i => i.Id == change.Id);
     }
 
     [Fact]

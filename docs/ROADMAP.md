@@ -280,7 +280,8 @@ several ways and mixed per environment:
 ### Phase 5: Problem and change management
 
 - Problem records linked to incidents.
-- Change requests with CAB approvals, a change calendar and risk assessment.
+- Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
+  overlapping windows) and risk assessment.
 
 ### Phase 6: Reporting and connectors
 

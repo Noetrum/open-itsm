@@ -330,6 +330,11 @@ In the web app, changes show their approvals and a request button, approvers dec
 groups and people by name there needs `people.read`; without it, the form takes group keys and
 person ids.
 
+**Changes** in the web app is a change calendar: changes with a planned start and end, a week or four
+weeks at a time, day by day, with windows that overlap each other flagged as possible conflicts. It
+reads the work item list with a filter (`coreTypeKey` is `change`, the window overlaps the range), so
+staff see only the changes their access allows.
+
 ## Automation
 
 Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never
