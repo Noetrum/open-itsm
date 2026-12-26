@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 const maxFileBytes = 2 * 1024 * 1024;
 
@@ -88,7 +89,7 @@ export function CmdbImportPage() {
         <Link to="/cmdb" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Configuration items
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">Import configuration items</h1>
+        <h1 className="mt-1 text-xl font-semibold">Import configuration items <HelpLink topic="cmdbImport" /></h1>
         <p className="text-sm text-muted-foreground">
           A CSV file with a header row: <code>name</code> (required), <code>description</code>, <code>status</code> (Active, Inactive or Retired), and the type&apos;s
           fields by key or label. Separate several choices with semicolons. Up to {maxImportRows} items; items whose type and name already exist are left alone, so

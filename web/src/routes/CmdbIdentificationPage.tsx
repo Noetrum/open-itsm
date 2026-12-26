@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { HelpLink } from "@/help/HelpLink";
 
 /** Field types the server accepts in rules: values that single out one item. */
 const identifyingFieldTypes = new Set(["Text", "WholeNumber", "Number", "Choice", "Reference"]);
@@ -156,7 +157,7 @@ export function CmdbIdentificationPage() {
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Identification rules</h1>
+        <h1 className="text-xl font-semibold">Identification rules <HelpLink topic="cmdbIdentification" /></h1>
         <Link to="/cmdb" className="text-sm underline-offset-4 hover:underline">
           Configuration items
         </Link>

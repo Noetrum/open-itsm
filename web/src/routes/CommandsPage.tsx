@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { describePatch, isValidActionKey, parsePatch, workItemCommandError, workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
+import { HelpLink } from "@/help/HelpLink";
 
 const input = "h-9 rounded-md border bg-background px-2";
 
@@ -166,7 +167,7 @@ export function CommandsPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Commands</h1>
+          <h1 className="text-xl font-semibold">Commands <HelpLink topic="commands" /></h1>
           <p className="text-sm text-muted-foreground">
             One-click edits on work items of a type and the types derived from it. They&apos;re applied as the person clicking, so they never let anyone change more than they could
             by editing.

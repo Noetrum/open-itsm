@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { expiryFrom } from "@/access/accessModel";
+import { HelpLink } from "@/help/HelpLink";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -145,7 +146,7 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
         <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Roles
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">Role assignments</h1>
+        <h1 className="mt-1 text-xl font-semibold">Role assignments <HelpLink topic="roleAssignments" /></h1>
         <p className="text-sm text-muted-foreground">Roles held directly by people and groups. Roles that come from sign-in groups are mapped by configuration.</p>
       </div>
       {canAssign && <AssignForm initialRole={role} />}

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 function NewClientForm({ onClose }: { onClose: () => void }) {
   const create = useCreateIntegrationClient();
@@ -140,7 +141,7 @@ export function IntegrationsPage() {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Integrations</h1>
+          <h1 className="text-xl font-semibold">Integrations <HelpLink topic="integrations" /></h1>
           <p className="text-sm text-muted-foreground">
             Systems that call the API. Each starts with no permissions and no allowed networks, so it can do nothing until you grant both.
           </p>

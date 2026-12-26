@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadConfig, parseConfig } from "./config";
 
-const valid = { oidcAuthority: "https://idp.example.com/realms/noetrum", oidcClientId: "noetrum-web" };
+const valid = {
+  oidcAuthority: "https://idp.example.com/realms/noetrum",
+  oidcClientId: "noetrum-web",
+  docsBaseUrl: "https://docs.example.com/admin/",
+};
 
 describe("parseConfig", () => {
   it("accepts the documented shape", () => {
@@ -15,6 +19,8 @@ describe("parseConfig", () => {
     ["relative authority", { ...valid, oidcAuthority: "/realms/noetrum" }],
     ["javascript: authority", { ...valid, oidcAuthority: "javascript:alert(1)" }],
     ["blank client id", { ...valid, oidcClientId: "  " }],
+    ["missing docs URL", { oidcAuthority: valid.oidcAuthority, oidcClientId: valid.oidcClientId }],
+    ["javascript: docs URL", { ...valid, docsBaseUrl: "javascript:alert(1)" }],
   ])("rejects %s", (_name, value) => {
     expect(() => parseConfig(value)).toThrow();
   });

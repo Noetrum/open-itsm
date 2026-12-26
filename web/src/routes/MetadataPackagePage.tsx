@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { canApply, countOutcomes, kindLabels, maxPackageBytes, outcomeLabels, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
+import { HelpLink } from "@/help/HelpLink";
 
 const outcomeStyles: Record<string, string> = {
   Conflict: "text-destructive",
@@ -87,7 +88,7 @@ export function MetadataPackagePage() {
   return (
     <section className="mx-auto grid max-w-5xl gap-4">
       <div>
-        <h1 className="text-xl font-semibold">Metadata package</h1>
+        <h1 className="text-xl font-semibold">Metadata package <HelpLink topic="metadataPackage" /></h1>
         <p className="text-sm text-muted-foreground">
           Copy configuration from one environment to another, such as from test to production: value lists, types, and the fields, rules and lifecycles declared
           on them, including those added to built-in types.

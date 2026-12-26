@@ -14,6 +14,8 @@ public sealed class StartupValidationTests
     [InlineData("Security:GroupRoleMappings:it-admins:0", "no_such_role")]
     [InlineData("WebApp:OidcAuthority", "ftp://idp.example.test/realms/noetrum")]
     [InlineData("WebApp:OidcClientId", "")]
+    [InlineData("WebApp:DocsBaseUrl", "javascript:alert(1)")]
+    [InlineData("WebApp:DocsBaseUrl", "/docs")]
     [InlineData("ForwardedHeaders:TrustedProxies:0", "proxy.internal")]
     [InlineData("ForwardedHeaders:ForwardLimit", "0")]
     [InlineData("Integrations:AllowListRefreshInterval", "00:00:00")]

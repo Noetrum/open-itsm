@@ -6,6 +6,7 @@ import { ApiError } from "./api/client";
 import { AuthProvider } from "./auth/AuthProvider";
 import { initUserManager, silentCallbackPath } from "./auth/userManager";
 import { loadConfig } from "./config";
+import { setDocsBaseUrl } from "./help/helpTopics";
 import "./index.css";
 import { router } from "./routes/router";
 
@@ -19,7 +20,9 @@ const queryClient = new QueryClient({
 });
 
 async function start(root: HTMLElement): Promise<void> {
-  const userManager = initUserManager(await loadConfig());
+  const config = await loadConfig();
+  setDocsBaseUrl(config.docsBaseUrl);
+  const userManager = initUserManager(config);
 
   if (window.location.pathname === silentCallbackPath) {
     // Hidden iframe used to renew the session; it hands the result to the main window and renders nothing.

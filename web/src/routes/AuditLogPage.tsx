@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { HelpLink } from "@/help/HelpLink";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 
@@ -116,7 +117,7 @@ export function AuditLogPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Audit log</h1>
+          <h1 className="text-xl font-semibold">Audit log <HelpLink topic="auditLog" /></h1>
           <p className="text-sm text-muted-foreground">Every change to audited records, with who made it and how. Times are in your time zone.</p>
         </div>
         <Link to="/email-intake" className="text-sm underline-offset-4 hover:underline">
