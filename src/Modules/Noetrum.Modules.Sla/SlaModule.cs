@@ -8,6 +8,7 @@ using Noetrum.Authorization;
 using Noetrum.Expressions;
 using Noetrum.Modules.Sla.Api;
 using Noetrum.Modules.Sla.Application;
+using Noetrum.Modules.Sla.Contracts;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Persistence;
 using Noetrum.SharedKernel.Outbox;
@@ -32,6 +33,7 @@ public static class SlaModule
         services.TryAddScoped<SlaCalendarService>();
         services.TryAddScoped<SlaPolicyService>();
         services.TryAddScoped<WorkItemSlaService>();
+        services.TryAddScoped<ISlaStatistics, SlaStatistics>();
         services.TryAddScoped<SlaTimerEngine>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, SlaOutboxHandler>());
         services.TryAddSingleton<SlaBreachWorker>();

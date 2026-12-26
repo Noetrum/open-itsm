@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { countLabel, formatHours, niceMax } from "@/reports/reportModel";
+import { countLabel, formatHours, formatPercent, niceMax, timerLabel } from "@/reports/reportModel";
 import { DashboardPage } from "@/routes/DashboardPage";
 
 const state = vi.hoisted(() => ({ calls: [] as { coreType: string; days: number }[] }));
@@ -26,6 +26,19 @@ vi.mock("@/api/queries", () => ({
         ],
         resolved: 4,
         meanHoursToResolve: 30.5,
+        openByAge: [
+          { key: "lt1d", count: 1 },
+          { key: "gt30d", count: 4 },
+        ],
+        meanOpenAgeHours: 900,
+        sla: [
+          { timer: "Response", metInTime: 2, missed: 1, inProgress: 0, overdue: 1, attainmentPercent: 66.7 },
+          { timer: "Resolution", metInTime: 1, missed: 0, inProgress: 2, overdue: 0, attainmentPercent: 100 },
+        ],
+        openSla: [
+          { timer: "Response", metInTime: 1, missed: 1, inProgress: 0, overdue: 1, attainmentPercent: 50 },
+          { timer: "Resolution", metInTime: 0, missed: 3, inProgress: 2, overdue: 3, attainmentPercent: 0 },
+        ],
       },
     };
   },
@@ -38,6 +51,9 @@ describe("report model", () => {
     expect(countLabel("state", "Open", new Map())).toBe("In progress");
     expect(countLabel("type", "incident", new Map([["incident", "Incident"]]))).toBe("Incident");
     expect(countLabel("type", "odd", new Map())).toBe("odd");
+    expect([countLabel("age", "7to30d", new Map()), countLabel("age", "odd", new Map())]).toEqual(["7–30 days", "odd"]);
+    expect([formatPercent(null), formatPercent(66.7), formatPercent(100)]).toEqual(["—", "66.7%", "100%"]);
+    expect([timerLabel("Response"), timerLabel("NextResponse")]).toEqual(["Response", "NextResponse"]);
   });
 });
 
@@ -53,6 +69,11 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("img", { name: /created and resolved per day/i })).toBeInTheDocument();
     expect(screen.getByText("P1")).toBeInTheDocument();
     expect(screen.getByText("Pending")).toBeInTheDocument();
+    expect(screen.getByText("66.7%")).toBeInTheDocument();
+    expect(screen.getByText("2 in time, 1 missed, 0 in progress")).toBeInTheDocument();
+    expect(screen.getByText("Over 30 days")).toBeInTheDocument();
+    expect(screen.getByText("37.5 days")).toBeInTheDocument();
+    expect(screen.getByText(/1 past the response target/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Show table" }));
     const rows = within(screen.getByRole("table")).getAllByRole("row");

@@ -2,9 +2,10 @@ import { useMemo, useState } from "react";
 import { useTypes, useWorkItemReport, type WorkItemReport } from "@/api/queries";
 import { Card } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
-import { countLabel, formatHours } from "@/reports/reportModel";
+import { countLabel, formatHours, formatPercent, timerLabel } from "@/reports/reportModel";
 
 type Count = WorkItemReport["openByState"][number];
+type SlaCounts = NonNullable<WorkItemReport["sla"]>[number];
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -41,6 +42,42 @@ function Breakdown({ title, counts, label }: { title: string; counts: readonly C
   );
 }
 
+/** Per SLA timer: the share met in time as a bar, with the counts behind it as text. */
+function SlaAttainment({ sla, days }: { sla: readonly SlaCounts[] | null; days: number }) {
+  return (
+    <Card className="grid content-start gap-3">
+      <h2 className="font-semibold">SLA targets met</h2>
+      <p className="text-xs text-muted-foreground">Items created in the last {days} days that have an SLA.</p>
+      {sla === null ? (
+        <p className="text-sm text-muted-foreground">Too many items to count. Choose a type or a shorter period.</p>
+      ) : sla.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No items with an SLA in this period.</p>
+      ) : (
+        <ul className="grid gap-3">
+          {sla.map((s) => (
+            <li key={s.timer} className="grid gap-1 text-sm">
+              <div className="flex items-baseline justify-between gap-2">
+                <span>{timerLabel(s.timer)}</span>
+                <span className="text-lg font-semibold tabular-nums">{formatPercent(s.attainmentPercent)}</span>
+              </div>
+              <span className="h-2.5 rounded-r bg-muted" aria-hidden="true">
+                <span className="block h-full rounded-r bg-series-1" style={{ width: `${s.attainmentPercent ?? 0}%` }} />
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {s.metInTime} in time, {s.missed} missed, {s.inProgress} in progress
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function overdue(openSla: readonly SlaCounts[] | null, timer: string): number | null {
+  return openSla === null ? null : (openSla.find((s) => s.timer === timer)?.overdue ?? 0);
+}
+
 const coreTypes = [
   { key: "", label: "All types" },
   { key: "incident", label: "Incidents" },
@@ -49,7 +86,7 @@ const coreTypes = [
   { key: "change", label: "Changes" },
 ];
 
-/** Counts within the reader's reports.read scope: open work, flow per day, and time to resolve. */
+/** Counts within the reader's reports.read scope: open work and its age, SLA results, flow per day, and time to resolve. */
 export function DashboardPage() {
   const [coreType, setCoreType] = useState("");
   const [days, setDays] = useState(30);
@@ -93,8 +130,14 @@ export function DashboardPage() {
         </p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <Tile label="Open" value={String(report.data.open)} hint="Not yet resolved or closed" />
+            <Tile
+              label="Overdue"
+              value={String(overdue(report.data.openSla, "Resolution") ?? "—")}
+              hint={`Open past the resolution target; ${overdue(report.data.openSla, "Response") ?? "—"} past the response target`}
+            />
+            <Tile label="Mean age of open items" value={formatHours(report.data.meanOpenAgeHours)} />
             <Tile label={`Resolved in ${days} days`} value={String(report.data.resolved)} />
             <Tile label="Mean time to resolve" value={formatHours(report.data.meanHoursToResolve)} hint={`Of items resolved in ${days} days`} />
           </div>
@@ -102,6 +145,10 @@ export function DashboardPage() {
             <h2 className="font-semibold">Created and resolved per day (UTC)</h2>
             <DailyChart daily={report.data.daily} />
           </Card>
+          <div className="grid gap-4 md:grid-cols-2">
+            <SlaAttainment sla={report.data.sla} days={days} />
+            <Breakdown title="Open by age" counts={report.data.openByAge} label={(k) => countLabel("age", k, typeNames)} />
+          </div>
           <div className="grid gap-4 md:grid-cols-3">
             <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} />
             <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} />

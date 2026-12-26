@@ -14590,6 +14590,45 @@
           }
         }
       },
+      "ReportSla": {
+        "required": [
+          "timer",
+          "metInTime",
+          "missed",
+          "inProgress",
+          "overdue",
+          "attainmentPercent"
+        ],
+        "type": "object",
+        "properties": {
+          "timer": {
+            "type": "string"
+          },
+          "metInTime": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inProgress": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdue": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attainmentPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "RequestApprovalRequest": {
         "type": "object",
         "properties": {
@@ -16923,7 +16962,11 @@
           "openByCoreType",
           "daily",
           "resolved",
-          "meanHoursToResolve"
+          "meanHoursToResolve",
+          "openByAge",
+          "meanOpenAgeHours",
+          "sla",
+          "openSla"
         ],
         "type": "object",
         "properties": {
@@ -16973,6 +17016,37 @@
               "number"
             ],
             "format": "double"
+          },
+          "openByAge": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCount"
+            }
+          },
+          "meanOpenAgeHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sla": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReportSla"
+            }
+          },
+          "openSla": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReportSla"
+            }
           }
         }
       },

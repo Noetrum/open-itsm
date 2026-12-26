@@ -71,6 +71,10 @@ public sealed class ReportsTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal((3, 1), (report.Daily.Sum(d => d.Created), report.Daily.Sum(d => d.Resolved)));
         Assert.Equal(1, report.Resolved);
         Assert.True(report.MeanHoursToResolve is >= 0 and < 1);
+        Assert.Equal(["lt1d", "1to3d", "3to7d", "7to30d", "gt30d"], report.OpenByAge.Select(a => a.Key));
+        Assert.Equal(2, report.OpenByAge[0].Count);
+        Assert.True(report.MeanOpenAgeHours is >= 0 and < 1);
+        Assert.NotNull(report.Sla);
 
         Assert.Equal(0, (await lead.GetJsonAsync<WorkItemReport>($"{Report}?coreType=change")).Open);
         Assert.True((await DeskManager.GetJsonAsync<WorkItemReport>(Report)).Open >= 3);

@@ -3058,6 +3058,19 @@ export interface components {
             /** Format: int32 */
             resolved: number;
         };
+        ReportSla: {
+            timer: string;
+            /** Format: int32 */
+            metInTime: number;
+            /** Format: int32 */
+            missed: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            overdue: number;
+            /** Format: double */
+            attainmentPercent: null | number;
+        };
         RequestApprovalRequest: {
             comment?: null | string;
         };
@@ -3592,6 +3605,11 @@ export interface components {
             resolved: number;
             /** Format: double */
             meanHoursToResolve: null | number;
+            openByAge: components["schemas"]["ReportCount"][];
+            /** Format: double */
+            meanOpenAgeHours: null | number;
+            sla: null | components["schemas"]["ReportSla"][];
+            openSla: null | components["schemas"]["ReportSla"][];
         };
         WorkItemSlaDto: {
             /** Format: uuid */

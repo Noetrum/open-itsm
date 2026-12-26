@@ -4,6 +4,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Modules.Sla.Contracts;
 using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
@@ -13,11 +14,24 @@ public sealed record ReportCount(string Key, int Count);
 
 public sealed record ReportDay(DateOnly Date, int Created, int Resolved);
 
+/// <summary>SLA results of one timer kind over a set of work items.</summary>
+/// <param name="Timer"><c>Response</c> or <c>Resolution</c>; may gain values.</param>
+/// <param name="MetInTime">Met within the target.</param>
+/// <param name="Missed">Past the target, met late or not yet.</param>
+/// <param name="InProgress">Not met yet, still within the target.</param>
+/// <param name="Overdue">Past the target and not met yet (counted in <paramref name="Missed"/> too).</param>
+/// <param name="AttainmentPercent">Met in time out of those decided (met in time or missed); null when none are.</param>
+public sealed record ReportSla(string Timer, int MetInTime, int Missed, int InProgress, int Overdue, double? AttainmentPercent);
+
 /// <summary>Counts over the work items the caller may report on (their <c>reports.read</c> scope).</summary>
 /// <param name="Open">Items not resolved or closed.</param>
 /// <param name="OpenByState">Open items by state category (New, Open, Pending).</param>
 /// <param name="Daily">Items created and resolved on each UTC day of the window, oldest first.</param>
 /// <param name="MeanHoursToResolve">Average hours from creation to resolution of the items resolved in the window; null if none.</param>
+/// <param name="OpenByAge">Open items by age since creation: <c>lt1d</c>, <c>1to3d</c>, <c>3to7d</c>, <c>7to30d</c>, <c>gt30d</c>.</param>
+/// <param name="MeanOpenAgeHours">Average age in hours of the open items; null if none.</param>
+/// <param name="Sla">SLA results of the items created in the window; null when there are too many to count.</param>
+/// <param name="OpenSla">SLA state of the open items (how many are overdue); null when there are too many to count.</param>
 public sealed record WorkItemReport(
     DateOnly From,
     DateOnly To,
@@ -27,14 +41,23 @@ public sealed record WorkItemReport(
     IReadOnlyList<ReportCount> OpenByCoreType,
     IReadOnlyList<ReportDay> Daily,
     int Resolved,
-    double? MeanHoursToResolve);
+    double? MeanHoursToResolve,
+    IReadOnlyList<ReportCount> OpenByAge,
+    double? MeanOpenAgeHours,
+    IReadOnlyList<ReportSla>? Sla,
+    IReadOnlyList<ReportSla>? OpenSla);
 
 /// <summary>
 /// Dashboard figures. Only counts leave the database, never items, and only over the items within the caller's
 /// <c>reports.read</c> scope (a team lead's groups, everything for a desk manager).
 /// </summary>
 public sealed partial class WorkItemReportService(
-    ServiceDeskDbContext db, ICurrentCaller currentCaller, ICurrentPerson currentPerson, TimeProvider timeProvider, ILogger<WorkItemReportService> logger)
+    ServiceDeskDbContext db,
+    ICurrentCaller currentCaller,
+    ICurrentPerson currentPerson,
+    ISlaStatistics slaStatistics,
+    TimeProvider timeProvider,
+    ILogger<WorkItemReportService> logger)
 {
     public const int MaxDays = 90;
 
@@ -57,7 +80,8 @@ public sealed partial class WorkItemReportService(
         }
 
         // Whole UTC days, ending with today.
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var now = timeProvider.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
         var from = today.AddDays(1 - window);
         var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
@@ -73,6 +97,24 @@ public sealed partial class WorkItemReportService(
         var resolved = await resolvedInWindow.Select(w => w.ResolvedAt!.Value)
             .GroupBy(at => at.UtcDateTime.Date).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
         var meanHours = await resolvedInWindow.Select(w => (double?)(w.ResolvedAt!.Value - w.CreatedAt).TotalHours).AverageAsync(cancellationToken);
+
+        var ages = new List<ReportCount>(AgeBuckets.Length);
+        foreach (var (key, newerThan, atLeast) in AgeBuckets)
+        {
+            var newest = now - atLeast;
+            var bucket = open.Where(w => w.CreatedAt <= newest);
+            if (newerThan is { } limit)
+            {
+                var oldest = now - limit;
+                bucket = bucket.Where(w => w.CreatedAt > oldest);
+            }
+
+            ages.Add(new ReportCount(key, await bucket.CountAsync(cancellationToken)));
+        }
+
+        var meanAge = await open.Select(w => (double?)(now - w.CreatedAt).TotalHours).AverageAsync(cancellationToken);
+        var sla = await SlaAsync(items.Where(w => w.CreatedAt >= start), cancellationToken);
+        var openSla = await SlaAsync(open, cancellationToken);
 
         var createdByDay = created.ToDictionary(c => new DateOnly(c.Year, c.Month, c.Day), c => c.Count);
         var resolvedByDay = resolved.ToDictionary(c => new DateOnly(c.Year, c.Month, c.Day), c => c.Count);
@@ -90,13 +132,53 @@ public sealed partial class WorkItemReportService(
             [.. byType.OrderByDescending(t => t.Count).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => new ReportCount(t.Key, t.Count))],
             daily,
             resolved.Sum(r => r.Count),
-            meanHours is { } hours ? Math.Round(hours, 1) : null);
+            meanHours is { } hours ? Math.Round(hours, 1) : null,
+            ages,
+            meanAge is { } age ? Math.Round(age, 1) : null,
+            sla,
+            openSla);
         LogReport(logger, coreType ?? "(all)", window, report.Open);
         return report;
+    }
+
+    // Key, then the age range (newer than, at least): the first bucket has no lower age limit, the last no upper.
+    private static readonly (string Key, TimeSpan? NewerThan, TimeSpan AtLeast)[] AgeBuckets =
+    [
+        ("lt1d", TimeSpan.FromDays(1), TimeSpan.Zero),
+        ("1to3d", TimeSpan.FromDays(3), TimeSpan.FromDays(1)),
+        ("3to7d", TimeSpan.FromDays(7), TimeSpan.FromDays(3)),
+        ("7to30d", TimeSpan.FromDays(30), TimeSpan.FromDays(7)),
+        ("gt30d", null, TimeSpan.FromDays(30)),
+    ];
+
+    /// <summary>
+    /// SLA counts of <paramref name="items"/> (already scoped to the caller). The timers live in the SLA module, so the
+    /// ids cross over; above <see cref="ISlaStatistics.MaxItems"/> the figure is left out rather than estimated.
+    /// </summary>
+    private async Task<IReadOnlyList<ReportSla>?> SlaAsync(IQueryable<WorkItem> items, CancellationToken cancellationToken)
+    {
+        var ids = await items.Select(w => w.Id).Take(ISlaStatistics.MaxItems + 1).ToListAsync(cancellationToken);
+        if (ids.Count > ISlaStatistics.MaxItems)
+        {
+            LogSlaSkipped(logger, ISlaStatistics.MaxItems);
+            return null;
+        }
+
+        var counts = await slaStatistics.CountAsync(ids, cancellationToken);
+        return [.. counts.Select(c => new ReportSla(c.Timer, c.MetInTime, c.Missed, c.InProgress, c.Overdue, Attainment(c)))];
+
+        static double? Attainment(SlaTimerCounts c)
+        {
+            var decided = c.MetInTime + c.Missed;
+            return decided == 0 ? null : Math.Round(100.0 * c.MetInTime / decided, 1);
+        }
     }
 
     private sealed record DayCount(int Year, int Month, int Day, int Count);
 
     [LoggerMessage(EventId = 4310, Level = LogLevel.Debug, Message = "Work item report for {CoreType} over {Days} days: {Open} open")]
     private static partial void LogReport(ILogger logger, string coreType, int days, int open);
+
+    [LoggerMessage(EventId = 4311, Level = LogLevel.Information, Message = "SLA figures left out of a report: more than {Max} work items")]
+    private static partial void LogSlaSkipped(ILogger logger, int max);
 }
