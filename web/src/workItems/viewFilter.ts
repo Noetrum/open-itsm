@@ -6,9 +6,18 @@ export type ViewCriteria = {
   priority: string;
   coreType: string;
   assignee: "" | "me" | "unassigned";
+  updated: string;
 };
 
-export const emptyCriteria: ViewCriteria = { stateCategory: "", priority: "", coreType: "", assignee: "" };
+export const emptyCriteria: ViewCriteria = { stateCategory: "", priority: "", coreType: "", assignee: "", updated: "" };
+
+/** When items last changed, relative to now: the server resolves "ago" each time the list runs. */
+export const updatedOptions = [
+  { key: "day", label: "In the last day", condition: { ">=": [{ var: "updatedAt" }, { ago: [1, "days"] }] } },
+  { key: "week", label: "In the last week", condition: { ">=": [{ var: "updatedAt" }, { ago: [7, "days"] }] } },
+  { key: "stale3", label: "Not for 3 days", condition: { "<": [{ var: "updatedAt" }, { ago: [3, "days"] }] } },
+  { key: "stale7", label: "Not for a week", condition: { "<": [{ var: "updatedAt" }, { ago: [7, "days"] }] } },
+] as const;
 
 export const coreTypeOptions = [
   { key: "incident", label: "Incidents" },
@@ -38,6 +47,8 @@ export function buildFilter(criteria: ViewCriteria, meId: string | undefined): s
   if (criteria.coreType) conditions.push({ "==": [{ var: "coreTypeKey" }, criteria.coreType] });
   if (criteria.assignee === "unassigned") conditions.push({ "==": [{ var: "assigneeId" }, null] });
   if (criteria.assignee === "me" && meId) conditions.push({ "==": [{ var: "assigneeId" }, meId] });
+  const updated = updatedOptions.find((o) => o.key === criteria.updated);
+  if (updated) conditions.push(updated.condition as unknown as Condition);
   if (conditions.length === 0) return undefined;
   return JSON.stringify(conditions.length === 1 ? conditions[0] : { and: conditions });
 }
@@ -54,6 +65,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Reads one `{"==": [{"var": field}, value]}` condition into the criteria; false if it isn't one this page builds. */
 function readCondition(condition: unknown, criteria: ViewCriteria, meId: string | undefined): boolean {
   if (!isRecord(condition)) return false;
+  const updated = updatedOptions.find((o) => JSON.stringify(o.condition) === JSON.stringify(condition));
+  if (updated) {
+    criteria.updated = updated.key;
+    return true;
+  }
   const operands = condition["=="];
   if (Object.keys(condition).length !== 1 || !Array.isArray(operands) || operands.length !== 2) return false;
   const [left, value] = operands as [unknown, unknown];
@@ -97,7 +113,10 @@ export function parseFilter(filter: string, meId: string | undefined): ViewCrite
   if (rule === matchAll) return criteria;
   const conditions = isRecord(rule) && Object.keys(rule).length === 1 && Array.isArray(rule.and) ? (rule.and as unknown[]) : [rule];
   // Each control holds one value, so two conditions on one field can't be shown.
-  const fields = conditions.map((c) => (isRecord(c) && Array.isArray(c["=="]) && isRecord(c["=="][0]) ? c["=="][0].var : undefined));
+  const fields = conditions.map((c) => {
+    const operands = isRecord(c) ? Object.values(c)[0] : undefined;
+    return Array.isArray(operands) && isRecord(operands[0]) ? operands[0].var : undefined;
+  });
   if (new Set(fields).size !== fields.length) return null;
   return conditions.every((c) => readCondition(c, criteria, meId)) ? criteria : null;
 }

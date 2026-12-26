@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
 import { SearchBox } from "@/workItems/SearchBox";
-import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
+import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
 import { stateCategories } from "./filters";
 import { WorkItemsTable } from "./WorkItemsTable";
 
@@ -127,6 +127,18 @@ export function WorkItemsPage() {
               Me
             </option>
             <option value="unassigned">Nobody</option>
+          </Select>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="updated">Updated</Label>
+          <Select id="updated" value={criteria.updated} onChange={(e) => update({ updated: e.target.value })}>
+            <option value="">Any time</option>
+            {updatedOptions.map((o) => (
+              <option key={o.key} value={o.key}>
+                {o.label}
+              </option>
+            ))}
           </Select>
         </div>
 

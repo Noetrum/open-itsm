@@ -594,7 +594,7 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
   person's view id answers 404. They grant nothing, since the list applies row-level security as
   always. Saves are last-write-wins, like other personal settings.
 - Names are unique per person (409); at most 50 views each.
-- The web Work items page narrows by state, type, priority and assignee (me or nobody), and saves,
+- The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. Views made through the API with other conditions still run as saved.
 
 ## Notifications
