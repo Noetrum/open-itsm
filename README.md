@@ -512,6 +512,8 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `Resolved` | Requester | Their item reaches a Resolved status |
 | `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
 | `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
+| `ApprovalRequested` | The current stage's approvers | A change approval is requested or moves to its next stage |
+| `ApprovalCompleted` | Whoever requested the approval, and the assignee | The approval is granted, rejected, or superseded by an edit |
 
 - Nobody is notified of their own action, people get one notification per event, and repeated
   delivery of an event never notifies twice. Integrations and inactive people get none.
@@ -521,7 +523,7 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
   notified member by member.
 - `PUT /api/v1/me/notification-preferences` with `{ "emailMuted": ["Received"] }` stops emails of
   those kinds; they still appear in the app.
-- Notification kinds are a code vocabulary that will grow (approvals and more): show unknown kinds
+- Notification kinds are a code vocabulary that will grow: show unknown kinds
   by their summary.
 
 Email is off by default. To turn it on, set `Notifications:Email:Enabled`, `AppBaseUrl` (https,

@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Noetrum.Modules.Notifications.Application;
+using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence.Outbox;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -11,6 +15,7 @@ namespace Noetrum.IntegrationTests;
 /// Change approval end to end: the seeded ITIL policies, stage by stage approval, separation of duties, the gate
 /// on starting work, and what approvers without other access can see.
 /// </summary>
+[Collection(OutboxTestGroup.Name)]
 public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string WorkItems = "/api/v1/work-items";
@@ -82,6 +87,17 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         return (await response.Content.ReadFromJsonAsync<T>(ApiClient.Json, Ct))!;
     }
 
+    private async Task DispatchAsync()
+    {
+        var dispatcher = _factory!.Services.GetRequiredService<OutboxDispatcher>();
+        for (var i = 0; i < 20 && await dispatcher.DispatchBatchAsync(Ct) > 0; i++)
+        {
+        }
+    }
+
+    private static async Task<List<NotificationDto>> NotificationsAsync(ApiClient person) =>
+        (await person.GetJsonAsync<NotificationPage>("/api/v1/me/notifications")).Items.ToList();
+
     private Task<HttpResponseMessage> StartWorkAsync(WorkItemDto item, string etag) =>
         DeskManager.PatchAsync($"{WorkItems}/{item.Id}", """{"status":"in_progress"}""", etag);
 
@@ -103,6 +119,11 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(["Pending", "Waiting"], approval.Stages.Select(s => s.Status));
         Assert.Equal(HttpStatusCode.Conflict, (await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { })).StatusCode);
 
+        // The team lead is told their approval is needed; the CAB hears only when its turn comes.
+        await DispatchAsync();
+        Assert.Contains(await NotificationsAsync(cast.Lead), n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalRequested);
+        Assert.DoesNotContain(await NotificationsAsync(cast.Cab), n => n.WorkItemId == change.Id);
+
         // The CAB's turn comes after the team's.
         var decisions = $"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions";
         Assert.Equal(HttpStatusCode.Forbidden, (await cast.Cab.PostAsync(decisions, new { verdict = "Approved" })).StatusCode);
@@ -118,7 +139,11 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.DoesNotContain(await cast.Lead.GetJsonAsync<List<PendingApprovalDto>>("/api/v1/approvals/mine"), p => p.Approval.Id == approval.Id);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await cast.Cab.PostAsync(decisions, new { verdict = "Rejected" })).StatusCode);
+        await DispatchAsync();
+        Assert.Contains(await NotificationsAsync(cast.Cab), n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalRequested);
         var approved = await ReadAsync<ApprovalDto>(await cast.Cab.PostAsync(decisions, new { verdict = "Approved" }), HttpStatusCode.OK);
+        await DispatchAsync();
+        Assert.Contains(await NotificationsAsync(DeskManager), n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalCompleted && n.Summary.EndsWith("was approved", StringComparison.Ordinal));
         Assert.Equal(ApprovalStatus.Approved, approved.Status);
         Assert.Equal(["Approved", "Approved"], approved.Stages.Select(s => s.Status));
         Assert.Equal("Looks fine", approved.Stages[0].Decisions.Single().Comment);

@@ -2403,7 +2403,7 @@ export interface components {
             readAt: null | string;
         };
         /** @enum {unknown} */
-        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation";
+        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation" | "ApprovalRequested" | "ApprovalCompleted";
         NotificationPage: {
             items: components["schemas"]["NotificationDto"][];
             /** Format: uuid */

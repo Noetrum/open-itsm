@@ -11778,7 +11778,9 @@
           "Resolved",
           "SlaWarning",
           "SlaBreached",
-          "Automation"
+          "Automation",
+          "ApprovalRequested",
+          "ApprovalCompleted"
         ]
       },
       "NotificationPage": {

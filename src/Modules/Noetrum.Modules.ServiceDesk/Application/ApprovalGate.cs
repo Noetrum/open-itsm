@@ -40,7 +40,7 @@ internal static class ApprovalGate
         foreach (var approval in open.Where(a => a.Supersede(at)))
         {
             db.EnqueueEvent(WorkItemEvents.ApprovalCompleted,
-                new WorkItemEvents.ApprovalPayload(item.Id, approval.Id, item.TypeKey, nameof(ApprovalStatus.Superseded), approval.CurrentStage, [], actorId), at);
+                new WorkItemEvents.ApprovalPayload(item.Id, approval.Id, item.TypeKey, nameof(ApprovalStatus.Superseded), approval.CurrentStage, [], actorId, approval.RequestedById), at);
         }
 
         return open.Count;

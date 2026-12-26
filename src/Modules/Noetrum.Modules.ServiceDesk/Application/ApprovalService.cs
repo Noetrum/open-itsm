@@ -149,7 +149,7 @@ public sealed partial class ApprovalService(
         }
 
         db.EnqueueEvent(WorkItemEvents.ApprovalRequested,
-            new WorkItemEvents.ApprovalPayload(workItemId, approval.Id, item.TypeKey, nameof(ApprovalStatus.Pending), 0, approversByStage[0], me), now);
+            new WorkItemEvents.ApprovalPayload(workItemId, approval.Id, item.TypeKey, nameof(ApprovalStatus.Pending), 0, approversByStage[0], me, me), now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -228,7 +228,7 @@ public sealed partial class ApprovalService(
         var next = approval.Status == ApprovalStatus.Pending
             ? await db.ApprovalApprovers.Where(p => p.ApprovalId == approvalId && p.Stage == approval.CurrentStage).Select(p => p.PersonId).ToListAsync(cancellationToken)
             : [];
-        var payload = new WorkItemEvents.ApprovalPayload(workItemId, approvalId, typeKey, approval.Status.ToString(), approval.Status == ApprovalStatus.Rejected ? stage : approval.CurrentStage, next, me);
+        var payload = new WorkItemEvents.ApprovalPayload(workItemId, approvalId, typeKey, approval.Status.ToString(), approval.Status == ApprovalStatus.Rejected ? stage : approval.CurrentStage, next, me, approval.RequestedById);
         db.EnqueueEvent(WorkItemEvents.ApprovalDecided, payload, now);
         if (approval.Status != ApprovalStatus.Pending)
         {
@@ -276,7 +276,7 @@ public sealed partial class ApprovalService(
         }
 
         db.EnqueueEvent(WorkItemEvents.ApprovalCompleted,
-            new WorkItemEvents.ApprovalPayload(workItemId, approvalId, item!.TypeKey, nameof(ApprovalStatus.Cancelled), approval.CurrentStage, [], actor.PersonId), now);
+            new WorkItemEvents.ApprovalPayload(workItemId, approvalId, item!.TypeKey, nameof(ApprovalStatus.Cancelled), approval.CurrentStage, [], actor.PersonId, approval.RequestedById), now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);

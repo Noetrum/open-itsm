@@ -39,5 +39,6 @@ public static class WorkItemEvents
     /// <param name="Status">The approval's status after the event: <c>Pending</c>, <c>Approved</c>, <c>Rejected</c> or <c>Cancelled</c>.</param>
     /// <param name="Stage">The stage awaiting a decision after the event (or the one that rejected it).</param>
     /// <param name="ApproverIds">Who can decide that stage now; empty once the approval is complete.</param>
-    public sealed record ApprovalPayload(Guid Id, Guid ApprovalId, string TypeKey, string Status, int Stage, IReadOnlyList<Guid> ApproverIds, Guid? ActorId);
+    /// <param name="RequestedById">Who asked for the approval.</param>
+    public sealed record ApprovalPayload(Guid Id, Guid ApprovalId, string TypeKey, string Status, int Stage, IReadOnlyList<Guid> ApproverIds, Guid? ActorId, Guid? RequestedById = null);
 }

@@ -30,6 +30,12 @@ public enum NotificationKind
 
     /// <summary>An automation rule's Notify action.</summary>
     Automation = 8,
+
+    /// <summary>To the approvers of a stage of a change's approval: their decision is needed.</summary>
+    ApprovalRequested = 9,
+
+    /// <summary>To whoever asked for approval, and the assignee: the approval was approved, rejected or superseded.</summary>
+    ApprovalCompleted = 10,
 }
 
 /// <summary>
