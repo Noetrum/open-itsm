@@ -172,7 +172,8 @@ function NotificationsLink() {
 }
 
 function Logo() {
-  return <span aria-hidden className="inline-block size-5 rounded-md bg-gradient-to-br from-sky-400 to-indigo-500 ring-1 ring-white/30" />;
+  // Decorative: the product name is always written next to it.
+  return <img src="/noetrum.svg" alt="" className="size-6" />;
 }
 
 export function RootLayout() {
