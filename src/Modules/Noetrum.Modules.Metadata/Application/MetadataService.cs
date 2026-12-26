@@ -447,10 +447,10 @@ public sealed partial class MetadataService(
         {
             var settable = path.StartsWith("ext.", StringComparison.Ordinal)
                 ? resolved.Fields.Any(f => $"ext.{f.Key}" == path)
-                : CoreFields.TryGetSettable(resolved.Type.Family, path, out _);
+                : CoreFields.TryGetSettable(resolved.Type.Family, path, out _) || resolved.CoreFields.Any(f => f.Path == path);
             if (!settable)
             {
-                var core = string.Join(", ", CoreFields.SettableBy(resolved.Type.Family).Select(f => f.Path));
+                var core = string.Join(", ", CoreFields.SettableBy(resolved.Type.Family).Select(f => f.Path).Concat(resolved.CoreFields.Select(f => f.Path)));
                 return MetadataError.Invalid(prefix + "assignments", $"'{path}' can't be set by a rule. Use ext.<field> or one of: {(core.Length == 0 ? "(none)" : core)}.");
             }
 

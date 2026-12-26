@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Noetrum.Modules.Metadata.Contracts;
 
 namespace Noetrum.Modules.Metadata.Domain;
 
@@ -14,7 +15,20 @@ public sealed record ResolvedType(
     /// <summary>The effective lifecycle; <c>null</c> for families without one (only work items have a default).</summary>
     public LifecycleSnapshot? Lifecycle { get; init; }
 
-    /// <summary>Value lists referenced by the type's choice fields, by key.</summary>
+    /// <summary>The nearest core type in the lineage, e.g. <c>incident</c> for a derived security incident.</summary>
+    public string CoreTypeKey { get; init; } = Type.Key;
+
+    /// <summary>The ITIL fields built into <see cref="CoreTypeKey"/>, stored as columns at the record root.</summary>
+    public IReadOnlyList<CoreTypeField> CoreFields => CoreTypeFields.For(CoreTypeKey);
+
+    /// <summary>A built-in choice field's values, from its list.</summary>
+    public IReadOnlyList<ListValue> ChoicesFor(CoreTypeField field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.ListKey is { } listKey && Lists.TryGetValue(listKey, out var list) ? list.Values : [];
+    }
+
+    /// <summary>Value lists referenced by the type's choice fields (extension and built-in), by key.</summary>
     public IReadOnlyDictionary<string, ListSnapshot> Lists { get; init; } = new Dictionary<string, ListSnapshot>(StringComparer.Ordinal);
 
     /// <summary>A choice field's values: from its list, or its inline options (all active, labelled by themselves).</summary>
@@ -126,7 +140,8 @@ public sealed class TypeHierarchy
     /// <summary>Descriptions of the fields and lifecycles that use the list (empty when it is unused).</summary>
     public IReadOnlyList<string> ListUsages(string listKey) =>
         [.. _fieldsByType.Values.SelectMany(f => f).Where(f => f.ListKey == listKey).Select(f => $"field {f.TypeKey}.{f.Key}")
-            .Concat(_lifecycles.Values.Where(l => l.Statuses.Key == listKey).Select(l => $"lifecycle of {l.DeclaredOn}"))];
+            .Concat(_lifecycles.Values.Where(l => l.Statuses.Key == listKey).Select(l => $"lifecycle of {l.DeclaredOn}"))
+            .Concat(CoreTypeFields.ListBindings.Where(b => b.Field.ListKey == listKey).Select(b => $"built-in field {b.CoreTypeKey}.{b.Field.Path}"))];
 
     public IEnumerable<TypeNode> Types => _nodes.Values.OrderBy(t => t.Family).ThenBy(t => t.Key, StringComparer.Ordinal);
 
@@ -199,11 +214,14 @@ public sealed class TypeHierarchy
         var lifecycle = lineage.Reverse().Select(k => _lifecycles.GetValueOrDefault(k)).FirstOrDefault(l => l is not null)
             ?? (node.Family == BaseFamily.WorkItem ? CoreLifecycles.WorkItem : null);
 
+        var coreTypeKey = lineage.Last(k => _nodes[k].IsCore);
         resolved = new ResolvedType(node, lineage, fields, effectiveRules)
         {
             Lifecycle = lifecycle,
+            CoreTypeKey = coreTypeKey,
             Lists = fields.Where(f => f.ListKey is not null)
                 .Select(f => f.ListKey!)
+                .Concat(CoreTypeFields.For(coreTypeKey).Select(f => f.ListKey).OfType<string>())
                 .Distinct(StringComparer.Ordinal)
                 .ToDictionary(k => k, ListOrEmpty, StringComparer.Ordinal),
         };

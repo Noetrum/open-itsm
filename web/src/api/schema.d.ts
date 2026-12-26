@@ -1546,6 +1546,7 @@ export interface components {
             key: string;
             label: string;
             isActive: boolean;
+            parentKey?: null | string;
         };
         CiGroupDto: {
             /** Format: uuid */
@@ -1602,6 +1603,20 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        CoreFieldDto: {
+            path: string;
+            label: string;
+            kind: components["schemas"]["CoreFieldKind"];
+            listKey: null | string;
+            parentPath: null | string;
+            levels: components["schemas"]["FieldLevel"][];
+            /** Format: int32 */
+            maxLength: null | number;
+            requiredToResolve: boolean;
+            choices: components["schemas"]["ChoiceDto"][];
+        };
+        /** @enum {unknown} */
+        CoreFieldKind: "Choice" | "Level" | "Boolean" | "LongText" | "Person" | "DateTime";
         CreateApiKeyRequest: {
             name: null | string;
             /** Format: date-time */
@@ -1772,6 +1787,11 @@ export interface components {
             message: string;
             ruleKey?: null | string;
         };
+        FieldLevel: {
+            /** Format: int32 */
+            value: number;
+            label: string;
+        };
         /** @enum {unknown} */
         FieldType: "Text" | "LongText" | "WholeNumber" | "Number" | "Boolean" | "Date" | "DateTime" | "Choice" | "MultiChoice" | "Person" | "Group" | "Reference";
         FormStateDto: {
@@ -1883,6 +1903,7 @@ export interface components {
             sortOrder: number;
             isActive: boolean;
             stateCategory: null | components["schemas"]["StateCategory"];
+            parentKey?: null | string;
         };
         /** @enum {unknown} */
         MembershipSource: "Manual" | "IdentityProvider";
@@ -2017,6 +2038,7 @@ export interface components {
             rules: components["schemas"]["RuleDto"][];
             warnings: components["schemas"]["TypeWarningDto"][];
             lifecycle: null | components["schemas"]["LifecycleDto"];
+            coreFields: components["schemas"]["CoreFieldDto"][];
         };
         RoleAssignmentDto: {
             /** Format: uuid */
@@ -2319,6 +2341,7 @@ export interface components {
             /** @default true */
             isActive: boolean;
             stateCategory?: null | components["schemas"]["StateCategory"];
+            parentKey?: null | string;
         };
         ValueListSummaryDto: {
             key: string;

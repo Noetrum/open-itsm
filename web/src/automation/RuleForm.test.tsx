@@ -19,6 +19,7 @@ const incident: ResolvedType = {
   fields: [],
   rules: [],
   warnings: [],
+  coreFields: [],
   lifecycle: {
     declaredOn: "work_item",
     isCore: true,

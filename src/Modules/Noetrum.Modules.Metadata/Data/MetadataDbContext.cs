@@ -96,8 +96,11 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             item.Property(i => i.Key).HasMaxLength(63);
             item.Property(i => i.Label).HasMaxLength(100);
             item.Property(i => i.StateCategory).HasConversion<string>().HasMaxLength(16);
+            item.Property(i => i.ParentKey).HasMaxLength(63);
             item.HasIndex(i => new { i.ListId, i.Key }).IsUnique();
         });
+
+        ItilListSeed.Apply(modelBuilder);
 
         modelBuilder.Entity<LifecycleDefinition>(lifecycle =>
         {

@@ -58,4 +58,7 @@ public sealed class ValueListItem
 
     /// <summary>Required for values of a list used as a lifecycle's statuses.</summary>
     public StateCategory? StateCategory { get; set; }
+
+    /// <summary>The key of the value this one belongs under in another list, e.g. a subcategory's category.</summary>
+    public string? ParentKey { get; set; }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.ServiceDesk.Application;
@@ -173,5 +174,42 @@ public sealed class ValueListsAndLifecyclesTests : IClassFixture<PostgresFixture
         var inherited = await Alice.GetAsync($"/api/v1/types/{type}/lifecycle");
         Assert.Null(inherited.Headers.ETag);
         Assert.True((await inherited.Content.ReadFromJsonAsync<LifecycleDto>(ApiClient.Json, Ct))!.IsCore);
+    }
+
+    [Fact]
+    public async Task Built_in_itil_fields_come_with_editable_lists_that_cant_be_deleted()
+    {
+        _postgres.SkipIfUnavailable();
+
+        // Every signed-in user sees the fields and their choices, so forms can render them.
+        var incident = await Alice.GetJsonAsync<JsonObject>("/api/v1/types/incident");
+        var fields = incident["coreFields"]!.AsArray().Select(f => f!["path"]!.GetValue<string>()).ToList();
+        Assert.Contains("severity", fields);
+        Assert.DoesNotContain("requestedForId", fields);
+        var subcategory = incident["coreFields"]!.AsArray().Single(f => f!["path"]!.GetValue<string>() == "subcategory")!;
+        Assert.Equal("category", subcategory["parentPath"]!.GetValue<string>());
+        Assert.Contains(subcategory["choices"]!.AsArray(), c => c!["key"]!.GetValue<string>() == "vpn" && c["parentKey"]!.GetValue<string>() == "network");
+        var request = await Alice.GetJsonAsync<JsonObject>("/api/v1/types/service_request");
+        Assert.DoesNotContain(request["coreFields"]!.AsArray(), f => f!["path"]!.GetValue<string>() == "severity");
+
+        // Admins edit the seeded lists like any other, including dependent values that repeat a label under another parent.
+        var path = "/api/v1/lists/incident_subcategory";
+        var current = await ConfigAdmin.GetAsync(path);
+        var list = (await current.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!;
+        var items = list["values"]!.AsArray()
+            .Select(v => (object)new { key = v!["key"]!.GetValue<string>(), label = v["label"]!.GetValue<string>(), parentKey = v["parentKey"]?.GetValue<string>() })
+            .Append(new { key = Unique("other_hw"), label = "Other", parentKey = "hardware" })
+            .Append(new { key = Unique("other_net"), label = "Other", parentKey = "network" })
+            .ToList();
+        var updated = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, path, new { name = "Incident subcategories", items }, current.Headers.ETag!.ToString());
+        Assert.True(updated.StatusCode == HttpStatusCode.OK, await updated.Content.ReadAsStringAsync(Ct));
+
+        var duplicate = items.Append(new { key = Unique("other_hw2"), label = "Other", parentKey = "hardware" }).ToList();
+        var refused = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, path, new { name = "Incident subcategories", items = duplicate }, updated.Headers.ETag!.ToString());
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        var delete = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, "/api/v1/lists/incident_category", null, (await ConfigAdmin.GetAsync("/api/v1/lists/incident_category")).Headers.ETag!.ToString());
+        Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
+        Assert.Contains("built-in field incident.category", await delete.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
 }

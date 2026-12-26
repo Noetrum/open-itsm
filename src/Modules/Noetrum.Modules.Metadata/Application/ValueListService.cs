@@ -107,7 +107,7 @@ public sealed partial class ValueListService(
         }
 
         var candidate = new ListSnapshot(key, request.Name.Trim(), request.Description?.Trim(), isCore: false,
-            request.Items!.Select((i, index) => new ListValue(i.Key, i.Label.Trim(), SortOrderOf(i, index), i.IsActive, i.StateCategory)));
+            request.Items!.Select((i, index) => new ListValue(i.Key, i.Label.Trim(), SortOrderOf(i, index), i.IsActive, i.StateCategory, i.ParentKey)));
         var hierarchy = await registry.GetAsync(cancellationToken);
         if (CheckLifecyclesStillValid(hierarchy, list.Items, candidate) is { } broken)
         {
@@ -125,6 +125,7 @@ public sealed partial class ValueListService(
                 existing.SortOrder = SortOrderOf(item, index);
                 existing.IsActive = item.IsActive;
                 existing.StateCategory = item.StateCategory;
+                existing.ParentKey = item.ParentKey;
             }
             else
             {
@@ -225,6 +226,7 @@ public sealed partial class ValueListService(
             checks.Add(ValidateValueKey(item?.Key, $"items[{i}].key"));
             checks.Add(ValidateText(item?.Label, $"items[{i}].label", MaxLabelLength, required: true));
             checks.Add(Disallowed(item?.StateCategory is { } category && !Enum.IsDefined(category), $"items[{i}].stateCategory", "Unknown state category."));
+            checks.Add(item?.ParentKey is null ? null : ValidateValueKey(item.ParentKey, $"items[{i}].parentKey"));
         }
 
         if (Invalid([.. checks]) is { } invalid)
@@ -237,9 +239,10 @@ public sealed partial class ValueListService(
             return MetadataError.Invalid("items", "Each value key may appear once.");
         }
 
-        if (items.Select(i => i.Label.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != items.Count)
+        // Dependent values may repeat a label under different parents ("Other" under each category).
+        if (items.Select(i => (i.ParentKey, Label: i.Label.Trim().ToUpperInvariant())).Distinct().Count() != items.Count)
         {
-            return MetadataError.Invalid("items", "Each label may appear once.");
+            return MetadataError.Invalid("items", "Each label may appear once (per parent value).");
         }
 
         var removed = existingKeys.Except(items.Select(i => i.Key), StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
@@ -290,6 +293,7 @@ public sealed partial class ValueListService(
             SortOrder = SortOrderOf(item, index),
             IsActive = item.IsActive,
             StateCategory = item.StateCategory,
+            ParentKey = item.ParentKey,
         };
 
     private Guid NewId() => Guid.CreateVersion7(timeProvider.GetUtcNow());

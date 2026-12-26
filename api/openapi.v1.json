@@ -7821,6 +7821,12 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "parentKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8037,6 +8043,75 @@
             "format": "date-time"
           }
         }
+      },
+      "CoreFieldDto": {
+        "required": [
+          "path",
+          "label",
+          "kind",
+          "listKey",
+          "parentPath",
+          "levels",
+          "maxLength",
+          "requiredToResolve",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CoreFieldKind"
+          },
+          "listKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldLevel"
+            }
+          },
+          "maxLength": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "requiredToResolve": {
+            "type": "boolean"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChoiceDto"
+            }
+          }
+        }
+      },
+      "CoreFieldKind": {
+        "enum": [
+          "Choice",
+          "Level",
+          "Boolean",
+          "LongText",
+          "Person",
+          "DateTime"
+        ]
       },
       "CreateApiKeyRequest": {
         "required": [
@@ -8845,6 +8920,22 @@
           }
         }
       },
+      "FieldLevel": {
+        "required": [
+          "value",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "FieldType": {
         "enum": [
           "Text",
@@ -9277,6 +9368,12 @@
               {
                 "$ref": "#/components/schemas/StateCategory"
               }
+            ]
+          },
+          "parentKey": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -9759,7 +9856,8 @@
           "fields",
           "rules",
           "warnings",
-          "lifecycle"
+          "lifecycle",
+          "coreFields"
         ],
         "type": "object",
         "properties": {
@@ -9823,6 +9921,12 @@
                 "$ref": "#/components/schemas/LifecycleDto"
               }
             ]
+          },
+          "coreFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoreFieldDto"
+            }
           }
         }
       },
@@ -11231,6 +11335,12 @@
               {
                 "$ref": "#/components/schemas/StateCategory"
               }
+            ]
+          },
+          "parentKey": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
