@@ -124,6 +124,16 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
 
   const errors = { ...fieldErrors(update.error), ...localErrors };
   const general = updateError(update.error) ?? errors[""];
+  // Errors on fields without an input here (hidden by a rule, or not offered) are listed together, so a refused save always says why.
+  const inline = new Set([
+    "",
+    "status",
+    "priority",
+    ...(canAssign && canReadPeople ? ["assignmentGroupId", "assigneeId"] : []),
+    ...fields.map((f) => f.path),
+    ...type.fields.filter((f) => !evaluation.hidden.has(f.key)).map((f) => `ext.${f.key}`),
+  ]);
+  const otherErrors = Object.entries(errors).filter(([path]) => !inline.has(path));
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-4" aria-label="Edit work item">
@@ -175,6 +185,15 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
         onChange={(key, value) => setExt((current) => ({ ...current, [key]: value }))}
       />
 
+      {otherErrors.length > 0 && (
+        <div role="alert" className="grid gap-1 text-sm text-destructive">
+          {otherErrors.map(([path, message]) => (
+            <p key={path}>
+              {path}: {message}
+            </p>
+          ))}
+        </div>
+      )}
       {general && (
         <p role="alert" className="text-sm text-destructive">
           {general}

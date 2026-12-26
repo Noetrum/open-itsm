@@ -213,6 +213,23 @@ describe("WorkItemEditor", () => {
     expect(screen.getByLabelText("Outage notes")).toHaveValue("Saved notes");
   });
 
+  it("says why a save is refused when the problem is on a field the form hides", async () => {
+    const user = userEvent.setup();
+    const hiddenRequired: Field = {
+      key: "outage_ref", label: "Outage reference", type: "Text", description: null, declaredOn: "incident", isRequired: true, requiredWhen: null,
+      options: [], referenceTypeKey: null, maxLength: null, isIndexed: false, listKey: null, choices: [],
+    };
+    const hide: Rule = {
+      ruleKey: "never", declaredOn: "incident", kind: "Visible", condition: { "==": [1, 2] },
+      message: null, fieldKey: "outage_ref", priority: 0, value: null, assignments: null, allowedOptions: [],
+    };
+    render(<WorkItemEditor item={item} etag='"5"' type={{ ...type, fields: [hiddenRequired], rules: [hide] } as ResolvedType} canReadPeople onDone={vi.fn()} />);
+    await user.selectOptions(screen.getByLabelText("Priority"), "2");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("ext.outage_ref: Outage reference is required.");
+  });
+
   it("needs a resolution code to resolve", async () => {
     const user = userEvent.setup();
     render(<WorkItemEditor item={item} etag='"5"' type={type} canReadPeople onDone={vi.fn()} />);
