@@ -15,6 +15,7 @@ import { WebhookPage, WebhooksPage } from "./WebhooksPage";
 import { MetadataPackagePage } from "./MetadataPackagePage";
 import { QuickActionsPage } from "./QuickActionsPage";
 import { DashboardPage } from "./DashboardPage";
+import { CmdbIdentificationPage } from "./CmdbIdentificationPage";
 import { CmdbImportPage } from "./CmdbImportPage";
 import { CiPage, CmdbPage, NewCiPage } from "./CmdbPage";
 import { HomeRedirect } from "./HomeRedirect";
@@ -123,6 +124,7 @@ const cmdbRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb", 
 const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/new", component: NewCiPage });
 
 const cmdbImportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/import", component: CmdbImportPage });
+const cmdbIdentificationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/identification", component: CmdbIdentificationPage });
 
 const ciRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -274,6 +276,7 @@ export const router = createRouter({
     cmdbRoute,
     newCiRoute,
     cmdbImportRoute,
+    cmdbIdentificationRoute,
     ciRoute,
     notificationsRoute,
     approvalsRoute,

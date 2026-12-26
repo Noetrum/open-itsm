@@ -396,7 +396,7 @@ export interface paths {
         };
         /** Integrations only: the item linked to this id in the calling integration's own system. */
         get: operations["GetConfigurationItemByExternalId"];
-        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag. */
+        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). When nothing is linked yet, the type's identification rules may find an unlinked item to link and replace (200); a rule matching several items or an already linked one is a 409. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag. */
         put: operations["UpsertConfigurationItemByExternalId"];
         post?: never;
         delete?: never;
@@ -414,7 +414,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Entries are independent; each result is created, updated or failed (with errors). */
+        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors). */
         post: operations["UpsertConfigurationItemsByExternalId"];
         delete?: never;
         options?: never;
@@ -469,6 +469,42 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/identification-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Types that declare their own identification rules, which let syncs recognize items they haven't linked yet. */
+        get: operations["ListIdentificationRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/identification-rules/{typeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A type's effective identification rules: its own (with an ETag) or its nearest ancestor's. */
+        get: operations["GetIdentificationRules"];
+        /** Declare a type's identification rules, or replace them (then If-Match is required). Up to 5 rules of 1-3 fields (name or extension field keys), tried in order when an upsert by external id finds nothing linked. Derived types inherit them. */
+        put: operations["SetIdentificationRules"];
+        post?: never;
+        /** Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match. */
+        delete: operations["DeleteIdentificationRules"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2306,7 +2342,7 @@ export interface components {
             item: components["schemas"]["CreateConfigurationItemRequest"];
         };
         /** @enum {unknown} */
-        CiBatchUpsertOutcome: "Created" | "Updated" | "Failed";
+        CiBatchUpsertOutcome: "Created" | "Updated" | "Failed" | "Matched";
         CiBatchUpsertRequest: {
             items: components["schemas"]["CiBatchUpsertEntry"][];
         };
@@ -2711,6 +2747,13 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        IdentificationRulesDto: {
+            typeKey: string;
+            declaredOn: null | string;
+            rules: string[][];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         ImportConfigurationItemsRequest: {
             rows: null | components["schemas"]["CreateConfigurationItemRequest"][];
             /** @default false */
@@ -3066,6 +3109,9 @@ export interface components {
         };
         SetClientPermissionsRequest: {
             permissions: null | string[];
+        };
+        SetIdentificationRulesRequest: {
+            rules: null | string[][];
         };
         SetLifecycleRequest: {
             statusListKey: string;
@@ -4998,6 +5044,161 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationRulesDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationRulesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetIdentificationRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationRulesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteIdentificationRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
             default: {

@@ -145,6 +145,12 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_configuration_items");
 
+                    b.HasIndex("Ext")
+                        .HasDatabaseName("ix_configuration_items_ext");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Ext"), "GIN");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Ext"), new[] { "jsonb_path_ops" });
+
                     b.HasIndex("LastSeenAt")
                         .HasDatabaseName("ix_configuration_items_last_seen_at")
                         .HasFilter("last_seen_at IS NOT NULL");
@@ -166,6 +172,43 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasDatabaseName("ix_configuration_items_type_key_status");
 
                     b.ToTable("configuration_items", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.IdentificationRuleSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<string[]>("Rules")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("rules");
+
+                    b.Property<string>("TypeKey")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("type_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identification_rules");
+
+                    b.HasIndex("TypeKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_identification_rules_type_key");
+
+                    b.ToTable("identification_rules", "cmdb");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.WorkItemLink", b =>

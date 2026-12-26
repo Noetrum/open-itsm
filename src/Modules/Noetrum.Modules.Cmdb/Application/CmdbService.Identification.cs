@@ -1,0 +1,308 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
+using Npgsql;
+
+namespace Noetrum.Modules.Cmdb.Application;
+
+/// <summary>A type's effective identification rules.</summary>
+/// <param name="DeclaredOn">The type that declares them (this type or an ancestor), or null when no type in the lineage does.</param>
+/// <param name="Rules">Tried in order; each is the fields (<c>name</c> or extension field keys) that must all match.</param>
+public sealed record IdentificationRulesDto(string TypeKey, string? DeclaredOn, IReadOnlyList<IReadOnlyList<string>> Rules, DateTimeOffset? UpdatedAt);
+
+/// <param name="Version">Set only when the rules are declared on this type.</param>
+public sealed record VersionedIdentificationRules(IdentificationRulesDto Rules, uint? Version);
+
+/// <param name="Rules">Up to 5 rules of 1-3 fields each. An empty list turns matching off for the type and the types derived from it.</param>
+public sealed record SetIdentificationRulesRequest(IReadOnlyList<IReadOnlyList<string>?>? Rules);
+
+/// <summary>Identification rules (reconciliation): admin-declared fields that let a sync recognize items it hasn't linked yet.</summary>
+public sealed partial class CmdbService
+{
+    /// <summary>Every type that declares its own rules.</summary>
+    public async Task<IReadOnlyList<IdentificationRulesDto>> ListIdentificationRulesAsync(CancellationToken cancellationToken)
+    {
+        var sets = await db.IdentificationRules.AsNoTracking().OrderBy(r => r.TypeKey).ToListAsync(cancellationToken);
+        return [.. sets.Select(s => new IdentificationRulesDto(s.TypeKey, s.TypeKey, s.Parse(), s.UpdatedAt))];
+    }
+
+    public async Task<CmdbResult<VersionedIdentificationRules>> GetIdentificationRulesAsync(string typeKey, CancellationToken cancellationToken)
+    {
+        if (await CiTypeAsync(typeKey, cancellationToken) is not { } type)
+        {
+            return TypeNotFound(typeKey);
+        }
+
+        var sets = await db.IdentificationRules.AsNoTracking().Where(r => type.Lineage.Contains(r.TypeKey)).ToListAsync(cancellationToken);
+        var effective = Nearest(type, sets);
+        return effective is null
+            ? new VersionedIdentificationRules(new IdentificationRulesDto(type.Key, null, [], null), null)
+            : new VersionedIdentificationRules(
+                new IdentificationRulesDto(type.Key, effective.TypeKey, effective.Parse(), effective.UpdatedAt),
+                effective.TypeKey == type.Key ? effective.Version : null);
+    }
+
+    /// <summary>Declares the type's own rules, or replaces them (then <paramref name="ifMatch"/> is required).</summary>
+    public async Task<CmdbResult<VersionedIdentificationRules>> SetIdentificationRulesAsync(
+        string typeKey, SetIdentificationRulesRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await CiTypeAsync(typeKey, cancellationToken) is not { } type)
+        {
+            return TypeNotFound(typeKey);
+        }
+
+        var fields = await catalog.GetFieldsAsync(type.Key, cancellationToken) ?? [];
+        var known = fields.Select(f => f.Key).Append(IdentificationRuleSet.NameField).ToHashSet(StringComparer.Ordinal);
+        if (ValidateRules(request.Rules, known) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var rules = IdentificationRuleSet.Format(request.Rules!.Select(r => r!));
+        var now = timeProvider.GetUtcNow();
+        var existing = await db.IdentificationRules.SingleOrDefaultAsync(r => r.TypeKey == type.Key, cancellationToken);
+        if (existing is null)
+        {
+            if (!string.IsNullOrWhiteSpace(ifMatch))
+            {
+                return CmdbError.PreconditionFailedBecause($"'{type.Key}' declares no identification rules yet, so If-Match can't match.");
+            }
+
+            existing = new IdentificationRuleSet(OrderedIds.Next(now), type.Key, rules, now);
+            db.IdentificationRules.Add(existing);
+        }
+        else if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return CmdbError.PreconditionRequired;
+        }
+        else if (!EntityTag.TryParse(ifMatch, out var expected) || expected != existing.Version)
+        {
+            return CmdbError.PreconditionFailed;
+        }
+        else
+        {
+            existing.Replace(rules, now);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CmdbError.PreconditionFailed;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Another admin declared them at the same moment.
+            return CmdbError.PreconditionFailed;
+        }
+
+        LogIdentificationRulesSet(logger, type.Key, rules.Length);
+        return new VersionedIdentificationRules(new IdentificationRulesDto(type.Key, type.Key, existing.Parse(), existing.UpdatedAt), existing.Version);
+    }
+
+    /// <summary>Removes the type's own rules, so it inherits its ancestors' again.</summary>
+    public async Task<CmdbResult<bool>> DeleteIdentificationRulesAsync(string typeKey, string? ifMatch, CancellationToken cancellationToken)
+    {
+        var existing = await db.IdentificationRules.SingleOrDefaultAsync(r => r.TypeKey == typeKey, cancellationToken);
+        if (existing is null)
+        {
+            return CmdbError.Of(CmdbErrorKind.NotFound, $"'{typeKey}' declares no identification rules.");
+        }
+
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return CmdbError.PreconditionRequired;
+        }
+
+        if (!EntityTag.TryParse(ifMatch, out var expected) || expected != existing.Version)
+        {
+            return CmdbError.PreconditionFailed;
+        }
+
+        db.IdentificationRules.Remove(existing);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CmdbError.PreconditionFailed;
+        }
+
+        LogIdentificationRulesRemoved(logger, typeKey);
+        return true;
+    }
+
+    internal static CmdbError? ValidateRules(IReadOnlyList<IReadOnlyList<string>?>? rules, IReadOnlySet<string> known)
+    {
+        if (rules is null)
+        {
+            return CmdbError.Invalid("rules", "Send the rules, or an empty list to turn matching off.");
+        }
+
+        if (rules.Count > IdentificationRuleSet.MaxRules)
+        {
+            return CmdbError.Invalid("rules", $"A type can have at most {IdentificationRuleSet.MaxRules} identification rules.");
+        }
+
+        var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < rules.Count; i++)
+        {
+            var path = $"rules[{i}]";
+            if (rules[i] is not { Count: > 0 and <= IdentificationRuleSet.MaxFieldsPerRule } rule)
+            {
+                Add(errors, path, $"A rule has 1-{IdentificationRuleSet.MaxFieldsPerRule} fields.");
+                continue;
+            }
+
+            if (rule.Any(f => f is null) || rule.Distinct(StringComparer.Ordinal).Count() != rule.Count)
+            {
+                Add(errors, path, "A rule names each field once.");
+                continue;
+            }
+
+            if (rule.FirstOrDefault(f => !known.Contains(f)) is { } unknown)
+            {
+                Add(errors, path, $"'{unknown}' isn't a field of this type. Use name or an extension field's key.");
+                continue;
+            }
+
+            // The same fields in another order would never match anything the first didn't.
+            if (!seen.Add(string.Join(',', rule.Order(StringComparer.Ordinal))))
+            {
+                Add(errors, path, "Another rule already uses these fields.");
+            }
+        }
+
+        return errors.Count > 0 ? CmdbError.Invalid(errors) : null;
+    }
+
+    /// <summary>
+    /// Finds the unlinked item of the request's type that the effective identification rules select, locking it for
+    /// the caller's transaction. Returns neither when no rule applies or matches, so the caller creates a new item.
+    /// A rule that matches several items, or an item already linked, is a conflict: claiming the wrong item or
+    /// another integration's item would silently merge two things.
+    /// </summary>
+    private async Task<(ConfigurationItem? Item, CmdbError? Error)> IdentifyAsync(
+        string source, CreateConfigurationItemRequest request, CancellationToken cancellationToken)
+    {
+        if (request.TypeKey is not { } typeKey || await CiTypeAsync(typeKey, cancellationToken) is not { IsAbstract: false } type)
+        {
+            return (null, null);
+        }
+
+        var sets = await db.IdentificationRules.AsNoTracking().Where(r => type.Lineage.Contains(r.TypeKey)).ToListAsync(cancellationToken);
+        if (Nearest(type, sets) is not { } set)
+        {
+            return (null, null);
+        }
+
+        var rules = set.Parse();
+        for (var i = 0; i < rules.Count; i++)
+        {
+            if (ProbeFor(rules[i], request) is not { } probe)
+            {
+                continue;
+            }
+
+            // FOR UPDATE queues a concurrent sync claiming the same item; it then sees the link and conflicts.
+            var json = probe.Ext.ToJsonString();
+            var matches = probe.Name is { } name
+                ? await db.Items.FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE i.type_key = {type.Key} AND i.ext @> {json}::jsonb AND i.name = {name} ORDER BY i.id LIMIT 2 FOR UPDATE")
+                    .ToListAsync(cancellationToken)
+                : await db.Items.FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE i.type_key = {type.Key} AND i.ext @> {json}::jsonb ORDER BY i.id LIMIT 2 FOR UPDATE")
+                    .ToListAsync(cancellationToken);
+            var fields = string.Join(", ", rules[i]);
+            switch (matches)
+            {
+                case []:
+                    continue;
+                case [var item] when item.ExternalSource is null:
+                    LogIdentified(logger, item.Id, i, source);
+                    return (item, null);
+                case [var item] when item.ExternalSource == source:
+                    LogIdentifyConflict(logger, i, source);
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item already linked to your external id '{item.ExternalId}'."));
+                case [_]:
+                    LogIdentifyConflict(logger, i, source);
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item another integration syncs, so it can't be linked to this one."));
+                default:
+                    LogIdentifyConflict(logger, i, source);
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches more than one {type.Key}. Link the right one by hand or make the rules stricter."));
+            }
+        }
+
+        return (null, null);
+    }
+
+    /// <summary>The values the rule compares, or null when the request leaves any of them out (then the rule is skipped).</summary>
+    internal static (JsonObject Ext, string? Name)? ProbeFor(IReadOnlyList<string> rule, CreateConfigurationItemRequest request)
+    {
+        var ext = new JsonObject();
+        string? name = null;
+        foreach (var field in rule)
+        {
+            if (field == IdentificationRuleSet.NameField)
+            {
+                name = request.Name?.Trim();
+                if (string.IsNullOrEmpty(name))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            // Only scalars identify an item: an empty string, a list or an object matches too loosely (containment).
+            if (request.Ext?[field] is not JsonValue value
+                || value.GetValueKind() is not (System.Text.Json.JsonValueKind.String or System.Text.Json.JsonValueKind.Number or System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
+                || (value.GetValueKind() == System.Text.Json.JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetValue<string>())))
+            {
+                return null;
+            }
+
+            ext[field] = value.DeepClone();
+        }
+
+        return (ext, name);
+    }
+
+    /// <summary>The rule set declared nearest the type in its lineage (its own, else its closest ancestor's).</summary>
+    private static IdentificationRuleSet? Nearest(TypeSchemaInfo type, IReadOnlyList<IdentificationRuleSet> sets)
+    {
+        for (var i = type.Lineage.Count - 1; i >= 0; i--)
+        {
+            if (sets.FirstOrDefault(s => s.TypeKey == type.Lineage[i]) is { } set)
+            {
+                return set;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<TypeSchemaInfo?> CiTypeAsync(string typeKey, CancellationToken cancellationToken) =>
+        await schemas.GetTypeAsync(typeKey, cancellationToken) is { Family: BaseFamily.ConfigurationItem } type ? type : null;
+
+    private static CmdbError TypeNotFound(string typeKey) => CmdbError.Of(CmdbErrorKind.NotFound, $"There is no configuration item type '{typeKey}'.");
+
+    [LoggerMessage(EventId = 12040, Level = LogLevel.Information, Message = "Identification rules of {TypeKey} set: {Count} rules")]
+    private static partial void LogIdentificationRulesSet(ILogger logger, string typeKey, int count);
+
+    [LoggerMessage(EventId = 12041, Level = LogLevel.Information, Message = "Identification rules of {TypeKey} removed")]
+    private static partial void LogIdentificationRulesRemoved(ILogger logger, string typeKey);
+
+    [LoggerMessage(EventId = 12042, Level = LogLevel.Information, Message = "Identification rule {Rule} matched configuration item {ItemId} for {Source}")]
+    private static partial void LogIdentified(ILogger logger, Guid itemId, int rule, string source);
+
+    [LoggerMessage(EventId = 12043, Level = LogLevel.Warning, Message = "Identification rule {Rule} matched an item {Source} can't claim")]
+    private static partial void LogIdentifyConflict(ILogger logger, int rule, string source);
+}

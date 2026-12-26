@@ -70,6 +70,43 @@ public sealed partial class CmdbService
                 return CmdbError.PreconditionFailedBecause($"Nothing is linked to '{externalId}' yet, so If-Match can't match.");
             }
 
+            // Before creating, recognize an unlinked item of the same type (made by people or an import) by the type's identification rules.
+            var (claim, identifyError) = await IdentifyAsync(source, request, cancellationToken);
+            if (identifyError is not null)
+            {
+                return identifyError;
+            }
+
+            if (claim is not null)
+            {
+                // Saved on its own first: the replace below reverts the entry when the sent fields change nothing.
+                claim.LinkExternal(source, externalId);
+                claim.MarkSeen(timeProvider.GetUtcNow(), always: true);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException ex) when (attempt == 0 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                {
+                    // A concurrent upsert of the same external id created or claimed an item first; retry as an update.
+                    await transaction.RollbackAsync(cancellationToken);
+                    db.ChangeTracker.Clear();
+                    LogExternalRace(logger, source, externalId);
+                    continue;
+                }
+
+                var claimed = await ReplaceAsync(claim, new UpdateConfigurationItemRequest(request.Name, request.Description, request.Status, request.OwnerGroupId, request.Ext),
+                    ifMatch: null, bySync: true, cancellationToken);
+                if (claimed.Value is not { } claimedValue)
+                {
+                    return claimed.Error ?? CmdbError.NotFound;
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                LogExternalClaimed(logger, claim.Id, source, externalId);
+                return new UpsertedConfigurationItem(claimedValue, Created: false, Matched: true);
+            }
+
             try
             {
                 var created = await CreateAsync(request, (source, externalId), cancellationToken);
@@ -106,6 +143,9 @@ public sealed partial class CmdbService
 
     [LoggerMessage(EventId = 12020, Level = LogLevel.Information, Message = "Created configuration item {ItemId} linked to {ExternalId} in {Source}")]
     private static partial void LogExternalLinked(ILogger logger, Guid itemId, string source, string externalId);
+
+    [LoggerMessage(EventId = 12022, Level = LogLevel.Information, Message = "Linked configuration item {ItemId} to {ExternalId} in {Source} by its identification rules")]
+    private static partial void LogExternalClaimed(ILogger logger, Guid itemId, string source, string externalId);
 
     [LoggerMessage(EventId = 12021, Level = LogLevel.Information, Message = "Upsert of {ExternalId} in {Source} raced another request; retrying as an update")]
     private static partial void LogExternalRace(ILogger logger, string source, string externalId);

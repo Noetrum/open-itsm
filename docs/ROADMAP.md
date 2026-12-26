@@ -265,8 +265,10 @@ several ways and mixed per environment:
 - **Reconciliation:** identification rules (serial number, MAC address, cloud resource id) match
   findings to existing CIs through external ids and upsert. Source precedence decides which source
   owns which attribute, and CIs that stop being seen are flagged as stale rather than deleted.
-  Built so far: batch upserts by external id, and a last-seen time per synced item with a stale filter
-  (`seenBefore`) in the API and the CMDB page.
+  Built so far: batch upserts by external id, a last-seen time per synced item with a stale filter
+  (`seenBefore`) in the API and the CMDB page, and identification rules per type that link unlinked
+  items by their field values (refusing ambiguous matches and other integrations' items). Source
+  precedence per attribute is still to come.
 - Everything is built on the public API and event feed, so customers and partners can write their
   own collectors.
 

@@ -65,13 +65,14 @@ public static class CmdbModule
         cmdb.MapPut("/items/external/{externalId}", CmdbEndpoints.UpsertExternal)
             .WithName("UpsertConfigurationItemByExternalId")
             .WithSummary("Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. "
-                + "If-Match is optional; the type can't change (409). Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag.")
+                + "If-Match is optional; the type can't change (409). When nothing is linked yet, the type's identification rules may find an unlinked item to link "
+                + "and replace (200); a rule matching several items or an already linked one is a 409. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag.")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapPost("/items/external", CmdbEndpoints.UpsertBatch)
             .WithName("UpsertConfigurationItemsByExternalId")
             .WithSummary("Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. "
-                + "Entries are independent; each result is created, updated or failed (with errors).")
+                + "Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors).")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapGet("/items/{id:guid}/relationships", CmdbEndpoints.ListRelationships)
@@ -93,6 +94,27 @@ public static class CmdbModule
             .WithName("ListConfigurationItemWorkItems")
             .WithSummary("Work items linked to the item, among those the caller may read.")
             .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/identification-rules", CmdbEndpoints.ListIdentificationRules)
+            .WithName("ListIdentificationRules")
+            .WithSummary("Types that declare their own identification rules, which let syncs recognize items they haven't linked yet.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/identification-rules/{typeKey}", CmdbEndpoints.GetIdentificationRules)
+            .WithName("GetIdentificationRules")
+            .WithSummary("A type's effective identification rules: its own (with an ETag) or its nearest ancestor's.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapPut("/identification-rules/{typeKey}", CmdbEndpoints.SetIdentificationRules)
+            .WithName("SetIdentificationRules")
+            .WithSummary("Declare a type's identification rules, or replace them (then If-Match is required). Up to 5 rules of 1-3 fields "
+                + "(name or extension field keys), tried in order when an upsert by external id finds nothing linked. Derived types inherit them.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapDelete("/identification-rules/{typeKey}", CmdbEndpoints.DeleteIdentificationRules)
+            .WithName("DeleteIdentificationRules")
+            .WithSummary("Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match.")
+            .RequirePermission(CorePermissions.CmdbManage);
 
         // ServiceDesk decides about the work item itself: reading needs read access, linking needs workitems.update.
         var workItem = api.MapGroup("/work-items/{id:guid}/configuration-items").WithTags("CMDB").RequirePermission(CorePermissions.CmdbRead);

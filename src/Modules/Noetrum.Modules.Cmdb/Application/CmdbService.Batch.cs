@@ -16,6 +16,9 @@ public enum CiBatchUpsertOutcome
     Created = 0,
     Updated = 1,
     Failed = 2,
+
+    /// <summary>An existing unlinked item was recognized by its type's identification rules, linked and updated.</summary>
+    Matched = 3,
 }
 
 /// <param name="Errors">Why the entry failed, by field (empty key for the entry as a whole).</param>
@@ -69,7 +72,7 @@ public sealed partial class CmdbService
             {
                 var result = await UpsertByExternalIdAsync(externalId, entry.Item, ifMatch: null, cancellationToken);
                 results.Add(result.Value is { } upserted
-                    ? new CiBatchUpsertResult(externalId, upserted.Created ? CiBatchUpsertOutcome.Created : CiBatchUpsertOutcome.Updated, upserted.Item.Item.Id)
+                    ? new CiBatchUpsertResult(externalId, upserted.Created ? CiBatchUpsertOutcome.Created : upserted.Matched ? CiBatchUpsertOutcome.Matched : CiBatchUpsertOutcome.Updated, upserted.Item.Item.Id)
                     : new CiBatchUpsertResult(externalId, CiBatchUpsertOutcome.Failed, null, result.Error?.Errors));
             }
             catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
@@ -85,12 +88,13 @@ public sealed partial class CmdbService
 
         var created = results.Count(r => r.Outcome == CiBatchUpsertOutcome.Created);
         var updated = results.Count(r => r.Outcome == CiBatchUpsertOutcome.Updated);
-        LogBatchUpsert(logger, created, updated, results.Count - created - updated);
+        var matched = results.Count(r => r.Outcome == CiBatchUpsertOutcome.Matched);
+        LogBatchUpsert(logger, created, updated, matched, results.Count - created - updated - matched);
         return new CiBatchUpsertResponse(results);
     }
 
-    [LoggerMessage(EventId = 12030, Level = LogLevel.Information, Message = "Configuration item batch upsert: {Created} created, {Updated} updated, {Failed} failed")]
-    private static partial void LogBatchUpsert(ILogger logger, int created, int updated, int failed);
+    [LoggerMessage(EventId = 12030, Level = LogLevel.Information, Message = "Configuration item batch upsert: {Created} created, {Updated} updated, {Matched} matched, {Failed} failed")]
+    private static partial void LogBatchUpsert(ILogger logger, int created, int updated, int matched, int failed);
 
     [LoggerMessage(EventId = 12031, Level = LogLevel.Warning, Message = "Batch upsert entry {ExternalId} couldn't be saved")]
     private static partial void LogBatchEntryFailed(ILogger logger, string externalId, Exception exception);

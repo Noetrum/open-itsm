@@ -1008,3 +1008,45 @@ export async function exportWorkItems(filter: string | undefined, q: string | un
   const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q } }, parseAs: "blob" });
   return unwrap(result as { data?: Blob; error?: unknown; response: Response });
 }
+
+export type IdentificationRules = Schemas["IdentificationRulesDto"];
+
+/** A configuration item type's effective identification rules; the ETag is set only when the type declares its own. */
+export function useIdentificationRules(typeKey: string) {
+  return useQuery({
+    queryKey: ["cmdb", "identification", typeKey],
+    enabled: typeKey !== "",
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/cmdb/identification-rules/{typeKey}", { params: { path: { typeKey } }, signal });
+      return { rules: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+/** Declares or replaces (with the ETag) a type's identification rules (needs cmdb.manage). */
+export function useSetIdentificationRules(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag, rules }: { etag: string | undefined; rules: string[][] }) =>
+      unwrap(
+        await api.PUT("/api/v1/cmdb/identification-rules/{typeKey}", {
+          params: { path: { typeKey }, header: etag === undefined ? undefined : { "If-Match": etag } },
+          body: { rules },
+        }),
+      ),
+    // Derived types inherit them, so every type's effective rules may have changed.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "identification"] }),
+  });
+}
+
+/** Removes a type's own identification rules so it inherits again. */
+export function useDeleteIdentificationRules(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (etag: string | undefined) => {
+      const result = await api.DELETE("/api/v1/cmdb/identification-rules/{typeKey}", { params: { path: { typeKey }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "identification"] }),
+  });
+}

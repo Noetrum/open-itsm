@@ -591,12 +591,27 @@ the items they're about.
     `cmdb.manage` can.
   - `POST /api/v1/cmdb/items/external` with `{"items": [{"externalId", "item"}]}` syncs up to 100
     items at once, each as the `PUT` above without `If-Match`. Entries succeed or fail on their own;
-    the 200 response gives each one's outcome (`Created`, `Updated`, or `Failed` with errors by field).
+    the 200 response gives each one's outcome (`Created`, `Updated`, `Matched`, or `Failed` with errors by field).
   - Each sync records when it last sent the item (`lastSeenAt`; unchanged resends update it at most
     hourly, with no event or audit entry, but a new ETag: an edit started before a sync passed may get 412 and need a reload). `GET /api/v1/cmdb/items?seenBefore=<time>` lists synced
     items not seen since then, so ones a discovery source stopped reporting can be reviewed and
     retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
     next sync; items made by people never do.
+- **Identification rules (reconciliation).** Items made by people or imported before a discovery
+  source arrives are recognized instead of duplicated:
+  - CMDB Managers declare up to 5 rules per type at `PUT /api/v1/cmdb/identification-rules/{typeKey}`
+    (`{"rules": [["serial_number"], ["mac_address", "name"]]}`), or on the CMDB page's
+    "Identification rules". A rule is 1-3 fields: `name` or extension field keys. Derived types use
+    their nearest ancestor's rules until they declare their own; an empty list turns matching off.
+    Replacing or removing (`DELETE`) them needs `If-Match`.
+  - When a sync's upsert finds nothing linked to its external id, the rules are tried in order. A rule
+    applies only if the sync sends a value (text, number or true/false) for each of its fields, and
+    matches items of the same type with exactly those values (case and format matter: normalize MAC
+    addresses and serial numbers in the sync).
+  - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
+    `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
+    or another integration), are refused with 409 rather than merged; the message doesn't reveal
+    another integration's id. No match creates a new item as before.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
   and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
   with 409.

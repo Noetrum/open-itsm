@@ -136,6 +136,47 @@ internal static class CmdbEndpoints
         return result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<CiBatchUpsertResponse>>(result.Error);
     }
 
+    public static async Task<Ok<IReadOnlyList<IdentificationRulesDto>>> ListIdentificationRules(CmdbService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListIdentificationRulesAsync(cancellationToken));
+
+    public static async Task<Results<Ok<IdentificationRulesDto>, ValidationProblem, ProblemHttpResult>> GetIdentificationRules(
+        string typeKey, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.GetIdentificationRulesAsync(typeKey, cancellationToken);
+        if (result.Value is not { } rules)
+        {
+            return ToProblem<Ok<IdentificationRulesDto>>(result.Error);
+        }
+
+        if (rules.Version is { } version)
+        {
+            response.Headers.ETag = EntityTag.Format(version);
+        }
+
+        return TypedResults.Ok(rules.Rules);
+    }
+
+    public static async Task<Results<Ok<IdentificationRulesDto>, ValidationProblem, ProblemHttpResult>> SetIdentificationRules(
+        string typeKey, SetIdentificationRulesRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.SetIdentificationRulesAsync(typeKey, request, ifMatch, cancellationToken);
+        if (result.Value is not { } rules)
+        {
+            return ToProblem<Ok<IdentificationRulesDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(rules.Version!.Value);
+        return TypedResults.Ok(rules.Rules);
+    }
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteIdentificationRules(
+        string typeKey, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteIdentificationRulesAsync(typeKey, ifMatch, cancellationToken);
+        return result.Error is null ? TypedResults.NoContent() : ToProblem<NoContent>(result.Error);
+    }
+
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)
         where TSuccess : IResult => error?.Kind switch

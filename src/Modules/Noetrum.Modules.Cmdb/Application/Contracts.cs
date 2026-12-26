@@ -86,4 +86,5 @@ public enum RelationshipDirection
 public sealed record LinkedWorkItemDto(Guid Id, string Number, string TypeKey, string Title, string Status, string StateCategory);
 
 /// <param name="Created"><c>true</c> when the upsert created the item.</param>
-public sealed record UpsertedConfigurationItem(VersionedConfigurationItem Item, bool Created);
+/// <param name="Matched">An existing unlinked item was recognized by its type's identification rules and linked.</param>
+public sealed record UpsertedConfigurationItem(VersionedConfigurationItem Item, bool Created, bool Matched = false);

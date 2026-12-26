@@ -64,6 +64,9 @@ export function CmdbPage() {
             <Link to="/cmdb/import" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
               Import CSV
             </Link>
+            <Link to="/cmdb/identification" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+              Identification rules
+            </Link>
             <Link to="/cmdb/new" className={linkButton}>
               New item
             </Link>

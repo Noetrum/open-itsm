@@ -54,3 +54,19 @@ export function extensionValues(ext: Readonly<Record<string, unknown>>, hidden: 
   }
   return result;
 }
+
+export const identificationLimits = { rules: 5, fieldsPerRule: 3 } as const;
+
+/** Mirrors the server's checks of identification rules, so mistakes show before saving. Null when they're fine. */
+export function checkIdentificationRules(rules: readonly (readonly string[])[]): string | null {
+  if (rules.length > identificationLimits.rules) return `A type can have at most ${identificationLimits.rules} rules.`;
+  const seen = new Set<string>();
+  for (const [i, rule] of rules.entries()) {
+    if (rule.length === 0 || rule.length > identificationLimits.fieldsPerRule) return `Rule ${i + 1} needs 1-${identificationLimits.fieldsPerRule} fields.`;
+    if (new Set(rule).size !== rule.length) return `Rule ${i + 1} names a field twice.`;
+    const fields = [...rule].sort().join(",");
+    if (seen.has(fields)) return `Rule ${i + 1} repeats another rule's fields.`;
+    seen.add(fields);
+  }
+  return null;
+}
