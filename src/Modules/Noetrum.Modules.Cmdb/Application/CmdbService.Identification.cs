@@ -51,13 +51,19 @@ public sealed partial class CmdbService
         string typeKey, SetIdentificationRulesRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (await RefuseIntegrationsAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         if (await CiTypeAsync(typeKey, cancellationToken) is not { } type)
         {
             return TypeNotFound(typeKey);
         }
 
         var fields = await catalog.GetFieldsAsync(type.Key, cancellationToken) ?? [];
-        var known = fields.Select(f => f.Key).Append(IdentificationRuleSet.NameField).ToHashSet(StringComparer.Ordinal);
+        var known = fields.Where(f => IdentifyingFieldTypes.Contains(f.Type) && f.Key != IdentificationRuleSet.NameField)
+            .Select(f => f.Key).Append(IdentificationRuleSet.NameField).ToHashSet(StringComparer.Ordinal);
         if (ValidateRules(request.Rules, known) is { } invalid)
         {
             return invalid;
@@ -110,6 +116,13 @@ public sealed partial class CmdbService
     /// <summary>Removes the type's own rules, so it inherits its ancestors' again.</summary>
     public async Task<CmdbResult<bool>> DeleteIdentificationRulesAsync(string typeKey, string? ifMatch, CancellationToken cancellationToken)
     {
+        if (await RefuseIntegrationsAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        // The type's canonical key when it exists; rules of a type deleted since are still removable by the key sent.
+        typeKey = (await CiTypeAsync(typeKey, cancellationToken))?.Key ?? typeKey;
         var existing = await db.IdentificationRules.SingleOrDefaultAsync(r => r.TypeKey == typeKey, cancellationToken);
         if (existing is null)
         {
@@ -171,7 +184,7 @@ public sealed partial class CmdbService
 
             if (rule.FirstOrDefault(f => !known.Contains(f)) is { } unknown)
             {
-                Add(errors, path, $"'{unknown}' isn't a field of this type. Use name or an extension field's key.");
+                Add(errors, path, $"'{unknown}' can't identify items of this type. Use name or the key of a text, number, choice or reference field.");
                 continue;
             }
 
@@ -191,18 +204,19 @@ public sealed partial class CmdbService
     /// A rule that matches several items, or an item already linked, is a conflict: claiming the wrong item or
     /// another integration's item would silently merge two things.
     /// </summary>
-    private async Task<(ConfigurationItem? Item, CmdbError? Error)> IdentifyAsync(
-        string source, CreateConfigurationItemRequest request, CancellationToken cancellationToken)
+    /// <returns><c>Raced</c> when a concurrent upsert of the same external id claimed the item first: retry as an update.</returns>
+    private async Task<(ConfigurationItem? Item, CmdbError? Error, bool Raced)> IdentifyAsync(
+        string source, string externalId, CreateConfigurationItemRequest request, CancellationToken cancellationToken)
     {
         if (request.TypeKey is not { } typeKey || await CiTypeAsync(typeKey, cancellationToken) is not { IsAbstract: false } type)
         {
-            return (null, null);
+            return (null, null, false);
         }
 
         var sets = await db.IdentificationRules.AsNoTracking().Where(r => type.Lineage.Contains(r.TypeKey)).ToListAsync(cancellationToken);
         if (Nearest(type, sets) is not { } set)
         {
-            return (null, null);
+            return (null, null, false);
         }
 
         var rules = set.Parse();
@@ -227,20 +241,22 @@ public sealed partial class CmdbService
                     continue;
                 case [var item] when item.ExternalSource is null:
                     LogIdentified(logger, item.Id, i, source);
-                    return (item, null);
+                    return (item, null, false);
+                case [var item] when item.ExternalSource == source && item.ExternalId == externalId:
+                    return (null, null, true);
                 case [var item] when item.ExternalSource == source:
                     LogIdentifyConflict(logger, i, source);
-                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item already linked to your external id '{item.ExternalId}'."));
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item already linked to your external id '{item.ExternalId}'."), false);
                 case [_]:
                     LogIdentifyConflict(logger, i, source);
-                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item another integration syncs, so it can't be linked to this one."));
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item another integration syncs, so it can't be linked to this one."), false);
                 default:
                     LogIdentifyConflict(logger, i, source);
-                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches more than one {type.Key}. Link the right one by hand or make the rules stricter."));
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches more than one {type.Key}. Link the right one by hand or make the rules stricter."), false);
             }
         }
 
-        return (null, null);
+        return (null, null, false);
     }
 
     /// <summary>The values the rule compares, or null when the request leaves any of them out (then the rule is skipped).</summary>
@@ -288,6 +304,20 @@ public sealed partial class CmdbService
 
         return null;
     }
+
+    /// <summary>
+    /// Field types whose values single out one item. Booleans, dates, people, groups and multi-choice fields would match
+    /// many items (refusing every sync) or never match a scalar.
+    /// </summary>
+    private static readonly HashSet<string> IdentifyingFieldTypes = new(["Text", "WholeNumber", "Number", "Choice", "Reference"], StringComparer.Ordinal);
+
+    /// <summary>
+    /// Integrations hold cmdb.manage to sync, but rules decide which items a sync may take over, so only people set them.
+    /// </summary>
+    private async Task<CmdbError?> RefuseIntegrationsAsync(CancellationToken cancellationToken) =>
+        (await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal
+            ? CmdbError.Forbidden("Identification rules are managed by people, not integrations.")
+            : null;
 
     private async Task<TypeSchemaInfo?> CiTypeAsync(string typeKey, CancellationToken cancellationToken) =>
         await schemas.GetTypeAsync(typeKey, cancellationToken) is { Family: BaseFamily.ConfigurationItem } type ? type : null;

@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: ["All"] })) } }),
   useTypes: () => ({ data: [{ key: "laptop", name: "Laptop", family: "ConfigurationItem", isAbstract: false }, { key: "incident", name: "Incident", family: "WorkItem", isAbstract: false }] }),
-  useType: () => ({ data: { key: "laptop", fields: [{ key: "serial", label: "Serial number" }, { key: "mac", label: "MAC address" }] } }),
+  useType: () => ({ data: { key: "laptop", fields: [{ key: "serial", label: "Serial number", type: "Text" }, { key: "mac", label: "MAC address", type: "Text" }, { key: "managed", label: "Managed", type: "Boolean" }] } }),
   useIdentificationRules: () => ({ isError: false, data: { rules: state.rules, etag: state.etag } }),
   useSetIdentificationRules: () => ({ mutate: state.save, isPending: false, error: null }),
   useDeleteIdentificationRules: () => ({ mutate: state.remove, isPending: false, error: null }),
@@ -46,6 +46,8 @@ describe("identification rules", () => {
     expect(screen.queryByRole("option", { name: "Incident" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    // Fields that can't single out an item aren't offered.
+    expect(screen.queryByRole("option", { name: "Managed" })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Rule 2 field 1"), "mac");
     await userEvent.selectOptions(screen.getByLabelText("Rule 2 field 2"), "name");
     await userEvent.click(screen.getByRole("button", { name: "Move rule 2 up" }));

@@ -842,6 +842,16 @@ export function useUpdateConfigurationItem() {
   });
 }
 
+/** Detaches an item from the integration that syncs it (people with cmdb.manage only). */
+export function useUnlinkConfigurationItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) =>
+      unwrap(await api.DELETE("/api/v1/cmdb/items/{id}/external", { params: { path: { id }, header: { "If-Match": etag } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
 export function useRelationships(id: string) {
   return useQuery({
     queryKey: ["cmdb", "relationships", id],

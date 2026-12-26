@@ -68,6 +68,7 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
         await Created("/api/v1/types", new { key = type, name = "Laptop", parentKey = "computer" });
         await Created($"/api/v1/types/{type}/fields", new { key = "serial", label = "Serial number", type = "Text" });
         await Created($"/api/v1/types/{type}/fields", new { key = "mac", label = "MAC address", type = "Text" });
+        await Created($"/api/v1/types/{type}/fields", new { key = "managed", label = "Managed", type = "Boolean" });
         await Created("/api/v1/types", new { key = derived, name = "Developer laptop", parentKey = type });
         return (type, derived);
     }
@@ -98,6 +99,11 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
 
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PutAsync(url, Body("serial"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PutAsync(url, Body("owner"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PutAsync(url, Body("managed"))).StatusCode);
+
+        // Syncs hold cmdb.manage, but rules decide what a sync may take over, so integrations can't set them.
+        var integration = await RegisterAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await integration.PutAsync(url, Body("serial"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PutAsync(url, Body("serial,serial"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PutAsync(url, Body("mac,name", "name,mac"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PutAsync(url, Body("serial", "mac", "name", "serial,mac", "serial,name", "mac,name"))).StatusCode);
@@ -116,6 +122,7 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
         Assert.Contains(await Manager.GetJsonAsync<List<IdentificationRulesDto>>(Rules), r => r.TypeKey == type);
 
         Assert.Equal(HttpStatusCode.PreconditionRequired, (await Manager.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await integration.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Manager.SendIfMatchAsync(HttpMethod.Delete, url, null, etag)).StatusCode);
         Assert.Null((await Manager.GetJsonAsync<IdentificationRulesDto>($"{Rules}/{derived}")).DeclaredOn);
     }
@@ -168,6 +175,15 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
         Assert.DoesNotContain($"a-{serial}", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
         Assert.Equal("lap-a.corp", (await Manager.GetJsonAsync<ConfigurationItemDto>($"{Items}/{bySerial}")).Name);
 
+        // A wrong link is undone by people, never by an integration; the item stays.
+        var current = await Manager.GetAsync($"{Items}/{bySerial}");
+        var unlink = $"{Items}/{bySerial}/external";
+        Assert.Equal(HttpStatusCode.Forbidden, (await discovery.SendIfMatchAsync(HttpMethod.Delete, unlink, null, current.Headers.ETag!.Tag)).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await Manager.DeleteAsync(unlink)).StatusCode);
+        var unlinked = await ItemAsync(await Manager.SendIfMatchAsync(HttpMethod.Delete, unlink, null, current.Headers.ETag!.Tag), HttpStatusCode.OK);
+        Assert.Equal((null, null, (DateTimeOffset?)null), (unlinked.ExternalSource, unlinked.ExternalId, unlinked.LastSeenAt));
+        Assert.Equal(HttpStatusCode.NotFound, (await discovery.GetAsync($"{Items}/external/a-{serial}")).StatusCode);
+
         // Without rules, a sync creates its own item as before.
         var rules = await Manager.GetAsync($"{Rules}/{type}");
         Assert.Equal(HttpStatusCode.NoContent, (await Manager.SendIfMatchAsync(HttpMethod.Delete, $"{Rules}/{type}", null, rules.Headers.ETag!.Tag)).StatusCode);
@@ -190,5 +206,15 @@ public sealed class CmdbIdentificationTests : IClassFixture<PostgresFixture>, ID
         Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
         Assert.NotNull((await Manager.GetJsonAsync<ConfigurationItemDto>($"{Items}/{manual}")).ExternalId);
+
+        // Retries of one external id racing each other all end on the same item.
+        var other = Unique("SN");
+        var target = await ManualAsync(type, "lap-2", new { serial = other });
+        var retries = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ =>
+            discovery.PutAsync($"{Items}/external/same-{other}", new { typeKey = type, name = "lap-2", ext = new { serial = other } })));
+        foreach (var response in retries)
+        {
+            Assert.Equal(target, (await ItemAsync(response, HttpStatusCode.OK)).Id);
+        }
     }
 }

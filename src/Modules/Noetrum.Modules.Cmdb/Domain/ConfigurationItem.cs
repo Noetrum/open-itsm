@@ -89,6 +89,9 @@ public sealed class ConfigurationItem
 
     public void LinkExternal(string source, string externalId) => (ExternalSource, ExternalId) = (source, externalId);
 
+    /// <summary>Detaches the item from its integration: it's then edited by people only, and never stale.</summary>
+    public void UnlinkExternal() => (ExternalSource, ExternalId, LastSeenAt) = (null, null, null);
+
     /// <summary>Records a sync sending the item. Unless <paramref name="always"/>, skipped (false) within <see cref="SeenResolution"/>.</summary>
     public bool MarkSeen(DateTimeOffset at, bool always)
     {

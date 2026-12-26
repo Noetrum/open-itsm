@@ -136,6 +136,19 @@ internal static class CmdbEndpoints
         return result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<CiBatchUpsertResponse>>(result.Error);
     }
 
+    public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> UnlinkExternal(
+        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.UnlinkExternalAsync(id, ifMatch, cancellationToken);
+        if (result.Value is not { } item)
+        {
+            return ToProblem<Ok<ConfigurationItemDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(item.Version);
+        return TypedResults.Ok(item.Item);
+    }
+
     public static async Task<Ok<IReadOnlyList<IdentificationRulesDto>>> ListIdentificationRules(CmdbService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListIdentificationRulesAsync(cancellationToken));
 

@@ -13,6 +13,7 @@ import {
   useRemoveRelationship,
   useType,
   useTypes,
+  useUnlinkConfigurationItem,
   useUpdateConfigurationItem,
   type CiStatus,
   type ConfigurationItem,
@@ -295,6 +296,7 @@ export function CiPage({ id }: { id: string }) {
   const types = useCiTypes();
   const item = useConfigurationItem(id);
   const update = useUpdateConfigurationItem();
+  const unlink = useUnlinkConfigurationItem();
   const type = useType(item.data?.item.typeKey ?? "");
   // Edit against the version the form opened with, so a background refetch can't move the ETag under the user.
   const [editing, setEditing] = useState<{ item: ConfigurationItem; etag: string | undefined } | null>(null);
@@ -327,6 +329,28 @@ export function CiPage({ id }: { id: string }) {
               Synced by {current.externalSource} as {current.externalId}
               {current.lastSeenAt ? `, last seen ${dateFormat.format(new Date(current.lastSeenAt))}` : ""}. Its next sync replaces changes made
               here.
+              {canManage && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="underline underline-offset-4 disabled:opacity-50"
+                    disabled={unlink.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Stop ${current.externalSource} syncing this item? Its next sync of ${current.externalId} creates or links another item.`)) {
+                        unlink.mutate({ id: current.id, etag });
+                      }
+                    }}
+                  >
+                    Unlink
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+          {unlink.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {unlink.error.message}
             </p>
           )}
         </div>

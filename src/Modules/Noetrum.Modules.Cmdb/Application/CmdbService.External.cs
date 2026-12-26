@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.SharedKernel.Concurrency;
 using Npgsql;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -71,17 +73,33 @@ public sealed partial class CmdbService
             }
 
             // Before creating, recognize an unlinked item of the same type (made by people or an import) by the type's identification rules.
-            var (claim, identifyError) = await IdentifyAsync(source, request, cancellationToken);
+            var (claim, identifyError, raced) = await IdentifyAsync(source, externalId, request, cancellationToken);
             if (identifyError is not null)
             {
                 return identifyError;
             }
 
+            if (raced && attempt == 0)
+            {
+                // A concurrent upsert of this external id claimed the item after the lookup above; now it's an update.
+                await transaction.RollbackAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+                LogExternalRace(logger, source, externalId);
+                continue;
+            }
+
+            if (raced)
+            {
+                return CmdbError.Conflict($"'{externalId}' changed while it was being synced; send it again.");
+            }
+
             if (claim is not null)
             {
                 // Saved on its own first: the replace below reverts the entry when the sent fields change nothing.
+                var linkedAt = timeProvider.GetUtcNow();
                 claim.LinkExternal(source, externalId);
-                claim.MarkSeen(timeProvider.GetUtcNow(), always: true);
+                claim.MarkSeen(linkedAt, always: true);
+                db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(claim.Id, claim.TypeKey, LinkedFields, claim.Status.ToString()), linkedAt);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);
@@ -127,6 +145,61 @@ public sealed partial class CmdbService
             }
         }
     }
+
+    /// <summary>
+    /// Detaches an item from the integration that syncs it, for example after an identification rule linked the wrong
+    /// item. Only people may: an integration could otherwise free another's items for itself. Its next sync of that
+    /// external id creates a new item (or, by the rules, links one again).
+    /// </summary>
+    public async Task<CmdbResult<VersionedConfigurationItem>> UnlinkExternalAsync(Guid id, string? ifMatch, CancellationToken cancellationToken)
+    {
+        if ((await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal)
+        {
+            return CmdbError.Forbidden("Only people can unlink an item from its integration.");
+        }
+
+        var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return CmdbError.NotFound;
+        }
+
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return CmdbError.PreconditionRequired;
+        }
+
+        if (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version)
+        {
+            return CmdbError.PreconditionFailed;
+        }
+
+        if (item.ExternalSource is not { } source)
+        {
+            return CmdbError.Conflict("No integration syncs this item.");
+        }
+
+        var now = timeProvider.GetUtcNow();
+        item.UnlinkExternal();
+        db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, LinkedFields, item.Status.ToString()), now);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CmdbError.PreconditionFailed;
+        }
+
+        LogExternalUnlinked(logger, id, source);
+        return await ToVersionedAsync(item, cancellationToken);
+    }
+
+    [LoggerMessage(EventId = 12023, Level = LogLevel.Information, Message = "Unlinked configuration item {ItemId} from {Source}")]
+    private static partial void LogExternalUnlinked(ILogger logger, Guid itemId, string source);
+
+    /// <summary>The fields a claim changes, reported in its update event.</summary>
+    private static readonly string[] LinkedFields = ["externalSource", "externalId"];
 
     private async Task<(string? Source, CmdbError? Error)> ExternalSourceAsync(string externalId, CancellationToken cancellationToken)
     {

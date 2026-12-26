@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 
+/** Field types the server accepts in rules: values that single out one item. */
+const identifyingFieldTypes = new Set(["Text", "WholeNumber", "Number", "Choice", "Reference"]);
+
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 interface FieldOption {
@@ -143,7 +146,10 @@ export function CmdbIdentificationPage() {
   const type = useType(typeKey);
   const rules = useIdentificationRules(typeKey);
   const fields: FieldOption[] = useMemo(
-    () => [{ key: "name", label: "Name" }, ...(type.data?.fields ?? []).map((f) => ({ key: f.key, label: f.label }))],
+    () => [
+      { key: "name", label: "Name" },
+      ...(type.data?.fields ?? []).filter((f) => identifyingFieldTypes.has(f.type) && f.key !== "name").map((f) => ({ key: f.key, label: f.label })),
+    ],
     [type.data],
   );
 

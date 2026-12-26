@@ -601,17 +601,23 @@ the items they're about.
   source arrives are recognized instead of duplicated:
   - CMDB Managers declare up to 5 rules per type at `PUT /api/v1/cmdb/identification-rules/{typeKey}`
     (`{"rules": [["serial_number"], ["mac_address", "name"]]}`), or on the CMDB page's
-    "Identification rules". A rule is 1-3 fields: `name` or extension field keys. Derived types use
-    their nearest ancestor's rules until they declare their own; an empty list turns matching off.
-    Replacing or removing (`DELETE`) them needs `If-Match`.
+    "Identification rules". A rule is 1-3 fields: `name`, or the keys of text, number, choice or
+    reference fields (values that single out one item). Derived types use their nearest ancestor's
+    rules until they declare their own; an empty list turns matching off. Replacing or removing
+    (`DELETE`) them needs `If-Match`. Integrations can't set them (403), though syncs hold
+    `cmdb.manage`: the rules decide which items a sync may take over.
   - When a sync's upsert finds nothing linked to its external id, the rules are tried in order. A rule
     applies only if the sync sends a value (text, number or true/false) for each of its fields, and
-    matches items of the same type with exactly those values (case and format matter: normalize MAC
-    addresses and serial numbers in the sync).
+    matches items of the same type with exactly those values as sent, before the type's rules run
+    (case and format matter, for the name too: normalize MAC addresses and serial numbers in the sync).
   - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
     `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
     or another integration), are refused with 409 rather than merged; the message doesn't reveal
-    another integration's id. No match creates a new item as before.
+    another integration's id. No match creates a new item as before. A claim raises `ci.updated` with
+    `externalSource` and `externalId` as the changed fields.
+  - A wrong link is undone by people with `cmdb.manage` (never integrations):
+    `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item
+    stays; that external id's next sync creates or links an item anew.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
   and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
   with 409.

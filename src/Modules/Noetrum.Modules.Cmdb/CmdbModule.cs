@@ -95,6 +95,12 @@ public static class CmdbModule
             .WithSummary("Work items linked to the item, among those the caller may read.")
             .RequirePermission(CorePermissions.CmdbRead);
 
+        cmdb.MapDelete("/items/{id:guid}/external", CmdbEndpoints.UnlinkExternal)
+            .WithName("UnlinkConfigurationItemExternalId")
+            .WithSummary("People only: detach an item from the integration that syncs it (for example one an identification rule linked by mistake). "
+                + "Requires If-Match; the item stays, and that external id's next sync creates or links an item anew.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
         cmdb.MapGet("/identification-rules", CmdbEndpoints.ListIdentificationRules)
             .WithName("ListIdentificationRules")
             .WithSummary("Types that declare their own identification rules, which let syncs recognize items they haven't linked yet.")
