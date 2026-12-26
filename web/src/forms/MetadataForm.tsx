@@ -1,9 +1,9 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
-import { FieldInput } from "./FieldInput";
+import { ExtensionFields } from "./ExtensionFields";
+import { FormRow } from "./FormRow";
 import { ItilFieldsInput } from "@/workItems/ItilFieldsInput";
 import { orderErrors, type CoreField, type ItilValues } from "@/workItems/itilModel";
 import type { PickedPerson } from "@/workItems/PersonPicker";
@@ -118,27 +118,7 @@ export function MetadataForm({
         />
       )}
 
-      {fields
-        .filter((field) => !evaluation.hidden.has(field.key))
-        .map((field) => {
-          const path = `ext.${field.key}`;
-          const id = `ext-${field.key}`;
-          const message = messageFor(path);
-          return (
-            <FormRow key={field.key} id={id} label={field.label} hint={field.description} required={evaluation.required.has(field.key)} message={message}>
-              <FieldInput
-                field={field}
-                id={id}
-                value={evaluation.ext[field.key]}
-                invalid={message !== undefined}
-                describedBy={message ? `${id}-message` : undefined}
-                disabled={evaluation.readOnly.has(field.key)}
-                options={evaluation.allowedOptions.get(field.key)}
-                onChange={(value) => setExt(field.key, value)}
-              />
-            </FormRow>
-          );
-        })}
+      <ExtensionFields fields={fields} evaluation={evaluation} messageFor={messageFor} onChange={setExt} />
 
       {recordError && (
         <p role="alert" className="text-sm text-destructive">
@@ -152,37 +132,5 @@ export function MetadataForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-interface FormRowProps {
-  id: string;
-  label: string;
-  hint?: string | null;
-  required?: boolean;
-  message?: string;
-  children: ReactNode;
-}
-
-function FormRow({ id, label, hint, required = false, message, children }: FormRowProps) {
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>
-        {label}
-        {required && (
-          <span className="text-destructive" aria-label="required">
-            {" "}
-            *
-          </span>
-        )}
-      </Label>
-      {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {message && (
-        <p id={`${id}-message`} className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
-    </div>
   );
 }

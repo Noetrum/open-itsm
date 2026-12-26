@@ -11,6 +11,7 @@ import {
   useMe,
   useRelationships,
   useRemoveRelationship,
+  useType,
   useTypes,
   useUpdateConfigurationItem,
   type CiStatus,
@@ -19,7 +20,7 @@ import {
 } from "@/api/queries";
 import { CiForm } from "@/cmdb/CiForm";
 import { CiPicker } from "@/cmdb/CiPicker";
-import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
+import { canManageCmdb, extensionDisplay, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -149,7 +150,7 @@ export function NewCiPage() {
             serverErrors={fieldErrors(create.error)}
             onSubmit={(values) =>
               create.mutate(
-                { typeKey: values.typeKey, name: values.name, description: values.description, status: values.status, ownerGroupId: null, ext: null },
+                { typeKey: values.typeKey, name: values.name, description: values.description, status: values.status, ownerGroupId: null, ext: values.ext },
                 { onSuccess: (item) => void navigate({ to: "/cmdb/$id", params: { id: item.id } }) },
               )
             }
@@ -268,7 +269,9 @@ export function CiPage({ id }: { id: string }) {
   const types = useCiTypes();
   const item = useConfigurationItem(id);
   const update = useUpdateConfigurationItem();
-  const [editing, setEditing] = useState(false);
+  const type = useType(item.data?.item.typeKey ?? "");
+  // Edit against the version the form opened with, so a background refetch can't move the ETag under the user.
+  const [editing, setEditing] = useState<{ item: ConfigurationItem; etag: string | undefined } | null>(null);
   const canManage = canManageCmdb(me.data);
 
   if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
@@ -282,7 +285,7 @@ export function CiPage({ id }: { id: string }) {
 
   const { item: current, etag } = item.data;
   const typeName = types.find((t) => t.key === current.typeKey)?.name ?? current.typeKey;
-  const ext = Object.entries(current.ext ?? {});
+  const ext = extensionDisplay(type.data?.fields ?? [], current.ext ?? null);
 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
@@ -300,7 +303,7 @@ export function CiPage({ id }: { id: string }) {
           )}
         </div>
         {canManage && !editing && (
-          <Button variant="outline" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing({ item: current, etag })}>
             Edit
           </Button>
         )}
@@ -314,7 +317,7 @@ export function CiPage({ id }: { id: string }) {
           )}
           <Card>
             <CiForm
-              initial={current}
+              initial={editing.item}
               types={types}
               submitting={update.isPending}
               serverErrors={fieldErrors(update.error)}
@@ -322,11 +325,11 @@ export function CiPage({ id }: { id: string }) {
                 update.mutate(
                   {
                     id,
-                    etag,
-                    // A full replace: keep the owner group and extension fields as they are.
-                    request: { name: values.name, description: values.description, status: values.status, ownerGroupId: current.ownerGroup?.id ?? null, ext: current.ext },
+                    etag: editing.etag,
+                    // A full replace: keep the owner group as it is.
+                    request: { name: values.name, description: values.description, status: values.status, ownerGroupId: editing.item.ownerGroup?.id ?? null, ext: values.ext },
                   },
-                  { onSuccess: () => setEditing(false) },
+                  { onSuccess: () => setEditing(null) },
                 )
               }
             />
@@ -337,10 +340,10 @@ export function CiPage({ id }: { id: string }) {
           {current.description ? <p className="whitespace-pre-wrap text-sm">{current.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
           {ext.length > 0 && (
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {ext.map(([key, value]) => (
+              {ext.map(({ key, label, text }) => (
                 <div key={key}>
-                  <dt className="text-xs text-muted-foreground">{key}</dt>
-                  <dd className="text-sm break-words">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="text-sm break-words">{text}</dd>
                 </div>
               ))}
             </dl>
