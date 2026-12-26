@@ -139,7 +139,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
       <Card className="grid gap-4">
         {!portal && editing && type.data ? (
-          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} onDone={() => setEditing(false)} />
+          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={permissions.includes("workitems.assign")} onDone={() => setEditing(false)} />
         ) : (
           <>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}

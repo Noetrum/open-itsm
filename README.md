@@ -240,7 +240,8 @@ priority. They differ by type, and derived types inherit them from their core ty
 - Rules can set the fields, and filters can query them.
 - In the web app, the new-item form asks for them (the portal asks only for category and subcategory, and
   records the channel as portal). A work item's page shows them, and people with `workitems.update` can
-  edit status, priority and the fields there. Picking requested-for needs `people.read`.
+  edit status, priority and the fields there. Picking requested-for needs `people.read`; changing the
+  assignment group and assignee also needs `workitems.assign`.
 
 ## Automation
 

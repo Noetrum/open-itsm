@@ -5,6 +5,7 @@ import { useUpdateWorkItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AssignmentInput, type Assignment } from "./AssignmentInput";
 import { ItilFieldsInput } from "./ItilFieldsInput";
 import { itilPatch, itilValuesOf, missingToResolve, orderErrors, statusOptions, type ItilValues } from "./itilModel";
 import type { PickedPerson } from "./PersonPicker";
@@ -22,6 +23,8 @@ interface WorkItemEditorProps {
   etag: string | undefined;
   type: ResolvedType;
   canReadPeople: boolean;
+  /** Holds workitems.assign in some scope; the server decides whether that scope covers this item. */
+  canAssign?: boolean;
   onDone: () => void;
 }
 
@@ -29,7 +32,7 @@ interface WorkItemEditorProps {
  * Edits status, priority and the type's built-in ITIL fields. Sends only what changed, as a merge
  * patch with If-Match. Resolving needs the resolution fields, which the server checks again.
  */
-export function WorkItemEditor({ item: current, etag: currentEtag, type, canReadPeople, onDone }: WorkItemEditorProps) {
+export function WorkItemEditor({ item: current, etag: currentEtag, type, canReadPeople, canAssign = false, onDone }: WorkItemEditorProps) {
   // Edit against the version the form opened with: a background refetch mustn't move the baseline
   // (or the ETag) under the user, or their save could silently overwrite someone else's change.
   const [{ item, etag }] = useState({ item: current, etag: currentEtag });
@@ -37,6 +40,7 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
   const [original] = useState(() => itilValuesOf(item));
   const [status, setStatus] = useState(item.status);
   const [priority, setPriority] = useState(item.priority);
+  const [assignment, setAssignment] = useState<Assignment>({ groupId: item.assignmentGroup?.id ?? null, assigneeId: item.assignee?.id ?? null });
   const [itil, setItil] = useState<ItilValues>(original);
   const [requestedFor, setRequestedFor] = useState<PickedPerson | null>(item.itil.requestedFor ?? null);
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
@@ -63,6 +67,8 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
     const patch: Record<string, unknown> = { ...itilPatch(fields, original, itil) };
     if (statusChanged) patch.status = status;
     if (priority !== item.priority) patch.priority = priority;
+    if (assignment.groupId !== (item.assignmentGroup?.id ?? null)) patch.assignmentGroupId = assignment.groupId;
+    if (assignment.assigneeId !== (item.assignee?.id ?? null)) patch.assigneeId = assignment.assigneeId;
     if (Object.keys(patch).length === 0) {
       setNothingChanged(true);
       return;
@@ -100,6 +106,9 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
           {errors.priority && <p className="text-sm text-destructive">{errors.priority}</p>}
         </div>
       </div>
+
+      {/* Choosing groups and members needs the directory; without it, assignment is shown in the summary only. */}
+      {canAssign && canReadPeople && <AssignmentInput value={assignment} onChange={setAssignment} errors={errors} />}
 
       {fields.length > 0 && (
         <ItilFieldsInput

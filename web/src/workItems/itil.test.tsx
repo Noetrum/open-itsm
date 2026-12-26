@@ -14,6 +14,12 @@ const mutate = vi.fn();
 let updateError: unknown = null;
 
 vi.mock("@/api/queries", () => ({
+  useGroups: () => ({ isPending: false, isError: false, data: [{ id: "g-1", key: "desk", name: "Service desk" }, { id: "g-2", key: "net", name: "Network" }] }),
+  useGroup: (id: string | null) => ({
+    isPending: false,
+    isError: false,
+    data: id === "g-1" ? { id, members: [{ personId: "a-1", displayName: "Nina Agent" }] } : id === "g-2" ? { id, members: [{ personId: "a-2", displayName: "Ned Network" }] } : undefined,
+  }),
   useUpdateWorkItem: () => ({ mutate, isPending: false, error: updateError }),
   usePeopleSearch: (search: string) => ({
     isPending: false,
@@ -220,6 +226,29 @@ describe("WorkItemEditor", () => {
 
     render(<WorkItemEditor item={item} etag='"5"' type={type} canReadPeople={false} onDone={vi.fn()} />);
     expect(screen.queryByLabelText("Requested for")).toBeNull();
+  });
+});
+
+describe("WorkItemEditor assignment", () => {
+  beforeEach(() => mutate.mockReset());
+
+  it("assigns a group, then a member of it, and clears the assignee when the group changes", async () => {
+    const user = userEvent.setup();
+    const assigned = { ...item, assignmentGroup: { id: "g-1", key: "desk", name: "Service desk" }, assignee: { id: "a-1", displayName: "Nina Agent" } };
+    render(<WorkItemEditor item={assigned} etag='"5"' type={type} canReadPeople canAssign onDone={vi.fn()} />);
+
+    expect(screen.getByLabelText("Assignee")).toHaveValue("a-1");
+    await user.selectOptions(screen.getByLabelText("Assignment group"), "g-2");
+    expect(screen.getByLabelText("Assignee")).toHaveValue("");
+    await user.selectOptions(screen.getByLabelText("Assignee"), "a-2");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mutate).toHaveBeenCalledWith({ etag: '"5"', patch: { assignmentGroupId: "g-2", assigneeId: "a-2" } }, expect.anything());
+  });
+
+  it("leaves assignment out without workitems.assign", () => {
+    render(<WorkItemEditor item={item} etag='"5"' type={type} canReadPeople onDone={vi.fn()} />);
+    expect(screen.queryByLabelText("Assignment group")).toBeNull();
   });
 });
 

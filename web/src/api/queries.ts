@@ -167,6 +167,26 @@ export function useUpdateWorkItem(id: string) {
   });
 }
 
+/** All groups (needs people.read). */
+export function useGroups(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ["groups"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/groups", { signal })),
+    enabled: options?.enabled ?? true,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** A group with its members (needs people.read). */
+export function useGroup(id: string | null) {
+  return useQuery({
+    queryKey: ["groups", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/groups/{id}", { params: { path: { id: id ?? "" } }, signal })),
+    enabled: id !== null,
+    staleTime: 60_000,
+  });
+}
+
 /** People matching a name or email (needs people.read). */
 export function usePeopleSearch(search: string) {
   return useQuery({
