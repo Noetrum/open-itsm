@@ -1,26 +1,26 @@
 import { useState } from "react";
-import { useAddNote, useQuickActionsForType, useUpdateWorkItem, type QuickAction } from "@/api/queries";
+import { useAddNote, useWorkItemCommandsForType, useUpdateWorkItem, type WorkItemCommand } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { quickActionError } from "@/quickActions/quickActionModel";
+import { workItemCommandError } from "@/workItemCommands/workItemCommandModel";
 
-type Failure = { action: QuickAction; message: string };
+type Failure = { action: WorkItemCommand; message: string };
 
 /**
  * One-click edits configured for the item's type, applied as the signed-in person with the item's ETag. An action
  * with a note opens it for editing first; the note is posted after the edit, as the person's own note.
  */
-export function QuickActions({ workItemId, typeKey, etag }: { workItemId: string; typeKey: string; etag: string | undefined }) {
-  const actions = useQuickActionsForType(typeKey);
+export function WorkItemCommands({ workItemId, typeKey, etag }: { workItemId: string; typeKey: string; etag: string | undefined }) {
+  const actions = useWorkItemCommandsForType(typeKey);
   const update = useUpdateWorkItem(workItemId);
   const addNote = useAddNote(workItemId);
-  const [drafting, setDrafting] = useState<{ action: QuickAction; note: string } | null>(null);
-  const [running, setRunning] = useState<QuickAction | null>(null);
+  const [drafting, setDrafting] = useState<{ action: WorkItemCommand; note: string } | null>(null);
+  const [running, setRunning] = useState<WorkItemCommand | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
 
   if (!actions.data || actions.data.length === 0) return null;
   const busy = running !== null;
 
-  const run = async (action: QuickAction, note: string) => {
+  const run = async (action: WorkItemCommand, note: string) => {
     setRunning(action);
     setFailure(null);
     try {
@@ -28,7 +28,7 @@ export function QuickActions({ workItemId, typeKey, etag }: { workItemId: string
         try {
           await update.mutateAsync({ etag, patch: action.patch });
         } catch (error) {
-          setFailure({ action, message: `“${action.name}” wasn't applied. ${quickActionError(error)}` });
+          setFailure({ action, message: `“${action.name}” wasn't applied. ${workItemCommandError(error)}` });
           return;
         }
       }
@@ -39,7 +39,7 @@ export function QuickActions({ workItemId, typeKey, etag }: { workItemId: string
           const applied = Object.keys(action.patch).length > 0 ? `“${action.name}” was applied, but its note wasn't added. ` : `The note for “${action.name}” wasn't added. `;
           // The edit is saved, so don't offer it again (its ETag is stale now); the note can be added by hand.
           setDrafting(null);
-          setFailure({ action, message: applied + quickActionError(error) });
+          setFailure({ action, message: applied + workItemCommandError(error) });
           return;
         }
       }
@@ -49,15 +49,15 @@ export function QuickActions({ workItemId, typeKey, etag }: { workItemId: string
     }
   };
 
-  const click = (action: QuickAction) => {
+  const click = (action: WorkItemCommand) => {
     if (action.noteTemplate) setDrafting({ action, note: action.noteTemplate });
     else void run(action, "");
   };
 
   return (
     <div className="grid gap-2">
-      <div role="group" aria-label="Quick actions" className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Quick actions</span>
+      <div role="group" aria-label="Commands" className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Commands</span>
         {actions.data.map((action) => (
           <Button key={action.key} variant="outline" size="sm" disabled={busy || drafting !== null} onClick={() => click(action)}>
             {running?.key === action.key ? "Applying…" : action.name}

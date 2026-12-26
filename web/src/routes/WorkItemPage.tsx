@@ -12,7 +12,7 @@ import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
 import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
-import { QuickActions } from "@/workItems/QuickActions";
+import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
@@ -164,7 +164,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
                     Edit
                   </Button>
                 </div>
-                <QuickActions workItemId={id} typeKey={workItem.typeKey} etag={etag} />
+                <WorkItemCommands workItemId={id} typeKey={workItem.typeKey} etag={etag} />
               </div>
             )}
           </>

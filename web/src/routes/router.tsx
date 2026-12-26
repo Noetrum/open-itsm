@@ -22,7 +22,7 @@ import {
   WebhookPage,
   WebhooksPage,
   MetadataPackagePage,
-  QuickActionsPage,
+  CommandsPage,
   DashboardPage,
   CmdbIdentificationPage,
   CmdbImportPage,
@@ -176,7 +176,7 @@ const approvalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ap
 
 const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboard", component: DashboardPage });
 
-const quickActionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/quick-actions", component: QuickActionsPage });
+const commandsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/commands", component: CommandsPage });
 const metadataPackageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/metadata-package", component: MetadataPackagePage });
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditLogPage });
 const emailIntakeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/email-intake", component: EmailIntakePage });
@@ -333,7 +333,7 @@ export const router = createRouter({
     notificationsRoute,
     approvalsRoute,
     changeCalendarRoute,
-    quickActionsRoute,
+    commandsRoute,
     metadataPackageRoute,
     auditRoute,
     emailIntakeRoute,

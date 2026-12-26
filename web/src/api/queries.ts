@@ -314,63 +314,63 @@ export function useDeleteApprovalPolicy() {
   });
 }
 
-export type QuickAction = Schemas["QuickActionDto"];
-export type QuickActionRequest = Schemas["CreateQuickActionRequest"];
+export type WorkItemCommand = Schemas["WorkItemCommandDto"];
+export type WorkItemCommandRequest = Schemas["CreateWorkItemCommandRequest"];
 export type NoteVisibility = Schemas["NoteVisibility"];
 
-/** The active quick actions for items of a type (needs workitems.update). */
-export function useQuickActionsForType(typeKey: string, options?: { enabled?: boolean }) {
+/** The active commands for items of a type (needs workitems.update). */
+export function useWorkItemCommandsForType(typeKey: string, options?: { enabled?: boolean }) {
   return useQuery({
     enabled: (options?.enabled ?? true) && typeKey !== "",
-    queryKey: ["quick-actions", "type", typeKey],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{typeKey}/quick-actions", { params: { path: { typeKey } }, signal })),
+    queryKey: ["commands", "type", typeKey],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{typeKey}/commands", { params: { path: { typeKey } }, signal })),
     staleTime: 60_000,
   });
 }
 
-/** Every quick action, for configuring them (needs metadata.manage). */
-export function useQuickActions() {
+/** Every command, for configuring them (needs metadata.manage). */
+export function useWorkItemCommands() {
   return useQuery({
-    queryKey: ["quick-actions", "all"],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/quick-actions", { signal })),
+    queryKey: ["commands", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/commands", { signal })),
   });
 }
 
-export function useQuickAction(key: string) {
+export function useWorkItemCommand(key: string) {
   return useQuery({
-    queryKey: ["quick-actions", "one", key],
+    queryKey: ["commands", "one", key],
     queryFn: async ({ signal }) => {
-      const result = await api.GET("/api/v1/quick-actions/{key}", { params: { path: { key } }, signal });
+      const result = await api.GET("/api/v1/commands/{key}", { params: { path: { key } }, signal });
       return { action: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
     },
   });
 }
 
-export function useSaveQuickAction() {
+export function useSaveWorkItemCommand() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ request, existing }: { request: QuickActionRequest; existing?: { etag: string | undefined } }) => {
-      if (existing === undefined) return unwrap(await api.POST("/api/v1/quick-actions", { body: request }));
+    mutationFn: async ({ request, existing }: { request: WorkItemCommandRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/commands", { body: request }));
       const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility } = request;
       return unwrap(
-        await api.PUT("/api/v1/quick-actions/{key}", {
+        await api.PUT("/api/v1/commands/{key}", {
           params: { path: { key }, header: { "If-Match": existing.etag } },
           body: { typeKey, name, patch, order, isActive, noteTemplate, noteVisibility },
         }),
       );
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quick-actions"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["commands"] }),
   });
 }
 
-export function useDeleteQuickAction() {
+export function useDeleteWorkItemCommand() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
-      const result = await api.DELETE("/api/v1/quick-actions/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      const result = await api.DELETE("/api/v1/commands/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quick-actions"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["commands"] }),
   });
 }
 

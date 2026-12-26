@@ -37,7 +37,7 @@ export const IntegrationsPage = page(() => import("./IntegrationsPage"), "Integr
 export const WebhookPage = page(() => import("./WebhooksPage"), "WebhookPage");
 export const WebhooksPage = page(() => import("./WebhooksPage"), "WebhooksPage");
 export const MetadataPackagePage = page(() => import("./MetadataPackagePage"), "MetadataPackagePage");
-export const QuickActionsPage = page(() => import("./QuickActionsPage"), "QuickActionsPage");
+export const CommandsPage = page(() => import("./CommandsPage"), "CommandsPage");
 export const DashboardPage = page(() => import("./DashboardPage"), "DashboardPage");
 export const CmdbIdentificationPage = page(() => import("./CmdbIdentificationPage"), "CmdbIdentificationPage");
 export const CmdbImportPage = page(() => import("./CmdbImportPage"), "CmdbImportPage");

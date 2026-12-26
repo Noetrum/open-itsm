@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
-import { describePatch, parsePatch } from "@/quickActions/quickActionModel";
-import { QuickActions } from "@/workItems/QuickActions";
-import { QuickActionsPage } from "@/routes/QuickActionsPage";
+import { describePatch, parsePatch } from "@/workItemCommands/workItemCommandModel";
+import { WorkItemCommands } from "@/workItems/WorkItemCommands";
+import { CommandsPage } from "@/routes/CommandsPage";
 
 const state = vi.hoisted(() => ({
   update: vi.fn(),
@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/queries", () => ({
-  useQuickActionsForType: () => ({ data: state.actions }),
+  useWorkItemCommandsForType: () => ({ data: state.actions }),
   useUpdateWorkItem: () => ({
     mutateAsync: async (args: unknown) => {
       state.update(args);
@@ -29,10 +29,10 @@ vi.mock("@/api/queries", () => ({
       if (state.noteError) throw state.noteError;
     },
   }),
-  useQuickActions: () => ({ isPending: false, isError: false, data: state.actions }),
-  useQuickAction: () => ({ isPending: true }),
-  useSaveQuickAction: () => ({ mutate: state.save, isPending: false, isError: false, error: null }),
-  useDeleteQuickAction: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useWorkItemCommands: () => ({ isPending: false, isError: false, data: state.actions }),
+  useWorkItemCommand: () => ({ isPending: true }),
+  useSaveWorkItemCommand: () => ({ mutate: state.save, isPending: false, isError: false, error: null }),
+  useDeleteWorkItemCommand: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useTypes: () => ({ data: [{ key: "incident", name: "Incident", family: "WorkItem" }, { key: "server", name: "Server", family: "ConfigurationItem" }] }),
 }));
 
@@ -51,7 +51,7 @@ const escalate = {
 const pendingVendor = { ...escalate, id: "a2", key: "pending_vendor", name: "Pending vendor", patch: { status: "pending" }, noteTemplate: "Waiting on the vendor." };
 const chased = { ...escalate, id: "a3", key: "chased", name: "Chased", patch: {}, noteTemplate: "Chased the requester.", noteVisibility: "Public" };
 
-describe("quick action model", () => {
+describe("command model", () => {
   it("accepts JSON objects of editable fields only", () => {
     expect(parsePatch('{"priority": 1}')).toEqual({ patch: { priority: 1 } });
     expect(parsePatch("{")).toHaveProperty("error");
@@ -59,7 +59,7 @@ describe("quick action model", () => {
     expect(parsePatch("{}")).toHaveProperty("error");
     expect(parsePatch("{}", { hasNote: true })).toEqual({ patch: {} });
     expect(parsePatch("", { hasNote: true })).toEqual({ patch: {} });
-    expect(parsePatch('{"title": "x"}')).toEqual({ error: "A quick action can't set title." });
+    expect(parsePatch('{"title": "x"}')).toEqual({ error: "A command can't set title." });
     // Indentation doesn't count against the limit.
     expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4000) } }, null, 8))).toHaveProperty("patch");
     expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4100) } }))).toHaveProperty("error");
@@ -67,7 +67,7 @@ describe("quick action model", () => {
   });
 });
 
-describe("QuickActions", () => {
+describe("WorkItemCommands", () => {
   beforeEach(() => {
     state.update.mockClear();
     state.addNote.mockClear();
@@ -77,7 +77,7 @@ describe("QuickActions", () => {
   });
 
   it("applies an action's patch with the item's ETag", async () => {
-    render(<QuickActions workItemId="w1" typeKey="incident" etag='"7"' />);
+    render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await userEvent.click(screen.getByRole("button", { name: "Escalate" }));
     expect(state.update).toHaveBeenCalledWith({ etag: '"7"', patch: escalate.patch });
     expect(state.addNote).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe("QuickActions", () => {
   it("offers an action's note for editing, then applies the patch and posts the note", async () => {
     state.actions = [pendingVendor];
     const user = userEvent.setup();
-    render(<QuickActions workItemId="w1" typeKey="incident" etag='"7"' />);
+    render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await user.click(screen.getByRole("button", { name: "Pending vendor" }));
     expect(state.update).not.toHaveBeenCalled();
     const note = screen.getByLabelText(/Internal note/);
@@ -101,7 +101,7 @@ describe("QuickActions", () => {
   it("applies without a note when it's cleared, and posts note-only actions without an edit", async () => {
     state.actions = [pendingVendor, chased];
     const user = userEvent.setup();
-    render(<QuickActions workItemId="w1" typeKey="incident" etag='"7"' />);
+    render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await user.click(screen.getByRole("button", { name: "Pending vendor" }));
     await user.clear(screen.getByLabelText(/Internal note/));
     await user.click(screen.getByRole("button", { name: "Apply “Pending vendor”" }));
@@ -119,7 +119,7 @@ describe("QuickActions", () => {
     state.actions = [pendingVendor];
     state.noteError = new ApiError(403, { title: "Forbidden", detail: "Internal notes need workitems.read_internal on this work item." });
     const user = userEvent.setup();
-    render(<QuickActions workItemId="w1" typeKey="incident" etag='"7"' />);
+    render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await user.click(screen.getByRole("button", { name: "Pending vendor" }));
     await user.click(screen.getByRole("button", { name: "Apply “Pending vendor”" }));
     expect(screen.getByRole("alert")).toHaveTextContent("“Pending vendor” was applied, but its note wasn't added.");
@@ -128,19 +128,19 @@ describe("QuickActions", () => {
 
   it("shows nothing without actions, and why one wasn't applied", async () => {
     state.actions = [];
-    const { unmount } = render(<QuickActions workItemId="w1" typeKey="incident" etag='"7"' />);
+    const { unmount } = render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
     unmount();
 
     state.actions = [escalate];
     state.updateError = new ApiError(412, { title: "Precondition failed" });
-    render(<QuickActions workItemId="w1" typeKey="incident" etag='"7"' />);
+    render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await userEvent.click(screen.getByRole("button", { name: "Escalate" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Someone else changed this item");
   });
 });
 
-describe("QuickActionsPage", () => {
+describe("CommandsPage", () => {
   beforeEach(() => {
     state.save.mockClear();
     state.actions = [escalate];
@@ -148,18 +148,18 @@ describe("QuickActionsPage", () => {
 
   it("doesn't let another action be opened while one is being edited", async () => {
     const user = userEvent.setup();
-    render(<QuickActionsPage />);
+    render(<CommandsPage />);
     await user.click(screen.getByRole("button", { name: "Edit Escalate" }));
     expect(screen.getByRole("button", { name: "Edit Escalate" })).toBeDisabled();
   });
 
   it("lists actions and creates one from a checked patch", async () => {
     const user = userEvent.setup();
-    render(<QuickActionsPage />);
+    render(<CommandsPage />);
     expect(screen.getByRole("row", { name: /Escalate/ })).toHaveTextContent("priority 1, assignmentGroupId g1");
 
-    await user.click(screen.getByRole("button", { name: "New quick action" }));
-    const form = screen.getByRole("form", { name: "New quick action" });
+    await user.click(screen.getByRole("button", { name: "New command" }));
+    const form = screen.getByRole("form", { name: "New command" });
     expect(screen.getByLabelText("Type")).not.toHaveTextContent("Server");
     await user.type(screen.getByLabelText("Key"), "pending_vendor");
     await user.type(screen.getByLabelText("Name"), "Pending vendor");
@@ -185,8 +185,8 @@ describe("QuickActionsPage", () => {
 
   it("saves a note-only action with its visibility", async () => {
     const user = userEvent.setup();
-    render(<QuickActionsPage />);
-    await user.click(screen.getByRole("button", { name: "New quick action" }));
+    render(<CommandsPage />);
+    await user.click(screen.getByRole("button", { name: "New command" }));
     await user.type(screen.getByLabelText("Key"), "chased");
     await user.type(screen.getByLabelText("Name"), "Chased");
     await user.clear(screen.getByLabelText(/Fields to set/));

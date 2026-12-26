@@ -69,12 +69,12 @@ function DashboardLink() {
   );
 }
 
-function QuickActionsLink() {
+function CommandsLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
   return (
-    <Link to="/quick-actions" className={navLink}>
-      Quick actions
+    <Link to="/commands" className={navLink}>
+      Commands
     </Link>
   );
 }
@@ -215,7 +215,7 @@ export function RootLayout() {
           <AutomationLink />
           <DashboardLink />
               <SlaLink />
-              <QuickActionsLink />
+              <CommandsLink />
               <MetadataPackageLink />
               <AuditLink />
               <IntegrationsLink />

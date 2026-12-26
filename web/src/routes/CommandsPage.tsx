@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
-import { useDeleteQuickAction, useQuickAction, useQuickActions, useSaveQuickAction, useTypes, type NoteVisibility, type QuickAction } from "@/api/queries";
+import { useDeleteWorkItemCommand, useWorkItemCommand, useWorkItemCommands, useSaveWorkItemCommand, useTypes, type NoteVisibility, type WorkItemCommand } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { describePatch, isValidActionKey, parsePatch, quickActionError, quickActionLimits } from "@/quickActions/quickActionModel";
+import { describePatch, isValidActionKey, parsePatch, workItemCommandError, workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
 
 const input = "h-9 rounded-md border bg-background px-2";
 
@@ -14,14 +14,14 @@ function useWorkItemTypes() {
   return (types.data ?? []).filter((t) => t.family === "WorkItem");
 }
 
-type FormProps = { initial?: QuickAction; etag?: string; onDone: () => void };
+type FormProps = { initial?: WorkItemCommand; etag?: string; onDone: () => void };
 
-function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
+function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
   // The version the form's values came from, fixed when it opens: a refetch mustn't pair old values with a newer
   // ETag, or saving would silently overwrite someone else's change instead of failing with 412.
   const [etag] = useState(shownEtag);
   const types = useWorkItemTypes();
-  const save = useSaveQuickAction();
+  const save = useSaveWorkItemCommand();
   const [key, setKey] = useState(initial?.key ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [typeKey, setTypeKey] = useState(initial?.typeKey ?? "incident");
@@ -32,12 +32,12 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
   const [noteVisibility, setNoteVisibility] = useState<NoteVisibility>(initial?.noteVisibility ?? "Internal");
   const [problem, setProblem] = useState<string | null>(null);
   const server = fieldErrors(save.error);
-  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? server.noteTemplate ?? quickActionError(save.error)) : null);
+  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? server.noteTemplate ?? workItemCommandError(save.error)) : null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const note = noteTemplate.trim();
-    if (note.length > quickActionLimits.note) return setProblem(`The note can be at most ${quickActionLimits.note} characters.`);
+    if (note.length > workItemCommandLimits.note) return setProblem(`The note can be at most ${workItemCommandLimits.note} characters.`);
     const parsed = parsePatch(patchText, { hasNote: note !== "" });
     if ("error" in parsed) return setProblem(parsed.error);
     if (!initial && !isValidActionKey(key)) return setProblem("The key is 2 to 63 lowercase letters, digits and underscores, starting with a letter.");
@@ -53,7 +53,7 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-3" aria-label={initial ? `Edit ${initial.name}` : "New quick action"}>
+    <form onSubmit={submit} className="grid gap-3" aria-label={initial ? `Edit ${initial.name}` : "New command"}>
       <div className="flex flex-wrap gap-3">
         {!initial && (
           <label className="grid gap-1.5 text-sm">
@@ -63,7 +63,7 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
         )}
         <label className="grid gap-1.5 text-sm">
           Name
-          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={quickActionLimits.name} />
+          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={workItemCommandLimits.name} />
         </label>
         <label className="grid gap-1.5 text-sm">
           Type
@@ -99,7 +99,7 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
             className="min-h-20 rounded-md border bg-background p-2 text-sm"
             value={noteTemplate}
             onChange={(e) => setNoteTemplate(e.target.value)}
-            maxLength={quickActionLimits.note}
+            maxLength={workItemCommandLimits.note}
             placeholder="Waiting on the vendor; next update by Friday."
           />
           <span className="text-xs text-muted-foreground">
@@ -133,21 +133,21 @@ function QuickActionForm({ initial, etag: shownEtag, onDone }: FormProps) {
 }
 
 /** Loads the action with its ETag so the edit or delete applies to the version shown. */
-function EditQuickAction({ actionKey, onDone }: { actionKey: string; onDone: () => void }) {
-  const action = useQuickAction(actionKey);
-  const remove = useDeleteQuickAction();
+function EditWorkItemCommand({ actionKey, onDone }: { actionKey: string; onDone: () => void }) {
+  const action = useWorkItemCommand(actionKey);
+  const remove = useDeleteWorkItemCommand();
   if (action.isPending) return <p className="text-muted-foreground">Loading…</p>;
   if (action.isError) return <p role="alert">{action.error.message}</p>;
   return (
     <div className="grid gap-3">
-      <QuickActionForm initial={action.data.action} etag={action.data.etag} onDone={onDone} />
+      <WorkItemCommandForm initial={action.data.action} etag={action.data.etag} onDone={onDone} />
       <div>
         <Button variant="outline" disabled={remove.isPending} onClick={() => remove.mutate({ key: actionKey, etag: action.data.etag }, { onSuccess: onDone })}>
           Delete
         </Button>
         {remove.isError && (
           <p role="alert" className="mt-2 text-sm text-destructive">
-            {quickActionError(remove.error)}
+            {workItemCommandError(remove.error)}
           </p>
         )}
       </div>
@@ -156,8 +156,8 @@ function EditQuickAction({ actionKey, onDone }: { actionKey: string; onDone: () 
 }
 
 /** Configuration Admins' list of one-click edits shown on work items. */
-export function QuickActionsPage() {
-  const actions = useQuickActions();
+export function CommandsPage() {
+  const actions = useWorkItemCommands();
   const types = useWorkItemTypes();
   const typeNames = new Map(types.map((t) => [t.key, t.name]));
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -166,16 +166,16 @@ export function QuickActionsPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Quick actions</h1>
+          <h1 className="text-xl font-semibold">Commands</h1>
           <p className="text-sm text-muted-foreground">
             One-click edits on work items of a type and the types derived from it. They&apos;re applied as the person clicking, so they never let anyone change more than they could
             by editing.
           </p>
         </div>
-        {editing === null && <Button onClick={() => setEditing("new")}>New quick action</Button>}
+        {editing === null && <Button onClick={() => setEditing("new")}>New command</Button>}
       </div>
       {editing !== null && (
-        <Card>{editing === "new" ? <QuickActionForm onDone={() => setEditing(null)} /> : <EditQuickAction key={editing} actionKey={editing} onDone={() => setEditing(null)} />}</Card>
+        <Card>{editing === "new" ? <WorkItemCommandForm onDone={() => setEditing(null)} /> : <EditWorkItemCommand key={editing} actionKey={editing} onDone={() => setEditing(null)} />}</Card>
       )}
       {actions.isPending ? (
         <p className="text-muted-foreground">Loading…</p>
@@ -184,7 +184,7 @@ export function QuickActionsPage() {
           {actions.error.message}
         </p>
       ) : actions.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No quick actions yet.</p>
+        <p className="text-sm text-muted-foreground">No commands yet.</p>
       ) : (
         <Table>
           <TableHeader>
