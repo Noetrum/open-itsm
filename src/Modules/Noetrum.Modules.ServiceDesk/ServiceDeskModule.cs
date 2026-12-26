@@ -23,6 +23,8 @@ public static class ServiceDeskModule
     {
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.TryAddScoped<WorkItemService>();
+        services.TryAddScoped<ApprovalService>();
+        services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
@@ -86,6 +88,60 @@ public static class ServiceDeskModule
             .WithName("AddWorkItemRelation")
             .WithSummary("Relate this work item to another. Needs workitems.update on this item and read access to the other. Adding an existing relation returns it.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        // Approvers may hold only workitems.approve, so these check access per approval rather than requiring read.
+        items.MapGet("/{id:guid}/approvals", ApprovalEndpoints.List)
+            .WithName("ListWorkItemApprovals")
+            .WithSummary("Approvals of a work item, newest first: stages, approvers and decisions. Approvers without read access see the approvals they're named on.")
+            .AllowAnyAuthenticatedUser();
+
+        items.MapPost("/{id:guid}/approvals", ApprovalEndpoints.Request)
+            .WithName("RequestWorkItemApproval")
+            .WithSummary("Request approval under the policy matching the change's type. Approvers of every stage are fixed now; the people the change is for and who asks can't approve it.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        items.MapPost("/{id:guid}/approvals/{approvalId:guid}/decisions", ApprovalEndpoints.Decide)
+            .WithName("DecideWorkItemApproval")
+            .WithSummary("Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment.")
+            .RequirePermission(CorePermissions.WorkItemsApprove);
+
+        items.MapPost("/{id:guid}/approvals/{approvalId:guid}/cancel", ApprovalEndpoints.Cancel)
+            .WithName("CancelWorkItemApproval")
+            .WithSummary("Withdraw a pending approval request, for example to change the plan first.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        api.MapGet("/approvals/mine", ApprovalEndpoints.Mine)
+            .WithTags("Work items")
+            .WithName("ListMyPendingApprovals")
+            .WithSummary("Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk.")
+            .RequirePermission(CorePermissions.WorkItemsApprove);
+
+        var policies = api.MapGroup("/approval-policies").WithTags("Approval policies");
+
+        policies.MapGet("/", ApprovalEndpoints.ListPolicies)
+            .WithName("ListApprovalPolicies")
+            .WithSummary("Which changes need approval, and the stages it goes through.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapGet("/{key}", ApprovalEndpoints.GetPolicy)
+            .WithName("GetApprovalPolicy")
+            .WithSummary("An approval policy. The ETag header is the version to send as If-Match.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapPost("/", ApprovalEndpoints.CreatePolicy)
+            .WithName("CreateApprovalPolicy")
+            .WithSummary("Add a policy for a change type. Only one active policy may cover each change type.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapPut("/{key}", ApprovalEndpoints.UpdatePolicy)
+            .WithName("UpdateApprovalPolicy")
+            .WithSummary("Replace a policy's name, change type, stages and active flag. Approvals already requested keep their stages. Requires If-Match.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
+
+        policies.MapDelete("/{key}", ApprovalEndpoints.DeletePolicy)
+            .WithName("DeleteApprovalPolicy")
+            .WithSummary("Delete a policy; changes of its type then need no approval. Requires If-Match.")
+            .RequirePermission(CorePermissions.ApprovalsManage);
 
         items.MapDelete("/{id:guid}/relations/{relationId:guid}", WorkItemEndpoints.RemoveRelation)
             .WithName("RemoveWorkItemRelation")

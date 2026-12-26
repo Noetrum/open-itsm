@@ -45,7 +45,7 @@ public static class BuiltInRoles
         "Team Lead",
         "Agent permissions plus assignment and reporting within their groups.",
         isPrivileged: false,
-        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group)]);
+        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group), new PermissionGrant(WorkItemsApprove)]);
 
     public static readonly RoleDefinition ServiceDeskManager = Role(
         "service_desk_manager",
@@ -58,12 +58,20 @@ public static class BuiltInRoles
         new(WorkItemsReadInternal, Scope.All),
         new(WorkItemsAssign, Scope.All),
         new(WorkItemsCreateOnBehalf),
+        new(WorkItemsApprove),
         new(PeopleRead),
         new(ReportsRead, Scope.All),
         new(QueuesManage),
         new(SlaManage),
         new(KnowledgeDraft),
         new(CmdbRead));
+
+    public static readonly RoleDefinition ChangeApprover = Role(
+        "change_approver",
+        "Change Approver",
+        "Approves or rejects changes they are named on (for example as a CAB member), seeing what each approval is for. Has no other access to ticket data.",
+        isPrivileged: false,
+        new PermissionGrant(WorkItemsApprove));
 
     public static readonly RoleDefinition KnowledgeManager = Role(
         "knowledge_manager",
@@ -89,7 +97,8 @@ public static class BuiltInRoles
         new(MetadataManage),
         new(RulesManage),
         new(SlaManage),
-        new(QueuesManage));
+        new(QueuesManage),
+        new(ApprovalsManage));
 
     public static readonly RoleDefinition IntegrationAdmin = Role(
         "integration_admin",
@@ -146,6 +155,7 @@ public static class BuiltInRoles
         Agent,
         TeamLead,
         ServiceDeskManager,
+        ChangeApprover,
         KnowledgeManager,
         CmdbManager,
         ConfigurationAdmin,

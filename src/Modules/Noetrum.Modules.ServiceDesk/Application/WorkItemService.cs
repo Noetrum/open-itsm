@@ -128,6 +128,11 @@ public sealed partial class WorkItemService(
 
         var ruleErrors = await ApplyRuleResultsAsync(item, prepared, cancellationToken);
         await ValidateRequestedForAsync(item, previous: null, ruleErrors, cancellationToken);
+        if (await ApprovalGate.RefusalAsync(db, item, previousStatus: null, previousChangeType: null, cancellationToken) is { } unapproved)
+        {
+            AddError(ruleErrors, "status", unapproved);
+        }
+
         if (ruleErrors.Count > 0)
         {
             return Invalid(ruleErrors);
@@ -377,6 +382,11 @@ public sealed partial class WorkItemService(
             {
                 AddError(ruleErrors, missing.Path, $"{missing.Label} is required to resolve or close this {item.CoreTypeKey.Replace('_', ' ')}.");
             }
+        }
+
+        if (await ApprovalGate.RefusalAsync(db, item, previousStatus, previous[CoreTypeFields.ChangeType]?.GetValue<string>(), cancellationToken) is { } unapproved)
+        {
+            AddError(ruleErrors, "status", unapproved);
         }
 
         if (ruleErrors.Count > 0)

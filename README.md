@@ -270,6 +270,43 @@ Adding needs `workitems.update` on the item and read access to the other one. Ea
 relations from both ends (`GET .../relations`), showing only those whose other item the caller can read.
 Either item can remove a relation. An item can have at most 200.
 
+## Change approval
+
+Changes that need approval can't start work (move to an Active or Resolved status) until they're
+approved. This is enforced on every save, including rules and automation. Closing (cancelling) a change
+never needs approval.
+
+**Policies** (`/api/v1/approval-policies`, `approvals.manage`: Configuration Admins) say which change
+types need approval and the stages it goes through. The defaults follow ITIL change enablement:
+
+| Change type | Approval |
+|-------------|----------|
+| `standard` | None: standard changes are pre-authorized |
+| `normal` | The team doing the work (members of the change's assignment group), then the change advisory board (group `cab`) |
+| `emergency` | The emergency change advisory board (group `ecab`) |
+
+Create the `cab` and `ecab` groups (or edit the policies) before requesting approval. A stage's
+approvers are the members of the item's assignment group, the members of a named group, or one named
+person. A policy can have up to 5 stages, and only one active policy may cover each change type.
+A change with no change type can't start work while any policy is active, so unclassified changes
+can't skip approval.
+
+**Requests.** `POST /api/v1/work-items/{id}/approvals` (needs `workitems.update` on the change) asks
+for approval under the matching policy. Every stage's approvers are fixed at that point, so later
+edits to the policy or to group memberships don't change it. The change's requester, its creator and
+whoever asks for approval are never its approvers (separation of duties). If a stage would have no
+approvers, the request is refused. There can be one pending request per change, and the requester can
+withdraw it (`POST .../approvals/{approvalId}/cancel`).
+
+**Decisions.** Stages run in order. One approval completes a stage. One rejection rejects the whole
+request and needs a comment. Deciding needs `workitems.approve` (Team Leads, Service Desk Managers and
+the Change Approver role for CAB members) and being one of the current stage's approvers:
+`POST .../approvals/{approvalId}/decisions` with `{"verdict": "Approved" | "Rejected", "comment": "…"}`.
+`GET /api/v1/approvals/mine` lists approvals waiting for the caller, with the change's plans, window
+and risk. Approvers who can't otherwise read the change (CAB members) see only that and the approvals
+they're named on. Events: `workitem.approval_requested`, `workitem.approval_decided` and
+`workitem.approval_completed`.
+
 ## Automation
 
 Automation rules run after a work item is saved, from the outbox, so a slow or failing rule never

@@ -1,0 +1,234 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Testing;
+
+namespace Noetrum.IntegrationTests;
+
+/// <summary>
+/// Change approval end to end: the seeded ITIL policies, stage by stage approval, separation of duties, the gate
+/// on starting work, and what approvers without other access can see.
+/// </summary>
+public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
+{
+    private const string WorkItems = "/api/v1/work-items";
+    private readonly PostgresFixture _postgres;
+    private readonly NoetrumFactory? _factory;
+    private readonly HttpClient? _http;
+
+    public ApprovalTests(PostgresFixture postgres)
+    {
+        _postgres = postgres;
+        if (postgres.ConnectionString is null)
+        {
+            return;
+        }
+
+        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _http = _factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _http?.Dispose();
+        _factory?.Dispose();
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ApiClient Root => new(_http!, IntegrationFactory.RootSubject);
+
+    private ApiClient DeskManager => new(_http!, "mia", "itsm-desk-managers");
+
+    private ApiClient ConfigAdmin => new(_http!, "cfg-admin", "itsm-config-admins");
+
+    private ApiClient User(string subject, string groups) => new(_http!, subject, groups, claims: $"name={subject}");
+
+    /// <summary>A group linked to an IdP group, so people join it by signing in with that group claim.</summary>
+    private async Task<(Guid Id, string ExternalId)> GroupAsync(string key)
+    {
+        var created = await Root.PostAsync("/api/v1/groups", new { key, name = key.ToUpperInvariant(), externalId = $"idp-{key}" });
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        return ((await created.Content.ReadFromJsonAsync<JsonObject>(Ct))!["id"]!.GetValue<Guid>(), $"idp-{key}");
+    }
+
+    private sealed record Cast(Guid TeamId, ApiClient Lead, Guid LeadId, ApiClient Cab, Guid CabId);
+
+    /// <summary>A team with one lead, and the CAB group (key <c>cab</c>, created once per database) with one member.</summary>
+    private async Task<Cast> CastAsync()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var team = await GroupAsync($"team-{suffix}");
+        var cabGroup = (await Root.GetJsonAsync<JsonArray>("/api/v1/groups")).Any(g => g!["key"]!.GetValue<string>() == "cab")
+            ? (Guid.Empty, "idp-cab")
+            : await GroupAsync("cab");
+        var lead = User($"lead-{suffix}", $"itsm-team-leads,{team.ExternalId}");
+        var cab = User($"cab-{suffix}", $"itsm-change-approvers,{cabGroup.Item2}");
+        return new Cast(team.Id, lead, await lead.PersonIdAsync(), cab, await cab.PersonIdAsync());
+    }
+
+    private async Task<(WorkItemDto Item, string ETag)> ChangeAsync(object body)
+    {
+        var response = await DeskManager.PostAsync(WorkItems, body);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return ((await response.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!, response.Headers.ETag!.Tag);
+    }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        Assert.True(response.StatusCode == expected, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        return (await response.Content.ReadFromJsonAsync<T>(ApiClient.Json, Ct))!;
+    }
+
+    private Task<HttpResponseMessage> StartWorkAsync(WorkItemDto item, string etag) =>
+        DeskManager.PatchAsync($"{WorkItems}/{item.Id}", """{"status":"in_progress"}""", etag);
+
+    [Fact]
+    public async Task A_normal_change_is_approved_by_its_team_then_the_cab_before_work_starts()
+    {
+        _postgres.SkipIfUnavailable();
+        var cast = await CastAsync();
+        var (change, etag) = await ChangeAsync(new { typeKey = "change", title = "Replace the core switch", changeType = "normal", assignmentGroupId = cast.TeamId, risk = 2, backoutPlan = "Swap back." });
+
+        var blocked = await StartWorkAsync(change, etag);
+        Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+        Assert.Contains("needs approval", await blocked.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        Assert.Equal(("normal_change", ApprovalStatus.Pending, 0), (approval.PolicyKey, approval.Status, approval.CurrentStage));
+        Assert.Equal([cast.LeadId], approval.Stages[0].Approvers.Select(a => a.Id));
+        Assert.Contains(cast.CabId, approval.Stages[1].Approvers.Select(a => a.Id));
+        Assert.Equal(["Pending", "Waiting"], approval.Stages.Select(s => s.Status));
+        Assert.Equal(HttpStatusCode.Conflict, (await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { })).StatusCode);
+
+        // The CAB's turn comes after the team's.
+        var decisions = $"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions";
+        Assert.Equal(HttpStatusCode.Forbidden, (await cast.Cab.PostAsync(decisions, new { verdict = "Approved" })).StatusCode);
+
+        var waiting = await cast.Lead.GetJsonAsync<List<PendingApprovalDto>>("/api/v1/approvals/mine");
+        var mine = Assert.Single(waiting, p => p.Approval.Id == approval.Id);
+        Assert.Equal(("Replace the core switch", "Swap back.", 2), (mine.Item.Title, mine.Item.BackoutPlan, mine.Item.Risk));
+        Assert.True(mine.Approval.CanDecide);
+
+        var afterTeam = await ReadAsync<ApprovalDto>(await cast.Lead.PostAsync(decisions, new { verdict = "Approved", comment = "Looks fine" }), HttpStatusCode.OK);
+        Assert.Equal((ApprovalStatus.Pending, 1), (afterTeam.Status, afterTeam.CurrentStage));
+        Assert.Equal(HttpStatusCode.Forbidden, (await cast.Lead.PostAsync(decisions, new { verdict = "Approved" })).StatusCode);
+        Assert.DoesNotContain(await cast.Lead.GetJsonAsync<List<PendingApprovalDto>>("/api/v1/approvals/mine"), p => p.Approval.Id == approval.Id);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await cast.Cab.PostAsync(decisions, new { verdict = "Rejected" })).StatusCode);
+        var approved = await ReadAsync<ApprovalDto>(await cast.Cab.PostAsync(decisions, new { verdict = "Approved" }), HttpStatusCode.OK);
+        Assert.Equal(ApprovalStatus.Approved, approved.Status);
+        Assert.Equal(["Approved", "Approved"], approved.Stages.Select(s => s.Status));
+        Assert.Equal("Looks fine", approved.Stages[0].Decisions.Single().Comment);
+        Assert.Equal(HttpStatusCode.Conflict, (await cast.Cab.PostAsync(decisions, new { verdict = "Approved" })).StatusCode);
+
+        var current = await DeskManager.GetAsync($"{WorkItems}/{change.Id}");
+        var started = await StartWorkAsync(change, current.Headers.ETag!.Tag);
+        Assert.True(started.StatusCode == HttpStatusCode.OK, await started.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Approvers_see_only_what_they_approve()
+    {
+        _postgres.SkipIfUnavailable();
+        var cast = await CastAsync();
+        var (change, _) = await ChangeAsync(new { typeKey = "change", title = "Patch the firewall", changeType = "normal", assignmentGroupId = cast.TeamId });
+        var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        var outsider = User($"other-{Guid.NewGuid():N}"[..14], "itsm-change-approvers");
+
+        // A CAB member holds only workitems.approve: no access to the item itself, only to its approvals.
+        Assert.NotEqual(HttpStatusCode.OK, (await cast.Cab.GetAsync($"{WorkItems}/{change.Id}")).StatusCode);
+        var listed = await ReadAsync<List<ApprovalDto>>(await cast.Cab.GetAsync($"{WorkItems}/{change.Id}/approvals"), HttpStatusCode.OK);
+        Assert.Equal(approval.Id, Assert.Single(listed).Id);
+        Assert.False(listed[0].CanDecide);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync($"{WorkItems}/{change.Id}/approvals")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.PostAsync($"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions", new { verdict = "Approved" })).StatusCode);
+        Assert.Empty(await outsider.GetJsonAsync<List<PendingApprovalDto>>("/api/v1/approvals/mine"));
+
+        // Approving doesn't come with the right to request or withdraw approval.
+        Assert.Equal(HttpStatusCode.Forbidden, (await cast.Cab.PostAsync($"{WorkItems}/{change.Id}/approvals/{approval.Id}/cancel", new { })).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_rejection_ends_the_request_and_the_people_involved_cannot_approve_it()
+    {
+        _postgres.SkipIfUnavailable();
+        var cast = await CastAsync();
+
+        // The lead raised this change, so they can't approve it, and no one else is in the team.
+        var (own, _) = await ChangeAsync(new { typeKey = "change", title = "Lead's own change", changeType = "normal", assignmentGroupId = cast.TeamId, requesterId = cast.LeadId });
+        var refused = await DeskManager.PostAsync($"{WorkItems}/{own.Id}/approvals", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("No one can give Team approval", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        var (change, etag) = await ChangeAsync(new { typeKey = "change", title = "Move the data centre", changeType = "normal", assignmentGroupId = cast.TeamId });
+        var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        var rejected = await ReadAsync<ApprovalDto>(
+            await cast.Lead.PostAsync($"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions", new { verdict = "Rejected", comment = "No backout plan." }), HttpStatusCode.OK);
+        Assert.Equal(ApprovalStatus.Rejected, rejected.Status);
+        Assert.Equal(["Rejected", "Waiting"], rejected.Stages.Select(s => s.Status));
+        Assert.Equal(HttpStatusCode.BadRequest, (await StartWorkAsync(change, etag)).StatusCode);
+
+        // A new request can follow, and the requester can withdraw it.
+        var again = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        var cancelled = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals/{again.Id}/cancel", new { }), HttpStatusCode.OK);
+        Assert.Equal(ApprovalStatus.Cancelled, cancelled.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await cast.Lead.PostAsync($"{WorkItems}/{change.Id}/approvals/{again.Id}/decisions", new { verdict = "Approved" })).StatusCode);
+        Assert.Equal([ApprovalStatus.Cancelled, ApprovalStatus.Rejected], (await DeskManager.GetJsonAsync<List<ApprovalDto>>($"{WorkItems}/{change.Id}/approvals")).Select(a => a.Status));
+
+        // Emergency changes go to the ECAB group, which doesn't exist here: refused, nothing guessed.
+        var (emergency, _) = await ChangeAsync(new { typeKey = "change", title = "Stop the leak", changeType = "emergency", assignmentGroupId = cast.TeamId });
+        var noEcab = await DeskManager.PostAsync($"{WorkItems}/{emergency.Id}/approvals", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, noEcab.StatusCode);
+        Assert.Contains("'ecab'", await noEcab.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Standard_changes_start_without_approval_but_unclassified_ones_do_not()
+    {
+        _postgres.SkipIfUnavailable();
+        var (standard, standardEtag) = await ChangeAsync(new { typeKey = "change", title = "Add a printer", changeType = "standard" });
+        var (unclassified, unclassifiedEtag) = await ChangeAsync(new { typeKey = "change", title = "Something" });
+
+        Assert.Equal(HttpStatusCode.OK, (await StartWorkAsync(standard, standardEtag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await DeskManager.PostAsync($"{WorkItems}/{standard.Id}/approvals", new { })).StatusCode);
+        var refused = await StartWorkAsync(unclassified, unclassifiedEtag);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("Set the change type", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // Reclassifying a change that already started needs approval too.
+        var current = await DeskManager.GetAsync($"{WorkItems}/{standard.Id}");
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PatchAsync($"{WorkItems}/{standard.Id}", """{"changeType":"normal"}""", current.Headers.ETag!.Tag)).StatusCode);
+
+        // Incidents aren't affected.
+        var incident = await DeskManager.PostAsync(WorkItems, new { typeKey = "incident", title = "Printer jam" });
+        Assert.Equal(HttpStatusCode.OK, (await DeskManager.PatchAsync($"{WorkItems}/{(await incident.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Id}", """{"status":"in_progress"}""", incident.Headers.ETag!.Tag)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Administrators_manage_approval_policies()
+    {
+        _postgres.SkipIfUnavailable();
+        var seeded = await ConfigAdmin.GetJsonAsync<List<ApprovalPolicyDto>>("/api/v1/approval-policies");
+        Assert.Equal(["emergency_change", "normal_change"], seeded.Select(p => p.Key).Where(k => k.EndsWith("_change", StringComparison.Ordinal)));
+        Assert.Equal(HttpStatusCode.Forbidden, (await DeskManager.GetAsync("/api/v1/approval-policies")).StatusCode);
+
+        var stages = new[] { new { key = "owner", name = "Service owner", source = "Person", personId = await DeskManager.PersonIdAsync() } };
+        Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "second_normal", name = "Second", changeType = "normal", stages })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad", name = "Bad", changeType = "minor", stages = Array.Empty<object>() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "bad", name = "Bad", changeType = "minor", stages = new[] { new { key = "g", name = "G", source = "Group" } } })).StatusCode);
+
+        var created = await ConfigAdmin.PostAsync("/api/v1/approval-policies", new { key = "minor_change", name = "Minor change", changeType = "minor", stages });
+        var policy = await ReadAsync<ApprovalPolicyDto>(created, HttpStatusCode.Created);
+        Assert.Equal((ApproverSource.Person, (string?)null), (policy.Stages[0].Source, policy.Stages[0].GroupKey));
+
+        var update = new { name = "Minor change", changeType = "minor", isActive = false, stages };
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await ConfigAdmin.PutAsync("/api/v1/approval-policies/minor_change", update)).StatusCode);
+        var updated = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, "/api/v1/approval-policies/minor_change", update, created.Headers.ETag!.Tag);
+        Assert.False((await ReadAsync<ApprovalPolicyDto>(updated, HttpStatusCode.OK)).IsActive);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, "/api/v1/approval-policies/minor_change", null, created.Headers.ETag!.Tag)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, "/api/v1/approval-policies/minor_change", null, updated.Headers.ETag!.Tag)).StatusCode);
+    }
+}

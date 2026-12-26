@@ -12,6 +12,9 @@ public static class WorkItemEvents
     public const string Updated = "workitem.updated";
     public const string StateChanged = "workitem.state_changed";
     public const string NoteAdded = "workitem.note_added";
+    public const string ApprovalRequested = "workitem.approval_requested";
+    public const string ApprovalDecided = "workitem.approval_decided";
+    public const string ApprovalCompleted = "workitem.approval_completed";
 
     /// <summary>Events about the item's own fields, which automation rules can trigger on.</summary>
     public static IReadOnlyList<string> All { get; } = [Created, Updated, StateChanged];
@@ -31,4 +34,10 @@ public static class WorkItemEvents
     /// <param name="TypeKey">Null only in events recorded before it was added.</param>
     /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>
     public sealed record StateChangedPayload(Guid Id, string FromStatus, string ToStatus, string StateCategory, EventCause? Cause = null, string? TypeKey = null, Guid? ActorId = null);
+
+    /// <param name="Id">The work item.</param>
+    /// <param name="Status">The approval's status after the event: <c>Pending</c>, <c>Approved</c>, <c>Rejected</c> or <c>Cancelled</c>.</param>
+    /// <param name="Stage">The stage awaiting a decision after the event (or the one that rejected it).</param>
+    /// <param name="ApproverIds">Who can decide that stage now; empty once the approval is complete.</param>
+    public sealed record ApprovalPayload(Guid Id, Guid ApprovalId, string TypeKey, string Status, int Stage, IReadOnlyList<Guid> ApproverIds, Guid? ActorId);
 }

@@ -22,6 +22,9 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
             .ToDictionaryAsync(p => p.Id, cancellationToken);
     }
 
+    public async Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
+        await db.Groups.AsNoTracking().Where(g => g.Key == key).Select(g => new GroupInfo(g.Id, g.Key, g.Name)).SingleOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ids);

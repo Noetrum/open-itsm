@@ -44,6 +44,8 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
         ["EmailIntake:RunWorker"] = "false",
         ["Security:GroupRoleMappings:itsm-auditors:0"] = "auditor",
         ["Security:GroupRoleMappings:itsm-agents:0"] = "agent",
+        ["Security:GroupRoleMappings:itsm-team-leads:0"] = "team_lead",
+        ["Security:GroupRoleMappings:itsm-change-approvers:0"] = "change_approver",
         ["Security:GroupRoleMappings:itsm-config-admins:0"] = "configuration_admin",
         ["Security:GroupRoleMappings:itsm-desk-managers:0"] = "service_desk_manager",
         ["Security:GroupRoleMappings:itsm-knowledge-managers:0"] = "knowledge_manager",
