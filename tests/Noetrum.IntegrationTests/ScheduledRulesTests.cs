@@ -9,6 +9,7 @@ using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Persistence.Outbox;
 using Noetrum.Testing;
+using Npgsql;
 
 namespace Noetrum.IntegrationTests;
 
@@ -169,6 +170,49 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
         await DrainAsync();
         Assert.Equal("Nudged", (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{match.Id}")).Description);
         Assert.Equal(2, (await AutomationAdmin.GetJsonAsync<AutomationRunPage>($"/api/v1/automation/runs?ruleKey={key}")).Items.Count);
+    }
+
+    [Fact]
+    public async Task A_delivery_another_instance_is_starting_is_skipped_until_the_next_turn()
+    {
+        _postgres.SkipIfUnavailable();
+        await GrantAutomationAdminAsync();
+        var type = await CreateTypeAsync();
+        var key = Unique("locked");
+        var filter = new Dictionary<string, object> { ["=="] = new object[] { new { var = "priority" }, 2 } };
+        Assert.Equal(HttpStatusCode.Created, (await AutomationAdmin.PostAsync("/api/v1/automation/rules", Rule(key, type, filter))).StatusCode);
+        Guid ruleId;
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            ruleId = await scope.ServiceProvider.GetRequiredService<AutomationDbContext>().Rules.Where(r => r.Key == key).Select(r => r.Id).SingleAsync(Ct);
+        }
+
+        var item = await CreateItemAsync(type, "Waiting", 2);
+        await DrainAsync();
+
+        // Stands in for another instance between its due check and recording its run (the handler's lock space).
+        await using var other = new NpgsqlConnection(_postgres.ConnectionString);
+        await other.OpenAsync(Ct);
+        await using (var hold = new NpgsqlCommand("SELECT pg_advisory_lock(4281684, hashtext(@key))", other))
+        {
+            hold.Parameters.AddWithValue("key", $"{ruleId:N}:{item.Id:N}");
+            await hold.ExecuteScalarAsync(Ct);
+        }
+
+        Assert.Equal(1, await RunSchedulerAsync());
+        await DrainAsync();
+        Assert.Null((await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Description);
+        Assert.Empty((await AutomationAdmin.GetJsonAsync<AutomationRunPage>($"/api/v1/automation/runs?ruleKey={key}")).Items);
+
+        await using (var release = new NpgsqlCommand("SELECT pg_advisory_unlock_all()", other))
+        {
+            await release.ExecuteScalarAsync(Ct);
+        }
+
+        await RewindSchedulesAsync();
+        Assert.Equal(1, await RunSchedulerAsync());
+        await DrainAsync();
+        Assert.Equal("Nudged", (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Description);
     }
 
     [Fact]
