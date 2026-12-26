@@ -61,6 +61,7 @@ describe("approval model", () => {
   it("labels and colors states, keeping unknown ones neutral", () => {
     expect(approvalStatusLabel("Cancelled")).toBe("Withdrawn");
     expect(approvalStatusLabel("Superseded")).toBe("Superseded by an edit");
+    expect(approvalStatusLabel("Expired")).toBe("Expired without a decision");
     expect(approvalStatusLabel("Escalated")).toBe("Escalated");
     expect(approvalTone("Approved")).toBe("success");
     expect(approvalTone("Escalated")).toBe("neutral");

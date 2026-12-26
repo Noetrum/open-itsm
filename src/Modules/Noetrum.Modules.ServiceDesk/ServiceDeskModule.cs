@@ -30,7 +30,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<WorkItemReportService>();
         services.AddOptions<ApprovalOptions>()
             .BindConfiguration(ApprovalOptions.SectionName)
-            .Validate(o => o.IsValid(), "Approvals:ReminderAfter must be 1 hour to 30 days, MaxReminders 0 to 10, and ReminderPollInterval 5 seconds to 1 hour.")
+            .Validate(o => o.IsValid(), "Approvals:ReminderAfter must be 1 hour to 30 days, MaxReminders 0 to 10, ReminderPollInterval 5 seconds to 1 hour, and ExpireAfter (if set) 1 hour to 90 days.")
             .ValidateOnStart();
         services.TryAddScoped<ApprovalReminderRunner>();
         services.AddHostedService<ApprovalReminderScheduler>();

@@ -12,6 +12,9 @@ public enum ApprovalStatus
 
     /// <summary>The change was edited materially (plans, window, risk, type, team) after approval was requested.</summary>
     Superseded = 4,
+
+    /// <summary>A stage waited longer than <c>Approvals:ExpireAfter</c> without a decision. Request approval again.</summary>
+    Expired = 5,
 }
 
 public enum ApprovalVerdict
@@ -138,6 +141,22 @@ public sealed class Approval
             CompletedAt = at;
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a pending request whose current stage has waited at least <paramref name="after"/> without a decision.
+    /// Unapproved work stays blocked (it fails closed); the requester asks again. Returns whether it expired.
+    /// </summary>
+    public bool ExpireIfDue(DateTimeOffset now, TimeSpan after)
+    {
+        if (Status != ApprovalStatus.Pending || now - (StageStartedAt ?? RequestedAt) < after)
+        {
+            return false;
+        }
+
+        Status = ApprovalStatus.Expired;
+        CompletedAt = now;
         return true;
     }
 

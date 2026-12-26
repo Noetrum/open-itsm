@@ -405,6 +405,7 @@ public sealed partial class ApprovalService(
             ApprovalStatus.Rejected => "Rejected",
             ApprovalStatus.Cancelled => "Cancelled",
             ApprovalStatus.Superseded => "Superseded",
+            ApprovalStatus.Expired => "Expired",
             _ => "Approved",
         };
     }

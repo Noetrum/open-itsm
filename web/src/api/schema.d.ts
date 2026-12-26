@@ -2104,7 +2104,7 @@ export interface components {
             decisions: components["schemas"]["ApprovalDecisionDto"][];
         };
         /** @enum {unknown} */
-        ApprovalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled" | "Superseded";
+        ApprovalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled" | "Superseded" | "Expired";
         ApprovalSubjectDto: {
             /** Format: uuid */
             id: string;

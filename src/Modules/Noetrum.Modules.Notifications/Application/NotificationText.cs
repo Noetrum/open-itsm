@@ -15,6 +15,7 @@ internal static class NotificationText
             {
                 "Approved" => $"{item.Number} was approved",
                 "Rejected" => $"{actorName} rejected {item.Number}",
+                "Expired" => $"The approval of {item.Number} expired without a decision; request it again",
                 _ => $"The approval of {item.Number} was superseded by an edit; request it again",
             },
             NotificationKind.Automation => Truncate(OneLine($"{ruleName ?? "Automation"} on {item.Number}"), Notification.SummaryMaxLength),

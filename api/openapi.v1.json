@@ -10602,7 +10602,8 @@
           "Approved",
           "Rejected",
           "Cancelled",
-          "Superseded"
+          "Superseded",
+          "Expired"
         ]
       },
       "ApprovalSubjectDto": {

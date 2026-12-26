@@ -16,8 +16,15 @@ public sealed class ApprovalOptions
 
     public TimeSpan ReminderPollInterval { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// How long a stage may wait for a decision before the request expires (the change stays unapproved and its
+    /// requester is told to ask again). Off when unset. Checked on the reminder poll.
+    /// </summary>
+    public TimeSpan? ExpireAfter { get; set; }
+
     internal bool IsValid() =>
         ReminderAfter >= TimeSpan.FromHours(1) && ReminderAfter <= TimeSpan.FromDays(30)
         && MaxReminders is >= 0 and <= 10
-        && ReminderPollInterval >= TimeSpan.FromSeconds(5) && ReminderPollInterval <= TimeSpan.FromHours(1);
+        && ReminderPollInterval >= TimeSpan.FromSeconds(5) && ReminderPollInterval <= TimeSpan.FromHours(1)
+        && (ExpireAfter is null || (ExpireAfter >= TimeSpan.FromHours(1) && ExpireAfter <= TimeSpan.FromDays(90)));
 }

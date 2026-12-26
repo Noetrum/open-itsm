@@ -376,6 +376,10 @@ Approvers of a stage that has waited a day are reminded (in the app and by email
 `ApprovalReminder` notifications), again each further day, at most three times per stage
 (`Approvals:ReminderAfter`, `Approvals:MaxReminders`; 0 turns them off). Reminders change nothing about
 the approval and aren't sent to integrations. `Approvals:RunReminders` turns them off in a process.
+Set `Approvals:ExpireAfter` (1 hour to 90 days; off by default) to end requests whose stage waits
+that long without a decision: the approval becomes `Expired` (`workitem.approval_completed`), the
+change stays unapproved, and the requester and assignee are told to request it again. Expiry runs on
+the reminder poll.
 `GET /api/v1/approvals/mine` lists approvals waiting for the caller, with the change's plans, window
 and risk. Approvers who can't otherwise read the change (CAB members) see only that and the approvals
 they're named on. Events: `workitem.approval_requested`, `workitem.approval_decided` and

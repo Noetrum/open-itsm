@@ -34,7 +34,7 @@ public enum NotificationKind
     /// <summary>To the approvers of a stage of a change's approval: their decision is needed.</summary>
     ApprovalRequested = 9,
 
-    /// <summary>To whoever asked for approval, and the assignee: the approval was approved, rejected or superseded.</summary>
+    /// <summary>To whoever asked for approval, and the assignee: the approval was approved, rejected, superseded or expired.</summary>
     ApprovalCompleted = 10,
 
     /// <summary>To the approvers of a stage that has waited long: their decision is still needed.</summary>

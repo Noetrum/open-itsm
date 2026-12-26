@@ -159,6 +159,47 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Stages_left_waiting_past_the_limit_expire_and_work_stays_blocked()
+    {
+        _postgres.SkipIfUnavailable();
+        using var factory = IntegrationFactory.Create(_postgres.ConnectionString!).WithSetting("Approvals:ExpireAfter", "3.00:00:00");
+        using var http = factory.CreateClient();
+        var desk = new ApiClient(http, "mia", "itsm-desk-managers");
+        var cast = await CastAsync();
+        var (change, _) = await ChangeAsync(new { typeKey = "change", title = "Rotate the certificates", changeType = "normal", assignmentGroupId = cast.TeamId, risk = 2 });
+        var approval = await ReadAsync<ApprovalDto>(await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { }), HttpStatusCode.Created);
+        await DispatchAsync();
+
+        async Task<int> ExpireAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>().ExpireAsync(Ct);
+        }
+
+        // Expiry is off unless configured.
+        await AgeStageAsync(approval.Id, TimeSpan.FromDays(4));
+        await using (var scope = _factory!.Services.CreateAsyncScope())
+        {
+            Assert.Equal(0, await scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>().ExpireAsync(Ct));
+        }
+
+        Assert.True(await ExpireAsync() >= 1);
+        var approvals = await desk.GetJsonAsync<List<ApprovalDto>>($"{WorkItems}/{change.Id}/approvals");
+        var expired = Assert.Single(approvals, a => a.Id == approval.Id);
+        Assert.Equal(ApprovalStatus.Expired, expired.Status);
+        Assert.Equal("Expired", expired.Stages[0].Status);
+        Assert.NotEqual(HttpStatusCode.OK, (await cast.Lead.PostAsync($"{WorkItems}/{change.Id}/approvals/{approval.Id}/decisions", new { verdict = "Approved" })).StatusCode);
+
+        // Work can't start on an expired approval; the requester is told and asks again.
+        var current = await desk.GetAsync($"{WorkItems}/{change.Id}");
+        Assert.Equal(HttpStatusCode.BadRequest, (await StartWorkAsync(change, current.Headers.ETag!.Tag)).StatusCode);
+        await DispatchAsync();
+        var mia = await NotificationsAsync(DeskManager);
+        Assert.Contains(mia, n => n.WorkItemId == change.Id && n.Kind == NotificationKind.ApprovalCompleted && n.Summary.Contains("expired", StringComparison.Ordinal));
+        Assert.Equal(HttpStatusCode.Created, (await DeskManager.PostAsync($"{WorkItems}/{change.Id}/approvals", new { })).StatusCode);
+    }
+
+    [Fact]
     public async Task A_normal_change_is_approved_by_its_team_then_the_cab_before_work_starts()
     {
         _postgres.SkipIfUnavailable();

@@ -37,7 +37,7 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>Note: a public note reaches the requester; any note reaches the assignee; a requester's note on an unassigned item reaches the group.</item>
 /// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
 /// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
-/// <item>Approval: a stage's approvers when it opens; whoever asked, and the assignee, when it's approved, rejected or superseded.</item>
+/// <item>Approval: a stage's approvers when it opens; whoever asked, and the assignee, when it's approved, rejected, superseded or expired.</item>
 /// </list>
 /// Nobody is notified of their own action, and each person gets at most one notification per event.
 /// </summary>
@@ -112,7 +112,7 @@ internal static class NotificationPlanner
 
                 break;
 
-            case WorkItemEvents.ApprovalCompleted when evt.Approval is { Status: "Approved" or "Rejected" or "Superseded" } done:
+            case WorkItemEvents.ApprovalCompleted when evt.Approval is { Status: "Approved" or "Rejected" or "Superseded" or "Expired" } done:
                 Add(done.RequestedById, NotificationKind.ApprovalCompleted);
                 Add(item.AssigneeId, NotificationKind.ApprovalCompleted);
                 break;

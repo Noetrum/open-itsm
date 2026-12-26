@@ -80,14 +80,72 @@ public sealed partial class ApprovalReminderRunner(
         return reminded;
     }
 
+    /// <summary>
+    /// Expires pending requests whose stage has waited <see cref="ApprovalOptions.ExpireAfter"/> without a decision,
+    /// raising <see cref="WorkItemEvents.ApprovalCompleted"/> with status Expired. Returns how many expired.
+    /// </summary>
+    public async Task<int> ExpireAsync(CancellationToken cancellationToken)
+    {
+        if (options.CurrentValue.ExpireAfter is not { } after)
+        {
+            return 0;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var dueBefore = now - after;
+        var due = await db.Approvals.AsNoTracking()
+            .Where(a => a.Status == ApprovalStatus.Pending && (a.StageStartedAt ?? a.RequestedAt) <= dueBefore)
+            .OrderBy(a => a.RequestedAt)
+            .Select(a => a.Id)
+            .Take(BatchSize)
+            .ToListAsync(cancellationToken);
+
+        var expired = 0;
+        foreach (var id in due)
+        {
+            db.ChangeTracker.Clear();
+            var approval = await db.Approvals.SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
+            if (approval is null || !approval.ExpireIfDue(now, after))
+            {
+                continue;
+            }
+
+            var typeKey = await db.WorkItems.AsNoTracking().Where(w => w.Id == approval.WorkItemId).Select(w => w.TypeKey).SingleOrDefaultAsync(cancellationToken);
+            if (typeKey is null)
+            {
+                continue;
+            }
+
+            db.EnqueueEvent(WorkItemEvents.ApprovalCompleted,
+                new WorkItemEvents.ApprovalPayload(approval.WorkItemId, id, typeKey, nameof(ApprovalStatus.Expired), approval.CurrentStage, [], ActorId: null, approval.RequestedById), now);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                expired++;
+                LogExpired(logger, id, approval.CurrentStage);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Decided (or cancelled) meanwhile: the decision stands.
+                LogRaced(logger, id);
+            }
+        }
+
+        db.ChangeTracker.Clear();
+        return expired;
+    }
+
+    [LoggerMessage(EventId = 4324, Level = LogLevel.Information, Message = "Approval {ApprovalId} expired waiting at stage {Stage}")]
+    private static partial void LogExpired(ILogger logger, Guid approvalId, int stage);
+
     [LoggerMessage(EventId = 4320, Level = LogLevel.Information, Message = "Reminded {ApproverCount} approvers of stage {Stage} of approval {ApprovalId} (reminder {Reminder})")]
     private static partial void LogReminded(ILogger logger, Guid approvalId, int stage, int approverCount, int reminder);
 
-    [LoggerMessage(EventId = 4321, Level = LogLevel.Debug, Message = "Approval {ApprovalId} changed while being reminded; skipped")]
+    [LoggerMessage(EventId = 4321, Level = LogLevel.Debug, Message = "Approval {ApprovalId} changed while being reminded or expired; skipped")]
     private static partial void LogRaced(ILogger logger, Guid approvalId);
 }
 
-/// <summary>Polls for approval reminders that are due (see <see cref="ApprovalReminderRunner"/>).</summary>
+/// <summary>Polls for approval reminders and expiries that are due (see <see cref="ApprovalReminderRunner"/>).</summary>
 internal sealed partial class ApprovalReminderScheduler(
     IServiceScopeFactory scopeFactory, IOptionsMonitor<ApprovalOptions> options, TimeProvider timeProvider, ILogger<ApprovalReminderScheduler> logger) : BackgroundService
 {
@@ -104,7 +162,9 @@ internal sealed partial class ApprovalReminderScheduler(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>().RunAsync(stoppingToken);
+                var runner = scope.ServiceProvider.GetRequiredService<ApprovalReminderRunner>();
+                await runner.RunAsync(stoppingToken);
+                await runner.ExpireAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
