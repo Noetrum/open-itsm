@@ -988,3 +988,17 @@ export function useImportMetadataPackage() {
     },
   });
 }
+
+export type AuditEntry = Schemas["AuditEntryDto"];
+
+export type AuditFilter = { entityType?: string; entityId?: string; actorId?: string; from?: string; to?: string };
+
+/** The audit log, newest first, narrowed by the filter. Readable with audit.read. */
+export function useAuditLog(filter: AuditFilter) {
+  return useInfiniteQuery({
+    queryKey: ["audit", filter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => unwrap(await api.GET("/api/v1/audit", { params: { query: { ...filter, before: pageParam, limit: 50 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}

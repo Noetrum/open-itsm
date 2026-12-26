@@ -1,0 +1,85 @@
+import type { AuditEntry, AuditFilter } from "@/api/queries";
+
+/** Audited entity types, offered as suggestions; the filter accepts any. */
+export const entityTypes = [
+  "servicedesk.work_item",
+  "servicedesk.note",
+  "servicedesk.work_item_relation",
+  "servicedesk.approval",
+  "servicedesk.approval_decision",
+  "servicedesk.approval_policy",
+  "servicedesk.external_ref",
+  "cmdb.item",
+  "cmdb.relationship",
+  "cmdb.work_item_link",
+  "kb.article",
+  "kb.article_revision",
+  "people.person",
+  "people.group",
+  "people.membership",
+  "access.role",
+  "access.role_assignment",
+  "integrations.client",
+  "integrations.api_key",
+  "integrations.allowed_network",
+  "integrations.allowed_origin",
+  "integrations.webhook",
+  "automation.rule",
+  "sla.policy",
+  "sla.calendar",
+  "metadata.type",
+  "metadata.field",
+  "metadata.rule",
+  "metadata.value_list",
+  "metadata.value_list_item",
+  "metadata.lifecycle",
+  "notifications.preference",
+] as const;
+
+export type AuditForm = { entityType: string; entityId: string; actorId: string; from: string; to: string };
+
+export const emptyForm: AuditForm = { entityType: "", entityId: "", actorId: "", from: "", to: "" };
+
+/** Turns the form (local date-times from datetime-local inputs) into an API filter, or explains what's wrong. */
+export function toFilter(form: AuditForm): { filter: AuditFilter } | { error: string } {
+  const filter: AuditFilter = {};
+  const entityType = form.entityType.trim();
+  const entityId = form.entityId.trim();
+  const actorId = form.actorId.trim();
+  if (entityType) filter.entityType = entityType;
+  if (entityId) {
+    if (!entityType) return { error: "Choose an entity type to filter by entity id." };
+    filter.entityId = entityId;
+  }
+  if (actorId) filter.actorId = actorId;
+  for (const key of ["from", "to"] as const) {
+    if (!form[key]) continue;
+    const time = new Date(form[key]);
+    if (Number.isNaN(time.getTime())) return { error: `The ${key} time isn't valid.` };
+    filter[key] = time.toISOString();
+  }
+  if (filter.from && filter.to && filter.from >= filter.to) return { error: "The end must be later than the start." };
+  return { filter };
+}
+
+const maxValueLength = 200;
+
+/** A changed value as short text: strings as they are, anything else as JSON. */
+export function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return "(none)";
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > maxValueLength ? `${text.slice(0, maxValueLength)}…` : text;
+}
+
+export type EntityRoute = "/work-items/$id" | "/cmdb/$id" | "/knowledge/$id";
+
+const entityRoutes: Readonly<Record<string, EntityRoute>> = {
+  "servicedesk.work_item": "/work-items/$id",
+  "cmdb.item": "/cmdb/$id",
+  "kb.article": "/knowledge/$id",
+};
+
+/** Where the app shows the audited record, for the types it has pages for (and not once it's deleted). */
+export function entityRoute(entry: Pick<AuditEntry, "entityType" | "action">): EntityRoute | undefined {
+  return entry.action === "Deleted" ? undefined : entityRoutes[entry.entityType];
+}

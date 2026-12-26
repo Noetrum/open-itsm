@@ -30,6 +30,8 @@ internal static class AuditEndpoints
     public const int MaxLimit = 200;
 
     /// <summary>Newest first. Pass <c>nextBefore</c> from the previous page as <c>before</c> to continue.</summary>
+    /// <param name="from">Entries at or after this time.</param>
+    /// <param name="to">Entries before this time.</param>
     public static async Task<Results<Ok<AuditPage>, ValidationProblem>> Query(
         AuditDbContext db,
         string? entityType,
@@ -37,6 +39,8 @@ internal static class AuditEndpoints
         string? actorId,
         Guid? before,
         int? limit,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
         CancellationToken cancellationToken)
     {
         var take = limit ?? DefaultLimit;
@@ -50,7 +54,25 @@ internal static class AuditEndpoints
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["entityType"] = ["entityType is required when filtering by entityId."] });
         }
 
+        if (from is { } start && to is { } end && start >= end)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["to must be later than from."] });
+        }
+
         var query = db.AuditEntries.AsNoTracking();
+
+        // Npgsql only writes UTC values to timestamptz parameters.
+        if (from is { } since)
+        {
+            var utc = since.ToUniversalTime();
+            query = query.Where(e => e.OccurredAt >= utc);
+        }
+
+        if (to is { } until)
+        {
+            var utc = until.ToUniversalTime();
+            query = query.Where(e => e.OccurredAt < utc);
+        }
         if (entityType is not null)
         {
             query = query.Where(e => e.EntityType == entityType);

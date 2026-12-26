@@ -3541,6 +3541,8 @@ export interface operations {
                 actorId?: string;
                 before?: string;
                 limit?: number;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;

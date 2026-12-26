@@ -226,6 +226,14 @@ and resolution timestamps rely on. Those categories are fixed once a lifecycle u
 recategorise a status, add a new one and deactivate the old. A work item left in a status its new
 lifecycle doesn't have can move to any active status, so it can always be repaired.
 
+## Audit log
+
+Every change to an audited record is logged, with what changed, who made it, and how. "How" covers the
+API, a business rule, an automation rule or an email. People with `audit.read` (the Auditor role) can
+search the log with `GET /api/v1/audit`, newest first. Filter by `entityType` and `entityId`, `actorId`,
+and a time range: `from` (inclusive) and `to` (exclusive), in any offset. The web app's **Audit** page does
+the same and links to work items, configuration items and articles.
+
 ## Metadata packages
 
 Metadata Admins can copy configuration between environments, such as from test to production.
