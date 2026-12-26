@@ -10224,7 +10224,8 @@
           "Resolved",
           "AlreadyResolved",
           "Ignored",
-          "Failed"
+          "Failed",
+          "Flapping"
         ]
       },
       "AlertResult": {
@@ -11507,6 +11508,13 @@
           },
           "filter": {
             "$ref": "#/components/schemas/JsonObject"
+          },
+          "repeatEveryMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

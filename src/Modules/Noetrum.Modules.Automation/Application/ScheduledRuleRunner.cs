@@ -124,7 +124,7 @@ public sealed partial class ScheduledRuleRunner(
 
         var ids = matches.Select(m => m.Id).ToList();
         var done = await ActedOnAsync(db, rule, ids, now, cancellationToken);
-        var toQueue = matches.Where(m => !AlreadyActedOn(done, m)).Take(settings.MaxScheduledItemsPerRun).ToList();
+        var toQueue = matches.Where(m => !AlreadyActedOn(done, m, rule.ScheduleRepeatMinutes, now)).Take(settings.MaxScheduledItemsPerRun).ToList();
         foreach (var match in toQueue)
         {
             db.EnqueueEvent(AutomationRule.ScheduledEvent, new ScheduledPayload(match.Id, rule.Id, rule.Key), now);
@@ -178,10 +178,14 @@ public sealed partial class ScheduledRuleRunner(
 
     /// <summary>
     /// Whether the rule already handled the item as it is now: a run is under way, or one finished after the item's
-    /// last change. Comparing with the finish time means the rule's own changes don't make it act again.
+    /// last change (and, for repeating rules, within the repeat interval). Comparing with the finish time means the
+    /// rule's own changes don't make it act again.
     /// </summary>
-    internal static bool AlreadyActedOn(Dictionary<Guid, (bool Running, DateTimeOffset? LastFinished)> done, WorkItemMatch match) =>
-        done.TryGetValue(match.Id, out var last) && (last.Running || last.LastFinished >= match.UpdatedAt);
+    internal static bool AlreadyActedOn(
+        Dictionary<Guid, (bool Running, DateTimeOffset? LastFinished)> done, WorkItemMatch match, int? repeatMinutes, DateTimeOffset now) =>
+        done.TryGetValue(match.Id, out var last)
+        && (last.Running
+            || (last.LastFinished >= match.UpdatedAt && (repeatMinutes is not { } repeat || last.LastFinished > now - TimeSpan.FromMinutes(repeat))));
 
     [LoggerMessage(EventId = 5200, Level = LogLevel.Information, Message = "Scheduled automation rule {RuleKey} matched {Matched} work items and queued {Queued}")]
     private static partial void LogRan(ILogger logger, string ruleKey, int matched, int queued);

@@ -15,6 +15,8 @@ export const scheduleTrigger = "schedule";
 // Matches the server (AutomationRuleService.MinScheduleMinutes and MaxScheduleMinutes).
 export const minScheduleMinutes = 15;
 export const maxScheduleMinutes = 10080;
+/** Longest repeat interval (30 days), as the server allows. */
+export const maxRepeatMinutes = 43200;
 
 /** A starting filter: items untouched for three days that aren't resolved or closed. */
 export const exampleScheduleFilter = JSON.stringify(
@@ -39,7 +41,8 @@ export function buildRequest(state: {
   conditionValid: boolean;
   drafts: readonly ActionDraft[];
   /** Set for scheduled rules: minutes between runs and the JSON Logic filter choosing items, as typed. */
-  schedule?: { everyMinutes: string; filter: string } | null;
+  /** `repeatEveryMinutes` empty acts once per item change. */
+  schedule?: { everyMinutes: string; filter: string; repeatEveryMinutes?: string } | null;
 }): { request: AutomationRuleRequest } | { error: string } {
   if (!keyPattern.test(state.key)) return { error: "Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter." };
   if (state.name.trim() === "") return { error: "Name is required." };
@@ -74,10 +77,15 @@ export function buildRequest(state: {
   };
 }
 
-function parseSchedule(input: { everyMinutes: string; filter: string }): { schedule: Schemas["AutomationScheduleDto"] } | { error: string } {
+function parseSchedule(input: { everyMinutes: string; filter: string; repeatEveryMinutes?: string }): { schedule: Schemas["AutomationScheduleDto"] } | { error: string } {
   const everyMinutes = Number(input.everyMinutes);
   if (!Number.isInteger(everyMinutes) || everyMinutes < minScheduleMinutes || everyMinutes > maxScheduleMinutes) {
     return { error: `Run every ${minScheduleMinutes} to ${maxScheduleMinutes} minutes.` };
+  }
+  const repeatText = input.repeatEveryMinutes?.trim() ?? "";
+  const repeatEveryMinutes = repeatText === "" ? null : Number(repeatText);
+  if (repeatEveryMinutes !== null && (!Number.isInteger(repeatEveryMinutes) || repeatEveryMinutes < everyMinutes || repeatEveryMinutes > maxRepeatMinutes)) {
+    return { error: `Repeat every ${everyMinutes} to ${maxRepeatMinutes} minutes (no more often than the rule runs), or leave it empty to act once per change.` };
   }
   let filter: unknown;
   try {
@@ -86,7 +94,7 @@ function parseSchedule(input: { everyMinutes: string; filter: string }): { sched
     filter = undefined;
   }
   if (typeof filter !== "object" || filter === null || Array.isArray(filter)) return { error: "The filter must be a JSON Logic object." };
-  return { schedule: { everyMinutes, filter: filter as Schemas["JsonObject"] } };
+  return { schedule: { everyMinutes, filter: filter as Schemas["JsonObject"], repeatEveryMinutes } };
 }
 
 /** A sample work-item record for the tester, in the shape rule conditions see. */

@@ -22,6 +22,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<ExternalRef> ExternalRefs => Set<ExternalRef>();
 
+    public DbSet<AlertEpisode> AlertEpisodes => Set<AlertEpisode>();
+
     public DbSet<WorkItemRelation> Relations => Set<WorkItemRelation>();
 
     public DbSet<Note> Notes => Set<Note>();
@@ -103,6 +105,19 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
         });
 
         ConfigureApprovals(modelBuilder);
+
+        modelBuilder.Entity<AlertEpisode>(episode =>
+        {
+            episode.ToTable("alert_episodes");
+            episode.HasKey(e => e.Id);
+            episode.Property(e => e.Id).ValueGeneratedNever();
+            episode.Property(e => e.Source).HasMaxLength(ExternalRef.SourceMaxLength);
+            episode.Property(e => e.AlertKey).HasMaxLength(ExternalRef.ExternalIdMaxLength);
+            episode.Property(e => e.ExternalId).HasMaxLength(ExternalRef.ExternalIdMaxLength);
+            episode.HasIndex(e => new { e.Source, e.ExternalId }).IsUnique();
+            episode.HasIndex(e => new { e.Source, e.AlertKey, e.OpenedAt });
+            episode.HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<ExternalRef>(reference =>
         {

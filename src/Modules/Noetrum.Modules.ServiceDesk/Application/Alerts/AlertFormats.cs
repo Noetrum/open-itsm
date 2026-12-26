@@ -18,7 +18,12 @@ public enum AlertAction
 /// episode find the same work item, and the next episode after a resolve opens a new one.
 /// </summary>
 /// <param name="Severity"><c>critical</c>, <c>error</c>, <c>warning</c> or <c>info</c>; anything else counts as unknown.</param>
-public sealed record NormalizedAlert(string DedupKey, AlertAction Action, string Title, string? Description, string? Severity);
+/// <param name="AlertKey">Names the alert across its episodes (say, Alertmanager's fingerprint), for the flap limit.</param>
+public sealed record NormalizedAlert(string DedupKey, AlertAction Action, string Title, string? Description, string? Severity, string? AlertKey = null)
+{
+    /// <summary>The alert's identity across episodes; without one, each episode stands alone.</summary>
+    public string Identity => AlertKey ?? DedupKey;
+}
 
 /// <summary>A payload that can't be read, with the JSON path of the problem.</summary>
 public sealed class AlertFormatException(string path, string message) : Exception(message)
@@ -74,7 +79,7 @@ public static class AlertFormats
             throw new AlertFormatException("title", "A triggered alert needs a title.");
         }
 
-        return new NormalizedAlert(dedupKey, action, title ?? dedupKey, Text(payload, "description"), Text(payload, "severity")?.ToLowerInvariant());
+        return new NormalizedAlert(dedupKey, action, title ?? dedupKey, Text(payload, "description"), Text(payload, "severity")?.ToLowerInvariant(), Text(payload, "alertKey"));
     }
 
     /// <summary>
@@ -127,7 +132,8 @@ public static class AlertFormats
                 action,
                 Text(annotations, "summary") is { } summary ? $"{name}: {summary}" : name,
                 description.Length == 0 ? null : description.ToString().TrimEnd(),
-                Text(labels, "severity")?.ToLowerInvariant()));
+                Text(labels, "severity")?.ToLowerInvariant(),
+                fingerprint));
         }
 
         return result;
@@ -167,7 +173,11 @@ public static class AlertFormats
             action,
             Text(essentials, "alertRule") ?? "Azure Monitor alert",
             description.Length == 0 ? null : description.ToString().TrimEnd(),
-            severity);
+            severity,
+            // Each firing gets a new alert id; the rule and what it fired on name the alert across them.
+            Text(essentials, "alertRule") is { } rule
+                ? rule + "|" + (essentials["alertTargetIDs"] is JsonArray ids ? string.Join(",", ids.Select(Scalar)) : string.Empty)
+                : null);
     }
 
     /// <summary>
@@ -207,7 +217,8 @@ public static class AlertFormats
             action,
             Text(payload, "title") ?? "Datadog alert",
             description.Length == 0 ? null : description.ToString().TrimEnd(),
-            severity);
+            severity,
+            id);
     }
 
     /// <summary>

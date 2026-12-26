@@ -2004,7 +2004,7 @@ export interface components {
             alerts: components["schemas"]["AlertResult"][];
         };
         /** @enum {unknown} */
-        AlertOutcome: "Created" | "Existing" | "Resolved" | "AlreadyResolved" | "Ignored" | "Failed";
+        AlertOutcome: "Created" | "Existing" | "Resolved" | "AlreadyResolved" | "Ignored" | "Failed" | "Flapping";
         AlertResult: {
             dedupKey: string;
             outcome: components["schemas"]["AlertOutcome"];
@@ -2327,6 +2327,8 @@ export interface components {
             /** Format: int32 */
             everyMinutes: number;
             filter: components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            repeatEveryMinutes?: null | number;
         };
         AutomationTestRequest: {
             record: components["schemas"]["JsonObject"];

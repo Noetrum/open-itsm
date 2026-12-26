@@ -31,6 +31,12 @@ public enum AlertOutcome
 
     /// <summary>The alert couldn't be applied; see the error.</summary>
     Failed = 5,
+
+    /// <summary>
+    /// The alert opened its hourly limit of incidents already, so this episode was noted on its latest incident
+    /// (<see cref="AlertResult.WorkItemId"/>) instead of opening another. Repeats of the episode change nothing.
+    /// </summary>
+    Flapping = 6,
 }
 
 /// <param name="WorkItemId">The alert's work item, when there is one.</param>
@@ -138,6 +144,20 @@ public sealed partial class WorkItemService
                 : new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, "This dedup key is linked to something other than an incident.");
         }
 
+        // A suppressed episode of a flapping alert was noted already; its repeats change nothing.
+        if (await db.AlertEpisodes.AsNoTracking().Where(e => e.Source == source && e.ExternalId == externalId).Select(e => new { e.WorkItemId, e.Suppressed }).SingleOrDefaultAsync(cancellationToken)
+            is { Suppressed: true } noted)
+        {
+            return new AlertResult(alert.DedupKey, AlertOutcome.Flapping, noted.WorkItemId);
+        }
+
+        var alertKey = AlertFormats.ExternalId(alert.Identity);
+        var now = timeProvider.GetUtcNow();
+        if (await FlappingIncidentAsync(source, alertKey, now, cancellationToken) is { } latest)
+        {
+            return await NoteFlappingAsync(source, alertKey, externalId, latest, alert, now, cancellationToken);
+        }
+
         var request = new CreateWorkItemRequest(
             typeKey,
             Truncate(alert.Title, WorkItem.TitleMaxLength),
@@ -151,9 +171,14 @@ public sealed partial class WorkItemService
         try
         {
             var created = await CreateAsync(request, new NewExternalRef(source, externalId), cancellationToken);
-            return created.Value is { } item
-                ? new AlertResult(alert.DedupKey, AlertOutcome.Created, item.Item.Id)
-                : new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, Describe(created.Error));
+            if (created.Value is not { } item)
+            {
+                return new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, Describe(created.Error));
+            }
+
+            db.AlertEpisodes.Add(new AlertEpisode(OrderedIds.Next(now), source, alertKey, externalId, item.Item.Id, suppressed: false, now));
+            await db.SaveChangesAsync(cancellationToken);
+            return new AlertResult(alert.DedupKey, AlertOutcome.Created, item.Item.Id);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -219,6 +244,42 @@ public sealed partial class WorkItemService
         return values?.Any(v => v.Key == ResolutionCodes.AlertCleared && v.IsActive) == true ? ResolutionCodes.AlertCleared : null;
     }
 
+    /// <summary>The alert's latest incident when it already opened its hourly limit of them, else null.</summary>
+    private async Task<Guid?> FlappingIncidentAsync(string source, string alertKey, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var limit = alertOptions.CurrentValue.MaxIncidentsPerHour;
+        if (limit == 0)
+        {
+            return null;
+        }
+
+        var opened = await db.AlertEpisodes.AsNoTracking()
+            .Where(e => e.Source == source && e.AlertKey == alertKey && !e.Suppressed && e.OpenedAt > now.AddHours(-1))
+            .OrderByDescending(e => e.OpenedAt)
+            .Select(e => e.WorkItemId)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+        return opened.Count >= limit ? opened[0] : null;
+    }
+
+    private async Task<AlertResult> NoteFlappingAsync(
+        string source, string alertKey, string externalId, Guid incidentId, NormalizedAlert alert, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var actor = await GetActorAsync(cancellationToken);
+        var item = await db.WorkItems.AsNoTracking().SingleOrDefaultAsync(w => w.Id == incidentId, cancellationToken);
+        if (item is null || actor.PersonId is not { } me || !WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item))
+        {
+            return new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, "The alert is flapping, and this integration may no longer change its latest incident.");
+        }
+
+        var limit = alertOptions.CurrentValue.MaxIncidentsPerHour;
+        var body = Truncate($"The alert fired again (\"{alert.Title}\") after opening {limit} incidents within an hour, so no new incident was opened. It's flapping: check the monitor's thresholds.", Note.BodyMaxLength);
+        db.AlertEpisodes.Add(new AlertEpisode(OrderedIds.Next(now), source, alertKey, externalId, incidentId, suppressed: true, now));
+        await SaveNoteAsync(Note.ByPerson(OrderedIds.Next(now), incidentId, body, NoteVisibility.Internal, me, now), item.TypeKey, cause: null, cancellationToken);
+        LogAlertFlapping(logger, source, alert.DedupKey, incidentId, limit);
+        return new AlertResult(alert.DedupKey, AlertOutcome.Flapping, incidentId);
+    }
+
     private async Task<bool> IsIncidentAsync(Guid id, CancellationToken cancellationToken) =>
         await db.WorkItems.AsNoTracking().AnyAsync(w => w.Id == id && w.CoreTypeKey == "incident", cancellationToken);
 
@@ -250,6 +311,9 @@ public sealed partial class WorkItemService
 
     [LoggerMessage(EventId = 4191, Level = LogLevel.Information, Message = "Alert {DedupKey} from integration {Source}: {Outcome} (work item {WorkItemId})")]
     private static partial void LogAlertApplied(ILogger logger, string source, string dedupKey, AlertOutcome outcome, Guid? workItemId);
+
+    [LoggerMessage(EventId = 4196, Level = LogLevel.Warning, Message = "Alert {DedupKey} from integration {Source} is flapping (over {Limit} incidents an hour); noted on work item {WorkItemId}")]
+    private static partial void LogAlertFlapping(ILogger logger, string source, string dedupKey, Guid workItemId, int limit);
 
     [LoggerMessage(EventId = 4192, Level = LogLevel.Warning, Message = "Alert {DedupKey} from integration {Source} failed: {Error}")]
     private static partial void LogAlertFailed(ILogger logger, string source, string dedupKey, string? error);

@@ -34,6 +34,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
             .AddSingleton<IDirectory>(new FakeDirectory())
             .AddSingleton<ITypeSchemaService>(_schemas)
             .AddSingleton<IValueListReader>(new FakeValueListReader())
+            .AddOptions()
             .AddDbContext<ServiceDeskDbContext>(o => o.UseInMemoryDatabase(database))
             .AddScoped<WorkItemService>()
             .AddScoped<IWorkItemAutomation, WorkItemAutomation>()

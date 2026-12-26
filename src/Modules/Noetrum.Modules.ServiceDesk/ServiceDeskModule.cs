@@ -29,6 +29,10 @@ public static class ServiceDeskModule
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<QuickActionService>();
         services.TryAddScoped<WorkItemReportService>();
+        services.AddOptions<AlertOptions>()
+            .BindConfiguration(AlertOptions.SectionName)
+            .Validate(o => o.IsValid(), "Alerts:MaxIncidentsPerHour must be 0 (off) to 1000.")
+            .ValidateOnStart();
         services.AddOptions<ApprovalOptions>()
             .BindConfiguration(ApprovalOptions.SectionName)
             .Validate(o => o.IsValid(), "Approvals:ReminderAfter must be 1 hour to 30 days, MaxReminders 0 to 10, ReminderPollInterval 5 seconds to 1 hour, and ExpireAfter (if set) 1 hour to 90 days.")

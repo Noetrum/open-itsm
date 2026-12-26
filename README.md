@@ -485,7 +485,9 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   the filter chooses the items, in the database. Schedule filters may only use operational fields (type, status,
   state, priority, assignment, dates and ITIL codes), not titles or the people a ticket is for: Automation Admins
   can't read tickets, and every match shows in the run log. The rule acts on each matching item once, and again only after the
-  item changes (its own changes don't count), at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
+  item changes (its own changes don't count), unless the schedule sets `repeatEveryMinutes` (from `everyMinutes` up
+  to 43200, 30 days): then it also acts again on an unchanged item once that long has passed since it last did, such
+  as a daily reminder on items still waiting. It acts on at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
   least recently changed first. Each turn looks at up to `Automation:MaxScheduledCandidates` (1000) matches and the
   next continues where it stopped, so items the rule already handled can't keep others waiting. Each item is checked again just before the rule acts, and runs appear in the log
   as `automation.scheduled`. With several servers, each turn of a rule runs on one of them, and an advisory lock
@@ -706,7 +708,7 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
 | `alertmanager` | Prometheus Alertmanager webhook receiver (version 4) | alert fingerprint and `startsAt` |
 | `azure-monitor` | Azure Monitor action group with the common alert schema | `alertId` |
 | `datadog` | Datadog webhook with the payload below | `$ALERT_ID` and `$ALERT_CYCLE_KEY` |
-| `generic` | Anything: `{"dedupKey", "action": "trigger" \| "resolve", "title", "description", "severity"}` | `dedupKey` |
+| `generic` | Anything: `{"dedupKey", "action": "trigger" \| "resolve", "title", "description", "severity", "alertKey"}` | `dedupKey` |
 
 - A firing alert opens an incident on the `monitoring` channel, with priority from its severity (critical 1,
   error 2, warning 3, info 4, otherwise 3). Repeats of the same episode change nothing, and the next episode after a
@@ -722,8 +724,13 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
   releases are added this way rather than by migrations).
 - Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
   monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
+- **Flapping.** One alert opens at most `Alerts:MaxIncidentsPerHour` (3; 0 turns this off) incidents an hour.
+  Past that, a new episode adds an internal note to the alert's latest incident instead of opening another
+  (outcome `Flapping`); its repeats change nothing and its resolve is `Ignored`. An alert is the same across
+  episodes by its Alertmanager fingerprint, Datadog id, or Azure Monitor rule and targets; generic senders name it
+  with an optional `alertKey` (without one, each episode stands alone).
 - The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,
-  `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
+  `Flapping`, `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
 - Bodies are at most 1 MB and 100 alerts; alert text is stored as plain text.
 - Credentials travel in headers only, never in the URL, where proxies and logs would keep them. Alertmanager
   (`http_config.authorization`) and Datadog (custom headers) can send an API key. Azure Monitor webhooks can't add

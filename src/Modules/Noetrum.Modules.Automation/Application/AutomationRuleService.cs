@@ -29,6 +29,7 @@ public sealed partial class AutomationRuleService(
     public const int MaxRunPageSize = 100;
     public const int MinScheduleMinutes = 15;
     public const int MaxScheduleMinutes = 10080;
+    public const int MaxRepeatMinutes = 43200;
 
     private static readonly string[] CoreSettablePaths = ["title", "description", "priority"];
 
@@ -352,6 +353,11 @@ public sealed partial class AutomationRuleService(
             yield return (prefix + "schedule.everyMinutes", $"Run every {MinScheduleMinutes} to {MaxScheduleMinutes} minutes.");
         }
 
+        if (schedule.RepeatEveryMinutes is { } repeat && (repeat < schedule.EveryMinutes || repeat > MaxRepeatMinutes))
+        {
+            yield return (prefix + "schedule.repeatEveryMinutes", $"Repeat at most as often as the rule runs ({schedule.EveryMinutes} minutes), and at least every {MaxRepeatMinutes} minutes (30 days); leave it out to act once per change.");
+        }
+
         var filter = schedule.Filter?.ToJsonString();
         if (filter is null)
         {
@@ -538,7 +544,7 @@ public sealed partial class AutomationRuleService(
     internal static AutomationRuleDto ToDto(AutomationRule rule) => new(
         rule.Key, rule.Name, rule.Description, rule.IsEnabled, rule.TypeKey, [.. rule.Triggers], (JsonObject?)rule.Condition?.DeepClone(),
         AutomationEngine.ReadActions(rule.Actions), rule.Order,
-        rule.ScheduleEveryMinutes is { } every && rule.ScheduleFilter is { } filter ? new AutomationScheduleDto(every, (JsonObject)filter.DeepClone()) : null);
+        rule.ScheduleEveryMinutes is { } every && rule.ScheduleFilter is { } filter ? new AutomationScheduleDto(every, (JsonObject)filter.DeepClone(), rule.ScheduleRepeatMinutes) : null);
 
     /// <summary>The definition shared by create and update requests.</summary>
     private sealed record Spec(
@@ -565,6 +571,7 @@ public sealed partial class AutomationRuleService(
             rule.Actions = AutomationEngine.WriteActions(Actions);
             rule.Order = Order;
             rule.ScheduleEveryMinutes = Schedule?.EveryMinutes;
+            rule.ScheduleRepeatMinutes = Schedule?.RepeatEveryMinutes;
             rule.ScheduleFilter = (JsonObject?)Schedule?.Filter?.DeepClone();
         }
 

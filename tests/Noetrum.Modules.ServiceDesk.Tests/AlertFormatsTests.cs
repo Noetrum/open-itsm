@@ -23,6 +23,11 @@ public sealed class AlertFormatsTests
         Assert.Contains("virtualMachines/vm1", fired.Description, StringComparison.Ordinal);
         Assert.Equal(AlertAction.Resolve, resolved.Action);
         Assert.Equal(fired.DedupKey, resolved.DedupKey);
+
+        // A later firing has a new alert id; the rule and its targets name the alert across firings.
+        var later = Assert.Single(AlertFormats.Parse(AlertFormats.AzureMonitor, Json(Template.Replace("CONDITION", "Fired", StringComparison.Ordinal).Replace("/abc", "/def", StringComparison.Ordinal))));
+        Assert.NotEqual(fired.DedupKey, later.DedupKey);
+        Assert.Equal(fired.Identity, later.Identity);
     }
 
     [Fact]
@@ -41,7 +46,7 @@ public sealed class AlertFormatsTests
     {
         var alert = Assert.Single(AlertFormats.Parse(AlertFormats.Datadog, Json(
             $$"""{"id": "123", "cycle": "c9", "transition": "{{transition}}", "title": "[P1] Disk", "body": "Low disk", "priority": "P1", "alertType": "error"}""")));
-        Assert.Equal((expected, "123@c9", "critical"), (alert.Action, alert.DedupKey, alert.Severity));
+        Assert.Equal((expected, "123@c9", "critical", "123"), (alert.Action, alert.DedupKey, alert.Severity, alert.Identity));
     }
 
     [Theory]
@@ -91,4 +96,12 @@ public sealed class AlertFormatsTests
     [InlineData(null, 3)]
     [InlineData("page", 3)]
     public void Severity_sets_priority(string? severity, int priority) => Assert.Equal(priority, AlertFormats.Priority(severity));
+
+    [Fact]
+    public void Generic_alerts_name_themselves_across_episodes_only_when_they_send_an_alert_key()
+    {
+        var keyed = Assert.Single(AlertFormats.Parse(AlertFormats.Generic, Json("""{"dedupKey": "disk@1", "alertKey": "disk", "action": "trigger", "title": "Disk"}""")));
+        var unkeyed = Assert.Single(AlertFormats.Parse(AlertFormats.Generic, Json("""{"dedupKey": "disk@1", "action": "trigger", "title": "Disk"}""")));
+        Assert.Equal(("disk", "disk@1"), (keyed.Identity, unkeyed.Identity));
+    }
 }
