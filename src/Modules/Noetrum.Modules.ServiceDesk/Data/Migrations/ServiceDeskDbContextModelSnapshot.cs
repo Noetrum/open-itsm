@@ -26,6 +26,58 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 
             modelBuilder.HasSequence("work_item_number_seq");
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.AlertEpisode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AlertKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("alert_key");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source");
+
+                    b.Property<bool>("Suppressed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("suppressed");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alert_episodes");
+
+                    b.HasIndex("WorkItemId")
+                        .HasDatabaseName("ix_alert_episodes_work_item_id");
+
+                    b.HasIndex("Source", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_alert_episodes_source_external_id");
+
+                    b.HasIndex("Source", "AlertKey", "OpenedAt")
+                        .HasDatabaseName("ix_alert_episodes_source_alert_key_opened_at");
+
+                    b.ToTable("alert_episodes", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Approval", b =>
                 {
                     b.Property<Guid>("Id")
@@ -929,6 +981,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.AlertEpisode", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_alert_episodes_work_items_work_item_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Approval", b =>

@@ -108,6 +108,37 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task A_flapping_alert_notes_its_latest_incident_instead_of_opening_more()
+    {
+        _postgres.SkipIfUnavailable();
+        var monitor = await RegisterAsync();
+        var fp = Guid.NewGuid().ToString("N")[..16];
+        string Started(int episode) => $"2026-12-26T1{episode}:00:00Z";
+
+        // Three episodes in quick succession open three incidents (the default limit per hour).
+        var incidents = new List<Guid>();
+        for (var episode = 0; episode < 3; episode++)
+        {
+            var opened = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, Started(episode), "critical")));
+            Assert.Equal(AlertOutcome.Created, opened[0].Outcome);
+            incidents.Add(opened[0].WorkItemId!.Value);
+            Assert.Equal(AlertOutcome.Resolved, (await SendAsync(monitor, "alertmanager", Alertmanager("resolved", (fp, Started(episode), "critical"))))[0].Outcome);
+        }
+
+        // The fourth is noted on the latest incident; its repeats change nothing, and its resolve finds no incident.
+        var flapping = await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, Started(3), "critical")));
+        Assert.Equal((AlertOutcome.Flapping, incidents[2]), (flapping[0].Outcome, flapping[0].WorkItemId!.Value));
+        Assert.Equal(AlertOutcome.Flapping, (await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp, Started(3), "critical"))))[0].Outcome);
+        Assert.Equal(AlertOutcome.Ignored, (await SendAsync(monitor, "alertmanager", Alertmanager("resolved", (fp, Started(3), "critical"))))[0].Outcome);
+
+        var timeline = await (await Root.GetAsync($"/api/v1/work-items/{incidents[2]}/timeline")).Content.ReadAsStringAsync(Ct);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(timeline, "flapping"));
+
+        // Another alert from the same tool isn't affected.
+        Assert.Equal(AlertOutcome.Created, (await SendAsync(monitor, "alertmanager", Alertmanager("firing", (fp + "x", Started(4), "warning"))))[0].Outcome);
+    }
+
+    [Fact]
     public async Task Cleared_alerts_resolve_as_alert_cleared_unless_an_administrator_deactivated_it()
     {
         _postgres.SkipIfUnavailable();

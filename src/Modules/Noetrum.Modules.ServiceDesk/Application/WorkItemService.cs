@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
@@ -26,6 +27,7 @@ public sealed partial class WorkItemService(
     IDirectory directory,
     ITypeSchemaService schemas,
     IValueListReader valueLists,
+    IOptionsMonitor<AlertOptions> alertOptions,
     TimeProvider timeProvider,
     ILogger<WorkItemService> logger)
 {

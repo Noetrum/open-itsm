@@ -10224,7 +10224,8 @@
           "Resolved",
           "AlreadyResolved",
           "Ignored",
-          "Failed"
+          "Failed",
+          "Flapping"
         ]
       },
       "AlertResult": {

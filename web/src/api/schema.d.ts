@@ -2004,7 +2004,7 @@ export interface components {
             alerts: components["schemas"]["AlertResult"][];
         };
         /** @enum {unknown} */
-        AlertOutcome: "Created" | "Existing" | "Resolved" | "AlreadyResolved" | "Ignored" | "Failed";
+        AlertOutcome: "Created" | "Existing" | "Resolved" | "AlreadyResolved" | "Ignored" | "Failed" | "Flapping";
         AlertResult: {
             dedupKey: string;
             outcome: components["schemas"]["AlertOutcome"];

@@ -706,7 +706,7 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
 | `alertmanager` | Prometheus Alertmanager webhook receiver (version 4) | alert fingerprint and `startsAt` |
 | `azure-monitor` | Azure Monitor action group with the common alert schema | `alertId` |
 | `datadog` | Datadog webhook with the payload below | `$ALERT_ID` and `$ALERT_CYCLE_KEY` |
-| `generic` | Anything: `{"dedupKey", "action": "trigger" \| "resolve", "title", "description", "severity"}` | `dedupKey` |
+| `generic` | Anything: `{"dedupKey", "action": "trigger" \| "resolve", "title", "description", "severity", "alertKey"}` | `dedupKey` |
 
 - A firing alert opens an incident on the `monitoring` channel, with priority from its severity (critical 1,
   error 2, warning 3, info 4, otherwise 3). Repeats of the same episode change nothing, and the next episode after a
@@ -722,8 +722,13 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
   releases are added this way rather than by migrations).
 - Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
   monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
+- **Flapping.** One alert opens at most `Alerts:MaxIncidentsPerHour` (3; 0 turns this off) incidents an hour.
+  Past that, a new episode adds an internal note to the alert's latest incident instead of opening another
+  (outcome `Flapping`); its repeats change nothing and its resolve is `Ignored`. An alert is the same across
+  episodes by its Alertmanager fingerprint, Datadog id, or Azure Monitor rule and targets; generic senders name it
+  with an optional `alertKey` (without one, each episode stands alone).
 - The response lists what happened to each alert (`Created`, `Existing`, `Resolved`, `AlreadyResolved`, `Ignored`,
-  `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
+  `Flapping`, `Failed` with a reason). It's 200 even when one alert fails, so the sender doesn't retry alerts that were applied.
 - Bodies are at most 1 MB and 100 alerts; alert text is stored as plain text.
 - Credentials travel in headers only, never in the URL, where proxies and logs would keep them. Alertmanager
   (`http_config.authorization`) and Datadog (custom headers) can send an API key. Azure Monitor webhooks can't add
