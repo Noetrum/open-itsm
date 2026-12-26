@@ -130,6 +130,11 @@ internal sealed class FakeWorkItemFinder : IWorkItemFinder
 
     public string? Validate(string filter) => filter.Contains("description", StringComparison.Ordinal) ? "Field 'description' is not queryable." : null;
 
-    public Task<IReadOnlyList<WorkItemMatch>> FindAsync(IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<WorkItemMatch>>([.. Matches.Where(m => onlyId is null || m.Id == onlyId).Take(limit)]);
+    public Task<IReadOnlyList<WorkItemMatch>> FindAsync(
+        IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, WorkItemMatch? after, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<WorkItemMatch>>([.. Matches
+            .Where(m => onlyId is null || m.Id == onlyId)
+            .Where(m => after is null || m.UpdatedAt > after.UpdatedAt || (m.UpdatedAt == after.UpdatedAt && m.Id.CompareTo(after.Id) > 0))
+            .OrderBy(m => m.UpdatedAt).ThenBy(m => m.Id)
+            .Take(limit)]);
 }

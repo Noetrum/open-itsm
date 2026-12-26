@@ -126,7 +126,7 @@ internal sealed partial class AutomationOutboxHandler(
         IReadOnlyList<WorkItemMatch> matches;
         try
         {
-            matches = await finder.FindAsync([item.TypeKey], rule.ScheduleFilter!.ToJsonString(), 1, item.Id, cancellationToken);
+            matches = await finder.FindAsync([item.TypeKey], rule.ScheduleFilter!.ToJsonString(), 1, item.Id, after: null, cancellationToken);
         }
         catch (ArgumentException ex)
         {

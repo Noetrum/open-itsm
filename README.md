@@ -392,7 +392,8 @@ Like other privileged roles, it's granted as a role assignment with an expiry, n
   state, priority, assignment, dates and ITIL codes), not titles or the people a ticket is for: Automation Admins
   can't read tickets, and every match shows in the run log. The rule acts on each matching item once, and again only after the
   item changes (its own changes don't count), at most `Automation:MaxScheduledItemsPerRun` (100) items per run,
-  least recently changed first. Each item is checked again just before the rule acts, and runs appear in the log
+  least recently changed first. Each turn looks at up to `Automation:MaxScheduledCandidates` (1000) matches and the
+  next continues where it stopped, so items the rule already handled can't keep others waiting. Each item is checked again just before the rule acts, and runs appear in the log
   as `automation.scheduled`. With several servers, each turn of a rule runs on one of them. `Automation:RunScheduler`
   turns the scheduler off in a process.
 - **Testing:** `POST /api/v1/automation/rules/test` runs a saved or draft rule against a sample

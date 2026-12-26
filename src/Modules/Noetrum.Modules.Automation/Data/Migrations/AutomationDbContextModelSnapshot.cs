@@ -191,6 +191,14 @@ namespace Noetrum.Modules.Automation.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("rule_id");
 
+                    b.Property<Guid?>("CursorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cursor_id");
+
+                    b.Property<DateTimeOffset?>("CursorUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cursor_updated_at");
+
                     b.Property<DateTimeOffset>("LastRunAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_run_at");

@@ -9,4 +9,13 @@ public sealed class ScheduleState(Guid ruleId, DateTimeOffset lastRunAt)
     public Guid RuleId { get; private init; } = ruleId;
 
     public DateTimeOffset LastRunAt { get; private init; } = lastRunAt;
+
+    /// <summary>
+    /// Where the next turn resumes in the rule's matches (ordered by last change, then id): the last one this turn
+    /// looked at. Null to start from the beginning. Without it, items the rule had already handled could fill every
+    /// turn's candidates and keep later matches waiting forever.
+    /// </summary>
+    public DateTimeOffset? CursorUpdatedAt { get; private init; }
+
+    public Guid? CursorId { get; private init; }
 }

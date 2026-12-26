@@ -13,7 +13,8 @@ internal sealed class WorkItemFinder(ServiceDeskDbContext db, TimeProvider timeP
         return WorkItemFilter.TryParse(filter, timeProvider.GetUtcNow(), WorkItemFilter.OperationalFields, out _, out var error) ? null : error;
     }
 
-    public async Task<IReadOnlyList<WorkItemMatch>> FindAsync(IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WorkItemMatch>> FindAsync(
+        IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, WorkItemMatch? after, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(typeKeys);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
@@ -28,6 +29,11 @@ internal sealed class WorkItemFinder(ServiceDeskDbContext db, TimeProvider timeP
         if (onlyId is { } id)
         {
             items = items.Where(w => w.Id == id);
+        }
+
+        if (after is { } cursor)
+        {
+            items = items.Where(w => w.UpdatedAt > cursor.UpdatedAt || (w.UpdatedAt == cursor.UpdatedAt && w.Id.CompareTo(cursor.Id) > 0));
         }
 
         return await items

@@ -46,16 +46,17 @@ public sealed partial class ScheduledRuleRunner(
         }
 
         var ruleIds = rules.Select(r => r.Id).ToList();
-        var lastRuns = await db.ScheduleStates.AsNoTracking()
+        var states = await db.ScheduleStates.AsNoTracking()
             .Where(s => ruleIds.Contains(s.RuleId))
-            .ToDictionaryAsync(s => s.RuleId, s => s.LastRunAt, cancellationToken);
+            .ToDictionaryAsync(s => s.RuleId, cancellationToken);
         var allTypes = await types.ListTypesAsync(cancellationToken);
 
         var queued = 0;
         foreach (var rule in rules)
         {
             var now = timeProvider.GetUtcNow();
-            DateTimeOffset? lastRun = lastRuns.TryGetValue(rule.Id, out var last) ? last : null;
+            var state = states.GetValueOrDefault(rule.Id);
+            DateTimeOffset? lastRun = state?.LastRunAt;
             var due = lastRun is null || lastRun.Value + TimeSpan.FromMinutes(rule.ScheduleEveryMinutes!.Value) <= now;
             if (!due || !await ClaimAsync(rule.Id, lastRun, now, cancellationToken))
             {
@@ -64,7 +65,8 @@ public sealed partial class ScheduledRuleRunner(
 
             try
             {
-                queued += await RunAsync(rule, allTypes, settings, now, cancellationToken);
+                var cursor = state is { CursorUpdatedAt: { } at, CursorId: { } id } ? new WorkItemMatch(id, at) : null;
+                queued += await RunAsync(rule, allTypes, settings, cursor, now, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -104,13 +106,14 @@ public sealed partial class ScheduledRuleRunner(
         }
     }
 
-    private async Task<int> RunAsync(AutomationRule rule, IReadOnlyList<TypeSchemaInfo> allTypes, AutomationOptions settings, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<int> RunAsync(
+        AutomationRule rule, IReadOnlyList<TypeSchemaInfo> allTypes, AutomationOptions settings, WorkItemMatch? cursor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var typeKeys = allTypes.Where(t => t.Lineage.Contains(rule.TypeKey, StringComparer.Ordinal)).Select(t => t.Key).ToList();
         IReadOnlyList<WorkItemMatch> matches;
         try
         {
-            matches = await finder.FindAsync(typeKeys, rule.ScheduleFilter!.ToJsonString(), settings.MaxScheduledCandidates, onlyId: null, cancellationToken);
+            matches = await finder.FindAsync(typeKeys, rule.ScheduleFilter!.ToJsonString(), settings.MaxScheduledCandidates, onlyId: null, cursor, cancellationToken);
         }
         catch (ArgumentException ex)
         {
@@ -128,9 +131,18 @@ public sealed partial class ScheduledRuleRunner(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        if (matches.Count >= settings.MaxScheduledCandidates)
+
+        // Resume after the last item looked at: the last one queued when the per-turn cap cut the turn short (later
+        // candidates weren't considered), else the last candidate. Past the end of the matches, start over.
+        var next = toQueue.Count >= settings.MaxScheduledItemsPerRun ? toQueue[^1]
+            : matches.Count >= settings.MaxScheduledCandidates ? matches[^1]
+            : null;
+        var ruleId = rule.Id;
+        await db.ScheduleStates.Where(s => s.RuleId == ruleId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.CursorUpdatedAt, next == null ? null : next.UpdatedAt).SetProperty(x => x.CursorId, next == null ? null : next.Id), cancellationToken);
+        if (next is not null)
         {
-            LogCandidateCap(logger, rule.Key, settings.MaxScheduledCandidates);
+            LogContinues(logger, rule.Key);
         }
 
         LogRan(logger, rule.Key, matches.Count, toQueue.Count);
@@ -180,6 +192,6 @@ public sealed partial class ScheduledRuleRunner(
     [LoggerMessage(EventId = 5203, Level = LogLevel.Error, Message = "Scheduled automation rule {RuleKey} failed this turn")]
     private static partial void LogRuleFailed(ILogger logger, string ruleKey, Exception exception);
 
-    [LoggerMessage(EventId = 5202, Level = LogLevel.Warning, Message = "Scheduled automation rule {RuleKey} matched at least {Cap} work items; later ones wait (Automation:MaxScheduledCandidates)")]
-    private static partial void LogCandidateCap(ILogger logger, string ruleKey, int cap);
+    [LoggerMessage(EventId = 5202, Level = LogLevel.Information, Message = "Scheduled automation rule {RuleKey} has more matches to look at; its next turn continues from here")]
+    private static partial void LogContinues(ILogger logger, string ruleKey);
 }

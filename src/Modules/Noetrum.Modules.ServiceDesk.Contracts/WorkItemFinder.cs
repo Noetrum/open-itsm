@@ -19,5 +19,7 @@ public interface IWorkItemFinder
     /// (<c>ago</c>, <c>fromNow</c>) are resolved against the current time.
     /// </summary>
     /// <param name="onlyId">Check just this item.</param>
-    Task<IReadOnlyList<WorkItemMatch>> FindAsync(IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, CancellationToken cancellationToken);
+    /// <param name="after">Resume after this match (keyset paging): only items changed later, or at the same time with a greater id.</param>
+    Task<IReadOnlyList<WorkItemMatch>> FindAsync(
+        IReadOnlyCollection<string> typeKeys, string filter, int limit, Guid? onlyId, WorkItemMatch? after, CancellationToken cancellationToken);
 }
