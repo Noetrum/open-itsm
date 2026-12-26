@@ -55,7 +55,7 @@ function RulesEditor({ typeKey, effective, etag, fields, canManage }: { typeKey:
       </div>
       <p className="text-sm text-muted-foreground">
         When a sync sends an item it hasn&apos;t linked yet, each rule is tried in order. A rule applies when the sync sends every one of its fields, and
-        matches the one item of the same type with exactly those values. An unlinked item it matches is linked to the sync instead of a duplicate
+        matches the one item of the same type with those values (text and names ignoring case and surrounding spaces). An unlinked item it matches is linked to the sync instead of a duplicate
         being created; several matches, or an item another sync owns, refuse the item.
         {!declaredHere && effective.declaredOn ? " Saving here gives this type its own rules instead of the inherited ones." : ""}
       </p>

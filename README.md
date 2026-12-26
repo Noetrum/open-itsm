@@ -621,13 +621,16 @@ the items they're about.
     `cmdb.manage`: the rules decide which items a sync may take over.
   - When a sync's upsert finds nothing linked to its external id, the rules are tried in order. A rule
     applies only if the sync sends a value (text, number or true/false) for each of its fields, and
-    matches items of the same type with exactly those values, after the type's rules (defaults, derived
-    fields) have run on what was sent (case and format matter, for the name too: normalize MAC addresses
-    and serial numbers in the sync).
+    matches items of the same type with those values, after the type's rules (defaults, derived
+    fields) have run on what was sent. Text fields and the name match ignoring case and surrounding
+    spaces; other values must be equal. Format still matters (normalize MAC address separators in the
+    sync). Rules made only of text fields or the name scan the type's items rather than use an index.
   - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
     `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
     or another integration), are refused with 409 rather than merged; the message doesn't reveal
-    another integration's id. No match creates a new item as before. A claim raises `ci.updated` with
+    another integration's id. No match creates a new item as before. A sync can tell from the outcome
+    that some item of the type has the values it sent (an existence check). This is accepted: the rules
+    are chosen by people, and the outcome never reveals which item or another integration's id. A claim raises `ci.updated` with
     `externalSource` and `externalId` as the changed fields.
   - A wrong link is undone by people with `cmdb.manage` (never integrations):
     `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item

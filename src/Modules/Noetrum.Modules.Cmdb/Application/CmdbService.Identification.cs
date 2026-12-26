@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -236,21 +239,19 @@ public sealed partial class CmdbService
         }
 
         var compared = request with { Ext = prepared.Record["ext"] as JsonObject ?? [] };
+        var textFields = (await catalog.GetFieldsAsync(type.Key, cancellationToken) ?? [])
+            .Where(f => f.Type == "Text").Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         var rules = set.Parse();
         for (var i = 0; i < rules.Count; i++)
         {
-            if (ProbeFor(rules[i], compared) is not { } probe)
+            if (ProbeFor(rules[i], compared, textFields) is not { } probe)
             {
                 continue;
             }
 
             // FOR UPDATE queues a concurrent sync claiming the same item; it then sees the link and conflicts.
-            var json = probe.Ext.ToJsonString();
-            var matches = probe.Name is { } name
-                ? await db.Items.FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE i.type_key = {type.Key} AND i.ext @> {json}::jsonb AND i.name = {name} ORDER BY i.id LIMIT 2 FOR UPDATE")
-                    .ToListAsync(cancellationToken)
-                : await db.Items.FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE i.type_key = {type.Key} AND i.ext @> {json}::jsonb ORDER BY i.id LIMIT 2 FOR UPDATE")
-                    .ToListAsync(cancellationToken);
+            var (sql, parameters) = ProbeSql(type.Key, probe);
+            var matches = await db.Items.FromSqlRaw(sql, parameters).ToListAsync(cancellationToken);
             var fields = string.Join(", ", rules[i]);
             switch (matches)
             {
@@ -276,10 +277,14 @@ public sealed partial class CmdbService
         return (null, null, false);
     }
 
+    /// <summary>What a rule compares: exact values (matched by containment), text values and the name (both matched trimmed and case-insensitively).</summary>
+    internal sealed record Probe(JsonObject Ext, IReadOnlyDictionary<string, string> Text, string? Name);
+
     /// <summary>The values the rule compares, or null when the request leaves any of them out (then the rule is skipped).</summary>
-    internal static (JsonObject Ext, string? Name)? ProbeFor(IReadOnlyList<string> rule, CreateConfigurationItemRequest request)
+    internal static Probe? ProbeFor(IReadOnlyList<string> rule, CreateConfigurationItemRequest request, IReadOnlySet<string> textFields)
     {
         var ext = new JsonObject();
+        var text = new Dictionary<string, string>(StringComparer.Ordinal);
         string? name = null;
         foreach (var field in rule)
         {
@@ -296,16 +301,56 @@ public sealed partial class CmdbService
 
             // Only scalars identify an item: an empty string, a list or an object matches too loosely (containment).
             if (request.Ext?[field] is not JsonValue value
-                || value.GetValueKind() is not (System.Text.Json.JsonValueKind.String or System.Text.Json.JsonValueKind.Number or System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
-                || (value.GetValueKind() == System.Text.Json.JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetValue<string>())))
+                || value.GetValueKind() is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
+                || (value.GetValueKind() == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetValue<string>())))
             {
                 return null;
             }
 
-            ext[field] = value.DeepClone();
+            if (textFields.Contains(field) && value.GetValueKind() == JsonValueKind.String)
+            {
+                text[field] = value.GetValue<string>().Trim();
+            }
+            else
+            {
+                ext[field] = value.DeepClone();
+            }
         }
 
-        return (ext, name);
+        return new Probe(ext, text, name);
+    }
+
+    /// <summary>Whitespace trimmed from stored text before comparing, as <see cref="string.Trim()"/> trims the sent value.</summary>
+    private const string TrimmedWhitespace = " \t\r\n";
+
+    /// <summary>The probe as parameterized SQL: field names and values are always parameters, never SQL text.</summary>
+    internal static (string Sql, NpgsqlParameter[] Parameters) ProbeSql(string typeKey, Probe probe)
+    {
+        var sql = new StringBuilder("SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE i.type_key = @type");
+        var parameters = new List<NpgsqlParameter> { new("type", typeKey), new("ws", TrimmedWhitespace) };
+        if (probe.Ext.Count > 0)
+        {
+            sql.Append(" AND i.ext @> @ext::jsonb");
+            parameters.Add(new("ext", probe.Ext.ToJsonString()));
+        }
+
+        var n = 0;
+        foreach (var (field, value) in probe.Text.OrderBy(t => t.Key, StringComparer.Ordinal))
+        {
+            sql.Append(CultureInfo.InvariantCulture, $" AND lower(btrim(i.ext ->> @f{n}, @ws)) = lower(@v{n})");
+            parameters.Add(new($"f{n}", field));
+            parameters.Add(new($"v{n}", value));
+            n++;
+        }
+
+        if (probe.Name is { } name)
+        {
+            sql.Append(" AND lower(btrim(i.name, @ws)) = lower(@name)");
+            parameters.Add(new("name", name));
+        }
+
+        sql.Append(" ORDER BY i.id LIMIT 2 FOR UPDATE");
+        return (sql.ToString(), [.. parameters]);
     }
 
     /// <summary>The rule set declared nearest the type in its lineage (its own, else its closest ancestor's).</summary>
