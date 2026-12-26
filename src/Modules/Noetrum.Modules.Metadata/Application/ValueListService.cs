@@ -173,6 +173,11 @@ public sealed partial class ValueListService(
             return MetadataError.Conflict("key", $"Value list '{key}' is behind the built-in field {builtIn}, so its key can't change.");
         }
 
+        if (ReservedLists.UsedBy(key).FirstOrDefault() is { } reserved)
+        {
+            return MetadataError.Conflict("key", $"Value list '{key}' holds {reserved}, so its key can't change.");
+        }
+
         if (request.Key == key)
         {
             return MetadataResult.Success((await GetAsync(key, cancellationToken))!);

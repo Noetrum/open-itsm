@@ -18,7 +18,8 @@ public sealed record ArticleDto(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? PublishedAt,
     DateTimeOffset? RetiredAt,
-    Guid? OpenRevisionId);
+    Guid? OpenRevisionId,
+    string? Category);
 
 /// <summary>An article in a list: everything but the body.</summary>
 public sealed record ArticleSummaryDto(
@@ -29,7 +30,8 @@ public sealed record ArticleSummaryDto(
     ArticleAudience Audience,
     ArticleStatus Status,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    string? Category);
 
 /// <summary>A work item an article is linked to.</summary>
 /// <param name="StateCategory"><c>New</c>, <c>Active</c>, <c>Pending</c>, <c>Resolved</c> or <c>Closed</c>; may gain values.</param>
@@ -39,13 +41,17 @@ public sealed record ArticleWorkItemDto(Guid Id, string Number, string TypeKey, 
 public sealed record ArticlePage(IReadOnlyList<ArticleSummaryDto> Items, Guid? NextBefore);
 
 /// <param name="Audience">Defaults to Internal, so nothing reaches the portal by accident.</param>
-public sealed record CreateArticleRequest(string? Title, string? Summary, string? Body, ArticleAudience? Audience);
+/// <param name="Category">A value key of the <c>knowledge_category</c> list (GET /api/v1/lists/knowledge_category), or null for none.</param>
+public sealed record CreateArticleRequest(string? Title, string? Summary, string? Body, ArticleAudience? Audience, string? Category = null);
 
-public sealed record UpdateArticleRequest(string? Title, string? Summary, string? Body, ArticleAudience? Audience);
+/// <param name="Audience">Omit to keep the current audience.</param>
+/// <param name="Category">A value key of the <c>knowledge_category</c> list; omit (null) to keep the current one, or send "" to clear it.</param>
+public sealed record UpdateArticleRequest(string? Title, string? Summary, string? Body, ArticleAudience? Audience, string? Category = null);
 
 /// <param name="Status">Only articles in this state.</param>
 /// <param name="Q">Words to find in the title, summary and body (web search syntax). Results are ordered by relevance.</param>
-public sealed record ArticleQuery(ArticleStatus? Status, ArticleAudience? Audience, string? Q, Guid? Before, int? Limit);
+/// <param name="Category">Only articles in this category (a <c>knowledge_category</c> value key).</param>
+public sealed record ArticleQuery(ArticleStatus? Status, ArticleAudience? Audience, string? Q, Guid? Before, int? Limit, string? Category = null);
 
 public sealed record VersionedArticle(ArticleDto Article, uint Version);
 
@@ -62,7 +68,8 @@ public sealed record ArticleRevisionDto(
     ArticlePersonDto Author,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    string? Category);
 
 /// <summary>A revision in a list: everything but the text.</summary>
 public sealed record ArticleRevisionSummaryDto(Guid Id, int Number, string Title, RevisionStatus Status, ArticlePersonDto Author, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt);

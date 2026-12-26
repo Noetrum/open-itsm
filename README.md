@@ -448,6 +448,9 @@ staff and a help search on the portal.
   source.
 - Statuses and audiences are code vocabularies that may grow. Treat an unknown status as not
   published and an unknown audience as restricted.
+- Articles have an optional category from the `knowledge_category` value list (`category` on create, update
+  and revisions; omit it to keep the current one, `""` to clear it), and `GET .../articles?category=` filters by
+  it. Administrators edit the list's values under value lists, but can't rename or delete the list.
 - Articles link to the work items they help with: `PUT` or `DELETE
   /api/v1/work-items/{id}/articles/{articleId}` (needs `workitems.update` on the work item and `kb.read`;
   linking twice is fine, retired articles can't be linked, and a work item has at most 20). `GET` on

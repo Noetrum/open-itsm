@@ -526,20 +526,40 @@ export type ArticleRequest = Schemas["CreateArticleRequest"];
 export type ArticleStatus = Article["status"];
 
 /** Articles the caller may read: newest first, or the best matches for `q` (searches aren't paged). */
-export function useArticles(q: string | undefined, status?: ArticleStatus, options?: { enabled?: boolean }) {
+export function useArticles(q: string | undefined, status?: ArticleStatus, options?: { enabled?: boolean; category?: string }) {
+  const category = options?.category || undefined;
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: ["knowledge", "articles", { q, status }],
+    queryKey: ["knowledge", "articles", { q, status, category }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.GET("/api/v1/knowledge/articles", {
-          params: { query: { q: q || undefined, status, before: pageParam } },
+          params: { query: { q: q || undefined, status, category, before: pageParam } },
           signal,
         }),
       ),
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   });
+}
+
+export interface Choice {
+  key: string;
+  label: string;
+}
+
+/** Knowledge categories (the knowledge_category list): active ones to offer, and labels for every value. */
+export function useKnowledgeCategories() {
+  const list = useQuery({
+    queryKey: ["lists", "knowledge_category"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/lists/{key}", { params: { path: { key: "knowledge_category" } }, signal })),
+    staleTime: 5 * 60_000,
+  });
+  const values = list.data?.values ?? [];
+  return {
+    active: values.filter((v) => v.isActive).map((v): Choice => ({ key: v.key, label: v.label })),
+    labels: new Map(values.map((v) => [v.key, v.label])),
+  };
 }
 
 /** An article with the ETag to send back as If-Match when changing it. */

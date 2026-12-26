@@ -10,9 +10,9 @@ namespace Noetrum.Modules.Knowledge.Api;
 internal static class KnowledgeEndpoints
 {
     public static async Task<Results<Ok<ArticlePage>, ValidationProblem, ProblemHttpResult>> List(
-        ArticleStatus? status, ArticleAudience? audience, string? q, Guid? before, int? limit, ArticleService service, CancellationToken cancellationToken)
+        ArticleStatus? status, ArticleAudience? audience, string? q, Guid? before, int? limit, string? category, ArticleService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(new ArticleQuery(status, audience, q, before, limit), cancellationToken);
+        var result = await service.ListAsync(new ArticleQuery(status, audience, q, before, limit, category), cancellationToken);
         return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<ArticlePage>>(result.Error);
     }
 

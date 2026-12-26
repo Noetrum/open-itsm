@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Article, ArticleRequest } from "@/api/queries";
+import type { Article, ArticleRequest, Choice } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,14 +8,17 @@ import { MarkdownBody } from "./MarkdownBody";
 
 const textArea = "min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm";
 
-/** Title, summary, body and audience. New articles start Internal, so nothing reaches the portal by accident. */
+/** Title, summary, category, body and audience. New articles start Internal, so nothing reaches the portal by accident. */
 export function ArticleForm({
   initial,
+  categories = [],
   submitting,
   serverErrors,
   onSubmit,
 }: {
   initial?: Article;
+  /** Active knowledge categories to offer. */
+  categories?: readonly Choice[];
   submitting: boolean;
   serverErrors: Record<string, string>;
   onSubmit: (request: ArticleRequest) => void;
@@ -24,6 +27,9 @@ export function ArticleForm({
   const [summary, setSummary] = useState(initial?.summary ?? "");
   const [body, setBody] = useState(initial?.body ?? "");
   const [audience, setAudience] = useState<"Internal" | "Public">(initial?.audience === "Public" ? "Public" : "Internal");
+  const [category, setCategory] = useState(initial?.category ?? "");
+  // An article keeps a category that has since been deactivated.
+  const offered = category !== "" && !categories.some((c) => c.key === category) ? [...categories, { key: category, label: category }] : categories;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState(false);
   const shown = { ...serverErrors, ...errors };
@@ -33,7 +39,8 @@ export function ArticleForm({
       className="grid gap-4 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const request: ArticleRequest = { title, summary: summary.trim() === "" ? null : summary, body, audience };
+        // "" means no category: on an edit it clears the one held.
+        const request: ArticleRequest = { title, summary: summary.trim() === "" ? null : summary, body, audience, category };
         const found = validateArticle(request);
         setErrors(found);
         if (Object.keys(found).length === 0) onSubmit(request);
@@ -48,6 +55,18 @@ export function ArticleForm({
         <Label htmlFor="article-summary">Summary (optional)</Label>
         <Input id="article-summary" value={summary} maxLength={articleLimits.summary} onChange={(e) => setSummary(e.target.value)} aria-invalid={!!shown.summary} />
         {shown.summary && <p className="text-sm text-destructive">{shown.summary}</p>}
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="article-category">Category</Label>
+        <select id="article-category" className="h-9 rounded-md border bg-background px-2 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">None</option>
+          {offered.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        {shown.category && <p className="text-sm text-destructive">{shown.category}</p>}
       </div>
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between gap-2">

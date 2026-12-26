@@ -32,6 +32,8 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
             a.Property(x => x.Id).ValueGeneratedNever();
             a.Property(x => x.Number).HasDefaultValueSql($"nextval('{SchemaName}.{NumberSequence}')");
             a.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength);
+            a.Property(x => x.CategoryKey).HasMaxLength(Article.CategoryKeyMaxLength);
+            a.HasIndex(x => x.CategoryKey);
             a.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength);
             a.Property(x => x.Body).HasMaxLength(Article.BodyMaxLength);
             a.Property(x => x.Audience).HasConversion<string>().HasMaxLength(16);
@@ -47,6 +49,7 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
             r.HasKey(x => x.Id);
             r.Property(x => x.Id).ValueGeneratedNever();
             r.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength);
+            r.Property(x => x.CategoryKey).HasMaxLength(Article.CategoryKeyMaxLength);
             r.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength);
             r.Property(x => x.Body).HasMaxLength(Article.BodyMaxLength);
             r.Property(x => x.Audience).HasConversion<string>().HasMaxLength(16);

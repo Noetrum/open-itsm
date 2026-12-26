@@ -42,6 +42,8 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
 
     private ApiClient DeskManager => new(_http!, "kb-desk", "itsm-desk-managers");
 
+    private ApiClient ConfigAdmin => new(_http!, "kb-config", "itsm-config-admins");
+
     private static async Task<(ArticleDto Article, string ETag)> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
     {
         Assert.True(response.StatusCode == expected, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
@@ -288,5 +290,41 @@ public sealed class KnowledgeTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await DeskManager.PutAsync($"{links}/{help.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Agent.SendIfMatchAsync(HttpMethod.Delete, $"{Articles}/{draft.Id}", null, draftEtag)).StatusCode);
         Assert.Empty(await DeskManager.GetJsonAsync<List<ArticleSummaryDto>>(links));
+    }
+
+    [Fact]
+    public async Task Articles_are_filed_under_categories_from_an_admin_list()
+    {
+        _postgres.SkipIfUnavailable();
+        var token = Token();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PostAsync(Articles, new { title = $"x {token}", body = "y", category = "nope" })).StatusCode);
+
+        var (article, etag) = await ReadAsync(await Manager.PostAsync(Articles, new { title = $"Map a network drive {token}", body = "Steps.", audience = "Public", category = "how_to" }), HttpStatusCode.Created);
+        Assert.Equal("how_to", article.Category);
+        var url = $"{Articles}/{article.Id}";
+
+        // Omitting the category keeps it; "" clears it.
+        (article, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = article.Title, body = "Better steps." }, etag));
+        Assert.Equal("how_to", article.Category);
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, url, new { title = article.Title, body = "Better steps.", category = "network" }, etag));
+        (_, etag) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{url}/publish", null, etag));
+
+        Assert.Equal(article.Id, Assert.Single((await Requester.GetJsonAsync<ArticlePage>($"{Articles}?category=network&q={token}")).Items).Id);
+        Assert.Empty((await Requester.GetJsonAsync<ArticlePage>($"{Articles}?category=hardware&q={token}")).Items);
+        Assert.Equal("network", Assert.Single((await Requester.GetJsonAsync<ArticlePage>($"{Articles}?q={token}")).Items).Category);
+
+        // A revision carries the category and changes it when published.
+        var (revision, revEtag) = await ReadRevisionAsync(await Manager.PostAsync($"{url}/revisions", new { }), HttpStatusCode.Created);
+        Assert.Equal("network", revision.Category);
+        var revUrl = $"{url}/revisions/{revision.Id}";
+        (_, revEtag) = await ReadRevisionAsync(await Manager.SendIfMatchAsync(HttpMethod.Put, revUrl, new { title = article.Title, body = "Best steps.", category = "" }, revEtag));
+        var (published, _) = await ReadAsync(await Manager.SendIfMatchAsync(HttpMethod.Post, $"{revUrl}/publish", null, revEtag));
+        Assert.Null(published.Category);
+
+        // Admins edit the list's values, but can't rename or delete it while knowledge relies on it.
+        var list = await ConfigAdmin.GetAsync("/api/v1/lists/knowledge_category");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Post, "/api/v1/lists/knowledge_category/rename", new { key = "kb_topics" }, list.Headers.ETag!.Tag)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, "/api/v1/lists/knowledge_category", null, list.Headers.ETag!.Tag)).StatusCode);
     }
 }

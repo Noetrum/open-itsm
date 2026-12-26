@@ -48,6 +48,11 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .HasColumnType("character varying(100000)")
                         .HasColumnName("body");
 
+                    b.Property<string>("CategoryKey")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("category_key");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -110,6 +115,9 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_articles");
 
+                    b.HasIndex("CategoryKey")
+                        .HasDatabaseName("ix_articles_category_key");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_articles_number");
@@ -150,6 +158,11 @@ namespace Noetrum.Modules.Knowledge.Data.Migrations
                         .HasMaxLength(100000)
                         .HasColumnType("character varying(100000)")
                         .HasColumnName("body");
+
+                    b.Property<string>("CategoryKey")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("category_key");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")

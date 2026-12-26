@@ -79,7 +79,7 @@ public sealed partial class ArticleService
 
         var now = timeProvider.GetUtcNow();
         var revision = new ArticleRevision(OrderedIds.Next(now), articleId, await NextRevisionNumberAsync(articleId, cancellationToken),
-            article.Title, article.Summary, article.Body, article.Audience, person.Id, now);
+            article.Title, article.Summary, article.Body, article.Audience, person.Id, now, article.CategoryKey);
         db.Revisions.Add(revision);
         if (await SaveRevisionAsync(articleId, cancellationToken) is { } error)
         {
@@ -108,12 +108,13 @@ public sealed partial class ArticleService
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var (title, summary, body) = Validate(request.Title, request.Summary, request.Body, errors);
         ValidateAudience(request.Audience, errors);
+        var category = await CategoryAsync(request.Category, revision!.CategoryKey, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return KnowledgeError.Invalid(errors);
         }
 
-        revision!.Edit(title!, summary, body!, request.Audience ?? revision.Audience, timeProvider.GetUtcNow());
+        revision.Edit(title!, summary, body!, request.Audience ?? revision.Audience, category, timeProvider.GetUtcNow());
         return await SaveAndReturnAsync(revision, cancellationToken);
     }
 
@@ -223,7 +224,7 @@ public sealed partial class ArticleService
     private async Task RecordPublishedRevisionAsync(Article article, Guid byId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var revision = new ArticleRevision(OrderedIds.Next(at), article.Id, await NextRevisionNumberAsync(article.Id, cancellationToken),
-            article.Title, article.Summary, article.Body, article.Audience, byId, at);
+            article.Title, article.Summary, article.Body, article.Audience, byId, at, article.CategoryKey);
         revision.MarkPublished(byId, at);
         db.Revisions.Add(revision);
     }
@@ -327,7 +328,7 @@ public sealed partial class ArticleService
         var people = await directory.GetPeopleAsync([revision.AuthorId], cancellationToken);
         return new VersionedRevision(
             new ArticleRevisionDto(revision.Id, revision.ArticleId, revision.Number, revision.Title, revision.Summary, revision.Body, revision.Audience,
-                revision.Status, Person(people, revision.AuthorId), revision.CreatedAt, revision.UpdatedAt, revision.PublishedAt),
+                revision.Status, Person(people, revision.AuthorId), revision.CreatedAt, revision.UpdatedAt, revision.PublishedAt, revision.CategoryKey),
             revision.Version);
     }
 

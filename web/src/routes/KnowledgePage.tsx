@@ -7,6 +7,7 @@ import {
   useArticles,
   useArticleTransition,
   useDeleteArticle,
+  useKnowledgeCategories,
   useMyPerson,
   useMe,
   useSaveArticle,
@@ -37,8 +38,10 @@ export function KnowledgePage() {
   const me = useMe();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<ArticleStatus | "">("");
+  const [category, setCategory] = useState("");
+  const categories = useKnowledgeCategories();
   const writer = canWriteArticles(me.data);
-  const articles = useArticles(q, status === "" ? undefined : status);
+  const articles = useArticles(q, status === "" ? undefined : status, { category });
   const items = articles.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -53,6 +56,17 @@ export function KnowledgePage() {
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <SearchBox id="kb-search" onSearch={setQ} placeholder='Words, "a phrase" or -exclude' />
+        <label className="grid gap-1.5 text-sm">
+          Category
+          <select className="h-9 rounded-md border bg-background px-2" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Any</option>
+            {categories.active.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
         {writer && (
           <label className="grid gap-1.5 text-sm">
             Status
@@ -74,7 +88,7 @@ export function KnowledgePage() {
         <p className="text-muted-foreground">Loading…</p>
       ) : (
         <>
-          <ArticleList articles={items} showState={writer} />
+          <ArticleList articles={items} showState={writer} categoryLabels={categories.labels} />
           {articles.hasNextPage && (
             <Button variant="outline" onClick={() => void articles.fetchNextPage()} disabled={articles.isFetchingNextPage}>
               {articles.isFetchingNextPage ? "Loading…" : "Load more"}
@@ -89,6 +103,7 @@ export function KnowledgePage() {
 export function NewArticlePage() {
   const navigate = useNavigate();
   const save = useSaveArticle();
+  const categories = useKnowledgeCategories();
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <h1 className="text-xl font-semibold">New article</h1>
@@ -99,6 +114,7 @@ export function NewArticlePage() {
       )}
       <Card>
         <ArticleForm
+          categories={categories.active}
           submitting={save.isPending}
           serverErrors={fieldErrors(save.error)}
           onSubmit={(request) => save.mutate({ request }, { onSuccess: (article) => void navigate({ to: "/knowledge/$id", params: { id: article.id } }) })}
@@ -173,6 +189,7 @@ export function ArticlePage({ id }: { id: string }) {
   const save = useSaveArticle();
   const me = useMe();
   const myPerson = useMyPerson();
+  const categories = useKnowledgeCategories();
   const [editing, setEditing] = useState(false);
 
   if (article.isPending) return <p className="text-muted-foreground">Loading…</p>;
@@ -188,7 +205,8 @@ export function ArticlePage({ id }: { id: string }) {
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <p className="text-sm text-muted-foreground">
-        {statusLabel(current.status)} · {audienceLabel(current.audience)} · by {current.author.displayName}
+        {statusLabel(current.status)} · {audienceLabel(current.audience)}
+        {current.category ? ` · ${categories.labels.get(current.category) ?? current.category}` : ""} · by {current.author.displayName}
       </p>
       <Actions article={current} etag={etag} onEdit={() => setEditing(true)} />
       {editing ? (
@@ -201,6 +219,7 @@ export function ArticlePage({ id }: { id: string }) {
           <Card>
             <ArticleForm
               initial={current}
+              categories={categories.active}
               submitting={save.isPending}
               serverErrors={fieldErrors(save.error)}
               onSubmit={(request) => save.mutate({ request, existing: { id: current.id, etag } }, { onSuccess: () => setEditing(false) })}

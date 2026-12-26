@@ -1844,6 +1844,7 @@ export interface components {
             retiredAt: null | string;
             /** Format: uuid */
             openRevisionId: null | string;
+            category: null | string;
         };
         ArticlePage: {
             items: components["schemas"]["ArticleSummaryDto"][];
@@ -1874,6 +1875,7 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             publishedAt: null | string;
+            category: null | string;
         };
         ArticleRevisionSummaryDto: {
             /** Format: uuid */
@@ -1902,6 +1904,7 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             publishedAt: null | string;
+            category: null | string;
         };
         ArticleWorkItemDto: {
             /** Format: uuid */
@@ -2141,6 +2144,7 @@ export interface components {
             summary: null | string;
             body: null | string;
             audience: null | components["schemas"]["ArticleAudience"];
+            category?: null | string;
         };
         CreateAutomationRuleRequest: {
             key: string;
@@ -2805,6 +2809,7 @@ export interface components {
             summary: null | string;
             body: null | string;
             audience: null | components["schemas"]["ArticleAudience"];
+            category?: null | string;
         };
         UpdateAutomationRuleRequest: {
             name: string;
@@ -5522,6 +5527,7 @@ export interface operations {
                 q?: string;
                 before?: string;
                 limit?: number;
+                category?: string;
             };
             header?: never;
             path?: never;

@@ -24,6 +24,7 @@ const article = (id: string, title: string, overrides: Partial<ArticleSummary> =
   status: "Published",
   updatedAt: "2026-12-26T00:00:00Z",
   publishedAt: "2026-12-26T00:00:00Z",
+  category: null,
   ...overrides,
 });
 

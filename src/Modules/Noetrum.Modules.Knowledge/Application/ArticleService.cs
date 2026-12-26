@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Knowledge.Data;
 using Noetrum.Modules.Knowledge.Domain;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
@@ -16,6 +17,7 @@ public sealed partial class ArticleService(
     ICurrentCaller caller,
     ICurrentPerson currentPerson,
     IDirectory directory,
+    IValueListReader lists,
     TimeProvider timeProvider,
     ILogger<ArticleService> logger)
 {
@@ -55,6 +57,11 @@ public sealed partial class ArticleService(
             articles = articles.Where(a => a.Audience == audience);
         }
 
+        if (!string.IsNullOrEmpty(query.Category))
+        {
+            articles = articles.Where(a => a.CategoryKey == query.Category);
+        }
+
         if (!string.IsNullOrEmpty(text))
         {
             // The best matches, most relevant first; searches aren't paged.
@@ -90,6 +97,7 @@ public sealed partial class ArticleService(
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var (title, summary, body) = Validate(request.Title, request.Summary, request.Body, errors);
         ValidateAudience(request.Audience, errors);
+        var category = await CategoryAsync(request.Category, current: null, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return KnowledgeError.Invalid(errors);
@@ -101,7 +109,7 @@ public sealed partial class ArticleService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var article = new Article(OrderedIds.Next(now), title!, summary, body!, request.Audience ?? ArticleAudience.Internal, person.Id, now);
+        var article = new Article(OrderedIds.Next(now), title!, summary, body!, request.Audience ?? ArticleAudience.Internal, person.Id, now, category);
         db.Articles.Add(article);
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, article.Id, article.Audience);
@@ -130,12 +138,13 @@ public sealed partial class ArticleService(
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var (title, summary, body) = Validate(request.Title, request.Summary, request.Body, errors);
         ValidateAudience(request.Audience, errors);
+        var category = await CategoryAsync(request.Category, article.CategoryKey, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return KnowledgeError.Invalid(errors);
         }
 
-        article.Edit(title!, summary, body!, request.Audience ?? article.Audience, person.Id, timeProvider.GetUtcNow());
+        article.Edit(title!, summary, body!, request.Audience ?? article.Audience, category, person.Id, timeProvider.GetUtcNow());
         if (await SaveAsync(id, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -361,6 +370,31 @@ public sealed partial class ArticleService(
     }
 
     // JSON numbers bind to any enum value, so check it's one we know.
+    /// <summary>
+    /// The category to store: <paramref name="requested"/> when it's an active value of the knowledge_category list,
+    /// <paramref name="current"/> when null (or unchanged, even if since deactivated), none when "".
+    /// </summary>
+    internal async Task<string?> CategoryAsync(string? requested, string? current, Dictionary<string, List<string>> errors, CancellationToken cancellationToken)
+    {
+        if (requested is null || requested == current)
+        {
+            return current;
+        }
+
+        if (requested.Length == 0)
+        {
+            return null;
+        }
+
+        var values = await lists.GetValuesAsync(ReservedLists.KnowledgeCategory, cancellationToken) ?? [];
+        if (requested.Length > Article.CategoryKeyMaxLength || !values.Any(v => v.IsActive && v.Key == requested))
+        {
+            Add(errors, "category", "Choose an active value of the knowledge_category list, or \"\" for none.");
+        }
+
+        return requested;
+    }
+
     internal static void ValidateAudience(ArticleAudience? audience, Dictionary<string, List<string>> errors)
     {
         if (audience is { } value && !Enum.IsDefined(value))
@@ -382,11 +416,11 @@ public sealed partial class ArticleService(
     }
 
     internal static readonly System.Linq.Expressions.Expression<Func<Article, ArticleRow>> Summary = a =>
-        new ArticleRow(a.Id, a.Number, a.Title, a.Summary, a.Audience, a.Status, a.UpdatedAt, a.PublishedAt);
+        new ArticleRow(a.Id, a.Number, a.Title, a.Summary, a.Audience, a.Status, a.UpdatedAt, a.PublishedAt, a.CategoryKey);
 
-    internal sealed record ArticleRow(Guid Id, long Number, string Title, string? Summary, ArticleAudience Audience, ArticleStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt)
+    internal sealed record ArticleRow(Guid Id, long Number, string Title, string? Summary, ArticleAudience Audience, ArticleStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt, string? CategoryKey)
     {
-        public ArticleSummaryDto ToDto() => new(Id, Article.FormatNumber(Number), Title, Summary, Audience, Status, UpdatedAt, PublishedAt);
+        public ArticleSummaryDto ToDto() => new(Id, Article.FormatNumber(Number), Title, Summary, Audience, Status, UpdatedAt, PublishedAt, CategoryKey);
     }
 
     private async Task<VersionedArticle> ToVersionedAsync(Article article, CancellationToken cancellationToken)
@@ -403,7 +437,7 @@ public sealed partial class ArticleService(
             : null;
         return new VersionedArticle(
             new ArticleDto(article.Id, Article.FormatNumber(article.Number), article.Title, article.Summary, article.Body, article.Audience, article.Status,
-                author, article.CreatedAt, article.UpdatedAt, article.PublishedAt, article.RetiredAt, openRevision),
+                author, article.CreatedAt, article.UpdatedAt, article.PublishedAt, article.RetiredAt, openRevision, article.CategoryKey),
             article.Version);
     }
 

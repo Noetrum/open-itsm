@@ -3356,6 +3356,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9303,7 +9310,8 @@
           "updatedAt",
           "publishedAt",
           "retiredAt",
-          "openRevisionId"
+          "openRevisionId",
+          "category"
         ],
         "type": "object",
         "properties": {
@@ -9363,6 +9371,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9417,7 +9431,8 @@
           "author",
           "createdAt",
           "updatedAt",
-          "publishedAt"
+          "publishedAt",
+          "category"
         ],
         "type": "object",
         "properties": {
@@ -9468,6 +9483,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9530,7 +9551,8 @@
           "audience",
           "status",
           "updatedAt",
-          "publishedAt"
+          "publishedAt",
+          "category"
         ],
         "type": "object",
         "properties": {
@@ -9566,6 +9588,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10595,6 +10623,12 @@
               {
                 "$ref": "#/components/schemas/ArticleAudience"
               }
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -13521,6 +13555,12 @@
               {
                 "$ref": "#/components/schemas/ArticleAudience"
               }
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
