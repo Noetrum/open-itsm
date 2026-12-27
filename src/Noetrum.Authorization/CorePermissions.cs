@@ -18,6 +18,8 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsApprove = "workitems.approve";
     public const string ApprovalsManage = "approvals.manage";
 
+    public const string CatalogManage = "catalog.manage";
+
     public const string KnowledgeRead = "kb.read";
     public const string KnowledgeDraft = "kb.draft";
     public const string KnowledgePublish = "kb.publish";
@@ -59,7 +61,9 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
         new(WorkItemsDelete, "Delete work items.", IsScoped: true),
         new(WorkItemsApprove, "Approve or reject work items (such as changes) when named as an approver, and see what is being approved.", IsScoped: false),
-        new(ApprovalsManage, "Manage approval policies: which changes need approval, and the approval stages. Privileged because policies decide who gates changes.", IsScoped: false, IsPrivileged: true),
+        new(ApprovalsManage, "Manage approval policies: which changes and requests need approval, and the approval stages. Privileged because policies decide who gates them.", IsScoped: false, IsPrivileged: true),
+
+        new(CatalogManage, "Manage service catalog items: what people can request, the questions asked and who handles it. Removing an item's approval also needs approvals.manage.", IsScoped: false),
 
         new(KnowledgeRead, "Read published knowledge articles.", IsScoped: false),
         new(KnowledgeDraft, "Write and edit draft knowledge articles.", IsScoped: false),
@@ -69,7 +73,7 @@ public sealed class CorePermissions : IPermissionSource
         new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
-        new(PeopleManage, "Edit people records.", IsScoped: false),
+        new(PeopleManage, "Edit people records, such as who they report to. Privileged because approvals can go to someone's manager.", IsScoped: false, IsPrivileged: true),
         new(GroupsManage, "Create groups and manage membership.", IsScoped: false, IsPrivileged: true),
 
         new(ReportsRead, "Run reports and dashboards.", IsScoped: true),

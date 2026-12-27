@@ -15,6 +15,7 @@ namespace Noetrum.Modules.Metadata.Application;
 public sealed partial class ValueListService(
     MetadataDbContext db,
     TypeRegistry registry,
+    IEnumerable<IValueListUsage> usageReports,
     TimeProvider timeProvider,
     ILogger<ValueListService> logger)
 {
@@ -206,6 +207,12 @@ public sealed partial class ValueListService(
             return MetadataError.Conflict("key", $"Value list '{key}' holds {reserved}, so its key can't change.");
         }
 
+        // Only this module's fields and lifecycles move with the key; anything else would be left pointing at nothing.
+        if (request.Key != key && await ReportedUsagesAsync(key, cancellationToken) is { Count: > 0 } elsewhere)
+        {
+            return MetadataError.Conflict("key", $"Value list '{key}' is in use by {string.Join(", ", elsewhere)}, so its key can't change.");
+        }
+
         if (request.Key == key)
         {
             return MetadataResult.Success((await GetAsync(key, cancellationToken))!);
@@ -257,6 +264,7 @@ public sealed partial class ValueListService(
         var usages = (await registry.GetAsync(cancellationToken)).ListUsages(key).ToList();
         usages.AddRange(await db.Fields.AsNoTracking().Where(f => f.ListKey == key).Select(f => "field " + f.TypeKey + "." + f.Key).ToListAsync(cancellationToken));
         usages.AddRange(await db.Lifecycles.AsNoTracking().Where(l => l.StatusListKey == key).Select(l => "lifecycle of " + l.TypeKey).ToListAsync(cancellationToken));
+        usages.AddRange(await ReportedUsagesAsync(key, cancellationToken));
         usages = [.. usages.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         if (usages.Count > 0)
         {
@@ -271,6 +279,18 @@ public sealed partial class ValueListService(
 
         LogListDeleted(logger, key);
         return MetadataResult.Success(true);
+    }
+
+    /// <summary>What other modules use the list for.</summary>
+    private async Task<List<string>> ReportedUsagesAsync(string key, CancellationToken cancellationToken)
+    {
+        var usages = new List<string>();
+        foreach (var report in usageReports)
+        {
+            usages.AddRange(await report.GetUsagesAsync(key, cancellationToken));
+        }
+
+        return usages;
     }
 
     private async Task<(ValueList? List, MetadataError? Error)> FindForWriteAsync(string key, string? ifMatch, CancellationToken cancellationToken)

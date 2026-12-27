@@ -16,6 +16,10 @@ internal static class PeopleEndpoints
     public static async Task<Results<Ok<PersonDetailDto>, ValidationProblem, ProblemHttpResult>> GetPerson(Guid id, PeopleService service, CancellationToken cancellationToken) =>
         ToResult(await service.GetPersonAsync(id, cancellationToken));
 
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> SetManager(
+        Guid id, SetManagerRequest request, PeopleService service, CancellationToken cancellationToken) =>
+        ToNoContent(await service.SetManagerAsync(id, request.ManagerId, cancellationToken));
+
     public static async Task<Ok<IReadOnlyList<GroupDto>>> ListGroups(PeopleService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListGroupsAsync(cancellationToken));
 

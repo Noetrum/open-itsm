@@ -37,6 +37,9 @@ public interface IDirectory
 
     Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken);
 
+    /// <summary>The person's manager, active or not, or null when none is recorded.</summary>
+    Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken);
+
     /// <summary>
     /// People by identity provider subject, for showing who an audit entry's actor was. When several issuers share
     /// a subject, one of them is returned, so use the result for display only, never for access decisions.

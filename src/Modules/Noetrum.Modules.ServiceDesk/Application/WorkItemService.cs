@@ -26,6 +26,7 @@ public sealed partial class WorkItemService(
     ICurrentPerson currentPerson,
     IDirectory directory,
     ITypeSchemaService schemas,
+    ApprovalStarter approvals,
     IValueListReader valueLists,
     IOptionsMonitor<AlertOptions> alertOptions,
     TimeProvider timeProvider,
@@ -137,12 +138,33 @@ public sealed partial class WorkItemService(
             AddError(ruleErrors, "status", unapproved);
         }
 
+        IReadOnlyList<IReadOnlyList<Guid>> approvers = [];
+        if (request.Catalog?.Policy is { } policy)
+        {
+            // The gate finds a request's policy by its saved catalog request, which doesn't exist yet: check here.
+            if (ApprovalGate.IsWorkStarted(item.StateCategory))
+            {
+                AddError(ruleErrors, "status", "Requests of this type start in a status that means work is under way, so they can't wait for approval. Ask an administrator to check the type's lifecycle.");
+            }
+
+            (approvers, var cantStart) = await approvals.ResolveAsync(policy, item, request.CreatedById, cancellationToken);
+            foreach (var message in cantStart?.Errors.Values.SelectMany(m => m) ?? [])
+            {
+                AddError(ruleErrors, "approval", message);
+            }
+        }
+
         if (ruleErrors.Count > 0)
         {
             return Invalid(ruleErrors);
         }
 
         db.WorkItems.Add(item);
+        if (request.Catalog is { } catalog)
+        {
+            db.CatalogRequests.Add(new CatalogRequest(item.Id, catalog.Item.Id, catalog.Item.Key, catalog.Item.Name, catalog.Policy?.Id, catalog.Answers, now));
+        }
+
         if (request.ExternalRef is { } externalRef)
         {
             // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
@@ -150,6 +172,11 @@ public sealed partial class WorkItemService(
         }
 
         db.EnqueueEvent(WorkItemEvents.Created, new WorkItemEvents.CreatedPayload(item.Id, item.TypeKey, item.CoreTypeKey, cause, cause is null ? request.CreatedById : null, item.StateCategory.ToString()), now);
+        if (request.Catalog?.Policy is { } approvedUnder)
+        {
+            approvals.Add(approvedUnder, item, approvers, request.CreatedById, comment: null, now);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         LogCreated(logger, item.Id, item.TypeKey);
         return await VersionedAsync(item, cancellationToken);
@@ -449,8 +476,7 @@ public sealed partial class WorkItemService(
         }
 
         var current = ToRecord(item);
-        var materialEdit = ApprovalPolicyService.SupportedCoreTypes.Contains(item.CoreTypeKey)
-            && ApprovalGate.MaterialFields.Any(f => !JsonNode.DeepEquals(previous[f], current[f]));
+        var materialEdit = ApprovalGate.IsMaterialEdit(item.CoreTypeKey, previous, current);
         if (await ApprovalGate.RefusalAsync(db, item, previousStatus, materialEdit, cancellationToken) is { } unapproved)
         {
             AddError(ruleErrors, "status", unapproved);
@@ -479,6 +505,10 @@ public sealed partial class WorkItemService(
         {
             LogApprovalSuperseded(logger, id);
         }
+        else if (item.StateCategory == StateCategory.Closed && item.Status != previousStatus)
+        {
+            await ApprovalGate.CancelPendingAsync(db, item, actor?.PersonId, now, cancellationToken);
+        }
 
         entry.Property(w => w.Version).OriginalValue = expectedVersion;
         try
@@ -504,8 +534,17 @@ public sealed partial class WorkItemService(
             : new Actor(person.Id, person.GroupIds, caller.Permissions);
     }
 
-    private async Task<VersionedWorkItem> VersionedAsync(WorkItem item, CancellationToken cancellationToken) =>
-        new((await ToDtosAsync([item], cancellationToken))[0], item.Version);
+    private async Task<VersionedWorkItem> VersionedAsync(WorkItem item, CancellationToken cancellationToken)
+    {
+        var dto = (await ToDtosAsync([item], cancellationToken))[0];
+        if (item.CoreTypeKey == ApprovalGate.ServiceRequest
+            && await db.CatalogRequests.AsNoTracking().SingleOrDefaultAsync(r => r.WorkItemId == item.Id, cancellationToken) is { } request)
+        {
+            dto = dto with { CatalogRequest = CatalogRequestDto.From(request) };
+        }
+
+        return new VersionedWorkItem(dto, item.Version);
+    }
 
     /// <summary>Maps items to DTOs, resolving people and groups to display names in two batched lookups.</summary>
     private async Task<IReadOnlyList<WorkItemDto>> ToDtosAsync(IReadOnlyList<WorkItem> items, CancellationToken cancellationToken)
@@ -1041,7 +1080,13 @@ public sealed partial class WorkItemService(
 
         /// <summary>The channel to record when the type has one and the request didn't set it.</summary>
         public string? DefaultChannel { get; init; }
+
+        /// <summary>The catalog item being requested, with its answers, when it comes from the catalog.</summary>
+        public NewCatalogRequest? Catalog { get; init; }
     }
+
+    /// <param name="Policy">The policy whose approval is asked for as the request is created, or null for none.</param>
+    internal sealed record NewCatalogRequest(CatalogItem Item, List<CatalogAnswer> Answers, ApprovalPolicy? Policy);
 
     internal sealed record NewExternalRef(string Source, string ExternalId);
 

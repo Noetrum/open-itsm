@@ -9,9 +9,10 @@ in each admin page's header).
 | [Installation and settings](installation.md) | Deploying, the database, reverse proxies, the settings reference, sample data |
 | [Identity and sign-in](identity.md) | Connecting an OpenID Connect provider, claims, the first administrator |
 | [Roles and access](access.md) | Built-in roles, scopes, custom roles, assignments, privileged roles |
-| [People and groups](people-and-groups.md) | People from the identity provider, groups, approver groups, the CAB |
+| [People and groups](people-and-groups.md) | People from the identity provider, managers, groups, approver groups, the CAB |
 | [Types, fields and rules](configuration.md) | Work item and CI types, fields, value lists, lifecycles, rules, commands, metadata packages |
 | [Service levels](service-levels.md) | Business-hours calendars and SLA policies |
+| [Service catalog](service-catalog.md) | What people can request, the questions asked, approval of requests |
 | [Change approval](change-approval.md) | Approval policies, stages, reminders and expiry |
 | [Automation](automation.md) | After-save and scheduled rules, the run log, safety limits |
 | [Configuration management (CMDB)](cmdb.md) | Configuration items, relationships, import, identification rules |

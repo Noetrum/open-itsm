@@ -109,7 +109,11 @@ public sealed record WorkItemDto(
     DateTimeOffset? ResolvedAt,
     DateTimeOffset? ClosedAt,
     JsonObject Ext,
-    WorkItemItilDto Itil);
+    WorkItemItilDto Itil)
+{
+    /// <summary>What was requested from the service catalog. Only given when reading a single item, not in lists.</summary>
+    public CatalogRequestDto? CatalogRequest { get; init; }
+}
 
 /// <summary>
 /// The built-in ITIL fields. Which ones a type has depends on its core type (see <c>coreFields</c> on

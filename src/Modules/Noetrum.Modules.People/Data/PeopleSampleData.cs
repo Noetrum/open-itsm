@@ -47,6 +47,20 @@ internal sealed class PeopleSampleData(PeopleDbContext db, TimeProvider timeProv
         new("ecab", "Emergency change advisory board", "Approves emergency changes.", ["cab", "manager"]),
     ];
 
+    /// <summary>Who reports to whom, so requests that need a manager's approval have one.</summary>
+    internal static readonly (string Person, string Manager)[] Managers =
+    [
+        ("agent", "lead"),
+        ("lead", "manager"),
+        ("user", "manager"),
+        ("priya", "manager"),
+        ("tom", "manager"),
+        ("sofia", "priya"),
+        ("daniel", "priya"),
+        ("mei", "priya"),
+        ("lucas", "priya"),
+    ];
+
     public int Order => 10;
 
     // People appear as soon as anyone signs in, so they never block loading.
@@ -68,6 +82,17 @@ internal sealed class PeopleSampleData(PeopleDbContext db, TimeProvider timeProv
             }
 
             data.Add(SampleDataSet.Kinds.Person, sample.Key, person.Id);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        foreach (var (key, managerKey) in Managers)
+        {
+            var id = data.Get(SampleDataSet.Kinds.Person, key);
+            var person = await db.Persons.SingleAsync(p => p.Id == id, cancellationToken);
+            if (person.ManagerId is null)
+            {
+                person.SetManager(data.Get(SampleDataSet.Kinds.Person, managerKey));
+            }
         }
 
         var keys = Groups.Select(g => g.Key).ToArray();

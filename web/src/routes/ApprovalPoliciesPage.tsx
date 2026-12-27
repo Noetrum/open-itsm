@@ -38,9 +38,9 @@ export function ApprovalPoliciesPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Change approval <HelpLink topic="approvalPolicies" /></h1>
+          <h1 className="text-xl font-semibold">Approval policies <HelpLink topic="approvalPolicies" /></h1>
           <p className="text-sm text-muted-foreground">
-            Which change types need approval before work starts, and who gives it. Change types without an active policy, such as standard changes, need none.
+            Which change types and catalog requests need approval before work starts, and who gives it. Change types without an active policy, such as standard changes, need none.
           </p>
         </div>
         <Link to="/approval-policies/new" className={linkButton}>
@@ -54,13 +54,13 @@ export function ApprovalPoliciesPage() {
           {policies.error.message}
         </p>
       ) : policies.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No approval policies. Changes of every type can start without approval.</p>
+        <p className="text-sm text-muted-foreground">No approval policies. Every change and request can start without approval.</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Policy</TableHead>
-              <TableHead>Change type</TableHead>
+              <TableHead>Covers</TableHead>
               <TableHead>Stages</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
@@ -75,9 +75,9 @@ export function ApprovalPoliciesPage() {
                   <div className="font-mono text-xs text-muted-foreground">{policy.key}</div>
                 </TableCell>
                 <TableCell>
-                  {policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}
+                  {policy.coreTypeKey === "service_request" ? "Catalog items that name it" : policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}
                   {/* A policy for a value that isn't (or is no longer) active in the list can't match new changes. */}
-                  {policy.isActive && changeTypes.data && (!policy.changeType || !typeLabels.has(policy.changeType)) && (
+                  {policy.coreTypeKey === "change" && policy.isActive && changeTypes.data && (!policy.changeType || !typeLabels.has(policy.changeType)) && (
                     <p className="text-xs text-destructive">Not an active value of the change_type list, so new changes can't match this policy.</p>
                   )}
                 </TableCell>
@@ -135,7 +135,7 @@ function Editor({ existing }: { existing?: { policy: ApprovalPolicy; etag: strin
             variant="outline"
             disabled={remove.isPending}
             onClick={() => {
-              if (!window.confirm(`Delete policy '${existing.policy.key}'? Changes of its type will no longer need approval.`)) return;
+              if (!window.confirm(`Delete policy '${existing.policy.key}'?${existing.policy.coreTypeKey === "change" ? " Changes of its type will no longer need approval." : ""}`)) return;
               remove.mutate({ key: existing.policy.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/approval-policies" }) });
             }}
           >
@@ -144,7 +144,8 @@ function Editor({ existing }: { existing?: { policy: ApprovalPolicy; etag: strin
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Requests already made keep the stages they started with. Saving any edit means changes approved under the earlier version need approval again before work starts.
+        Requests already made keep the stages they started with. Saving any edit means changes approved under the earlier version need approval again before work starts; approved
+        catalog requests stay approved.
       </p>
       {general && (
         <p role="alert" className="text-sm text-destructive">

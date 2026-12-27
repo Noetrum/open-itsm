@@ -17,7 +17,7 @@ interface PersonPickerProps {
 }
 
 /**
- * Picks an active person by name or email. Not a <form>, so it can sit inside one: Enter searches
+ * Picks an active person by name. Not a <form>, so it can sit inside one: Enter searches
  * instead of submitting the surrounding form.
  */
 export function PersonPicker({ id, value, invalid = false, describedBy, onChange }: PersonPickerProps) {
@@ -53,7 +53,7 @@ export function PersonPicker({ id, value, invalid = false, describedBy, onChange
           type="search"
           value={draft}
           maxLength={200}
-          placeholder="Name or email"
+          placeholder="Name"
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           onChange={(e) => setDraft(e.target.value)}

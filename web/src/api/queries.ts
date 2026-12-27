@@ -220,12 +220,11 @@ export function useWorkItemApprovals(id: string) {
   });
 }
 
-/** Approvals waiting for the caller's decision (needs workitems.approve). */
-export function useMyApprovals(options?: { enabled?: boolean }) {
+/** Approvals waiting for the caller's decision. Anyone may be asked: managers approve without a role. */
+export function useMyApprovals() {
   return useQuery({
     queryKey: ["approvals", "mine"],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/approvals/mine", { signal })),
-    enabled: options?.enabled ?? true,
   });
 }
 

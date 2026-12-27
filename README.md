@@ -418,9 +418,16 @@ they're named on. Events: `workitem.approval_requested`, `workitem.approval_deci
 `workitem.approval_completed`.
 
 In the web app, changes show their approvals and a request button, approvers decide from
-**Approvals**, and policy managers edit policies and their stages under **Change approval**. Picking
+**Approvals**, and policy managers edit policies and their stages under **Approval policies**. Picking
 groups and people by name there needs `people.read`; without it, the form takes group keys and
 person ids.
+
+**Catalog requests.** A policy with `coreTypeKey` `service_request` covers requests for the
+[catalog items](#service-catalog) that name it. Approval is requested as the request is submitted, and work can't start until
+it's given. Its stages can use every approver source, including `RequesterManager`: the manager recorded for the person
+the item is for (`PUT /api/v1/people/{id}/manager`, `people.manage`), or the next manager up when that one is involved.
+A manager needs no role to decide. An approval already given stays valid when the policy is edited; editing the
+description, justification or requested-for person supersedes it.
 
 **Changes** in the web app is a change calendar: changes with a planned start and end, a week or four
 weeks at a time, day by day, with windows that overlap each other flagged as possible conflicts. It
@@ -530,13 +537,29 @@ The web app has a portal at `/portal` for people raising requests. People whose 
 Self-Service land there; staff land on the work item console and can open the portal from the
 header.
 
-- **Catalog:** every concrete work item type under Incident ("Report an issue") or Service Request
+- **Service catalog:** cards for the [catalog](#service-catalog) items, searchable and grouped by category, each
+  opening its form.
+- **Report or request:** every concrete work item type under Incident ("Report an issue") or Service Request
   ("Request something"), including types admins derive from them, each with its form and rules.
 - **My requests:** the items you're the requester of, with their status, newest first. It's the
   normal work item list filtered on `requesterId`, so row-level security applies as everywhere.
-- **Request page:** status, type and dates, the public timeline and a reply box. SLA timers and
+- **Request page:** status, type and dates, the catalog answers and approval, the public timeline and a reply box. SLA timers and
   routing details stay in the console.
 - **Help articles:** a search over public articles, which can be narrowed to a knowledge category.
+
+## Service catalog
+
+Catalog items (`/api/v1/catalog-items`, `catalog.manage`: Catalog Manager and Configuration Admin) are what people
+request from the portal. Each has its own questions (some shown only for certain answers), assignment group, priority and,
+optionally, an approval policy. See the [administrator guide](docs/admin/service-catalog.md).
+
+- `GET /api/v1/catalog` lists the active items and `POST /api/v1/catalog/{key}/requests` requests one, both with
+  `workitems.create`. The service request, its answers and its approval are saved together, and nothing is created if no
+  one can approve it.
+- A request keeps a copy of the questions and answers (`catalogRequest` when reading one work item) and the policy it
+  was submitted under, whatever happens to the item later.
+- Changing or removing an existing item's policy, or deleting an item that has one, also needs `approvals.manage`.
+- Service requests raised without the catalog don't need approval.
 
 ## Knowledge
 
@@ -825,7 +848,7 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `Resolved` | Requester | Their item reaches a Resolved status |
 | `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
 | `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
-| `ApprovalRequested` | The current stage's approvers | A change approval is requested or moves to its next stage |
+| `ApprovalRequested` | The current stage's approvers | An approval is requested or moves to its next stage |
 | `ApprovalCompleted` | Whoever requested the approval, and the assignee | The approval is granted, rejected, or superseded by an edit |
 
 - Nobody is notified of their own action, people get one notification per event, and repeated

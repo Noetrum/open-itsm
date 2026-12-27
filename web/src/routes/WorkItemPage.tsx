@@ -4,6 +4,7 @@ import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useW
 import type { ResolvedType, WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { CatalogAnswers } from "@/catalog/CatalogAnswers";
 import { Card } from "@/components/ui/card";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { WorkItemCis } from "@/cmdb/WorkItemCis";
@@ -174,6 +175,13 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
         )}
       </Card>
 
+      {workItem.catalogRequest && workItem.catalogRequest.answers.length > 0 && (
+        <Card className="grid gap-3">
+          <h2 className="font-semibold">Request details</h2>
+          <CatalogAnswers request={workItem.catalogRequest} />
+        </Card>
+      )}
+
       {!portal && sla.data && sla.data.timers.length > 0 && (
         <Card className="grid gap-3">
           <h2 className="font-semibold">SLA</h2>
@@ -182,6 +190,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
       )}
 
       {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
+      {workItem.catalogRequest && <WorkItemApprovals workItemId={id} canRequest={!portal && canUpdate} hideWhenNone />}
 
       {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
 

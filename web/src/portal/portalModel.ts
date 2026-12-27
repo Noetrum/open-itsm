@@ -14,27 +14,33 @@ const sections: readonly { root: string; title: string; description: string }[] 
   { root: "service_request", title: "Request something", description: "Ask for access, equipment or a service." },
 ];
 
+function descendsFrom(byKey: ReadonlyMap<string, TypeSummary>, type: TypeSummary, root: string): boolean {
+  for (let t: TypeSummary | undefined = type, depth = 0; t && depth < 32; t = t.parentKey ? byKey.get(t.parentKey) : undefined, depth++) {
+    if (t.key === root) return true;
+  }
+  return false;
+}
+
+/** Concrete work item types that are, or derive from, a root type: the root first, then the others by name. */
+function typesUnder(types: readonly TypeSummary[], root: string): TypeSummary[] {
+  const byKey = new Map(types.map((t) => [t.key, t]));
+  return types
+    .filter((t) => t.family === "WorkItem" && !t.isAbstract && descendsFrom(byKey, t, root))
+    .sort((a, b) => Number(b.key === root) - Number(a.key === root) || a.name.localeCompare(b.name));
+}
+
+/** The types a catalog item's requests can be created as. */
+export function requestTypes(types: readonly TypeSummary[]): TypeSummary[] {
+  return typesUnder(types, "service_request");
+}
+
 /**
  * What the portal offers: concrete work item types under Incident and Service Request, including types admins
  * derived from them. The server still decides whether the caller may create each one.
  */
 export function portalCatalog(types: readonly TypeSummary[]): CatalogSection[] {
-  const byKey = new Map(types.map((t) => [t.key, t]));
-  const descendsFrom = (type: TypeSummary, root: string) => {
-    for (let t: TypeSummary | undefined = type, depth = 0; t && depth < 32; t = t.parentKey ? byKey.get(t.parentKey) : undefined, depth++) {
-      if (t.key === root) return true;
-    }
-    return false;
-  };
   return sections
-    .map((s) => ({
-      title: s.title,
-      description: s.description,
-      types: types
-        .filter((t) => t.family === "WorkItem" && !t.isAbstract && descendsFrom(t, s.root))
-        // The root type first, then derived types by name.
-        .sort((a, b) => Number(b.key === s.root) - Number(a.key === s.root) || a.name.localeCompare(b.name)),
-    }))
+    .map((s) => ({ title: s.title, description: s.description, types: typesUnder(types, s.root) }))
     .filter((s) => s.types.length > 0);
 }
 

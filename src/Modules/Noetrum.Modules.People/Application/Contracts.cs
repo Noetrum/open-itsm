@@ -6,7 +6,14 @@ namespace Noetrum.Modules.People.Application;
 /// <param name="Email">Only returned to the person themselves and to holders of <c>people.manage</c>.</param>
 public sealed record PersonDto(Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive);
 
-public sealed record PersonDetailDto(Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive, IReadOnlyList<GroupSummaryDto> Groups);
+/// <param name="Manager">Who they report to, or null when none is recorded.</param>
+public sealed record PersonDetailDto(
+    Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive, IReadOnlyList<GroupSummaryDto> Groups, PersonSummaryDto? Manager);
+
+public sealed record PersonSummaryDto(Guid Id, string DisplayName);
+
+/// <param name="ManagerId">The new manager, or null to clear it.</param>
+public sealed record SetManagerRequest(Guid? ManagerId);
 
 public sealed record GroupSummaryDto(Guid Id, string Key, string Name);
 

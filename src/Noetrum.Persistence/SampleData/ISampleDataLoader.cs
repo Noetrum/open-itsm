@@ -6,7 +6,7 @@ namespace Noetrum.Persistence.SampleData;
 /// </summary>
 public interface ISampleDataLoader
 {
-    /// <summary>People first (10), then configuration items (20), work items (30), links (40) and knowledge (50).</summary>
+    /// <summary>People first (10), then configuration items (20), work items (30), the catalog (35), links (40) and knowledge (50).</summary>
     int Order { get; }
 
     /// <summary>Whether the module already holds data people entered, in which case nothing is loaded anywhere.</summary>

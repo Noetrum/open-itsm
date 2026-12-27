@@ -31,11 +31,12 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Change Approver | `change_approver` | Decide approvals they're named on (such as CAB members); no other ticket access | |
 | Knowledge Manager | `knowledge_manager` | Review, publish and retire articles | |
 | CMDB Manager | `cmdb_manager` | Maintain configuration items and relationships, look up people (owners); no ticket access | |
-| Configuration Admin | `configuration_admin` | Types, fields, rules, SLAs, queues, commands; no ticket access | |
+| Catalog Manager | `catalog_manager` | [Service catalog](service-catalog.md) items; look up people; no ticket access | |
+| Configuration Admin | `configuration_admin` | Types, fields, rules, SLAs, queues, commands, the service catalog; no ticket access | |
 | Approval Policy Admin | `approval_admin` | Approval policies | Yes |
 | Integration Admin | `integration_admin` | Integration clients, API keys, webhooks | Yes |
 | Automation Admin | `automation_admin` | Automation rules and their run log | Yes |
-| Security Admin | `security_admin` | Roles, assignments, groups; the audit log and email intake log | Yes |
+| Security Admin | `security_admin` | Roles, assignments, groups, who reports to whom; the audit log and email intake log | Yes |
 | Auditor | `auditor` | Read-only: all tickets (with internal notes), reports, roles, the audit log | |
 | System Administrator | `system_administrator` | Break-glass: everything | Yes |
 
@@ -44,7 +45,7 @@ The full permission list, with a description of each, is at `GET /api/v1/permiss
 ## Privileged roles
 
 A role is privileged when it holds a privileged permission: one that can grant access, mint credentials or act
-beyond its holder's own access (roles, groups, integrations, automation, approval policies, system settings).
+beyond its holder's own access (roles, groups, people's managers, integrations, automation, approval policies, system settings).
 Guardrails:
 
 - Only holders of `roles.assign_privileged` can assign, revoke or edit privileged roles.

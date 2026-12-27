@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Metadata.Application;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
@@ -12,7 +13,7 @@ namespace Noetrum.Modules.Metadata.Data;
 /// The attributes most CMDBs record (environment, criticality, owner; serial numbers and network addresses for
 /// hardware; versions for software), as extension fields on the core configuration item types, with the value lists
 /// they use. They're ordinary fields, so forms, validation, CSV import, identification rules and metadata packages
-/// handle them like any other.
+/// handle them like any other. Also adds the service catalog's category list, for the same reason.
 /// </summary>
 /// <remarks>
 /// Added at startup rather than by a migration because an administrator may already have a field or list with the
@@ -58,6 +59,14 @@ internal sealed partial class BuiltInCiFields(
             ("firewall", "Firewall"),
             ("load_balancer", "Load balancer"),
             ("wireless_access_point", "Wireless access point"),
+            ("other", "Other"),
+        ]),
+        new(ReservedLists.CatalogCategory, "Service catalog category", "Groups the items people can request in the portal.",
+        [
+            ("hardware", "Hardware"),
+            ("software", "Software"),
+            ("access", "Access and accounts"),
+            ("workplace", "Workplace"),
             ("other", "Other"),
         ]),
     ];

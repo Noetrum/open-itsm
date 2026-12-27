@@ -68,5 +68,7 @@ internal sealed class FakeDirectory : IDirectory
     public Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult(Groups.Values.FirstOrDefault(g => g.Key == key));
 
+    public Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken) => Task.FromResult<PersonInfo?>(null);
+
     public Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken) => Task.FromResult(false);
 }

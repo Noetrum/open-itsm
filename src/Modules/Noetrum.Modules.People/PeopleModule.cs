@@ -55,6 +55,11 @@ public static class PeopleModule
             .WithSummary("A person and their groups.")
             .RequirePermission(CorePermissions.PeopleRead);
 
+        people.MapPut("/{id:guid}/manager", PeopleEndpoints.SetManager)
+            .WithName("SetPersonManager")
+            .WithSummary("Set or clear who a person reports to, which approval policies can use. Not for yourself, in either role. Idempotent.")
+            .RequirePermission(CorePermissions.PeopleManage);
+
         var groups = api.MapGroup("/groups").WithTags("People");
 
         groups.MapGet("/", PeopleEndpoints.ListGroups)

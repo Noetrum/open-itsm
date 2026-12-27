@@ -7,7 +7,18 @@ name, email and linked group memberships are refreshed from later sign-ins. Ther
 only has the Self-Service role until someone assigns more (see [Roles and access](access.md)).
 
 Anyone holding `people.read` (agents, managers, admins) can look people up by name; they see limited fields (name,
-email, groups), never the identity provider claims.
+email, groups, manager), never the identity provider claims.
+
+### Managers
+
+Record who someone reports to at **Roles → People** (`people.manage`, part of Security Admin). The manager is asked to
+approve the person's requests when an approval stage is given by **the requester's manager**, and needs no role for it.
+
+Setting managers decides who can approve, so `people.manage` is a privileged permission: a custom role that holds it can
+only be assigned with an expiry. Nobody can change their own manager or make themselves someone's manager, and a
+reporting line can't loop. Without a manager, requests that need one are refused rather than let through.
+
+Managers aren't read from the identity provider yet. Scripts can set them with `PUT /api/v1/people/{id}/manager`.
 
 ## Groups
 

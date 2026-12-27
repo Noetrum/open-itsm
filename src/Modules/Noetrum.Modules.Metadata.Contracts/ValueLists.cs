@@ -9,9 +9,13 @@ public static class ReservedLists
     /// <summary>Categories of knowledge articles.</summary>
     public const string KnowledgeCategory = "knowledge_category";
 
+    /// <summary>Categories the service catalog groups its items by.</summary>
+    public const string CatalogCategory = "catalog_category";
+
     private static readonly Dictionary<string, string> Users = new(StringComparer.Ordinal)
     {
         [KnowledgeCategory] = "knowledge article categories",
+        [CatalogCategory] = "service catalog categories",
     };
 
     /// <summary>What relies on the list, or nothing when it isn't reserved.</summary>

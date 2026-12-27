@@ -96,7 +96,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk. */
+        /** Approvals waiting for the caller's decision, oldest first, with what each item is: a change's plans, window and risk, or a request's answers. */
         get: operations["ListMyPendingApprovals"];
         put?: never;
         post?: never;
@@ -149,6 +149,23 @@ export interface paths {
         };
         /** The active commands for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match. */
         get: operations["ListWorkItemCommandsForType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active approval policies a catalog item can name. */
+        get: operations["ListCatalogPolicies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1421,6 +1438,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people/{id}/manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear who a person reports to, which approval policies can use. Not for yourself, in either role. Idempotent. */
+        put: operations["SetPersonManager"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups": {
         parameters: {
             query?: never;
@@ -1624,7 +1658,7 @@ export interface paths {
         /** Approvals of a work item, newest first: stages, approvers and decisions. Approvers without read access see the approvals they're named on. */
         get: operations["ListWorkItemApprovals"];
         put?: never;
-        /** Request approval under the policy matching the change's type. Approvers of every stage are fixed now; the people the change is for and who asks can't approve it. */
+        /** Request approval under the policy matching the change's type or the request's catalog item. Approvers of every stage are fixed now; the people the item is for and who asks can't approve it. */
         post: operations["RequestWorkItemApproval"];
         delete?: never;
         options?: never;
@@ -1641,7 +1675,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment. */
+        /** Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment. Needs workitems.approve, unless named as the requester's manager. */
         post: operations["DecideWorkItemApproval"];
         delete?: never;
         options?: never;
@@ -1756,6 +1790,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller can request, with the questions each item asks. */
+        get: operations["ListCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One item the caller can request. */
+        get: operations["GetCatalogOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/{key}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a catalog item. Creates a service request with the answers and, when the item needs it, asks for approval; refused if no one can approve it. */
+        post: operations["SubmitCatalogRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every catalog item, inactive ones included, for managing them. */
+        get: operations["ListCatalogItems"];
+        put?: never;
+        /** Add something people can request, with the questions to ask. */
+        post: operations["CreateCatalogItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog-items/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A catalog item. The ETag header is the version to send as If-Match. */
+        get: operations["GetCatalogItem"];
+        /** Replace a catalog item. Requests already made keep their answers. Changing or removing its approval policy also needs approvals.manage. Requires If-Match. */
+        put: operations["UpdateCatalogItem"];
+        post?: never;
+        /** Delete a catalog item. Requests already made keep their answers and still need their approval. Requires If-Match. */
+        delete: operations["DeleteCatalogItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies": {
         parameters: {
             query?: never;
@@ -1763,7 +1885,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which changes need approval, and the stages it goes through. */
+        /** Which changes and service requests need approval, and the stages it goes through. */
         get: operations["ListApprovalPolicies"];
         put?: never;
         /** Add a policy for a change type. Only one active policy may cover each change type. */
@@ -1786,7 +1908,7 @@ export interface paths {
         /** Replace a policy's name, change type, stages and active flag. Approvals already requested keep their stages. Requires If-Match. */
         put: operations["UpdateApprovalPolicy"];
         post?: never;
-        /** Delete a policy; changes of its type then need no approval. Requires If-Match. */
+        /** Delete a policy; changes of its type then need no approval. Refused while catalog items or open requests use it. Requires If-Match. */
         delete: operations["DeleteApprovalPolicy"];
         options?: never;
         head?: never;
@@ -2126,11 +2248,16 @@ export interface components {
             implementationPlan: null | string;
             backoutPlan: null | string;
             testPlan: null | string;
+            coreTypeKey: string;
+            requester: components["schemas"]["ApprovalPersonDto"];
+            requestedFor: null | components["schemas"]["ApprovalPersonDto"];
+            businessJustification: null | string;
+            catalogRequest: null | components["schemas"]["CatalogRequestDto"];
         };
         /** @enum {unknown} */
         ApprovalVerdict: "Approved" | "Rejected";
         /** @enum {unknown} */
-        ApproverSource: "AssignmentGroup" | "Group" | "Person" | "TeamApprovers";
+        ApproverSource: "AssignmentGroup" | "Group" | "Person" | "TeamApprovers" | "RequesterManager";
         /** @enum {unknown} */
         ArticleAudience: "Internal" | "Public";
         ArticleDto: {
@@ -2368,6 +2495,85 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        CatalogAnswerDto: {
+            key: string;
+            label: string;
+            type: components["schemas"]["CatalogQuestionType"];
+            value: components["schemas"]["JsonNode"];
+            text: string;
+        };
+        CatalogItemDto: {
+            key: string;
+            name: string;
+            summary: null | string;
+            description: null | string;
+            category: null | string;
+            icon: null | string;
+            typeKey: string;
+            assignmentGroup: null | components["schemas"]["GroupRefDto"];
+            /** Format: int32 */
+            priority: number;
+            approvalPolicyKey: null | string;
+            requiresJustification: boolean;
+            questions: components["schemas"]["CatalogQuestion"][];
+            /** Format: int32 */
+            order: number;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CatalogOfferDto: {
+            key: string;
+            name: string;
+            summary: null | string;
+            description: null | string;
+            category: null | string;
+            categoryLabel: null | string;
+            icon: null | string;
+            needsApproval: boolean;
+            requiresJustification: boolean;
+            questions: components["schemas"]["CatalogOfferQuestionDto"][];
+        };
+        CatalogOfferQuestionDto: {
+            key: string;
+            label: string;
+            type: components["schemas"]["CatalogQuestionType"];
+            required: boolean;
+            help: null | string;
+            options: components["schemas"]["CatalogOptionDto"][];
+            showWhen: null | components["schemas"]["CatalogShowWhen"];
+        };
+        CatalogOptionDto: {
+            value: string;
+            label: string;
+        };
+        CatalogPolicyDto: {
+            key: string;
+            name: string;
+            description: null | string;
+        };
+        CatalogQuestion: {
+            key: string;
+            label: string;
+            type: components["schemas"]["CatalogQuestionType"];
+            /** @default false */
+            required: boolean;
+            help?: null | string;
+            options?: null | string[];
+            listKey?: null | string;
+            showWhen?: null | components["schemas"]["CatalogShowWhen"];
+        };
+        /** @enum {unknown} */
+        CatalogQuestionType: "Text" | "LongText" | "WholeNumber" | "YesNo" | "Date" | "Choice" | "MultiChoice" | "Person";
+        CatalogRequestDto: {
+            itemKey: string;
+            itemName: string;
+            answers: components["schemas"]["CatalogAnswerDto"][];
+        };
+        CatalogShowWhen: {
+            question: string;
+            anyOf: string[];
+        };
         ChoiceDto: {
             key: string;
             label: string;
@@ -2525,6 +2731,10 @@ export interface components {
              */
             order: number;
             schedule?: null | components["schemas"]["AutomationScheduleDto"];
+        };
+        CreateCatalogItemRequest: {
+            key: string;
+            item: components["schemas"]["SaveCatalogItemRequest"];
         };
         CreateConfigurationItemRequest: {
             typeKey: null | string;
@@ -2990,6 +3200,7 @@ export interface components {
             kind: components["schemas"]["PersonKind"];
             isActive: boolean;
             groups: components["schemas"]["GroupSummaryDto"][];
+            manager: null | components["schemas"]["PersonSummaryDto"];
         };
         PersonDto: {
             /** Format: uuid */
@@ -3002,6 +3213,11 @@ export interface components {
         /** @enum {unknown} */
         PersonKind: "Person" | "Service";
         PersonRefDto: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+        };
+        PersonSummaryDto: {
             /** Format: uuid */
             id: string;
             displayName: string;
@@ -3163,6 +3379,33 @@ export interface components {
         RuleKind: "Validation" | "Default" | "Calculated" | "ReadOnly" | "Visible" | "AllowedOptions" | "SetFields";
         /** @enum {unknown} */
         RunStatus: "Running" | "Succeeded" | "Failed" | "Skipped";
+        SaveCatalogItemRequest: {
+            name: string;
+            summary?: null | string;
+            description?: null | string;
+            category?: null | string;
+            icon?: null | string;
+            /** @default service_request */
+            typeKey: string;
+            /** Format: uuid */
+            assignmentGroupId?: null | string;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            priority: number;
+            approvalPolicyKey?: null | string;
+            /** @default false */
+            requiresJustification: boolean;
+            questions?: null | components["schemas"]["CatalogQuestion"][];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+        };
         SavedViewDto: {
             /** Format: uuid */
             id: string;
@@ -3189,6 +3432,10 @@ export interface components {
             transitions?: null | {
                 [key: string]: string[];
             };
+        };
+        SetManagerRequest: {
+            /** Format: uuid */
+            managerId: null | string;
         };
         SlaCalendarDto: {
             key: string;
@@ -3239,6 +3486,12 @@ export interface components {
         SlaTimerStatus: "Running" | "Paused" | "Met";
         /** @enum {unknown} */
         StateCategory: "New" | "Active" | "Pending" | "Resolved" | "Closed";
+        SubmitCatalogRequest: {
+            answers?: null | components["schemas"]["JsonObject"];
+            /** Format: uuid */
+            requestedForId?: null | string;
+            businessJustification?: null | string;
+        };
         TimelineActorDto: {
             kind: components["schemas"]["TimelineActorKind"];
             /** Format: uuid */
@@ -3548,6 +3801,7 @@ export interface components {
             closedAt: null | string;
             ext: components["schemas"]["JsonObject"];
             itil: components["schemas"]["WorkItemItilDto"];
+            catalogRequest?: null | components["schemas"]["CatalogRequestDto"];
         };
         WorkItemItilDto: {
             category: null | string;
@@ -3960,6 +4214,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemCommandDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCatalogPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPolicyDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -8556,6 +8839,48 @@ export interface operations {
             };
         };
     };
+    SetPersonManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetManagerRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListGroups: {
         parameters: {
             query?: never;
@@ -9795,6 +10120,304 @@ export interface operations {
         };
     };
     DeleteWorkItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOfferDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCatalogOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOfferDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitCatalogRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCatalogRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCatalogItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCatalogItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCatalogItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCatalogItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCatalogItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteCatalogItem: {
         parameters: {
             query?: never;
             header?: {

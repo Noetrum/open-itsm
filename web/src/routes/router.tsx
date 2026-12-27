@@ -8,6 +8,10 @@ import {
   ApprovalPolicyPage,
   NewApprovalPolicyPage,
   ApprovalsPage,
+  CatalogItemPage,
+  CatalogItemsPage,
+  NewCatalogItemPage,
+  CatalogRequestPage,
   ChangeCalendarPage,
   AuditLogPage,
   EmailIntakePage,
@@ -33,6 +37,8 @@ import {
   KnowledgePage,
   NewArticlePage,
   NotificationsPage,
+  PeoplePage,
+  PersonPage,
   PortalArticlePage,
   PortalPage,
   NewSlaCalendarPage,
@@ -114,6 +120,20 @@ const portalRequestRoute = createRoute({
   component: function PortalRequestRoute() {
     const { id } = portalRequestRoute.useParams();
     return <WorkItemPage id={id} portal />;
+  },
+});
+
+const portalCatalogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/catalog/$key",
+  beforeLoad: ({ params }) => {
+    if (!typeKeyPattern.test(params.key)) throw redirect({ to: "/portal" });
+  },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => CatalogRequestPage.preload?.(),
+  component: function PortalCatalogRoute() {
+    const { key } = portalCatalogRoute.useParams();
+    return <CatalogRequestPage key={key} itemKey={key} />;
   },
 });
 
@@ -199,6 +219,22 @@ const groupRoute = createRoute({
   },
 });
 
+const peopleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/people", component: PeoplePage });
+
+const personRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/people/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/people" });
+  },
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => PersonPage.preload?.(),
+  component: function PersonRoute() {
+    const { id } = personRoute.useParams();
+    return <PersonPage key={id} id={id} />;
+  },
+});
+
 const newRoleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/new-role", component: NewRolePage });
 
 const roleRoute = createRoute({
@@ -268,6 +304,21 @@ const approvalPolicyRoute = createRoute({
   },
 });
 
+const catalogItemsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/catalog-items", component: CatalogItemsPage });
+
+const newCatalogItemRoute = createRoute({ getParentRoute: () => rootRoute, path: "/catalog-items/new", component: NewCatalogItemPage });
+
+const catalogItemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/catalog-items/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => CatalogItemPage.preload?.(),
+  component: function CatalogItemRoute() {
+    const { key } = catalogItemRoute.useParams();
+    return <CatalogItemPage itemKey={key} />;
+  },
+});
+
 const automationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation", component: AutomationRulesPage });
 
 const newAutomationRuleRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automation/new", component: NewAutomationRulePage });
@@ -321,6 +372,7 @@ export const router = createRouter({
     portalRoute,
     portalNewRoute,
     portalRequestRoute,
+    portalCatalogRoute,
     portalArticleRoute,
     knowledgeRoute,
     newArticleRoute,
@@ -340,6 +392,8 @@ export const router = createRouter({
     rolesRoute,
     groupsRoute,
     groupRoute,
+    peopleRoute,
+    personRoute,
     newRoleRoute,
     roleRoute,
     roleAssignmentsRoute,
@@ -351,6 +405,9 @@ export const router = createRouter({
     approvalPoliciesRoute,
     newApprovalPolicyRoute,
     approvalPolicyRoute,
+    catalogItemsRoute,
+    newCatalogItemRoute,
+    catalogItemRoute,
     automationRoute,
     newAutomationRuleRoute,
     automationRuleRoute,

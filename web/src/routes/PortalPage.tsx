@@ -1,5 +1,7 @@
 import { useMemo } from "react";
+import { useCatalog } from "@/api/catalog";
 import { useMyPerson, useTypes, useWorkItems } from "@/api/queries";
+import { CatalogCards } from "@/catalog/CatalogCards";
 import { Button } from "@/components/ui/button";
 import { Catalog } from "@/portal/Catalog";
 import { HelpArticles } from "@/portal/HelpArticles";
@@ -10,6 +12,7 @@ import { portalCatalog, requestedByFilter } from "@/portal/portalModel";
 export function PortalPage() {
   const person = useMyPerson();
   const types = useTypes();
+  const catalog = useCatalog();
   const filter = person.data ? requestedByFilter(person.data.id) : undefined;
   const requests = useWorkItems(filter, undefined, { enabled: filter !== undefined });
   const sections = useMemo(() => portalCatalog(types.data ?? []), [types.data]);
@@ -29,6 +32,19 @@ export function PortalPage() {
           <Catalog sections={sections} />
         )}
       </div>
+
+      {catalog.isError ? (
+        <p role="alert" className="text-destructive">
+          {catalog.error.message}
+        </p>
+      ) : (
+        (catalog.data?.length ?? 0) > 0 && (
+          <div className="grid gap-3">
+            <h2 className="text-lg font-semibold">Service catalog</h2>
+            <CatalogCards offers={catalog.data ?? []} />
+          </div>
+        )
+      )}
 
       <HelpArticles />
 

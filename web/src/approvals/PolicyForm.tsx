@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PersonPicker } from "@/workItems/PersonPicker";
-import { buildApprovalPolicyRequest, maxStages, moveStage, newStage, sources, toRows, type StageRow } from "./policyModel";
+import { buildApprovalPolicyRequest, maxStages, moveStage, newStage, sources, toRows, type PolicyCoreType, type StageRow } from "./policyModel";
 
 export interface Choice {
   key: string;
@@ -125,15 +125,21 @@ function StageEditor({
               className="font-mono"
             />
             <p className="text-xs text-muted-foreground">
-              Members of the group keyed after the change&apos;s team plus this (for example network{row.approverGroupSuffix.trim() || "-approvers"}) approve, other than the
+              Members of the group keyed after the assigned team plus this (for example network{row.approverGroupSuffix.trim() || "-approvers"}) approve, other than the
               assignee. Requests are refused until a team has that group.
             </p>
           </div>
         )}
         {row.source === "AssignmentGroup" && (
           <p className="text-xs text-muted-foreground sm:col-span-3">
-            Any member of the group the change is assigned to, other than its assignee, when approval is requested. To let only the people each team chooses decide, use the
+            Any member of the group the item is assigned to, other than its assignee, when approval is requested. To let only the people each team chooses decide, use the
             team&apos;s approvers group.
+          </p>
+        )}
+        {row.source === "RequesterManager" && (
+          <p className="text-xs text-muted-foreground sm:col-span-3">
+            The manager recorded for the person it&apos;s for, or the next manager up when that manager is involved in it. They need no role. Requests are refused for people
+            without a manager.
           </p>
         )}
       </div>
@@ -146,12 +152,13 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
   const [key, setKey] = useState(initial?.key ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
+  const [coreTypeKey, setCoreTypeKey] = useState<PolicyCoreType>(initial?.coreTypeKey === "service_request" ? "service_request" : "change");
   const [changeType, setChangeType] = useState(initial?.changeType ?? "");
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [stages, setStages] = useState<StageRow[]>(() => (initial ? toRows(initial.stages) : [newStage([])]));
   const [attempted, setAttempted] = useState(false);
 
-  const built = buildApprovalPolicyRequest({ key, name, description, changeType, isActive, stages });
+  const built = buildApprovalPolicyRequest({ key, name, description, coreTypeKey, changeType, isActive, stages });
   const localError = attempted && "error" in built ? built.error : undefined;
   const serverMessages = Object.entries(serverErrors);
   // A policy may keep a change type that has since been deactivated in the list.
@@ -174,7 +181,15 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
           <Label htmlFor={`${id}-key`}>Key</Label>
           <Input id={`${id}-key`} value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="normal_change" className="font-mono" />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid h-fit gap-1.5">
+          <Label htmlFor={`${id}-covers`}>Covers</Label>
+          <Select id={`${id}-covers`} value={coreTypeKey} disabled={initial !== undefined} onChange={(e) => setCoreTypeKey(e.target.value as PolicyCoreType)}>
+            <option value="change">Changes</option>
+            <option value="service_request">Catalog requests</option>
+          </Select>
+          {coreTypeKey === "service_request" && <p className="text-xs text-muted-foreground">Choose this policy on each catalog item that needs it.</p>}
+        </div>
+        {coreTypeKey === "change" && <div className="grid gap-1.5">
           <Label htmlFor={`${id}-change-type`}>Change type</Label>
           <Select id={`${id}-change-type`} value={changeType} onChange={(e) => setChangeType(e.target.value)}>
             <option value="">Choose…</option>
@@ -185,7 +200,7 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
             ))}
           </Select>
           <p className="text-xs text-muted-foreground">Changes of this type need the approval below before work starts.</p>
-        </div>
+        </div>}
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor={`${id}-description`}>Description</Label>
           <Textarea id={`${id}-description`} className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />

@@ -36,6 +36,8 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
             // Audit entries name actors by subject alone; the timeline resolves them to display names.
             person.HasIndex(p => p.Subject);
             person.HasIndex(p => p.DisplayName);
+            person.HasIndex(p => p.ManagerId);
+            person.HasOne<Person>().WithMany().HasForeignKey(p => p.ManagerId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Group>(group =>

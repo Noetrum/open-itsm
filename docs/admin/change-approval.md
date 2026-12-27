@@ -1,7 +1,7 @@
 # Change approval
 
-Changes are authorised through **approval policies** (Approval Policy Admin, `approvals.manage`; a privileged role,
-because policies decide who gates changes). Manage them at **Change approval**.
+Changes, and requests for [catalog items](service-catalog.md#approval) that need it, are authorised through **approval policies** (Approval Policy Admin, `approvals.manage`; a privileged role,
+because policies decide who gates work). Manage them at **Approval policies**.
 
 ## Policies
 
@@ -9,6 +9,8 @@ A policy covers one change type (`normal`, `emergency`, or your own) and lists *
 stage must be approved before the next starts; any rejection rejects the change. Only one active policy may cover
 a change type. A change type with no active policy needs no approval; standard (pre-approved) changes work this
 way.
+
+A policy can instead cover **catalog requests**. It has no change type: it applies to the catalog items that name it.
 
 Noetrum seeds two policies, which you can edit or replace:
 
@@ -24,11 +26,13 @@ Noetrum seeds two policies, which you can edit or replace:
 | Team approvers | Members of the group whose key is the change's assignment group key plus a suffix (default `-approvers`): changes assigned to `network` are approved by `network-approvers` |
 | Group | Members of a named group, such as `cab` |
 | Person | One named person |
+| The requester's manager | The manager recorded for the person the item is for ([Managers](people-and-groups.md#managers)). If that manager is involved, for example because they raised it, the next manager up is asked |
 | Assignment group | Any member of the change's assignment group. Lets whoever routes the change choose its approvers; prefer Team approvers |
 
 One approval from any approver completes a stage. Approvers need `workitems.approve` (Change Approver, Team Lead,
-Service Desk Manager) and see their queue at **Approvals**, with the change's plans, window and risk. The change's
-requester, creator, assignee and the person it is for can't approve it. If a stage's group doesn't exist or has no eligible members, the change stays
+Service Desk Manager), except a requester's manager, who needs no role. All see their queue at **Approvals**, with the
+change's plans, window and risk, or the request's answers and justification. The
+requester, creator, assignee and the person it is for can't approve an item. If a stage's group doesn't exist or has no eligible members, the change stays
 unapproved (fail closed); see [Approver groups](people-and-groups.md#approver-groups).
 
 ## Approval and editing
@@ -40,6 +44,7 @@ unapproved (fail closed); see [Approver groups](people-and-groups.md#approver-gr
   approval must be requested again. While the change is being worked (Active), such edits are refused. Editing the
   title or adding notes is always allowed.
 - Editing a policy doesn't affect approvals already requested; they keep the stages they started with.
+  Changes approved under the earlier version need approval again before work starts; approved catalog requests don't.
 
 ## Reminders and expiry
 

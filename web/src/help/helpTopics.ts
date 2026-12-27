@@ -8,6 +8,8 @@ export const helpTopics = {
   roleAssignments: "access.md#assigning-roles",
   auditLog: "access.md#audit-log",
   groups: "people-and-groups.md#groups",
+  people: "people-and-groups.md#people",
+  catalog: "service-catalog.md",
   approvalPolicies: "change-approval.md#policies",
   automation: "automation.md",
   serviceLevels: "service-levels.md",

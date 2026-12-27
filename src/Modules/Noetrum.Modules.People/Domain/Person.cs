@@ -47,6 +47,9 @@ public sealed class Person
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Who they report to, set by an administrator. Approval policies can send requests to this person.</summary>
+    public Guid? ManagerId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     [AuditIgnore]
@@ -65,6 +68,8 @@ public sealed class Person
         Email = email;
         EmailVerified = email is not null && emailVerified;
     }
+
+    public void SetManager(Guid? managerId) => ManagerId = managerId;
 
     public void MarkSeen(DateTimeOffset now) => LastSeenAt = now;
 

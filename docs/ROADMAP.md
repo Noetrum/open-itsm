@@ -5,7 +5,7 @@ decisions that shape the work. It is a living document: phases are updated as th
 the order of work inside a phase can change.
 
 **Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete. Phase 3
-(service catalog, problems and changes) is next, and parts of the later phases are already built.
+(service catalog, problems and changes) is under way, and parts of the later phases are already built.
 
 ## Principles
 
@@ -37,7 +37,7 @@ These apply to every phase and every feature.
 | Frontend | React, TypeScript, Vite, TanStack, with a client generated from the OpenAPI document |
 | Rules | In-house JSON Logic evaluator (C# and TypeScript) plus a SQL translator |
 | Background work | Transactional outbox; Quartz.NET for scheduled jobs and SLA sweeps |
-| Workflows | Elsa 3, evaluated in Phase 3 for approvals and fulfilment |
+| Workflows | Built-in approvals and ordered fulfilment tasks; Elsa 3 only if those prove too limited |
 | Search | PostgreSQL full-text search behind an interface, so an external engine can be added |
 | Dev and ops | .NET Aspire AppHost, OpenTelemetry, health checks, docker-compose reference deployment |
 
@@ -246,8 +246,13 @@ Built in milestones:
 
 ### Phase 3: Service catalog, problems and changes
 
-- Catalog items with dynamic forms.
-- Approvals and fulfilment orchestration (Elsa spike), with a "start workflow" rule action.
+- Catalog items with dynamic forms (built): items with their own questions, some shown only for certain answers, in a
+  searchable portal catalog. Requests keep the questions and answers they were submitted with.
+- Request approval (built): a policy per catalog item, asked for on submission, with the requester's manager as an
+  approver source. People have a manager, set by administrators; reading managers from the identity provider follows
+  with the Entra connector in Phase 4.
+- Fulfilment tasks (next): an ordered list of tasks on a catalog item, created when its request is approved. Workflow
+  orchestration (Elsa) and a "start workflow" rule action only if tasks turn out not to be enough.
 - Commands (built): admin-defined one-click edits per type, applied as the person clicking.
 - Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
   promote them between environments. Imports add by default, or also update lists, rules and lifecycles
