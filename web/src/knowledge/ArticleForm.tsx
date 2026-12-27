@@ -6,9 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { articleLimits, validateArticle } from "./knowledgeModel";
-import { MarkdownBody } from "./MarkdownBody";
-
-const textArea = "min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm";
+import { MarkdownEditor } from "@/markdown/MarkdownEditor";
 
 /** Title, summary, category, body and audience. New articles start Internal, so nothing reaches the portal by accident. */
 export function ArticleForm({
@@ -33,7 +31,6 @@ export function ArticleForm({
   // An article keeps a category that has since been deactivated.
   const offered = category !== "" && !categories.some((c) => c.key === category) ? [...categories, { key: category, label: category }] : categories;
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [preview, setPreview] = useState(false);
   const shown = { ...serverErrors, ...errors };
 
   return (
@@ -71,27 +68,10 @@ export function ArticleForm({
         <FieldError id="article-category" message={shown.category} />
       </div>
       <div className="grid gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="article-body">Body</Label>
-          <Button size="sm" variant="ghost" onClick={() => setPreview((p) => !p)}>
-            {preview ? "Edit" : "Preview"}
-          </Button>
-        </div>
-        {preview ? (
-          <MarkdownBody markdown={body} className="article-body min-h-64 rounded-md border border-border p-3 text-sm leading-relaxed" />
-        ) : (
-          <textarea
-            id="article-body"
-            className={`${textArea} min-h-64 font-mono`}
-            value={body}
-            maxLength={articleLimits.body}
-            onChange={(e) => setBody(e.target.value)}
-            {...invalidProps("article-body", shown.body, "article-body-hint")}
-          />
-        )}
+        <Label htmlFor="article-body">Body</Label>
+        <MarkdownEditor id="article-body" label="Body" value={body} maxLength={articleLimits.body} onChange={setBody} {...invalidProps("article-body", shown.body, "article-body-hint")} />
         <p id="article-body-hint" className="text-xs text-muted-foreground">
-          Markdown: # headings, **bold**, *italic*, lists, `code`, tables and [links](https://example.com). HTML shows as text; images
-          aren&apos;t shown.
+          Formatted with Markdown. Use the buttons, or Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+K for bold, italic, code and links. HTML shows as text; images aren&apos;t shown.
         </p>
         <FieldError id="article-body" message={shown.body} />
       </div>

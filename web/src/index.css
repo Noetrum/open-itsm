@@ -57,7 +57,7 @@ body {
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Rendered article Markdown (knowledge/markdown.ts). */
+/* Rendered article Markdown (markdown/renderMarkdown.ts). */
 .article-body {
   & > * + * { margin-top: 0.75rem; }
   & h1 { font-size: 1.25rem; font-weight: 600; }

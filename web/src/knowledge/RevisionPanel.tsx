@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArticleForm } from "./ArticleForm";
 import { canChangeRevision, canPublishArticles, statusLabel } from "./knowledgeModel";
-import { MarkdownBody } from "./MarkdownBody";
+import { MarkdownBody } from "@/markdown/MarkdownBody";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 

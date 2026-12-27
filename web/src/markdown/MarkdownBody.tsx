@@ -1,4 +1,4 @@
-import { renderMarkdown } from "./markdown";
+import { renderMarkdown } from "./renderMarkdown";
 
 /**
  * The only place the app inserts HTML: Markdown converted by renderMarkdown, which escapes raw HTML and sanitizes

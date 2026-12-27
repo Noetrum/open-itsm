@@ -1,5 +1,5 @@
 import type { Article } from "@/api/queries";
-import { MarkdownBody } from "./MarkdownBody";
+import { MarkdownBody } from "@/markdown/MarkdownBody";
 
 /** An article's text. The body is Markdown, rendered to sanitized HTML (see renderMarkdown). */
 export function ArticleView({ article }: { article: Article }) {

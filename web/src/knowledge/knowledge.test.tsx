@@ -5,7 +5,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 import { ArticleForm } from "./ArticleForm";
 import { ArticleList } from "./ArticleList";
 import { ArticleView } from "./ArticleView";
-import { renderMarkdown } from "./markdown";
+import { renderMarkdown } from "@/markdown/renderMarkdown";
 import { audienceLabel, canChangeRevision, canEdit, canPublishArticles, canWriteArticles, statusLabel, validateArticle } from "./knowledgeModel";
 
 const me = (...permissions: string[]) => ({ permissions: permissions.map((permission) => ({ permission })) });

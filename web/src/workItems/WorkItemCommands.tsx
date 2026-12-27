@@ -80,7 +80,7 @@ export function WorkItemCommands({ workItemId, typeKey, etag }: { workItemId: st
               value={drafting.note}
               onChange={(e) => setDrafting({ ...drafting, note: e.target.value })}
             />
-            <span className="text-xs text-muted-foreground">Edit it or clear it to apply the action without a note.</span>
+            <span className="text-xs text-muted-foreground">Edit it, or clear it to run the command without a note.</span>
           </label>
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={busy}>

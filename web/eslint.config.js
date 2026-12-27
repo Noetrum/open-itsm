@@ -24,7 +24,7 @@ export default tseslint.config(
   },
   {
     // The single sanctioned HTML sink: it accepts Markdown only and sanitizes it (see knowledge/markdown.ts).
-    files: ["src/knowledge/MarkdownBody.tsx"],
+    files: ["src/markdown/MarkdownBody.tsx"],
     rules: { "no-restricted-syntax": "off" },
   },
 );
