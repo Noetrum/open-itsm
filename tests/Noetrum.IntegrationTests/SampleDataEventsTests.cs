@@ -23,7 +23,7 @@ public sealed class SampleDataEventsTests(PostgresFixture postgres) : IClassFixt
         var before = await SampleDataTests.WorkItemsAsync(manager);
 
         var dispatcher = factory.Services.GetRequiredService<OutboxDispatcher>();
-        for (var i = 0; i < 100 && await dispatcher.DispatchBatchAsync(Ct) > 0; i++)
+        for (var i = 0; i < 1000 && await dispatcher.DispatchBatchAsync(Ct) > 0; i++)
         {
         }
 

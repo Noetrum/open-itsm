@@ -61,7 +61,7 @@ browser at runtime through `/app-config.json`, so one image works with any ident
 
 ## Sample data
 
-For a demo or test environment, load a small sample organisation:
+For a demo or test environment, load a sample organisation:
 
 ```bash
 NOETRUM_SAMPLE_DATA=true docker compose -f deploy/docker-compose.yml up --build      # compose
@@ -72,21 +72,27 @@ or set `SampleData__Load=true` yourself. It loads, once:
 
 - **People and teams**: the sample Keycloak realm's users (sign in as `agent`, `lead`, `manager`, `user`, ... to
   see their own queues and tickets) plus more staff and requesters with their managers, and the groups Service Desk,
-  Network, Server Team, Applications, `network-approvers`, `cab` and `ecab`.
+  Network, Server Team and Applications, each with its approvers group (such as `network-approvers`), `cab` and `ecab`.
 - **Service levels**: two calendars, and response and resolution targets for incidents (by priority) and requests.
 - **Automation rules**: routing, alerts, follow-up work and scheduled reminders. They're turned on, except one
   example, so they also act on the sample tickets.
-- **CMDB**: seven business services with the applications, databases, servers and network devices behind them, related
-  to each other, plus end-user laptops, with the built-in attributes filled in.
-- **Tickets**: about 50 incidents, service requests, problems and changes from the past month. Most are resolved or
-  closed, the rest are in every other state, with notes, linked CIs and incident → problem → change relations.
+- **CMDB**: about 160 items: 16 business services with the applications, databases, servers, network devices, cloud
+  resources and certificates behind them, related to each other, in a data centre, two offices and a recovery site;
+  and everyone's laptops and phones. Some are ordered, in stock or retired. The built-in attributes are filled in.
+- **Tickets**: about 300 incidents, service requests, problems and changes from the past three months, plus the tasks of
+  catalog requests. Most are resolved or closed, the rest are in every other state, with notes, linked CIs and
+  incident → problem → change relations.
+- **Changes**: normal changes approved by the team and then the CAB, emergency changes approved by the ECAB, and
+  pre-authorised standard ones; done, under way and planned. Some wait for approval (sign in as `lead` for a team's
+  approval, `cab` or `manager` for the boards'), and some were rejected, reworked, withdrawn or backed out.
 - **Commands and saved views**: one-click edits for each kind of ticket, and views for `agent`, `lead` and `manager`.
-- **Service catalog**: ten items, most with tasks, and requests at every stage: waiting for approval (sign in as
+- **Service catalog**: ten items, most with tasks, and 60 requests at every stage: waiting for approval (sign in as
   `user` to follow it and as `manager` to decide it), rejected, with tasks under way, and done.
 - **Knowledge**: self-service and internal articles in every status, some linked to tickets.
 
-Tickets are created through the normal rules and lifecycles, on a clock set to when each thing happened, so reports
-and SLA figures have a history. The audit trail still shows when they were loaded.
+Tickets are created through the normal rules, approvals and lifecycles, on a clock set to when each thing happened, so
+reports and SLA figures have a history. The audit trail still shows when they were loaded. The first start takes up to
+a minute longer, and service levels and notifications fill in over the next few minutes.
 
 It only loads into a database with no work items, configuration items or knowledge articles, and refuses to start
 when `ASPNETCORE_ENVIRONMENT` is `Production` unless `SampleData__AllowInProduction=true` is also set (the compose
