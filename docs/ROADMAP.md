@@ -280,7 +280,6 @@ Built in milestones:
 - Read-only OData feed over reporting views (Power BI, Excel) and dashboards. Built so far: a work item
   summary API and Dashboard page (open work by age, SLA attainment and overdue items, MTTR), scoped by
   `reports.read`.
-- Importers from other ITSM tools.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only. Intune and
   Entra also keep the CMDB current, through batch upserts and identification rules, without waiting for
   discovery in Phase 5.
@@ -317,6 +316,12 @@ several ways and mixed per environment:
 ### Phase 6: SQL Server support
 
 - A second migration set and provider-specific query adapters.
+
+### Phase 7: Importers from other ITSM tools
+
+Importers move an organisation's records from its current tool into Noetrum. They come last, so they
+can target a settled data model instead of being reworked as each phase adds to it. Which tools come first, and
+how much history to bring across, is decided when the phase starts.
 
 ## Open items
 
