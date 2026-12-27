@@ -4,6 +4,9 @@ import type { AutomationRule, AutomationRuleRequest } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FilterEditor, type FilterResult } from "@/search/FilterEditor";
+import { scheduleAllows } from "@/search/searchFields";
+import { TypeSelect } from "@/workItems/TypeSelect";
 import { toDraft, type ActionDraft, type WebhookTarget } from "./actionModel";
 import { ActionsEditor } from "./ActionsEditor";
 import { ConditionBuilder, type Condition } from "./ConditionBuilder";
@@ -40,12 +43,13 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
   const [scheduled, setScheduled] = useState(initial?.schedule != null);
   const [everyMinutes, setEveryMinutes] = useState(String(initial?.schedule?.everyMinutes ?? 60));
   const [repeatEveryMinutes, setRepeatEveryMinutes] = useState(initial?.schedule?.repeatEveryMinutes ? String(initial.schedule.repeatEveryMinutes) : "");
-  const [filter, setFilter] = useState(initial?.schedule ? JSON.stringify(initial.schedule.filter, null, 2) : exampleScheduleFilter);
+  const [initialFilter] = useState(() => (initial?.schedule ? JSON.stringify(initial.schedule.filter) : exampleScheduleFilter));
+  const [filter, setFilter] = useState<FilterResult>({ filter: initialFilter });
 
   const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: s.label })), [type]);
-  const fields = useMemo(() => builderFields(type?.fields ?? [], statuses), [type, statuses]);
+  const fields = useMemo(() => builderFields(type?.fields ?? [], statuses, type?.coreFields), [type, statuses]);
 
-  const schedule = scheduled ? { everyMinutes, filter, repeatEveryMinutes } : null;
+  const schedule = scheduled ? { everyMinutes, repeatEveryMinutes, ...("filter" in filter ? filter : { filter: "", filterError: filter.error }) } : null;
   const built = buildRequest({ key, name, description, typeKey, triggers, isEnabled, order, condition, conditionValid, drafts, schedule });
   const localError = attempted && "error" in built ? built.error : undefined;
   const serverMessages = Object.entries(serverErrors);
@@ -72,7 +76,15 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="rule-type">Type</Label>
-            <Input id="rule-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)} onBlur={() => onTypeKeyChange(typeKey.trim())} />
+            <TypeSelect
+              id="rule-type"
+              includeAbstract
+              value={typeKey}
+              onChange={(next) => {
+                setTypeKey(next);
+                onTypeKeyChange(next);
+              }}
+            />
             <p className="text-xs text-muted-foreground">The rule also applies to types derived from this one.</p>
           </div>
           <div className="grid gap-1.5">
@@ -103,7 +115,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
         {scheduled ? (
           <fieldset className="grid gap-3">
             <legend className="text-sm font-medium">Schedule</legend>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap items-end gap-3">
               <div className="grid max-w-48 gap-1.5">
                 <Label htmlFor="rule-every">Every (minutes)</Label>
                 <Input id="rule-every" type="number" min={minScheduleMinutes} max={maxScheduleMinutes} value={everyMinutes} onChange={(e) => setEveryMinutes(e.target.value)} />
@@ -122,10 +134,11 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="rule-filter">Items to act on (JSON Logic filter)</Label>
-              <Textarea id="rule-filter" className="min-h-40 font-mono text-xs" spellCheck={false} value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <p className="text-sm font-medium">Items to act on</p>
+              {/* The editor starts from the last filter that worked, in case someone switches modes and back. */}
+              <FilterEditor initial={"filter" in filter ? filter.filter : initialFilter} types={[]} title="Items to act on" fixedType={typeKey} allows={scheduleAllows} onChange={setFilter} />
               <p className="text-xs text-muted-foreground">
-                The work item list&apos;s filter fields. Dates can be relative, like {'{"ago": [3, "days"]}'}. The rule acts on each matching item once, and again
+                What tickets say and who raised them can&apos;t be used here, because schedules run without anyone&apos;s access to tickets. The rule acts on each matching item once, and again
                 after the item changes or, with a repeat interval, once that long has passed; at most 100 items per run.
               </p>
             </div>
@@ -162,7 +175,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
 
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Then</legend>
-          <ActionsEditor drafts={drafts} statuses={statuses} webhookTargets={webhookTargets} onChange={setDrafts} />
+          <ActionsEditor drafts={drafts} typeKey={typeKey} statuses={statuses} webhookTargets={webhookTargets} onChange={setDrafts} />
         </fieldset>
 
         <label className="flex items-center gap-2 text-sm">

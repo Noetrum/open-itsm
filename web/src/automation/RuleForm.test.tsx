@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ResolvedType } from "@/api/client";
@@ -6,6 +6,24 @@ import type { AutomationRule } from "@/api/queries";
 import { emptyDraft } from "./actionModel";
 import { RuleForm } from "./RuleForm";
 import { buildRequest } from "./ruleModel";
+
+const group = "0197f3f0-0000-7000-8000-0000000000b1";
+const state = vi.hoisted(() => ({ type: undefined as unknown }));
+vi.mock("@/api/queries", () => ({
+  useMe: () => ({ data: { permissions: [{ permission: "people.read" }] } }),
+  useMyPerson: () => ({ data: undefined }),
+  useTypes: () => ({
+    data: [
+      { key: "work_item", name: "Work item", family: "WorkItem", parentKey: null, isAbstract: true, isCore: true },
+      { key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true },
+      { key: "task", name: "Task", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true },
+    ],
+  }),
+  useType: () => ({ isPending: false, isError: false, data: state.type }),
+  useGroups: () => ({ isPending: false, isError: false, data: [{ id: group, name: "Network team" }] }),
+  usePerson: () => ({ data: undefined }),
+  usePeopleSearch: () => ({ data: undefined, isPending: false, isError: false }),
+}));
 
 const incident: ResolvedType = {
   key: "incident",
@@ -33,6 +51,8 @@ const incident: ResolvedType = {
     transitions: {},
   },
 };
+
+state.type = incident;
 
 const base = {
   key: "escalate_p1",
@@ -143,7 +163,11 @@ describe("RuleForm", () => {
     render(<RuleForm initial={rule} type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={vi.fn()} />);
     expect(screen.getByLabelText("On a schedule")).toBeChecked();
     expect(screen.getByLabelText("Every (minutes)")).toHaveValue(30);
-    expect(screen.getByLabelText("Items to act on (JSON Logic filter)")).toHaveValue(JSON.stringify(rule.schedule?.filter, null, 2));
+    expect(screen.getByLabelText("Condition 1 field")).toHaveValue("priority");
+    expect(screen.getByLabelText("Condition 1 value")).toHaveValue("1");
+    // Schedules run without anyone's access to tickets, so what tickets say isn't offered.
+    expect(within(screen.getByLabelText("Condition 1 field")).queryByRole("option", { name: "Title" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Work item type")).not.toBeInTheDocument();
   });
 
   it("creates a rule from the condition builder and action editor", async () => {
@@ -273,9 +297,76 @@ describe("RuleForm", () => {
     await user.type(screen.getByLabelText("Key"), "ok_rule");
     await user.type(screen.getByLabelText("Name"), "OK");
     await user.click(screen.getByRole("button", { name: "Add action" }));
-    await user.click(screen.getByLabelText("Fields to set"));
-    await user.paste('{"priority": 1}');
+    await user.selectOptions(screen.getByLabelText("Add a field"), "priority");
+    expect(renderTester).toHaveBeenLastCalledWith(undefined);
+    await user.selectOptions(screen.getByLabelText("Priority value"), "1");
 
     expect(renderTester).toHaveBeenLastCalledWith(expect.objectContaining({ key: "ok_rule", actions: [{ kind: "SetFields", assignments: { priority: 1 } }] }));
+  });
+
+  it("picks types and groups by name, and keeps each action's fields when actions move", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const onTypeKeyChange = vi.fn();
+    render(<RuleForm type={incident} onTypeKeyChange={onTypeKeyChange} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText("Key"), "route");
+    await user.type(screen.getByLabelText("Name"), "Route");
+    await user.selectOptions(screen.getByLabelText("Type"), "Work item");
+    expect(onTypeKeyChange).toHaveBeenCalledWith("work_item");
+
+    await user.click(screen.getByRole("button", { name: "Add condition" }));
+    await user.selectOptions(screen.getByLabelText("Condition 1 field"), "assignmentGroupId");
+    await user.selectOptions(screen.getByLabelText("Condition 1 value"), "Network team");
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.selectOptions(screen.getByLabelText("Add a field"), "title");
+    await user.type(screen.getByLabelText("Title value"), "Routed");
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.selectOptions(screen.getByLabelText("Action 2 kind"), "Assign");
+    await user.selectOptions(screen.getByLabelText("Assignment group"), "Network team");
+    await user.click(screen.getByRole("button", { name: "Move action 2 up" }));
+    expect(screen.getByLabelText("Title value")).toHaveValue("Routed");
+    await user.click(screen.getByRole("button", { name: "Create rule" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        typeKey: "work_item",
+        condition: { "==": [{ var: "assignmentGroupId" }, group] },
+        actions: [
+          { kind: "Assign", assignmentGroupId: group, assigneeId: null },
+          { kind: "SetFields", assignments: { title: "Routed" } },
+        ],
+      }),
+    );
+  });
+
+  it("keeps expressions when fields to set are edited by name", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const title = { cat: ["[URGENT] ", { var: "title" }] };
+    const rule = { ...base, description: null, order: 0, actions: [{ kind: "SetFields", assignments: { title, "ext.site": "HQ" } }] } as unknown as AutomationRule;
+    render(<RuleForm initial={rule} type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    expect(screen.getByText(JSON.stringify(title))).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Add a field"), "priority");
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+    expect(screen.getByText("Action 1: Priority needs a value. Fill it in or remove the field.")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Priority value"), "1");
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ actions: [{ kind: "SetFields", assignments: { title, "ext.site": "HQ", priority: 1 } }] }));
+  });
+
+  it("says which schedule condition isn't finished, and that there must be one", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<RuleForm type={incident} onTypeKeyChange={vi.fn()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText("Key"), "nudge");
+    await user.type(screen.getByLabelText("Name"), "Nudge");
+    await user.click(screen.getByLabelText("On a schedule"));
+    await user.click(screen.getByRole("button", { name: "Remove condition 2" }));
+    await user.click(screen.getByRole("button", { name: "Remove condition 1" }));
+    await user.click(screen.getByRole("button", { name: "Create rule" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Items to act on: add at least one condition.");
+    await user.click(screen.getByRole("button", { name: "Add condition" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("State needs a value");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

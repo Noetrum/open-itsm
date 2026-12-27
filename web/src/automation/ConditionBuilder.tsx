@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { PatchValueInput } from "@/workItemCommands/PatchValueInput";
 import {
   fromJsonLogic,
   isUnary,
@@ -16,6 +17,9 @@ import {
 
 export type Condition = Record<string, unknown> | null;
 
+/** Fields whose value is typed, so one may still suit another; the rest pick from their own choices. */
+const typedKinds: ReadonlySet<BuilderField["kind"] | undefined> = new Set(["text", "number", undefined]);
+
 interface Props {
   fields: readonly BuilderField[];
   initial: Condition;
@@ -29,7 +33,7 @@ interface Props {
  */
 export function ConditionBuilder({ fields, initial, onChange }: Props) {
   const id = useId();
-  const parsed = fromJsonLogic(initial);
+  const parsed = fromJsonLogic(initial, fields);
   const [mode, setMode] = useState<"visual" | "json">(parsed === undefined ? "json" : "visual");
   const [model, setModel] = useState<ConditionModel>(parsed ?? { combinator: "and", rows: [] });
   const [json, setJson] = useState(() => (initial === null ? "" : JSON.stringify(initial, null, 2)));
@@ -46,6 +50,8 @@ export function ConditionBuilder({ fields, initial, onChange }: Props) {
       const next = { ...row, ...change };
       // A new field may not support the old operator (e.g. "greater than" on a text field).
       if (change.path !== undefined && !operatorsFor(fields.find((f) => f.path === next.path)).includes(next.operator)) next.operator = "==";
+      // Nor may its value mean anything there: a group's id isn't a status.
+      if (change.path !== undefined && [row.path, next.path].some((path) => !typedKinds.has(fields.find((f) => f.path === path)?.kind))) next.value = "";
       return next;
     });
     update({ ...model, rows });
@@ -77,7 +83,7 @@ export function ConditionBuilder({ fields, initial, onChange }: Props) {
   };
 
   const result = parseJson(json);
-  const visualFromJson = result.ok ? fromJsonLogic(result.value) : undefined;
+  const visualFromJson = result.ok ? fromJsonLogic(result.value, fields) : undefined;
 
   const showVisual = () => {
     if (visualFromJson === undefined) return;
@@ -151,7 +157,24 @@ export function ConditionBuilder({ fields, initial, onChange }: Props) {
               ))}
             </Select>
             {!isUnary(row.operator) &&
-              (field?.choices && field.choices.length > 0 ? (
+              (field?.kind === "person" || field?.kind === "group" ? (
+                <div className="w-64">
+                  <PatchValueInput
+                    field={{ path: field.path, label: field.label, kind: field.kind, choices: [], clearable: true }}
+                    id={`${id}-value-${n}`}
+                    label={`Condition ${n} value`}
+                    value={row.value}
+                    parentValue={undefined}
+                    onChange={(value) => updateRow(index, { value: typeof value === "string" ? value : "" })}
+                  />
+                </div>
+              ) : field?.kind === "boolean" ? (
+                <Select aria-label={`Condition ${n} value`} className="w-48" value={row.value} onChange={(e) => updateRow(index, { value: e.target.value })}>
+                  <option value="">(choose)</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </Select>
+              ) : field?.choices && field.choices.length > 0 ? (
                 <Select aria-label={`Condition ${n} value`} className="w-48" value={row.value} onChange={(e) => updateRow(index, { value: e.target.value })}>
                   <option value="">(choose)</option>
                   {field.choices.map((c) => (

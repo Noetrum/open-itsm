@@ -1,3 +1,4 @@
+import type { CoreField } from "@/workItems/itilModel";
 import type { Field } from "@/forms/formRules";
 import { stateCategories } from "@/routes/filters";
 
@@ -21,7 +22,7 @@ export interface ConditionModel {
   rows: ConditionRow[];
 }
 
-export type FieldKind = "text" | "number" | "choice";
+export type FieldKind = "text" | "number" | "choice" | "boolean" | "person" | "group";
 
 export interface BuilderField {
   path: string;
@@ -54,17 +55,22 @@ export function isUnary(operator: ConditionOperator): boolean {
 
 /** The operators that make sense for a field. */
 export function operatorsFor(field: BuilderField | undefined): ConditionOperator[] {
+  // "Is empty" would also match "No".
+  if (field?.kind === "boolean") return field.trackedChange ? ["==", "!=", "changed"] : ["==", "!="];
   const base: ConditionOperator[] =
-    field?.kind === "number" ? [...comparisons] : field?.kind === "choice" ? ["==", "!="] : ["==", "!=", "contains"];
+    field?.kind === "number" ? [...comparisons] : field && ["choice", "person", "group"].includes(field.kind) ? ["==", "!="] : ["==", "!=", "contains"];
   base.push("is_empty", "is_not_empty");
   if (field?.trackedChange) base.push("changed");
   return base;
 }
 
-const textTypes: ReadonlySet<Field["type"]> = new Set(["Text", "LongText", "Date", "DateTime", "Person", "Group", "Reference"]);
+const textTypes: ReadonlySet<Field["type"]> = new Set(["Text", "LongText", "Date", "DateTime", "Reference"]);
+
+const extKinds: Partial<Record<Field["type"], FieldKind>> = { WholeNumber: "number", Number: "number", Choice: "choice", Boolean: "boolean", Person: "person", Group: "group" };
+const coreKinds: Record<CoreField["kind"], FieldKind> = { Choice: "choice", Level: "number", Boolean: "boolean", LongText: "text", Person: "person", DateTime: "text" };
 
 /** Fields a work-item automation condition can test: core fields, the type's extension fields, and the event. */
-export function builderFields(extFields: readonly Field[], statuses: readonly { key: string; label: string }[]): BuilderField[] {
+export function builderFields(extFields: readonly Field[], statuses: readonly { key: string; label: string }[], coreFields: readonly CoreField[] = []): BuilderField[] {
   const fields: BuilderField[] = [
     { path: "title", label: "Title", kind: "text", trackedChange: true },
     { path: "description", label: "Description", kind: "text", trackedChange: true },
@@ -77,13 +83,16 @@ export function builderFields(extFields: readonly Field[], statuses: readonly { 
       choices: stateCategories.map((c) => ({ key: c, label: c })),
       trackedChange: true,
     },
-    { path: "assignmentGroupId", label: "Assignment group (id)", kind: "text", trackedChange: true },
-    { path: "assigneeId", label: "Assignee (id)", kind: "text", trackedChange: true },
+    { path: "assignmentGroupId", label: "Assignment group", kind: "group", trackedChange: true },
+    { path: "assigneeId", label: "Assignee", kind: "person", trackedChange: true },
   ];
+  for (const field of coreFields) {
+    const choices = field.kind === "Level" ? field.levels.map((l) => ({ key: String(l.value), label: `${l.value} – ${l.label}` })) : field.choices.filter((c) => c.isActive);
+    fields.push({ path: field.path, label: field.label, kind: coreKinds[field.kind], choices: choices.length > 0 ? choices : undefined, trackedChange: true });
+  }
   for (const field of extFields) {
-    const kind: FieldKind | undefined =
-      field.type === "WholeNumber" || field.type === "Number" ? "number" : field.type === "Choice" ? "choice" : textTypes.has(field.type) ? "text" : undefined;
-    // Booleans and multi-choice need operators the builder doesn't offer; conditions on them stay in JSON.
+    const kind = extKinds[field.type] ?? (textTypes.has(field.type) ? "text" : undefined);
+    // Multi-choice fields need operators the builder doesn't offer; conditions on them stay in JSON.
     if (kind === undefined) continue;
     fields.push({ path: `ext.${field.key}`, label: field.label, kind, choices: kind === "choice" ? field.choices : undefined, trackedChange: false });
   }
@@ -101,6 +110,7 @@ function typedValue(row: ConditionRow, field: BuilderField | undefined): Json {
     const n = Number(row.value);
     return row.value.trim() !== "" && Number.isFinite(n) ? n : row.value;
   }
+  if (field?.kind === "boolean" && (row.value === "true" || row.value === "false")) return row.value === "true";
   return row.value;
 }
 
@@ -149,13 +159,14 @@ function scalarText(value: unknown): string | undefined {
   return undefined;
 }
 
-function rowFromJsonLogic(value: unknown): ConditionRow | undefined {
+function rowFromJsonLogic(value: unknown, fields: readonly BuilderField[]): ConditionRow | undefined {
+  const isBoolean = (path: string | undefined) => fields.some((f) => f.path === path && f.kind === "boolean");
   const entry = single(value);
   if (entry === undefined) return undefined;
   const [op, args] = entry;
   if (op === "!" || op === "!!") {
     const path = varPath(Array.isArray(args) && args.length === 1 ? args[0] : args);
-    return path === undefined ? undefined : { path, operator: op === "!" ? "is_empty" : "is_not_empty", value: "" };
+    return path === undefined || isBoolean(path) ? undefined : { path, operator: op === "!" ? "is_empty" : "is_not_empty", value: "" };
   }
   if (!Array.isArray(args) || args.length !== 2) return undefined;
   if (op === "in") {
@@ -167,19 +178,19 @@ function rowFromJsonLogic(value: unknown): ConditionRow | undefined {
   }
   if (!(comparisons as readonly string[]).includes(op)) return undefined;
   const path = varPath(args[0]);
-  const text = scalarText(args[1]);
+  const text = typeof args[1] === "boolean" && isBoolean(path) ? String(args[1]) : scalarText(args[1]);
   return path === undefined || text === undefined ? undefined : { path, operator: op as ConditionOperator, value: text };
 }
 
 /** The model for a condition, or undefined when the builder can't show it faithfully (edit it as JSON instead). */
-export function fromJsonLogic(condition: unknown): ConditionModel | undefined {
+export function fromJsonLogic(condition: unknown, fields: readonly BuilderField[] = []): ConditionModel | undefined {
   if (condition === null || condition === undefined) return { combinator: "and", rows: [] };
   const entry = single(condition);
   if (entry !== undefined && (entry[0] === "and" || entry[0] === "or") && Array.isArray(entry[1])) {
-    const rows = entry[1].map(rowFromJsonLogic);
+    const rows = entry[1].map((rule) => rowFromJsonLogic(rule, fields));
     if (rows.length === 0 || rows.some((r) => r === undefined)) return undefined;
     return { combinator: entry[0], rows: rows as ConditionRow[] };
   }
-  const row = rowFromJsonLogic(condition);
+  const row = rowFromJsonLogic(condition, fields);
   return row === undefined ? undefined : { combinator: "and", rows: [row] };
 }

@@ -34,6 +34,16 @@ export function searchFields(type: Pick<ResolvedType, "name" | "lifecycle" | "co
   ];
 }
 
+/**
+ * What automation schedules can filter on (WorkItemFilter.OperationalFields). They run without anyone's access to
+ * tickets, so fields holding what a ticket says or who raised it are left out.
+ */
+const scheduleFields = new Set([
+  "status", "stateCategory", "priority", "assigneeId", "assignmentGroupId", "createdAt", "updatedAt", "resolvedAt", "closedAt", "category", "subcategory", "channel",
+  "severity", "impact", "urgency", "majorIncident", "dueAt", "changeType", "risk", "plannedStartAt", "plannedEndAt",
+]);
+export const scheduleAllows = (path: string) => scheduleFields.has(path);
+
 /** A type's own key and those of every type derived from it. */
 export function withDerived(types: readonly TypeSummary[], key: string): string[] {
   const keys = [key];

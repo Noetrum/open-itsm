@@ -33,8 +33,8 @@ describe("builderFields", () => {
     expect(paths).toContain("priority");
     expect(paths).toContain("ext.severity");
     expect(paths).toContain("event.toStatus");
-    // Booleans need operators the builder doesn't have.
-    expect(paths).not.toContain("ext.vip");
+    expect(paths).toContain("ext.vip");
+    expect(operatorsFor(fields.find((f) => f.path === "ext.vip"))).toEqual(["==", "!="]);
     expect(fields.find((f) => f.path === "status")?.choices).toEqual(statuses);
     expect(fields.find((f) => f.path === "stateCategory")?.choices?.map((c) => c.key)).toEqual(["New", "Active", "Pending", "Resolved", "Closed"]);
   });
@@ -82,6 +82,36 @@ describe("toJsonLogic", () => {
         { in: ["priority", { var: "event.changedFields" }] },
       ],
     });
+  });
+});
+
+describe("built-in fields and booleans", () => {
+  const core = { description: null, parentPath: null, maxLength: null, choices: [], levels: [] };
+  const withCore = builderFields([flag], statuses, [
+    { ...core, path: "majorIncident", label: "Major incident", kind: "Boolean" },
+    { ...core, path: "impact", label: "Impact", kind: "Level", levels: [{ value: 1, label: "High" }] },
+  ] as unknown as Parameters<typeof builderFields>[2]);
+
+  it("types booleans and levels, and reads them back", () => {
+    const model: ConditionModel = {
+      combinator: "and",
+      rows: [
+        { path: "majorIncident", operator: "==", value: "true" },
+        { path: "majorIncident", operator: "changed", value: "" },
+        { path: "impact", operator: "<=", value: "1" },
+        { path: "ext.vip", operator: "!=", value: "false" },
+      ],
+    };
+    const logic = toJsonLogic(model, withCore);
+    expect(logic).toEqual({
+      and: [{ "==": [{ var: "majorIncident" }, true] }, { in: ["majorIncident", { var: "event.changedFields" }] }, { "<=": [{ var: "impact" }, 1] }, { "!=": [{ var: "ext.vip" }, false] }],
+    });
+    expect(fromJsonLogic(logic, withCore)).toEqual(model);
+  });
+
+  it("leaves a boolean on another kind of field, and an empty test on a boolean, as JSON", () => {
+    expect(fromJsonLogic({ "==": [{ var: "title" }, true] }, withCore)).toBeUndefined();
+    expect(fromJsonLogic({ "!": { var: "majorIncident" } }, withCore)).toBeUndefined();
   });
 });
 

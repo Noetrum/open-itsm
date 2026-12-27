@@ -2,10 +2,8 @@ import { useId, useState } from "react";
 import { useType } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/input";
-import { editableFields } from "@/workItems/fieldCatalog";
-import { canEditValue, fromRows, incompleteRow, toRows, withRowValue, type PatchRow } from "./patchRows";
+import { canEditValue, commandPatch, incompleteRow, withRowValue, type PatchDialect, type PatchRow } from "./patchRows";
 import { PatchValueInput } from "./PatchValueInput";
-import { parsePatch } from "./workItemCommandModel";
 
 interface PatchBuilderProps {
   typeKey: string;
@@ -13,6 +11,8 @@ interface PatchBuilderProps {
   text: string;
   /** `incomplete` says which field still needs a value, so a half-made row isn't silently left out. */
   onChange: (text: string, incomplete: string | null) => void;
+  /** What's being built; a command's patch by default. */
+  dialect?: PatchDialect;
 }
 
 const format = (patch: Record<string, unknown>) => JSON.stringify(patch, null, 2);
@@ -21,18 +21,18 @@ const format = (patch: Record<string, unknown>) => JSON.stringify(patch, null, 2
  * Chooses the fields a command sets and their values by name, or edits the same patch as JSON. Values the builder has
  * no input for (a field of a derived type, say) stay as they are, so switching between the two never loses anything.
  */
-export function PatchBuilder({ typeKey, text, onChange }: PatchBuilderProps) {
+export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }: PatchBuilderProps) {
   const id = useId();
   const type = useType(typeKey);
-  const fields = type.data ? editableFields(type.data) : [];
-  const parsed = parsePatch(text, { hasNote: true });
+  const fields = type.data ? dialect.fields(type.data) : [];
+  const parsed = dialect.parse(text);
   const [mode, setMode] = useState<"visual" | "json">("error" in parsed ? "json" : "visual");
-  const [rows, setRows] = useState<PatchRow[]>(() => ("error" in parsed ? [] : toRows(parsed.patch)));
+  const [rows, setRows] = useState<PatchRow[]>(() => ("error" in parsed ? [] : dialect.toRows(parsed.patch)));
 
   const update = (next: PatchRow[]) => {
     setRows(next);
     const waiting = incompleteRow(next);
-    onChange(format(fromRows(next)), waiting ? (fields.find((f) => f.path === waiting.path)?.label ?? waiting.path) : null);
+    onChange(format(dialect.fromRows(next)), waiting ? (fields.find((f) => f.path === waiting.path)?.label ?? waiting.path) : null);
   };
 
   const showJson = () => {
@@ -42,18 +42,17 @@ export function PatchBuilder({ typeKey, text, onChange }: PatchBuilderProps) {
   };
   const showVisual = () => {
     if ("error" in parsed) return;
-    setRows(toRows(parsed.patch));
+    setRows(dialect.toRows(parsed.patch));
     setMode("visual");
   };
 
   if (mode === "json") {
     return (
       <div className="grid gap-1.5 text-sm">
-        <label htmlFor={`${id}-json`}>Fields to set (JSON merge patch)</label>
+        <label htmlFor={`${id}-json`}>{dialect.jsonLabel}</label>
         <Textarea id={`${id}-json`} aria-describedby={`${id}-hint`} className="min-h-28 font-mono" value={text} onChange={(e) => onChange(e.target.value, null)} />
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Use null to clear a field. Values are checked when
-          someone runs the command, against that item.
+          {dialect.jsonHint}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" disabled={"error" in parsed} onClick={showVisual}>
@@ -74,7 +73,7 @@ export function PatchBuilder({ typeKey, text, onChange }: PatchBuilderProps) {
           {type.error.message}
         </p>
       )}
-      {rows.length === 0 && <p className="text-muted-foreground">No fields yet. A command can also just offer a note.</p>}
+      {rows.length === 0 && <p className="text-muted-foreground">{dialect.emptyText}</p>}
       {rows.length > 0 && (
         <ul className="grid gap-2">
           {rows.map((row) => {
@@ -144,7 +143,7 @@ export function PatchBuilder({ typeKey, text, onChange }: PatchBuilderProps) {
           Edit as JSON
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Values are checked when someone runs the command, against that item.</p>
+      <p className="text-xs text-muted-foreground">{dialect.hint}</p>
     </fieldset>
   );
 }

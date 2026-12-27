@@ -40,9 +40,8 @@ export function buildRequest(state: {
   condition: Condition;
   conditionValid: boolean;
   drafts: readonly ActionDraft[];
-  /** Set for scheduled rules: minutes between runs and the JSON Logic filter choosing items, as typed. */
-  /** `repeatEveryMinutes` empty acts once per item change. */
-  schedule?: { everyMinutes: string; filter: string; repeatEveryMinutes?: string } | null;
+  /** Set for scheduled rules. */
+  schedule?: ScheduleInput | null;
 }): { request: AutomationRuleRequest } | { error: string } {
   if (!keyPattern.test(state.key)) return { error: "Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter." };
   if (state.name.trim() === "") return { error: "Name is required." };
@@ -77,7 +76,17 @@ export function buildRequest(state: {
   };
 }
 
-function parseSchedule(input: { everyMinutes: string; filter: string; repeatEveryMinutes?: string }): { schedule: Schemas["AutomationScheduleDto"] } | { error: string } {
+interface ScheduleInput {
+  everyMinutes: string;
+  /** JSON Logic choosing the items, as text. */
+  filter: string;
+  /** What still stops the filter being used, such as a condition without a value. */
+  filterError?: string;
+  /** Empty acts once per item change. */
+  repeatEveryMinutes?: string;
+}
+
+function parseSchedule(input: ScheduleInput): { schedule: Schemas["AutomationScheduleDto"] } | { error: string } {
   const everyMinutes = Number(input.everyMinutes);
   if (!Number.isInteger(everyMinutes) || everyMinutes < minScheduleMinutes || everyMinutes > maxScheduleMinutes) {
     return { error: `Run every ${minScheduleMinutes} to ${maxScheduleMinutes} minutes.` };
@@ -87,12 +96,15 @@ function parseSchedule(input: { everyMinutes: string; filter: string; repeatEver
   if (repeatEveryMinutes !== null && (!Number.isInteger(repeatEveryMinutes) || repeatEveryMinutes < everyMinutes || repeatEveryMinutes > maxRepeatMinutes)) {
     return { error: `Repeat every ${everyMinutes} to ${maxRepeatMinutes} minutes (no more often than the rule runs), or leave it empty to act once per change.` };
   }
+  if (input.filterError) return { error: `Items to act on: ${input.filterError}` };
   let filter: unknown;
   try {
     filter = JSON.parse(input.filter);
   } catch {
     filter = undefined;
   }
+  // Acting on every item there is would hardly ever be meant, and the server refuses it.
+  if (filter === true) return { error: "Items to act on: add at least one condition." };
   if (typeof filter !== "object" || filter === null || Array.isArray(filter)) return { error: "The filter must be a JSON Logic object." };
   return { schedule: { everyMinutes, filter: filter as Schemas["JsonObject"], repeatEveryMinutes } };
 }

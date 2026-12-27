@@ -7329,7 +7329,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Work items visible to the caller, newest first. Page with \u0027before\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027.",
+        "summary": "Work items visible to the caller, newest first unless \u0027sort\u0027 says otherwise. Page with \u0027cursor\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027.",
         "operationId": "ListWorkItems",
         "parameters": [
           {
@@ -7378,6 +7378,20 @@
           },
           {
             "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
             "in": "query",
             "schema": {
               "type": "string"
@@ -7456,6 +7470,13 @@
           },
           {
             "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
             "in": "query",
             "schema": {
               "type": "string"
@@ -9583,6 +9604,20 @@
           },
           {
             "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
             "in": "query",
             "schema": {
               "type": "string"
@@ -19034,6 +19069,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

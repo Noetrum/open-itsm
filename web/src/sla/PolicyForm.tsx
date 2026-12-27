@@ -6,6 +6,7 @@ import { builderFields } from "@/automation/conditionModel";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TypeSelect } from "@/workItems/TypeSelect";
 import { buildPolicyRequest } from "./slaModel";
 
 interface Props {
@@ -35,7 +36,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
   const [attempted, setAttempted] = useState(false);
 
   const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: s.label })), [type]);
-  const fields = useMemo(() => builderFields(type?.fields ?? [], statuses), [type, statuses]);
+  const fields = useMemo(() => builderFields(type?.fields ?? [], statuses, type?.coreFields), [type, statuses]);
 
   const built = buildPolicyRequest({ key, name, description, typeKey, calendarKey, responseMinutes, resolutionMinutes, order, isEnabled, condition, conditionValid });
   const localError = attempted && "error" in built ? built.error : undefined;
@@ -60,7 +61,15 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-type`}>Type</Label>
-          <Input id={`${id}-type`} value={typeKey} onChange={(e) => setTypeKey(e.target.value)} onBlur={() => onTypeKeyChange(typeKey.trim())} />
+          <TypeSelect
+            id={`${id}-type`}
+            includeAbstract
+            value={typeKey}
+            onChange={(next) => {
+              setTypeKey(next);
+              onTypeKeyChange(next);
+            }}
+          />
           <p className="text-xs text-muted-foreground">The policy also applies to types derived from this one.</p>
         </div>
         <div className="grid gap-1.5">

@@ -11,6 +11,7 @@ import { WorkItemCis } from "@/cmdb/WorkItemCis";
 import { SlaTimers } from "@/sla/SlaTimers";
 import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
+import { lastListSearch } from "@/workItems/listSearch";
 import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
@@ -25,9 +26,9 @@ import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+function Detail({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="text-sm">{children}</dd>
     </div>
@@ -44,12 +45,12 @@ function ItilValueText({ item, field, value }: { item: WorkItem; field: CoreFiel
 }
 
 /** The built-in ITIL values, labelled from the type's lists; unset ones show as a dash. */
-function ItilDetails({ item, fields }: { item: WorkItem; fields: readonly CoreField[] }) {
+function ItilDetails({ item, fields, className }: { item: WorkItem; fields: readonly CoreField[]; className?: string }) {
   const values = itilValuesOf(item);
   return (
     <>
       {fields.map((field) => (
-        <Detail key={field.path} label={field.label}>
+        <Detail key={field.path} label={field.label} className={className}>
           <ItilValueText item={item} field={field} value={values[field.path] ?? null} />
         </Detail>
       ))}
@@ -85,7 +86,7 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
       <Detail label="Created">{dateFormat.format(new Date(item.createdAt))}</Detail>
       <Detail label="Assignment group">{item.assignmentGroup?.name ?? "—"}</Detail>
       <Detail label="Assignee">{item.assignee?.displayName ?? "—"}</Detail>
-      <Detail label="Type">{item.typeKey}</Detail>
+      <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
       <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
       {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
@@ -95,13 +96,7 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
           </span>
         </Detail>
       ))}
-      {(type?.coreFields ?? [])
-        .filter((f) => f.kind === "LongText")
-        .map((f) => (
-          <div key={f.path} className="col-span-2 sm:col-span-4">
-            <ItilDetails item={item} fields={[f]} />
-          </div>
-        ))}
+      <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind === "LongText")} className="col-span-2 sm:col-span-4" />
     </dl>
   );
 }
@@ -143,7 +138,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
             ← My requests
           </Link>
         ) : (
-          <Link to="/work-items" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+          <Link to="/work-items" search={lastListSearch()} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             ← Work items
           </Link>
         )}

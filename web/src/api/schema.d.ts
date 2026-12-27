@@ -1516,7 +1516,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'. */
+        /** Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. */
         get: operations["ListWorkItems"];
         put?: never;
         /** Create a work item of any concrete work item type, including admin-derived types. */
@@ -4082,6 +4082,7 @@ export interface components {
             items: components["schemas"]["WorkItemDto"][];
             /** Format: uuid */
             nextBefore: null | string;
+            nextCursor?: null | string;
         };
         WorkItemRelationDto: {
             /** Format: uuid */
@@ -9371,6 +9372,8 @@ export interface operations {
                 limit?: number;
                 filter?: string;
                 q?: string;
+                sort?: string;
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -9460,6 +9463,7 @@ export interface operations {
                 status?: string;
                 filter?: string;
                 q?: string;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -10984,6 +10988,8 @@ export interface operations {
                 limit?: number;
                 filter?: string;
                 q?: string;
+                sort?: string;
+                cursor?: string;
             };
             header?: never;
             path: {

@@ -72,7 +72,7 @@ public static class ServiceDeskModule
 
         items.MapGet("/", WorkItemEndpoints.List)
             .WithName("ListWorkItems")
-            .WithSummary("Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'.")
+            .WithSummary("Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapGet("/export", WorkItemEndpoints.Export)

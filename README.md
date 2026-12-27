@@ -761,10 +761,17 @@ way (newest first).
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database).
 
+## Sorting and paging
+
+`GET /api/v1/work-items` and `GET /api/v1/types/{key}/items` are newest first. `sort` changes that: `createdAt`,
+`number`, `priority`, `title`, `typeKey` or `updatedAt`, with `-` in front for descending. Items with the same value are
+newest first. To read on, pass a page's `nextCursor` as `cursor` with the same `sort`; a page starts where the last one
+ended even if that item has changed since. `before` with `nextBefore` still pages the default order only.
+
 ## Exporting work items
 
 `GET /api/v1/work-items/export` returns the items the caller can read that match the list's filters
-(`filter`, `q`, `typeKey`, `coreType`, `status`) as a CSV file. The **Export CSV** button on the Work items
+(`filter`, `q`, `typeKey`, `coreType`, `status`) in the same `sort` order, as a CSV file. The **Export CSV** button on the Work items
 page sends the current view. An export holds at most 5,000 items; if more match, it's refused and the
 filter needs narrowing, rather than being cut short silently. Text that a spreadsheet would run as a
 formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) gets a leading apostrophe. Each export is
@@ -846,6 +853,8 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. **Advanced search** there searches any field of a chosen type, including custom fields
   and retired choices, with nested and/or groups, or as JSON; views made through the API open in it.
+- The page's address holds the filter, search, view and sort order, so going back, reloading or sharing the link brings
+  the same list back. Whoever opens a shared link sees only the matching items they can read.
 
 ## Commands
 

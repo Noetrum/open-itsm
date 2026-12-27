@@ -1,20 +1,22 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
 
 export const queryKeys = {
-  workItems: (filter: string | undefined, q: string | undefined) => ["work-items", { filter, q }] as const,
+  workItems: (filter: string | undefined, q: string | undefined, sort?: string) => ["work-items", { filter, q, sort }] as const,
   type: (key: string) => ["types", key] as const,
 };
 
 /** Work items visible to the caller, narrowed by a JSON Logic filter and/or full-text search. */
-export function useWorkItems(filter: string | undefined, q?: string, options?: { enabled?: boolean }) {
+/** Pages of the work item list. `keepPrevious` leaves the old list up while a changed one loads, so the page doesn't jump. */
+export function useWorkItems(filter: string | undefined, q?: string, options?: { enabled?: boolean; sort?: string; keepPrevious?: boolean }) {
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: queryKeys.workItems(filter, q),
+    queryKey: queryKeys.workItems(filter, q, options?.sort),
+    placeholderData: options?.keepPrevious ? keepPreviousData : undefined,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/work-items", { params: { query: { before: pageParam, filter, q, limit: 50 } }, signal })),
-    getNextPageParam: (page) => page.nextBefore ?? undefined,
+      unwrap(await api.GET("/api/v1/work-items", { params: { query: { cursor: pageParam, filter, q, sort: options?.sort, limit: 50 } }, signal })),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 
@@ -1018,8 +1020,8 @@ export function useAuditLog(filter: AuditFilter) {
 }
 
 /** The work items matching the list's filter and search, as a CSV file (at most 5,000). */
-export async function exportWorkItems(filter: string | undefined, q: string | undefined): Promise<Blob> {
-  const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q } }, parseAs: "blob" });
+export async function exportWorkItems(filter: string | undefined, q: string | undefined, sort: string | undefined): Promise<Blob> {
+  const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q, sort } }, parseAs: "blob" });
   return unwrap(result as { data?: Blob; error?: unknown; response: Response });
 }
 

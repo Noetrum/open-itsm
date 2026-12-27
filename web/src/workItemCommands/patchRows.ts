@@ -1,4 +1,6 @@
-import type { WorkItemField } from "@/workItems/fieldCatalog";
+import type { ResolvedType } from "@/api/client";
+import { editableFields, type WorkItemField } from "@/workItems/fieldCatalog";
+import { parsePatch } from "./workItemCommandModel";
 
 /** One field a command sets. `undefined` means no value was chosen yet; `null` clears the field. */
 export interface PatchRow {
@@ -79,3 +81,28 @@ function describeValue(field: WorkItemField | undefined, value: unknown, groupNa
   if (field?.kind === "person") return "a chosen person";
   return field?.choices.find((c) => c.key === text)?.label ?? text;
 }
+
+/** What a {@link PatchBuilder} builds: which fields it offers and how the result is written. */
+export interface PatchDialect {
+  fields: (type: ResolvedType) => WorkItemField[];
+  parse: (text: string) => { patch: Record<string, unknown> } | { error: string };
+  toRows: (patch: Readonly<Record<string, unknown>>) => PatchRow[];
+  fromRows: (rows: readonly PatchRow[]) => Record<string, unknown>;
+  jsonLabel: string;
+  jsonHint: string;
+  hint: string;
+  emptyText: string;
+}
+
+/** A command's fields, as the JSON merge patch it applies. */
+export const commandPatch: PatchDialect = {
+  fields: editableFields,
+  parse: (text) => parsePatch(text, { hasNote: true }),
+  toRows,
+  fromRows,
+  jsonLabel: "Fields to set (JSON merge patch)",
+  jsonHint:
+    "Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Use null to clear a field. Values are checked when someone runs the command, against that item.",
+  hint: "Values are checked when someone runs the command, against that item.",
+  emptyText: "No fields yet. A command can also just offer a note.",
+};

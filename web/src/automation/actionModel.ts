@@ -25,6 +25,8 @@ export const notifyRecipients: readonly { value: NotifyRecipient; label: string 
 export interface ActionDraft {
   kind: ActionKind;
   assignments: string;
+  /** The field in `assignments` still waiting for a value; empty when none is. */
+  waiting: string;
   assignmentGroupId: string;
   assigneeId: string;
   status: string;
@@ -44,6 +46,7 @@ export function emptyDraft(kind: ActionKind): ActionDraft {
   return {
     kind,
     assignments: "",
+    waiting: "",
     assignmentGroupId: "",
     assigneeId: "",
     status: "",
@@ -97,10 +100,14 @@ function parseObject(text: string, what: string): { value: Record<string, unknow
   return { error: `${what} must be a JSON object.` };
 }
 
+/** A "Set fields" action's assignments, from JSON text. */
+export const parseAssignments = (text: string) => parseObject(text, "Assignments");
+
 export function toDraft(action: AutomationAction): ActionDraft {
   return {
     kind: action.kind,
     assignments: action.assignments ? JSON.stringify(action.assignments, null, 2) : "",
+    waiting: "",
     assignmentGroupId: action.assignmentGroupId ?? "",
     assigneeId: action.assigneeId ?? "",
     status: action.status ?? "",
@@ -123,7 +130,8 @@ const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
 export function fromDraft(draft: ActionDraft): { action: AutomationAction } | { error: string } {
   switch (draft.kind) {
     case "SetFields": {
-      const assignments = parseObject(draft.assignments, "Assignments");
+      if (draft.waiting !== "") return { error: `${draft.waiting} needs a value. Fill it in or remove the field.` };
+      const assignments = parseAssignments(draft.assignments);
       if ("error" in assignments) return assignments;
       return { action: { kind: "SetFields", assignments: assignments.value } };
     }

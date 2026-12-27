@@ -35,6 +35,7 @@ export function SearchBox({
         <Input
           id={id}
           type="search"
+          className="w-80 max-w-full"
           value={draft}
           maxLength={searchMaxLength}
           placeholder={placeholder}
