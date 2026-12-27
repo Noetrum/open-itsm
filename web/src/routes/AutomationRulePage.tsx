@@ -110,7 +110,7 @@ export function NewAutomationRulePage() {
 
 export function AutomationRulePage({ ruleKey }: { ruleKey: string }) {
   const rule = useAutomationRule(ruleKey);
-  if (rule.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (rule.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (rule.isError) {
     return (
       <p role="alert" className="text-destructive">

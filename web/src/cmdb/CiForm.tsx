@@ -1,3 +1,5 @@
+import { FieldError } from "@/forms/FieldError";
+import { invalidProps } from "@/forms/invalidProps";
 import { useMemo, useState } from "react";
 import { useType, type CiStatus, type ConfigurationItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
@@ -122,14 +124,15 @@ export function CiForm({
             setName(e.target.value);
             touch("name");
           }}
-          aria-invalid={!!errors.name}
+          {...invalidProps("ci-name", errors.name)}
         />
-        {errors.name && <p className="text-sm text-destructive">{errors.name}</p>}
+        <FieldError id="ci-name" message={errors.name} />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="ci-description">Description (optional)</Label>
         <textarea
           id="ci-description"
+          {...invalidProps("ci-description", errors.description)}
           className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
           value={description}
           maxLength={ciLimits.description}
@@ -138,7 +141,7 @@ export function CiForm({
             touch("description");
           }}
         />
-        {errors.description && <p className="text-sm text-destructive">{errors.description}</p>}
+        <FieldError id="ci-description" message={errors.description} />
       </div>
       <label className="grid gap-1.5 text-sm font-medium">
         Status

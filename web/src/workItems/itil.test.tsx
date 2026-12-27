@@ -240,7 +240,7 @@ describe("WorkItemEditor", () => {
     render(<WorkItemEditor item={item} etag='"5"' type={type} canReadPeople onDone={vi.fn()} />);
 
     await user.selectOptions(screen.getByLabelText("Status"), "resolved");
-    expect(document.querySelector('label[for="itil-resolutionCode"]')).toHaveTextContent(/\*$/);
+    expect(document.querySelector('label[for="itil-resolutionCode"]')).toHaveTextContent(/\*\(required\)$/);
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(mutate).not.toHaveBeenCalled();
     expect(screen.getByText("Resolution code is required to resolve.")).toBeInTheDocument();

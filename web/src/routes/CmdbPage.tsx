@@ -114,7 +114,7 @@ export function CmdbPage() {
           {items.error.message}
         </p>
       ) : items.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No configuration items found.</p>
       ) : (
@@ -169,7 +169,7 @@ export function NewCiPage() {
         </p>
       )}
       {types.length === 0 ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : (
         <Card>
           <CiForm
@@ -212,7 +212,7 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
           {relationships.error.message}
         </p>
       ) : relationships.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : relationships.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No relationships.</p>
       ) : (
@@ -273,7 +273,7 @@ function LinkedWorkItems({ id }: { id: string }) {
           {workItems.error.message}
         </p>
       ) : workItems.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : workItems.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No work items you can see are linked.</p>
       ) : (
@@ -303,7 +303,7 @@ export function CiPage({ id }: { id: string }) {
   const [editing, setEditing] = useState<{ item: ConfigurationItem; etag: string | undefined } | null>(null);
   const canManage = canManageCmdb(me.data);
 
-  if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (item.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (item.isError) {
     return (
       <p role="alert" className="text-destructive">

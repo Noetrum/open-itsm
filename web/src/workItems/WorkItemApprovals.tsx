@@ -43,7 +43,7 @@ export function WorkItemApprovals({ workItemId, canRequest, hideWhenNone = false
           {approvals.error.message}
         </p>
       ) : approvals.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">Not requested. Normal and emergency changes need approval before work starts, and editing the plan, window, risk, type or team afterwards needs it again.</p>
       ) : (

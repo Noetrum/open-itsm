@@ -13,7 +13,7 @@ export function ArticleWorkItems({ articleId }: { articleId: string }) {
           {items.error.message}
         </p>
       ) : items.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : items.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No work items you can see are linked.</p>
       ) : (

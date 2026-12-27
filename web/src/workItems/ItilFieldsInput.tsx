@@ -1,3 +1,6 @@
+import { FieldError } from "@/forms/FieldError";
+import { invalidProps } from "@/forms/invalidProps";
+import { RequiredMark } from "@/forms/RequiredMark";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toLocalInput } from "@/forms/localDateTime";
@@ -28,29 +31,20 @@ export function ItilFieldsInput({ fields, allFields, values, onChange, required 
       {fields.map((field) => {
         const id = `itil-${field.path}`;
         const message = errors[field.path];
-        const common = { id, "aria-invalid": message ? (true as const) : undefined, "aria-describedby": message ? `${id}-message` : undefined };
+        const common = { id, ...invalidProps(id, message) };
         const value = values[field.path] ?? null;
         const wide = field.kind === "LongText" || field.kind === "Person";
         return (
           <div key={field.path} className={wide ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"}>
             <Label htmlFor={id}>
               {field.label}
-              {required.has(field.path) && (
-                <span className="text-destructive" aria-label="required">
-                  {" "}
-                  *
-                </span>
-              )}
+              {required.has(field.path) && <RequiredMark />}
             </Label>
             {renderInput(field, value, common, set, values, requestedFor, (person) => {
               onRequestedForChange?.(person);
               set(field.path, person?.id ?? null);
             })}
-            {message && (
-              <p id={`${id}-message`} className="text-sm text-destructive">
-                {message}
-              </p>
-            )}
+            <FieldError id={id} message={message} />
           </div>
         );
       })}

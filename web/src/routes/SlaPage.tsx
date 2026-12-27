@@ -28,7 +28,7 @@ export function SlaPage() {
           </Link>
         </div>
         {policies.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p role="status" className="text-muted-foreground">Loading…</p>
         ) : policies.isError ? (
           <p role="alert" className="text-destructive">
             {policies.error.message}
@@ -78,7 +78,7 @@ export function SlaPage() {
           </Link>
         </div>
         {calendars.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p role="status" className="text-muted-foreground">Loading…</p>
         ) : calendars.isError ? (
           <p role="alert" className="text-destructive">
             {calendars.error.message}

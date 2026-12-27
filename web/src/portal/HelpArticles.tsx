@@ -37,7 +37,7 @@ export function HelpArticles() {
           {articles.error.message}
         </p>
       ) : articles.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : (
         <ArticleList articles={items} portal categoryLabels={category === "" ? categories.labels : undefined} />
       )}

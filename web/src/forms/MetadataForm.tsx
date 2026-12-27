@@ -1,3 +1,4 @@
+import { invalidProps } from "./invalidProps";
 import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -83,17 +84,18 @@ export function MetadataForm({
           id="title"
           value={record.title}
           maxLength={200}
-          aria-invalid={messageFor("title") ? true : undefined}
+          aria-required
+          {...invalidProps("title", messageFor("title"))}
           onChange={(e) => update("title", { title: e.target.value })}
         />
       </FormRow>
 
       <FormRow id="description" label="Description" message={messageFor("description")}>
-        <Textarea id="description" value={record.description} onChange={(e) => update("description", { description: e.target.value })} />
+        <Textarea id="description" {...invalidProps("description", messageFor("description"))} value={record.description} onChange={(e) => update("description", { description: e.target.value })} />
       </FormRow>
 
       <FormRow id="priority" label="Priority" message={messageFor("priority")}>
-        <Select id="priority" value={record.priority ?? ""} onChange={(e) => update("priority", { priority: Number(e.target.value) })}>
+        <Select id="priority" {...invalidProps("priority", messageFor("priority"))} value={record.priority ?? ""} onChange={(e) => update("priority", { priority: Number(e.target.value) })}>
           {priorities.map((p) => (
             <option key={p} value={p}>
               {p}

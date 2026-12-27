@@ -93,7 +93,7 @@ export function ApprovalsPage() {
           {pending.error.message}
         </p>
       ) : pending.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : pending.data.length === 0 ? (
         <p className="text-muted-foreground">Nothing is waiting for your decision.</p>
       ) : (

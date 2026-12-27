@@ -1,3 +1,5 @@
+import { FieldError } from "@/forms/FieldError";
+import { invalidProps } from "@/forms/invalidProps";
 import { useGroup, useGroups } from "@/api/queries";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +34,7 @@ export function AssignmentInput({ value, onChange, errors = {} }: AssignmentInpu
         <Select
           id="edit-group"
           value={value.groupId ?? ""}
-          aria-invalid={errors.assignmentGroupId ? true : undefined}
+          {...invalidProps("edit-group", errors.assignmentGroupId)}
           disabled={groups.isPending}
           onChange={(e) => onChange({ groupId: e.target.value || null, assigneeId: null })}
         >
@@ -45,14 +47,14 @@ export function AssignmentInput({ value, onChange, errors = {} }: AssignmentInpu
           ))}
         </Select>
         {groups.isError && <p className="text-sm text-destructive">{groups.error.message}</p>}
-        {errors.assignmentGroupId && <p className="text-sm text-destructive">{errors.assignmentGroupId}</p>}
+        <FieldError id="edit-group" message={errors.assignmentGroupId} />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="edit-assignee">Assignee</Label>
         <Select
           id="edit-assignee"
           value={value.assigneeId ?? ""}
-          aria-invalid={errors.assigneeId ? true : undefined}
+          {...invalidProps("edit-assignee", errors.assigneeId)}
           disabled={value.groupId === null || group.isPending}
           onChange={(e) => onChange({ ...value, assigneeId: e.target.value || null })}
         >
@@ -67,7 +69,7 @@ export function AssignmentInput({ value, onChange, errors = {} }: AssignmentInpu
           ))}
         </Select>
         {group.isError && <p className="text-sm text-destructive">{group.error.message}</p>}
-        {errors.assigneeId && <p className="text-sm text-destructive">{errors.assigneeId}</p>}
+        <FieldError id="edit-assignee" message={errors.assigneeId} />
       </div>
     </div>
   );

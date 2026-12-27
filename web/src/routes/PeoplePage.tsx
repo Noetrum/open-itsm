@@ -86,7 +86,7 @@ export function PersonPage({ id }: { id: string }) {
   const me = useMe();
   const canManage = me.data?.permissions.some((p) => p.permission === "people.manage") ?? false;
 
-  if (person.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (person.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (person.isError) {
     return (
       <p role="alert" className="text-destructive">

@@ -28,7 +28,7 @@ export function NotificationsPage() {
           </Button>
         </div>
         {notifications.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p role="status" className="text-muted-foreground">Loading…</p>
         ) : notifications.isError ? (
           <p role="alert" className="text-destructive">
             {notifications.error.message}

@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border bg-background shadow-sm">
+    // relative: keeps screen-reader-only text, which is absolutely positioned, inside the scrolling area.
+    <div className="relative overflow-x-auto rounded-md border border-border bg-background shadow-sm">
       <table className={cn("w-full text-sm", className)} {...props} />
     </div>
   );

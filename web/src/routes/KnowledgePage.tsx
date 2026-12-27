@@ -85,7 +85,7 @@ export function KnowledgePage() {
           {articles.error.message}
         </p>
       ) : articles.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : (
         <>
           <ArticleList articles={items} showState={writer} categoryLabels={categories.labels} />
@@ -192,7 +192,7 @@ export function ArticlePage({ id }: { id: string }) {
   const categories = useKnowledgeCategories();
   const [editing, setEditing] = useState(false);
 
-  if (article.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (article.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (article.isError) {
     return (
       <p role="alert" className="text-destructive">

@@ -55,7 +55,7 @@ export function RolesPage() {
             What each role allows. Built-in roles can&apos;t change; copy one into a custom role to adjust it. Privileged roles are only assigned with an expiry.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to="/role-assignments" className={outlineLink}>
             Assignments
           </Link>
@@ -73,7 +73,7 @@ export function RolesPage() {
         </div>
       </div>
       {roles.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : roles.isError ? (
         <ErrorText error={roles.error} />
       ) : (
@@ -225,7 +225,7 @@ function EditRole({ role, etag }: { role: Role; etag: string | undefined }) {
         </div>
         <div className="sm:col-span-2">
           {catalog.isPending ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p role="status" className="text-sm text-muted-foreground">Loading…</p>
           ) : catalog.isError ? (
             <ErrorText error={catalog.error} />
           ) : (
@@ -274,7 +274,7 @@ export function RolePage({ roleKey }: { roleKey: string }) {
         <code className="text-xs text-muted-foreground">{roleKey}</code>
       </div>
       {role.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : role.isError ? (
         <ErrorText error={role.error} />
       ) : role.data.role.isBuiltIn || !canManage ? (

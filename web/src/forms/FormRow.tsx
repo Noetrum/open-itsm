@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Label } from "@/components/ui/label";
+import { FieldError } from "./FieldError";
+import { RequiredMark } from "./RequiredMark";
 
 interface FormRowProps {
   id: string;
@@ -16,20 +18,11 @@ export function FormRow({ id, label, hint, required = false, message, children }
     <div className="grid gap-1.5">
       <Label htmlFor={id}>
         {label}
-        {required && (
-          <span className="text-destructive" aria-label="required">
-            {" "}
-            *
-          </span>
-        )}
+        {required && <RequiredMark />}
       </Label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {message && (
-        <p id={`${id}-message`} className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
+      <FieldError id={id} message={message} />
     </div>
   );
 }

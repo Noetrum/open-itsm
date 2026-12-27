@@ -35,7 +35,7 @@ export function CatalogItemsPage() {
         </Link>
       </div>
       {items.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : items.isError ? (
         <p role="alert" className="text-destructive">
           {items.error.message}
@@ -107,7 +107,7 @@ function Editor({ existing }: { existing?: { item: CatalogItem; etag: string | u
       </p>
     );
   }
-  if (me.isPending || !types.data || !policies.data) return <p className="text-muted-foreground">Loading…</p>;
+  if (me.isPending || !types.data || !policies.data) return <p role="status" className="text-muted-foreground">Loading…</p>;
 
   // The item's own group stays choosable when the directory can't be read.
   const current = existing?.item.assignmentGroup;
@@ -167,7 +167,7 @@ export function NewCatalogItemPage() {
 
 export function CatalogItemPage({ itemKey }: { itemKey: string }) {
   const item = useCatalogItem(itemKey);
-  if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (item.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (item.isError) {
     return (
       <p role="alert" className="text-destructive">

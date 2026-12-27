@@ -1,3 +1,5 @@
+import { FieldError } from "@/forms/FieldError";
+import { invalidProps } from "@/forms/invalidProps";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
@@ -31,14 +33,14 @@ function NewClientForm({ onClose }: { onClose: () => void }) {
       >
         <div className="grid gap-1.5">
           <Label htmlFor="client-id">Client id</Label>
-          <Input id="client-id" value={clientId} required onChange={(e) => setClientId(e.target.value)} />
+          <Input id="client-id" {...invalidProps("client-id", errors.clientId)} value={clientId} required onChange={(e) => setClientId(e.target.value)} />
           <p className="text-xs text-muted-foreground">The OAuth client id it signs in with, or a name of your choice if it will only use API keys.</p>
-          {errors.clientId && <p className="text-xs text-destructive">{errors.clientId}</p>}
+          <FieldError id="client-id" {...invalidProps("client-id", errors.clientId)} message={errors.clientId} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="client-name">Name</Label>
-          <Input id="client-name" value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
-          {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+          <Input id="client-name" {...invalidProps("client-name", errors.name)} value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <FieldError id="client-name" {...invalidProps("client-name", errors.name)} message={errors.name} />
         </div>
         {create.isError && Object.keys(errors).length === 0 && (
           <p role="alert" className="text-sm text-destructive sm:col-span-2">
@@ -75,7 +77,7 @@ function OriginsCard() {
         Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.
       </p>
       {origins.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : origins.isError ? (
         <p role="alert" className="text-sm text-destructive">
           {origins.error.message}
@@ -112,8 +114,8 @@ function OriginsCard() {
       >
         <div className="grid gap-1.5">
           <Label htmlFor="origin">Origin</Label>
-          <Input id="origin" value={origin} required placeholder="https://portal.example.com" onChange={(e) => setOrigin(e.target.value)} />
-          {errors.origin && <p className="text-xs text-destructive">{errors.origin}</p>}
+          <Input id="origin" {...invalidProps("origin", errors.origin)} value={origin} required placeholder="https://portal.example.com" onChange={(e) => setOrigin(e.target.value)} />
+          <FieldError id="origin" {...invalidProps("origin", errors.origin)} message={errors.origin} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="origin-description">Description</Label>
@@ -157,7 +159,7 @@ export function IntegrationsPage() {
       {adding && <NewClientForm onClose={() => setAdding(false)} />}
 
       {clients.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : clients.isError ? (
         <p role="alert" className="text-sm text-destructive">
           {clients.error.message}

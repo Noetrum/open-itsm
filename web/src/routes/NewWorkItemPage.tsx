@@ -31,7 +31,7 @@ export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; 
     );
   };
 
-  if (type.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (type.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (type.isError) {
     return (
       <p role="alert" className="text-destructive">

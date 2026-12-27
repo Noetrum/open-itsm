@@ -116,7 +116,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const me = useMe();
   const capabilities = useWorkItemCapabilities(id);
 
-  if (item.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (item.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (item.isError) {
     return (
       <p role="alert" className="text-destructive">
@@ -213,7 +213,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
             {timeline.error.message}
           </p>
         ) : timeline.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p role="status" className="text-muted-foreground">Loading…</p>
         ) : (
           <>
             <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} coreFields={type.data?.coreFields} />

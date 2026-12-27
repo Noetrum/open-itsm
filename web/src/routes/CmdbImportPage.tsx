@@ -124,7 +124,7 @@ export function CmdbImportPage() {
             type="file"
             accept=".csv,text/csv"
             disabled={!type.data}
-            className="text-sm"
+            className="w-full min-w-0 text-sm"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void load(file);

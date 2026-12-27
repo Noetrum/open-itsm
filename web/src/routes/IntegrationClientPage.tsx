@@ -135,7 +135,7 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
           <span className="text-muted-foreground">Changing them needs roles.assign.</span>
         </p>
       ) : catalog.isPending || current.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : catalog.isError ? (
         // Listing permissions needs roles.read.
         <ErrorText error={catalog.error} />
@@ -195,7 +195,7 @@ function NetworksCard({ clientId }: { clientId: string }) {
       <h2 className="font-medium">Allowed networks</h2>
       <p className="text-sm text-muted-foreground">Addresses the client may call from. A client with none is rejected.</p>
       {networks.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : networks.isError ? (
         <ErrorText error={networks.error} />
       ) : networks.data.length === 0 ? (
@@ -300,7 +300,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
         />
       )}
       {keys.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : keys.isError ? (
         <ErrorText error={keys.error} />
       ) : keys.data.length === 0 ? (
@@ -314,7 +314,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
               <TableHead>Status</TableHead>
               <TableHead>Expires</TableHead>
               <TableHead>Permissions</TableHead>
-              <TableHead />
+              <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -432,7 +432,7 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
         <code className="text-xs text-muted-foreground">{clientId}</code>
       </div>
       {client.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : !client.data ? (
         <ErrorText error={client.error} />
       ) : (
