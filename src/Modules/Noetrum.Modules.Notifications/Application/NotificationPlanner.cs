@@ -5,7 +5,7 @@ using Noetrum.Modules.Sla.Contracts;
 
 namespace Noetrum.Modules.Notifications.Application;
 
-internal sealed record ItemFacts(Guid Id, string Number, string Title, Guid RequesterId, Guid? AssigneeId, Guid? GroupId);
+internal sealed record ItemFacts(Guid Id, string Number, string Title, Guid RequesterId, Guid? AssigneeId, Guid? GroupId, bool IsFulfilmentTask = false);
 
 /// <param name="IsPublic">Public notes reach the requester; internal ones never do.</param>
 internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string Body);
@@ -34,6 +34,7 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>Created: the requester gets <see cref="NotificationKind.Received"/>; an assignee, or else the group, hears it was routed to them.</item>
 /// <item>Assignment changed: the new assignee, or (when unassigned) the new group.</item>
 /// <item>Resolved: the requester.</item>
+/// <item>A catalog request's fulfilment tasks: as above, but the requester hears about the request, not when each task opens or is done.</item>
 /// <item>Note: a public note reaches the requester; any note reaches the assignee; a requester's note on an unassigned item reaches the group.</item>
 /// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
 /// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
@@ -62,7 +63,11 @@ internal static class NotificationPlanner
         {
             case WorkItemEvents.Created:
                 // An acknowledgement, so it goes to requesters who raised the item themselves too.
-                people.Add(new PlannedNotification(item.RequesterId, NotificationKind.Received));
+                if (!item.IsFulfilmentTask)
+                {
+                    people.Add(new PlannedNotification(item.RequesterId, NotificationKind.Received));
+                }
+
                 RoutedTo(NotificationKind.AssignedToYou);
                 break;
 
@@ -70,7 +75,7 @@ internal static class NotificationPlanner
                 RoutedTo(NotificationKind.AssignedToYou);
                 break;
 
-            case WorkItemEvents.StateChanged when evt.StateCategory == "Resolved":
+            case WorkItemEvents.StateChanged when evt.StateCategory == "Resolved" && !item.IsFulfilmentTask:
                 Add(item.RequesterId, NotificationKind.Resolved);
                 break;
 

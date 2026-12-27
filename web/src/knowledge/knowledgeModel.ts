@@ -1,4 +1,5 @@
-import type { Article, ArticleRequest, ArticleRevision } from "@/api/queries";
+import type { Article, ArticleRequest, ArticleRevision, ArticleStatus } from "@/api/queries";
+import type { BadgeTone } from "@/components/ui/badge";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -54,4 +55,10 @@ export function statusLabel(status: string): string {
 /** Label for an audience; unknown values are shown as restricted. */
 export function audienceLabel(audience: string): string {
   return audience === "Public" ? "Everyone (portal)" : "Staff only";
+}
+
+const statusTones: Record<ArticleStatus, BadgeTone> = { Draft: "neutral", InReview: "warning", Published: "success", Retired: "caution" };
+
+export function statusTone(status: ArticleStatus): BadgeTone {
+  return statusTones[status] ?? "neutral";
 }

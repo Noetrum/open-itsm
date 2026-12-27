@@ -8,7 +8,7 @@ namespace Noetrum.Modules.People.Data;
 
 /// <summary>
 /// Sample people and teams. The first nine are the sample Keycloak realm's users (same subjects), so signing in as
-/// them finds their tickets; the rest are requesters who never sign in. Existing people and groups with the same
+/// them finds their tickets; the rest are requesters and team members who never sign in. Existing people and groups with the same
 /// subject or key are reused, so people who signed in before keep their records.
 /// </summary>
 internal sealed class PeopleSampleData(PeopleDbContext db, TimeProvider timeProvider) : ISampleDataLoader
@@ -34,15 +34,23 @@ internal sealed class PeopleSampleData(PeopleDbContext db, TimeProvider timeProv
         new("daniel", "sample-daniel", "Daniel Okafor", "daniel.okafor@noetrum.test"),
         new("mei", "sample-mei", "Mei Tanaka", "mei.tanaka@noetrum.test"),
         new("lucas", "sample-lucas", "Lucas Martin", "lucas.martin@noetrum.test"),
+        new("nina", "sample-nina", "Nina Kowalski", "nina.kowalski@noetrum.test"),
+        new("omar", "sample-omar", "Omar Haddad", "omar.haddad@noetrum.test"),
+        new("hannah", "sample-hannah", "Hannah Weber", "hannah.weber@noetrum.test"),
+        new("james", "sample-james", "James Murphy", "james.murphy@noetrum.test"),
+        new("aisha", "sample-aisha", "Aisha Rahman", "aisha.rahman@noetrum.test"),
+        new("pedro", "sample-pedro", "Pedro Alves", "pedro.alves@noetrum.test"),
+        new("ingrid", "sample-ingrid", "Ingrid Larsen", "ingrid.larsen@noetrum.test"),
+        new("ben", "sample-ben", "Ben Carter", "ben.carter@noetrum.test"),
     ];
 
     internal static readonly SampleGroup[] Groups =
     [
-        new("service-desk", "Service Desk", "First line: takes every new ticket.", ["agent", "lead"]),
-        new("network", "Network", "Network, VPN and firewalls.", ["lead"]),
+        new("service-desk", "Service Desk", "First line: takes every new ticket.", ["agent", "lead", "nina", "omar"]),
+        new("network", "Network", "Network, VPN and firewalls.", ["lead", "omar"]),
         new("network-approvers", "Network approvers", "Approve changes for the Network team.", ["lead"]),
-        new("server-team", "Server Team", "Servers, databases and hosting.", ["agent"]),
-        new("applications", "Applications", "Business applications such as payroll and the website.", ["agent"]),
+        new("server-team", "Server Team", "Servers, databases and hosting.", ["agent", "nina"]),
+        new("applications", "Applications", "Business applications such as payroll and the website.", ["agent", "nina"]),
         new("cab", "Change advisory board", "Approves normal changes.", ["cab", "manager"]),
         new("ecab", "Emergency change advisory board", "Approves emergency changes.", ["cab", "manager"]),
     ];
@@ -59,6 +67,14 @@ internal sealed class PeopleSampleData(PeopleDbContext db, TimeProvider timeProv
         ("daniel", "priya"),
         ("mei", "priya"),
         ("lucas", "priya"),
+        ("nina", "lead"),
+        ("omar", "lead"),
+        ("hannah", "manager"),
+        ("james", "hannah"),
+        ("aisha", "hannah"),
+        ("pedro", "hannah"),
+        ("ingrid", "tom"),
+        ("ben", "tom"),
     ];
 
     public int Order => 10;

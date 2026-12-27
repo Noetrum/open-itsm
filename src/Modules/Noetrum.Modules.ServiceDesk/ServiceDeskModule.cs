@@ -13,6 +13,7 @@ using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Persistence;
 using Noetrum.Persistence.SampleData;
+using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk;
 
@@ -31,6 +32,8 @@ public static class ServiceDeskModule
         services.TryAddScoped<CatalogItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IValueListUsage, CatalogListUsage>());
         services.TryAddScoped<CatalogRequestService>();
+        services.TryAddScoped<FulfilmentService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, FulfilmentOutboxHandler>());
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
@@ -48,6 +51,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, ServiceDeskSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CatalogSampleData>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, WorkbenchSampleData>());
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
         services.TryAddScoped<IWorkItemVisibility, WorkItemVisibility>();
@@ -123,6 +127,11 @@ public static class ServiceDeskModule
             .WithName("AddWorkItemRelation")
             .WithSummary("Relate this work item to another. Needs workitems.update on this item and read access to the other. Adding an existing relation returns it.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        items.MapGet("/{id:guid}/fulfilment", WorkItemEndpoints.Fulfilment)
+            .WithName("GetWorkItemFulfilment")
+            .WithSummary("The fulfilment steps of a catalog request, from the request or any of its tasks, with what was requested. Empty for other work items.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
 
         // Approvers may hold only workitems.approve, and a requester's manager not even that, so these check access per
         // approval rather than requiring a permission.

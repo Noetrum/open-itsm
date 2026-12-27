@@ -45,6 +45,11 @@
   }
 }
 
+/* Tailwind's default border color is the text color; ours is the quiet one, unless a class says otherwise. */
+@layer base {
+  *, ::before, ::after { border-color: var(--color-border); }
+}
+
 body {
   @apply bg-page text-foreground antialiased;
   font-family: ui-sans-serif, system-ui, sans-serif;

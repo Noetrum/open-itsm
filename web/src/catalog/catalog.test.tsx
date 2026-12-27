@@ -137,7 +137,7 @@ describe("ItemForm", () => {
       assignmentGroup: null,
       priority: 3,
       approvalPolicyKey: "manager_approval",
-      questions: [],
+      questions: [], tasks: [],
       order: 0,
       isActive: true,
       updatedAt: "",

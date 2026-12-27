@@ -62,7 +62,32 @@ Choose an approval policy that covers **Catalog requests**. A typical one has a 
 Service requests raised without the catalog (**Request something** in the portal, by email or through the API) don't
 need approval.
 
+## Tasks
+
+A task list on the item is the work every request for it takes: order the laptop, set it up, hand it over. Each task
+has a title, instructions and the team that does it (the item's assignment group unless you choose another). An item
+can have up to 20.
+
+Tasks are done **one at a time, in order**:
+
+- The first opens when the request is approved, or right away if it needs no approval. The next opens when the one
+  before it is resolved or closed.
+- Each becomes a normal work item (`TSK…`) with the request's priority, in its team's queue. Its page shows what was
+  asked for, so the person doing it sees the answers even if they can't open the request.
+- When the last one is done, the request gets an internal note. Resolving the request stays a person's decision.
+- Resolving or closing the request early cancels what's left and closes the open task. Reopening it continues with a
+  new task from where it stopped.
+- If the request has to be approved again because someone changed it, its open task can't be started or resolved
+  until it is.
+- Requests keep the tasks they were submitted with, even if the item changes later.
+- If a task can't be created, for example because its team was deleted, the request's **Tasks** card says why. Correct
+  the cause, then save the request to try again.
+
+Requesters see the tasks and how far they are in the portal, and can read the instructions through the API. Keep
+passwords and internal remarks out of them. They're told about the request itself, not about each task.
+
 ## API
 
 `GET /api/v1/catalog` lists what the caller can request and `POST /api/v1/catalog/{key}/requests` requests it.
-`/api/v1/catalog-items` manages items. The answers are in `catalogRequest` when a single work item is read.
+`/api/v1/catalog-items` manages items. The answers are in `catalogRequest` when a single work item is read, and
+`GET /api/v1/work-items/{id}/fulfilment` lists the tasks of a request, from the request or from any of its tasks.

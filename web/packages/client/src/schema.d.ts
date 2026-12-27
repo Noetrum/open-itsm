@@ -1648,6 +1648,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/fulfilment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fulfilment steps of a catalog request, from the request or any of its tasks, with what was requested. Empty for other work items. */
+        get: operations["GetWorkItemFulfilment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/approvals": {
         parameters: {
             query?: never;
@@ -2516,6 +2533,7 @@ export interface components {
             approvalPolicyKey: null | string;
             requiresJustification: boolean;
             questions: components["schemas"]["CatalogQuestion"][];
+            tasks: components["schemas"]["CatalogTask"][];
             /** Format: int32 */
             order: number;
             isActive: boolean;
@@ -2573,6 +2591,12 @@ export interface components {
         CatalogShowWhen: {
             question: string;
             anyOf: string[];
+        };
+        CatalogTask: {
+            title: string;
+            description?: null | string;
+            /** Format: uuid */
+            assignmentGroupId?: null | string;
         };
         ChoiceDto: {
             key: string;
@@ -2941,6 +2965,45 @@ export interface components {
             allowedOptions: {
                 [key: string]: string[];
             };
+        };
+        FulfilmentDto: {
+            request: null | components["schemas"]["FulfilmentRequestDto"];
+            steps: components["schemas"]["FulfilmentStepDto"][];
+        };
+        FulfilmentRequestDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            title: string;
+            canRead: boolean;
+            requester: components["schemas"]["PersonRefDto"];
+            requestedFor: null | components["schemas"]["PersonRefDto"];
+            businessJustification: null | string;
+            catalogRequest: components["schemas"]["CatalogRequestDto"];
+        };
+        FulfilmentStepDto: {
+            /** Format: int32 */
+            position: number;
+            title: string;
+            description: null | string;
+            assignmentGroup: null | components["schemas"]["GroupRefDto"];
+            status: components["schemas"]["FulfilmentStepStatus"];
+            task: null | components["schemas"]["FulfilmentTaskDto"];
+            problem: null | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+        };
+        /** @enum {unknown} */
+        FulfilmentStepStatus: "Waiting" | "Open" | "Done" | "Cancelled";
+        FulfilmentTaskDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            statusLabel: string;
+            stateCategory: components["schemas"]["StateCategory"];
+            assignee: null | components["schemas"]["PersonRefDto"];
         };
         GrantDto: {
             permission: string;
@@ -3405,6 +3468,7 @@ export interface components {
             order: number;
             /** @default true */
             isActive: boolean;
+            tasks?: null | components["schemas"]["CatalogTask"][];
         };
         SavedViewDto: {
             /** Format: uuid */
@@ -9572,6 +9636,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemRelationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemFulfilment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FulfilmentDto"];
                 };
             };
             /** @description Bad Request */

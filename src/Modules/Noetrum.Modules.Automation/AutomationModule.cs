@@ -10,6 +10,7 @@ using Noetrum.Modules.Automation.Api;
 using Noetrum.Modules.Automation.Application;
 using Noetrum.Modules.Automation.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.Automation;
@@ -32,6 +33,7 @@ public static class AutomationModule
         services.TryAddSingleton<AutomationEngine>();
         services.TryAddScoped<AutomationRuleService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, AutomationOutboxHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, AutomationSampleData>());
         services.TryAddScoped<ScheduledRuleRunner>();
         services.AddHostedService<AutomationScheduler>();
         return services;

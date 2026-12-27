@@ -129,7 +129,8 @@ describe("ArticleList", () => {
   it("links to the console page, or to the portal page in the portal", async () => {
     const { unmount } = renderWithRouter(<ArticleList articles={[summary]} showState />);
     expect(await screen.findByRole("link", { name: "Reset a password" })).toHaveAttribute("href", `/knowledge/${article.id}`);
-    expect(screen.getByText(/KB000007 · Draft · Everyone/)).toBeInTheDocument();
+    expect(screen.getByText(/KB000007 · Everyone/)).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toHaveAttribute("data-tone", "neutral");
     unmount();
 
     renderWithRouter(<ArticleList articles={[summary]} portal />);

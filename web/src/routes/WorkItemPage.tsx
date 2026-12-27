@@ -15,6 +15,7 @@ import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemB
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
+import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
 import { extensionDisplay } from "@/forms/extensionDisplay";
@@ -191,6 +192,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
       {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
       {workItem.catalogRequest && <WorkItemApprovals workItemId={id} canRequest={!portal && canUpdate} hideWhenNone />}
+
+      {(workItem.catalogRequest || workItem.coreTypeKey === "task") && <WorkItemFulfilment workItemId={id} portal={portal} />}
 
       {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
 

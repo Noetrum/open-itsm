@@ -161,6 +161,7 @@ public sealed partial class CatalogItemService(
         item.ApprovalPolicyId = policyId;
         item.RequiresJustification = r.RequiresJustification;
         item.Questions = [.. (r.Questions ?? []).Select(CatalogForm.Normalize)];
+        item.Tasks = [.. (r.Tasks ?? []).Select(t => new CatalogTask(t.Title.Trim(), NullIfBlank(t.Description), t.AssignmentGroupId))];
         item.Order = r.Order;
         item.IsActive = r.IsActive;
         item.UpdatedAt = now;
@@ -220,7 +221,35 @@ public sealed partial class CatalogItemService(
             }
         }
 
+        await CheckTasksAsync(r.Tasks ?? [], errors, cancellationToken);
         return await PolicyIdAsync(NullIfBlank(r.ApprovalPolicyKey), errors, cancellationToken);
+    }
+
+    private async Task CheckTasksAsync(IReadOnlyList<CatalogTask?> tasks, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
+    {
+        if (tasks.Count > CatalogItem.MaxTasks)
+        {
+            errors["tasks"] = [$"At most {CatalogItem.MaxTasks} tasks."];
+            return;
+        }
+
+        var groups = await directory.GetGroupsAsync([.. tasks.Select(t => t?.AssignmentGroupId).OfType<Guid>().Distinct()], cancellationToken);
+        for (var i = 0; i < tasks.Count; i++)
+        {
+            var task = tasks[i];
+            if (string.IsNullOrWhiteSpace(task?.Title))
+            {
+                errors[$"tasks[{i}]"] = ["Say what has to be done."];
+                continue;
+            }
+
+            CheckText(task.Title, CatalogTask.TitleMaxLength, multiline: false, $"tasks[{i}].title", errors);
+            CheckText(task.Description, CatalogTask.DescriptionMaxLength, multiline: true, $"tasks[{i}].description", errors);
+            if (task.AssignmentGroupId is { } group && !groups.ContainsKey(group))
+            {
+                errors[$"tasks[{i}].assignmentGroupId"] = ["The group doesn't exist."];
+            }
+        }
     }
 
     private async Task<Guid?> PolicyIdAsync(string? key, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
@@ -294,7 +323,7 @@ public sealed partial class CatalogItemService(
         return [.. items.Select(c => new CatalogItemDto(
             c.Key, c.Name, c.Summary, c.Description, c.Category, c.Icon, c.TypeKey,
             c.AssignmentGroupId is { } g ? groups.TryGetValue(g, out var info) ? new GroupRefDto(g, info.Key, info.Name) : new GroupRefDto(g, "unknown", "Unknown group") : null,
-            c.Priority, c.ApprovalPolicyId is { } p ? policies.GetValueOrDefault(p) : null, c.RequiresJustification, c.Questions, c.Order, c.IsActive, c.UpdatedAt))];
+            c.Priority, c.ApprovalPolicyId is { } p ? policies.GetValueOrDefault(p) : null, c.RequiresJustification, c.Questions, c.Tasks, c.Order, c.IsActive, c.UpdatedAt))];
     }
 
     [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]

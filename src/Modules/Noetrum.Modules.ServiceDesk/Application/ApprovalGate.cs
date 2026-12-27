@@ -18,6 +18,7 @@ internal static class ApprovalGate
 
     public const string Change = "change";
     public const string ServiceRequest = "service_request";
+    public const string Task = "task";
 
     /// <summary>What to call the item in messages.</summary>
     public static string Noun(WorkItem item) => item.CoreTypeKey == Change ? "change" : "request";
@@ -106,6 +107,13 @@ internal static class ApprovalGate
     public static async Task<string?> RefusalAsync(
         ServiceDeskDbContext db, WorkItem item, string? previousStatus, bool materialEdit, CancellationToken cancellationToken)
     {
+        if (item.CoreTypeKey == Task)
+        {
+            return previousStatus is not null && item.Status != previousStatus && IsWorkStarted(item.StateCategory)
+                ? await TaskRefusalAsync(db, item.Id, cancellationToken)
+                : null;
+        }
+
         if (!ApprovalPolicyService.SupportedCoreTypes.Contains(item.CoreTypeKey) || !IsWorkStarted(item.StateCategory))
         {
             return null;
@@ -145,6 +153,18 @@ internal static class ApprovalGate
             : $"This {item.ChangeType} change needs approval ({policy.Name}) before work starts. Request approval and wait for it to be approved.";
     }
 
+    internal static Task<bool> IsRequestApprovedAsync(ServiceDeskDbContext db, Guid requestId, Guid policyId, CancellationToken cancellationToken) =>
+        db.Approvals.AnyAsync(a => a.WorkItemId == requestId && a.Status == ApprovalStatus.Approved && a.PolicyId == policyId, cancellationToken);
+
+    /// <summary>A request edited after approval needs it again, so its fulfilment task can't go ahead meanwhile.</summary>
+    private static async Task<string?> TaskRefusalAsync(ServiceDeskDbContext db, Guid taskId, CancellationToken cancellationToken)
+    {
+        var requestId = await db.FulfilmentSteps.Where(s => s.TaskId == taskId).Select(s => (Guid?)s.WorkItemId).FirstOrDefaultAsync(cancellationToken);
+        return requestId is { } id && await RequestPolicyIdAsync(db, id, cancellationToken) is { } policyId && !await IsRequestApprovedAsync(db, id, policyId, cancellationToken)
+            ? "The request this task is for changed after it was approved and needs approval again before work continues."
+            : null;
+    }
+
     private static async Task<string?> RequestRefusalAsync(ServiceDeskDbContext db, WorkItem item, string? previousStatus, bool materialEdit, CancellationToken cancellationToken)
     {
         if (await RequestPolicyIdAsync(db, item.Id, cancellationToken) is not { } policyId)
@@ -152,7 +172,7 @@ internal static class ApprovalGate
             return null;
         }
 
-        if (!materialEdit && await db.Approvals.AnyAsync(a => a.WorkItemId == item.Id && a.Status == ApprovalStatus.Approved && a.PolicyId == policyId, cancellationToken))
+        if (!materialEdit && await IsRequestApprovedAsync(db, item.Id, policyId, cancellationToken))
         {
             return null;
         }

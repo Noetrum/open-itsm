@@ -7990,6 +7990,58 @@
         }
       }
     },
+    "/api/v1/work-items/{id}/fulfilment": {
+      "get": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "The fulfilment steps of a catalog request, from the request or any of its tasks, with what was requested. Empty for other work items.",
+        "operationId": "GetWorkItemFulfilment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FulfilmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{id}/approvals": {
       "get": {
         "tags": [
@@ -12259,6 +12311,7 @@
           "approvalPolicyKey",
           "requiresJustification",
           "questions",
+          "tasks",
           "order",
           "isActive",
           "updatedAt"
@@ -12325,6 +12378,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CatalogQuestion"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogTask"
             }
           },
           "order": {
@@ -12593,6 +12652,30 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "CatalogTask": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assignmentGroupId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -14228,6 +14311,196 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "FulfilmentDto": {
+        "required": [
+          "request",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "request": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FulfilmentRequestDto"
+              }
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FulfilmentStepDto"
+            }
+          }
+        }
+      },
+      "FulfilmentRequestDto": {
+        "required": [
+          "id",
+          "number",
+          "title",
+          "canRead",
+          "requester",
+          "requestedFor",
+          "businessJustification",
+          "catalogRequest"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "canRead": {
+            "type": "boolean"
+          },
+          "requester": {
+            "$ref": "#/components/schemas/PersonRefDto"
+          },
+          "requestedFor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRefDto"
+              }
+            ]
+          },
+          "businessJustification": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "catalogRequest": {
+            "$ref": "#/components/schemas/CatalogRequestDto"
+          }
+        }
+      },
+      "FulfilmentStepDto": {
+        "required": [
+          "position",
+          "title",
+          "description",
+          "assignmentGroup",
+          "status",
+          "task",
+          "problem",
+          "startedAt",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assignmentGroup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GroupRefDto"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/FulfilmentStepStatus"
+          },
+          "task": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FulfilmentTaskDto"
+              }
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "FulfilmentStepStatus": {
+        "enum": [
+          "Waiting",
+          "Open",
+          "Done",
+          "Cancelled"
+        ]
+      },
+      "FulfilmentTaskDto": {
+        "required": [
+          "id",
+          "number",
+          "statusLabel",
+          "stateCategory",
+          "assignee"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "stateCategory": {
+            "$ref": "#/components/schemas/StateCategory"
+          },
+          "assignee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRefDto"
+              }
+            ]
           }
         }
       },
@@ -16126,6 +16399,15 @@
           "isActive": {
             "type": "boolean",
             "default": true
+          },
+          "tasks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogTask"
+            }
           }
         }
       },

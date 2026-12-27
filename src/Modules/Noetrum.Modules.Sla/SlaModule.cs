@@ -11,6 +11,7 @@ using Noetrum.Modules.Sla.Application;
 using Noetrum.Modules.Sla.Contracts;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.SampleData;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.Sla;
@@ -36,6 +37,7 @@ public static class SlaModule
         services.TryAddScoped<ISlaStatistics, SlaStatistics>();
         services.TryAddScoped<SlaTimerEngine>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, SlaOutboxHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, SlaSampleData>());
         services.TryAddSingleton<SlaBreachWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<SlaBreachWorker>());
         return services;

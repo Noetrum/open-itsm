@@ -3,6 +3,9 @@ namespace Noetrum.Persistence.SampleData;
 /// <summary>Ids of what earlier loaders created, by a readable key (person <c>agent</c>, group <c>network</c>, ...).</summary>
 public sealed class SampleDataSet(string issuer, DateTimeOffset now)
 {
+    /// <summary>Who the audit trail names for sample data.</summary>
+    public const string ActorName = "sample-data";
+
     private readonly Dictionary<(string Kind, string Key), Guid> _ids = [];
 
     /// <summary>The token issuer sample people belong to.</summary>
@@ -17,6 +20,15 @@ public sealed class SampleDataSet(string issuer, DateTimeOffset now)
         _ids.TryGetValue((kind, key), out var id) ? id : throw new KeyNotFoundException($"Sample {kind} '{key}' wasn't loaded.");
 
     public bool TryGet(string kind, string key, out Guid id) => _ids.TryGetValue((kind, key), out id);
+
+    /// <summary>Stops loading when something was refused: sample data is fixed, so it fell out of step with the code. The tests catch that.</summary>
+    public static void Check(string what, IReadOnlyDictionary<string, string[]>? errors)
+    {
+        if (errors is not null)
+        {
+            throw new InvalidOperationException($"Sample data '{what}' was refused: {string.Join(" ", errors.Select(e => $"{e.Key}: {string.Join(" ", e.Value)}"))}");
+        }
+    }
 
     public static class Kinds
     {

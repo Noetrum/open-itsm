@@ -57,7 +57,7 @@ describe("isStaff", () => {
 });
 
 it("filters on the requester", () => {
-  expect(JSON.parse(requestedByFilter("p-1"))).toEqual({ "==": [{ var: "requesterId" }, "p-1"] });
+  expect(JSON.parse(requestedByFilter("p-1"))).toEqual({ and: [{ "==": [{ var: "requesterId" }, "p-1"] }, { "!=": [{ var: "coreTypeKey" }, "task"] }] });
 });
 
 describe("Catalog", () => {

@@ -115,6 +115,15 @@ public sealed class NotificationPlannerTests
     }
 
     [Fact]
+    public void Requesters_hear_about_their_request_not_about_its_fulfilment_tasks()
+    {
+        var task = Item(assignee: Agent) with { IsFulfilmentTask = true };
+
+        Assert.Equal([(Agent, NotificationKind.AssignedToYou)], People(NotificationPlanner.Plan(Event(WorkItemEvents.Created, null), task)));
+        Assert.Empty(NotificationPlanner.Plan(Event(WorkItemEvents.StateChanged, Agent, category: "Resolved"), task).People);
+    }
+
+    [Fact]
     public void Internal_notes_never_reach_the_requester()
     {
         var note = new NoteFacts(Guid.NewGuid(), IsPublic: false, Other, "Looks like RADIUS");

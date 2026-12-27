@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { FormRow } from "@/forms/FormRow";
 import { iconFor, iconNames } from "./catalogModel";
-import { buildItem, describePath, itemLimits, moveQuestion, newQuestion, removeQuestion, toInput, type ItemInput } from "./itemModel";
+import { buildItem, describePath, itemLimits, moveRow, newQuestion, newTask, removeQuestion, toInput, type ItemInput } from "./itemModel";
 import { QuestionEditor, type Choice } from "./QuestionEditor";
+import { TaskEditor } from "./TaskEditor";
 
 interface Props {
   initial?: CatalogItem;
@@ -142,7 +143,7 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
               above={input.questions.slice(0, index)}
               lists={lists}
               onChange={(next) => set({ questions: input.questions.map((q) => (q.id === row.id ? next : q)) })}
-              onMove={(delta) => set({ questions: moveQuestion(input.questions, index, delta) })}
+              onMove={(delta) => set({ questions: moveRow(input.questions, index, delta) })}
               onRemove={() => set({ questions: removeQuestion(input.questions, row.id) })}
             />
           ))}
@@ -150,6 +151,33 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
         <div>
           <Button type="button" variant="outline" size="sm" disabled={input.questions.length >= itemLimits.questions} onClick={() => set({ questions: [...input.questions, newQuestion(input.questions)] })}>
             Add question
+          </Button>
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 font-medium">Tasks</legend>
+        <p className="text-xs text-muted-foreground">
+          The work each request takes, one task at a time: the first opens when the request is approved (or right away if it needs no approval), the next when the one before it is done. The requester can
+          read them.
+        </p>
+        <ol className="grid gap-3">
+          {input.tasks.map((row, index) => (
+            <TaskEditor
+              key={row.id}
+              row={row}
+              index={index}
+              count={input.tasks.length}
+              groups={groups}
+              onChange={(next) => set({ tasks: input.tasks.map((t) => (t.id === row.id ? next : t)) })}
+              onMove={(delta) => set({ tasks: moveRow(input.tasks, index, delta) })}
+              onRemove={() => set({ tasks: input.tasks.filter((t) => t.id !== row.id) })}
+            />
+          ))}
+        </ol>
+        <div>
+          <Button type="button" variant="outline" size="sm" disabled={input.tasks.length >= itemLimits.tasks} onClick={() => set({ tasks: [...input.tasks, newTask(input.tasks)] })}>
+            Add task
           </Button>
         </div>
       </fieldset>

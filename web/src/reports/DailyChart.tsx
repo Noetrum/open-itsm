@@ -49,7 +49,7 @@ export function DailyChart({ daily }: { daily: readonly Day[] }) {
             </thead>
             <tbody className="tabular-nums">
               {daily.map((d) => (
-                <tr key={d.date} className="border-t">
+                <tr key={d.date} className="border-t even:bg-muted/70">
                   <td className="py-1">{fullFormat.format(asDate(d))}</td>
                   <td className="py-1 text-right">{d.created}</td>
                   <td className="py-1 text-right">{d.resolved}</td>

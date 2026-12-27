@@ -20,12 +20,14 @@ public sealed record CatalogItemDto(
     string? ApprovalPolicyKey,
     bool RequiresJustification,
     IReadOnlyList<CatalogQuestion> Questions,
+    IReadOnlyList<CatalogTask> Tasks,
     int Order,
     bool IsActive,
     DateTimeOffset UpdatedAt);
 
 public sealed record VersionedCatalogItem(CatalogItemDto Item, uint Version);
 
+/// <param name="Tasks">Work to do for each request, in order. Requests already made keep the tasks they were submitted with.</param>
 /// <param name="ApprovalPolicyKey">An active service request policy. Changing or removing one an item already has also needs <c>approvals.manage</c>.</param>
 public sealed record SaveCatalogItemRequest(
     string Name,
@@ -40,7 +42,8 @@ public sealed record SaveCatalogItemRequest(
     bool RequiresJustification = false,
     IReadOnlyList<CatalogQuestion>? Questions = null,
     int Order = 0,
-    bool IsActive = true);
+    bool IsActive = true,
+    IReadOnlyList<CatalogTask>? Tasks = null);
 
 /// <param name="Key">2 to 63 lowercase letters, digits and underscores, starting with a letter. It can't change later.</param>
 public sealed record CreateCatalogItemRequest(string Key, SaveCatalogItemRequest Item);
