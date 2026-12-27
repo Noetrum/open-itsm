@@ -28,7 +28,7 @@ public sealed partial class ApprovalPolicyService(
             ? WorkItemError.Forbidden("Approval policies are managed by people, not integrations.")
             : null;
 
-    public static readonly IReadOnlySet<string> SupportedCoreTypes = new HashSet<string>(StringComparer.Ordinal) { "change" };
+    public static readonly IReadOnlySet<string> SupportedCoreTypes = new HashSet<string>(StringComparer.Ordinal) { ApprovalGate.Change, ApprovalGate.ServiceRequest };
 
     public async Task<IReadOnlyList<ApprovalPolicyDto>> ListAsync(CancellationToken cancellationToken) =>
         [.. (await db.ApprovalPolicies.AsNoTracking().OrderBy(p => p.Key).ToListAsync(cancellationToken)).Select(ToDto)];
@@ -46,7 +46,7 @@ public sealed partial class ApprovalPolicyService(
             return refused;
         }
 
-        var coreType = request.CoreTypeKey ?? "change";
+        var coreType = request.CoreTypeKey ?? ApprovalGate.Change;
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (request.Key is null || !KeyPattern().IsMatch(request.Key))
         {
@@ -55,10 +55,10 @@ public sealed partial class ApprovalPolicyService(
 
         if (!SupportedCoreTypes.Contains(coreType))
         {
-            errors["coreTypeKey"] = ["Approval policies can cover changes only (coreTypeKey 'change')."];
+            errors["coreTypeKey"] = ["Approval policies cover changes ('change') or service requests ('service_request')."];
         }
 
-        Validate(request.Name, request.Description, request.ChangeType, request.Stages, errors);
+        Validate(coreType, request.Name, request.Description, request.ChangeType, request.Stages, errors);
         await ValidateChangeTypeAsync(coreType, request.ChangeType, unchanged: null, errors, cancellationToken);
         if (errors.Count > 0)
         {
@@ -102,11 +102,16 @@ public sealed partial class ApprovalPolicyService(
         }
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        Validate(request.Name, request.Description, request.ChangeType, request.Stages, errors);
-        await ValidateChangeTypeAsync(policy!.CoreTypeKey, request.ChangeType, unchanged: policy.ChangeType, errors, cancellationToken);
+        Validate(policy!.CoreTypeKey, request.Name, request.Description, request.ChangeType, request.Stages, errors);
+        await ValidateChangeTypeAsync(policy.CoreTypeKey, request.ChangeType, unchanged: policy.ChangeType, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
+        }
+
+        if (!request.IsActive && await InUseAsync(policy, activeOnly: true, cancellationToken) is { } inUse)
+        {
+            return inUse;
         }
 
         policy.Name = request.Name.Trim();
@@ -137,6 +142,11 @@ public sealed partial class ApprovalPolicyService(
             return error;
         }
 
+        if (await InUseAsync(policy!, activeOnly: false, cancellationToken) is { } inUse)
+        {
+            return inUse;
+        }
+
         db.ApprovalPolicies.Remove(policy!);
         if (await SaveAsync(policy!, cancellationToken) is { } conflict)
         {
@@ -145,6 +155,27 @@ public sealed partial class ApprovalPolicyService(
 
         LogDeleted(logger, key);
         return null;
+    }
+
+    /// <summary>
+    /// Refuses to retire a policy catalog items still name, or delete one that requests not yet closed were submitted under: those
+    /// requests could never be approved (a resolved one can be reopened). The catalog items' foreign key backs this up against a concurrent edit.
+    /// </summary>
+    private async Task<WorkItemError?> InUseAsync(ApprovalPolicy policy, bool activeOnly, CancellationToken cancellationToken)
+    {
+        var items = await db.CatalogItems.Where(c => c.ApprovalPolicyId == policy.Id && (c.IsActive || !activeOnly))
+            .OrderBy(c => c.Name).Select(c => c.Name).Take(5).ToListAsync(cancellationToken);
+        if (items.Count > 0)
+        {
+            return WorkItemError.Conflict($"Catalog items use this policy: {string.Join(", ", items)}. Give them another policy first.");
+        }
+
+        var waiting = activeOnly ? 0 : await db.CatalogRequests
+            .Where(r => r.ApprovalPolicyId == policy.Id)
+            .CountAsync(r => db.WorkItems.Any(w => w.Id == r.WorkItemId && w.StateCategory != StateCategory.Closed), cancellationToken);
+        return waiting > 0
+            ? WorkItemError.Conflict($"{waiting} requests that aren't closed were submitted under this policy. Deactivate it instead, and delete it once they are closed.")
+            : null;
     }
 
     private async Task<(ApprovalPolicy? Policy, WorkItemError? Error)> FindForWriteAsync(string key, string? ifMatch, CancellationToken cancellationToken)
@@ -179,6 +210,11 @@ public sealed partial class ApprovalPolicyService(
         {
             return WorkItemError.PreconditionFailed;
         }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            db.ChangeTracker.Clear();
+            return WorkItemError.Conflict("A catalog item started using this policy a moment ago. Give it another policy first.");
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
         {
             db.ChangeTracker.Clear();
@@ -206,7 +242,7 @@ public sealed partial class ApprovalPolicyService(
         }
     }
 
-    private static void Validate(string? name, string? description, string? changeType, IReadOnlyList<ApprovalStage>? stages, Dictionary<string, string[]> errors)
+    private static void Validate(string coreType, string? name, string? description, string? changeType, IReadOnlyList<ApprovalStage>? stages, Dictionary<string, string[]> errors)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > ApprovalPolicy.NameMaxLength)
         {
@@ -218,14 +254,21 @@ public sealed partial class ApprovalPolicyService(
             errors["description"] = [$"At most {ApprovalPolicy.DescriptionMaxLength} characters."];
         }
 
-        if (changeType is null || !KeyPattern().IsMatch(changeType))
+        if (coreType == ApprovalGate.ServiceRequest)
+        {
+            if (changeType is not null)
+            {
+                errors["changeType"] = ["Policies for service requests have no change type: catalog items name the policy they need."];
+            }
+        }
+        else if (changeType is null || !KeyPattern().IsMatch(changeType))
         {
             errors["changeType"] = ["Choose the change type (a value of the change_type list, such as normal) the policy covers."];
         }
 
         if (stages is null || stages.Count == 0 || stages.Count > ApprovalPolicy.MaxStages)
         {
-            errors["stages"] = [$"A policy needs between 1 and {ApprovalPolicy.MaxStages} stages. Changes needing no approval need no policy."];
+            errors["stages"] = [$"A policy needs between 1 and {ApprovalPolicy.MaxStages} stages. Items needing no approval need no policy."];
             return;
         }
 
@@ -248,7 +291,7 @@ public sealed partial class ApprovalPolicyService(
         null => "A stage is required.",
         { Key: var key } when key is null || !KeyPattern().IsMatch(key) => "The stage key must be 2 to 63 lowercase letters, digits and underscores.",
         { Name: var name } when string.IsNullOrWhiteSpace(name) || name.Trim().Length > ApprovalPolicy.NameMaxLength => $"The stage needs a name of at most {ApprovalPolicy.NameMaxLength} characters.",
-        { Source: var source } when !Enum.IsDefined(source) => "Source must be AssignmentGroup, TeamApprovers, Group or Person.",
+        { Source: var source } when !Enum.IsDefined(source) => "Source must be AssignmentGroup, TeamApprovers, Group, Person or RequesterManager.",
         { Source: ApproverSource.Group, GroupKey: var groupKey } when groupKey is null || groupKey.Length > 63 => "Name the approving group by its key.",
         { Source: ApproverSource.Person, PersonId: null } => "Name the approving person by their id.",
         { Source: ApproverSource.TeamApprovers, ApproverGroupSuffix: var suffix } when suffix is null || !SuffixPattern().IsMatch(suffix)

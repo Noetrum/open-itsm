@@ -207,7 +207,7 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
             ["type"] = "object",
             ["description"] = $"A {type.Name} work item.",
             ["properties"] = properties,
-            ["required"] = new JsonArray([.. ItemCore().Where(p => p.Key is not ("description" or "assignmentGroup" or "assignee" or "resolvedAt" or "closedAt")).Select(p => (JsonNode?)p.Key)]),
+            ["required"] = new JsonArray([.. ItemCore().Where(p => p.Key is not ("description" or "assignmentGroup" or "assignee" or "resolvedAt" or "closedAt" or "catalogRequest")).Select(p => (JsonNode?)p.Key)]),
         };
     }
 
@@ -323,7 +323,34 @@ public sealed partial class TypeApiDocument(ITypeCatalog catalog, ITypeSchemaSer
         new("resolvedAt", Nullable(DateTime())),
         new("closedAt", Nullable(DateTime())),
         new("ext", new JsonObject()),
+        new("catalogRequest", WithDescription(Nullable(CatalogRequest()), "What was requested from the service catalog. Only given when reading a single item.")),
     ];
+
+    private static JsonObject CatalogRequest() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject
+        {
+            ["itemKey"] = Str(),
+            ["itemName"] = Str(),
+            ["answers"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["items"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JsonObject
+                    {
+                        ["key"] = Str(),
+                        ["label"] = Str(),
+                        ["type"] = WithDescription(Str(), "Extensible: treat unknown types as text."),
+                        ["value"] = new JsonObject(),
+                        ["text"] = WithDescription(Str(), "The answer to show."),
+                    },
+                },
+            },
+        },
+    };
 
     private static List<KeyValuePair<string, JsonObject>> CreateCore() =>
     [

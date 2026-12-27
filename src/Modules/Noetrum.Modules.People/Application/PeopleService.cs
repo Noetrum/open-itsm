@@ -20,6 +20,9 @@ public sealed partial class PeopleService(
     public const int DefaultSearchLimit = 20;
     public const int MaxSearchLimit = 50;
 
+    /// <summary>How far up a reporting line is followed.</summary>
+    public const int MaxReportingLevels = 50;
+
     public async Task<PeopleResult<PersonDetailDto>> GetMeAsync(CancellationToken cancellationToken)
     {
         var me = await currentPerson.GetAsync(cancellationToken);
@@ -60,6 +63,77 @@ public sealed partial class PeopleService(
         var includeEmail = await CanSeeEmailAsync(cancellationToken) || (await currentPerson.GetAsync(cancellationToken))?.Id == id;
         var person = await GetPersonDetailAsync(id, includeEmail, cancellationToken);
         return person is null ? PeopleError.NotFound("Person not found.") : person;
+    }
+
+    /// <summary>
+    /// Sets or clears who someone reports to. Approval policies can route to a person's manager, so nobody may set
+    /// their own manager or make themselves someone's manager (separation of duties).
+    /// </summary>
+    public async Task<PeopleResult<bool>> SetManagerAsync(Guid personId, Guid? managerId, CancellationToken cancellationToken)
+    {
+        var me = await currentPerson.GetAsync(cancellationToken);
+        if (me is null || me.Id == personId || me.Id == managerId)
+        {
+            LogManagerDenied(logger, personId);
+            return PeopleError.Forbidden("You can't change your own manager or make yourself someone's manager. Ask another administrator.");
+        }
+
+        var person = await db.Persons.SingleOrDefaultAsync(p => p.Id == personId, cancellationToken);
+        if (person is null)
+        {
+            return PeopleError.NotFound("Person not found.");
+        }
+
+        if (person.Kind != PersonKind.Person)
+        {
+            return PeopleError.Invalid("managerId", "Integrations don't have managers.");
+        }
+
+        if (managerId is { } manager && await ManagerProblemAsync(personId, manager, cancellationToken) is { } problem)
+        {
+            return PeopleError.Invalid("managerId", problem);
+        }
+
+        if (person.ManagerId == managerId)
+        {
+            return false;
+        }
+
+        person.SetManager(managerId);
+        await db.SaveChangesAsync(cancellationToken);
+        LogManagerChanged(logger, personId, managerId);
+        return true;
+    }
+
+    /// <summary>Why <paramref name="managerId"/> can't manage this person, or null. Follows the line up to refuse a loop.</summary>
+    private async Task<string?> ManagerProblemAsync(Guid personId, Guid managerId, CancellationToken cancellationToken)
+    {
+        if (managerId == personId)
+        {
+            return "Someone can't be their own manager.";
+        }
+
+        if (!await db.Persons.AnyAsync(p => p.Id == managerId && p.IsActive && p.Kind == PersonKind.Person, cancellationToken))
+        {
+            return "The manager must be an active person.";
+        }
+
+        var next = (Guid?)managerId;
+        for (var level = 0; next is { } current; level++)
+        {
+            if (level >= MaxReportingLevels)
+            {
+                return $"The reporting line above that manager is longer than {MaxReportingLevels} levels.";
+            }
+
+            next = await db.Persons.Where(p => p.Id == current).Select(p => p.ManagerId).SingleOrDefaultAsync(cancellationToken);
+            if (next == personId)
+            {
+                return "That person reports to this one, directly or through others, so it would make a loop.";
+            }
+        }
+
+        return null;
     }
 
     public async Task<IReadOnlyList<GroupDto>> ListGroupsAsync(CancellationToken cancellationToken)
@@ -211,7 +285,7 @@ public sealed partial class PeopleService(
     {
         var person = await db.Persons.AsNoTracking()
             .Where(p => p.Id == id)
-            .Select(p => new { p.Id, p.DisplayName, p.Email, p.Kind, p.IsActive })
+            .Select(p => new { p.Id, p.DisplayName, p.Email, p.Kind, p.IsActive, Manager = db.Persons.Where(m => m.Id == p.ManagerId).Select(m => new PersonSummaryDto(m.Id, m.DisplayName)).SingleOrDefault() })
             .SingleOrDefaultAsync(cancellationToken);
         if (person is null)
         {
@@ -225,7 +299,7 @@ public sealed partial class PeopleService(
             .Select(g => new GroupSummaryDto(g.Id, g.Key, g.Name))
             .ToListAsync(cancellationToken);
 
-        return new PersonDetailDto(person.Id, person.DisplayName, includeEmail ? person.Email : null, person.Kind, person.IsActive, groups);
+        return new PersonDetailDto(person.Id, person.DisplayName, includeEmail ? person.Email : null, person.Kind, person.IsActive, groups, person.Manager);
     }
 
     // Separation of duties: group membership grants record access, so nobody edits their own.
@@ -258,6 +332,12 @@ public sealed partial class PeopleService(
 
     [LoggerMessage(EventId = 5101, Level = LogLevel.Information, Message = "{Change} person {PersonId} in group {GroupId}")]
     private static partial void LogMembershipChanged(ILogger logger, string change, Guid personId, Guid groupId);
+
+    [LoggerMessage(EventId = 5103, Level = LogLevel.Information, Message = "Manager of person {PersonId} set to {ManagerId}")]
+    private static partial void LogManagerChanged(ILogger logger, Guid personId, Guid? managerId);
+
+    [LoggerMessage(EventId = 5104, Level = LogLevel.Warning, Message = "Denied a change of the manager of {PersonId}: the caller is that person or the manager named")]
+    private static partial void LogManagerDenied(ILogger logger, Guid personId);
 
     [LoggerMessage(EventId = 5102, Level = LogLevel.Warning, Message = "Denied change to own group membership by {PersonId}")]
     private static partial void LogSelfChangeDenied(ILogger logger, Guid personId);

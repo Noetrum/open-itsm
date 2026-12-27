@@ -64,6 +64,12 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
         return bySubject;
     }
 
+    public Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken) =>
+        db.Persons.AsNoTracking()
+            .Where(p => p.Id == personId)
+            .Join(db.Persons, p => p.ManagerId, m => m.Id, (_, m) => new PersonInfo(m.Id, m.DisplayName, m.Kind, m.IsActive))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking().AnyAsync(m => m.GroupId == groupId && m.PersonId == personId, cancellationToken);
 

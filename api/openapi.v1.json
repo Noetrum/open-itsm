@@ -315,7 +315,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Approvals waiting for the caller\u0027s decision, oldest first, with what each change is: plans, window and risk.",
+        "summary": "Approvals waiting for the caller\u0027s decision, oldest first, with what each item is: a change\u0027s plans, window and risk, or a request\u0027s answers.",
         "operationId": "ListMyPendingApprovals",
         "responses": {
           "200": {
@@ -513,6 +513,40 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/WorkItemCommandDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog-policies": {
+      "get": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "Active approval policies a catalog item can name.",
+        "operationId": "ListCatalogPolicies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogPolicyDto"
                   }
                 }
               }
@@ -6858,6 +6892,61 @@
         }
       }
     },
+    "/api/v1/people/{id}/manager": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Set or clear who a person reports to, which approval policies can use. Not for yourself, in either role. Idempotent.",
+        "operationId": "SetPersonManager",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetManagerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/groups": {
       "get": {
         "tags": [
@@ -7959,7 +8048,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Request approval under the policy matching the change\u0027s type. Approvers of every stage are fixed now; the people the change is for and who asks can\u0027t approve it.",
+        "summary": "Request approval under the policy matching the change\u0027s type or the request\u0027s catalog item. Approvers of every stage are fixed now; the people the item is for and who asks can\u0027t approve it.",
         "operationId": "RequestWorkItemApproval",
         "parameters": [
           {
@@ -8031,7 +8120,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment.",
+        "summary": "Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment. Needs workitems.approve, unless named as the requester\u0027s manager.",
         "operationId": "DecideWorkItemApproval",
         "parameters": [
           {
@@ -8683,12 +8772,409 @@
         }
       }
     },
+    "/api/v1/catalog": {
+      "get": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "What the caller can request, with the questions each item asks.",
+        "operationId": "ListCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogOfferDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/{key}": {
+      "get": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "One item the caller can request.",
+        "operationId": "GetCatalogOffer",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogOfferDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/{key}/requests": {
+      "post": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "Request a catalog item. Creates a service request with the answers and, when the item needs it, asks for approval; refused if no one can approve it.",
+        "operationId": "SubmitCatalogRequest",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitCatalogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog-items": {
+      "get": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "Every catalog item, inactive ones included, for managing them.",
+        "operationId": "ListCatalogItems",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "Add something people can request, with the questions to ask.",
+        "operationId": "CreateCatalogItem",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCatalogItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog-items/{key}": {
+      "get": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "A catalog item. The ETag header is the version to send as If-Match.",
+        "operationId": "GetCatalogItem",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItemDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "Replace a catalog item. Requests already made keep their answers. Changing or removing its approval policy also needs approvals.manage. Requires If-Match.",
+        "operationId": "UpdateCatalogItem",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCatalogItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Service catalog"
+        ],
+        "summary": "Delete a catalog item. Requests already made keep their answers and still need their approval. Requires If-Match.",
+        "operationId": "DeleteCatalogItem",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/approval-policies": {
       "get": {
         "tags": [
           "Approval policies"
         ],
-        "summary": "Which changes need approval, and the stages it goes through.",
+        "summary": "Which changes and service requests need approval, and the stages it goes through.",
         "operationId": "ListApprovalPolicies",
         "responses": {
           "200": {
@@ -8888,7 +9374,7 @@
         "tags": [
           "Approval policies"
         ],
-        "summary": "Delete a policy; changes of its type then need no approval. Requires If-Match.",
+        "summary": "Delete a policy; changes of its type then need no approval. Refused while catalog items or open requests use it. Requires If-Match.",
         "operationId": "DeleteApprovalPolicy",
         "parameters": [
           {
@@ -10635,7 +11121,12 @@
           "plannedEndAt",
           "implementationPlan",
           "backoutPlan",
-          "testPlan"
+          "testPlan",
+          "coreTypeKey",
+          "requester",
+          "requestedFor",
+          "businessJustification",
+          "catalogRequest"
         ],
         "type": "object",
         "properties": {
@@ -10712,6 +11203,38 @@
               "null",
               "string"
             ]
+          },
+          "coreTypeKey": {
+            "type": "string"
+          },
+          "requester": {
+            "$ref": "#/components/schemas/ApprovalPersonDto"
+          },
+          "requestedFor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApprovalPersonDto"
+              }
+            ]
+          },
+          "businessJustification": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "catalogRequest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogRequestDto"
+              }
+            ]
           }
         }
       },
@@ -10726,7 +11249,8 @@
           "AssignmentGroup",
           "Group",
           "Person",
-          "TeamApprovers"
+          "TeamApprovers",
+          "RequesterManager"
         ]
       },
       "ArticleAudience": {
@@ -11694,6 +12218,384 @@
           }
         }
       },
+      "CatalogAnswerDto": {
+        "required": [
+          "key",
+          "label",
+          "type",
+          "value",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CatalogQuestionType"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogItemDto": {
+        "required": [
+          "key",
+          "name",
+          "summary",
+          "description",
+          "category",
+          "icon",
+          "typeKey",
+          "assignmentGroup",
+          "priority",
+          "approvalPolicyKey",
+          "requiresJustification",
+          "questions",
+          "order",
+          "isActive",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "assignmentGroup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GroupRefDto"
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvalPolicyKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requiresJustification": {
+            "type": "boolean"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogQuestion"
+            }
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CatalogOfferDto": {
+        "required": [
+          "key",
+          "name",
+          "summary",
+          "description",
+          "category",
+          "categoryLabel",
+          "icon",
+          "needsApproval",
+          "requiresJustification",
+          "questions"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "needsApproval": {
+            "type": "boolean"
+          },
+          "requiresJustification": {
+            "type": "boolean"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogOfferQuestionDto"
+            }
+          }
+        }
+      },
+      "CatalogOfferQuestionDto": {
+        "required": [
+          "key",
+          "label",
+          "type",
+          "required",
+          "help",
+          "options",
+          "showWhen"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CatalogQuestionType"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "help": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogOptionDto"
+            }
+          },
+          "showWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogShowWhen"
+              }
+            ]
+          }
+        }
+      },
+      "CatalogOptionDto": {
+        "required": [
+          "value",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogPolicyDto": {
+        "required": [
+          "key",
+          "name",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CatalogQuestion": {
+        "required": [
+          "key",
+          "label",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CatalogQuestionType"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false
+          },
+          "help": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "listKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "showWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogShowWhen"
+              }
+            ]
+          }
+        }
+      },
+      "CatalogQuestionType": {
+        "enum": [
+          "Text",
+          "LongText",
+          "WholeNumber",
+          "YesNo",
+          "Date",
+          "Choice",
+          "MultiChoice",
+          "Person"
+        ]
+      },
+      "CatalogRequestDto": {
+        "required": [
+          "itemKey",
+          "itemName",
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "itemKey": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogAnswerDto"
+            }
+          }
+        }
+      },
+      "CatalogShowWhen": {
+        "required": [
+          "question",
+          "anyOf"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "anyOf": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ChoiceDto": {
         "required": [
           "key",
@@ -12357,6 +13259,21 @@
                 "$ref": "#/components/schemas/AutomationScheduleDto"
               }
             ]
+          }
+        }
+      },
+      "CreateCatalogItemRequest": {
+        "required": [
+          "key",
+          "item"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/SaveCatalogItemRequest"
           }
         }
       },
@@ -14315,7 +15232,8 @@
           "email",
           "kind",
           "isActive",
-          "groups"
+          "groups",
+          "manager"
         ],
         "type": "object",
         "properties": {
@@ -14343,6 +15261,16 @@
             "items": {
               "$ref": "#/components/schemas/GroupSummaryDto"
             }
+          },
+          "manager": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonSummaryDto"
+              }
+            ]
           }
         }
       },
@@ -14384,6 +15312,22 @@
         ]
       },
       "PersonRefDto": {
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "PersonSummaryDto": {
         "required": [
           "id",
           "displayName"
@@ -15106,6 +16050,85 @@
           "Skipped"
         ]
       },
+      "SaveCatalogItemRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "typeKey": {
+            "type": "string",
+            "default": "service_request"
+          },
+          "assignmentGroupId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "default": 3
+          },
+          "approvalPolicyKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requiresJustification": {
+            "type": "boolean",
+            "default": false
+          },
+          "questions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogQuestion"
+            }
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "SavedViewDto": {
         "required": [
           "id",
@@ -15220,6 +16243,21 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "SetManagerRequest": {
+        "required": [
+          "managerId"
+        ],
+        "type": "object",
+        "properties": {
+          "managerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15417,6 +16455,34 @@
           "Resolved",
           "Closed"
         ]
+      },
+      "SubmitCatalogRequest": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "requestedForId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "businessJustification": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "TimelineActorDto": {
         "required": [
@@ -16735,6 +17801,16 @@
           },
           "itil": {
             "$ref": "#/components/schemas/WorkItemItilDto"
+          },
+          "catalogRequest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogRequestDto"
+              }
+            ]
           }
         }
       },
@@ -17135,6 +18211,9 @@
     },
     {
       "name": "Commands"
+    },
+    {
+      "name": "Service catalog"
     },
     {
       "name": "Work items by type"

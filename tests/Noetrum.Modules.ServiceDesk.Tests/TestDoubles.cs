@@ -95,8 +95,23 @@ internal sealed class FakeDirectory : IDirectory
     public Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult(Groups.Values.FirstOrDefault(g => g.Key == key));
 
+    public Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken) => Task.FromResult<PersonInfo?>(null);
+
     public Task<bool> IsMemberAsync(Guid groupId, Guid personId, CancellationToken cancellationToken) =>
         Task.FromResult(Members.Contains((groupId, personId)));
+}
+
+/// <summary>No one can be reached: these tests never start approvals.</summary>
+internal sealed class FakeContactDirectory : IContactDirectory
+{
+    public Task<IReadOnlyDictionary<Guid, ContactInfo>> GetContactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, ContactInfo>>(new Dictionary<Guid, ContactInfo>());
+
+    public Task<IReadOnlyList<Guid>> GetActiveMemberIdsAsync(Guid groupId, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
+    public Task<IReadOnlyList<EmailMatch>> FindActivePeopleByEmailAsync(string email, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EmailMatch>>([]);
 }
 
 /// <summary>

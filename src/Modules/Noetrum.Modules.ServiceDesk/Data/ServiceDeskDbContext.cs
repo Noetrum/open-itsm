@@ -40,6 +40,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<WorkItemCommand> WorkItemCommands => Set<WorkItemCommand>();
 
+    public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
+
+    public DbSet<CatalogRequest> CatalogRequests => Set<CatalogRequest>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -106,6 +110,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
         });
 
         ConfigureApprovals(modelBuilder);
+        ConfigureCatalog(modelBuilder);
 
         modelBuilder.Entity<AlertEpisode>(episode =>
         {
@@ -167,6 +172,51 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
     }
 
     private static readonly JsonSerializerOptions StageJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private static void ConfigureCatalog(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CatalogItem>(item =>
+        {
+            item.ToTable("catalog_items");
+            item.HasKey(c => c.Id);
+            item.Property(c => c.Id).ValueGeneratedNever();
+            item.Property(c => c.Key).HasMaxLength(CatalogItem.KeyMaxLength);
+            item.Property(c => c.Name).HasMaxLength(CatalogItem.NameMaxLength);
+            item.Property(c => c.Summary).HasMaxLength(CatalogItem.SummaryMaxLength);
+            item.Property(c => c.Description).HasMaxLength(CatalogItem.DescriptionMaxLength);
+            item.Property(c => c.Category).HasMaxLength(63);
+            item.Property(c => c.Icon).HasMaxLength(CatalogItem.IconMaxLength);
+            item.Property(c => c.TypeKey).HasMaxLength(63);
+            item.Property(c => c.Questions)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<CatalogQuestion>>(v, StageJson) ?? new List<CatalogQuestion>(), JsonComparer<CatalogQuestion>())
+                .HasColumnType("jsonb");
+            item.Property(c => c.Version).IsRowVersion();
+            item.HasIndex(c => c.Key).IsUnique();
+
+            // A policy can't be deleted from under an item: its requests would lose their approval.
+            item.HasOne<ApprovalPolicy>().WithMany().HasForeignKey(c => c.ApprovalPolicyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CatalogRequest>(request =>
+        {
+            request.ToTable("catalog_requests");
+            request.HasKey(r => r.WorkItemId);
+            request.Property(r => r.WorkItemId).ValueGeneratedNever();
+            request.Property(r => r.ItemKey).HasMaxLength(CatalogItem.KeyMaxLength);
+            request.Property(r => r.ItemName).HasMaxLength(CatalogItem.NameMaxLength);
+            request.Property(r => r.Answers)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<CatalogAnswer>>(v, StageJson) ?? new List<CatalogAnswer>(), JsonComparer<CatalogAnswer>())
+                .HasColumnType("jsonb");
+            request.HasIndex(r => r.ApprovalPolicyId);
+            request.HasOne<WorkItem>().WithOne().HasForeignKey<CatalogRequest>(r => r.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>Compares lists by their JSON, since their records hold lists and nodes that only compare by reference.</summary>
+    private static ValueComparer<List<T>> JsonComparer<T>() => new(
+        (a, b) => JsonSerializer.Serialize(a, StageJson) == JsonSerializer.Serialize(b, StageJson),
+        v => JsonSerializer.Serialize(v, StageJson).GetHashCode(StringComparison.Ordinal),
+        v => JsonSerializer.Deserialize<List<T>>(JsonSerializer.Serialize(v, StageJson), StageJson)!);
 
     private static void ConfigureApprovals(ModelBuilder modelBuilder)
     {

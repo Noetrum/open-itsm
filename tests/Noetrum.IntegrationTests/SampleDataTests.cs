@@ -50,7 +50,7 @@ public sealed class SampleDataTests : IClassFixture<PostgresFixture>, IDisposabl
         _postgres.SkipIfUnavailable();
 
         var items = await WorkItemsAsync(DeskManager);
-        Assert.Equal(15, items.Count);
+        Assert.Equal(16, items.Count);
         Assert.Equal(["change", "incident", "problem", "service_request"], items.Select(i => i!["coreTypeKey"]!.GetValue<string>()).Distinct().Order());
         Assert.Contains(items, i => i!["status"]!.GetValue<string>() == "closed");
         Assert.Contains(items, i => i!["status"]!.GetValue<string>() == "on_hold");
@@ -86,15 +86,30 @@ public sealed class SampleDataTests : IClassFixture<PostgresFixture>, IDisposabl
     }
 
     [Fact]
+    public async Task The_sample_request_waits_for_the_sample_manager()
+    {
+        _postgres.SkipIfUnavailable();
+        var user = new ApiClient(_http!, "2f0c7c52-8b0e-4f4e-9a53-000000000006", claims: $"iss={Issuer};name=Uma User");
+        var manager = new ApiClient(_http!, "2f0c7c52-8b0e-4f4e-9a53-000000000004", claims: $"iss={Issuer};name=Morgan Manager");
+
+        Assert.Equal(5, (await user.GetJsonAsync<JsonArray>("/api/v1/catalog")).Count);
+        var pending = Assert.Single(await manager.GetJsonAsync<JsonArray>("/api/v1/approvals/mine"))!;
+        Assert.Equal("Access to an application", pending["item"]!["title"]!.GetValue<string>());
+        Assert.Equal("Uma User", pending["item"]!["requester"]!["displayName"]!.GetValue<string>());
+        Assert.Equal("Finance reporting", pending["item"]!["catalogRequest"]!["answers"]![0]!["text"]!.GetValue<string>());
+        Assert.True(pending["approval"]!["canDecide"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task Loads_only_once()
     {
         _postgres.SkipIfUnavailable();
-        Assert.Equal(15, (await WorkItemsAsync(DeskManager)).Count);
+        Assert.Equal(16, (await WorkItemsAsync(DeskManager)).Count);
 
         using var restarted = WithSampleData(IntegrationFactory.Create(_postgres.ConnectionString!));
         using var http = restarted.CreateClient();
 
-        Assert.Equal(15, (await WorkItemsAsync(new ApiClient(http, "qa-desk", "itsm-desk-managers"))).Count);
+        Assert.Equal(16, (await WorkItemsAsync(new ApiClient(http, "qa-desk", "itsm-desk-managers"))).Count);
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health/ready", Ct)).StatusCode);
     }
 }

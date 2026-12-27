@@ -81,6 +81,14 @@ public static class BuiltInRoles
         new(KnowledgeDraft),
         new(KnowledgePublish));
 
+    public static readonly RoleDefinition CatalogManager = Role(
+        "catalog_manager",
+        "Catalog Manager",
+        "Maintains the service catalog: what people can request, the questions asked and which team handles it. Has no access to ticket data.",
+        isPrivileged: false,
+        new(CatalogManage),
+        new(PeopleRead));
+
     public static readonly RoleDefinition CmdbManager = Role(
         "cmdb_manager",
         "CMDB Manager",
@@ -93,18 +101,19 @@ public static class BuiltInRoles
     public static readonly RoleDefinition ConfigurationAdmin = Role(
         "configuration_admin",
         "Configuration Admin",
-        "Configures types, forms, rules, SLAs and queues, and looks up people. Has no access to ticket data.",
+        "Configures types, forms, rules, SLAs, queues and the service catalog, and looks up people. Has no access to ticket data.",
         isPrivileged: false,
         new(MetadataManage),
         new(RulesManage),
         new(SlaManage),
         new(QueuesManage),
+        new(CatalogManage),
         new(PeopleRead));
 
     public static readonly RoleDefinition ApprovalAdmin = Role(
         "approval_admin",
         "Approval Policy Admin",
-        "Manages approval policies: which changes need approval and who approves each stage. Privileged because policies decide who gates changes. Has no access to ticket data.",
+        "Manages approval policies: which changes and requests need approval and who approves each stage. Privileged because policies decide who gates them. Has no access to ticket data.",
         isPrivileged: true,
         new(ApprovalsManage),
         new(PeopleRead));
@@ -127,13 +136,14 @@ public static class BuiltInRoles
     public static readonly RoleDefinition SecurityAdmin = Role(
         "security_admin",
         "Security Admin",
-        "Manages roles, role assignments and groups, and reads the audit log and email intake log, which show ticket field changes and mail senders and subjects. Can't read or change tickets themselves.",
+        "Manages roles, role assignments, groups and who people report to, and reads the audit log and email intake log, which show ticket field changes and mail senders and subjects. Can't read or change tickets themselves.",
         isPrivileged: true,
         new(RolesRead),
         new(RolesManage),
         new(RolesAssign),
         new(RolesAssignPrivileged),
         new(GroupsManage),
+        new(PeopleManage),
         new(PeopleRead),
         new(AuditRead));
 
@@ -166,6 +176,7 @@ public static class BuiltInRoles
         ServiceDeskManager,
         ChangeApprover,
         KnowledgeManager,
+        CatalogManager,
         CmdbManager,
         ConfigurationAdmin,
         ApprovalAdmin,

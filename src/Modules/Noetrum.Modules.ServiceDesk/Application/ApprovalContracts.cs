@@ -2,7 +2,7 @@ using Noetrum.Modules.ServiceDesk.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
-/// <param name="ChangeType">The change type value the policy covers, e.g. <c>normal</c>.</param>
+/// <param name="ChangeType">For changes, the change type value the policy covers, e.g. <c>normal</c>. Null for service requests: catalog items name their policy.</param>
 /// <param name="Stages">In order. Any one approver approves a stage; any rejection rejects the request.</param>
 public sealed record ApprovalPolicyDto(
     string Key,
@@ -16,7 +16,8 @@ public sealed record ApprovalPolicyDto(
 
 public sealed record VersionedApprovalPolicy(ApprovalPolicyDto Policy, uint Version);
 
-/// <param name="CoreTypeKey">Only <c>change</c> for now (the default).</param>
+/// <param name="CoreTypeKey"><c>change</c> (the default) or <c>service_request</c>.</param>
+/// <param name="ChangeType">Required for changes; leave out for service requests.</param>
 public sealed record CreateApprovalPolicyRequest(
     string Key,
     string Name,
@@ -85,6 +86,11 @@ public sealed record ApprovalSubjectDto(
     DateTimeOffset? PlannedEndAt,
     string? ImplementationPlan,
     string? BackoutPlan,
-    string? TestPlan);
+    string? TestPlan,
+    string CoreTypeKey,
+    ApprovalPersonDto Requester,
+    ApprovalPersonDto? RequestedFor,
+    string? BusinessJustification,
+    CatalogRequestDto? CatalogRequest);
 
 public sealed record PendingApprovalDto(ApprovalDto Approval, ApprovalSubjectDto Item);

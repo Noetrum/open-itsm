@@ -23,6 +23,13 @@ public enum ApproverSource
     /// the whole team approve.
     /// </summary>
     TeamApprovers = 3,
+
+    /// <summary>
+    /// The manager of the person the item is for (its requested-for person, else its requester). If that manager is
+    /// involved in the item, such as by raising it, the next manager up decides instead. Being named this way is
+    /// enough to decide: managers needn't hold <c>workitems.approve</c>.
+    /// </summary>
+    RequesterManager = 4,
 }
 
 /// <summary>One step of an approval. Any one of its approvers approves it; any rejection rejects the whole request.</summary>
@@ -48,9 +55,9 @@ public sealed record ApprovalStage(
 }
 
 /// <summary>
-/// Which work items need approval before work starts, and the stages that approval goes through. A policy applies
-/// to items of its core type whose change type (for changes) matches. Items no active policy matches need no
-/// approval: standard changes are pre-approved by having none.
+/// Which work items need approval before work starts, and the stages that approval goes through. A policy for changes
+/// applies to those whose change type matches; changes no active policy matches need no approval (standard changes are
+/// pre-approved by having none). A policy for service requests applies to requests for the catalog items that name it.
 /// </summary>
 [Audited("servicedesk.approval_policy")]
 public sealed class ApprovalPolicy
@@ -79,10 +86,10 @@ public sealed class ApprovalPolicy
 
     public string? Description { get; set; }
 
-    /// <summary>The core type the policy covers; only <c>change</c> for now.</summary>
+    /// <summary>The core type the policy covers: <c>change</c> or <c>service_request</c>.</summary>
     public string CoreTypeKey { get; private init; }
 
-    /// <summary>The change type value (from the <c>change_type</c> list) the policy covers.</summary>
+    /// <summary>The change type value (from the <c>change_type</c> list) the policy covers; null for service requests.</summary>
     public string? ChangeType { get; set; }
 
     public bool IsActive { get; set; } = true;

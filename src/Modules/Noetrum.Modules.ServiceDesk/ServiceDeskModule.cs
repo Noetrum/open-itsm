@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Noetrum.Authorization;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Api;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Contracts;
@@ -25,7 +26,11 @@ public static class ServiceDeskModule
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.TryAddScoped<WorkItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ApprovalPolicyUpgrades>());
+        services.TryAddScoped<ApprovalStarter>();
         services.TryAddScoped<ApprovalService>();
+        services.TryAddScoped<CatalogItemService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IValueListUsage, CatalogListUsage>());
+        services.TryAddScoped<CatalogRequestService>();
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
@@ -42,6 +47,7 @@ public static class ServiceDeskModule
         services.AddHostedService<ApprovalReminderScheduler>();
         services.TryAddScoped<IWorkItemAutomation, WorkItemAutomation>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, ServiceDeskSampleData>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CatalogSampleData>());
         services.TryAddScoped<IWorkItemIntake, WorkItemIntake>();
         services.TryAddScoped<IWorkItemReader>(sp => sp.GetRequiredService<IWorkItemAutomation>());
         services.TryAddScoped<IWorkItemVisibility, WorkItemVisibility>();
@@ -118,7 +124,8 @@ public static class ServiceDeskModule
             .WithSummary("Relate this work item to another. Needs workitems.update on this item and read access to the other. Adding an existing relation returns it.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
-        // Approvers may hold only workitems.approve, so these check access per approval rather than requiring read.
+        // Approvers may hold only workitems.approve, and a requester's manager not even that, so these check access per
+        // approval rather than requiring a permission.
         items.MapGet("/{id:guid}/approvals", ApprovalEndpoints.List)
             .WithName("ListWorkItemApprovals")
             .WithSummary("Approvals of a work item, newest first: stages, approvers and decisions. Approvers without read access see the approvals they're named on.")
@@ -126,13 +133,13 @@ public static class ServiceDeskModule
 
         items.MapPost("/{id:guid}/approvals", ApprovalEndpoints.Request)
             .WithName("RequestWorkItemApproval")
-            .WithSummary("Request approval under the policy matching the change's type. Approvers of every stage are fixed now; the people the change is for and who asks can't approve it.")
+            .WithSummary("Request approval under the policy matching the change's type or the request's catalog item. Approvers of every stage are fixed now; the people the item is for and who asks can't approve it.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
         items.MapPost("/{id:guid}/approvals/{approvalId:guid}/decisions", ApprovalEndpoints.Decide)
             .WithName("DecideWorkItemApproval")
-            .WithSummary("Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment.")
-            .RequirePermission(CorePermissions.WorkItemsApprove);
+            .WithSummary("Approve or reject the stage awaiting a decision, as one of its approvers. One approval completes a stage; one rejection rejects the request and needs a comment. Needs workitems.approve, unless named as the requester's manager.")
+            .AllowAnyAuthenticatedUser();
 
         items.MapPost("/{id:guid}/approvals/{approvalId:guid}/cancel", ApprovalEndpoints.Cancel)
             .WithName("CancelWorkItemApproval")
@@ -142,8 +149,8 @@ public static class ServiceDeskModule
         api.MapGet("/approvals/mine", ApprovalEndpoints.Mine)
             .WithTags("Work items")
             .WithName("ListMyPendingApprovals")
-            .WithSummary("Approvals waiting for the caller's decision, oldest first, with what each change is: plans, window and risk.")
-            .RequirePermission(CorePermissions.WorkItemsApprove);
+            .WithSummary("Approvals waiting for the caller's decision, oldest first, with what each item is: a change's plans, window and risk, or a request's answers.")
+            .AllowAnyAuthenticatedUser();
 
         api.MapPost("/alerts/{format}", AlertEndpoints.Ingest)
             .WithTags("Work items")
@@ -217,11 +224,61 @@ public static class ServiceDeskModule
                 + "Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
+        var catalog = api.MapGroup("/catalog").WithTags("Service catalog");
+
+        catalog.MapGet("/", CatalogEndpoints.ListOffers)
+            .WithName("ListCatalog")
+            .WithSummary("What the caller can request, with the questions each item asks.")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
+
+        catalog.MapGet("/{key}", CatalogEndpoints.GetOffer)
+            .WithName("GetCatalogOffer")
+            .WithSummary("One item the caller can request.")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
+
+        catalog.MapPost("/{key}/requests", CatalogEndpoints.Submit)
+            .WithName("SubmitCatalogRequest")
+            .WithSummary("Request a catalog item. Creates a service request with the answers and, when the item needs it, asks for approval; refused if no one can approve it.")
+            .RequirePermission(CorePermissions.WorkItemsCreate);
+
+        var catalogItems = api.MapGroup("/catalog-items").WithTags("Service catalog");
+
+        catalogItems.MapGet("/", CatalogEndpoints.List)
+            .WithName("ListCatalogItems")
+            .WithSummary("Every catalog item, inactive ones included, for managing them.")
+            .RequirePermission(CorePermissions.CatalogManage);
+
+        catalogItems.MapGet("/{key}", CatalogEndpoints.Get)
+            .WithName("GetCatalogItem")
+            .WithSummary("A catalog item. The ETag header is the version to send as If-Match.")
+            .RequirePermission(CorePermissions.CatalogManage);
+
+        catalogItems.MapPost("/", CatalogEndpoints.Create)
+            .WithName("CreateCatalogItem")
+            .WithSummary("Add something people can request, with the questions to ask.")
+            .RequirePermission(CorePermissions.CatalogManage);
+
+        catalogItems.MapPut("/{key}", CatalogEndpoints.Update)
+            .WithName("UpdateCatalogItem")
+            .WithSummary("Replace a catalog item. Requests already made keep their answers. Changing or removing its approval policy also needs approvals.manage. Requires If-Match.")
+            .RequirePermission(CorePermissions.CatalogManage);
+
+        catalogItems.MapDelete("/{key}", CatalogEndpoints.Delete)
+            .WithName("DeleteCatalogItem")
+            .WithSummary("Delete a catalog item. Requests already made keep their answers and still need their approval. Requires If-Match.")
+            .RequirePermission(CorePermissions.CatalogManage);
+
+        api.MapGet("/catalog-policies", CatalogEndpoints.ListPolicies)
+            .WithTags("Service catalog")
+            .WithName("ListCatalogPolicies")
+            .WithSummary("Active approval policies a catalog item can name.")
+            .RequirePermission(CorePermissions.CatalogManage);
+
         var policies = api.MapGroup("/approval-policies").WithTags("Approval policies");
 
         policies.MapGet("/", ApprovalEndpoints.ListPolicies)
             .WithName("ListApprovalPolicies")
-            .WithSummary("Which changes need approval, and the stages it goes through.")
+            .WithSummary("Which changes and service requests need approval, and the stages it goes through.")
             .RequirePermission(CorePermissions.ApprovalsManage);
 
         policies.MapGet("/{key}", ApprovalEndpoints.GetPolicy)
@@ -241,7 +298,7 @@ public static class ServiceDeskModule
 
         policies.MapDelete("/{key}", ApprovalEndpoints.DeletePolicy)
             .WithName("DeleteApprovalPolicy")
-            .WithSummary("Delete a policy; changes of its type then need no approval. Requires If-Match.")
+            .WithSummary("Delete a policy; changes of its type then need no approval. Refused while catalog items or open requests use it. Requires If-Match.")
             .RequirePermission(CorePermissions.ApprovalsManage);
 
         items.MapDelete("/{id:guid}/relations/{relationId:guid}", WorkItemEndpoints.RemoveRelation)

@@ -155,6 +155,10 @@ namespace Noetrum.Modules.People.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<Guid?>("ManagerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("manager_id");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -166,6 +170,9 @@ namespace Noetrum.Modules.People.Data.Migrations
 
                     b.HasIndex("DisplayName")
                         .HasDatabaseName("ix_persons_display_name");
+
+                    b.HasIndex("ManagerId")
+                        .HasDatabaseName("ix_persons_manager_id");
 
                     b.HasIndex("Subject")
                         .HasDatabaseName("ix_persons_subject");
@@ -321,6 +328,15 @@ namespace Noetrum.Modules.People.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_memberships_persons_person_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.People.Domain.Person", b =>
+                {
+                    b.HasOne("Noetrum.Modules.People.Domain.Person", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_persons_persons_manager_id");
                 });
 #pragma warning restore 612, 618
         }
