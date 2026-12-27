@@ -3,12 +3,14 @@ using System.Text.Json.Nodes;
 using Noetrum.Expressions;
 using Noetrum.Expressions.Queries;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
 /// <summary>
 /// The JSON Logic <c>filter</c> accepted by the work item list. Only the fields mapped here can be
-/// queried. The filter is combined with row-level security, so it can only narrow results.
+/// queried. The filter is combined with row-level security, so it can only narrow results, and everything mapped is
+/// something the list already returns to whoever can read the item.
 /// </summary>
 public static class WorkItemFilter
 {
@@ -17,7 +19,9 @@ public static class WorkItemFilter
     public static readonly FieldMap<WorkItem> Fields = new FieldMap<WorkItem>()
         .Map("typeKey", w => w.TypeKey)
         .Map("coreTypeKey", w => w.CoreTypeKey)
+        .Map("number", w => w.Number)
         .Map("title", w => w.Title)
+        .Map("description", w => w.Description)
         .Map("status", w => w.Status)
         .Map("stateCategory", w => w.StateCategory)
         .Map("priority", w => w.Priority)
@@ -43,9 +47,19 @@ public static class WorkItemFilter
         .Map("changeType", w => w.ChangeType)
         .Map("risk", w => w.Risk)
         .Map("plannedStartAt", w => w.PlannedStartAt)
-        .Map("plannedEndAt", w => w.PlannedEndAt);
+        .Map("plannedEndAt", w => w.PlannedEndAt)
+        .Map("resolutionNotes", w => w.ResolutionNotes)
+        .Map("businessJustification", w => w.BusinessJustification)
+        .Map("rootCause", w => w.RootCause)
+        .Map("workaround", w => w.Workaround)
+        .Map("implementationPlan", w => w.ImplementationPlan)
+        .Map("backoutPlan", w => w.BackoutPlan)
+        .Map("testPlan", w => w.TestPlan)
+        .MapDocument(
+            "ext",
+            (w, path, variables) => JsonbFunctions.PathExists(w.Ext, path, variables),
+            (w, key) => JsonbFunctions.TimeOrNull(w.Ext, key));
 
-    /// <param name="now">What relative times (<c>ago</c>, <c>fromNow</c>) are relative to.</param>
     /// <summary>
     /// Fields for filters that run without a reader's row-level access, such as automation schedules. Their authors
     /// (Automation Admins) can't read tickets, and every match shows in the run log, so fields holding what a ticket
@@ -76,6 +90,7 @@ public static class WorkItemFilter
         .Map("plannedStartAt", w => w.PlannedStartAt)
         .Map("plannedEndAt", w => w.PlannedEndAt);
 
+    /// <param name="now">What relative times (<c>ago</c>, <c>fromNow</c>) are relative to.</param>
     public static bool TryParse(string filter, DateTimeOffset now, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error) =>
         TryParse(filter, now, Fields, out predicate, out error);
 

@@ -1,0 +1,60 @@
+using System.Linq.Expressions;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Noetrum.Expressions.Queries;
+
+/// <summary>
+/// Tests on one key of a JSON document, written as SQL/JSON paths. Values are passed as path variables; the key and
+/// <c>like_regex</c> patterns can't be, so keys are limited to <see cref="IsKey"/> and patterns are JSON string literals.
+/// </summary>
+/// <remarks>Paths are lax: a comparison with a list matches when any of its items does, and a missing key matches nothing.</remarks>
+internal sealed class JsonDocumentAccess<T>(Expression<Func<T, string, string, bool>> matches, Expression<Func<T, string, DateTimeOffset?>> time)
+{
+    private const string NoVariables = "{}";
+
+    /// <summary>The key holds something other than null or an empty list.</summary>
+    public Expression HasValue(ParameterExpression row, string key) => Matches(row, $"$ ? (@.\"{key}\" != null)", NoVariables);
+
+    /// <param name="op">A SQL/JSON path comparison operator.</param>
+    /// <param name="value">A string, number or boolean.</param>
+    public Expression Compare(ParameterExpression row, string key, string op, JsonNode value) =>
+        Matches(row, $"$ ? (@.\"{key}\" {op} $v)", Variables(value));
+
+    public Expression EqualsAny(ParameterExpression row, string key, JsonArray values) =>
+        Matches(row, $"$ ? (@.\"{key}\" == $v[*])", Variables(values));
+
+    public Expression ListContains(ParameterExpression row, string key, JsonNode value) =>
+        Matches(row, $"$ ? (@.\"{key}\".type() == \"array\" && @.\"{key}\"[*] == $v)", Variables(value));
+
+    public Expression TextContains(ParameterExpression row, string key, string text, bool ignoreCase) =>
+        // The q flag takes the pattern literally, so nothing in the text acts as a regular expression.
+        Matches(row, $"$ ? (@.\"{key}\".type() == \"string\" && @.\"{key}\" like_regex {JsonSerializer.Serialize(text)} flag \"{(ignoreCase ? "iq" : "q")}\")", NoVariables);
+
+    public Expression Time(ParameterExpression row, string key) => Bind(time, row, Parameter(key));
+
+    private static string Variables(JsonNode value) => new JsonObject { ["v"] = value.DeepClone() }.ToJsonString();
+
+    private Expression Matches(ParameterExpression row, string path, string variables) => Bind(matches, row, Parameter(path), Parameter(variables));
+
+    private static Expression Parameter(string value) => JsonLogicQueryTranslator.Parameterized(value);
+
+    private static Expression Bind(LambdaExpression lambda, params Expression[] arguments) =>
+        lambda.Parameters.Zip(arguments).Aggregate(lambda.Body, (body, pair) => new ParameterReplacer(pair.First, pair.Second).Visit(body));
+}
+
+internal static partial class JsonDocumentAccess
+{
+    /// <summary>Field keys as administrators may define them; nothing that needs escaping in a path.</summary>
+    public static bool IsKey(string key) => Key().IsMatch(key);
+
+    /// <summary>A date and time with an offset, which is compared as a moment rather than as text.</summary>
+    public static bool IsTime(string value) => TimeWithOffset().IsMatch(value);
+
+    [GeneratedRegex(@"\A[a-z][a-z0-9_]{0,62}\z")]
+    private static partial Regex Key();
+
+    [GeneratedRegex(@"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,7})?)?(Z|[+-]\d{2}:\d{2})\z", RegexOptions.CultureInvariant)]
+    private static partial Regex TimeWithOffset();
+}

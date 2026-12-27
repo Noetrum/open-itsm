@@ -14,7 +14,8 @@ namespace Noetrum.Expressions.Queries;
 /// the mapped member's type, and a literal that cannot be converted is a translation error rather
 /// than a JavaScript-style coercion. Supported operators: <c>var</c>, <c>and</c>, <c>or</c>,
 /// <c>!</c>, <c>!!</c>, <c>==</c>, <c>!=</c>, <c>===</c>, <c>!==</c>, <c>&gt;</c>, <c>&gt;=</c>,
-/// <c>&lt;</c>, <c>&lt;=</c> (including the three-argument "between" form) and <c>in</c>.
+/// <c>&lt;</c>, <c>&lt;=</c> (including the three-argument "between" form) and <c>in</c>, plus the query-only
+/// <c>{"contains": [{"var": "title"}, "vpn"]}</c>, which finds text in a text field whatever its case (<c>in</c> is exact).
 /// Date fields can also be compared with times relative to now: <c>{"ago": [3, "days"]}</c> and
 /// <c>{"fromNow": [2, "hours"]}</c>, in minutes, hours, days or weeks. These are resolved once, when the
 /// query is translated, so the caller supplies the current time.
@@ -26,6 +27,8 @@ public static class JsonLogicQueryTranslator
 
     private static readonly MethodInfo StringContains =
         typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+
+    private static readonly MethodInfo StringToLower = typeof(string).GetMethod(nameof(string.ToLower), [])!;
 
     private static readonly MethodInfo EnumerableContains =
         typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
@@ -86,6 +89,8 @@ public static class JsonLogicQueryTranslator
                 "<" => Between(name, args, ExpressionType.LessThan),
                 "<=" => Between(name, args, ExpressionType.LessThanOrEqual),
                 "in" => In(args),
+                "contains" => Contains(args),
+                "var" when Document(rule) is { } document => document.Access.Compare(row, document.Key, "==", JsonValue.Create(true)),
                 "var" => AsBoolean(Operand(rule, null)),
                 _ => throw new JsonLogicException($"Operator '{name}' cannot be used in queries."),
             };
@@ -101,7 +106,7 @@ public static class JsonLogicQueryTranslator
             return args.Select(Boolean).Aggregate((left, right) => combine(left, right));
         }
 
-        private BinaryExpression Between(string name, IReadOnlyList<JsonNode?> args, ExpressionType op)
+        private Expression Between(string name, IReadOnlyList<JsonNode?> args, ExpressionType op)
         {
             if (args.Count != 3)
             {
@@ -111,11 +116,21 @@ public static class JsonLogicQueryTranslator
             return Expression.AndAlso(Compare(name, [args[0], args[1]], op), Compare(name, [args[1], args[2]], op));
         }
 
-        private BinaryExpression Compare(string name, IReadOnlyList<JsonNode?> args, ExpressionType op)
+        private Expression Compare(string name, IReadOnlyList<JsonNode?> args, ExpressionType op)
         {
             if (args.Count != 2)
             {
                 throw new JsonLogicException($"Operator '{name}' requires two operands in queries.");
+            }
+
+            if (Document(args[0]) is { } leftDocument)
+            {
+                return CompareDocument(leftDocument, name, op, args[1]);
+            }
+
+            if (Document(args[1]) is { } rightDocument)
+            {
+                return CompareDocument(rightDocument, name, Flip(op), args[0]);
             }
 
             // Resolve fields first so literals can be converted to the field's type.
@@ -146,6 +161,21 @@ public static class JsonLogicQueryTranslator
             if (args.Count != 2)
             {
                 throw new JsonLogicException("Operator 'in' requires two operands in queries.");
+            }
+
+            if (Document(args[0]) is { } tested && args[1] is JsonArray candidates)
+            {
+                return InDocument(tested, candidates);
+            }
+
+            // A list field holding the value, or a text field with the text in it.
+            if (Document(args[1]) is { } searched)
+            {
+                var item = Scalar(args[0], "in");
+                var inList = searched.Access.ListContains(row, searched.Key, item);
+                return item.GetValueKind() == JsonValueKind.String
+                    ? Expression.OrElse(inList, searched.Access.TextContains(row, searched.Key, item.GetValue<string>(), ignoreCase: false))
+                    : inList;
             }
 
             // {"in": [{"var": "category"}, ["A", "B"]]} => new[] { "A", "B" }.Contains(row.Category)
@@ -179,6 +209,110 @@ public static class JsonLogicQueryTranslator
 
             throw new JsonLogicException("Operator 'in' must test a field against a literal array, or a literal against a string field.");
         }
+
+        /// <summary><c>{"contains": [{"var": "title"}, "vpn"]}</c>, ignoring case.</summary>
+        private Expression Contains(IReadOnlyList<JsonNode?> args)
+        {
+            if (args.Count != 2 || !IsVar(args[0]) || JsonSemantics.KindOf(args[1]) != JsonValueKind.String)
+            {
+                throw new JsonLogicException("Operator 'contains' takes a field and the text to find in it.");
+            }
+
+            var text = (string)ConvertLiteral(args[1], typeof(string))!;
+            if (Document(args[0]) is { } document)
+            {
+                return document.Access.TextContains(row, document.Key, text, ignoreCase: true);
+            }
+
+            var field = Operand(args[0], null);
+            if (field.Type != typeof(string))
+            {
+                throw new JsonLogicException("Operator 'contains' requires a text field.");
+            }
+
+            return Expression.AndAlso(
+                Expression.NotEqual(field, Expression.Constant(null, typeof(string))),
+                Expression.Call(Expression.Call(field, StringToLower), StringContains, Parameterized(text.ToLowerInvariant())));
+        }
+
+        private (JsonDocumentAccess<T> Access, string Key)? Document(JsonNode? node) =>
+            JsonLogicEvaluator.TryGetOperation(node, out var name, out var args) && name == "var"
+                && args.Count == 1 && args[0] is JsonValue path && JsonSemantics.KindOf(path) == JsonValueKind.String
+                ? fields.ResolveDocument(path.GetValue<string>())
+                : null;
+
+        private Expression CompareDocument((JsonDocumentAccess<T> Access, string Key) field, string name, ExpressionType op, JsonNode? value)
+        {
+            var (access, key) = field;
+            var equality = op is ExpressionType.Equal or ExpressionType.NotEqual;
+            if (value is null)
+            {
+                return op switch
+                {
+                    ExpressionType.Equal => Expression.Not(access.HasValue(row, key)),
+                    ExpressionType.NotEqual => access.HasValue(row, key),
+                    _ => throw new JsonLogicException($"Operator '{name}' can't be used with null."),
+                };
+            }
+
+            var isRelative = JsonLogicEvaluator.TryGetOperation(value, out var operation, out _) && operation is "ago" or "fromNow";
+            if (isRelative || (JsonSemantics.KindOf(value) == JsonValueKind.String && JsonDocumentAccess.IsTime(value.GetValue<string>())))
+            {
+                // A parameter rather than a literal, which would be read in the database session's time zone.
+                var moment = isRelative
+                    ? Operand(value, typeof(DateTimeOffset))
+                    : Parameterized(((DateTimeOffset)ConvertLiteral(value, typeof(DateTimeOffset))!).ToUniversalTime());
+                var (left, right) = Unify(access.Time(row, key), moment);
+                return Expression.MakeBinary(op, left, right);
+            }
+
+            var scalar = Scalar(value, name);
+            if (!equality && scalar.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
+            {
+                throw new JsonLogicException($"Operator '{name}' can't be used with true or false.");
+            }
+
+            // "Is not" is the opposite of "is", so items without the field match it, as they do for built-in fields.
+            return op switch
+            {
+                ExpressionType.Equal => access.Compare(row, key, "==", scalar),
+                ExpressionType.NotEqual => Expression.Not(access.Compare(row, key, "==", scalar)),
+                ExpressionType.GreaterThan => access.Compare(row, key, ">", scalar),
+                ExpressionType.GreaterThanOrEqual => access.Compare(row, key, ">=", scalar),
+                ExpressionType.LessThan => access.Compare(row, key, "<", scalar),
+                _ => access.Compare(row, key, "<=", scalar),
+            };
+        }
+
+        private Expression InDocument((JsonDocumentAccess<T> Access, string Key) field, JsonArray candidates)
+        {
+            var values = new JsonArray([.. candidates.Where(c => c is not null).Select(c => Scalar(c, "in").DeepClone())]);
+            var matches = field.Access.EqualsAny(row, field.Key, values);
+            return values.Count == candidates.Count ? matches : Expression.OrElse(matches, Expression.Not(field.Access.HasValue(row, field.Key)));
+        }
+
+        private static JsonNode Scalar(JsonNode? node, string name)
+        {
+            switch (JsonSemantics.KindOf(node))
+            {
+                case JsonValueKind.String:
+                    // Also refuses text the database can't hold.
+                    return JsonValue.Create((string)ConvertLiteral(node, typeof(string))!);
+                case JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False:
+                    return node!;
+                default:
+                    throw new JsonLogicException($"Operator '{name}' can only compare this field with text, a number, true or false.");
+            }
+        }
+
+        private static ExpressionType Flip(ExpressionType op) => op switch
+        {
+            ExpressionType.GreaterThan => ExpressionType.LessThan,
+            ExpressionType.GreaterThanOrEqual => ExpressionType.LessThanOrEqual,
+            ExpressionType.LessThan => ExpressionType.GreaterThan,
+            ExpressionType.LessThanOrEqual => ExpressionType.GreaterThanOrEqual,
+            _ => op,
+        };
 
         private Expression Operand(JsonNode? node, Type? targetType)
         {
@@ -298,6 +432,10 @@ public static class JsonLogicQueryTranslator
         };
     }
 
+    /// <summary>A value sent as a query parameter, so EF reuses one compiled query for every value.</summary>
+    internal static Expression Parameterized<TValue>(TValue value) =>
+        Expression.Field(Expression.Constant(new Captured<TValue>(value)), nameof(Captured<TValue>.Value));
+
     /// <summary>Holds a value the way a lambda closure would, which query providers parameterize.</summary>
     private sealed class Captured<TValue>(TValue value)
     {
@@ -341,9 +479,14 @@ public static class JsonLogicQueryTranslator
 
             if (target == typeof(string))
             {
-                return JsonSemantics.KindOf(node) == JsonValueKind.String
-                    ? node.GetValue<string>()
-                    : throw new JsonLogicException($"Expected a string literal but got {node.ToJsonString()}.");
+                if (JsonSemantics.KindOf(node) != JsonValueKind.String)
+                {
+                    throw new JsonLogicException($"Expected a string literal but got {node.ToJsonString()}.");
+                }
+
+                // Postgres can't hold NUL in text, so nothing could match and the query would fail.
+                var text = node.GetValue<string>();
+                return text.Contains('\0', StringComparison.Ordinal) ? throw new JsonLogicException("Text can't contain NUL characters.") : text;
             }
 
             return node.Deserialize(target);

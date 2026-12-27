@@ -112,6 +112,38 @@ public sealed class JsonLogicQueryTranslatorTests
         Assert.Contains(expectedError, error, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("NET", 2)]
+    [InlineData("zzz", 0)]
+    public void Contains_ignores_case_and_skips_missing_text(string text, int expected)
+    {
+        var predicate = JsonLogicQueryTranslator.ToPredicate(new JsonObject { ["contains"] = new JsonArray(new JsonObject { ["var"] = "category" }, text) }, Fields);
+
+        var matched = Tickets.AsQueryable().Where(predicate).ToList();
+
+        Assert.Equal(expected, matched.Count);
+        Assert.All(matched, t => Assert.Contains(text, t.Category, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Document_paths_carry_values_as_variables()
+    {
+        var seen = new List<(string Path, string Variables)>();
+        Func<string, string, bool> record = (path, variables) =>
+        {
+            seen.Add((path, variables));
+            return true;
+        };
+
+        var fields = new FieldMap<Ticket>().MapDocument("ext", (_, path, variables) => record(path, variables), (_, _) => null);
+        var predicate = JsonLogicQueryTranslator.ToPredicate(JsonNode.Parse("""{"==": [{"var": "ext.site"}, "x\" || true"]}"""), fields).Compile();
+
+        Assert.True(predicate(Tickets[0]));
+        var (sent, values) = Assert.Single(seen);
+        Assert.Equal("$ ? (@.\"site\" == $v)", sent);
+        Assert.Equal("x\" || true", JsonNode.Parse(values)!["v"]!.GetValue<string>());
+    }
+
     [Fact]
     public void Fallback_resolver_handles_unmapped_paths()
     {

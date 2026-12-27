@@ -773,12 +773,17 @@ logged with its size.
 ## Filters
 
 `GET /api/v1/work-items?filter=…` takes JSON Logic over the list's fields (`typeKey`, `status`,
-`stateCategory`, `priority`, `assigneeId`, `assignmentGroupId`, `createdAt`, `updatedAt`, `dueAt`, the
-ITIL fields and so on), translated to SQL inside your row-level access, so a filter only ever narrows what you
-could read anyway. Operators: `and`, `or`, `!`, `==`, `!=`, `<`, `<=`, `>`, `>=` (with the three-argument
-between form) and `in`. Dates can be relative to now: `{"<": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}`, or
+`stateCategory`, `priority`, `number`, `description`, `assigneeId`, `assignmentGroupId`, `createdAt`, `updatedAt`,
+`dueAt`, the ITIL fields and custom fields as `ext.<key>`), translated to SQL inside your row-level access, so a
+filter only ever narrows what you could read anyway. Operators: `and`, `or`, `!`, `==`, `!=`, `<`, `<=`, `>`, `>=`
+(with the three-argument between form), `in` (a field in a list, or exact text in a field) and `contains`
+(`{"contains": [{"var": "title"}, "vpn"]}`, in any case; queries only). Dates can be relative to now: `{"<": [{"var": "updatedAt"}, {"ago": [3, "days"]}]}`, or
 `{"fromNow": [2, "hours"]}`, in minutes, hours, days or weeks. Relative times work in queries only, not in
 business rule or automation conditions.
+
+On `ext.*` fields a value of another type doesn't match, rather than being an error; "is not" also matches items without
+the field; and `{"in": ["emea", {"var": "ext.regions"}]}` tests a multiple-choice field. Automation schedules can't filter
+on `ext.*` or text fields.
 
 ## Monitoring alerts
 
@@ -839,7 +844,8 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
   always. Saves are last-write-wins, like other personal settings.
 - Names are unique per person (409); at most 50 views each.
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
-  updates and deletes views. Views made through the API with other conditions still run as saved.
+  updates and deletes views. **Advanced search** there searches any field of a chosen type, including custom fields
+  and retired choices, with nested and/or groups, or as JSON; views made through the API open in it.
 
 ## Commands
 

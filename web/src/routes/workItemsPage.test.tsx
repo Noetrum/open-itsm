@@ -18,7 +18,11 @@ const state = vi.hoisted(() => ({
 vi.mock("@/api/queries", () => ({
   exportWorkItems: state.exported,
   useMe: () => ({ data: undefined }),
-  useTypes: () => ({ data: undefined }),
+  useTypes: () => ({ isPending: false, isError: false, data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
+  useType: () => ({ isPending: false, isError: false, data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
+  useGroups: () => ({ isPending: true }),
+  usePerson: () => ({ data: undefined }),
+  usePeopleSearch: () => ({ data: undefined }),
   useMyPerson: () => ({ data: { id: me } }),
   useSavedViews: () => ({
     data: [
@@ -63,17 +67,42 @@ describe("WorkItemsPage views", () => {
     expect(JSON.parse(body.filter).and).toContainEqual({ "==": [{ var: "priority" }, 1] });
   });
 
-  it("runs a view made through the API verbatim until a control changes", async () => {
+  it("opens a view the simple filters can't show in advanced search, and clears it on the way back", async () => {
     const user = userEvent.setup();
     await renderWithRouter(<WorkItemsPage />);
     await user.selectOptions(await screen.findByLabelText("View"), "v2");
 
     expect(lastListed()).toEqual([custom, undefined]);
-    expect(screen.getByText(/filter made outside this page/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("State")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Condition 1 field")).toHaveValue("title");
+    expect(screen.getByLabelText("Condition 1 value")).toHaveValue("Printer");
 
-    await user.selectOptions(screen.getByLabelText("Type"), "change");
-    expect(lastListed()?.[0]).toBe(JSON.stringify({ "==": [{ var: "coreTypeKey" }, "change"] }));
-    expect(screen.queryByText(/filter made outside this page/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Simple filters" }));
+    expect(lastListed()).toEqual([undefined, undefined]);
+    expect(screen.getByLabelText("State")).toHaveValue("");
+  });
+
+  it("carries the simple filters into advanced search, runs it on request and saves what ran", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<WorkItemsPage />);
+    await user.selectOptions(await screen.findByLabelText("Type"), "incident");
+    await user.selectOptions(screen.getByLabelText("Priority"), "1");
+    await user.click(screen.getByRole("button", { name: "Advanced search" }));
+    expect(screen.getByLabelText("Work item type")).toHaveValue("incident");
+    expect(screen.getByLabelText("Condition 1 value")).toHaveValue("1");
+
+    const before = lastListed();
+    await user.click(screen.getByRole("button", { name: "Add condition" }));
+    await user.type(screen.getByLabelText("Condition 2 value"), "vpn");
+    expect(lastListed()).toEqual(before);
+    await user.click(screen.getByRole("button", { name: "Run search" }));
+
+    const ran = JSON.stringify({ and: [{ "==": [{ var: "coreTypeKey" }, "incident"] }, { "==": [{ var: "priority" }, 1] }, { contains: [{ var: "title" }, "vpn"] }] });
+    expect(lastListed()).toEqual([ran, undefined]);
+    await user.click(screen.getByRole("button", { name: "Save as view" }));
+    await user.type(screen.getByLabelText("View name"), "Urgent VPN");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith({ body: { name: "Urgent VPN", filter: ran, search: null } }, expect.anything());
   });
 
   it("saves the current criteria as a new named view", async () => {
