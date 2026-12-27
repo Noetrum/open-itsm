@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/api/queries", () => ({
   exportWorkItems: state.exported,
+  useMe: () => ({ data: undefined }),
+  useTypes: () => ({ data: undefined }),
   useMyPerson: () => ({ data: { id: me } }),
   useSavedViews: () => ({
     data: [

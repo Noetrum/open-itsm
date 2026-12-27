@@ -53,4 +53,5 @@ unapproved (fail closed); see [Approver groups](people-and-groups.md#approver-gr
 - Set `Approvals__ExpireAfter` to expire a stage that waited too long: the change stays unapproved and the
   requester is told to ask again. Off by default.
 
-The **Change calendar** shows changes by their planned window and flags overlaps.
+The **Change calendar** shows changes by their planned window and flags overlaps. Anyone who can create work items can raise one there with
+**New change**, or from **New** on the work items page, which lists every type they can create, including your own.

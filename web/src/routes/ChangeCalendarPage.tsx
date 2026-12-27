@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useWorkItems } from "@/api/queries";
+import { useMe, useWorkItems } from "@/api/queries";
 import type { WorkItem } from "@/api/client";
 import { addDays, calendarFilter, changesOn, daysFrom, overlapCounts, riskLabels, spans, startOfWeek, type CalendarChange } from "@/changes/changeCalendar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { canCreate } from "@/workItems/creatableTypes";
 
 /** Pages of 50 fetched for one view; more than this many changes in a range is reported rather than loaded. */
 const maxPages = 4;
@@ -35,6 +36,7 @@ function Window({ entry, day }: { entry: Entry; day: Date }) {
 /** Changes by planned window, a week or four at a time, with overlapping windows flagged. */
 export function ChangeCalendarPage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const me = useMe();
   const [weeks, setWeeks] = useState(1);
   const end = addDays(weekStart, weeks * 7);
   const changes = useWorkItems(calendarFilter(weekStart, end));
@@ -71,6 +73,11 @@ export function ChangeCalendarPage() {
           <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7 * weeks))}>
             Next
           </Button>
+          {canCreate(me.data) && (
+            <Link to="/work-items/new" search={{ type: "change" }} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+              New change
+            </Link>
+          )}
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
