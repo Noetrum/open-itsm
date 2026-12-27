@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Noetrum.SharedKernel.Auditing;
 
 namespace Noetrum.Modules.ServiceDesk.Domain;
 
@@ -7,6 +8,7 @@ namespace Noetrum.Modules.ServiceDesk.Domain;
 /// "Mark as pending vendor". Applying one is an ordinary JSON Merge Patch (and optionally a note) by the person
 /// clicking, with their permissions, row-level access, rules and lifecycle, so a command grants nothing.
 /// </summary>
+[Audited("servicedesk.command")]
 public sealed class WorkItemCommand
 {
     public const int KeyMaxLength = 63;
@@ -56,6 +58,7 @@ public sealed class WorkItemCommand
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    [AuditIgnore]
     public uint Version { get; private set; }
 
     public void Replace(string typeKey, string name, JsonObject patch, int order, bool isActive, DateTimeOffset now)
