@@ -863,18 +863,28 @@ Configuration Admins (`metadata.manage`) manage them under `/api/v1/commands` (k
 type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-Match`).
 
 - A command applies to its type and the types derived from it. Staff with `workitems.update` list the active
-  ones with `GET /api/v1/types/{typeKey}/commands`.
-- Applying one sends its patch with the item's ETag to `PATCH /api/v1/work-items/{id}` as the person
+  ones with `GET /api/v1/types/{typeKey}/commands`, or those of every type with `GET /api/v1/me/commands`.
+- `roles` limits a command to people holding one of the named built-in or custom roles
+  (`GET /api/v1/command-roles` lists them). An empty list leaves it open to everyone with `workitems.update`.
+  Others don't see the command, and running it answers 404. Integration clients hold permissions, not roles, so
+  they can't run a limited command. Roles limit the command, not the edit: someone who can change an item can
+  still make the same change with `PATCH`. A `PUT` without `roles` keeps them; send `[]` to clear them.
+- `POST /api/v1/work-items/{id}/commands/{key}` with the item's ETag in `If-Match` runs one as the person
   clicking. Their permissions, row-level access, rules and lifecycle apply as for any edit, so a command
   grants nothing.
 - A patch may set any patchable field except `title` and `description`. Values are checked when applied,
   since whether a status or assignee is allowed depends on the item. There are at most 200 commands.
 - A command may carry a `noteTemplate` (up to 4000 characters) with a `noteVisibility` (`Internal`, the
   default, or `Public`). The web app offers the note for editing before applying; the person clicking can
-  change or clear it, and it's posted after the patch through `POST /api/v1/work-items/{id}/notes` as their
-  own note, so it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). A
+  change or clear it, and sends it as `note` when running the command. It's saved together with the edit as their
+  own note, so neither happens without the other, and it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). A
   command with a note may have an empty patch, such as "Chased the vendor".
-- In the web app, commands appear as buttons on the work item page, and Configuration Admins edit them
+- `POST /api/v1/commands/{key}/preview` says which work items a command would be run on, given `workItemIds` or
+  the list's `filter` and `q`, and how many are left out because of their type or the caller's access. It refuses
+  more than 200. `POST /api/v1/commands/{key}/run` then runs it on up to 200 `workItemIds`. Each item is checked
+  and saved by itself, so one that's refused is skipped with its reason and the others still change. There's no
+  `If-Match`: items are changed as they are at that moment.
+- In the web app, commands appear as buttons on the work item page and under **Run a command** on the list, and Configuration Admins edit them
   under **Commands**.
 
 ## Reports

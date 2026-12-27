@@ -9,8 +9,11 @@ using Noetrum.Modules.Access.Domain;
 namespace Noetrum.Modules.Access.Application;
 
 /// <summary>Built-in roles from code plus custom roles from the database, as <see cref="RoleDefinition"/>s.</summary>
-public sealed partial class RoleCatalog(AccessDbContext db, PermissionCatalog permissions, ILogger<RoleCatalog> logger)
+public sealed partial class RoleCatalog(AccessDbContext db, PermissionCatalog permissions, ILogger<RoleCatalog> logger) : IRoleNames
 {
+    async Task<IReadOnlyList<RoleName>> IRoleNames.ListAsync(CancellationToken cancellationToken) =>
+        [.. (await AllAsync(cancellationToken)).Select(r => new RoleName(r.Key, r.Name))];
+
     public async Task<IReadOnlyList<RoleDefinition>> AllAsync(CancellationToken cancellationToken)
     {
         var custom = await db.Roles.AsNoTracking().OrderBy(r => r.Key).ToListAsync(cancellationToken);

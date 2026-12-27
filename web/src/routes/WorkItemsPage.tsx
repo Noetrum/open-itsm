@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { exportWorkItems, useDeleteView, useMyPerson, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
+import { exportWorkItems, useDeleteView, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
 import { QueryBuilder } from "@/search/QueryBuilder";
 import { useResetKey } from "@/lib/useResetKey";
+import { BulkCommands } from "@/workItems/BulkCommands";
 import { nextSort, rememberListSearch, type ListSearch } from "@/workItems/listSearch";
 import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
@@ -81,6 +82,17 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
 
   const query = useWorkItems(filter, search || undefined, { sort, keepPrevious: true });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const account = useMe();
+  const canUpdate = account.data?.permissions.some((p) => p.permission === "workitems.update") ?? false;
+  const commands = useMyWorkItemCommands({ enabled: canUpdate });
+  const canRunCommands = canUpdate && (commands.data?.length ?? 0) > 0;
+  // Ticks and an open command belong to the search they were made on: another one must not inherit them.
+  const listKey = JSON.stringify([filter, search]);
+  const [ticks, setTicks] = useState<{ on: string; ids: ReadonlySet<string> }>({ on: "", ids: new Set() });
+  const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
+  const ticked = items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
+  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
+  const commandOpen = canRunCommands && commandOpenOn === listKey;
   const selected = views.data?.find((v) => v.id === viewId);
   const savedFilter = filter ?? everything;
   const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null));
@@ -140,6 +152,11 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         <h1 className="text-xl font-semibold">Work items</h1>
         <div className="flex flex-wrap items-end gap-3">
           <SearchBox key={searchKey} initial={search} onSearch={runSearch} />
+          {canRunCommands && (
+            <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+              Run a command{ticked.length > 0 && ` (${ticked.length} ticked)`}
+            </Button>
+          )}
           <ExportButton filter={filter} search={search || undefined} sort={sort} />
           <NewWorkItemMenu />
         </div>
@@ -273,6 +290,17 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </p>
       )}
 
+      {commandOpen && (
+        <BulkCommands
+          key={listKey}
+          selected={ticked}
+          filter={filter}
+          search={search || undefined}
+          onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
+          onClose={() => setCommandOpenOn(null)}
+        />
+      )}
+
       {query.isPending ? (
         <p role="status" className="text-muted-foreground">Loading…</p>
       ) : query.isError ? (
@@ -281,7 +309,14 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </p>
       ) : (
         <div aria-busy={query.isPlaceholderData} className={query.isPlaceholderData ? "grid gap-4 opacity-60" : "grid gap-4"}>
-          {search && items.length === 0 ? <p className="text-muted-foreground">Nothing matches "{search}".</p> : <WorkItemsTable items={items} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} />}
+          {search && items.length === 0 ? <p className="text-muted-foreground">Nothing matches "{search}".</p> : (
+            <WorkItemsTable
+              items={items}
+              sort={sort}
+              onSort={(field) => change({ sort: nextSort(sort, field) })}
+              selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined}
+            />
+          )}
           {query.hasNextPage && (
             <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
               {query.isFetchingNextPage ? "Loading…" : "Load more"}

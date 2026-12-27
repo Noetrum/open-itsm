@@ -329,6 +329,56 @@ export function useWorkItemCommandsForType(typeKey: string, options?: { enabled?
   });
 }
 
+/** Every active command the caller's roles include, of any type (needs workitems.update). */
+export function useMyWorkItemCommands(options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["commands", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/commands", { signal })),
+    staleTime: 60_000,
+  });
+}
+
+/** The roles a command can be limited to, by name (needs metadata.manage). */
+export function useWorkItemCommandRoles() {
+  return useQuery({
+    queryKey: ["command-roles"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/command-roles", { signal })),
+  });
+}
+
+/** Runs a command on one item; its note, if any, is saved with the edit. */
+export function useRunWorkItemCommand(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag, note }: { key: string; etag: string | undefined; note: string | null }) =>
+      unwrap(await api.POST("/api/v1/work-items/{id}/commands/{key}", { params: { path: { id, key }, header: { "If-Match": etag } }, body: { note } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+    // After a conflict, reload the item so the next attempt starts from its current version.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 412) void queryClient.invalidateQueries({ queryKey: ["work-items", "item", id] });
+    },
+  });
+}
+
+/** Which of the chosen items a command can be run on; changes nothing. */
+export function usePreviewWorkItemCommand() {
+  return useMutation({
+    mutationFn: async ({ key, request }: { key: string; request: Schemas["PreviewWorkItemCommandRequest"] }) =>
+      unwrap(await api.POST("/api/v1/commands/{key}/preview", { params: { path: { key } }, body: request })),
+  });
+}
+
+export function useRunWorkItemCommandOnMany() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, request }: { key: string; request: Schemas["RunWorkItemCommandOnManyRequest"] }) =>
+      unwrap(await api.POST("/api/v1/commands/{key}/run", { params: { path: { key } }, body: request })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
 /** Every command, for configuring them (needs metadata.manage). */
 export function useWorkItemCommands() {
   return useQuery({
@@ -352,11 +402,11 @@ export function useSaveWorkItemCommand() {
   return useMutation({
     mutationFn: async ({ request, existing }: { request: WorkItemCommandRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/commands", { body: request }));
-      const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility } = request;
+      const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility, roles } = request;
       return unwrap(
         await api.PUT("/api/v1/commands/{key}", {
           params: { path: { key }, header: { "If-Match": existing.etag } },
-          body: { typeKey, name, patch, order, isActive, noteTemplate, noteVisibility },
+          body: { typeKey, name, patch, order, isActive, noteTemplate, noteVisibility, roles },
         }),
       );
     },

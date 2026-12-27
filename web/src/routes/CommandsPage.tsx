@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
-import { useDeleteWorkItemCommand, useWorkItemCommand, useWorkItemCommands, useSaveWorkItemCommand, useTypes, type NoteVisibility, type WorkItemCommand } from "@/api/queries";
+import { useDeleteWorkItemCommand, useWorkItemCommand, useWorkItemCommandRoles, useWorkItemCommands, useSaveWorkItemCommand, useTypes, type NoteVisibility, type WorkItemCommand } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,6 +15,33 @@ const input = "h-9 rounded-md border bg-background px-2";
 function useWorkItemTypes() {
   const types = useTypes();
   return (types.data ?? []).filter((t) => t.family === "WorkItem");
+}
+
+/** Tick boxes for the roles a command is limited to. Roles that no longer exist stay listed, so they can be unticked. */
+function RolesField({ value, onChange }: { value: string[]; onChange: (roles: string[]) => void }) {
+  const roles = useWorkItemCommandRoles();
+  const known = roles.data ?? [];
+  const missing = roles.data ? value.filter((key) => !known.some((r) => r.key === key)) : [];
+  const choices = [...known.map((r) => ({ key: r.key, label: r.name })), ...missing.map((key) => ({ key, label: `${key} (no longer exists)` }))];
+  return (
+    <fieldset className="grid gap-1.5 text-sm">
+      <legend className="mb-1.5">Roles</legend>
+      <p className="text-xs text-muted-foreground">
+        {value.length === 0 ? "Everyone who can edit the ticket can run it. Tick roles to limit it to them." : "Only people with a ticked role see it and can run it."} Roles limit the command, not the
+        edit: someone who can change a ticket can still make the same change by hand.
+      </p>
+      {roles.isPending && <p role="status" className="text-muted-foreground">Loading…</p>}
+      {roles.isError && <p role="alert" className="text-destructive">{roles.error.message}</p>}
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        {choices.map((r) => (
+          <label key={r.key} className="flex items-center gap-2">
+            <input type="checkbox" checked={value.includes(r.key)} onChange={(e) => onChange(e.target.checked ? [...value, r.key] : value.filter((k) => k !== r.key))} />
+            {r.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 type FormProps = { initial?: WorkItemCommand; etag?: string; onDone: () => void };
@@ -35,9 +62,10 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [noteTemplate, setNoteTemplate] = useState(initial?.noteTemplate ?? "");
   const [noteVisibility, setNoteVisibility] = useState<NoteVisibility>(initial?.noteVisibility ?? "Internal");
+  const [roles, setRoles] = useState<string[]>(initial?.roles ?? []);
   const [problem, setProblem] = useState<string | null>(null);
   const server = fieldErrors(save.error);
-  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? server.noteTemplate ?? workItemCommandError(save.error)) : null);
+  const message = problem ?? (save.isError ? (server.patch ?? server.key ?? server.typeKey ?? server.name ?? server.noteTemplate ?? server.roles ?? workItemCommandError(save.error)) : null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +79,7 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
     setProblem(null);
     save.mutate(
       {
-        request: { key, name: name.trim(), typeKey, patch: parsed.patch, order, isActive, noteTemplate: note === "" ? null : note, noteVisibility },
+        request: { key, name: name.trim(), typeKey, patch: parsed.patch, order, isActive, noteTemplate: note === "" ? null : note, noteVisibility, roles },
         existing: initial ? { etag } : undefined,
       },
       { onSuccess: onDone },
@@ -121,6 +149,7 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
           </select>
         </label>
       </div>
+      <RolesField value={roles} onChange={setRoles} />
       {message && (
         <p role="alert" className="text-sm text-destructive">
           {message}
@@ -166,6 +195,8 @@ export function CommandsPage() {
   const actions = useWorkItemCommands();
   const types = useWorkItemTypes();
   const typeNames = new Map(types.map((t) => [t.key, t.name]));
+  const roles = useWorkItemCommandRoles();
+  const roleNames = new Map(roles.data?.map((r) => [r.key, r.name]));
   const [editing, setEditing] = useState<string | "new" | null>(null);
 
   return (
@@ -198,6 +229,7 @@ export function CommandsPage() {
               <TableHead>Name</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Sets</TableHead>
+              <TableHead>Roles</TableHead>
               <TableHead>Order</TableHead>
               <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
@@ -210,6 +242,7 @@ export function CommandsPage() {
                 </TableCell>
                 <TableCell>{typeNames.get(a.typeKey) ?? a.typeKey}</TableCell>
                 <TableCell className="max-w-md truncate"><PatchSummary typeKey={a.typeKey} patch={a.patch} /></TableCell>
+                <TableCell>{a.roles.length === 0 ? "Everyone" : a.roles.map((r) => roleNames.get(r) ?? r).join(", ")}</TableCell>
                 <TableCell>{a.order}</TableCell>
                 <TableCell>
                   <Button variant="outline" size="sm" disabled={editing !== null} onClick={() => setEditing(a.key)} aria-label={`Edit ${a.name}`}>

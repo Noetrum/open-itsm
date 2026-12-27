@@ -10,11 +10,9 @@ import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { CommandsPage } from "@/routes/CommandsPage";
 
 const state = vi.hoisted(() => ({
-  update: vi.fn(),
-  addNote: vi.fn(),
+  run: vi.fn(),
   save: vi.fn(),
-  updateError: null as unknown,
-  noteError: null as unknown,
+  runError: null as unknown,
   actions: [] as unknown[],
   permissions: ["people.read"],
 }));
@@ -36,18 +34,15 @@ const incidentType = {
 
 vi.mock("@/api/queries", () => ({
   useWorkItemCommandsForType: () => ({ data: state.actions }),
-  useUpdateWorkItem: () => ({
-    mutateAsync: async (args: unknown) => {
-      state.update(args);
-      if (state.updateError) throw state.updateError;
+  useRunWorkItemCommand: () => ({
+    isPending: false,
+    mutate: (args: unknown, options: { onSuccess: () => void; onError: (error: unknown) => void }) => {
+      state.run(args);
+      if (state.runError) options.onError(state.runError);
+      else options.onSuccess();
     },
   }),
-  useAddNote: () => ({
-    mutateAsync: async (args: unknown) => {
-      state.addNote(args);
-      if (state.noteError) throw state.noteError;
-    },
-  }),
+  useWorkItemCommandRoles: () => ({ isPending: false, isError: false, data: [{ key: "agent", name: "Agent" }, { key: "team_lead", name: "Team Lead" }] }),
   useWorkItemCommands: () => ({ isPending: false, isError: false, data: state.actions }),
   useWorkItemCommand: () => ({ isPending: true }),
   useSaveWorkItemCommand: () => ({ mutate: state.save, isPending: false, isError: false, error: null }),
@@ -71,6 +66,7 @@ const escalate = {
   updatedAt: "",
   noteTemplate: null,
   noteVisibility: "Internal",
+  roles: [] as string[],
 };
 const pendingVendor = { ...escalate, id: "a2", key: "pending_vendor", name: "Pending vendor", patch: { status: "pending" }, noteTemplate: "Waiting on the vendor." };
 const chased = { ...escalate, id: "a3", key: "chased", name: "Chased", patch: {}, noteTemplate: "Chased the requester.", noteVisibility: "Public" };
@@ -100,61 +96,56 @@ describe("command model", () => {
 
 describe("WorkItemCommands", () => {
   beforeEach(() => {
-    state.update.mockClear();
-    state.addNote.mockClear();
-    state.updateError = null;
-    state.noteError = null;
+    state.run.mockClear();
+    state.runError = null;
     state.actions = [escalate];
   });
 
-  it("applies an action's patch with the item's ETag", async () => {
+  it("runs a command with the item's ETag", async () => {
     render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await userEvent.click(screen.getByRole("button", { name: "Escalate" }));
-    expect(state.update).toHaveBeenCalledWith({ etag: '"7"', patch: escalate.patch });
-    expect(state.addNote).not.toHaveBeenCalled();
+    expect(state.run).toHaveBeenCalledWith({ key: "escalate", etag: '"7"', note: null });
   });
 
-  it("offers an action's note for editing, then applies the patch and posts the note", async () => {
+  it("offers a command's note for editing before running it", async () => {
     state.actions = [pendingVendor];
     const user = userEvent.setup();
     render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await user.click(screen.getByRole("button", { name: "Pending vendor" }));
-    expect(state.update).not.toHaveBeenCalled();
+    expect(state.run).not.toHaveBeenCalled();
     const note = screen.getByLabelText(/Internal note/);
     expect(note).toHaveValue("Waiting on the vendor.");
     await user.type(note, " Ticket 42.");
     await user.click(screen.getByRole("button", { name: "Apply “Pending vendor”" }));
-    expect(state.update).toHaveBeenCalledWith({ etag: '"7"', patch: { status: "pending" } });
-    expect(state.addNote).toHaveBeenCalledWith({ body: "Waiting on the vendor. Ticket 42.", visibility: "Internal" });
+    expect(state.run).toHaveBeenCalledWith({ key: "pending_vendor", etag: '"7"', note: "Waiting on the vendor. Ticket 42." });
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
   });
 
-  it("applies without a note when it's cleared, and posts note-only actions without an edit", async () => {
+  it("runs without a note when it's cleared, unless the note is all the command does", async () => {
     state.actions = [pendingVendor, chased];
     const user = userEvent.setup();
     render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await user.click(screen.getByRole("button", { name: "Pending vendor" }));
     await user.clear(screen.getByLabelText(/Internal note/));
     await user.click(screen.getByRole("button", { name: "Apply “Pending vendor”" }));
-    expect(state.update).toHaveBeenCalledTimes(1);
-    expect(state.addNote).not.toHaveBeenCalled();
+    expect(state.run).toHaveBeenLastCalledWith({ key: "pending_vendor", etag: '"7"', note: null });
 
     await user.click(screen.getByRole("button", { name: "Chased" }));
     expect(screen.getByLabelText(/Public note/)).toHaveValue("Chased the requester.");
+    expect(screen.getByLabelText(/Public note/)).toBeRequired();
     await user.click(screen.getByRole("button", { name: "Apply “Chased”" }));
-    expect(state.update).toHaveBeenCalledTimes(1);
-    expect(state.addNote).toHaveBeenCalledWith({ body: "Chased the requester.", visibility: "Public" });
+    expect(state.run).toHaveBeenLastCalledWith({ key: "chased", etag: '"7"', note: "Chased the requester." });
   });
 
-  it("says when the edit was saved but the note wasn't", async () => {
+  it("keeps the note being written when the command is refused", async () => {
     state.actions = [pendingVendor];
-    state.noteError = new ApiError(403, { title: "Forbidden", detail: "Internal notes need workitems.read_internal on this work item." });
+    state.runError = new ApiError(403, { title: "Forbidden", detail: "Internal notes need workitems.read_internal on this work item." });
     const user = userEvent.setup();
     render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await user.click(screen.getByRole("button", { name: "Pending vendor" }));
     await user.click(screen.getByRole("button", { name: "Apply “Pending vendor”" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("“Pending vendor” was applied, but its note wasn't added.");
-    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("“Pending vendor” wasn't applied.");
+    expect(screen.getByLabelText(/Internal note/)).toHaveValue("Waiting on the vendor.");
   });
 
   it("shows nothing without actions, and why one wasn't applied", async () => {
@@ -164,7 +155,7 @@ describe("WorkItemCommands", () => {
     unmount();
 
     state.actions = [escalate];
-    state.updateError = new ApiError(412, { title: "Precondition failed" });
+    state.runError = new ApiError(412, { title: "Precondition failed" });
     render(<WorkItemCommands workItemId="w1" typeKey="incident" etag='"7"' />);
     await userEvent.click(screen.getByRole("button", { name: "Escalate" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Someone else changed this item");
@@ -208,11 +199,28 @@ describe("CommandsPage", () => {
     expect(form).toBeInTheDocument();
     expect(state.save).toHaveBeenCalledWith(
       {
-        request: { key: "pending_vendor", name: "Pending vendor", typeKey: "incident", patch: { status: "pending" }, order: 0, isActive: true, noteTemplate: null, noteVisibility: "Internal" },
+        request: { key: "pending_vendor", name: "Pending vendor", typeKey: "incident", patch: { status: "pending" }, order: 0, isActive: true, noteTemplate: null, noteVisibility: "Internal", roles: [] },
         existing: undefined,
       },
       expect.anything(),
     );
+  });
+
+  it("limits a command to roles, and says who can run each", async () => {
+    state.actions = [{ ...escalate, roles: ["team_lead", "gone"] }];
+    const user = userEvent.setup();
+    render(<CommandsPage />);
+    expect(screen.getByRole("row", { name: /Escalate/ })).toHaveTextContent("Team Lead, gone");
+    await user.click(screen.getByRole("button", { name: "New command" }));
+    await user.type(screen.getByLabelText("Key"), "chased");
+    await user.type(screen.getByLabelText("Name"), "Chased");
+    await user.type(screen.getByLabelText(/Note \(optional\)/), "Chased.");
+    expect(screen.getByText(/Everyone who can edit the ticket can run it/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Agent"));
+    await user.click(screen.getByLabelText("Team Lead"));
+    await user.click(screen.getByLabelText("Agent"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith(expect.objectContaining({ request: expect.objectContaining({ roles: ["team_lead"] }) }), expect.anything());
   });
 
   it("saves a note-only action with its visibility", async () => {

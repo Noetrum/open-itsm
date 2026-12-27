@@ -23,6 +23,7 @@ public static class AccessModule
         services.AddNoetrumAuthorization(configuration);
         services.AddModuleDbContext<AccessDbContext>(configuration, AccessDbContext.SchemaName, migrationOrder: 30);
         services.TryAddScoped<RoleCatalog>();
+        services.TryAddScoped<IRoleNames>(sp => sp.GetRequiredService<RoleCatalog>());
         services.TryAddScoped<RoleService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRoleAssignmentSource, DatabaseRoleAssignmentSource>());
         return services;

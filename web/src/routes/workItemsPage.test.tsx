@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/api/queries", () => ({
   exportWorkItems: state.exported,
   useMe: () => ({ data: undefined }),
+  useMyWorkItemCommands: () => ({ data: undefined }),
   useTypes: () => ({ isPending: false, isError: false, data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
   useType: () => ({ isPending: false, isError: false, data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
   useGroups: () => ({ isPending: true }),

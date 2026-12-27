@@ -1010,6 +1010,13 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("patch");
 
+                    b.PrimitiveCollection<string[]>("Roles")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("roles")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<string>("TypeKey")
                         .IsRequired()
                         .HasMaxLength(63)

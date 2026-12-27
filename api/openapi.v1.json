@@ -492,7 +492,7 @@
         "tags": [
           "Commands"
         ],
-        "summary": "The active commands for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.",
+        "summary": "The active commands your roles include for items of this type, with those of the types it derives from, in order. Run one with POST /api/v1/work-items/{id}/commands/{key}.",
         "operationId": "ListWorkItemCommandsForType",
         "parameters": [
           {
@@ -513,6 +513,74 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/WorkItemCommandDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/commands": {
+      "get": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "Every active command your roles include, of any type.",
+        "operationId": "ListMyWorkItemCommands",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkItemCommandDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/command-roles": {
+      "get": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "The roles a command can be limited to, by name.",
+        "operationId": "ListWorkItemCommandRoles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleName"
                   }
                 }
               }
@@ -8403,6 +8471,93 @@
         }
       }
     },
+    "/api/v1/work-items/{id}/commands/{key}": {
+      "post": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Run a command on a work item, as an edit by you, with its note if you send one. Requires If-Match.",
+        "operationId": "RunWorkItemCommand",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunWorkItemCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{id}/relations/{relationId}": {
       "delete": {
         "tags": [
@@ -8796,7 +8951,7 @@
         "tags": [
           "Commands"
         ],
-        "summary": "Replace a command\u0027s type, name, patch, order and active flag. Requires If-Match.",
+        "summary": "Replace a command\u0027s type, name, patch, order, active flag and note, and its roles if given. Requires If-Match.",
         "operationId": "UpdateWorkItemCommand",
         "parameters": [
           {
@@ -8884,6 +9039,148 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/{key}/preview": {
+      "post": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "Which of the chosen work items, or of those a filter and search match, a command can be run on. Changes nothing.",
+        "operationId": "PreviewWorkItemCommand",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewWorkItemCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCommandPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/{key}/run": {
+      "post": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "Run a command on up to 200 work items, each as an edit by you. Items that refuse it are skipped and say why; the others still change.",
+        "operationId": "RunWorkItemCommandOnMany",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunWorkItemCommandOnManyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCommandRunResult"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -14145,6 +14442,15 @@
           },
           "noteVisibility": {
             "$ref": "#/components/schemas/NoteVisibility"
+          },
+          "roles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -16466,6 +16772,33 @@
           }
         }
       },
+      "PreviewWorkItemCommandRequest": {
+        "type": "object",
+        "properties": {
+          "workItemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "filter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "q": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -16912,6 +17245,21 @@
           }
         }
       },
+      "RoleName": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "RuleApplication": {
         "required": [
           "ruleKey",
@@ -17122,6 +17470,38 @@
           "Failed",
           "Skipped"
         ]
+      },
+      "RunWorkItemCommandOnManyRequest": {
+        "required": [
+          "workItemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "workItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RunWorkItemCommandRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "SaveCatalogItemRequest": {
         "required": [
@@ -18319,6 +18699,15 @@
           },
           "noteVisibility": {
             "$ref": "#/components/schemas/NoteVisibility"
+          },
+          "roles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -18710,7 +19099,8 @@
           "isActive",
           "updatedAt",
           "noteTemplate",
-          "noteVisibility"
+          "noteVisibility",
+          "roles"
         ],
         "type": "object",
         "properties": {
@@ -18749,6 +19139,121 @@
           },
           "noteVisibility": {
             "$ref": "#/components/schemas/NoteVisibility"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "WorkItemCommandItemResult": {
+        "required": [
+          "id",
+          "number",
+          "outcome",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/WorkItemCommandOutcome"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WorkItemCommandOutcome": {
+        "enum": [
+          "Applied",
+          "Skipped"
+        ]
+      },
+      "WorkItemCommandPreview": {
+        "required": [
+          "total",
+          "items",
+          "otherType",
+          "notAllowed"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItemCommandTarget"
+            }
+          },
+          "otherType": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notAllowed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WorkItemCommandRunResult": {
+        "required": [
+          "applied",
+          "skipped",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItemCommandItemResult"
+            }
+          }
+        }
+      },
+      "WorkItemCommandTarget": {
+        "required": [
+          "id",
+          "number",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },

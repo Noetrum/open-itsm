@@ -57,18 +57,42 @@ interface WorkItemsTableProps {
   sort?: string;
   /** Makes the columns the server can sort by clickable. */
   onSort?: (field: SortField) => void;
+  /** Adds a tick box to each row. */
+  selection?: { ids: ReadonlySet<string>; onChange: (ids: ReadonlySet<string>) => void };
 }
 
-export function WorkItemsTable({ items, sort, onSort }: WorkItemsTableProps) {
+export function WorkItemsTable({ items, sort, onSort, selection }: WorkItemsTableProps) {
   // The React Compiler isn't enabled, so this hook's non-memoizable return value is fine here.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({ data: items, columns, getCoreRowModel: getCoreRowModel(), getRowId: (item) => item.id });
+
+  const ticked = selection ? items.filter((item) => selection.ids.has(item.id)).length : 0;
+  const toggle = (id: string) => {
+    if (!selection) return;
+    const ids = new Set(selection.ids);
+    if (!ids.delete(id)) ids.add(id);
+    selection.onChange(ids);
+  };
 
   return (
     <Table>
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id}>
+            {selection && (
+              <TableHead className="w-8">
+                <input
+                  type="checkbox"
+                  aria-label="Tick every work item shown"
+                  checked={items.length > 0 && ticked === items.length}
+                  ref={(box) => {
+                    if (box) box.indeterminate = ticked > 0 && ticked < items.length;
+                  }}
+                  disabled={items.length === 0}
+                  onChange={(e) => selection.onChange(new Set(e.target.checked ? items.map((item) => item.id) : []))}
+                />
+              </TableHead>
+            )}
             {group.headers.map((header) => {
               const field = sortableFields.find((f) => f === header.column.id);
               const label = header.column.columnDef.header;
@@ -84,13 +108,18 @@ export function WorkItemsTable({ items, sort, onSort }: WorkItemsTableProps) {
       <TableBody>
         {table.getRowModel().rows.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={columns.length} className="py-8 text-center text-muted-foreground">
+            <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="py-8 text-center text-muted-foreground">
               No work items.
             </TableCell>
           </TableRow>
         ) : (
           table.getRowModel().rows.map((row) => (
             <TableRow key={row.id}>
+              {selection && (
+                <TableCell>
+                  <input type="checkbox" aria-label={`Tick ${row.original.number}`} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
+                </TableCell>
+              )}
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
               ))}

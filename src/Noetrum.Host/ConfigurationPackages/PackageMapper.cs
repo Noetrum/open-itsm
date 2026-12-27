@@ -31,7 +31,7 @@ internal sealed class PackageMapper(PackageReferences references)
         c.IsActive, c.Tasks));
 
     public static CreateWorkItemCommandRequest ToRequest(WorkItemCommandDto c) =>
-        new(c.Key, c.TypeKey, c.Name, c.Patch, c.Order, c.IsActive, c.NoteTemplate, c.NoteVisibility);
+        new(c.Key, c.TypeKey, c.Name, c.Patch, c.Order, c.IsActive, c.NoteTemplate, c.NoteVisibility, c.Roles);
 
     public static CreateAutomationRuleRequest ToRequest(AutomationRuleDto r) =>
         new(r.Key, r.Name, r.TypeKey, r.Triggers, r.Actions, r.Condition, r.Description, r.IsEnabled, r.Order, r.Schedule);
