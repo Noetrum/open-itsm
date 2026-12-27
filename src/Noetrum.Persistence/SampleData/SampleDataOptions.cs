@@ -9,8 +9,8 @@ public sealed class SampleDataOptions
     public const string SectionName = "SampleData";
 
     /// <summary>
-    /// Load the sample organisation at startup, once: only into a database with no work items, configuration items or
-    /// knowledge articles. Runs with the startup seeds, after migrations.
+    /// Load the sample organisation at startup, once: only into a database with no work items, configuration items,
+    /// knowledge articles, catalog items, SLA policies or automation rules. Runs with the startup seeds, after migrations.
     /// </summary>
     public bool Load { get; set; }
 

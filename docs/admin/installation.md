@@ -71,16 +71,22 @@ dotnet user-secrets set SampleData:Load true --project src/Noetrum.AppHost      
 or set `SampleData__Load=true` yourself. It loads, once:
 
 - **People and teams**: the sample Keycloak realm's users (sign in as `agent`, `lead`, `manager`, `user`, ... to
-  see their own queues and tickets) plus a few requesters, and the groups Service Desk, Network, Server Team,
-  Applications, `network-approvers`, `cab` and `ecab`.
-- **CMDB**: four business services (email, payroll, VPN, website) with the applications, database, servers and
-  network devices behind them, related to each other, plus end-user laptops, with the built-in attributes filled in.
-- **Tickets**: incidents (including a major incident), service requests, a known-error problem and changes, in
-  different states, with notes, linked CIs and incident → problem → change relations. They're created through the
-  normal rules and lifecycles, so SLA timers and the audit trail work; all of them are created at load time.
-- **Service catalog**: five items, two of them approved by the requester's manager, and one request waiting for that
-  approval: sign in as `user` to follow it and as `manager` to decide it.
-- **Knowledge**: published self-service and internal articles, some linked to tickets.
+  see their own queues and tickets) plus more staff and requesters with their managers, and the groups Service Desk,
+  Network, Server Team, Applications, `network-approvers`, `cab` and `ecab`.
+- **Service levels**: two calendars, and response and resolution targets for incidents (by priority) and requests.
+- **Automation rules**: routing, alerts, follow-up work and scheduled reminders. They're turned on, except one
+  example, so they also act on the sample tickets.
+- **CMDB**: seven business services with the applications, databases, servers and network devices behind them, related
+  to each other, plus end-user laptops, with the built-in attributes filled in.
+- **Tickets**: about 50 incidents, service requests, problems and changes from the past month. Most are resolved or
+  closed, the rest are in every other state, with notes, linked CIs and incident → problem → change relations.
+- **Commands and saved views**: one-click edits for each kind of ticket, and views for `agent`, `lead` and `manager`.
+- **Service catalog**: ten items, most with tasks, and requests at every stage: waiting for approval (sign in as
+  `user` to follow it and as `manager` to decide it), rejected, with tasks under way, and done.
+- **Knowledge**: self-service and internal articles in every status, some linked to tickets.
+
+Tickets are created through the normal rules and lifecycles, on a clock set to when each thing happened, so reports
+and SLA figures have a history. The audit trail still shows when they were loaded.
 
 It only loads into a database with no work items, configuration items or knowledge articles, and refuses to start
 when `ASPNETCORE_ENVIRONMENT` is `Production` unless `SampleData__AllowInProduction=true` is also set (the compose

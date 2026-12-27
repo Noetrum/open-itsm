@@ -7,6 +7,9 @@ export type CatalogItem = Schemas["CatalogItemDto"];
 export type CatalogQuestion = Schemas["CatalogQuestion"];
 export type CatalogQuestionType = Schemas["CatalogQuestionType"];
 export type CatalogRequest = Schemas["CatalogRequestDto"];
+export type CatalogTask = Schemas["CatalogTask"];
+export type Fulfilment = Schemas["FulfilmentDto"];
+export type FulfilmentStepStatus = Schemas["FulfilmentStepStatus"];
 export type SaveCatalogItem = Schemas["SaveCatalogItemRequest"];
 export type SubmitCatalogRequest = Schemas["SubmitCatalogRequest"];
 
@@ -33,6 +36,15 @@ export function useSubmitCatalogRequest(key: string) {
     mutationFn: async ({ request, idempotencyKey }: { request: SubmitCatalogRequest; idempotencyKey: string }) =>
       unwrap(await api.POST("/api/v1/catalog/{key}/requests", { params: { path: { key }, header: { "Idempotency-Key": idempotencyKey } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
+/** A catalog request's tasks, read from the request or from one of them. `request` is null for other work items. */
+export function useFulfilment(workItemId: string, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["work-items", workItemId, "fulfilment"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/fulfilment", { params: { path: { id: workItemId } }, signal })),
+    enabled,
   });
 }
 

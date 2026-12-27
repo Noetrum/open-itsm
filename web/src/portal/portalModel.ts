@@ -52,7 +52,7 @@ export function isStaff(me: Me | undefined): boolean {
   return me?.permissions.some((p) => p.permission === "workitems.read" && p.scopes.some((s) => s !== "Own")) ?? false;
 }
 
-/** JSON Logic filter for items the person requested. */
+/** JSON Logic filter for items the person requested, without the tasks done to fulfil them. */
 export function requestedByFilter(personId: string): string {
-  return JSON.stringify({ "==": [{ var: "requesterId" }, personId] });
+  return JSON.stringify({ and: [{ "==": [{ var: "requesterId" }, personId] }, { "!=": [{ var: "coreTypeKey" }, "task"] }] });
 }

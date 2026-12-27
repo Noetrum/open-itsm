@@ -44,6 +44,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<CatalogRequest> CatalogRequests => Set<CatalogRequest>();
 
+    public DbSet<FulfilmentStep> FulfilmentSteps => Set<FulfilmentStep>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -190,11 +192,31 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.Property(c => c.Questions)
                 .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<CatalogQuestion>>(v, StageJson) ?? new List<CatalogQuestion>(), JsonComparer<CatalogQuestion>())
                 .HasColumnType("jsonb");
+            item.Property(c => c.Tasks)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<CatalogTask>>(v, StageJson) ?? new List<CatalogTask>(), JsonComparer<CatalogTask>())
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb");
             item.Property(c => c.Version).IsRowVersion();
             item.HasIndex(c => c.Key).IsUnique();
 
             // A policy can't be deleted from under an item: its requests would lose their approval.
             item.HasOne<ApprovalPolicy>().WithMany().HasForeignKey(c => c.ApprovalPolicyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FulfilmentStep>(step =>
+        {
+            step.ToTable("fulfilment_steps");
+            step.HasKey(s => s.Id);
+            step.Property(s => s.Id).ValueGeneratedNever();
+            step.Property(s => s.Title).HasMaxLength(CatalogTask.TitleMaxLength);
+            step.Property(s => s.Description).HasMaxLength(CatalogTask.DescriptionMaxLength);
+            step.Property(s => s.Problem).HasMaxLength(FulfilmentStep.ProblemMaxLength);
+            step.Property(s => s.Version).IsRowVersion();
+            step.Ignore(s => s.Status);
+            step.HasIndex(s => new { s.WorkItemId, s.Position }).IsUnique();
+            step.HasIndex(s => s.TaskId).IsUnique();
+            step.HasOne<WorkItem>().WithMany().HasForeignKey(s => s.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+            step.HasOne<WorkItem>().WithMany().HasForeignKey(s => s.TaskId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<CatalogRequest>(request =>

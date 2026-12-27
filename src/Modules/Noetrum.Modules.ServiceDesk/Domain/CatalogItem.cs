@@ -66,6 +66,7 @@ public sealed class CatalogItem(Guid id, string key, DateTimeOffset createdAt)
     public const int DescriptionMaxLength = 4000;
     public const int IconMaxLength = 40;
     public const int MaxQuestions = 30;
+    public const int MaxTasks = 20;
     public const int MaxCount = 500;
 
     public Guid Id { get; private init; } = id;
@@ -99,6 +100,9 @@ public sealed class CatalogItem(Guid id, string key, DateTimeOffset createdAt)
     public bool RequiresJustification { get; set; }
 
     public List<CatalogQuestion> Questions { get; set; } = [];
+
+    /// <summary>What has to be done for each request, one after the other.</summary>
+    public List<CatalogTask> Tasks { get; set; } = [];
 
     /// <summary>Position within its category, lowest first.</summary>
     public int Order { get; set; }

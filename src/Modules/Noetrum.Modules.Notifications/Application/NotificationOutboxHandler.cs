@@ -174,7 +174,8 @@ internal sealed partial class NotificationOutboxHandler(
             record["title"]?.GetValue<string>() ?? string.Empty,
             snapshot.RequesterId,
             ReadGuid(record["assigneeId"]),
-            ReadGuid(record["assignmentGroupId"]));
+            ReadGuid(record["assignmentGroupId"]),
+            snapshot.IsFulfilmentTask);
     }
 
     private static bool TryRead(OutboxMessage message, out Guid workItemId, out EventFacts evt, out Guid? noteId)

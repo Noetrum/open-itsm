@@ -251,8 +251,9 @@ Built in milestones:
 - Request approval (built): a policy per catalog item, asked for on submission, with the requester's manager as an
   approver source. People have a manager, set by administrators; reading managers from the identity provider follows
   with the Entra connector in Phase 4.
-- Fulfilment tasks (next): an ordered list of tasks on a catalog item, created when its request is approved. Workflow
-  orchestration (Elsa) and a "start workflow" rule action only if tasks turn out not to be enough.
+- Fulfilment tasks (built): an ordered list of tasks on a catalog item, opened one at a time once its request is
+  approved, each for its own team. Workflow orchestration (Elsa) and a "start workflow" rule action only if tasks
+  turn out not to be enough.
 - Commands (built): admin-defined one-click edits per type, applied as the person clicking.
 - Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
   promote them between environments. Imports add by default, or also update lists, rules and lifecycles

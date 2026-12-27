@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogItem } from "@/api/catalog";
-import { buildItem, describePath, keyFromLabel, moveQuestion, newQuestion, removeQuestion, toInput, type ItemInput, type QuestionRow } from "./itemModel";
+import { buildItem, describePath, keyFromLabel, moveRow, newQuestion, newTask, removeQuestion, toInput, type ItemInput, type QuestionRow } from "./itemModel";
 
 const row = (id: number, extra: Partial<QuestionRow> = {}): QuestionRow => ({ ...newQuestion([]), id, label: `Question ${id}`, ...extra });
 const input = (questions: QuestionRow[], extra: Partial<ItemInput> = {}): ItemInput => ({ ...toInput(), key: "laptop", name: "Laptop", questions, ...extra });
@@ -21,6 +21,7 @@ const item: CatalogItem = {
     { key: "model", label: "Model", type: "Choice", required: true, help: null, options: ["Standard", "Performance"], listKey: null, showWhen: null },
     { key: "why", label: "Why?", type: "Text", required: true, help: "Be brief", options: null, listKey: null, showWhen: { question: "model", anyOf: ["Performance"] } },
   ],
+  tasks: [{ title: "Order it", description: null, assignmentGroupId: null }, { title: "Hand it over", description: "Together", assignmentGroupId: "g-2" }],
   order: 5,
   isActive: true,
   updatedAt: "",
@@ -28,10 +29,10 @@ const item: CatalogItem = {
 
 describe("buildItem", () => {
   it("saves an unchanged item as it was", () => {
-    const { name, summary, description, category, icon, typeKey, priority, approvalPolicyKey, requiresJustification, questions, order, isActive } = item;
+    const { name, summary, description, category, icon, typeKey, priority, approvalPolicyKey, requiresJustification, questions, tasks, order, isActive } = item;
     expect(buildItem(toInput(item))).toEqual({
       key: "laptop",
-      item: { name, summary, description, category, icon, typeKey, priority, approvalPolicyKey, requiresJustification, questions, order, isActive, assignmentGroupId: "g-1" },
+      item: { name, summary, description, category, icon, typeKey, priority, approvalPolicyKey, requiresJustification, questions, tasks, order, isActive, assignmentGroupId: "g-1" },
     });
   });
 
@@ -45,6 +46,7 @@ describe("buildItem", () => {
   it.each([
     [input([], { key: "Bad" }), /key/],
     [input([], { name: " " }), /name/],
+    [input([], { tasks: [{ ...newTask([]), title: "Order it" }, newTask([])] }), /Task 2: say what/],
     [input([row(0, { label: "" })]), /Question 1: write/],
     [input([row(0, { label: "Same" }), row(1, { label: "same!" })]), /Question 2: another question/],
     [input([row(0, { type: "Choice" })]), /at least one option/],
@@ -67,8 +69,8 @@ describe("question rows", () => {
 
   it("moves within bounds and clears dependencies on a removed question", () => {
     const rows = [row(0, { type: "YesNo" }), row(1, { dependsOn: 0, anyOf: ["true"] })];
-    expect(moveQuestion(rows, 1, -1).map((r) => r.id)).toEqual([1, 0]);
-    expect(moveQuestion(rows, 0, -1).map((r) => r.id)).toEqual([0, 1]);
+    expect(moveRow(rows, 1, -1).map((r) => r.id)).toEqual([1, 0]);
+    expect(moveRow(rows, 0, -1).map((r) => r.id)).toEqual([0, 1]);
     expect(removeQuestion(rows, 0)).toEqual([row(1)]);
     expect(newQuestion(rows).id).toBe(2);
   });

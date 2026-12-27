@@ -18,7 +18,13 @@ internal sealed partial class WorkItemAutomation(
     public async Task<WorkItemSnapshot?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var item = await db.WorkItems.AsNoTracking().SingleOrDefaultAsync(w => w.Id == id, cancellationToken);
-        return item is null ? null : Snapshot(item);
+        if (item is null)
+        {
+            return null;
+        }
+
+        var isFulfilmentTask = item.CoreTypeKey == ApprovalGate.Task && await db.FulfilmentSteps.AnyAsync(s => s.TaskId == id, cancellationToken);
+        return Snapshot(item) with { IsFulfilmentTask = isFulfilmentTask };
     }
 
     public async Task<NoteSnapshot?> GetNoteAsync(Guid noteId, CancellationToken cancellationToken)

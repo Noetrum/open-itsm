@@ -9,7 +9,8 @@ namespace Noetrum.Modules.ServiceDesk.Contracts;
 /// <c>stateCategory</c>, <c>priority</c>, <c>requesterId</c>, <c>assignmentGroupId</c>, <c>assigneeId</c>) and
 /// extension fields under <c>ext</c>.
 /// </param>
-public sealed record WorkItemSnapshot(Guid Id, string TypeKey, Guid RequesterId, JsonObject Record);
+/// <param name="IsFulfilmentTask">A task of a catalog request, whose requester follows the request rather than each task.</param>
+public sealed record WorkItemSnapshot(Guid Id, string TypeKey, Guid RequesterId, JsonObject Record, bool IsFulfilmentTask = false);
 
 /// <summary>
 /// Reads work items for background work in other modules (notifications, SLA). It ignores row-level scope, so

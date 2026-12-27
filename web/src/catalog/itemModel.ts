@@ -3,7 +3,7 @@ import type { CatalogItem, CatalogQuestion, CatalogQuestionType, SaveCatalogItem
 // Matches the server: 2-63 lowercase letters, digits and underscores, starting with a letter.
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
-export const itemLimits = { name: 100, summary: 200, description: 4000, questions: 30, label: 200, help: 500, options: 100 } as const;
+export const itemLimits = { name: 100, summary: 200, description: 4000, questions: 30, label: 200, help: 500, options: 100, tasks: 20, taskTitle: 150 } as const;
 
 export const questionTypes: readonly { value: CatalogQuestionType; label: string }[] = [
   { value: "Text", label: "Short text" },
@@ -35,6 +35,14 @@ export interface QuestionRow {
   anyOf: string[];
 }
 
+/** A task as the form edits it. */
+export interface TaskRow {
+  id: number;
+  title: string;
+  description: string;
+  assignmentGroupId: string;
+}
+
 export interface ItemInput {
   key: string;
   name: string;
@@ -50,6 +58,8 @@ export interface ItemInput {
   order: number;
   isActive: boolean;
   questions: readonly QuestionRow[];
+  /** Done in this order for every request. */
+  tasks: readonly TaskRow[];
 }
 
 export function hasOptions(type: CatalogQuestionType): boolean {
@@ -83,6 +93,10 @@ export function newQuestion(rows: readonly QuestionRow[]): QuestionRow {
   return { id, key: "", keyFixed: false, label: "", type: "Text", required: false, help: "", options: "", listKey: "", dependsOn: null, anyOf: [] };
 }
 
+export function newTask(rows: readonly TaskRow[]): TaskRow {
+  return { id: Math.max(-1, ...rows.map((r) => r.id)) + 1, title: "", description: "", assignmentGroupId: "" };
+}
+
 export function toInput(item?: CatalogItem): ItemInput {
   const questions = item?.questions ?? [];
   const position = new Map(questions.map((q, i) => [q.key, i]));
@@ -113,11 +127,12 @@ export function toInput(item?: CatalogItem): ItemInput {
       dependsOn: q.showWhen ? (position.get(q.showWhen.question) ?? null) : null,
       anyOf: q.showWhen?.anyOf ?? [],
     })),
+    tasks: (item?.tasks ?? []).map((t, id) => ({ id, title: t.title, description: t.description ?? "", assignmentGroupId: t.assignmentGroupId ?? "" })),
   };
 }
 
 /** Moves the row at `index` up (-1) or down (+1); out-of-range moves return the rows unchanged. */
-export function moveQuestion(rows: readonly QuestionRow[], index: number, delta: -1 | 1): QuestionRow[] {
+export function moveRow<T>(rows: readonly T[], index: number, delta: -1 | 1): T[] {
   const target = index + delta;
   const next = [...rows];
   const [a, b] = [rows[index], rows[target]];
@@ -187,6 +202,9 @@ export function buildItem(input: ItemInput): { key: string; item: SaveCatalogIte
     const problem = questionError(row, i, input.questions);
     if (problem) return { error: problem };
   }
+  if (input.tasks.length > itemLimits.tasks) return { error: `An item can have at most ${itemLimits.tasks} tasks.` };
+  const untitled = input.tasks.findIndex((t) => t.title.trim() === "");
+  if (untitled >= 0) return { error: `Task ${untitled + 1}: say what has to be done.` };
   return {
     key: input.key,
     item: {
@@ -201,14 +219,15 @@ export function buildItem(input: ItemInput): { key: string; item: SaveCatalogIte
       approvalPolicyKey: orNull(input.approvalPolicyKey),
       requiresJustification: input.requiresJustification,
       questions: input.questions.map((q) => toQuestion(q, input.questions)),
+      tasks: input.tasks.map((t) => ({ title: t.title.trim(), description: orNull(t.description), assignmentGroupId: orNull(t.assignmentGroupId) })),
       order: input.order,
       isActive: input.isActive,
     },
   };
 }
 
-/** `questions[2]` as people count: "Question 3". */
+/** `questions[2]` as people count: "Question 3". Tasks likewise. */
 export function describePath(path: string): string {
-  const question = /^(?:item\.)?questions\[(\d+)\]/.exec(path);
-  return question ? `Question ${Number(question[1]) + 1}: ` : "";
+  const row = /^(?:item\.)?(questions|tasks)\[(\d+)\]/.exec(path);
+  return row ? `${row[1] === "tasks" ? "Task" : "Question"} ${Number(row[2]) + 1}: ` : "";
 }

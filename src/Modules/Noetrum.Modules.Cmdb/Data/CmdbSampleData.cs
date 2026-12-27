@@ -7,7 +7,7 @@ using Noetrum.SharedKernel.Domain;
 namespace Noetrum.Modules.Cmdb.Data;
 
 /// <summary>
-/// A small service-based CMDB: four business services with the applications, databases, servers and network gear
+/// A small service-based CMDB: seven business services with the applications, databases, servers and network gear
 /// behind them, and a few end-user devices. Extension values use the built-in configuration item fields.
 /// </summary>
 internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider) : ISampleDataLoader
@@ -20,6 +20,9 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
         Service("svc-payroll", "Payroll", "Monthly payroll and payslips.", "applications", customerFacing: false, "Weekdays 08:00-18:00"),
         Service("svc-vpn", "Remote access (VPN)", "Lets staff reach internal systems from home.", "network", customerFacing: false, "24x7"),
         Service("svc-website", "Public website", "www.noetrum.test, the company's public site.", "applications", customerFacing: true, "24x7"),
+        Service("svc-files", "File storage", "Team and personal file shares.", "server-team", customerFacing: false, "24x7"),
+        Service("svc-crm", "Customer relationship management", "Customer records, quotes and orders.", "applications", customerFacing: false, "Weekdays 08:00-18:00"),
+        Service("svc-wifi", "Office Wi-Fi", "Staff and guest wireless networks.", "network", customerFacing: false, "24x7"),
 
         new("app-mail", "application", "application", "Mail server", "Hosted mail platform.", "applications", CiStatus.Active,
             d => Common(d, "production", "tier_2", owner: "manager", "Cloud (EU West)").With("vendor", "Contoso").With("version", "2026.1")),
@@ -30,17 +33,43 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
         new("db-payroll", "database", "database", "payroll-db", "Payroll database.", "server-team", CiStatus.Active,
             d => Common(d, "production", "tier_1", owner: "manager", "London DC").With("vendor", "PostgreSQL Global Development Group").With("version", "17.2").With("database_engine", "PostgreSQL 17")),
 
+        new("app-crm", "application", "application", "CRM", "Hosted customer records.", "applications", CiStatus.Active,
+            d => Common(d, "production", "tier_2", owner: "hannah", "Cloud (EU West)").With("vendor", "Northwind").With("version", "2026.3").With("url", "https://crm.noetrum.test")),
+        new("app-payroll-test", "application", "application", "Payroll application (test)", "Where payroll releases are tried first.", "applications", CiStatus.Active,
+            d => Common(d, "test", "tier_4", owner: "manager", "London DC").With("vendor", "Fabrikam").With("version", "12.5").With("url", "https://payroll-test.noetrum.test")),
+        new("db-cms", "database", "database", "cms-db", "Website content database.", "server-team", CiStatus.Active,
+            d => Common(d, "production", "tier_2", owner: "manager", "Cloud (EU West)").With("vendor", "PostgreSQL Global Development Group").With("version", "16.6").With("database_engine", "PostgreSQL 16")),
+
         Server("srv-app-01", "Application server for payroll.", "tier_1", "Ubuntu Server", "24.04 LTS", "10.10.1.11", "00:1a:2b:3c:4d:11", cpus: 8, memoryGb: 32, isVirtual: true),
         Server("srv-db-01", "Database server for payroll.", "tier_1", "Ubuntu Server", "24.04 LTS", "10.10.1.21", "00:1a:2b:3c:4d:21", cpus: 16, memoryGb: 128, isVirtual: false),
         Server("srv-web-01", "Web server for the public website.", "tier_2", "Debian", "13", "10.10.2.11", "00:1a:2b:3c:4d:31", cpus: 4, memoryGb: 16, isVirtual: true),
+
+        Server("srv-web-02", "Second web server for the public website.", "tier_2", "Debian", "13", "10.10.2.12", "00:1a:2b:3c:4d:32", cpus: 4, memoryGb: 16, isVirtual: true),
+        Server("srv-file-01", "File server for team shares.", "tier_2", "Windows Server", "2025", "10.10.1.31", "00:1a:2b:3c:4d:41", cpus: 8, memoryGb: 64, isVirtual: false),
+        Server("srv-backup-01", "Backup server.", "tier_2", "Ubuntu Server", "24.04 LTS", "10.10.1.41", "00:1a:2b:3c:4d:51", cpus: 8, memoryGb: 64, isVirtual: false),
+        Server("srv-mon-01", "Monitoring server.", "tier_3", "Ubuntu Server", "24.04 LTS", "10.10.1.51", "00:1a:2b:3c:4d:61", cpus: 4, memoryGb: 16, isVirtual: true),
 
         Network("fw-edge-01", "Edge firewall.", "firewall", "Fortinet", "FortiGate 200F", "7.4.5", "10.10.0.1", "00:1a:2b:3c:4d:01"),
         Network("sw-core-01", "Core switch, London DC.", "switch", "Cisco", "Catalyst 9300", "17.12", "10.10.0.2", "00:1a:2b:3c:4d:02"),
         Network("vpn-gw-01", "VPN gateway.", "router", "Fortinet", "FortiGate 100F", "7.4.5", "10.10.0.3", "00:1a:2b:3c:4d:03"),
 
+        Network("sw-office-01", "Office switch, second floor.", "switch", "Cisco", "Catalyst 9200", "17.12", "10.20.0.2", "00:1a:2b:3c:4d:04"),
+        Network("ap-office-01", "Wireless access point, reception.", "wireless_access_point", "Aruba", "AP-635", "10.6", "10.20.0.11", "00:1a:2b:3c:4d:05"),
+        Network("ap-office-02", "Wireless access point, second floor.", "wireless_access_point", "Aruba", "AP-635", "10.6", "10.20.0.12", "00:1a:2b:3c:4d:06"),
+        Network("lb-web-01", "Load balancer for the public website.", "load_balancer", "F5", "BIG-IP r2600", "17.1", "10.10.2.5", "00:1a:2b:3c:4d:07"),
+
         Device("lt-0101", "Uma's laptop.", "Lenovo", "ThinkPad T14", "Windows 11", "24H2", usedBy: "user"),
         Device("lt-0102", "Priya's laptop.", "Apple", "MacBook Air 13", "macOS", "15.2", usedBy: "priya"),
         Device("dt-0201", "Reception desktop.", "Dell", "OptiPlex 7020", "Windows 11", "24H2", usedBy: "tom"),
+        Device("lt-0103", "Sofia's laptop.", "Lenovo", "ThinkPad T14", "Windows 11", "24H2", usedBy: "sofia"),
+        Device("lt-0104", "Daniel's laptop.", "Lenovo", "ThinkPad T14", "Windows 11", "24H2", usedBy: "daniel"),
+        Device("lt-0105", "Hannah's laptop.", "Apple", "MacBook Pro 14", "macOS", "15.2", usedBy: "hannah"),
+        Device("lt-0106", "James's laptop.", "Dell", "Latitude 7450", "Windows 11", "24H2", usedBy: "james"),
+        Device("lt-0107", "Aisha's laptop.", "Dell", "Latitude 7450", "Windows 11", "24H2", usedBy: "aisha"),
+        Device("lt-0108", "Ingrid's laptop.", "Lenovo", "ThinkPad X1 Carbon", "Windows 11", "24H2", usedBy: "ingrid"),
+        new("lt-0201", "computer", "computer", "lt-0201", "Spare laptop, ready to hand out.", "service-desk", CiStatus.Inactive,
+            d => Hardware(Common(d, null, "tier_4", owner: null, "Stores"), "lt-0201", "Lenovo", "ThinkPad T14", ip: null, mac: null)
+                .With("operating_system", "Windows 11").With("os_version", "24H2")),
         new("lt-0001", "computer", "computer", "lt-0001", "Old laptop, decommissioned.", "service-desk", CiStatus.Retired,
             d => Common(d, null, "tier_4", owner: null, "Stores").With("manufacturer", "Lenovo").With("model", "ThinkPad T480").With("serial_number", "PF-0001-OLD")),
     ];
@@ -60,6 +89,24 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
         ("srv-web-01", RelationshipKind.ConnectedTo, "sw-core-01"),
         ("sw-core-01", RelationshipKind.ConnectedTo, "fw-edge-01"),
         ("vpn-gw-01", RelationshipKind.ConnectedTo, "fw-edge-01"),
+        ("svc-files", RelationshipKind.DependsOn, "srv-file-01"),
+        ("svc-crm", RelationshipKind.DependsOn, "app-crm"),
+        ("svc-wifi", RelationshipKind.DependsOn, "ap-office-01"),
+        ("svc-wifi", RelationshipKind.DependsOn, "ap-office-02"),
+        ("svc-website", RelationshipKind.DependsOn, "lb-web-01"),
+        ("app-cms", RelationshipKind.DependsOn, "db-cms"),
+        ("app-cms", RelationshipKind.RunsOn, "srv-web-02"),
+        ("app-payroll-test", RelationshipKind.RunsOn, "srv-app-01"),
+        ("lb-web-01", RelationshipKind.ConnectedTo, "fw-edge-01"),
+        ("srv-web-02", RelationshipKind.ConnectedTo, "sw-core-01"),
+        ("srv-file-01", RelationshipKind.ConnectedTo, "sw-core-01"),
+        ("srv-backup-01", RelationshipKind.ConnectedTo, "sw-core-01"),
+        ("srv-mon-01", RelationshipKind.ConnectedTo, "sw-core-01"),
+        ("sw-office-01", RelationshipKind.ConnectedTo, "sw-core-01"),
+        ("ap-office-01", RelationshipKind.ConnectedTo, "sw-office-01"),
+        ("ap-office-02", RelationshipKind.ConnectedTo, "sw-office-01"),
+        ("lt-0105", RelationshipKind.Uses, "svc-crm"),
+        ("lt-0106", RelationshipKind.Uses, "svc-crm"),
         ("lt-0101", RelationshipKind.Uses, "svc-vpn"),
         ("lt-0102", RelationshipKind.Uses, "svc-vpn"),
     ];
@@ -180,7 +227,23 @@ internal sealed class CmdbSampleLinks(CmdbDbContext db, TimeProvider timeProvide
         ("payroll-slow", "db-payroll"),
         ("laptop-screen", "lt-0101"),
         ("firewall-upgrade", "fw-edge-01"),
-        ("db-patch", "srv-db-01"),
+        ("db-patching", "srv-db-01"),
+        ("wifi-floor-2", "ap-office-02"),
+        ("wifi-guests", "svc-wifi"),
+        ("files-full", "srv-file-01"),
+        ("files-restore", "srv-backup-01"),
+        ("crm-login", "app-crm"),
+        ("crm-export", "app-crm"),
+        ("mail-delay", "app-mail"),
+        ("payslip-missing", "app-payroll"),
+        ("backup-failed", "srv-backup-01"),
+        ("laptop-battery", "lt-0104"),
+        ("laptop-slow", "lt-0106"),
+        ("website-slow", "lb-web-01"),
+        ("website-cert", "svc-website"),
+        ("crm-problem", "app-crm"),
+        ("payroll-upgrade", "app-payroll"),
+        ("web-server-added", "srv-web-02"),
         ("website-down", "svc-website"),
         ("website-down", "srv-web-01"),
     ];
@@ -196,10 +259,7 @@ internal sealed class CmdbSampleLinks(CmdbDbContext db, TimeProvider timeProvide
         var by = data.Get(SampleDataSet.Kinds.Person, "agent");
         foreach (var (workItem, item) in Links)
         {
-            if (data.TryGet(SampleDataSet.Kinds.WorkItem, workItem, out var workItemId))
-            {
-                db.WorkItemLinks.Add(new WorkItemLink(OrderedIds.Next(now), workItemId, data.Get(SampleDataSet.Kinds.ConfigurationItem, item), by, now));
-            }
+            db.WorkItemLinks.Add(new WorkItemLink(OrderedIds.Next(now), data.Get(SampleDataSet.Kinds.WorkItem, workItem), data.Get(SampleDataSet.Kinds.ConfigurationItem, item), by, now));
         }
 
         await db.SaveChangesAsync(cancellationToken);

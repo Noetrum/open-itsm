@@ -17,6 +17,13 @@ internal static class WorkItemEndpoints
         return result.Value is { } capabilities ? TypedResults.Ok(capabilities) : ToProblem<Ok<WorkItemCapabilities>>(result.Error ?? WorkItemError.NotFound);
     }
 
+    public static async Task<Results<Ok<FulfilmentDto>, ValidationProblem, ProblemHttpResult>> Fulfilment(
+        Guid id, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.GetFulfilmentAsync(id, cancellationToken);
+        return result.Value is { } fulfilment ? TypedResults.Ok(fulfilment) : ToProblem<Ok<FulfilmentDto>>(result.Error ?? WorkItemError.NotFound);
+    }
+
     public static async Task<Results<Created<WorkItemDto>, ValidationProblem, ProblemHttpResult>> Create(CreateWorkItemRequest request, WorkItemService service, HttpResponse response, CancellationToken cancellationToken)
     {
         var result = await service.CreateAsync(request, cancellationToken);

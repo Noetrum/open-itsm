@@ -163,8 +163,13 @@ public sealed partial class WorkItemService(
         if (request.Catalog is { } catalog)
         {
             db.CatalogRequests.Add(new CatalogRequest(item.Id, catalog.Item.Id, catalog.Item.Key, catalog.Item.Name, catalog.Policy?.Id, catalog.Answers, now));
+
+            // Saved with the request; the first one's task opens from the outbox, once approved.
+            db.FulfilmentSteps.AddRange(catalog.Item.Tasks.Select((t, index) =>
+                new FulfilmentStep(OrderedIds.Next(now), item.Id, index + 1, t.Title, t.Description, t.AssignmentGroupId ?? catalog.Item.AssignmentGroupId)));
         }
 
+        request.FulfilmentStep?.Start(item.Id, now);
         if (request.ExternalRef is { } externalRef)
         {
             // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
@@ -1080,6 +1085,9 @@ public sealed partial class WorkItemService(
 
         /// <summary>The channel to record when the type has one and the request didn't set it.</summary>
         public string? DefaultChannel { get; init; }
+
+        /// <summary>The tracked fulfilment step this task is for, saved with it.</summary>
+        public FulfilmentStep? FulfilmentStep { get; init; }
 
         /// <summary>The catalog item being requested, with its answers, when it comes from the catalog.</summary>
         public NewCatalogRequest? Catalog { get; init; }
