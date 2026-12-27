@@ -15,6 +15,7 @@ const change = (n: number, start: string, end: string, risk: number | null = 2) 
 });
 
 vi.mock("@/api/queries", () => ({
+  useMe: () => ({ data: { permissions: [{ permission: "workitems.create" }] } }),
   useWorkItems: (filter: string) => {
     state.filters.push(filter);
     const items = [
@@ -47,6 +48,7 @@ describe("ChangeCalendarPage", () => {
 
     const days = await screen.findAllByRole("heading", { level: 2 });
     expect(days).toHaveLength(7);
+    expect(screen.getByRole("link", { name: "New change" })).toHaveAttribute("href", "/work-items/new?type=change");
     expect(lastFilter().and[2][">"][1]).toBe(new Date(2027, 0, 4).toISOString());
 
     // Change 1 runs overnight into Wednesday, so it shows on both days; 3 has no window and isn't shown.

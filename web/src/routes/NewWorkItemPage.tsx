@@ -7,7 +7,7 @@ import { toCreateRequest, type FormRecord } from "@/forms/formRules";
 import { MetadataForm } from "@/forms/MetadataForm";
 import { createFormFields, withPortalChannel, type ItilValues } from "@/workItems/itilModel";
 
-/** Creates a work item. In the portal, the requester lands on their new request afterwards. */
+/** Creates a work item, then opens it: there may be more to do there, such as asking for a change's approval. */
 export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; portal?: boolean }) {
   const type = useType(typeKey);
   const me = useMe();
@@ -25,7 +25,7 @@ export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; 
       {
         onSuccess: (created) => {
           pending.current = null;
-          void (portal ? navigate({ to: "/portal/requests/$id", params: { id: created.id } }) : navigate({ to: "/work-items" }));
+          void (portal ? navigate({ to: "/portal/requests/$id", params: { id: created.id } }) : navigate({ to: "/work-items/$id", params: { id: created.id } }));
         },
       },
     );

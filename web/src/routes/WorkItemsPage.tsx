@@ -1,9 +1,9 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { exportWorkItems, useDeleteView, useMyPerson, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
+import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
 import { stateCategories } from "./filters";
@@ -105,9 +105,7 @@ export function WorkItemsPage() {
         <div className="flex flex-wrap items-end gap-3">
           <SearchBox key={searchKey} initial={search} onSearch={setSearch} />
           <ExportButton filter={filter} search={search || undefined} />
-          <Link to="/work-items/new" search={{ type: "incident" }} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-            New incident
-          </Link>
+          <NewWorkItemMenu />
         </div>
       </div>
 
