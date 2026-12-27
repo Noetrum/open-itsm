@@ -31,6 +31,17 @@ none is rejected. An integration can't change its own list. Behind a reverse pro
 [trusted proxies](installation.md#reverse-proxies), or every call appears to come from the proxy. When a call is
 refused, the API logs the address it came from ("Rejected service principal ... calling from ...").
 
+### Client libraries
+
+Two typed clients are generated from the API's OpenAPI document. Both send the API key or token, wait and retry when
+rate-limited, and help with ETags:
+
+- C#: [`Noetrum.Client`](../../src/Noetrum.Client/README.md)
+- TypeScript: [`@noetrum/client`](../../web/packages/client/README.md)
+
+They're versioned separately from the server. A client ignores response fields it doesn't know, so it keeps working
+when the server is upgraded within API v1.
+
 ## Allowed origins (CORS)
 
 Websites other than Noetrum itself that call the API from a browser must be listed as allowed origins (exact

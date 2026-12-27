@@ -258,8 +258,10 @@ Built in milestones:
 - Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
   promote them between environments. Imports add by default, or also update lists, rules and lifecycles
   (`mode=update`); either way they never delete and refuse the whole package on any conflict.
-- Configuration-as-code API and published C# and TypeScript SDKs. Built so far: a typed TypeScript client
-  (`web/packages/client`) generated from the OpenAPI document, not yet published.
+- C# and TypeScript SDKs (built): `src/Noetrum.Client` and `web/packages/client`, generated from the OpenAPI document,
+  with a release workflow that publishes both. The first release is still to come.
+- Configuration-as-code API (next): the metadata package covers types, fields, lists, rules and lifecycles; SLAs,
+  automation, commands, approval policies and the catalog come next.
 - Problem records linked to incidents (built in Phase 2, as related work items).
 - Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
   overlapping windows) and risk assessment (built: questions as fields, scored by a

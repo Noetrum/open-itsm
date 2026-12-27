@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Noetrum.Client/Noetrum.Client.csproj" />
     <ProjectReference Include="../Noetrum.Testing/Noetrum.Testing.csproj" />
   </ItemGroup>
 

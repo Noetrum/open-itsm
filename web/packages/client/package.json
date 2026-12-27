@@ -1,17 +1,35 @@
 {
   "name": "@noetrum/client",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Typed TypeScript client for the Noetrum ITSM API: generated from the OpenAPI document, with bearer auth, If-Match helpers and 429 retries.",
   "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Noetrum/open-itsm.git",
+    "directory": "web/packages/client"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
   "scripts": {
     "generate": "openapi-typescript ../../../api/openapi.v1.json -o src/schema.d.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/schema.d.ts', 'dist/schema.d.ts')\"",
+    "prepack": "pnpm build"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"

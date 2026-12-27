@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Version>0.1.0</Version>
+    <Description>C# client for the Noetrum ITSM API, generated from its OpenAPI document, with API keys, ETags and rate-limit retries built in.</Description>
+    <RepositoryUrl>https://github.com/Noetrum/open-itsm</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>itsm;noetrum;api-client</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <OpenApiDocument>$(MSBuildThisFileDirectory)../../api/openapi.v1.json</OpenApiDocument>
+    <GeneratedClientDir>$(MSBuildProjectDirectory)/obj/kiota/</GeneratedClientDir>
+    <GeneratedClientStamp>$(MSBuildProjectDirectory)/obj/kiota.stamp</GeneratedClientStamp>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Kiota.Bundle" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <!-- Generated on build instead of committed, so it always matches the API's document. Kiota is a local tool (dotnet-tools.json). -->
+  <Target Name="GenerateClient" BeforeTargets="BeforeCompile;CoreCompile" DependsOnTargets="RunKiota">
+    <ItemGroup>
+      <!-- JsonObject is written by hand; see there. -->
+      <Compile Include="$(GeneratedClientDir)**/*.cs" Exclude="$(GeneratedClientDir)Models/JsonObject.cs" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RunKiota" Inputs="$(OpenApiDocument);$(MSBuildThisFileDirectory)../../dotnet-tools.json;$(MSBuildProjectFullPath)" Outputs="$(GeneratedClientStamp)">
+    <PropertyGroup>
+      <KiotaArguments>-l CSharp -d "$(OpenApiDocument)" -c NoetrumClient -n Noetrum.Client -o "$(GeneratedClientDir)" --exclude-backward-compatible --clean-output --log-level Error</KiotaArguments>
+      <KiotaEnvironment>KIOTA_TELEMETRY_OPTOUT=true;KIOTA_OFFLINE_ENABLED=true;DOTNET_CLI_TELEMETRY_OPTOUT=true</KiotaEnvironment>
+    </PropertyGroup>
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(MSBuildThisFileDirectory)" StandardOutputImportance="low" />
+    <Exec Command="dotnet tool run kiota generate $(KiotaArguments)" WorkingDirectory="$(MSBuildThisFileDirectory)" EnvironmentVariables="$(KiotaEnvironment)" StandardOutputImportance="low" />
+    <Touch Files="$(GeneratedClientStamp)" AlwaysCreate="true" />
+  </Target>
+
+</Project>

@@ -20,6 +20,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
 | `web/` | React web app, `packages/expressions` (the TypeScript twin of the evaluator) and `packages/client` (a typed TypeScript API client). |
+| `src/Noetrum.Client` | A typed C# API client, generated from `api/openapi.v1.json` when it builds. |
 | `api/openapi.v1.json` | The committed public API contract. CI rejects unintended changes. |
 | `spec/expressions` | Shared test vectors both evaluators must pass. |
 | `deploy/` | docker-compose environment, Dockerfile and the sample Keycloak realm. |
@@ -559,6 +560,8 @@ optionally, an approval policy. See the [administrator guide](docs/admin/service
 - A request keeps a copy of the questions and answers (`catalogRequest` when reading one work item) and the policy it
   was submitted under, whatever happens to the item later.
 - Changing or removing an existing item's policy, or deleting an item that has one, also needs `approvals.manage`.
+- An item can list tasks, done one at a time once the request is approved, each a `task` work item for its own team.
+  `GET /api/v1/work-items/{id}/fulfilment` lists them, from the request or any of its tasks.
 - Service requests raised without the catalog don't need approval.
 
 ## Knowledge

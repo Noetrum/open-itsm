@@ -11717,26 +11717,8 @@
           "path": {
             "type": "string"
           },
-          "old": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
-          "new": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
+          "old": {},
+          "new": {},
           "ruleKey": {
             "type": [
               "null",
@@ -12289,9 +12271,7 @@
           "type": {
             "$ref": "#/components/schemas/CatalogQuestionType"
           },
-          "value": {
-            "$ref": "#/components/schemas/JsonNode"
-          },
+          "value": {},
           "text": {
             "type": "string"
           }
@@ -14688,7 +14668,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "x-ms-primary-error-message": true
           },
           "status": {
             "type": [
@@ -14925,7 +14906,6 @@
           }
         }
       },
-      "JsonNode": {},
       "JsonObject": {
         "type": "object",
         "additionalProperties": {},
@@ -15657,7 +15637,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "x-ms-primary-error-message": true
           },
           "instance": {
             "type": [
@@ -16091,26 +16072,8 @@
           "path": {
             "type": "string"
           },
-          "previous": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
-          "value": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          }
+          "previous": {},
+          "value": {}
         }
       },
       "RuleDefinitionDto": {
@@ -16160,16 +16123,7 @@
               "string"
             ]
           },
-          "value": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
+          "value": {},
           "assignments": {
             "oneOf": [
               {
@@ -16276,16 +16230,7 @@
             "type": "integer",
             "format": "int32"
           },
-          "value": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
+          "value": {},
           "assignments": {
             "oneOf": [
               {
@@ -16818,26 +16763,8 @@
           "field": {
             "type": "string"
           },
-          "old": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
-          "new": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/JsonNode"
-              }
-            ]
-          },
+          "old": {},
+          "new": {},
           "oldDisplay": {
             "type": [
               "null",

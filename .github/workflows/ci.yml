@@ -56,6 +56,8 @@ jobs:
         run: dotnet format --verify-no-changes --no-restore
       - name: Test
         run: dotnet test --no-build -c Release
+      - name: C# SDK package builds
+        run: dotnet pack src/Noetrum.Client --no-build -c Release -o "$RUNNER_TEMP/packages"
       - name: Migrations are up to date with the models
         run: eng/check-migrations.sh Release
 
@@ -90,6 +92,9 @@ jobs:
         run: |
           pnpm generate:api
           git diff --exit-code -- src/api/schema.d.ts packages/client/src/schema.d.ts
+      - name: TypeScript SDK package builds
+        working-directory: web/packages/client
+        run: pnpm pack --pack-destination "$RUNNER_TEMP"
 
   container:
     name: API container image builds

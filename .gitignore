@@ -428,6 +428,8 @@ FodyWeavers.xsd
 # pnpm (web/)
 .pnpm-store/
 web/dist/
+web/packages/*/dist/
+web/packages/*/*.tgz
 
 # web/packages/ holds pnpm workspace packages, not NuGet packages (see "**/[Pp]ackages/*" above).
 !web/packages/*

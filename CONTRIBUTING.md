@@ -50,6 +50,20 @@ dotnet format --verify-no-changes
 - Keep module boundaries: modules talk to each other through public contracts and domain events, never
   through another module's internals or DbContext.
 
+## Releasing the SDKs
+
+The C# client (`src/Noetrum.Client`) and the TypeScript client (`web/packages/client`) are released together. Pushing a
+tag such as `sdk-v0.2.0` runs [`sdk-release.yml`](.github/workflows/sdk-release.yml), which builds both with that
+version and publishes them to NuGet and npm. Running the workflow by hand builds the packages without publishing.
+
+It uses trusted publishing, so no API keys are stored. A maintainer sets that up once:
+
+1. Create a GitHub environment named `sdk-release` with required reviewers.
+2. On nuget.org, add a trusted publishing policy for this repository, `sdk-release.yml` and that environment, and set the
+   repository variable `NUGET_USER` to the nuget.org profile name.
+3. On npmjs.com, create the `noetrum` organisation, publish the first version by hand (npm needs the package to exist),
+   then add the same workflow and environment as its trusted publisher.
+
 ## Code style
 
 The repository's [`.editorconfig`](.editorconfig) is the source of truth. In short:

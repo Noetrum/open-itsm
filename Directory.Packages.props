@@ -31,6 +31,9 @@
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
   </ItemGroup>
+  <ItemGroup Label="C# SDK (generated with the Kiota local tool)">
+    <PackageVersion Include="Microsoft.Kiota.Bundle" Version="2.2.0" />
+  </ItemGroup>
   <ItemGroup Label="Security pins (transitive)">
     <!-- CVE-2026-128145 (GHSA-jhxf-6qff-p2jg): Microsoft.IdentityModel.Tokens 8.x pulls 10.0.2. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
