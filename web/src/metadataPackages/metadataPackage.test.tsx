@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MetadataImportResult } from "@/api/queries";
-import { canApply, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
+import type { ConfigurationPackage, MetadataImportResult } from "@/api/queries";
+import { canApply, missingSections, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
 import { MetadataPackagePage } from "@/routes/MetadataPackagePage";
 
 type Mutation = { mutate: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; isPending: boolean; error: unknown; data?: MetadataImportResult };
@@ -51,7 +51,24 @@ describe("package model", () => {
     expect(canApply(created)).toBe(true);
     expect(canApply(conflicting)).toBe(false);
     expect(canApply({ ...created, items: [created.items[1]] })).toBe(false);
-    expect(packageFileName(new Date(2026, 0, 5))).toBe("noetrum-metadata-2026-01-05.json");
+    expect(packageFileName(new Date(2026, 0, 5))).toBe("noetrum-configuration-2026-01-05.json");
+  });
+});
+
+describe("missingSections", () => {
+  it("names what an export left out, but not what is merely empty", () => {
+    const pkg: ConfigurationPackage = {
+      formatVersion: 1,
+      valueLists: [],
+      types: [],
+      slaCalendars: [],
+      slaPolicies: [],
+      approvalPolicies: null,
+      catalogItems: [],
+      commands: [],
+      automationRules: null,
+    };
+    expect(missingSections(pkg)).toEqual(["approval policies", "automation rules"]);
   });
 });
 

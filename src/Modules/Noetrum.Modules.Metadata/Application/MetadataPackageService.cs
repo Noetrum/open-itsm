@@ -11,8 +11,9 @@ namespace Noetrum.Modules.Metadata.Application;
 /// Exports admin-defined metadata as a package and imports packages. By default an import only adds: new lists,
 /// types, fields, rules and lifecycles, and new or relabelled values on existing lists. Anything else that differs
 /// is a conflict. In <see cref="PackageImportMode.Update"/> mode lists, rules and lifecycles that differ take the
-/// package's definition, as their update endpoints would; nothing is deleted. Every entry is checked as the API call that creates it would check it, against the metadata as it
-/// will be after the entries before it, and the whole package is saved in one transaction or not at all.
+/// package's definition, as their update endpoints would; nothing is deleted. Every entry is checked as the API call that
+/// creates it would check it, against the metadata as it will be after the entries before it. The host adds the other
+/// modules' configuration and saves it all in one transaction or not at all.
 /// </summary>
 public sealed partial class MetadataPackageService(
     MetadataDbContext db,
@@ -59,8 +60,8 @@ public sealed partial class MetadataPackageService(
         return new MetadataPackage(MetadataPackage.CurrentFormatVersion, lists, types);
     }
 
-    public async Task<MetadataResult<MetadataImportResult>> ImportAsync(
-        MetadataPackage package, bool dryRun, PackageImportMode mode, CancellationToken cancellationToken)
+    /// <summary>Checks a package and stages its changes in the context. Nothing is saved until <see cref="SaveAsync"/>.</summary>
+    public async Task<MetadataResult<MetadataImportPlan>> PlanAsync(MetadataPackage package, PackageImportMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
         if (CheckShape(package) is { } invalid)
@@ -108,22 +109,23 @@ public sealed partial class MetadataPackageService(
         }
 
         // The per-entry checks should catch everything; this is the backstop against a combination they miss.
-        results.AddRange(state.Hierarchy().Problems
+        var planned = state.Hierarchy();
+        results.AddRange(planned.Problems
             .Where(p => !knownProblems.Contains(p))
             .Select(p => new PackageItemResult("package", string.Empty, PackageOutcome.Invalid, [p])));
+        return MetadataResult.Success(new MetadataImportPlan(results, planned));
+    }
 
-        var failed = results.Count(r => r.Outcome is PackageOutcome.Conflict or PackageOutcome.Invalid);
-        var changes = results.Count(r => r.Outcome is PackageOutcome.Created or PackageOutcome.Updated);
-        if (dryRun || failed > 0)
-        {
-            db.ChangeTracker.Clear();
-            LogNotApplied(logger, dryRun, mode, changes, failed);
-            return MetadataResult.Success(new MetadataImportResult(Applied: false, dryRun, results, mode));
-        }
-
+    /// <summary>
+    /// Saves what <see cref="PlanAsync"/> planned, in the context's current transaction. Call <see cref="Invalidate"/>
+    /// once that transaction has ended.
+    /// </summary>
+    public async Task<MetadataError?> SaveAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            return null;
         }
         catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -131,13 +133,16 @@ public sealed partial class MetadataPackageService(
             LogImportRaced(logger, ex);
             return MetadataError.Conflict(string.Empty, "Metadata changed while the package was being imported. Try again.");
         }
-        finally
-        {
-            registry.Invalidate();
-        }
+    }
 
-        LogImported(logger, mode, changes);
-        return MetadataResult.Success(new MetadataImportResult(Applied: true, DryRun: false, results, mode));
+    /// <summary>Makes this process read the stored metadata again.</summary>
+    public void Invalidate() => registry.Invalidate();
+
+    /// <inheritdoc cref="TypeRegistry.Preview"/>
+    public IDisposable Preview(MetadataImportPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return registry.Preview(plan.Hierarchy);
     }
 
     private static MetadataError? CheckShape(MetadataPackage package)
@@ -541,12 +546,6 @@ public sealed partial class MetadataPackageService(
 
     [LoggerMessage(EventId = 3230, Level = LogLevel.Information, Message = "Exported a metadata package with {Lists} value lists and {Types} types")]
     private static partial void LogExported(ILogger logger, int lists, int types);
-
-    [LoggerMessage(EventId = 3231, Level = LogLevel.Information, Message = "Imported a metadata package ({Mode} mode): {Changes} changes")]
-    private static partial void LogImported(ILogger logger, PackageImportMode mode, int changes);
-
-    [LoggerMessage(EventId = 3232, Level = LogLevel.Information, Message = "Metadata package not applied (dry run {DryRun}, {Mode} mode): {Changes} changes, {Failed} conflicting or invalid entries")]
-    private static partial void LogNotApplied(ILogger logger, bool dryRun, PackageImportMode mode, int changes, int failed);
 
     [LoggerMessage(EventId = 3233, Level = LogLevel.Warning, Message = "Metadata package import lost a race with another change")]
     private static partial void LogImportRaced(ILogger logger, Exception exception);

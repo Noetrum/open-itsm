@@ -1230,40 +1230,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/metadata/package": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin-defined value lists, types, fields, rules and lifecycles, to import into another environment. */
-        get: operations["ExportMetadataPackage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/metadata/package/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add a package's metadata: all of it or, if anything conflicts or is invalid, none. With dryRun=true, only report what would happen. */
-        post: operations["ImportMetadataPackage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/lists": {
         parameters: {
             query?: never;
@@ -2077,6 +2043,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin-defined configuration as one document, to keep under version control or import into another environment. Holds the sections asked for, or else every section the caller may manage; the others are null. */
+        get: operations["ExportMetadataPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metadata/package/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a package's configuration: all of it or, if anything conflicts or is invalid, none. With dryRun=true, only report what would happen. Each section also needs the permission its own endpoints do. */
+        post: operations["ImportMetadataPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2701,6 +2701,18 @@ export interface components {
             /** Format: date-time */
             lastSeenAt: null | string;
         };
+        ConfigurationPackage: {
+            /** Format: int32 */
+            formatVersion: number;
+            valueLists?: null | components["schemas"]["CreateValueListRequest"][];
+            types?: null | components["schemas"]["PackageType"][];
+            slaCalendars?: null | components["schemas"]["CreateSlaCalendarRequest"][];
+            slaPolicies?: null | components["schemas"]["CreateSlaPolicyRequest"][];
+            approvalPolicies?: null | components["schemas"]["PackageApprovalPolicy"][];
+            catalogItems?: null | components["schemas"]["PackageCatalogItem"][];
+            commands?: null | components["schemas"]["CreateWorkItemCommandRequest"][];
+            automationRules?: null | components["schemas"]["PackageAutomationRule"][];
+        };
         CoreFieldDto: {
             path: string;
             label: string;
@@ -3157,12 +3169,6 @@ export interface components {
             items: components["schemas"]["PackageItemResult"][];
             mode?: components["schemas"]["PackageImportMode"];
         };
-        MetadataPackage: {
-            /** Format: int32 */
-            formatVersion: number;
-            valueLists?: null | components["schemas"]["CreateValueListRequest"][];
-            types?: null | components["schemas"]["PackageType"][];
-        };
         NamedRefDto: {
             /** Format: uuid */
             id: string;
@@ -3216,6 +3222,92 @@ export interface components {
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
+        PackageApprovalPolicy: {
+            key: string;
+            name: string;
+            description?: null | string;
+            coreTypeKey?: null | string;
+            changeType?: null | string;
+            /** @default true */
+            isActive: boolean;
+            stages?: null | components["schemas"]["PackageApprovalStage"][];
+        };
+        PackageApprovalStage: {
+            key: string;
+            name: string;
+            source: components["schemas"]["ApproverSource"];
+            groupKey?: null | string;
+            person?: null | string;
+            approverGroupSuffix?: null | string;
+        };
+        PackageAutomationAction: {
+            kind: components["schemas"]["ActionKind"];
+            assignments?: null | components["schemas"]["JsonObject"];
+            assignmentGroup?: null | string;
+            assignee?: null | string;
+            status?: null | string;
+            typeKey?: null | string;
+            title?: unknown;
+            description?: unknown;
+            /** Format: int32 */
+            priority?: null | number;
+            ext?: null | components["schemas"]["JsonObject"];
+            body?: unknown;
+            visibility?: null | string;
+            recipients?: null | components["schemas"]["NotifyRecipient"][];
+            message?: unknown;
+            webhook?: null | string;
+        };
+        PackageAutomationRule: {
+            key: string;
+            name: string;
+            typeKey: string;
+            triggers: string[];
+            actions: components["schemas"]["PackageAutomationAction"][];
+            condition?: null | components["schemas"]["JsonObject"];
+            description?: null | string;
+            /** @default true */
+            isEnabled: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            schedule?: null | components["schemas"]["AutomationScheduleDto"];
+        };
+        PackageCatalogItem: {
+            key: string;
+            name: string;
+            summary?: null | string;
+            description?: null | string;
+            category?: null | string;
+            icon?: null | string;
+            /** @default service_request */
+            typeKey: string;
+            assignmentGroup?: null | string;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            priority: number;
+            approvalPolicyKey?: null | string;
+            /** @default false */
+            requiresJustification: boolean;
+            questions?: null | components["schemas"]["CatalogQuestion"][];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+            tasks?: null | components["schemas"]["PackageCatalogTask"][];
+        };
+        PackageCatalogTask: {
+            title: string;
+            description?: null | string;
+            assignmentGroup?: null | string;
+        };
         /**
          * @default Add
          * @enum {unknown}
@@ -8269,92 +8361,6 @@ export interface operations {
             };
         };
     };
-    ExportMetadataPackage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MetadataPackage"];
-                };
-            };
-            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ImportMetadataPackage: {
-        parameters: {
-            query?: {
-                dryRun?: boolean;
-                mode?: string;
-            };
-            header?: {
-                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
-                "Idempotency-Key"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetadataPackage"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MetadataImportResult"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MetadataImportResult"];
-                };
-            };
-            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     ListValueLists: {
         parameters: {
             query?: never;
@@ -11460,6 +11466,103 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportMetadataPackage: {
+        parameters: {
+            query?: {
+                sections?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationPackage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportMetadataPackage: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+                mode?: string;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationPackage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataImportResult"];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */

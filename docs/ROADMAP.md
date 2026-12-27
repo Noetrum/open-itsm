@@ -4,8 +4,9 @@ This document describes where Noetrum is going, what has been built so far, and 
 decisions that shape the work. It is a living document: phases are updated as they land, and
 the order of work inside a phase can change.
 
-**Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete. Phase 3
-(service catalog, problems and changes) is under way, and parts of the later phases are already built.
+**Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete. The features of
+Phase 3 (service catalog, problems and changes) are built; its remaining accessibility checks come before the first
+release. Parts of the later phases are already built, and Phase 4 (reporting and connectors) is next.
 
 ## Principles
 
@@ -255,13 +256,13 @@ Built in milestones:
   approved, each for its own team. Workflow orchestration (Elsa) and a "start workflow" rule action only if tasks
   turn out not to be enough.
 - Commands (built): admin-defined one-click edits per type, applied as the person clicking.
-- Metadata packages (built): export and import admin-defined lists, types, fields, rules and lifecycles to
-  promote them between environments. Imports add by default, or also update lists, rules and lifecycles
-  (`mode=update`); either way they never delete and refuse the whole package on any conflict.
+- Configuration packages (built): export and import configuration as one document, to promote it between
+  environments or keep it as code: lists, types, fields, rules, lifecycles, SLAs, approval policies, the catalog,
+  commands and automation. Groups, people and webhooks are named rather than identified by id. Imports add by
+  default, or also update what differs (`mode=update`); either way they never delete and refuse the whole package
+  on any conflict. A dry run reports drift.
 - C# and TypeScript SDKs (built): `src/Noetrum.Client` and `web/packages/client`, generated from the OpenAPI document,
   with a release workflow that publishes both. The first release is still to come.
-- Configuration-as-code API (next): the metadata package covers types, fields, lists, rules and lifecycles; SLAs,
-  automation, commands, approval policies and the catalog come next.
 - Problem records linked to incidents (built in Phase 2, as related work items).
 - Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
   overlapping windows) and risk assessment (built: questions as fields, scored by a

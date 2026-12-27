@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Noetrum.Api.Conventions;
 using Noetrum.Api.Conventions.Idempotency;
+using Noetrum.Host.ConfigurationPackages;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Automation;
@@ -99,6 +100,7 @@ public static class NoetrumHostExtensions
         services.AddPeopleModule(configuration);
         services.AddServiceDeskModule(configuration);
         services.AddSlaModule(configuration);
+        services.AddConfigurationPackages();
 
         return builder;
     }
@@ -156,6 +158,7 @@ public static class NoetrumHostExtensions
         api.MapPeopleEndpoints();
         api.MapServiceDeskEndpoints();
         api.MapSlaEndpoints();
+        api.MapConfigurationPackageEndpoints();
 
         return app;
     }

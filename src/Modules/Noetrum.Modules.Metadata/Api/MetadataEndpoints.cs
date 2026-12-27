@@ -188,47 +188,6 @@ internal static class MetadataEndpoints
         return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
     }
 
-    public static async Task<Ok<MetadataPackage>> ExportPackage(MetadataPackageService service, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await service.ExportAsync(cancellationToken));
-
-    /// <summary>200 when applied or for a dry run; 422 with the same report when the package was refused.</summary>
-    public static async Task<Results<Ok<MetadataImportResult>, UnprocessableEntity<MetadataImportResult>, ValidationProblem, ProblemHttpResult>> ImportPackage(
-        MetadataPackage package, MetadataPackageService service, ICurrentCaller currentCaller, CancellationToken cancellationToken, bool dryRun = false, string? mode = null)
-    {
-        // Parsed by hand so the accepted spellings are exactly "add" and "update", not numbers or other enum forms.
-        PackageImportMode importMode;
-        switch (mode?.Trim().ToUpperInvariant())
-        {
-            case null or "" or "ADD":
-                importMode = PackageImportMode.Add;
-                break;
-            case "UPDATE":
-                importMode = PackageImportMode.Update;
-                break;
-            default:
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["mode"] = ["Mode must be 'add' or 'update'."] });
-        }
-
-        // Rules run on every save, so adding, overriding or disabling them needs rules.manage, as on the rules endpoints.
-        if (package.Types?.Any(t => t?.Rules is { Count: > 0 }) == true
-            && !(await currentCaller.GetAsync(cancellationToken)).Permissions.Has(CorePermissions.RulesManage))
-        {
-            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "The package has business rules; importing them needs rules.manage.");
-        }
-
-        var result = await service.ImportAsync(package, dryRun, importMode, cancellationToken);
-        if (result.Error is { } error)
-        {
-            return error.Kind switch
-            {
-                MetadataErrorKind.Conflict => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: error.Errors.Values.First()[0]),
-                _ => TypedResults.ValidationProblem(error.Errors),
-            };
-        }
-
-        return result.Value!.Applied || dryRun ? TypedResults.Ok(result.Value) : TypedResults.UnprocessableEntity(result.Value);
-    }
-
     private static void SetETag(HttpResponse response, uint? version)
     {
         if (version is { } v)

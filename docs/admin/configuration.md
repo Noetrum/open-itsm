@@ -104,13 +104,28 @@ never grants anything: if the agent couldn't make the change by hand, the comman
 
 ## Moving configuration between environments
 
-**Metadata package** (`/api/v1/metadata/package`) exports your value lists, types, fields, rules and lifecycles as
-one JSON document, to import into another environment (test to production, for example). Imports are additive
-and all-or-nothing: anything new is added, values are added to existing lists, and if anything conflicts with what's
-already there or is invalid, nothing is imported and every problem is reported. Run with **dry run** first to see
-what would happen.
+**Packages** (`/api/v1/metadata/package`) exports configuration as one JSON document, to import into another
+environment (test to production, for example) or keep under version control. It covers value lists, types
+with their fields, rules and lifecycles, SLA calendars and policies, approval policies, catalog items, commands and
+automation rules. An export holds what you have permission to manage, and the page says what it left out.
+Importing a section needs the same permission as editing it.
 
-Choose **Update existing definitions** when the target should match the package: lists, rules and lifecycles
-that differ take the package's version, including deactivated values and changed transitions. Values, rules
-and fields the package doesn't mention are never deleted. Types and fields can't change once created, so a
-difference there still stops the import.
+Imports are additive and all-or-nothing: anything new is added, values are added to existing lists, and if
+anything conflicts with what's already there or is invalid, nothing is imported and every problem is reported. The
+page checks the package first and shows what would happen before you import it.
+
+Choose **Update existing definitions** when the target should match the package: entries that differ take
+the package's version, including whether they are active. Anything the package doesn't mention is never
+deleted. Types and fields can't change once created, so a difference there still stops the import.
+
+Packages name groups by key, people by email address and webhooks by name, because their ids differ between
+environments. Before importing:
+
+- Create the groups and webhooks the package names. Webhooks must be subscribed to `automation.webhook`.
+- Ask people it names, such as a named approver, to sign in once. Their email address must be verified by the
+  identity provider.
+- Export with `people.manage` if the package names people. Without it you can't see email addresses, so the export
+  has ids that only work in the environment they came from.
+
+Automation rules start working as soon as they are imported if they're enabled in the package. To script imports,
+or check an environment for drift, see [Configuration packages](../../README.md#configuration-packages).
