@@ -1,0 +1,143 @@
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useSetManager } from "@/api/access";
+import { fieldErrors } from "@/api/problems";
+import { useMe, usePeopleSearch, usePerson } from "@/api/queries";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { HelpLink } from "@/help/HelpLink";
+import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
+import { SearchBox } from "@/workItems/SearchBox";
+
+const back = "text-sm text-muted-foreground underline-offset-4 hover:underline";
+
+/** Finds people. They come from sign-in, so there's nothing to add here. */
+export function PeoplePage() {
+  const [search, setSearch] = useState("");
+  const found = usePeopleSearch(search);
+
+  return (
+    <section className="grid gap-4">
+      <div>
+        <Link to="/roles" className={back}>
+          ← Roles
+        </Link>
+        <h1 className="mt-1 text-xl font-semibold">
+          People <HelpLink topic="people" />
+        </h1>
+        <p className="text-sm text-muted-foreground">People appear when they first sign in. Open someone to see their groups and set their manager.</p>
+      </div>
+      <SearchBox id="people-search" label="Find a person" onSearch={setSearch} placeholder="Name" />
+      {search !== "" &&
+        (found.isPending ? (
+          <p className="text-sm text-muted-foreground">Searching…</p>
+        ) : found.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {found.error.message}
+          </p>
+        ) : found.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No matching people.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border bg-background shadow-sm">
+            {found.data.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+                <Link to="/people/$id" params={{ id: p.id }} className="font-medium text-primary underline-offset-4 hover:underline">
+                  {p.displayName}
+                </Link>
+                {!p.isActive && <Badge>Inactive</Badge>}
+              </li>
+            ))}
+          </ul>
+        ))}
+    </section>
+  );
+}
+
+function ManagerEditor({ personId, current }: { personId: string; current: PickedPerson | null }) {
+  const save = useSetManager(personId);
+  const [picked, setPicked] = useState<PickedPerson | null>(current);
+  const message = save.error ? (fieldErrors(save.error).managerId ?? save.error.message) : undefined;
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(picked?.id ?? null);
+      }}
+    >
+      <PersonPicker id="manager" value={picked} onChange={setPicked} />
+      {message && (
+        <p role="alert" className="text-sm text-destructive">
+          {message}
+        </p>
+      )}
+      <div>
+        <Button type="submit" size="sm" disabled={save.isPending || picked?.id === current?.id}>
+          {picked === null && current !== null ? "Remove manager" : "Save manager"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function PersonPage({ id }: { id: string }) {
+  const person = usePerson(id);
+  const me = useMe();
+  const canManage = me.data?.permissions.some((p) => p.permission === "people.manage") ?? false;
+
+  if (person.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (person.isError) {
+    return (
+      <p role="alert" className="text-destructive">
+        {person.error.message}
+      </p>
+    );
+  }
+
+  const { displayName, email, isActive, groups, manager, kind } = person.data;
+  return (
+    <section className="mx-auto grid max-w-2xl gap-4">
+      <div>
+        <Link to="/people" className={back}>
+          ← People
+        </Link>
+        <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold">
+          {displayName}
+          {!isActive && <Badge>Inactive</Badge>}
+        </h1>
+        {email && <p className="text-sm text-muted-foreground">{email}</p>}
+      </div>
+      {kind === "Person" && (
+        <Card className="grid gap-3">
+          <div>
+            <h2 className="font-medium">Manager</h2>
+            <p className="text-xs text-muted-foreground">Asked to approve this person&apos;s requests when a catalog item needs their manager&apos;s approval.</p>
+          </div>
+          {canManage ? (
+            // Keyed so the form starts from the saved manager after each change.
+            <ManagerEditor key={manager?.id ?? ""} personId={id} current={manager} />
+          ) : (
+            <p className="text-sm">{manager?.displayName ?? "Not set"}</p>
+          )}
+        </Card>
+      )}
+      <Card className="grid gap-3">
+        <h2 className="font-medium">Groups</h2>
+        {groups.length === 0 ? (
+          <p className="text-sm">None.</p>
+        ) : (
+          <ul className="grid gap-1 text-sm">
+            {groups.map((g) => (
+              <li key={g.id}>
+                <Link to="/groups/$id" params={{ id: g.id }} className="text-primary underline-offset-4 hover:underline">
+                  {g.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </section>
+  );
+}

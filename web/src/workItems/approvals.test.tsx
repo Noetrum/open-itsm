@@ -69,6 +69,11 @@ describe("approval model", () => {
 });
 
 describe("WorkItemApprovals", () => {
+  it("shows nothing for catalog requests that need no approval", () => {
+    const { container } = render(<WorkItemApprovals workItemId="w-1" canRequest hideWhenNone />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("offers to request approval when none is under way", () => {
     render(<WorkItemApprovals workItemId="w-1" canRequest />);
     fireEvent.click(screen.getByRole("button", { name: "Request approval" }));
@@ -115,9 +120,45 @@ describe("WorkItemApprovals", () => {
 });
 
 describe("ApprovalsPage", () => {
-  it("tells people without workitems.approve they don't approve changes", async () => {
+  it("says when nothing is waiting", async () => {
     renderWithRouter(<ApprovalsPage />);
-    expect(await screen.findByText("You don't approve changes.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing is waiting for your decision.")).toBeInTheDocument();
+  });
+
+  it("shows managers without any permission a request with its answers, without a link they can't follow", async () => {
+    mine = [
+      {
+        approval: approval({ canDecide: true }),
+        item: {
+          id: "w-2",
+          number: "REQ000002",
+          typeKey: "service_request",
+          coreTypeKey: "service_request",
+          title: "Access to an application",
+          description: null,
+          status: "new",
+          changeType: null,
+          risk: null,
+          impact: null,
+          plannedStartAt: null,
+          plannedEndAt: null,
+          implementationPlan: null,
+          backoutPlan: null,
+          testPlan: null,
+          requester: person("p-5", "Uma User"),
+          requestedFor: null,
+          businessJustification: "Month-end <b>cover</b>",
+          catalogRequest: { itemKey: "application_access", itemName: "Access to an application", answers: [{ key: "application", label: "Which application?", type: "Choice", value: "Payroll", text: "Payroll" }] },
+        },
+      },
+    ];
+    renderWithRouter(<ApprovalsPage />);
+    expect(await screen.findByText("Which application?")).toBeInTheDocument();
+    expect(screen.getByText("Payroll")).toBeInTheDocument();
+    expect(screen.getByText("Month-end <b>cover</b>")).toBeInTheDocument();
+    expect(screen.queryByText("Change type")).toBeNull();
+    expect(screen.queryByRole("link", { name: "REQ000002" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
   });
 
   it("lists what is waiting, with the change's plans", async () => {
@@ -129,6 +170,11 @@ describe("ApprovalsPage", () => {
           id: "w-1",
           number: "CHG000001",
           typeKey: "change",
+          coreTypeKey: "change",
+          requester: person("p-0", "Mia Manager"),
+          requestedFor: null,
+          businessJustification: null,
+          catalogRequest: null,
           title: "Replace the core switch",
           description: null,
           status: "new",

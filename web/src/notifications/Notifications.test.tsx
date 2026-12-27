@@ -33,6 +33,11 @@ describe("NotificationList", () => {
     expect(onOpen).toHaveBeenCalledWith(unread);
   });
 
+  it("sends approvers to the approvals page, since they may not be able to open the item", async () => {
+    renderWithRouter(<NotificationList items={[{ ...unread, kind: "ApprovalRequested", summary: "REQ000007 needs your approval" }]} onOpen={vi.fn()} />);
+    expect(await screen.findByRole("link", { name: "REQ000007 needs your approval" })).toHaveAttribute("href", "/approvals");
+  });
+
   it("says when there's nothing new", () => {
     render(<NotificationList items={[]} onOpen={vi.fn()} />);
     expect(screen.getByText("You're all caught up.")).toBeInTheDocument();

@@ -8,16 +8,20 @@ interface WorkItemApprovalsProps {
   workItemId: string;
   /** Only shapes the UI; the server checks the caller may edit this change. */
   canRequest: boolean;
+  /** Shows nothing without approvals: catalog requests that need one have it from the start. */
+  hideWhenNone?: boolean;
 }
 
-/** Approval of a change: the current request and earlier ones, and asking for approval. */
-export function WorkItemApprovals({ workItemId, canRequest }: WorkItemApprovalsProps) {
+/** Approval of a change or catalog request: the current request and earlier ones, and asking for approval. */
+export function WorkItemApprovals({ workItemId, canRequest, hideWhenNone = false }: WorkItemApprovalsProps) {
   const approvals = useWorkItemApprovals(workItemId);
   const change = useChangeApproval(workItemId);
   const list = approvals.data ?? [];
   const pending = list.some((a) => a.status === "Pending");
   const approved = list.some((a) => a.status === "Approved");
   const requestError = change.error instanceof ApiError || change.error instanceof Error ? change.error.message : null;
+
+  if (hideWhenNone && !approvals.isError && list.length === 0) return null;
 
   return (
     <Card className="grid gap-3">

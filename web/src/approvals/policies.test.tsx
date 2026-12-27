@@ -12,6 +12,7 @@ vi.mock("@/api/queries", () => ({
 const personId = "6f9619ff-8b86-d011-b42d-00cf4fc964ff";
 const stage = (overrides: Partial<StageRow> = {}): StageRow => ({ key: "cab", name: "CAB", source: "Group", groupKey: "cab", personId: "", approverGroupSuffix: "-approvers", ...overrides });
 const input = (overrides: Partial<PolicyInput> = {}): PolicyInput => ({
+  coreTypeKey: "change",
   key: "normal_change",
   name: " Normal change ",
   description: "",
@@ -90,7 +91,7 @@ describe("approval policy model", () => {
   it("describes who approves, by group name when known", () => {
     expect(describeStage({ source: "Group", groupKey: "cab" }, new Map([["cab", "Change advisory board"]]))).toBe("Members of Change advisory board");
     expect(describeStage({ source: "Group", groupKey: "ecab" })).toBe("Members of group 'ecab'");
-    expect(describeStage({ source: "AssignmentGroup" })).toBe("Members of the change's assignment group");
+    expect(describeStage({ source: "AssignmentGroup" })).toBe("Members of the item's assignment group");
     expect(describeStage({ source: "TeamApprovers", approverGroupSuffix: "-approvers" })).toMatch(/approvers group \(its key \+ '-approvers'\)/);
     expect(toRows(policy.stages)[0]?.approverGroupSuffix).toBe("-approvers");
     expect(toRows(policy.stages)[1]).toEqual({ key: "owner", name: "Service owner", source: "Person", groupKey: "", personId, approverGroupSuffix: "-approvers" });
@@ -154,6 +155,26 @@ describe("PolicyForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ stages: [{ key: "stage_1", name: "Team", source: "TeamApprovers", groupKey: null, personId: null, approverGroupSuffix: "-approvers" }] }),
+    );
+  });
+
+  it("creates a catalog request policy given by the requester's manager, without a change type", () => {
+    render(<PolicyForm changeTypes={changeTypes} groups={[]} canReadPeople submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Name", { selector: "input[placeholder='Normal change']" }), { target: { value: "Manager approval" } });
+    fireEvent.change(screen.getByLabelText("Key", { selector: "input[placeholder='normal_change']" }), { target: { value: "manager_approval" } });
+    fireEvent.change(screen.getByLabelText("Covers"), { target: { value: "service_request" } });
+    expect(screen.queryByLabelText("Change type")).toBeNull();
+    const first = firstStage();
+    fireEvent.change(first.getByLabelText("Name"), { target: { value: "Manager" } });
+    fireEvent.change(first.getByLabelText("Approved by"), { target: { value: "RequesterManager" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        coreTypeKey: "service_request",
+        changeType: null,
+        stages: [{ key: "stage_1", name: "Manager", source: "RequesterManager", groupKey: null, personId: null, approverGroupSuffix: null }],
+      }),
     );
   });
 

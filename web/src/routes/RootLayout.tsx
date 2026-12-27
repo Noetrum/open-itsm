@@ -33,10 +33,10 @@ function CmdbLink() {
 
 function ApprovalsLink() {
   const me = useMe();
-  const allowed = canApprove(me.data);
-  const pending = useMyApprovals({ enabled: allowed });
-  if (!allowed) return null;
+  const pending = useMyApprovals();
   const count = pending.data?.length ?? 0;
+  // Managers approve requests without any role, so the link also appears when something is waiting.
+  if (!canApprove(me.data) && count === 0) return null;
   return (
     <Link to="/approvals" className={navLink}>
       Approvals
@@ -54,7 +54,17 @@ function ApprovalPoliciesLink() {
   if (!me.data?.permissions.some((p) => p.permission === "approvals.manage")) return null;
   return (
     <Link to="/approval-policies" className={navLink}>
-      Change approval
+      Approval policies
+    </Link>
+  );
+}
+
+function CatalogLink() {
+  const me = useMe();
+  if (!me.data?.permissions.some((p) => p.permission === "catalog.manage")) return null;
+  return (
+    <Link to="/catalog-items" className={navLink}>
+      Catalog
     </Link>
   );
 }
@@ -222,6 +232,7 @@ export function RootLayout() {
               <IntegrationsLink />
               <RolesLink />
           <ApprovalPoliciesLink />
+          <CatalogLink />
           <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
           <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10" onClick={() => void signOut()}>
             Sign out

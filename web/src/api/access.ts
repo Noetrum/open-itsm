@@ -111,3 +111,12 @@ export function useChangeGroupMember(id: string) {
     onSettled: () => refreshAccess(queryClient, ["groups"]),
   });
 }
+
+/** Sets who someone reports to, or null for nobody (needs people.manage). */
+export function useSetManager(personId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (managerId: string | null) => ensureOk(await api.PUT("/api/v1/people/{id}/manager", { params: { path: { id: personId } }, body: { managerId } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["people", personId] }),
+  });
+}

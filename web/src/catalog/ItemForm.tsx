@@ -1,0 +1,188 @@
+import { useId, useState, type FormEvent } from "react";
+import type { CatalogItem, SaveCatalogItem } from "@/api/catalog";
+import { Button } from "@/components/ui/button";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { FormRow } from "@/forms/FormRow";
+import { iconFor, iconNames } from "./catalogModel";
+import { buildItem, describePath, itemLimits, moveQuestion, newQuestion, removeQuestion, toInput, type ItemInput } from "./itemModel";
+import { QuestionEditor, type Choice } from "./QuestionEditor";
+
+interface Props {
+  initial?: CatalogItem;
+  categories: readonly Choice[];
+  /** Service request types. */
+  types: readonly Choice[];
+  /** Groups by id. */
+  groups: readonly Choice[];
+  policies: readonly Choice[];
+  lists: readonly Choice[];
+  /** Whether the caller may change or remove an existing item's approval policy (approvals.manage). */
+  canManageApprovals: boolean;
+  submitting: boolean;
+  serverErrors: Readonly<Record<string, string>>;
+  onSubmit: (key: string, item: SaveCatalogItem) => void;
+}
+
+/** Choices plus the current value when it isn't among them, such as a category since deactivated. */
+function Options({ choices, current }: { choices: readonly Choice[]; current: string }) {
+  return (
+    <>
+      {current !== "" && !choices.some((c) => c.key === current) && <option value={current}>{current} (inactive)</option>}
+      {choices.map((c) => (
+        <option key={c.key} value={c.key}>
+          {c.label}
+        </option>
+      ))}
+    </>
+  );
+}
+
+export function ItemForm({ initial, categories, types, groups, policies, lists, canManageApprovals, submitting, serverErrors, onSubmit }: Props) {
+  const id = useId();
+  const [input, setInput] = useState<ItemInput>(() => toInput(initial));
+  const [attempted, setAttempted] = useState(false);
+  const set = (change: Partial<ItemInput>) => setInput({ ...input, ...change });
+  const built = buildItem(input);
+  const localError = attempted && "error" in built ? built.error : undefined;
+  const serverMessages = Object.entries(serverErrors);
+  const policyLocked = Boolean(initial?.approvalPolicyKey) && !canManageApprovals;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setAttempted(true);
+    if ("item" in built) onSubmit(built.key, built.item);
+  };
+
+  return (
+    <form className="grid gap-5" onSubmit={submit} noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormRow id={`${id}-name`} label="Name" required hint="Also the title of requests for it.">
+          <Input id={`${id}-name`} value={input.name} maxLength={itemLimits.name} placeholder="New laptop" onChange={(e) => set({ name: e.target.value })} />
+        </FormRow>
+        <FormRow id={`${id}-key`} label="Key" required hint="It can't change later.">
+          <Input id={`${id}-key`} value={input.key} disabled={initial !== undefined} placeholder="new_laptop" className="font-mono" onChange={(e) => set({ key: e.target.value })} />
+        </FormRow>
+        <div className="sm:col-span-2">
+          <FormRow id={`${id}-summary`} label="Summary" hint="One line on the catalog card.">
+            <Input id={`${id}-summary`} value={input.summary} maxLength={itemLimits.summary} onChange={(e) => set({ summary: e.target.value })} />
+          </FormRow>
+        </div>
+        <div className="sm:col-span-2">
+          <FormRow id={`${id}-description`} label="Description" hint="Shown above the questions. Plain text.">
+            <Textarea id={`${id}-description`} value={input.description} maxLength={itemLimits.description} onChange={(e) => set({ description: e.target.value })} />
+          </FormRow>
+        </div>
+        <FormRow id={`${id}-category`} label="Category">
+          <Select id={`${id}-category`} value={input.category} onChange={(e) => set({ category: e.target.value })}>
+            <option value="">None</option>
+            <Options choices={categories} current={input.category} />
+          </Select>
+        </FormRow>
+        <FormRow id={`${id}-icon`} label="Icon">
+          <Select id={`${id}-icon`} value={input.icon} onChange={(e) => set({ icon: e.target.value })}>
+            <option value="">{iconFor(null)} Default</option>
+            {input.icon !== "" && !iconNames.includes(input.icon) && <option value={input.icon}>{input.icon}</option>}
+            {iconNames.map((name) => (
+              <option key={name} value={name}>
+                {iconFor(name)} {name}
+              </option>
+            ))}
+          </Select>
+        </FormRow>
+      </div>
+
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 font-medium">What happens when it&apos;s requested</legend>
+        <FormRow
+          id={`${id}-policy`}
+          label="Approval"
+          hint={policyLocked ? "Changing this needs the approvals.manage permission." : "Asked for when it's requested; work can't start until it's given."}
+        >
+          <Select id={`${id}-policy`} value={input.approvalPolicyKey} disabled={policyLocked} onChange={(e) => set({ approvalPolicyKey: e.target.value })}>
+            <option value="">Not needed</option>
+            <Options choices={policies} current={input.approvalPolicyKey} />
+          </Select>
+        </FormRow>
+        <FormRow id={`${id}-group`} label="Assignment group" hint="The team that handles requests for it.">
+          <Select id={`${id}-group`} value={input.assignmentGroupId} onChange={(e) => set({ assignmentGroupId: e.target.value })}>
+            <option value="">None</option>
+            <Options choices={groups} current={input.assignmentGroupId} />
+          </Select>
+        </FormRow>
+        <FormRow id={`${id}-type`} label="Created as">
+          <Select id={`${id}-type`} value={input.typeKey} onChange={(e) => set({ typeKey: e.target.value })}>
+            <Options choices={types} current={input.typeKey} />
+          </Select>
+        </FormRow>
+        <FormRow id={`${id}-priority`} label="Priority">
+          <Select id={`${id}-priority`} value={input.priority} onChange={(e) => set({ priority: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((p) => (
+              <option key={p} value={p}>
+                P{p}
+              </option>
+            ))}
+          </Select>
+        </FormRow>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" checked={input.requiresJustification} onChange={(e) => set({ requiresJustification: e.target.checked })} />
+          The requester has to say why they need it
+        </label>
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 font-medium">Questions</legend>
+        <p className="text-xs text-muted-foreground">Asked in this order. Requests already made keep the questions and answers they were submitted with.</p>
+        <ol className="grid gap-3">
+          {input.questions.map((row, index) => (
+            <QuestionEditor
+              key={row.id}
+              row={row}
+              index={index}
+              count={input.questions.length}
+              above={input.questions.slice(0, index)}
+              lists={lists}
+              onChange={(next) => set({ questions: input.questions.map((q) => (q.id === row.id ? next : q)) })}
+              onMove={(delta) => set({ questions: moveQuestion(input.questions, index, delta) })}
+              onRemove={() => set({ questions: removeQuestion(input.questions, row.id) })}
+            />
+          ))}
+        </ol>
+        <div>
+          <Button type="button" variant="outline" size="sm" disabled={input.questions.length >= itemLimits.questions} onClick={() => set({ questions: [...input.questions, newQuestion(input.questions)] })}>
+            Add question
+          </Button>
+        </div>
+      </fieldset>
+
+      <div className="flex flex-wrap items-end gap-6">
+        <div className="w-32">
+          <FormRow id={`${id}-order`} label="Position">
+            <Input id={`${id}-order`} type="number" min={0} max={10000} value={input.order} onChange={(e) => set({ order: Number(e.target.value) })} />
+          </FormRow>
+        </div>
+        <label className="flex items-center gap-2 pb-2 text-sm">
+          <input type="checkbox" checked={input.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
+          Offered in the portal
+        </label>
+      </div>
+
+      {(localError || serverMessages.length > 0) && (
+        <div role="alert" className="grid gap-1 text-sm text-destructive">
+          {localError && <p>{localError}</p>}
+          {serverMessages.map(([path, message]) => (
+            <p key={path}>
+              {describePath(path)}
+              {message}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <div>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "Saving…" : initial ? "Save item" : "Create item"}
+        </Button>
+      </div>
+    </form>
+  );
+}

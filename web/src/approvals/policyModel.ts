@@ -15,7 +15,8 @@ export const defaultApproverGroupSuffix = "-approvers";
 
 export const sources: readonly { value: ApproverSource; label: string }[] = [
   { value: "TeamApprovers", label: "The team's approvers group" },
-  { value: "AssignmentGroup", label: "Anyone in the change's assignment group" },
+  { value: "AssignmentGroup", label: "Anyone in the assignment group" },
+  { value: "RequesterManager", label: "The requester's manager" },
   { value: "Group", label: "A named group" },
   { value: "Person", label: "One person" },
 ];
@@ -65,7 +66,9 @@ export function describeStage(
     case "TeamApprovers":
       return `Members of the assignment group's approvers group (its key + '${stage.approverGroupSuffix ?? ""}')`;
     case "AssignmentGroup":
-      return "Members of the change's assignment group";
+      return "Members of the item's assignment group";
+    case "RequesterManager":
+      return "The manager of the person it's for";
     case "Group":
       return `Members of ${stage.groupKey ? (groupNames?.get(stage.groupKey) ?? `group '${stage.groupKey}'`) : "a group"}`;
     case "Person":
@@ -75,7 +78,11 @@ export function describeStage(
   }
 }
 
+/** What a policy covers: changes of one type, or requests for the catalog items that name it. */
+export type PolicyCoreType = "change" | "service_request";
+
 export interface PolicyInput {
+  coreTypeKey: PolicyCoreType;
   key: string;
   name: string;
   description: string;
@@ -102,8 +109,8 @@ export function buildApprovalPolicyRequest(input: PolicyInput): { request: Appro
   if (input.name.trim() === "") return { error: "Give the policy a name." };
   if (input.name.trim().length > nameMaxLength) return { error: `The name can be at most ${nameMaxLength} characters.` };
   if (input.description.length > descriptionMaxLength) return { error: `The description can be at most ${descriptionMaxLength} characters.` };
-  if (input.changeType === "") return { error: "Choose the change type the policy covers." };
-  if (input.stages.length === 0) return { error: "Add at least one stage. Change types needing no approval need no policy." };
+  if (input.coreTypeKey === "change" && input.changeType === "") return { error: "Choose the change type the policy covers." };
+  if (input.stages.length === 0) return { error: "Add at least one stage. What needs no approval needs no policy." };
   if (input.stages.length > maxStages) return { error: `A policy can have at most ${maxStages} stages.` };
 
   for (const [i, stage] of input.stages.entries()) {
@@ -117,8 +124,8 @@ export function buildApprovalPolicyRequest(input: PolicyInput): { request: Appro
       key: input.key,
       name: input.name.trim(),
       description: input.description.trim() === "" ? null : input.description.trim(),
-      coreTypeKey: "change",
-      changeType: input.changeType,
+      coreTypeKey: input.coreTypeKey,
+      changeType: input.coreTypeKey === "change" ? input.changeType : null,
       isActive: input.isActive,
       // Send only what the source uses.
       stages: input.stages.map((s) => ({
