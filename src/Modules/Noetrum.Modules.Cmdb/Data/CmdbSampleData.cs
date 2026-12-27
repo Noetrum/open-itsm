@@ -8,7 +8,7 @@ namespace Noetrum.Modules.Cmdb.Data;
 
 /// <summary>
 /// A small service-based CMDB: seven business services with the applications, databases, servers and network gear
-/// behind them, and a few end-user devices. Extension values use the built-in configuration item fields.
+/// behind them, a few end-user devices, and one each of a phone, a hypervisor host, a cloud resource and a certificate. Extension values use the built-in configuration item fields.
 /// </summary>
 internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider) : ISampleDataLoader
 {
@@ -27,14 +27,15 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
         new("app-mail", "application", "application", "Mail server", "Hosted mail platform.", "applications", CiStatus.Active,
             d => Common(d, "production", "tier_2", owner: "manager", "Cloud (EU West)").With("vendor", "Contoso").With("version", "2026.1")),
         new("app-payroll", "application", "application", "Payroll application", "Runs payroll calculations and payslips.", "applications", CiStatus.Active,
-            d => Common(d, "production", "tier_1", owner: "manager", "London DC").With("vendor", "Fabrikam").With("version", "12.4").With("url", "https://payroll.noetrum.test")),
+            d => Common(d, "production", "tier_1", owner: "manager", "London DC").With("vendor", "Fabrikam").With("version", "12.4").With("url", "https://payroll.noetrum.test")
+                .With("data_classification", "restricted").With("rto_minutes", 240).With("rpo_minutes", 15)),
         new("app-cms", "application", "application", "Website CMS", "Content management for the public website.", "applications", CiStatus.Active,
             d => Common(d, "production", "tier_2", owner: "manager", "Cloud (EU West)").With("vendor", "Open source").With("version", "6.2").With("url", "https://www.noetrum.test")),
         new("db-payroll", "database", "database", "payroll-db", "Payroll database.", "server-team", CiStatus.Active,
             d => Common(d, "production", "tier_1", owner: "manager", "London DC").With("vendor", "PostgreSQL Global Development Group").With("version", "17.2").With("database_engine", "PostgreSQL 17")),
 
         new("app-crm", "application", "application", "CRM", "Hosted customer records.", "applications", CiStatus.Active,
-            d => Common(d, "production", "tier_2", owner: "hannah", "Cloud (EU West)").With("vendor", "Northwind").With("version", "2026.3").With("url", "https://crm.noetrum.test")),
+            d => Common(d, "production", "tier_2", owner: "hannah", "Cloud (EU West)").With("vendor", "Northwind").With("version", "2026.3").With("url", "https://crm.noetrum.test").With("data_classification", "confidential")),
         new("app-payroll-test", "application", "application", "Payroll application (test)", "Where payroll releases are tried first.", "applications", CiStatus.Active,
             d => Common(d, "test", "tier_4", owner: "manager", "London DC").With("vendor", "Fabrikam").With("version", "12.5").With("url", "https://payroll-test.noetrum.test")),
         new("db-cms", "database", "database", "cms-db", "Website content database.", "server-team", CiStatus.Active,
@@ -68,10 +69,26 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
         Device("lt-0107", "Aisha's laptop.", "Dell", "Latitude 7450", "Windows 11", "24H2", usedBy: "aisha"),
         Device("lt-0108", "Ingrid's laptop.", "Lenovo", "ThinkPad X1 Carbon", "Windows 11", "24H2", usedBy: "ingrid"),
         new("lt-0201", "computer", "computer", "lt-0201", "Spare laptop, ready to hand out.", "service-desk", CiStatus.Inactive,
-            d => Hardware(Common(d, null, "tier_4", owner: null, "Stores"), "lt-0201", "Lenovo", "ThinkPad T14", ip: null, mac: null)
+            d => Hardware(Common(d, null, "tier_4", owner: null, "Stores", stage: "in_stock"), "lt-0201", "Lenovo", "ThinkPad T14", ip: null, mac: null)
                 .With("operating_system", "Windows 11").With("os_version", "24H2")),
         new("lt-0001", "computer", "computer", "lt-0001", "Old laptop, decommissioned.", "service-desk", CiStatus.Retired,
-            d => Common(d, null, "tier_4", owner: null, "Stores").With("manufacturer", "Lenovo").With("model", "ThinkPad T480").With("serial_number", "PF-0001-OLD")),
+            d => Common(d, null, "tier_4", owner: null, "Stores", stage: "awaiting_disposal").With("manufacturer", "Lenovo").With("model", "ThinkPad T480").With("serial_number", "PF-0001-OLD")
+                .With("in_service_on", "2019-04-01").With("retired_on", "2026-06-30")),
+
+        new("mob-0301", "mobile_device", "mobile_device", "mob-0301", "Hannah's phone.", "service-desk", CiStatus.Active,
+            d => Hardware(Common(d, null, "tier_4", owner: null, "London office"), "mob-0301", "Apple", "iPhone 16", ip: null, mac: null)
+                .With("operating_system", "iOS").With("os_version", "18.2").With("disk_gb", 128).With("phone_number", "+44 20 7946 0301")
+                .With("used_by", d.Get(SampleDataSet.Kinds.Person, "hannah").ToString())),
+        new("hv-01", "hypervisor_host", "hypervisor_host", "hv-01", "Runs the virtual servers in the London DC.", "server-team", CiStatus.Active,
+            d => Hardware(Common(d, "production", "tier_1", owner: null, "London DC"), "hv-01", "Dell", "PowerEdge R760", "10.10.1.5", "00:1a:2b:3c:4d:71")
+                .With("cpu_count", 64).With("memory_gb", 1024).With("disk_gb", 15360).With("is_virtual", false)
+                .With("hypervisor", "VMware ESXi 8").With("cluster_name", "london-01").With("support_ends_on", "2027-10-11")),
+        new("cloud-cdn", "cloud_resource", "cloud_resource", "website-cdn", "Content delivery for the public website.", "applications", CiStatus.Active,
+            d => Common(d, "production", "tier_2", owner: "manager", "Global")
+                .With("cloud_provider", "azure").With("cloud_account", "Noetrum Production").With("resource_type", "Microsoft.Cdn/profiles")),
+        new("cert-website", "certificate", "certificate", "www.noetrum.test", "TLS certificate of the public website.", "applications", CiStatus.Active,
+            d => Common(d, "production", "tier_1", owner: "manager", location: null)
+                .With("subject", "CN=www.noetrum.test").With("issuer", "Example CA").With("expires_on", "2027-03-31")),
     ];
 
     private static readonly (string Source, RelationshipKind Kind, string Target)[] Relationships =
@@ -109,6 +126,13 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
         ("lt-0106", RelationshipKind.Uses, "svc-crm"),
         ("lt-0101", RelationshipKind.Uses, "svc-vpn"),
         ("lt-0102", RelationshipKind.Uses, "svc-vpn"),
+        ("srv-app-01", RelationshipKind.HostedOn, "hv-01"),
+        ("srv-web-01", RelationshipKind.HostedOn, "hv-01"),
+        ("srv-web-02", RelationshipKind.HostedOn, "hv-01"),
+        ("srv-mon-01", RelationshipKind.HostedOn, "hv-01"),
+        ("hv-01", RelationshipKind.ConnectedTo, "sw-core-01"),
+        ("svc-website", RelationshipKind.DependsOn, "cloud-cdn"),
+        ("svc-website", RelationshipKind.Uses, "cert-website"),
     ];
 
     public int Order => 20;
@@ -140,7 +164,8 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
     private static SampleItem Service(string key, string name, string description, string group, bool customerFacing, string hours) =>
         new(key, "business_service", "business_service", name, description, group, CiStatus.Active,
             d => Common(d, "production", customerFacing ? "tier_1" : "tier_2", owner: "manager", location: null)
-                .With("customer_facing", customerFacing).With("service_hours", hours));
+                .With("customer_facing", customerFacing).With("service_hours", hours)
+                .With("rto_minutes", customerFacing ? 60 : 240).With("rpo_minutes", customerFacing ? 15 : 60));
 
     private static SampleItem Server(string name, string description, string criticality, string os, string osVersion, string ip, string mac, int cpus, int memoryGb, bool isVirtual) =>
         new(name, "server", "server", name, description, "server-team", CiStatus.Active,
@@ -159,9 +184,9 @@ internal sealed class CmdbSampleData(CmdbDbContext db, TimeProvider timeProvider
                 .With("operating_system", os).With("os_version", osVersion)
                 .With("used_by", d.Get(SampleDataSet.Kinds.Person, usedBy).ToString()));
 
-    private static JsonObject Common(SampleDataSet data, string? environment, string criticality, string? owner, string? location)
+    private static JsonObject Common(SampleDataSet data, string? environment, string criticality, string? owner, string? location, string stage = "in_use")
     {
-        var ext = new JsonObject { ["criticality"] = criticality };
+        var ext = new JsonObject { ["criticality"] = criticality, ["lifecycle_stage"] = stage };
         if (environment is not null)
         {
             ext["environment"] = environment;

@@ -88,6 +88,44 @@ public sealed class BuiltInCiFieldsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_phone_has_a_user_and_recovery_targets_are_on_services_and_applications()
+    {
+        await SeedAsync();
+
+        async Task<List<string>> KeysAsync(string type) => [.. (await TypeAsync(type)).Fields.Select(f => f.Key)];
+        var phone = await KeysAsync(CoreTypes.MobileDevice);
+        Assert.Superset(new HashSet<string> { "used_by", "disk_gb", "imei", "serial_number", "lifecycle_stage", "technical_owner" }, phone.ToHashSet());
+        Assert.DoesNotContain("cpu_count", phone);
+        Assert.Contains("cpu_count", await KeysAsync(CoreTypes.HypervisorHost));
+        Assert.Contains("rto_minutes", await KeysAsync(CoreTypes.BusinessService));
+        Assert.Contains("rto_minutes", await KeysAsync(CoreTypes.Database));
+        Assert.DoesNotContain("serial_number", await KeysAsync(CoreTypes.CloudResource));
+        Assert.Contains("expires_on", await KeysAsync(CoreTypes.Certificate));
+    }
+
+    [Fact]
+    public void No_built_in_type_derives_from_one_an_administrator_may_have_replaced() =>
+        Assert.DoesNotContain(CoreTypes.All, t => t.ParentKey is { } parent && CoreTypes.AddedLater.Contains(parent));
+
+    [Fact]
+    public async Task A_type_an_administrator_made_before_the_built_in_one_is_left_alone()
+    {
+        // Even one of another family: before this release nothing stopped it.
+        await WithDbAsync(async db =>
+        {
+            db.Types.Add(new TypeDefinition(Guid.CreateVersion7(), "certificate", "Certificate request", null, "service_request", BaseFamily.WorkItem, isAbstract: false));
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        await SeedAsync();
+
+        var type = await TypeAsync("certificate");
+        Assert.Equal(("Certificate request", false, "service_request"), (type.Name, type.IsCore, type.ParentKey));
+        Assert.DoesNotContain(type.Fields, f => f.Key == "expires_on");
+        Assert.Contains((await TypeAsync(CoreTypes.MobileDevice)).Fields, f => f.Key == "imei");
+    }
+
+    [Fact]
     public async Task Fields_an_administrator_already_has_are_left_alone()
     {
         await using (var scope = _services.CreateAsyncScope())
