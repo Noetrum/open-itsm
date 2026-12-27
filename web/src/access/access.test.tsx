@@ -178,7 +178,7 @@ describe("GroupPage", () => {
     const { unmount } = await renderWithRouter(<GroupPage id="g1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Remove" }));
     expect(call("member").mutate.mock.calls[0][0]).toEqual({ personId: "p1", add: false });
-    expect(screen.getByText("From sign-in")).toBeInTheDocument();
+    expect(screen.getByText("From identity provider")).toBeInTheDocument();
     unmount();
 
     state.permissions = ["people.read"];

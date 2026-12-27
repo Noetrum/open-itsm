@@ -37,12 +37,21 @@ internal sealed partial class GraphDirectoryClient(
             u.Manager?.Id))];
     }
 
-    /// <summary>Ids of the users in a group, directly or through nested groups.</summary>
-    public async Task<IReadOnlySet<string>> GetGroupMemberIdsAsync(string groupId, CancellationToken cancellationToken)
+    /// <summary>Ids of the users in a group, directly or through nested groups; null when the group doesn't exist.</summary>
+    public async Task<IReadOnlySet<string>?> GetGroupMemberIdsAsync(string groupId, CancellationToken cancellationToken)
     {
         // Filtering members to users is an "advanced query", which needs $count and the ConsistencyLevel header.
-        var members = await ReadAllAsync<GraphReference>(
-            $"groups/{Uri.EscapeDataString(groupId)}/transitiveMembers/microsoft.graph.user?$select=id&$count=true&$top=999", cancellationToken);
+        List<GraphReference> members;
+        try
+        {
+            members = await ReadAllAsync<GraphReference>(
+                $"groups/{Uri.EscapeDataString(groupId)}/transitiveMembers/microsoft.graph.user?$select=id&$count=true&$top=999", cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
         LogRead(logger, members.Count, "group members");
         return members.Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }

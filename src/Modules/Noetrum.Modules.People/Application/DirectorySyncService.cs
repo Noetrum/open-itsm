@@ -26,6 +26,7 @@ public sealed partial class DirectorySyncService(
     public const int MaxBatch = 100;
     public const int DefaultPageSize = 200;
     public const int MaxPageSize = 1000;
+    public const int MaxMembers = 20_000;
 
     public async Task<PeopleResult<DirectoryPeoplePage>> ListAsync(Guid? after, int? limit, CancellationToken cancellationToken)
     {
@@ -59,17 +60,9 @@ public sealed partial class DirectorySyncService(
             return IntegrationsOnly();
         }
 
-        if (string.IsNullOrWhiteSpace(request.Issuer) || request.Issuer.Length > Person.IssuerMaxLength)
+        if (IdentityProblem(source, request.Issuer, request.SubjectClaim) is { } problem)
         {
-            return PeopleError.Invalid("issuer", $"Issuer is required and at most {Person.IssuerMaxLength} characters.");
-        }
-
-        var subjectClaim = security.CurrentValue.SubjectClaimType;
-        if (!string.Equals(request.SubjectClaim, subjectClaim, StringComparison.Ordinal))
-        {
-            LogWrongClaim(logger, source, request.SubjectClaim, subjectClaim);
-            return PeopleError.Invalid("subjectClaim",
-                $"Sign-ins are identified by the '{subjectClaim}' claim (Security:SubjectClaimType), so syncing by '{request.SubjectClaim}' would give everyone a second record.");
+            return problem;
         }
 
         if (request.People is not { Count: > 0 and <= MaxBatch } entries)
@@ -96,6 +89,89 @@ public sealed partial class DirectorySyncService(
         var failed = results.Count(r => r.Outcome == DirectorySyncOutcome.Failed);
         LogSynced(logger, source, created, updated, results.Count - created - updated - failed, failed);
         return new DirectorySyncResponse(results);
+    }
+
+    /// <summary>
+    /// Makes a linked group's synced members exactly the people named. Members an administrator added stay, as they do
+    /// for sign-ins. From then on, sign-ins leave this group alone while the integration is enabled.
+    /// </summary>
+    public async Task<PeopleResult<DirectoryMembersResponse>> SyncMembersAsync(Guid groupId, DirectoryMembersRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await SourceAsync(cancellationToken) is not { } source)
+        {
+            return IntegrationsOnly();
+        }
+
+        if (IdentityProblem(source, request.Issuer, request.SubjectClaim) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request.Subjects is not { Count: <= MaxMembers })
+        {
+            return PeopleError.Invalid("subjects", $"Send the group's whole membership, at most {MaxMembers} people.");
+        }
+
+        var group = await db.Groups.SingleOrDefaultAsync(g => g.Id == groupId, cancellationToken);
+        if (group is null)
+        {
+            return PeopleError.NotFound("Group not found.");
+        }
+
+        if (group.ExternalId is null)
+        {
+            return PeopleError.Conflict("This group isn't linked to an identity provider group, so its members are managed in Noetrum.");
+        }
+
+        if (group.DirectorySource is { } owner && owner != source && await clients.IsEnabledAsync(owner, cancellationToken))
+        {
+            return PeopleError.Conflict("Another integration syncs this group. Disable it first to take over.");
+        }
+
+        var subjects = request.Subjects.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).ToList();
+        var wanted = (await db.Persons.AsNoTracking()
+            .Where(p => p.Issuer == request.Issuer && p.Kind == PersonKind.Person && subjects.Contains(p.Subject))
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var existing = await db.Memberships.Where(m => m.GroupId == groupId).ToListAsync(cancellationToken);
+
+        var now = timeProvider.GetUtcNow();
+        var added = wanted.Except(existing.Select(m => m.PersonId)).ToList();
+        var removed = existing.Where(m => m.Source == MembershipSource.IdentityProvider && !wanted.Contains(m.PersonId)).ToList();
+        db.Memberships.AddRange(added.Select(personId => new GroupMembership(OrderedIds.Next(now), groupId, personId, MembershipSource.IdentityProvider, now)));
+        db.Memberships.RemoveRange(removed);
+        group.ManageFromDirectory(source);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || PersonProvisioner.IsUniqueViolation(ex))
+        {
+            return PeopleError.Conflict("The group's members changed during the sync; send them again.");
+        }
+
+        LogMembersSynced(logger, groupId, source, added.Count, removed.Count, subjects.Count - wanted.Count);
+        return new DirectoryMembersResponse(added.Count, removed.Count, subjects.Count - wanted.Count);
+    }
+
+    /// <summary>Why the people named can't be matched to sign-ins, or null.</summary>
+    private PeopleError? IdentityProblem(string source, string? issuer, string? sentClaim)
+    {
+        if (string.IsNullOrWhiteSpace(issuer) || issuer.Length > Person.IssuerMaxLength)
+        {
+            return PeopleError.Invalid("issuer", $"Issuer is required and at most {Person.IssuerMaxLength} characters.");
+        }
+
+        var subjectClaim = security.CurrentValue.SubjectClaimType;
+        if (string.Equals(sentClaim, subjectClaim, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        LogWrongClaim(logger, source, sentClaim, subjectClaim);
+        return PeopleError.Invalid("subjectClaim",
+            $"Sign-ins are identified by the '{subjectClaim}' claim (Security:SubjectClaimType), so people synced by '{sentClaim}' wouldn't match theirs.");
     }
 
     private async Task<DirectorySyncResult> ApplyAsync(string source, string issuer, DirectoryPersonEntry? entry, CancellationToken cancellationToken)
@@ -189,12 +265,9 @@ public sealed partial class DirectorySyncService(
             return null;
         }
 
-        foreach (var client in clients)
+        if (await clients.IsEnabledAsync(owner, cancellationToken))
         {
-            if (await client.FindAsync(owner, cancellationToken) is not null)
-            {
-                return PeopleError.Conflict("Another integration keeps this person current. Disable it first to take over.");
-            }
+            return PeopleError.Conflict("Another integration keeps this person current. Disable it first to take over.");
         }
 
         LogTakenOver(logger, person.Id, owner, source);
@@ -244,7 +317,10 @@ public sealed partial class DirectorySyncService(
     private static partial void LogEntryFailed(ILogger logger, string subject, Exception exception);
 
     [LoggerMessage(EventId = 5202, Level = LogLevel.Warning, Message = "Refused a directory sync by {Source}: it uses the {SentClaim} claim but sign-ins use {SubjectClaim}")]
-    private static partial void LogWrongClaim(ILogger logger, string source, string sentClaim, string subjectClaim);
+    private static partial void LogWrongClaim(ILogger logger, string source, string? sentClaim, string subjectClaim);
+
+    [LoggerMessage(EventId = 5204, Level = LogLevel.Information, Message = "Members of group {GroupId} synced by {Source}: {Added} added, {Removed} removed, {Unknown} unknown")]
+    private static partial void LogMembersSynced(ILogger logger, Guid groupId, string source, int added, int removed, int unknown);
 
     [LoggerMessage(EventId = 5203, Level = LogLevel.Information, Message = "Person {PersonId} moves from directory source {OldSource}, no longer an enabled client, to {Source}")]
     private static partial void LogTakenOver(ILogger logger, Guid personId, string oldSource, string source);

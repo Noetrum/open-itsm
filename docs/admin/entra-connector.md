@@ -17,11 +17,24 @@ Every hour (`Sync__Interval`) it reads the tenant's users and:
 - deactivates people who were disabled in Entra, deleted, or left the synced scope. They keep their history but lose
   **all** access at once, even with a token that is still valid. Enabling them in Entra restores it at the next sync.
 
-Synced people get no roles beyond Self-Service. Group memberships still come from each person's sign-in
-(see [People and groups](people-and-groups.md#membership)).
+Synced people get no roles beyond Self-Service, except through groups they're members of.
 
 If one run would deactivate more than 10% of the synced people (and more than five), it deactivates nobody and logs an
 error, in case the scope was changed by mistake. Raise `Sync__MaxDeactivationPercent` for a run that should remove more.
+
+## Group memberships
+
+With `Sync__Groups=true`, the connector also syncs the members of every Noetrum group that is
+[linked to an Entra group](people-and-groups.md#membership) by its object id, including people in nested groups. Teams are
+then right before people first sign in, and also for people in too many groups for Entra to list in a token.
+
+- Members an administrator added by hand are kept.
+- For groups the connector syncs, the token's groups claim no longer changes the membership, so changes in Entra arrive at the
+  next run instead of at sign-in. If you disable the connector's client, sign-ins take over again.
+- If the Entra group is deleted, its synced members are removed from the Noetrum group.
+- Roles mapped with `Security__GroupRoleMappings` still come from the token, not from the connector.
+
+Group membership can give access and approval rights, which is why this is off by default and needs more permissions.
 
 ## Before you start: identify people by object id
 
@@ -44,10 +57,11 @@ issuer.
 1. **In Entra**, register an app for the connector and add a client secret. Grant these Microsoft Graph *application*
    permissions, with admin consent:
    - `User.Read.All`
-   - `GroupMember.Read.All`, only if you limit the sync to a group
+   - `GroupMember.Read.All`, only if you sync group memberships or limit the sync to a group
 2. **In Noetrum**, at **Integrations**, register a client (API key only), add the connector's address to its allowed
-   networks, and create an API key. Grant it `people.manage`. That permission is privileged, so it also takes someone who
-   can assign privileged roles. Keys expire within a year; replace them before then.
+   networks, and create an API key. Grant it `people.manage`. To sync group memberships, also
+   grant `groups.manage` and `people.read` (to list the groups). The two `manage` permissions are privileged, so it also
+   takes someone who can assign privileged roles. Keys expire within a year; replace them before then.
 3. **Build and run** the connector:
 
    ```bash
@@ -71,6 +85,7 @@ Run one copy. If a run fails, the connector logs why and tries again after five 
 | `Entra__IncludeGuests` | `false` | Also sync guest accounts |
 | `Entra__Authority` | `https://login.microsoftonline.com/` | Sign-in address, for national clouds |
 | `Entra__GraphBaseUrl` | `https://graph.microsoft.com/v1.0/` | Graph address, for national clouds |
+| `Sync__Groups` | `false` | Also sync the members of groups linked to an Entra group |
 | `Sync__Interval` | `01:00:00` | Time between runs (5 minutes to 1 day) |
 | `Sync__MaxDeactivationPercent` | `10` | The share of synced people one run may deactivate |
 
@@ -86,4 +101,5 @@ people stay as they are, and their names and addresses no longer update.
 
 The connector uses `POST /api/v1/people/directory` and `GET /api/v1/people/directory`, which any integration with
 `people.manage` can call. Send up to 100 people at a time, managers before the people who report to them, with the issuer
-and subject they sign in with.
+and subject they sign in with. For groups, `PUT /api/v1/groups/{id}/directory-members` (`groups.manage`) takes a linked
+group's whole membership.

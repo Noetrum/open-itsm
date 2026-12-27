@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Noetrum.Authorization;
 using Noetrum.Modules.People.Application;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
@@ -41,11 +42,36 @@ public sealed class PersonProvisionerTests
     private static SignInProfile Profile(string subject = "u1", string name = "Alice", bool complete = true, params string[] groups) =>
         new("https://idp", subject, PersonKind.Person, name, $"{subject}@example.test", groups.ToHashSet(StringComparer.Ordinal), complete);
 
-    private async Task<CurrentPerson?> SignIn(SignInProfile profile, TimeSpan? interval = null)
+    private async Task<CurrentPerson?> SignIn(SignInProfile profile, TimeSpan? interval = null, params string[] enabledClients)
     {
         await using var db = new PeopleDbContext(_options);
         var options = new StaticOptionsMonitor<PeopleOptions>(new PeopleOptions { ClaimSyncInterval = interval ?? TimeSpan.FromMinutes(5) });
-        return await new PersonProvisioner(db, _time, options, NullLogger<PersonProvisioner>.Instance).EnsureAsync(profile, Ct);
+        return await new PersonProvisioner(db, _time, options, [new FakeClients(enabledClients)], NullLogger<PersonProvisioner>.Instance).EnsureAsync(profile, Ct);
+    }
+
+    private sealed class FakeClients(string[] enabled) : IServiceClientSource
+    {
+        public ValueTask<ServiceClient?> FindAsync(string clientId, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(enabled.Contains(clientId) ? new ServiceClient(clientId, clientId, [], null) : null);
+    }
+
+    [Fact]
+    public async Task Sign_ins_leave_a_directory_synced_group_alone_until_its_integration_is_disabled()
+    {
+        var person = (await SignIn(Profile(groups: "idp-network"), TimeSpan.Zero))!.Id;
+        await using (var db = new PeopleDbContext(_options))
+        {
+            (await db.Groups.SingleAsync(g => g.Id == _network, Ct)).ManageFromDirectory("entra");
+            (await db.Groups.SingleAsync(g => g.Id == _database, Ct)).ManageFromDirectory("entra");
+            await db.SaveChangesAsync(Ct);
+        }
+
+        // Neither removed for the missing claim, nor added for the present one.
+        await SignIn(Profile(groups: "idp-database"), TimeSpan.Zero, "entra");
+        Assert.Equal((_network, person), Assert.Single((await Memberships()).Select(m => (m.GroupId, m.PersonId))));
+
+        await SignIn(Profile(groups: "idp-database"), TimeSpan.Zero);
+        Assert.Equal(_database, Assert.Single(await Memberships()).GroupId);
     }
 
     private async Task<List<GroupMembership>> Memberships()

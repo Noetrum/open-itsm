@@ -1474,6 +1474,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/groups/{id}/directory-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Integrations only: replace the synced members of a group linked to an identity provider group. Members an administrator added are kept. Idempotent. */
+        put: operations["SyncDirectoryGroupMembers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups/{id}/members/{personId}": {
         parameters: {
             query?: never;
@@ -2946,6 +2963,19 @@ export interface components {
         DecideApprovalRequest: {
             verdict: null | components["schemas"]["ApprovalVerdict"];
             comment?: null | string;
+        };
+        DirectoryMembersRequest: {
+            issuer: string;
+            subjectClaim: string;
+            subjects: string[];
+        };
+        DirectoryMembersResponse: {
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            removed: number;
+            /** Format: int32 */
+            unknown: number;
         };
         DirectoryPeoplePage: {
             people: components["schemas"]["DirectoryPersonDto"][];
@@ -9187,6 +9217,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupDetailDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SyncDirectoryGroupMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectoryMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryMembersResponse"];
                 };
             };
             /** @description Bad Request */

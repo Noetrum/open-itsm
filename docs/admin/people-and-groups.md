@@ -40,6 +40,9 @@ Each group has a **key** (used in rules, approval policies and the API), a name 
   claim) when you create it. Membership then follows each person's token at sign-in. Members an administrator added by hand are never removed
   by synchronisation; members who came from the token are removed when they leave the provider group.
 
+The [Entra connector](entra-connector.md#group-memberships) can sync linked groups from Microsoft Entra ID instead, without waiting
+for people to sign in.
+
 Linking is the easier option at scale: your existing joiner/mover/leaver process then keeps Noetrum teams correct.
 
 ### Large groups
