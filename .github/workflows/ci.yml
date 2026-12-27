@@ -97,7 +97,7 @@ jobs:
         run: pnpm pack --pack-destination "$RUNNER_TEMP"
 
   container:
-    name: API container image builds
+    name: Container images build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -105,7 +105,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Lint Dockerfile
-        run: docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/Dockerfile
+      - name: Lint Dockerfiles
+        run: |
+          docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/entra-connector.Dockerfile
       - name: Build image
         run: docker build -f deploy/Dockerfile -t noetrum-api:ci .
+      - name: Build Entra connector image
+        run: docker build -f deploy/entra-connector.Dockerfile -t noetrum-entra-connector:ci .

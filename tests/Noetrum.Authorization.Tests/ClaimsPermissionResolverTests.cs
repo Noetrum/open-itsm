@@ -12,11 +12,11 @@ public sealed class ClaimsPermissionResolverTests
         SecurityOptions? options = null, params IRoleAssignmentSource[] sources) => Create(options, sources, []);
 
     private static (ClaimsPermissionResolver Resolver, CapturingLogger<ClaimsPermissionResolver> Logger) Create(
-        SecurityOptions? options, IRoleAssignmentSource[] sources, IServiceClientSource[] clients)
+        SecurityOptions? options, IRoleAssignmentSource[] sources, IServiceClientSource[] clients, IAccountStatusSource[]? accounts = null)
     {
         var logger = new CapturingLogger<ClaimsPermissionResolver>();
         var resolver = new ClaimsPermissionResolver(
-            new StaticOptionsMonitor<SecurityOptions>(options ?? new SecurityOptions()), Catalog, new BootstrapAdminTracker(), sources, clients, logger);
+            new StaticOptionsMonitor<SecurityOptions>(options ?? new SecurityOptions()), Catalog, new BootstrapAdminTracker(), sources, clients, accounts ?? [], logger);
         return (resolver, logger);
     }
 
@@ -48,6 +48,26 @@ public sealed class ClaimsPermissionResolverTests
         Assert.True(result.Has(WorkItemsRead, PermissionScope.Own));
         Assert.False(result.Has(WorkItemsRead, PermissionScope.Group));
         Assert.False(result.Has(WorkItemsUpdate));
+    }
+
+    [Fact]
+    public async Task Deactivated_person_gets_nothing_whatever_their_token_or_the_configuration_says()
+    {
+        var options = new SecurityOptions { GroupRoleMappings = { ["itsm-agents"] = ["agent"] }, BootstrapAdmins = ["bob"] };
+        var (resolver, logger) = Create(options, [], [], [new Deactivated("bob")]);
+
+        var bob = await resolver.ResolveAsync(Principals.Person("bob", "itsm-agents"), TestContext.Current.CancellationToken);
+        var alice = await resolver.ResolveAsync(Principals.Person("alice", "itsm-agents"), TestContext.Current.CancellationToken);
+
+        Assert.Empty(bob.Permissions);
+        Assert.Contains(logger.Entries, e => e.EventId.Id == 1006);
+        Assert.Equal(["agent", "self_service"], alice.RoleKeys);
+    }
+
+    private sealed class Deactivated(string subject) : IAccountStatusSource
+    {
+        public ValueTask<bool> IsDeactivatedAsync(ClaimsPrincipal principal, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(principal.HasClaim("sub", subject));
     }
 
     [Fact]

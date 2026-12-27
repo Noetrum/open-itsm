@@ -120,6 +120,11 @@ namespace Noetrum.Modules.People.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DirectorySource")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("directory_source");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -155,6 +160,10 @@ namespace Noetrum.Modules.People.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<bool>("ManagerFromDirectory")
+                        .HasColumnType("boolean")
+                        .HasColumnName("manager_from_directory");
+
                     b.Property<Guid?>("ManagerId")
                         .HasColumnType("uuid")
                         .HasColumnName("manager_id");
@@ -176,6 +185,9 @@ namespace Noetrum.Modules.People.Data.Migrations
 
                     b.HasIndex("Subject")
                         .HasDatabaseName("ix_persons_subject");
+
+                    b.HasIndex("DirectorySource", "Id")
+                        .HasDatabaseName("ix_persons_directory_source_id");
 
                     b.HasIndex("Issuer", "Subject")
                         .IsUnique()

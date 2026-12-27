@@ -20,9 +20,6 @@ public sealed partial class PeopleService(
     public const int DefaultSearchLimit = 20;
     public const int MaxSearchLimit = 50;
 
-    /// <summary>How far up a reporting line is followed.</summary>
-    public const int MaxReportingLevels = 50;
-
     public async Task<PeopleResult<PersonDetailDto>> GetMeAsync(CancellationToken cancellationToken)
     {
         var me = await currentPerson.GetAsync(cancellationToken);
@@ -89,12 +86,13 @@ public sealed partial class PeopleService(
             return PeopleError.Invalid("managerId", "Integrations don't have managers.");
         }
 
-        if (managerId is { } manager && await ManagerProblemAsync(personId, manager, cancellationToken) is { } problem)
+        if (managerId is { } manager && await ReportingLines.ProblemAsync(db, personId, manager, cancellationToken) is { } problem)
         {
             return PeopleError.Invalid("managerId", problem);
         }
 
-        if (person.ManagerId == managerId)
+        // Naming the manager the directory gave makes it the administrator's choice, as with group memberships.
+        if (person.ManagerId == managerId && !person.ManagerFromDirectory)
         {
             return false;
         }
@@ -103,37 +101,6 @@ public sealed partial class PeopleService(
         await db.SaveChangesAsync(cancellationToken);
         LogManagerChanged(logger, personId, managerId);
         return true;
-    }
-
-    /// <summary>Why <paramref name="managerId"/> can't manage this person, or null. Follows the line up to refuse a loop.</summary>
-    private async Task<string?> ManagerProblemAsync(Guid personId, Guid managerId, CancellationToken cancellationToken)
-    {
-        if (managerId == personId)
-        {
-            return "Someone can't be their own manager.";
-        }
-
-        if (!await db.Persons.AnyAsync(p => p.Id == managerId && p.IsActive && p.Kind == PersonKind.Person, cancellationToken))
-        {
-            return "The manager must be an active person.";
-        }
-
-        var next = (Guid?)managerId;
-        for (var level = 0; next is { } current; level++)
-        {
-            if (level >= MaxReportingLevels)
-            {
-                return $"The reporting line above that manager is longer than {MaxReportingLevels} levels.";
-            }
-
-            next = await db.Persons.Where(p => p.Id == current).Select(p => p.ManagerId).SingleOrDefaultAsync(cancellationToken);
-            if (next == personId)
-            {
-                return "That person reports to this one, directly or through others, so it would make a loop.";
-            }
-        }
-
-        return null;
     }
 
     public async Task<IReadOnlyList<GroupDto>> ListGroupsAsync(CancellationToken cancellationToken)
@@ -285,7 +252,7 @@ public sealed partial class PeopleService(
     {
         var person = await db.Persons.AsNoTracking()
             .Where(p => p.Id == id)
-            .Select(p => new { p.Id, p.DisplayName, p.Email, p.Kind, p.IsActive, Manager = db.Persons.Where(m => m.Id == p.ManagerId).Select(m => new PersonSummaryDto(m.Id, m.DisplayName)).SingleOrDefault() })
+            .Select(p => new { p.Id, p.DisplayName, p.Email, p.Kind, p.IsActive, p.ManagerFromDirectory, Manager = db.Persons.Where(m => m.Id == p.ManagerId).Select(m => new PersonSummaryDto(m.Id, m.DisplayName)).SingleOrDefault() })
             .SingleOrDefaultAsync(cancellationToken);
         if (person is null)
         {
@@ -299,7 +266,7 @@ public sealed partial class PeopleService(
             .Select(g => new GroupSummaryDto(g.Id, g.Key, g.Name))
             .ToListAsync(cancellationToken);
 
-        return new PersonDetailDto(person.Id, person.DisplayName, includeEmail ? person.Email : null, person.Kind, person.IsActive, groups, person.Manager);
+        return new PersonDetailDto(person.Id, person.DisplayName, includeEmail ? person.Email : null, person.Kind, person.IsActive, groups, person.Manager, person.ManagerFromDirectory);
     }
 
     // Separation of duties: group membership grants record access, so nobody edits their own.

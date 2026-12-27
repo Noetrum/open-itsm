@@ -27,12 +27,15 @@ public static class PeopleModule
 
         services.AddHttpContextAccessor();
         services.TryAddScoped<PersonProvisioner>();
-        services.TryAddScoped<ICurrentPerson, HttpCurrentPerson>();
+        services.TryAddScoped<HttpCurrentPerson>();
+        services.TryAddScoped<ICurrentPerson>(sp => sp.GetRequiredService<HttpCurrentPerson>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAccountStatusSource, HttpCurrentPerson>(sp => sp.GetRequiredService<HttpCurrentPerson>()));
         services.TryAddScoped<DirectoryService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, PeopleSampleData>());
         services.TryAddScoped<IDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<IContactDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<PeopleService>();
+        services.TryAddScoped<DirectorySyncService>();
         return services;
     }
 
@@ -49,6 +52,18 @@ public static class PeopleModule
             .WithName("SearchPeople")
             .WithSummary("Search people by display name.")
             .RequirePermission(CorePermissions.PeopleRead);
+
+        people.MapGet("/directory", PeopleEndpoints.ListDirectoryPeople)
+            .WithName("ListDirectoryPeople")
+            .WithSummary("Integrations only: the people this integration keeps current from a directory, a page at a time, to find those the directory no longer has.")
+            .RequirePermission(CorePermissions.PeopleManage);
+
+        people.MapPost("/directory", PeopleEndpoints.SyncDirectoryPeople)
+            .WithName("SyncDirectoryPeople")
+            .WithSummary("Integrations only: create, update or deactivate up to 100 people from a directory, by the subject they sign in with. "
+                + "Entries are applied in order and are independent; each result is created, updated, unchanged or failed (with errors). "
+                + "Send managers before the people who report to them. A manager set by an administrator is kept.")
+            .RequirePermission(CorePermissions.PeopleManage);
 
         people.MapGet("/{id:guid}", PeopleEndpoints.GetPerson)
             .WithName("GetPerson")

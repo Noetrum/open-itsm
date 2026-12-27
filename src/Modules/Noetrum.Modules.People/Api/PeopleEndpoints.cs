@@ -20,6 +20,14 @@ internal static class PeopleEndpoints
         Guid id, SetManagerRequest request, PeopleService service, CancellationToken cancellationToken) =>
         ToNoContent(await service.SetManagerAsync(id, request.ManagerId, cancellationToken));
 
+    public static async Task<Results<Ok<DirectoryPeoplePage>, ValidationProblem, ProblemHttpResult>> ListDirectoryPeople(
+        Guid? after, int? limit, DirectorySyncService service, CancellationToken cancellationToken) =>
+        ToResult(await service.ListAsync(after, limit, cancellationToken));
+
+    public static async Task<Results<Ok<DirectorySyncResponse>, ValidationProblem, ProblemHttpResult>> SyncDirectoryPeople(
+        DirectorySyncRequest request, DirectorySyncService service, CancellationToken cancellationToken) =>
+        ToResult(await service.SyncAsync(request, cancellationToken));
+
     public static async Task<Ok<IReadOnlyList<GroupDto>>> ListGroups(PeopleService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListGroupsAsync(cancellationToken));
 

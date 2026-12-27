@@ -250,8 +250,8 @@ Built in milestones:
 - Catalog items with dynamic forms (built): items with their own questions, some shown only for certain answers, in a
   searchable portal catalog. Requests keep the questions and answers they were submitted with.
 - Request approval (built): a policy per catalog item, asked for on submission, with the requester's manager as an
-  approver source. People have a manager, set by administrators; reading managers from the identity provider follows
-  with the Entra connector in Phase 4.
+  approver source. People have a manager, set by administrators or read from Microsoft Entra ID by the
+  Entra connector (Phase 4).
 - Fulfilment tasks (built): an ordered list of tasks on a catalog item, opened one at a time once its request is
   approved, each for its own team. Workflow orchestration (Elsa) and a "start workflow" rule action only if tasks
   turn out not to be enough.
@@ -283,7 +283,8 @@ Built in milestones:
 - Importers from other ITSM tools.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only. Intune and
   Entra also keep the CMDB current, through batch upserts and identification rules, without waiting for
-  discovery in Phase 5.
+  discovery in Phase 5. Built so far: the Entra connector for people, managers and leavers. It runs as its own process
+  on a directory sync API that other directories can use too. Still to come for Entra: group memberships and devices.
 - IMAP mailboxes for email to ticket (needs a mail library).
 
 ### Phase 5: Asset discovery

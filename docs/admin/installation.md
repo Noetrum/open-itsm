@@ -129,7 +129,7 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `Security__BootstrapAdmins` | none | Subjects granted System Administrator so the first admin can sign in; remove once real assignments exist |
-| `Security__SubjectClaimType` | `sub` | Claim identifying a person |
+| `Security__SubjectClaimType` | `sub` | Claim identifying a person. Use `oid` with Microsoft Entra ID if you sync people; don't change it once people have signed in |
 | `Security__GroupClaimType` | `groups` | Claim listing a person's identity provider groups |
 | `Security__GroupRoleMappings__<group>` | none | Identity provider group → built-in role keys |
 | `Security__AllowPrivilegedGroupMappings` | `false` | Allow mapping groups to privileged roles |

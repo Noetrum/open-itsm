@@ -6721,6 +6721,126 @@
         }
       }
     },
+    "/api/v1/people/directory": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Integrations only: the people this integration keeps current from a directory, a page at a time, to find those the directory no longer has.",
+        "operationId": "ListDirectoryPeople",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryPeoplePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Integrations only: create, update or deactivate up to 100 people from a directory, by the subject they sign in with. Entries are applied in order and are independent; each result is created, updated, unchanged or failed (with errors). Send managers before the people who report to them. A manager set by an administrator is kept.",
+        "operationId": "SyncDirectoryPeople",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectorySyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySyncResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/people/{id}": {
       "get": {
         "tags": [
@@ -14177,6 +14297,168 @@
           }
         }
       },
+      "DirectoryPeoplePage": {
+        "required": [
+          "people",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryPersonDto"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "DirectoryPersonDto": {
+        "required": [
+          "id",
+          "issuer",
+          "subject",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DirectoryPersonEntry": {
+        "required": [
+          "subject",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "default": false
+          },
+          "managerSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DirectorySyncOutcome": {
+        "enum": [
+          "Created",
+          "Updated",
+          "Unchanged",
+          "Failed"
+        ]
+      },
+      "DirectorySyncRequest": {
+        "required": [
+          "issuer",
+          "subjectClaim",
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "subjectClaim": {
+            "type": "string"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryPersonEntry"
+            }
+          }
+        }
+      },
+      "DirectorySyncResponse": {
+        "required": [
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectorySyncResult"
+            }
+          }
+        }
+      },
+      "DirectorySyncResult": {
+        "required": [
+          "subject",
+          "outcome",
+          "personId"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/DirectorySyncOutcome"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "EventPage": {
         "required": [
           "events",
@@ -15914,7 +16196,8 @@
           "kind",
           "isActive",
           "groups",
-          "manager"
+          "manager",
+          "managerFromDirectory"
         ],
         "type": "object",
         "properties": {
@@ -15952,6 +16235,9 @@
                 "$ref": "#/components/schemas/PersonSummaryDto"
               }
             ]
+          },
+          "managerFromDirectory": {
+            "type": "boolean"
           }
         }
       },

@@ -9,7 +9,8 @@ namespace Noetrum.Authorization;
 /// Resolves permissions. People get Self-Service, roles mapped from IdP groups in configuration,
 /// the bootstrap admin role if configured, and roles from every <see cref="IRoleAssignmentSource"/>
 /// (database-backed assignments). Service principals get the permissions granted to their registered
-/// integration client (<see cref="IServiceClientSource"/>); an unregistered or disabled client gets none.
+/// integration client (<see cref="IServiceClientSource"/>); an unregistered or disabled client gets none, and
+/// neither does a deactivated person (<see cref="IAccountStatusSource"/>).
 /// A token that names catalog permissions in its <c>roles</c>/<c>scope</c> claims narrows that grant to
 /// the overlap, so a token can be down-scoped but never widened.
 /// </summary>
@@ -19,6 +20,7 @@ internal sealed class ClaimsPermissionResolver(
     BootstrapAdminTracker bootstrapTracker,
     IEnumerable<IRoleAssignmentSource> assignmentSources,
     IEnumerable<IServiceClientSource> clientSources,
+    IEnumerable<IAccountStatusSource> accountSources,
     ILogger<ClaimsPermissionResolver> logger) : IPermissionResolver
 {
     private static readonly string[] ServicePermissionClaimTypes = ["roles", "scope", "scp"];
@@ -44,6 +46,15 @@ internal sealed class ClaimsPermissionResolver(
         {
             Log.MissingSubject(logger, settings.SubjectClaimType);
             return EffectivePermissions.None;
+        }
+
+        foreach (var source in accountSources)
+        {
+            if (await source.IsDeactivatedAsync(principal, cancellationToken))
+            {
+                Log.PersonDeactivated(logger, subject);
+                return EffectivePermissions.None;
+            }
         }
 
         var roles = new List<RoleDefinition> { BuiltInRoles.SelfService };

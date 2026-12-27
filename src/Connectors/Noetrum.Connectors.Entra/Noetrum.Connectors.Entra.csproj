@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <!-- For hosting, configuration, logging and IHttpClientFactory; it serves no HTTP itself. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Only the public API's client: connectors never reference the server's modules. -->
+  <ItemGroup>
+    <ProjectReference Include="../../Noetrum.Client/Noetrum.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noetrum.Connectors.Entra.Tests" />
+    <InternalsVisibleTo Include="Noetrum.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
