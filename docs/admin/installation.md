@@ -78,6 +78,8 @@ or set `SampleData__Load=true` yourself. It loads, once:
 - **Tickets**: incidents (including a major incident), service requests, a known-error problem and changes, in
   different states, with notes, linked CIs and incident → problem → change relations. They're created through the
   normal rules and lifecycles, so SLA timers and the audit trail work; all of them are created at load time.
+- **Service catalog**: five items, two of them approved by the requester's manager, and one request waiting for that
+  approval: sign in as `user` to follow it and as `manager` to decide it.
 - **Knowledge**: published self-service and internal articles, some linked to tickets.
 
 It only loads into a database with no work items, configuration items or knowledge articles, and refuses to start
