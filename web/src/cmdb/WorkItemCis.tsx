@@ -26,7 +26,7 @@ export function WorkItemCis({ workItemId, canEdit }: { workItemId: string; canEd
           {items.error.message}
         </p>
       ) : items.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : items.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">None linked.</p>
       ) : (

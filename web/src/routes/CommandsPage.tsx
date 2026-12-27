@@ -137,7 +137,7 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
 function EditWorkItemCommand({ actionKey, onDone }: { actionKey: string; onDone: () => void }) {
   const action = useWorkItemCommand(actionKey);
   const remove = useDeleteWorkItemCommand();
-  if (action.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (action.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (action.isError) return <p role="alert">{action.error.message}</p>;
   return (
     <div className="grid gap-3">
@@ -179,7 +179,7 @@ export function CommandsPage() {
         <Card>{editing === "new" ? <WorkItemCommandForm onDone={() => setEditing(null)} /> : <EditWorkItemCommand key={editing} actionKey={editing} onDone={() => setEditing(null)} />}</Card>
       )}
       {actions.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : actions.isError ? (
         <p role="alert" className="text-destructive">
           {actions.error.message}
@@ -194,7 +194,7 @@ export function CommandsPage() {
               <TableHead>Type</TableHead>
               <TableHead>Sets</TableHead>
               <TableHead>Order</TableHead>
-              <TableHead />
+              <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

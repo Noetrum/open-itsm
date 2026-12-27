@@ -1,3 +1,5 @@
+import { FieldError } from "@/forms/FieldError";
+import { invalidProps } from "@/forms/invalidProps";
 import { useState } from "react";
 import type { Article, ArticleRequest, Choice } from "@/api/queries";
 import { Button } from "@/components/ui/button";
@@ -48,17 +50,17 @@ export function ArticleForm({
     >
       <div className="grid gap-1.5">
         <Label htmlFor="article-title">Title</Label>
-        <Input id="article-title" value={title} maxLength={articleLimits.title} onChange={(e) => setTitle(e.target.value)} aria-invalid={!!shown.title} />
-        {shown.title && <p className="text-sm text-destructive">{shown.title}</p>}
+        <Input id="article-title" value={title} maxLength={articleLimits.title} onChange={(e) => setTitle(e.target.value)} {...invalidProps("article-title", shown.title)} />
+        <FieldError id="article-title" message={shown.title} />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="article-summary">Summary (optional)</Label>
-        <Input id="article-summary" value={summary} maxLength={articleLimits.summary} onChange={(e) => setSummary(e.target.value)} aria-invalid={!!shown.summary} />
-        {shown.summary && <p className="text-sm text-destructive">{shown.summary}</p>}
+        <Input id="article-summary" value={summary} maxLength={articleLimits.summary} onChange={(e) => setSummary(e.target.value)} {...invalidProps("article-summary", shown.summary)} />
+        <FieldError id="article-summary" message={shown.summary} />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="article-category">Category</Label>
-        <select id="article-category" className="h-9 rounded-md border bg-background px-2 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select id="article-category" {...invalidProps("article-category", shown.category)} className="h-9 rounded-md border bg-background px-2 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">None</option>
           {offered.map((c) => (
             <option key={c.key} value={c.key}>
@@ -66,7 +68,7 @@ export function ArticleForm({
             </option>
           ))}
         </select>
-        {shown.category && <p className="text-sm text-destructive">{shown.category}</p>}
+        <FieldError id="article-category" message={shown.category} />
       </div>
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between gap-2">
@@ -84,15 +86,14 @@ export function ArticleForm({
             value={body}
             maxLength={articleLimits.body}
             onChange={(e) => setBody(e.target.value)}
-            aria-invalid={!!shown.body}
-            aria-describedby="article-body-hint"
+            {...invalidProps("article-body", shown.body, "article-body-hint")}
           />
         )}
         <p id="article-body-hint" className="text-xs text-muted-foreground">
           Markdown: # headings, **bold**, *italic*, lists, `code`, tables and [links](https://example.com). HTML shows as text; images
           aren&apos;t shown.
         </p>
-        {shown.body && <p className="text-sm text-destructive">{shown.body}</p>}
+        <FieldError id="article-body" message={shown.body} />
       </div>
       <fieldset className="grid gap-1.5">
         <legend className="text-sm font-medium">Audience</legend>

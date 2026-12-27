@@ -139,7 +139,7 @@ export function MetadataPackagePage() {
           id="package-file"
           type="file"
           accept=".json,application/json"
-          className="text-sm"
+          className="w-full min-w-0 text-sm"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) void load(file);

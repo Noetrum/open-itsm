@@ -1,3 +1,5 @@
+import { FieldError } from "@/forms/FieldError";
+import { invalidProps } from "@/forms/invalidProps";
 import { useState, type FormEvent } from "react";
 import { ApiError, type ResolvedType, type WorkItem } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
@@ -140,25 +142,25 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="edit-status">Status</Label>
-          <Select id="edit-status" value={status} aria-invalid={errors.status ? true : undefined} onChange={(e) => setStatus(e.target.value)}>
+          <Select id="edit-status" value={status} {...invalidProps("edit-status", errors.status)} onChange={(e) => setStatus(e.target.value)}>
             {options.map((o) => (
               <option key={o.key} value={o.key}>
                 {o.label}
               </option>
             ))}
           </Select>
-          {errors.status && <p className="text-sm text-destructive">{errors.status}</p>}
+          <FieldError id="edit-status" message={errors.status} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="edit-priority">Priority</Label>
-          <Select id="edit-priority" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
+          <Select id="edit-priority" value={priority} {...invalidProps("edit-priority", errors.priority)} onChange={(e) => setPriority(Number(e.target.value))}>
             {priorities.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>
             ))}
           </Select>
-          {errors.priority && <p className="text-sm text-destructive">{errors.priority}</p>}
+          <FieldError id="edit-priority" message={errors.priority} />
         </div>
       </div>
 

@@ -168,7 +168,7 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
         </label>
       </div>
       {assignments.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : assignments.isError ? (
         <ErrorText error={assignments.error} />
       ) : assignments.data.length === 0 ? (
@@ -181,7 +181,7 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
               <TableHead>Holder</TableHead>
               <TableHead>Expires</TableHead>
               <TableHead>Assigned by</TableHead>
-              <TableHead />
+              <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

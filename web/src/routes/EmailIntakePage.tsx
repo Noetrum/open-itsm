@@ -47,7 +47,7 @@ export function EmailIntakePage() {
           {log.error.message}
         </p>
       ) : log.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">No messages.</p>
       ) : (

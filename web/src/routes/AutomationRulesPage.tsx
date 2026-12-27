@@ -22,7 +22,7 @@ export function AutomationRulesPage() {
       </div>
 
       {rules.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : rules.isError ? (
         <p role="alert" className="text-destructive">
           {rules.error.message}

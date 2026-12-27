@@ -48,7 +48,7 @@ export function ApprovalPoliciesPage() {
         </Link>
       </div>
       {policies.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : policies.isError ? (
         <p role="alert" className="text-destructive">
           {policies.error.message}
@@ -117,7 +117,7 @@ function Editor({ existing }: { existing?: { policy: ApprovalPolicy; etag: strin
   const remove = useDeleteApprovalPolicy();
   const general = generalError(save.error) ?? generalError(remove.error);
 
-  if (changeTypes.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (changeTypes.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (changeTypes.isError) {
     return (
       <p role="alert" className="text-destructive">
@@ -178,7 +178,7 @@ export function NewApprovalPolicyPage() {
 
 export function ApprovalPolicyPage({ policyKey }: { policyKey: string }) {
   const policy = useApprovalPolicy(policyKey);
-  if (policy.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (policy.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (policy.isError) {
     return (
       <p role="alert" className="text-destructive">

@@ -46,7 +46,7 @@ function Changes({ entry }: { entry: AuditEntry }) {
 
 function Results({ filter }: { filter: AuditFilter }) {
   const log = useAuditLog(filter);
-  if (log.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (log.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading…</p>;
   if (log.isError) {
     return (
       <p role="alert" className="text-sm text-destructive">

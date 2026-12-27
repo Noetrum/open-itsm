@@ -95,7 +95,7 @@ export function GroupsPage() {
       </div>
       {adding && <NewGroupForm onClose={() => setAdding(false)} />}
       {groups.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : groups.isError ? (
         <ErrorText error={groups.error} />
       ) : (
@@ -145,7 +145,7 @@ export function GroupPage({ id }: { id: string }) {
         )}
       </div>
       {group.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : group.isError ? (
         <ErrorText error={group.error} />
       ) : (

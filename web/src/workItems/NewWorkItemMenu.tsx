@@ -47,7 +47,7 @@ export function NewWorkItemMenu() {
               {types.error.message}
             </p>
           ) : types.isPending ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground">Loading…</p>
+            <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading…</p>
           ) : (
             <ul>
               {creatableTypes(types.data).map((t) => (

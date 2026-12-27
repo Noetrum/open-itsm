@@ -36,7 +36,7 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
     );
   };
 
-  if (offer.isPending || me.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (offer.isPending || me.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (offer.isError) {
     return (
       <p role="alert" className="text-destructive">

@@ -184,7 +184,7 @@ export function WebhooksPage() {
       </div>
       {adding && <NewWebhookForm onClose={() => setAdding(false)} />}
       {webhooks.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : webhooks.isError ? (
         <ErrorText error={webhooks.error} />
       ) : webhooks.data.length === 0 ? (
@@ -324,7 +324,7 @@ function Deliveries({ id }: { id: string }) {
         </div>
       </div>
       {deliveries.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : deliveries.isError ? (
         <ErrorText error={deliveries.error} />
       ) : deliveries.data.length === 0 ? (
@@ -337,7 +337,7 @@ function Deliveries({ id }: { id: string }) {
               <TableHead>Status</TableHead>
               <TableHead>Attempts</TableHead>
               <TableHead>Last result</TableHead>
-              <TableHead />
+              <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -386,7 +386,7 @@ export function WebhookPage({ id }: { id: string }) {
         <h1 className="mt-1 text-xl font-semibold">{webhook.data?.webhook.name ?? "Webhook"}</h1>
       </div>
       {webhook.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : webhook.isError ? (
         <ErrorText error={webhook.error} />
       ) : (

@@ -33,7 +33,7 @@ describe("MetadataForm", () => {
 
     await user.selectOptions(screen.getByLabelText("Priority"), "1");
 
-    expect(severityLabel()).toHaveTextContent(/^Severity \*$/);
+    expect(severityLabel()).toHaveTextContent(/^Severity \*\(required\)$/);
   });
 
   it("blocks submission until required fields are filled, then submits the record", async () => {

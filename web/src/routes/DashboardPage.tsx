@@ -123,7 +123,7 @@ export function DashboardPage() {
         </div>
       </div>
       {report.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : report.isError ? (
         <p role="alert" className="text-destructive">
           {report.error.message}

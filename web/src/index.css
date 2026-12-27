@@ -1,53 +1,55 @@
 @import "tailwindcss";
 
+/* The dark: variant follows the operating system unless a theme was chosen (theme/theme.ts sets data-theme). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) { @slot; }
+  }
+}
+
 /*
  * "Colorful, calm": neutral surfaces on a faintly tinted page, an indigo accent, and color kept for
- * meaning (status, priority, severity, SLA). Dark mode follows the operating system.
+ * meaning (status, priority, severity, SLA). Each color is light-dark(light, dark); color-scheme picks.
+ * Text, including the quiet kind, keeps 7:1 on every surface, and field borders 3:1: theme/contrast.test.ts.
  */
 @theme {
-  --color-page: oklch(0.975 0.006 265);
-  --color-background: oklch(0.995 0.002 265);
-  --color-foreground: oklch(0.22 0.025 265);
-  --color-muted: oklch(0.955 0.01 265);
-  --color-muted-foreground: oklch(0.5 0.025 265);
-  --color-border: oklch(0.9 0.015 265);
-  --color-primary: oklch(0.5 0.17 268);
-  --color-primary-foreground: oklch(0.99 0 0);
-  --color-accent: oklch(0.95 0.03 268);
-  --color-accent-foreground: oklch(0.38 0.15 268);
-  --color-nav: oklch(0.36 0.13 270);
-  --color-nav-foreground: oklch(0.97 0.01 270);
-  --color-destructive: oklch(0.55 0.2 27);
+  --color-page: light-dark(oklch(0.975 0.006 265), oklch(0.17 0.015 265));
+  --color-background: light-dark(oklch(0.995 0.002 265), oklch(0.21 0.018 265));
+  --color-foreground: light-dark(oklch(0.22 0.025 265), oklch(0.94 0.01 265));
+  --color-muted: light-dark(oklch(0.955 0.01 265), oklch(0.26 0.02 265));
+  --color-muted-foreground: light-dark(oklch(0.42 0.03 265), oklch(0.82 0.02 265));
+  --color-border: light-dark(oklch(0.9 0.015 265), oklch(0.34 0.025 265));
+  --color-input: light-dark(oklch(0.62 0.025 265), oklch(0.57 0.03 265));
+  --color-primary: light-dark(oklch(0.5 0.17 268), oklch(0.72 0.14 268));
+  --color-primary-foreground: light-dark(oklch(0.99 0 0), oklch(0.16 0.02 268));
+  --color-accent: light-dark(oklch(0.95 0.03 268), oklch(0.3 0.06 268));
+  --color-accent-foreground: light-dark(oklch(0.38 0.15 268), oklch(0.88 0.06 268));
+  --color-nav: light-dark(oklch(0.36 0.13 270), oklch(0.25 0.07 270));
+  --color-nav-foreground: light-dark(oklch(0.97 0.01 270), oklch(0.95 0.01 270));
+  --color-destructive: light-dark(oklch(0.52 0.2 27), oklch(0.72 0.16 25));
   /* Chart series, in fixed order; validated for color-vision deficiency on both surfaces. */
-  --color-series-1: #257de0;
-  --color-series-2: #f47230;
+  --color-series-1: light-dark(#257de0, #338ced);
+  --color-series-2: light-dark(#f47230, #e76624);
   --radius-md: 0.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-page: oklch(0.17 0.015 265);
-    --color-background: oklch(0.21 0.018 265);
-    --color-foreground: oklch(0.94 0.01 265);
-    --color-muted: oklch(0.26 0.02 265);
-    --color-muted-foreground: oklch(0.7 0.02 265);
-    --color-border: oklch(0.32 0.025 265);
-    --color-primary: oklch(0.68 0.15 268);
-    --color-primary-foreground: oklch(0.16 0.02 268);
-    --color-accent: oklch(0.3 0.06 268);
-    --color-accent-foreground: oklch(0.88 0.06 268);
-    --color-nav: oklch(0.25 0.07 270);
-    --color-nav-foreground: oklch(0.95 0.01 270);
-    --color-destructive: oklch(0.68 0.19 25);
-    --color-series-1: #338ced;
-    --color-series-2: #e76624;
-    color-scheme: dark;
-  }
+:root {
+  color-scheme: light dark;
+  &[data-theme="light"] { color-scheme: light; }
+  &[data-theme="dark"] { color-scheme: dark; }
 }
 
 /* Tailwind's default border color is the text color; ours is the quiet one, unless a class says otherwise. */
 @layer base {
   *, ::before, ::after { border-color: var(--color-border); }
+  /* A field's edge is what shows it's a field, so it has to stand out more than a card's. */
+  input, select, textarea { border-color: var(--color-input); }
+  ::placeholder { color: var(--color-muted-foreground); opacity: 1; }
+  :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  header :focus-visible { outline-color: var(--color-nav-foreground); }
+  /* Focused by the app after navigation, to say where you are; not something to operate. */
+  main:focus, h1[tabindex="-1"]:focus { outline: none; }
 }
 
 body {

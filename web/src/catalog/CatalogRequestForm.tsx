@@ -1,3 +1,4 @@
+import { invalidProps } from "@/forms/invalidProps";
 import { useState, type FormEvent } from "react";
 import type { CatalogOffer, SubmitCatalogRequest } from "@/api/catalog";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export function CatalogRequestForm({ offer, canReadPeople, submitting, serverErr
         required={offer.requiresJustification}
         message={errors.businessJustification}
       >
-        <Textarea id="justification" value={justification} aria-invalid={errors.businessJustification !== undefined || undefined} onChange={(e) => setJustification(e.target.value)} />
+        <Textarea id="justification" value={justification} aria-required={offer.requiresJustification || undefined} {...invalidProps("justification", errors.businessJustification)} onChange={(e) => setJustification(e.target.value)} />
       </FormRow>
       {general.length > 0 && (
         <div role="alert" className="grid gap-1 text-sm text-destructive">

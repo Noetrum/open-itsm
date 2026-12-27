@@ -63,7 +63,7 @@ export function NewSlaCalendarPage() {
 
 export function SlaCalendarPage({ calendarKey }: { calendarKey: string }) {
   const calendar = useSlaCalendar(calendarKey);
-  if (calendar.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (calendar.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (calendar.isError) {
     return (
       <p role="alert" className="text-destructive">

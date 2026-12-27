@@ -27,7 +27,7 @@ export function PortalPage() {
             {types.error.message}
           </p>
         ) : types.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p role="status" className="text-muted-foreground">Loading…</p>
         ) : (
           <Catalog sections={sections} />
         )}
@@ -55,7 +55,7 @@ export function PortalPage() {
             {(person.error ?? requests.error)?.message}
           </p>
         ) : requests.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p role="status" className="text-muted-foreground">Loading…</p>
         ) : (
           <>
             <MyRequests items={items} />

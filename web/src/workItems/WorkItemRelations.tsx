@@ -44,7 +44,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
           {relations.error.message}
         </p>
       ) : relations.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       ) : relations.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">None.</p>
       ) : (

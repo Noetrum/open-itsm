@@ -1,4 +1,8 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { useRef } from "react";
+import { focusFirstError } from "@/a11y/focusFirstError";
+import { usePageAnnouncements } from "@/a11y/usePageAnnouncements";
+import { ThemeSelect } from "@/theme/ThemeSelect";
 import { useMe, useMyApprovals, useUnreadNotificationCount } from "@/api/queries";
 import { canApprove } from "@/workItems/approvalModel";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
@@ -186,10 +190,22 @@ function Logo() {
   return <img src="/noetrum.svg" alt="" className="size-6" />;
 }
 
+/** The page area: where the skip link goes, and where a new page or a form's mistakes are announced. */
+function Main() {
+  const main = useRef<HTMLElement>(null);
+  // The resolved location, not the requested one: the old page stays up while the new one's code loads.
+  usePageAnnouncements(main, useRouterState({ select: (s) => s.resolvedLocation?.pathname }));
+  return (
+    <main id="main" ref={main} tabIndex={-1} onSubmit={focusFirstError} className="mx-auto max-w-6xl px-6 py-6">
+      <Outlet />
+    </main>
+  );
+}
+
 export function RootLayout() {
   const { state, signIn, signOut } = useAuth();
 
-  if (state.status === "loading") return <p className="p-8 text-muted-foreground">Signing in…</p>;
+  if (state.status === "loading") return <p role="status" className="p-8 text-muted-foreground">Signing in…</p>;
 
   if (state.status === "signedOut") {
     return (
@@ -213,8 +229,16 @@ export function RootLayout() {
 
   return (
     <div className="min-h-screen">
+      {/* A button rather than a #main link, which the router would treat as navigation. */}
+      <button
+        type="button"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground"
+        onClick={() => document.getElementById("main")?.focus()}
+      >
+        Skip to content
+      </button>
       <header className="bg-nav text-nav-foreground shadow-sm">
-        <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-6 py-2.5">
+        <nav aria-label="Main" className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-6 py-2.5">
           <span className="mr-4 flex items-center gap-2 font-semibold">
             <Logo />
             Noetrum
@@ -225,23 +249,24 @@ export function RootLayout() {
           <NotificationsLink />
           <AutomationLink />
           <DashboardLink />
-              <SlaLink />
-              <CommandsLink />
-              <MetadataPackageLink />
-              <AuditLink />
-              <IntegrationsLink />
-              <RolesLink />
+          <SlaLink />
+          <CommandsLink />
+          <MetadataPackageLink />
+          <AuditLink />
+          <IntegrationsLink />
+          <RolesLink />
           <ApprovalPoliciesLink />
           <CatalogLink />
-          <span className="ml-auto text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
-          <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10" onClick={() => void signOut()}>
-            Sign out
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
+            <ThemeSelect />
+            <Button variant="ghost" size="sm" className="text-nav-foreground hover:bg-white/10 focus-visible:outline-nav-foreground" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </div>
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-6">
-        <Outlet />
-      </main>
+      <Main />
     </div>
   );
 }

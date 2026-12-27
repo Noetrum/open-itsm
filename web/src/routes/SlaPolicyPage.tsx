@@ -22,7 +22,7 @@ function Editor({ existing }: { existing?: { policy: SlaPolicy; etag: string | u
   const remove = useDeleteSlaPolicy();
   const general = generalError(save.error) ?? generalError(remove.error);
 
-  if (calendars.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (calendars.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (calendars.isError) {
     return (
       <p role="alert" className="text-destructive">
@@ -85,7 +85,7 @@ export function NewSlaPolicyPage() {
 
 export function SlaPolicyPage({ policyKey }: { policyKey: string }) {
   const policy = useSlaPolicy(policyKey);
-  if (policy.isPending) return <p className="text-muted-foreground">Loading…</p>;
+  if (policy.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (policy.isError) {
     return (
       <p role="alert" className="text-destructive">

@@ -266,6 +266,13 @@ Built in milestones:
 - Change requests with CAB approvals (built in Phase 2), a change calendar (built: by day, flagging
   overlapping windows) and risk assessment (built: questions as fields, scored by a
   set-fields rule).
+- Accessibility (first pass built): the web app aims for WCAG 2.1 AA, the standard the ADA's
+  web rule for state and local government names. Built: contrast checked by tests, page titles, a skip link, focus after
+  navigation and on form mistakes, and layouts that work at 320 pixels wide. Still to come, before the first
+  release: a manual pass with screen readers (NVDA, VoiceOver), automated browser checks in CI, and a published
+  conformance report (VPAT).
+- Light and dark themes (built): follows the operating system, or a choice kept in the browser. Keeping the choice
+  with the person, so it follows them between devices, comes with other personal preferences if there's demand.
 
 ### Phase 4: Reporting and connectors
 

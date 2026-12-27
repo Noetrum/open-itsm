@@ -223,7 +223,7 @@ export function WorkItemsPage() {
       )}
 
       {query.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <p role="status" className="text-muted-foreground">Loading…</p>
       ) : query.isError ? (
         <p role="alert" className="text-destructive">
           {query.error.message}
