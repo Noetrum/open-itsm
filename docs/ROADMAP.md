@@ -216,9 +216,9 @@ Built in milestones:
   their author, a review step, and revisions for published articles with history. Articles link
   to the work items they help with, and requesters see linked public articles in the portal.
   Categories come from an admin-edited value list.
-- CMDB core (built): configuration items typed by Metadata (Computer, Server, Application and
-  derived types, with validated extension fields and rules); directed relationships; links from
-  work items, respecting work item access; `cmdb.read`/`cmdb.manage` and a CMDB Manager role.
+- CMDB core (built): configuration items typed by Metadata (computers, servers, mobile devices, applications,
+  cloud resources, certificates and more, and derived types, with validated extension fields and rules, owners,
+  lifecycle dates and recovery targets); directed relationships; links from work items, respecting work item access; `cmdb.read`/`cmdb.manage` and a CMDB Manager role.
   Web: a CMDB page, item pages with relationships, and configuration items on work items; item forms
   edit the type's extension fields with its rules applied live. Integrations sync items by their own
   ids, and `ci.*` events reach clients that also hold `cmdb.read`, and CMDB Managers import CSV

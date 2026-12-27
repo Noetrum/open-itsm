@@ -14,9 +14,13 @@ built-in fields and you can derive your own (`laptop` from Computer, `database_s
 | Hardware | | Abstract: physical or virtual equipment |
 | Computer | Hardware | Desktops, laptops and other end-user devices |
 | Server | Computer | Physical and virtual servers |
+| Hypervisor Host | Server | Servers that run virtual machines |
+| Mobile Device | Computer | Phones and tablets |
 | Network Device | Hardware | Routers, switches, firewalls, load balancers, access points |
 | Application | | Installed or hosted software |
 | Database | Application | Database instances |
+| Cloud Resource | | Anything run by a cloud provider: app services, storage accounts, managed databases |
+| Certificate | | TLS and signing certificates, and when they expire |
 | Business Service | | A service as the business sees it (email, payroll), which the other items support |
 
 Model business services and relate the applications, databases and servers behind them (*Payroll* **depends on**
@@ -29,24 +33,34 @@ in CSV imports and in identification rules, and admins can add rules to them):
 
 | On | Fields |
 | --- | --- |
-| Every CI | Environment (Production, Staging, Test, Development, Disaster recovery), Business criticality (tiers 1-4), Business owner, Location |
+| Every CI | Environment (Production, Staging, Test, Development, Disaster recovery), Business criticality (tiers 1-4), Business owner, Technical owner, Location, Lifecycle stage, In service since, Support ends, Retired on |
 | Hardware | Asset tag, Serial number, Manufacturer, Model, Host name, IP address, MAC address, Purchased, Warranty expires |
-| Computer | Used by, Operating system, OS version |
+| Computer | Used by, Operating system, OS version, Disk (GB) |
 | Server | CPU cores, Memory (GB), Virtual machine |
+| Hypervisor Host | Hypervisor, Cluster (plus the Server fields) |
+| Mobile Device | IMEI, Phone number (plus the Computer fields) |
 | Network Device | Role (router, switch, firewall, ...), Firmware version |
-| Application | Vendor, Version, URL |
+| Application | Vendor, Version, URL, Data classification (Public, Internal, Confidential, Restricted), Recovery time and recovery point objectives |
 | Database | Engine (plus the Application fields) |
-| Business Service | Customer facing, Service hours |
+| Cloud Resource | Provider, Account or subscription, Resource type, Resource ID |
+| Certificate | Subject, Issuer, Thumbprint, Expires |
+| Business Service | Customer facing, Service hours, Recovery time and recovery point objectives |
 
-Serial number, asset tag, host name and IP and MAC addresses are marked indexed, since syncs and searches look items
-up by them. The value lists (`ci_environment`, `ci_criticality`, `ci_network_role`) are yours to edit. These fields
-are added at startup when missing; if you already had a field with the same key, yours is kept.
+Serial number, asset tag, host name, IP and MAC addresses, IMEI, resource ID and thumbprint are marked indexed, since syncs and searches look items
+up by them. The value lists (`ci_environment`, `ci_criticality`, `ci_lifecycle_stage`,
+`ci_data_classification`, `ci_cloud_provider`, `ci_network_role`) are yours to edit. These fields
+are added at startup when missing; if you already had a field or type with the same key, yours is kept.
+A type of yours that has a built-in type's key doesn't get the built-in type's own fields.
 
 ### Status
 
 Every CI also has a name, a description, a support group and a status: **Active** (in service), **Inactive** (in stock, under
 maintenance) or **Retired** (decommissioned; kept with its relationships and links for history). Retire items
 instead of deleting them. Retired items can't gain relationships or new ticket links.
+
+**Lifecycle stage** says more: Planned, On order, In stock, In use, In maintenance, Awaiting disposal or Disposed, from
+a list you can edit. It is information only. Changing it doesn't change the status, and only the status affects
+what can be done with an item.
 
 ## Relationships
 

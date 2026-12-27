@@ -61,7 +61,7 @@ public sealed class SampleDataTests : IClassFixture<PostgresFixture>, IDisposabl
         Assert.False(string.IsNullOrEmpty(laptop["itil"]!["businessJustification"]?.GetValue<string>()));
 
         var cis = (await DeskManager.GetJsonAsync<JsonObject>("/api/v1/cmdb/items?limit=100"))["items"]!.AsArray();
-        Assert.Equal(39, cis.Count);
+        Assert.Equal(43, cis.Count);
         var server = cis.Single(c => c!["name"]!.GetValue<string>() == "srv-db-01")!;
         var serverDetail = await DeskManager.GetJsonAsync<JsonObject>($"/api/v1/cmdb/items/{server["id"]}");
         Assert.Equal("SN-SRVDB01-2025", serverDetail["ext"]!["serial_number"]!.GetValue<string>());

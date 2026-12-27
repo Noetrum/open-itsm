@@ -87,10 +87,19 @@ public sealed class TypeHierarchy
 
         foreach (var type in types)
         {
-            if (!nodes.TryAdd(type.Key, new TypeNode(type.Key, type.Name, type.Description, type.Family, type.ParentKey, type.IsAbstract, IsCore: false)))
+            if (nodes.TryGetValue(type.Key, out var existing))
             {
-                throw new InvalidOperationException($"Type key '{type.Key}' is defined more than once.");
+                if (!existing.IsCore || !CoreTypes.AddedLater.Contains(type.Key))
+                {
+                    throw new InvalidOperationException($"Type key '{type.Key}' is defined more than once.");
+                }
+
+                // As with lists: this core type came after administrators could have used its key. Records were saved against the admin
+                // type, so it keeps winning.
+                problems.Add($"Type '{type.Key}' shadows a built-in type with the same key.");
             }
+
+            nodes[type.Key] = new TypeNode(type.Key, type.Name, type.Description, type.Family, type.ParentKey, type.IsAbstract, IsCore: false);
         }
 
         foreach (var node in nodes.Values)
