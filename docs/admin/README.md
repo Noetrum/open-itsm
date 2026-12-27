@@ -18,6 +18,7 @@ in each admin page's header).
 | [Configuration management (CMDB)](cmdb.md) | Configuration items, relationships, import, identification rules |
 | [Email and alerts](email-and-alerts.md) | Email intake, outgoing email, monitoring alerts |
 | [Integrations](integrations.md) | Integration clients, API keys, allowed networks and origins, webhooks, the event feed |
+| [Microsoft Entra connector](entra-connector.md) | Syncing people, managers and leavers from Microsoft Entra ID |
 | [Accessibility and themes](accessibility.md) | What the web app supports, contrast, the light and dark themes |
 | [Operations](operations.md) | Health checks, logging, background workers, retention, backups, upgrades |
 

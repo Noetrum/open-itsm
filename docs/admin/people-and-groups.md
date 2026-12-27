@@ -3,7 +3,8 @@
 ## People
 
 People come from your identity provider: a person record is created the first time someone signs in, and their
-name, email and linked group memberships are refreshed from later sign-ins. There is no local password. A person
+name, email and linked group memberships are refreshed from later sign-ins. The [Entra connector](entra-connector.md) can
+create people before they sign in and deactivate those who leave. There is no local password. A person
 only has the Self-Service role until someone assigns more (see [Roles and access](access.md)).
 
 Anyone holding `people.read` (agents, managers, admins) can look people up by name; they see limited fields (name,
@@ -18,7 +19,8 @@ Setting managers decides who can approve, so `people.manage` is a privileged per
 only be assigned with an expiry. Nobody can change their own manager or make themselves someone's manager, and a
 reporting line can't loop. Without a manager, requests that need one are refused rather than let through.
 
-Managers aren't read from the identity provider yet. Scripts can set them with `PUT /api/v1/people/{id}/manager`.
+The [Entra connector](entra-connector.md) can set managers from Microsoft Entra ID. It never replaces one an administrator
+chose. Scripts can set them with `PUT /api/v1/people/{id}/manager`.
 
 ## Groups
 

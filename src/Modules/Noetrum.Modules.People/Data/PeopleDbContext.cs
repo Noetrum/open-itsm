@@ -31,7 +31,9 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
             person.Property(p => p.Kind).HasConversion<string>().HasMaxLength(32);
             person.Property(p => p.DisplayName).HasMaxLength(Person.DisplayNameMaxLength);
             person.Property(p => p.Email).HasMaxLength(Person.EmailMaxLength);
+            person.Property(p => p.DirectorySource).HasMaxLength(Person.DirectorySourceMaxLength);
             person.HasIndex(p => new { p.Issuer, p.Subject }).IsUnique();
+            person.HasIndex(p => new { p.DirectorySource, p.Id });
 
             // Audit entries name actors by subject alone; the timeline resolves them to display names.
             person.HasIndex(p => p.Subject);

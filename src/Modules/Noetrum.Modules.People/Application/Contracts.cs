@@ -7,8 +7,10 @@ namespace Noetrum.Modules.People.Application;
 public sealed record PersonDto(Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive);
 
 /// <param name="Manager">Who they report to, or null when none is recorded.</param>
+/// <param name="ManagerFromDirectory">A directory sync set the manager and may change it. One set by an administrator stays until they clear it.</param>
 public sealed record PersonDetailDto(
-    Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive, IReadOnlyList<GroupSummaryDto> Groups, PersonSummaryDto? Manager);
+    Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive, IReadOnlyList<GroupSummaryDto> Groups, PersonSummaryDto? Manager,
+    bool ManagerFromDirectory);
 
 public sealed record PersonSummaryDto(Guid Id, string DisplayName);
 

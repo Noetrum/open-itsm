@@ -113,6 +113,7 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
             if (!_usesDatabase)
             {
                 services.RemoveAll<IRoleAssignmentSource>();
+                services.RemoveAll<IAccountStatusSource>();
                 services.RemoveAll<IAllowListStore>();
                 services.AddSingleton<IAllowListStore>(new InMemoryAllowListStore([.. _origins], [.. _networks]));
                 services.RemoveAll<IServiceClientSource>();

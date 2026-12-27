@@ -12,7 +12,7 @@ import { SearchBox } from "@/workItems/SearchBox";
 
 const back = "text-sm text-muted-foreground underline-offset-4 hover:underline";
 
-/** Finds people. They come from sign-in, so there's nothing to add here. */
+/** Finds people. They come from sign-in or a directory sync, so there's nothing to add here. */
 export function PeoplePage() {
   const [search, setSearch] = useState("");
   const found = usePeopleSearch(search);
@@ -26,7 +26,7 @@ export function PeoplePage() {
         <h1 className="mt-1 text-xl font-semibold">
           People <HelpLink topic="people" />
         </h1>
-        <p className="text-sm text-muted-foreground">People appear when they first sign in. Open someone to see their groups and set their manager.</p>
+        <p className="text-sm text-muted-foreground">People appear when they first sign in, or earlier if they&apos;re synced from a directory. Open someone to see their groups and set their manager.</p>
       </div>
       <SearchBox id="people-search" label="Find a person" onSearch={setSearch} placeholder="Name" />
       {search !== "" &&
@@ -95,7 +95,7 @@ export function PersonPage({ id }: { id: string }) {
     );
   }
 
-  const { displayName, email, isActive, groups, manager, kind } = person.data;
+  const { displayName, email, isActive, groups, manager, managerFromDirectory, kind } = person.data;
   return (
     <section className="mx-auto grid max-w-2xl gap-4">
       <div>
@@ -113,6 +113,11 @@ export function PersonPage({ id }: { id: string }) {
           <div>
             <h2 className="font-medium">Manager</h2>
             <p className="text-xs text-muted-foreground">Asked to approve this person&apos;s requests when a catalog item needs their manager&apos;s approval.</p>
+            {managerFromDirectory && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Set by the directory sync, which keeps it up to date.{canManage && " A manager you save here stays until you remove it."}
+              </p>
+            )}
           </div>
           {canManage ? (
             // Keyed so the form starts from the saved manager after each change.

@@ -48,6 +48,11 @@ public sealed partial class PersonProvisioner(
             LogRace(logger);
             db.ChangeTracker.Clear();
             person = await db.Persons.SingleAsync(p => p.Issuer == profile.Issuer && p.Subject == profile.Subject, cancellationToken);
+            if (!person.IsActive)
+            {
+                LogInactive(logger, person.Id);
+                return null;
+            }
         }
 
         var groupIds = await db.Memberships.AsNoTracking()
@@ -74,7 +79,9 @@ public sealed partial class PersonProvisioner(
 
     private void RefreshProfile(Person person, SignInProfile profile, DateTimeOffset now)
     {
-        if (person.DisplayName != profile.DisplayName || person.Email != profile.Email || person.EmailVerified != profile.EmailVerified)
+        // A synced person's details come from the directory; the token's could differ, and the two would keep undoing each other.
+        if (person.DirectorySource is null &&
+            (person.DisplayName != profile.DisplayName || person.Email != profile.Email || person.EmailVerified != profile.EmailVerified))
         {
             person.UpdateProfile(profile.DisplayName, profile.Email, profile.EmailVerified);
         }

@@ -11,6 +11,7 @@ public sealed class Person
     public const int EmailMaxLength = 320;
     public const int SubjectMaxLength = 255;
     public const int IssuerMaxLength = 500;
+    public const int DirectorySourceMaxLength = 255;
 
     private Person(Guid id, string issuer, string subject, PersonKind kind, string displayName, string? email, DateTimeOffset createdAt)
     {
@@ -47,8 +48,14 @@ public sealed class Person
 
     public bool IsActive { get; private set; }
 
-    /// <summary>Who they report to, set by an administrator. Approval policies can send requests to this person.</summary>
+    /// <summary>Who they report to. Approval policies can send requests to this person.</summary>
     public Guid? ManagerId { get; private set; }
+
+    /// <summary>The manager came from a directory sync, which may change it. One set by an administrator stays until they clear it.</summary>
+    public bool ManagerFromDirectory { get; private set; }
+
+    /// <summary>Client id of the integration that keeps this person current from a directory; null when only sign-ins do.</summary>
+    public string? DirectorySource { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private init; }
 
@@ -69,7 +76,15 @@ public sealed class Person
         EmailVerified = email is not null && emailVerified;
     }
 
-    public void SetManager(Guid? managerId) => ManagerId = managerId;
+    public void SetManager(Guid? managerId, bool fromDirectory = false)
+    {
+        ManagerId = managerId;
+        ManagerFromDirectory = fromDirectory && managerId is not null;
+    }
+
+    public void ManageFromDirectory(string source) => DirectorySource = source;
+
+    public void SetActive(bool isActive) => IsActive = isActive;
 
     public void MarkSeen(DateTimeOffset now) => LastSeenAt = now;
 

@@ -22,6 +22,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 1005, Level = LogLevel.Warning, Message = "Integration client {ClientId} isn't registered or is disabled; granting no permissions")]
     public static partial void ServiceClientNotRegistered(ILogger logger, string clientId);
 
+    [LoggerMessage(EventId = 1006, Level = LogLevel.Warning, Message = "{Subject} was deactivated; granting no permissions")]
+    public static partial void PersonDeactivated(ILogger logger, string subject);
+
     [LoggerMessage(EventId = 1010, Level = LogLevel.Warning, Message = "Permission {Permission} denied for {Subject} on {Endpoint}")]
     public static partial void PermissionDenied(ILogger logger, string permission, string subject, string endpoint);
 

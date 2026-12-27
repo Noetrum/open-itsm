@@ -28,6 +28,8 @@ The sample Keycloak realm in `deploy/keycloak/noetrum-realm.json` is a working e
 ### Microsoft Entra ID notes
 
 - Expose an API on the API app registration and grant the web app's registration delegated access to it.
+- To use the [Entra connector](entra-connector.md), set `Security__SubjectClaimType=oid` before anyone signs in: `sub` differs
+  per app, so people synced from Entra couldn't be matched to their sign-ins.
 - Group claims carry group object ids by default. Use those ids as the keys of `Security__GroupRoleMappings` and
   as groups' identity provider ids.
 - Entra work accounts don't send `email_verified`. If you use [email intake](email-and-alerts.md#email-intake) with

@@ -1387,6 +1387,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Integrations only: the people this integration keeps current from a directory, a page at a time, to find those the directory no longer has. */
+        get: operations["ListDirectoryPeople"];
+        put?: never;
+        /** Integrations only: create, update or deactivate up to 100 people from a directory, by the subject they sign in with. Entries are applied in order and are independent; each result is created, updated, unchanged or failed (with errors). Send managers before the people who report to them. A manager set by an administrator is kept. */
+        post: operations["SyncDirectoryPeople"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/people/{id}": {
         parameters: {
             query?: never;
@@ -2929,6 +2947,46 @@ export interface components {
             verdict: null | components["schemas"]["ApprovalVerdict"];
             comment?: null | string;
         };
+        DirectoryPeoplePage: {
+            people: components["schemas"]["DirectoryPersonDto"][];
+            /** Format: uuid */
+            next: null | string;
+        };
+        DirectoryPersonDto: {
+            /** Format: uuid */
+            id: string;
+            issuer: string;
+            subject: string;
+            isActive: boolean;
+        };
+        DirectoryPersonEntry: {
+            subject: string;
+            isActive: boolean;
+            displayName?: null | string;
+            email?: null | string;
+            /** @default false */
+            emailVerified: boolean;
+            managerSubject?: null | string;
+        };
+        /** @enum {unknown} */
+        DirectorySyncOutcome: "Created" | "Updated" | "Unchanged" | "Failed";
+        DirectorySyncRequest: {
+            issuer: string;
+            subjectClaim: string;
+            people: components["schemas"]["DirectoryPersonEntry"][];
+        };
+        DirectorySyncResponse: {
+            people: components["schemas"]["DirectorySyncResult"][];
+        };
+        DirectorySyncResult: {
+            subject: string;
+            outcome: components["schemas"]["DirectorySyncOutcome"];
+            /** Format: uuid */
+            personId: null | string;
+            errors?: null | {
+                [key: string]: string[];
+            };
+        };
         EventPage: {
             events: components["schemas"]["CloudEventDto"][];
             /** Format: int64 */
@@ -3355,6 +3413,7 @@ export interface components {
             isActive: boolean;
             groups: components["schemas"]["GroupSummaryDto"][];
             manager: null | components["schemas"]["PersonSummaryDto"];
+            managerFromDirectory: boolean;
         };
         PersonDto: {
             /** Format: uuid */
@@ -8846,6 +8905,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListDirectoryPeople: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryPeoplePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SyncDirectoryPeople: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectorySyncRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorySyncResponse"];
                 };
             };
             /** @description Bad Request */

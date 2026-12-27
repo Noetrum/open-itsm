@@ -73,7 +73,7 @@ public sealed class CorePermissions : IPermissionSource
         new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
-        new(PeopleManage, "Edit people records, such as who they report to. Privileged because approvals can go to someone's manager.", IsScoped: false, IsPrivileged: true),
+        new(PeopleManage, "Edit people records, such as who they report to. Integrations can also sync people from a directory, which creates and deactivates them. Privileged because approvals can go to someone's manager.", IsScoped: false, IsPrivileged: true),
         new(GroupsManage, "Create groups and manage membership.", IsScoped: false, IsPrivileged: true),
 
         new(ReportsRead, "Run reports and dashboards.", IsScoped: true),
