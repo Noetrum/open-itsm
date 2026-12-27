@@ -2384,8 +2384,8 @@ export interface components {
         AuditActorKind: "User" | "Service" | "System" | "Rule" | "Automation";
         AuditChangeDto: {
             path: string;
-            old: null | components["schemas"]["JsonNode"];
-            new: null | components["schemas"]["JsonNode"];
+            old: unknown;
+            new: unknown;
             ruleKey: null | string;
         };
         AuditEntryDto: {
@@ -2516,7 +2516,7 @@ export interface components {
             key: string;
             label: string;
             type: components["schemas"]["CatalogQuestionType"];
-            value: components["schemas"]["JsonNode"];
+            value: unknown;
             text: string;
         };
         CatalogItemDto: {
@@ -3111,7 +3111,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        JsonNode: unknown;
         /** @description A JSON object with arbitrary properties. */
         JsonObject: {
             [key: string]: unknown;
@@ -3403,8 +3402,8 @@ export interface components {
         RuleApplication: {
             ruleKey: string;
             path: string;
-            previous: null | components["schemas"]["JsonNode"];
-            value: null | components["schemas"]["JsonNode"];
+            previous: unknown;
+            value: unknown;
         };
         RuleDefinitionDto: {
             ruleKey: string;
@@ -3413,7 +3412,7 @@ export interface components {
             condition: null | components["schemas"]["JsonObject"];
             message: null | string;
             fieldKey: null | string;
-            value: null | components["schemas"]["JsonNode"];
+            value: unknown;
             assignments: null | components["schemas"]["JsonObject"];
             allowedOptions: string[];
             /** Format: int32 */
@@ -3434,7 +3433,7 @@ export interface components {
             fieldKey: null | string;
             /** Format: int32 */
             priority: number;
-            value: null | components["schemas"]["JsonNode"];
+            value: unknown;
             assignments: null | components["schemas"]["JsonObject"];
             allowedOptions: string[];
         };
@@ -3567,8 +3566,8 @@ export interface components {
         TimelineActorKind: "Person" | "Integration" | "Automation" | "System";
         TimelineChangeDto: {
             field: string;
-            old: null | components["schemas"]["JsonNode"];
-            new: null | components["schemas"]["JsonNode"];
+            old: unknown;
+            new: unknown;
             oldDisplay: null | string;
             newDisplay: null | string;
             ruleKey: null | string;

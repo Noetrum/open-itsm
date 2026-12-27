@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Noetrum.Api.Conventions;
 using Noetrum.Api.Conventions.Idempotency;
@@ -38,12 +40,18 @@ public static class NoetrumHostExtensions
         services.AddSingleton<IAuditActorAccessor, HttpAuditActorAccessor>();
         services.AddApiConventions();
         services.AddIdempotency(configuration);
-        services.AddOpenApi(options => options
-            .AddDocumentTransformer<ApiDocumentTransformer>()
-            .AddDocumentTransformer<SharedEnumSchemaTransformer>()
-            .AddOperationTransformer<IdempotencyKeyOperationTransformer>()
-            .AddOperationTransformer<ProblemResponsesOperationTransformer>()
-            .AddSchemaTransformer<JsonObjectSchemaTransformer>());
+        services.AddOpenApi(options =>
+        {
+            // Any JSON value has no shape worth naming; inline, client generators see it as "anything", not as an empty object.
+            options.CreateSchemaReferenceId = type => type.Type == typeof(JsonNode) ? null : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            options
+                .AddDocumentTransformer<ApiDocumentTransformer>()
+                .AddDocumentTransformer<SharedEnumSchemaTransformer>()
+                .AddOperationTransformer<IdempotencyKeyOperationTransformer>()
+                .AddOperationTransformer<ProblemResponsesOperationTransformer>()
+                .AddSchemaTransformer<ProblemMessageSchemaTransformer>()
+                .AddSchemaTransformer<JsonObjectSchemaTransformer>();
+        });
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ServiceDefaultsExtensions.ReadyTag]);
 
         services.AddOptions<ApiDocsOptions>().BindConfiguration(ApiDocsOptions.SectionName);

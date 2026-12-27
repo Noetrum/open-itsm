@@ -19,5 +19,5 @@ if (etag) {
 - Requests refused with 429 are sent again after `Retry-After` (twice by default, waiting at most 30 seconds).
 - `unwrap` throws `NoetrumApiError` with the problem details (`status`, `detail`, field `errors`).
 
-Not yet published to npm. In this repository, `pnpm generate:api` (in `web/`) regenerates its schema
+Released together with the C# client, under the same version (see CONTRIBUTING.md). In this repository, `pnpm generate:api` (in `web/`) regenerates its schema
 along with the web app's, and a test fails if they drift apart.
