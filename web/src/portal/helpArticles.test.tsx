@@ -39,12 +39,12 @@ describe("HelpArticles", () => {
     const user = userEvent.setup();
     await renderWithRouter(<HelpArticles />);
     expect(await screen.findAllByRole("link")).toHaveLength(5);
-    expect(screen.getAllByText("VPN and remote access", { selector: "p" })).toHaveLength(3);
+    expect(screen.getAllByText("VPN and remote access", { selector: "span" })).toHaveLength(3);
 
     await user.selectOptions(screen.getByLabelText("Category"), "vpn");
     expect(state.calls.at(-1)).toEqual({ q: undefined, category: "vpn" });
     expect(screen.getAllByRole("link")).toHaveLength(7);
-    expect(screen.queryByText("VPN and remote access", { selector: "p" })).not.toBeInTheDocument();
+    expect(screen.queryByText("VPN and remote access", { selector: "span" })).not.toBeInTheDocument();
   });
 
   it("hides the category filter when there are no categories", async () => {
