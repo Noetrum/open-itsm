@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
-import { exportMetadataPackage, useImportMetadataPackage, type MetadataImportResult, type MetadataPackage } from "@/api/queries";
+import { exportMetadataPackage, useImportMetadataPackage, type ConfigurationPackage, type MetadataImportResult } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { canApply, countOutcomes, kindLabels, maxPackageBytes, outcomeLabels, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
+import { canApply, countOutcomes, kindLabels, maxPackageBytes, missingSections, outcomeLabels, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
 import { HelpLink } from "@/help/HelpLink";
 
 const outcomeStyles: Record<string, string> = {
@@ -21,7 +21,7 @@ function errorText(error: unknown): string | undefined {
   return fields.length > 0 ? fields.join(" ") : error.message;
 }
 
-function download(pkg: MetadataPackage) {
+function download(pkg: ConfigurationPackage) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
@@ -38,24 +38,29 @@ function Summary({ result }: { result: MetadataImportResult }) {
 }
 
 /**
- * Moves admin-defined metadata (value lists, types, fields, rules, lifecycles) between environments. Imports only
- * add: anything the target already has differently is reported and left alone, and then nothing is imported.
+ * Moves configuration between environments: types and lists, SLAs, approval policies, the catalog, commands and
+ * automation. Imports only add unless asked to update: anything the target already has differently is reported and
+ * left alone, and then nothing is imported.
  */
 export function MetadataPackagePage() {
   const check = useImportMetadataPackage();
   const save = useImportMetadataPackage();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [leftOut, setLeftOut] = useState<string[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [pkg, setPkg] = useState<MetadataPackage | null>(null);
+  const [pkg, setPkg] = useState<ConfigurationPackage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [update, setUpdate] = useState(false);
 
   const runExport = async () => {
     setExporting(true);
     setExportError(null);
+    setLeftOut([]);
     try {
-      download(await exportMetadataPackage());
+      const exported = await exportMetadataPackage();
+      download(exported);
+      setLeftOut(missingSections(exported));
     } catch (error) {
       setExportError(errorText(error) ?? "The export failed.");
     } finally {
@@ -96,21 +101,26 @@ export function MetadataPackagePage() {
   return (
     <section className="mx-auto grid max-w-5xl gap-4">
       <div>
-        <h1 className="text-xl font-semibold">Metadata package <HelpLink topic="metadataPackage" /></h1>
+        <h1 className="text-xl font-semibold">Configuration package <HelpLink topic="metadataPackage" /></h1>
         <p className="text-sm text-muted-foreground">
-          Copy configuration from one environment to another, such as from test to production: value lists, types, and the fields, rules and lifecycles declared
-          on them, including those added to built-in types.
+          Copy configuration from one environment to another, such as from test to production: value lists, types with their fields, rules and lifecycles, SLAs,
+          approval policies, catalog items, commands and automation rules.
         </p>
       </div>
 
       <Card className="grid gap-2">
         <h2 className="font-medium">Export</h2>
-        <p className="text-sm text-muted-foreground">Download this environment&apos;s admin-defined metadata as a JSON file.</p>
+        <p className="text-sm text-muted-foreground">Download the configuration you can manage as a JSON file. Groups, people and webhooks are named by key, email address and name.</p>
         <div>
           <Button variant="outline" disabled={exporting} onClick={() => void runExport()}>
             {exporting ? "Exporting…" : "Download package"}
           </Button>
         </div>
+        {leftOut.length > 0 && (
+          <p role="status" className="text-sm">
+            Downloaded without {leftOut.join(", ")}: you don&apos;t have permission to manage them.
+          </p>
+        )}
         {exportError && (
           <p role="alert" className="text-sm text-destructive">
             {exportError}
@@ -121,16 +131,16 @@ export function MetadataPackagePage() {
       <Card className="grid gap-2">
         <h2 className="font-medium">Import</h2>
         <p className="text-sm text-muted-foreground">
-          The package is checked first and nothing changes until you import it. Imports only add: new lists, types, fields, rules and lifecycles, and new
-          values and labels on existing lists. Values are never removed or deactivated. If anything else differs here, nothing is imported.
+          The package is checked first and nothing changes until you import it. Imports only add: new entries, and new values and labels on existing lists. If
+          anything else differs here, nothing is imported. Groups, people and webhooks the package names must already exist here.
         </p>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={update} onChange={(e) => changeMode(e.target.checked)} />
           <span>
             Update existing definitions
             <span className="block text-xs text-muted-foreground">
-              Lists, rules and lifecycles that differ here take the package&apos;s version, including deactivated values. Nothing is deleted, and types and
-              fields still can&apos;t change.
+              Entries that differ here take the package&apos;s version, including whether they are active. Nothing is deleted, and types and fields still can&apos;t
+              change.
             </span>
           </span>
         </label>
@@ -200,7 +210,7 @@ export function MetadataPackagePage() {
                     <code className="text-xs">{item.key}</code>
                   </TableCell>
                   <TableCell className={outcomeStyles[item.outcome]}>
-                    {done?.applied && item.outcome === "Created" ? "Added" : done?.applied && item.outcome === "Updated" ? "Values or labels added" : outcomeLabels[item.outcome]}
+                    {done?.applied && item.outcome === "Created" ? "Added" : done?.applied && item.outcome === "Updated" ? "Changed" : outcomeLabels[item.outcome]}
                     {item.messages.map((m) => (
                       <span key={m} className="block text-xs">
                         {m}

@@ -1,4 +1,4 @@
-import type { MetadataImportResult, MetadataPackage } from "@/api/queries";
+import type { ConfigurationPackage, MetadataImportResult } from "@/api/queries";
 
 export const maxPackageBytes = 5 * 1024 * 1024;
 
@@ -6,7 +6,7 @@ type Outcome = MetadataImportResult["items"][number]["outcome"];
 
 export const outcomeLabels: Record<Outcome, string> = {
   Created: "Will be added",
-  Updated: "New values or labels",
+  Updated: "Will be changed",
   Unchanged: "Already the same",
   Conflict: "Differs here; not overwritten",
   Invalid: "Invalid",
@@ -18,11 +18,33 @@ export const kindLabels: Record<string, string> = {
   field: "Field",
   rule: "Rule",
   lifecycle: "Lifecycle",
+  slaCalendar: "SLA calendar",
+  slaPolicy: "SLA policy",
+  approvalPolicy: "Approval policy",
+  catalogItem: "Catalog item",
+  command: "Command",
+  automationRule: "Automation rule",
   package: "Package",
 };
 
+const sectionLabels = {
+  valueLists: "value lists",
+  types: "types",
+  slaCalendars: "SLA calendars",
+  slaPolicies: "SLA policies",
+  approvalPolicies: "approval policies",
+  catalogItems: "catalog items",
+  commands: "commands",
+  automationRules: "automation rules",
+} satisfies Partial<Record<keyof ConfigurationPackage, string>>;
+
+/** The sections an export left out, because the person exporting can't manage them. */
+export function missingSections(pkg: ConfigurationPackage): string[] {
+  return (Object.keys(sectionLabels) as (keyof typeof sectionLabels)[]).filter((section) => !pkg[section]).map((section) => sectionLabels[section]);
+}
+
 /** Reads a package file's text. Only the shape needed to send it is checked; the server checks the rest. */
-export function parsePackage(text: string): { pkg: MetadataPackage } | { error: string } {
+export function parsePackage(text: string): { pkg: ConfigurationPackage } | { error: string } {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -30,9 +52,9 @@ export function parsePackage(text: string): { pkg: MetadataPackage } | { error: 
     return { error: "The file isn't valid JSON." };
   }
   if (typeof value !== "object" || value === null || Array.isArray(value) || typeof (value as { formatVersion?: unknown }).formatVersion !== "number") {
-    return { error: "The file isn't a metadata package: it has no formatVersion." };
+    return { error: "The file isn't a configuration package: it has no formatVersion." };
   }
-  return { pkg: value as MetadataPackage };
+  return { pkg: value as ConfigurationPackage };
 }
 
 export function countOutcomes(result: MetadataImportResult): Record<Outcome, number> {
@@ -49,5 +71,5 @@ export function canApply(result: MetadataImportResult): boolean {
 
 export function packageFileName(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `noetrum-metadata-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  return `noetrum-configuration-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
 }

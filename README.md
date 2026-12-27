@@ -262,18 +262,47 @@ search the log with `GET /api/v1/audit`, newest first. Filter by `entityType` an
 and a time range: `from` (inclusive) and `to` (exclusive), in any offset. The web app's **Audit** page does
 the same and links to work items, configuration items and articles.
 
-## Metadata packages
+## Configuration packages
 
-Metadata Admins can copy configuration between environments, such as from test to production.
-`GET /api/v1/metadata/package` exports the admin-defined value lists and types, with the fields, rules
-and lifecycles declared on them, including those added to built-in types. The export is a JSON package.
-`POST /api/v1/metadata/package/import` imports one; add `?dryRun=true` to only see what would happen.
-A package with business rules also needs `rules.manage` (403 otherwise, dry runs included), as adding
-or disabling rules does elsewhere. The web app's **Packages** page does both.
+Configuration can be copied between environments, such as from test to production, or kept under version
+control. `GET /api/v1/metadata/package` exports it as one JSON document, and
+`POST /api/v1/metadata/package/import` imports one; add `?dryRun=true` to only see what would happen. The web
+app's **Packages** page does both. Both need `metadata.manage`, and each section the permission its own
+endpoints need:
+
+| Section | Holds | Also needs |
+| --- | --- | --- |
+| `valueLists` | Admin-defined value lists | |
+| `types` | Types, and the fields, rules and lifecycles declared on them, built-in types included | `rules.manage` to import rules |
+| `slaCalendars`, `slaPolicies` | Service levels | `sla.manage` |
+| `approvalPolicies` | Approval policies | `approvals.manage` |
+| `catalogItems` | Service catalog items | `catalog.manage` |
+| `commands` | Commands | |
+| `automationRules` | Automation rules | `automation.manage` |
+
+An export holds every section the caller may manage, and the others are `null`. Ask for certain ones with
+`?sections=slaPolicies&sections=catalogItems`; asking for or importing one without its permission is a 403,
+dry runs included. Entries are in key order, so exports compare well.
+
+### Names instead of ids
+
+Groups, people and webhooks have different ids in each environment, so a package names them:
+
+- Groups by key, people by email address and webhooks by name, in fields such as `assignmentGroup`.
+- `"@group:network"` and `"@person:sam@example.com"` inside conditions, filters, rule values and command
+  patches.
+
+Whatever a package names must already exist where it's imported. A person must be active, with an email
+address the identity provider verified and nobody else shares. Exports only show email addresses to callers with
+`people.manage`, as the people API does. Without it, or for people who couldn't be found by their address, the
+export keeps the id, which only works in the same environment. Ids of anything else in a condition, such as a
+configuration item, are kept as they are too.
+
+### What an import changes
 
 Imports only add things:
 
-- New lists, types, fields, rules and lifecycles are created.
+- Entries the target doesn't have are created.
 - Lists the target already has gain new values and take the package's labels. Nothing else about an
   existing list or value changes: values are never removed, deactivated, moved or recategorized.
 - An entry that exists with a different definition is a conflict and is never overwritten.
@@ -286,14 +315,31 @@ API can change. A dry run in this mode lists each change:
   The checks the list update endpoint makes still apply, such as a lifecycle still needing its statuses.
 - An existing rule takes the package's definition. Its kind can't change; that is still a conflict.
 - An existing lifecycle takes the package's status list, initial status and transitions.
+- Existing SLAs, approval policies, catalog items, commands and automation rules take the package's
+  definition, including whether they're active. The core type an approval policy covers can't change.
 - Types and fields can't be changed once created, so differences in them are still conflicts.
 - Nothing is ever deleted. `mode` is `add` (the default) or `update`; anything else is a 400.
 
-Each entry is checked as the API call that creates it would be, against the metadata as it will be after
-the entries before it. Types are checked after their parents, wherever they appear in the package. The
-report lists every entry as created, updated, unchanged, conflicting or invalid. If any entry conflicts or
-is invalid, nothing is imported and the response is 422 with the same report. Otherwise everything is
-saved in one transaction. A package holds at most 200 lists, 500 types, 2,000 fields and 2,000 rules.
+Each entry is checked as the API call that creates it would be, against the configuration as it will be after
+the entries before it, wherever they appear in the package: an SLA policy can use a calendar from the same
+package. The report lists every entry as created, updated, unchanged, conflicting or invalid. If any entry
+conflicts or is invalid, nothing is imported and the response is 422 with the same report. Otherwise
+everything is saved in one transaction. A package holds at most 200 lists, 500 types, 2,000 fields, 2,000 rules
+and 500 entries in each other section.
+
+### From a pipeline
+
+An integration client with the permissions above can import a package from version control, and find out
+whether an environment has drifted from it: any entry a dry run doesn't call `Unchanged` differs.
+
+```bash
+curl --fail-with-body -X POST "$NOETRUM_URL/api/v1/metadata/package/import?mode=update&dryRun=true" \
+  -H "Authorization: Bearer $NOETRUM_API_KEY" -H "Content-Type: application/json" \
+  --data @configuration.json | jq '.items[] | select(.outcome != "Unchanged")'
+```
+
+Integrations can check approval policies this way but never add or change them. A person has to import those,
+so export them to a file of their own.
 
 ## ITIL fields
 

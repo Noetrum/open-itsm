@@ -1,8 +1,10 @@
+using Noetrum.Modules.Metadata.Domain;
+
 namespace Noetrum.Modules.Metadata.Application;
 
 /// <summary>
-/// Admin-defined metadata, exported from one environment to import into another: value lists, types and the
-/// fields, rules and lifecycles declared on them (including those added to built-in types).
+/// The metadata part of a configuration package: admin-defined value lists, types and the fields, rules and
+/// lifecycles declared on them (including those added to built-in types).
 /// </summary>
 /// <param name="FormatVersion">Always <c>1</c> for now; imports refuse versions they don't know.</param>
 public sealed record MetadataPackage(int FormatVersion, IReadOnlyList<CreateValueListRequest>? ValueLists = null, IReadOnlyList<PackageType>? Types = null)
@@ -30,9 +32,10 @@ public enum PackageImportMode
     Add,
 
     /// <summary>
-    /// Also changes what the API can change: value lists (name, description, each packaged value), rules and
-    /// lifecycles. Types and fields can't be changed once created, so differences there are still conflicts.
-    /// Nothing is ever deleted: values, rules and fields missing from the package stay.
+    /// Also changes what the API can change: value lists (name, description, each packaged value), rules,
+    /// lifecycles, SLAs, approval policies, catalog items, commands and automation rules. Types and fields can't be
+    /// changed once created, so differences there are still conflicts. Nothing is ever deleted: entries missing from
+    /// the package stay.
     /// </summary>
     Update,
 }
@@ -43,8 +46,8 @@ public enum PackageOutcome
     Created,
 
     /// <summary>
-    /// The target has it and importing changes it: a value list gaining values or labels or, in update mode, a list,
-    /// rule or lifecycle taking the package's definition.
+    /// The target has it and importing changes it: a value list gaining values or labels or, in update mode, an entry
+    /// taking the package's definition.
     /// </summary>
     Updated,
 
@@ -58,8 +61,15 @@ public enum PackageOutcome
     Invalid,
 }
 
-/// <param name="Kind"><c>valueList</c>, <c>type</c>, <c>field</c>, <c>rule</c>, <c>lifecycle</c> or <c>package</c>.</param>
-/// <param name="Key">The list or type key; for fields and rules, <c>type.key</c>.</param>
+/// <summary>What planning a metadata import found.</summary>
+/// <param name="Hierarchy">The metadata as it will be once the plan is saved, without the entries that failed.</param>
+public sealed record MetadataImportPlan(IReadOnlyList<PackageItemResult> Items, TypeHierarchy Hierarchy);
+
+/// <param name="Kind">
+/// <c>valueList</c>, <c>type</c>, <c>field</c>, <c>rule</c>, <c>lifecycle</c>, <c>slaCalendar</c>, <c>slaPolicy</c>,
+/// <c>approvalPolicy</c>, <c>catalogItem</c>, <c>command</c>, <c>automationRule</c> or <c>package</c>.
+/// </param>
+/// <param name="Key">The entry's key; for fields and rules, <c>type.key</c>.</param>
 /// <param name="Messages">Why it conflicts or is invalid; for an update, what changes.</param>
 public sealed record PackageItemResult(string Kind, string Key, PackageOutcome Outcome, IReadOnlyList<string> Messages);
 

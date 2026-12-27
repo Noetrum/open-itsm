@@ -15,11 +15,17 @@ public sealed partial class TypeRegistry(IServiceScopeFactory scopeFactory, Time
     public static readonly TimeSpan TimeToLive = TimeSpan.FromSeconds(30);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly AsyncLocal<TypeHierarchy?> _preview = new();
     private TypeHierarchy? _hierarchy;
     private DateTimeOffset _loadedAt;
 
     public async Task<TypeHierarchy> GetAsync(CancellationToken cancellationToken)
     {
+        if (_preview.Value is { } preview)
+        {
+            return preview;
+        }
+
         var cached = _hierarchy;
         if (cached is not null && timeProvider.GetUtcNow() - _loadedAt < TimeToLive)
         {
@@ -59,6 +65,22 @@ public sealed partial class TypeRegistry(IServiceScopeFactory scopeFactory, Time
     }
 
     public void Invalidate() => _hierarchy = null;
+
+    /// <summary>
+    /// Until disposed, everything the calling async flow does (and nothing else) sees <paramref name="hierarchy"/>
+    /// instead of the stored metadata. For checking other modules' configuration against metadata not saved yet.
+    /// </summary>
+    public IDisposable Preview(TypeHierarchy hierarchy)
+    {
+        ArgumentNullException.ThrowIfNull(hierarchy);
+        _preview.Value = hierarchy;
+        return new PreviewScope(this);
+    }
+
+    private sealed class PreviewScope(TypeRegistry registry) : IDisposable
+    {
+        public void Dispose() => registry._preview.Value = null;
+    }
 
     public void Dispose() => _gate.Dispose();
 

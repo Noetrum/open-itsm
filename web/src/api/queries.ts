@@ -974,21 +974,21 @@ export function useDeleteView() {
   });
 }
 
-export type MetadataPackage = Schemas["MetadataPackage"];
+export type ConfigurationPackage = Schemas["ConfigurationPackage"];
 export type MetadataImportResult = Schemas["MetadataImportResult"];
 
-export async function exportMetadataPackage(): Promise<MetadataPackage> {
+export async function exportMetadataPackage(): Promise<ConfigurationPackage> {
   return unwrap(await api.GET("/api/v1/metadata/package"));
 }
 
 /**
  * Imports a package, or with dryRun only reports what would happen. A refused package (422) resolves with its report.
- * Update mode also changes existing lists, rules and lifecycles to match the package.
+ * Update mode also changes existing entries to match the package.
  */
 export function useImportMetadataPackage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ pkg, dryRun, update = false }: { pkg: MetadataPackage; dryRun: boolean; update?: boolean }) => {
+    mutationFn: async ({ pkg, dryRun, update = false }: { pkg: ConfigurationPackage; dryRun: boolean; update?: boolean }) => {
       const query = update ? { dryRun, mode: "update" } : { dryRun };
       const result = await api.POST("/api/v1/metadata/package/import", { params: { query }, body: pkg });
       if (result.response.status === 422 && result.error) return result.error as MetadataImportResult;
@@ -996,8 +996,8 @@ export function useImportMetadataPackage() {
     },
     onSuccess: (result) => {
       if (result.applied) {
-        void queryClient.invalidateQueries({ queryKey: ["types"] });
-        void queryClient.invalidateQueries({ queryKey: ["lists"] });
+        // A package can change any kind of configuration, so nothing cached is sure to be current.
+        void queryClient.invalidateQueries();
       }
     },
   });

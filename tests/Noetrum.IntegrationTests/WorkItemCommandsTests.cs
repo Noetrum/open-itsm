@@ -110,6 +110,26 @@ public sealed class WorkItemCommandsTests : IClassFixture<PostgresFixture>, IDis
     }
 
     [Fact]
+    public async Task Creating_changing_and_deleting_a_command_is_audited()
+    {
+        _postgres.SkipIfUnavailable();
+        var command = await CreateActionAsync(Unique("audited"), "incident", new { priority = 2 });
+        var url = $"{Actions}/{command.Key}";
+        var etag = (await ConfigAdmin.GetAsync(url)).Headers.ETag!.Tag;
+        var updated = await ConfigAdmin.SendIfMatchAsync(HttpMethod.Put, url, new { typeKey = "incident", name = command.Name, patch = new { priority = 1 } }, etag);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ConfigAdmin.SendIfMatchAsync(HttpMethod.Delete, url, null, updated.Headers.ETag!.Tag)).StatusCode);
+
+        var auditor = new ApiClient(_http!, "qa-auditor", "itsm-auditors");
+        var log = await auditor.GetJsonAsync<JsonObject>($"/api/v1/audit?entityType=servicedesk.command&entityId={command.Id}");
+        var entries = log["items"]!.AsArray();
+        Assert.Equal(["Deleted", "Updated", "Created"], entries.Select(e => (string?)e!["action"]));
+        Assert.All(entries, e => Assert.Equal("qa-config", (string?)e!["actorId"]));
+        var priority = Assert.Single(entries[1]!["changes"]!.AsArray(), c => (string?)c!["path"] == "patch.priority")!;
+        Assert.Equal((2, 1), ((int)priority["old"]!, (int)priority["new"]!));
+    }
+
+    [Fact]
     public async Task Only_configuration_admins_manage_actions_and_only_staff_list_them()
     {
         _postgres.SkipIfUnavailable();
