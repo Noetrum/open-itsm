@@ -1089,7 +1089,7 @@ cd web && pnpm lint && pnpm typecheck && pnpm test
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions require signing the [CLA](CLA.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are licensed under GPLv3, like the rest of the project.
 
 ## License
 
