@@ -136,6 +136,20 @@ internal static class CmdbEndpoints
         return result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<CiBatchUpsertResponse>>(result.Error);
     }
 
+    public static async Task<Results<Ok<SyncedItemPage>, ValidationProblem, ProblemHttpResult>> ListSynced(
+        Guid? after, int? limit, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListSyncedAsync(after, limit, cancellationToken);
+        return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<SyncedItemPage>>(result.Error);
+    }
+
+    public static async Task<Results<Ok<ReportMissingItemsResponse>, ValidationProblem, ProblemHttpResult>> ReportMissing(
+        ReportMissingItemsRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ReportMissingAsync(request, cancellationToken);
+        return result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<ReportMissingItemsResponse>>(result.Error);
+    }
+
     public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> UnlinkExternal(
         Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
     {

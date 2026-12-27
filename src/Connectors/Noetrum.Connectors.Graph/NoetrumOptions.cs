@@ -1,0 +1,20 @@
+namespace Noetrum.Connectors.Graph;
+
+/// <summary>The Noetrum server to sync to.</summary>
+internal sealed class NoetrumOptions
+{
+    public const string SectionName = "Noetrum";
+
+    public Uri? Url { get; set; }
+
+    /// <summary>API key of an integration client with only the permissions the connector needs. Keep it in a secret store or environment variable.</summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>Allows an http address, which sends the API key unencrypted. Only for a private container network.</summary>
+    public bool AllowInsecureHttp { get; set; }
+
+    internal bool IsValid() =>
+        !string.IsNullOrWhiteSpace(ApiKey)
+        && Url is { IsAbsoluteUri: true } url
+        && (url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && (AllowInsecureHttp || url.IsLoopback)));
+}

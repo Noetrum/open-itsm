@@ -284,7 +284,8 @@ Built in milestones:
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only. Intune and
   Entra also keep the CMDB current, through batch upserts and identification rules, without waiting for
   discovery in Phase 5. Built so far: the Entra connector for people, managers, leavers and group memberships. It runs as its own process
-  on a directory sync API that other directories can use too. Devices come with the Intune connector.
+  on a directory sync API that other directories can use too. The Intune connector (built) syncs computers, phones and
+  tablets with their users, and notices devices that are gone.
 - IMAP mailboxes for email to ticket (needs a mail library).
 
 ### Phase 5: Asset discovery

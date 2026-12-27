@@ -328,8 +328,8 @@ export function CiPage({ id }: { id: string }) {
           {current.externalSource && (
             <p className="text-sm text-muted-foreground">
               Synced by {current.externalSource} as {current.externalId}
-              {current.lastSeenAt ? `, last seen ${dateFormat.format(new Date(current.lastSeenAt))}` : ""}. Its next sync replaces changes made
-              here.
+              {current.lastSeenAt ? `, last seen ${dateFormat.format(new Date(current.lastSeenAt))}` : ""}. Its next sync can replace
+              changes made here.{current.missingSince && ` It has been missing there since ${dateFormat.format(new Date(current.missingSince))}.`}
               {canManage && (
                 <>
                   {" "}

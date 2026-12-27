@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -5,9 +6,30 @@ using Npgsql;
 namespace Noetrum.Modules.Cmdb.Application;
 
 /// <param name="Item">The item's fields, exactly as for a single upsert by external id.</param>
-public sealed record CiBatchUpsertEntry(string ExternalId, CreateConfigurationItemRequest Item);
+/// <param name="People">
+/// Person fields by the subject the person signs in with, such as <c>{"used_by": "&lt;subject&gt;"}</c>, for integrations that don't know
+/// Noetrum's person ids. A null or unknown subject clears the field.
+/// </param>
+public sealed record CiBatchUpsertEntry(string ExternalId, CreateConfigurationItemRequest Item, IReadOnlyDictionary<string, string?>? People = null);
 
-public sealed record CiBatchUpsertRequest(IReadOnlyList<CiBatchUpsertEntry> Items);
+/// <param name="Mode">Whether existing items are replaced, or only the fields sent are changed.</param>
+/// <param name="Issuer">Who issues the sign-ins of the <c>people</c> named; needed with them.</param>
+/// <param name="SubjectClaim">The claim their subjects come from; must be the one sign-ins are identified by.</param>
+public sealed record CiBatchUpsertRequest(
+    IReadOnlyList<CiBatchUpsertEntry> Items, CiBatchUpsertMode Mode = CiBatchUpsertMode.Replace, string? Issuer = null, string? SubjectClaim = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<CiBatchUpsertMode>))]
+public enum CiBatchUpsertMode
+{
+    /// <summary>The request holds everything about the item: what it leaves out is cleared.</summary>
+    Replace = 0,
+
+    /// <summary>
+    /// The integration knows only some of the fields: what it leaves out is kept as people or rules set it. An
+    /// extension field sent as null is cleared.
+    /// </summary>
+    Merge = 1,
+}
 
 /// <summary>What became of one entry of a configuration item batch upsert.</summary>
 /// <remarks>Extensible: clients should tolerate outcomes added later.</remarks>
@@ -56,6 +78,17 @@ public sealed partial class CmdbService
             return CmdbError.Forbidden("External ids belong to integrations: call with an integration client's token or API key.");
         }
 
+        if (!Enum.IsDefined(request.Mode))
+        {
+            return CmdbError.Invalid("mode", "Mode must be Replace or Merge.");
+        }
+
+        var (people, peopleError) = await ResolvePeopleAsync(request, cancellationToken);
+        if (people is null)
+        {
+            return peopleError!;
+        }
+
         var results = new List<CiBatchUpsertResult>(entries.Count);
         foreach (var entry in entries)
         {
@@ -70,7 +103,7 @@ public sealed partial class CmdbService
             db.ChangeTracker.Clear();
             try
             {
-                var result = await UpsertByExternalIdAsync(externalId, entry.Item, ifMatch: null, cancellationToken);
+                var result = await UpsertByExternalIdAsync(externalId, WithPeople(entry.Item, entry.People, people), ifMatch: null, cancellationToken, merge: request.Mode == CiBatchUpsertMode.Merge);
                 results.Add(result.Value is { } upserted
                     ? new CiBatchUpsertResult(externalId, upserted.Created ? CiBatchUpsertOutcome.Created : upserted.Matched ? CiBatchUpsertOutcome.Matched : CiBatchUpsertOutcome.Updated, upserted.Item.Item.Id)
                     : new CiBatchUpsertResult(externalId, CiBatchUpsertOutcome.Failed, null, result.Error?.Errors));

@@ -84,23 +84,44 @@ public sealed class ConfigurationItem
     [AuditIgnore]
     public DateTimeOffset? LastSeenAt { get; private set; }
 
+    /// <summary>When the owning integration reported that its system no longer has the item; null while it does.</summary>
+    [AuditIgnore]
+    public DateTimeOffset? MissingSince { get; private set; }
+
+    /// <summary>The status to give back when a missing item is synced again; null if being missing didn't change it.</summary>
+    [AuditIgnore]
+    public CiStatus? StatusBeforeMissing { get; private set; }
+
     [AuditIgnore]
     public uint Version { get; private set; }
 
     public void LinkExternal(string source, string externalId) => (ExternalSource, ExternalId) = (source, externalId);
 
     /// <summary>Detaches the item from its integration: it's then edited by people only, and never stale.</summary>
-    public void UnlinkExternal() => (ExternalSource, ExternalId, LastSeenAt) = (null, null, null);
+    public void UnlinkExternal() => (ExternalSource, ExternalId, LastSeenAt, MissingSince, StatusBeforeMissing) = (null, null, null, null, null);
+
+    /// <summary>Records that the integration's system no longer has the item, putting it in <paramref name="status"/> if given. A retired item stays retired.</summary>
+    public void MarkMissing(CiStatus? status, DateTimeOffset at)
+    {
+        MissingSince = at;
+        if (status is { } missing && missing != Status && Status != CiStatus.Retired)
+        {
+            (StatusBeforeMissing, Status, UpdatedAt) = (Status, missing, at);
+        }
+    }
+
+    /// <summary>A person chose the status of a missing item, so it isn't put back when the item returns.</summary>
+    public void KeepStatus() => StatusBeforeMissing = null;
 
     /// <summary>Records a sync sending the item. Unless <paramref name="always"/>, skipped (false) within <see cref="SeenResolution"/>.</summary>
     public bool MarkSeen(DateTimeOffset at, bool always)
     {
-        if (!always && LastSeenAt is { } seen && at - seen < SeenResolution)
+        if (!always && MissingSince is null && LastSeenAt is { } seen && at - seen < SeenResolution)
         {
             return false;
         }
 
-        LastSeenAt = at;
+        (LastSeenAt, MissingSince, StatusBeforeMissing) = (at, null, null);
         return true;
     }
 

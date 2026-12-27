@@ -8,6 +8,7 @@ public sealed record CiGroupDto(Guid Id, string Name);
 
 /// <param name="ExternalSource">The integration (client id) that syncs this item, if any.</param>
 /// <param name="ExternalId">The item's id in that integration's system.</param>
+/// <param name="MissingSince">When the integration reported that its system no longer has the item; null while it does.</param>
 public sealed record ConfigurationItemDto(
     Guid Id,
     string TypeKey,
@@ -21,7 +22,8 @@ public sealed record ConfigurationItemDto(
     string? ExternalId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? LastSeenAt);
+    DateTimeOffset? LastSeenAt,
+    DateTimeOffset? MissingSince);
 
 /// <summary>A configuration item in a list: everything but its extension fields.</summary>
 /// <param name="LastSeenAt">When the owning integration's sync last sent it; null for items no sync manages.</param>

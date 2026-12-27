@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Noetrum.Connectors.Graph;
 
 namespace Noetrum.Connectors.Entra.Tests;
 

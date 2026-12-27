@@ -2023,7 +2023,7 @@
         "tags": [
           "CMDB"
         ],
-        "summary": "Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors).",
+        "summary": "Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors).",
         "operationId": "UpsertConfigurationItemsByExternalId",
         "parameters": [
           {
@@ -2054,6 +2054,126 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CiBatchUpsertResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Integrations only: the items the calling integration syncs, up to 1000 a page, to compare with what its system has now.",
+        "operationId": "ListSyncedConfigurationItems",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncedItemPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cmdb/items/external/missing": {
+      "post": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Integrations only: record that the calling integration\u0027s system no longer has up to 100 items, and optionally make them Inactive or Retired. Syncing one again clears this and gives back its earlier status, unless a person changed it.",
+        "operationId": "ReportMissingConfigurationItems",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportMissingItemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportMissingItemsResponse"
                 }
               }
             }
@@ -13232,8 +13352,24 @@
           },
           "item": {
             "$ref": "#/components/schemas/CreateConfigurationItemRequest"
+          },
+          "people": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
+      },
+      "CiBatchUpsertMode": {
+        "enum": [
+          "Replace",
+          "Merge"
+        ],
+        "default": "Replace"
       },
       "CiBatchUpsertOutcome": {
         "enum": [
@@ -13254,6 +13390,21 @@
             "items": {
               "$ref": "#/components/schemas/CiBatchUpsertEntry"
             }
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CiBatchUpsertMode"
+          },
+          "issuer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjectClaim": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13468,7 +13619,8 @@
           "externalId",
           "createdAt",
           "updatedAt",
-          "lastSeenAt"
+          "lastSeenAt",
+          "missingSince"
         ],
         "type": "object",
         "properties": {
@@ -13528,6 +13680,13 @@
             "format": "date-time"
           },
           "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "missingSince": {
             "type": [
               "null",
               "string"
@@ -15925,6 +16084,27 @@
           }
         }
       },
+      "MissingItemFailure": {
+        "required": [
+          "externalId",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "NamedRefDto": {
         "required": [
           "id",
@@ -16993,6 +17173,54 @@
           }
         }
       },
+      "ReportMissingItemsRequest": {
+        "required": [
+          "externalIds"
+        ],
+        "type": "object",
+        "properties": {
+          "externalIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CiStatus"
+              }
+            ]
+          }
+        }
+      },
+      "ReportMissingItemsResponse": {
+        "required": [
+          "marked",
+          "alreadyMissing",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "marked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alreadyMissing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingItemFailure"
+            }
+          }
+        }
+      },
       "ReportSla": {
         "required": [
           "timer",
@@ -17943,6 +18171,68 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SyncedItemDto": {
+        "required": [
+          "id",
+          "externalId",
+          "typeKey",
+          "status",
+          "lastSeenAt",
+          "missingSince"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CiStatus"
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "missingSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SyncedItemPage": {
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncedItemDto"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

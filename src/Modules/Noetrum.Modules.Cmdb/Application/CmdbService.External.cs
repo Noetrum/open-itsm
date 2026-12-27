@@ -30,9 +30,10 @@ public sealed partial class CmdbService
     /// <summary>
     /// Creates the item linked to <paramref name="externalId"/> for the calling integration, or replaces its fields.
     /// <paramref name="ifMatch"/> is optional (sync tools usually overwrite); when sent it must match. The type can't change.
+    /// <paramref name="merge"/> changes only what the request names on an item that exists (see <see cref="ToUpdate"/>).
     /// </summary>
     public async Task<CmdbResult<UpsertedConfigurationItem>> UpsertByExternalIdAsync(
-        string externalId, CreateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
+        string externalId, CreateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken, bool merge = false)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (source, sourceError) = await ExternalSourceAsync(externalId, cancellationToken);
@@ -56,7 +57,7 @@ public sealed partial class CmdbService
                     return CmdbError.Conflict($"'{externalId}' is a {item.TypeKey}; an item's type can't change.");
                 }
 
-                var replaced = await ReplaceAsync(item, new UpdateConfigurationItemRequest(request.Name, request.Description, request.Status, request.OwnerGroupId, request.Ext),
+                var replaced = await ReplaceAsync(item, ToUpdate(item, request, merge),
                     ifMatch, bySync: true, cancellationToken);
                 if (replaced.Value is not { } value)
                 {
@@ -113,7 +114,7 @@ public sealed partial class CmdbService
                     continue;
                 }
 
-                var claimed = await ReplaceAsync(claim, new UpdateConfigurationItemRequest(request.Name, request.Description, request.Status, request.OwnerGroupId, request.Ext),
+                var claimed = await ReplaceAsync(claim, ToUpdate(claim, request, merge),
                     ifMatch: null, bySync: true, cancellationToken);
                 if (claimed.Value is not { } claimedValue)
                 {

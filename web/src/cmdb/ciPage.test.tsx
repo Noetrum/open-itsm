@@ -19,6 +19,7 @@ const item = {
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
   lastSeenAt: "2026-12-26T00:00:00Z",
+  missingSince: null as string | null,
 };
 
 const idle = { mutate: vi.fn(), isPending: false, error: null };
@@ -45,6 +46,16 @@ describe("CiPage", () => {
     expect(await screen.findByText(/Synced by discovery as host-1/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Unlink" }));
     expect(state.unlink).toHaveBeenCalledWith({ id: "ci-1", etag: '"5"' });
+  });
+
+  it("says when the integration no longer has the item", async () => {
+    const { unmount } = await renderWithRouter(<CiPage id="ci-1" />);
+    expect(await screen.findByText(/Synced by discovery/)).not.toHaveTextContent("missing");
+    unmount();
+    item.missingSince = "2026-12-26T12:00:00Z";
+    await renderWithRouter(<CiPage id="ci-1" />);
+    expect(await screen.findByText(/Synced by discovery/)).toHaveTextContent(/missing there since Dec 26, 2026/);
+    item.missingSince = null;
   });
 
   it("offers no unlink to readers", async () => {

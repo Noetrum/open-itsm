@@ -3,10 +3,18 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Noetrum.Connectors.Entra;
+namespace Noetrum.Connectors.Graph;
+
+/// <summary>One run of a connector.</summary>
+internal interface IConnectorSync
+{
+    Task RunAsync(CancellationToken cancellationToken);
+}
 
 /// <summary>Runs a sync at startup and then on the interval. A failed run is logged and tried again sooner.</summary>
-internal sealed partial class SyncWorker(IServiceScopeFactory scopes, IOptions<SyncOptions> options, TimeProvider timeProvider, ILogger<SyncWorker> logger) : BackgroundService
+internal sealed partial class SyncWorker<TOptions>(
+    IServiceScopeFactory scopes, IOptions<TOptions> options, TimeProvider timeProvider, ILogger<SyncWorker<TOptions>> logger) : BackgroundService
+    where TOptions : ScheduleOptions
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(5);
 
@@ -18,7 +26,7 @@ internal sealed partial class SyncWorker(IServiceScopeFactory scopes, IOptions<S
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<DirectorySync>().RunAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<IConnectorSync>().RunAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

@@ -40,6 +40,9 @@ public interface IDirectory
     /// <summary>The person's manager, active or not, or null when none is recorded.</summary>
     Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken);
 
+    /// <summary>Ids of the people, active or not, who sign in with this issuer and these subjects; those not known are left out.</summary>
+    Task<IReadOnlyDictionary<string, Guid>> FindPeopleAsync(string issuer, IReadOnlyCollection<string> subjects, CancellationToken cancellationToken);
+
     /// <summary>
     /// People by identity provider subject, for showing who an audit entry's actor was. When several issuers share
     /// a subject, one of them is returned, so use the result for display only, never for access decisions.
