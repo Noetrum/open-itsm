@@ -3,6 +3,7 @@ import { exportWorkItems, useDeleteView, useMyPerson, useSavedViews, useSaveView
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
+import { QueryBuilder } from "@/search/QueryBuilder";
 import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
@@ -54,8 +55,9 @@ export function WorkItemsPage() {
 
   const [criteria, setCriteria] = useState<ViewCriteria>(emptyCriteria);
   const [search, setSearch] = useState("");
-  // A saved view whose filter the controls can't show runs verbatim until the user changes a control.
+  // What advanced search last ran, or a saved view the simple controls can't show. It replaces their criteria.
   const [customFilter, setCustomFilter] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   const [viewId, setViewId] = useState("");
   const [searchKey, setSearchKey] = useState(0);
   const [naming, setNaming] = useState(false);
@@ -81,8 +83,15 @@ export function WorkItemsPage() {
     const parsed = view ? parseFilter(view.filter, meId) : emptyCriteria;
     setCriteria(parsed ?? emptyCriteria);
     setCustomFilter(view && parsed === null ? view.filter : null);
+    setAdvanced(view !== undefined && parsed === null);
     setSearch(view?.search ?? "");
     setSearchKey((k) => k + 1);
+  }
+
+  function showSimple() {
+    setCriteria(parseFilter(savedFilter, meId) ?? emptyCriteria);
+    setCustomFilter(null);
+    setAdvanced(false);
   }
 
   function saveAs() {
@@ -121,63 +130,70 @@ export function WorkItemsPage() {
             ))}
           </Select>
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="state">State</Label>
-          <Select id="state" value={criteria.stateCategory} onChange={(e) => update({ stateCategory: e.target.value })}>
-            <option value="">All</option>
-            {stateCategories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="coreType">Type</Label>
-          <Select id="coreType" value={criteria.coreType} onChange={(e) => update({ coreType: e.target.value })}>
-            <option value="">All</option>
-            {coreTypeOptions.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="priority">Priority</Label>
-          <Select id="priority" value={criteria.priority} onChange={(e) => update({ priority: e.target.value })}>
-            <option value="">All</option>
-            {priorities.map((p) => (
-              <option key={p} value={p}>
-                P{p}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="assignee">Assigned to</Label>
-          <Select id="assignee" value={criteria.assignee} onChange={(e) => update({ assignee: e.target.value as ViewCriteria["assignee"] })}>
-            <option value="">Anyone</option>
-            <option value="me" disabled={!meId}>
-              Me
-            </option>
-            <option value="unassigned">Nobody</option>
-          </Select>
-        </div>
+        {!advanced && (
+          <>
+            <div className="grid gap-1.5">
+              <Label htmlFor="state">State</Label>
+              <Select id="state" value={criteria.stateCategory} onChange={(e) => update({ stateCategory: e.target.value })}>
+                <option value="">All</option>
+                {stateCategories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="coreType">Type</Label>
+              <Select id="coreType" value={criteria.coreType} onChange={(e) => update({ coreType: e.target.value })}>
+                <option value="">All</option>
+                {coreTypeOptions.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="priority">Priority</Label>
+              <Select id="priority" value={criteria.priority} onChange={(e) => update({ priority: e.target.value })}>
+                <option value="">All</option>
+                {priorities.map((p) => (
+                  <option key={p} value={p}>
+                    P{p}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="assignee">Assigned to</Label>
+              <Select id="assignee" value={criteria.assignee} onChange={(e) => update({ assignee: e.target.value as ViewCriteria["assignee"] })}>
+                <option value="">Anyone</option>
+                <option value="me" disabled={!meId}>
+                  Me
+                </option>
+                <option value="unassigned">Nobody</option>
+              </Select>
+            </div>
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="updated">Updated</Label>
-          <Select id="updated" value={criteria.updated} onChange={(e) => update({ updated: e.target.value })}>
-            <option value="">Any time</option>
-            {updatedOptions.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="updated">Updated</Label>
+              <Select id="updated" value={criteria.updated} onChange={(e) => update({ updated: e.target.value })}>
+                <option value="">Any time</option>
+                {updatedOptions.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </>
+        )}
 
         <div className="flex flex-wrap items-end gap-2">
+          <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setAdvanced(true)}>
+            {advanced ? "Simple filters" : "Advanced search"}
+          </Button>
           {naming ? (
             <form
               className="flex items-end gap-2"
@@ -215,7 +231,15 @@ export function WorkItemsPage() {
         </div>
       </div>
 
-      {customFilter !== null && <p className="text-sm text-muted-foreground">This view uses a filter made outside this page. Change a control above to replace it.</p>}
+      {advanced && (
+        <div className="grid gap-3 rounded-lg border p-4">
+          <QueryBuilder key={viewId} initial={savedFilter} onSearch={setCustomFilter} />
+          <p className="text-xs text-muted-foreground">
+            Saving a view or exporting uses the search you last ran.
+            {parseFilter(savedFilter, meId) === null && " Going back to the simple filters clears it, because they can't show it."}
+          </p>
+        </div>
+      )}
       {mutationError && (
         <p role="alert" className="text-destructive">
           {mutationError.message}

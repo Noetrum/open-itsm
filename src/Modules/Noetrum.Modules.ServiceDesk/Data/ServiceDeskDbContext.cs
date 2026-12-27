@@ -53,6 +53,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.HasSequence<long>(NumberSequence);
+        modelBuilder.HasJsonbFunctions();
 
         modelBuilder.Entity<WorkItem>(item =>
         {

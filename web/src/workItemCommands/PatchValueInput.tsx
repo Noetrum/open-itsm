@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { useGroups, useMe } from "@/api/queries";
+import { useGroups } from "@/api/queries";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { PersonFieldInput } from "@/forms/PersonFieldInput";
 import { toLocalInput } from "@/forms/localDateTime";
+import { useCanReadPeople } from "@/workItems/useCanReadPeople";
 import type { FieldChoice, WorkItemField } from "@/workItems/fieldCatalog";
 
 interface PatchValueInputProps {
@@ -12,6 +13,8 @@ interface PatchValueInputProps {
   /** The value the command sets for the field's parent, which narrows the choices. */
   parentValue: unknown;
   onChange: (value: unknown) => void;
+  /** Names the input for screen readers; the field's name and "value" by default. */
+  label?: string;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -25,11 +28,6 @@ function ChoiceOptions({ choices, held }: { choices: readonly FieldChoice[]; hel
       {c.label}
     </option>
   ));
-}
-
-/** Groups and people are picked by name, which needs people.read; without it their ids are typed. */
-function useCanReadPeople() {
-  return useMe().data?.permissions.some((p) => p.permission === "people.read") ?? false;
 }
 
 function GroupInput({ id, label, value, onChange }: { id: string; label: string; value: unknown; onChange: (value: unknown) => void }) {
@@ -54,8 +52,7 @@ function PersonInput({ id, label, value, onChange }: { id: string; label: string
 }
 
 /** The value a command sets, with the input its field's type calls for. */
-export function PatchValueInput({ field, id, value, parentValue, onChange }: PatchValueInputProps) {
-  const label = `${field.label} value`;
+export function PatchValueInput({ field, id, value, parentValue, onChange, label = `${field.label} value` }: PatchValueInputProps) {
   const common = { id, "aria-label": label };
   switch (field.kind) {
     case "choice": {

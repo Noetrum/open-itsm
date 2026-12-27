@@ -85,7 +85,7 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         _postgres.SkipIfUnavailable();
         var owner = Person($"views-{Guid.NewGuid():N}");
 
-        var unknownField = await owner.PostAsync(Views, new { name = "Secret", filter = """{"==":[{"var":"description"},"x"]}""" });
+        var unknownField = await owner.PostAsync(Views, new { name = "Secret", filter = """{"==":[{"var":"passwordHash"},"x"]}""" });
         Assert.Equal(HttpStatusCode.BadRequest, unknownField.StatusCode);
         Assert.Contains("filter", await unknownField.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
 

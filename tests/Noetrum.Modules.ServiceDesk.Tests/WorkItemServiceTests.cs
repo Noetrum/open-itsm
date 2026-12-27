@@ -703,7 +703,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
 
     [Theory]
     [InlineData("not json")]
-    [InlineData("""{"==":[{"var":"ext.secret"},1]}""")]
+    [InlineData("""{"==":[{"var":"version"},1]}""")]
     [InlineData("""{"==":[{"var":"priority"},"high"]}""")]
     [InlineData("""{"cat":["a","b"]}""")]
     [InlineData("""{"==":[{"var":"requesterId"},"not-a-guid"]}""")]
@@ -713,6 +713,18 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
 
         Assert.Equal(WorkItemErrorKind.Validation, result.Error?.Kind);
         Assert.True(result.Error!.Errors.ContainsKey("filter"));
+    }
+
+    [Theory]
+    [InlineData("""{"contains":[{"var":"ext.site"},"x"]}""")]
+    [InlineData("""{"contains":[{"var":"description"},"x"]}""")]
+    [InlineData("""{"contains":[{"var":"title"},"x"]}""")]
+    [InlineData("""{"==":[{"var":"number"},1]}""")]
+    public void Schedules_cannot_filter_on_what_tickets_say(string filter)
+    {
+        Assert.True(WorkItemFilter.TryParse(filter, DateTimeOffset.UnixEpoch, out _, out _));
+        Assert.False(WorkItemFilter.TryParse(filter, DateTimeOffset.UnixEpoch, WorkItemFilter.OperationalFields, out _, out var error));
+        Assert.Contains("not queryable", error, StringComparison.Ordinal);
     }
 
     [Fact]
