@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Authorization;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Modules.People.Domain;
@@ -17,6 +18,7 @@ public sealed partial class PersonProvisioner(
     PeopleDbContext db,
     TimeProvider timeProvider,
     IOptionsMonitor<PeopleOptions> options,
+    IEnumerable<IServiceClientSource> clients,
     ILogger<PersonProvisioner> logger)
 {
     public async Task<CurrentPerson?> EnsureAsync(SignInProfile profile, CancellationToken cancellationToken)
@@ -100,9 +102,10 @@ public sealed partial class PersonProvisioner(
             return;
         }
 
+        var synced = await GetDirectoryGroupsAsync(cancellationToken);
         var claimed = profile.Groups.ToList();
         var linked = await db.Groups.AsNoTracking()
-            .Where(g => g.ExternalId != null && claimed.Contains(g.ExternalId))
+            .Where(g => g.ExternalId != null && claimed.Contains(g.ExternalId) && !synced.Contains(g.Id))
             .Select(g => g.Id)
             .ToListAsync(cancellationToken);
 
@@ -117,7 +120,7 @@ public sealed partial class PersonProvisioner(
             added++;
         }
 
-        var removed = existing.Where(m => m.Source == MembershipSource.IdentityProvider && !linked.Contains(m.GroupId)).ToList();
+        var removed = existing.Where(m => m.Source == MembershipSource.IdentityProvider && !linked.Contains(m.GroupId) && !synced.Contains(m.GroupId)).ToList();
         db.Memberships.RemoveRange(removed);
 
         person.MarkClaimsSynced(now);
@@ -125,6 +128,28 @@ public sealed partial class PersonProvisioner(
         {
             LogSynced(logger, person.Id, added, removed.Count);
         }
+    }
+
+    /// <summary>
+    /// Groups whose members an enabled integration syncs. A token without the groups claim would otherwise empty them at
+    /// every sign-in. When the integration is disabled, sign-ins take over again, so no membership outlives both.
+    /// </summary>
+    private async Task<List<Guid>> GetDirectoryGroupsAsync(CancellationToken cancellationToken)
+    {
+        var groups = await db.Groups.AsNoTracking()
+            .Where(g => g.DirectorySource != null)
+            .Select(g => new { g.Id, Source = g.DirectorySource! })
+            .ToListAsync(cancellationToken);
+        var synced = new List<Guid>();
+        foreach (var source in groups.GroupBy(g => g.Source, g => g.Id, StringComparer.Ordinal))
+        {
+            if (await clients.IsEnabledAsync(source.Key, cancellationToken))
+            {
+                synced.AddRange(source);
+            }
+        }
+
+        return synced;
     }
 
     internal static bool IsUniqueViolation(DbUpdateException ex) =>

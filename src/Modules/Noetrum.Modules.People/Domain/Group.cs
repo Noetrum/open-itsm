@@ -35,7 +35,15 @@ public sealed class Group
     /// <summary>The identity provider group id as it appears in the groups claim; <c>null</c> for app-managed membership only.</summary>
     public string? ExternalId { get; private set; }
 
+    /// <summary>
+    /// Client id of the integration that syncs this group's members from a directory; null when token claims do.
+    /// While that integration is enabled, sign-ins leave the membership alone.
+    /// </summary>
+    public string? DirectorySource { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private init; }
+
+    public void ManageFromDirectory(string source) => DirectorySource = source;
 }
 
 public enum MembershipSource
@@ -43,7 +51,7 @@ public enum MembershipSource
     /// <summary>Added by an administrator; never removed by synchronization.</summary>
     Manual = 0,
 
-    /// <summary>Derived from the token's group claims for a linked group.</summary>
+    /// <summary>From the identity provider's group, through the token's group claims or a directory sync.</summary>
     IdentityProvider = 1,
 }
 

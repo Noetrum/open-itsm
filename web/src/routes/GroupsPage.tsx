@@ -140,7 +140,7 @@ export function GroupPage({ id }: { id: string }) {
         <h1 className="mt-1 text-xl font-semibold">{group.data?.name ?? "Group"}</h1>
         {group.data?.externalId && (
           <p className="text-xs text-muted-foreground">
-            Linked to sign-in group <code>{group.data.externalId}</code>
+            Linked to identity provider group <code>{group.data.externalId}</code>
           </p>
         )}
       </div>
@@ -158,7 +158,7 @@ export function GroupPage({ id }: { id: string }) {
               {group.data.members.map((m) => (
                 <li key={m.personId} className="flex items-center gap-2 text-sm">
                   {m.displayName}
-                  {m.source === "IdentityProvider" && <Badge>From sign-in</Badge>}
+                  {m.source === "IdentityProvider" && <Badge>From identity provider</Badge>}
                   {canManage && m.source === "Manual" && (
                     <Button size="sm" variant="ghost" className="ml-auto" disabled={change.isPending} onClick={() => change.mutate({ personId: m.personId, add: false })}>
                       Remove
@@ -185,7 +185,7 @@ export function GroupPage({ id }: { id: string }) {
               </Button>
             </form>
           )}
-          <p className="text-xs text-muted-foreground">Members from sign-in groups are managed in your identity provider.</p>
+          <p className="text-xs text-muted-foreground">Members from the identity provider are managed there.</p>
           <ErrorText error={change.error} />
         </Card>
       )}

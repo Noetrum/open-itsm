@@ -51,6 +51,7 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
             group.Property(g => g.Name).HasMaxLength(Group.NameMaxLength);
             group.Property(g => g.Description).HasMaxLength(Group.DescriptionMaxLength);
             group.Property(g => g.ExternalId).HasMaxLength(Group.ExternalIdMaxLength);
+            group.Property(g => g.DirectorySource).HasMaxLength(Person.DirectorySourceMaxLength);
             group.HasIndex(g => g.Key).IsUnique();
             group.HasIndex(g => g.ExternalId).IsUnique();
         });

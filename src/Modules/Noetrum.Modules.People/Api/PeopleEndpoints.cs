@@ -28,6 +28,10 @@ internal static class PeopleEndpoints
         DirectorySyncRequest request, DirectorySyncService service, CancellationToken cancellationToken) =>
         ToResult(await service.SyncAsync(request, cancellationToken));
 
+    public static async Task<Results<Ok<DirectoryMembersResponse>, ValidationProblem, ProblemHttpResult>> SyncDirectoryMembers(
+        Guid id, DirectoryMembersRequest request, DirectorySyncService service, CancellationToken cancellationToken) =>
+        ToResult(await service.SyncMembersAsync(id, request, cancellationToken));
+
     public static async Task<Ok<IReadOnlyList<GroupDto>>> ListGroups(PeopleService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListGroupsAsync(cancellationToken));
 

@@ -59,6 +59,12 @@ internal sealed class SyncOptions
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
+    /// Also sync the members of Noetrum groups that are linked to an Entra group. Off by default because it needs more access:
+    /// <c>groups.manage</c> and <c>people.read</c> in Noetrum and <c>GroupMember.Read.All</c> in Graph.
+    /// </summary>
+    public bool Groups { get; set; }
+
+    /// <summary>
     /// The share of synced people one run may deactivate (or five people, if that's more). Above it nobody is, in case the
     /// directory was misread or the scope was changed by mistake. Raise it for a run that is meant to remove more.
     /// </summary>

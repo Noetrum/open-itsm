@@ -74,7 +74,19 @@ public sealed class GraphDirectoryClientTests : IDisposable
         Assert.Equal(2, _graph.Requests.Count);
         _time.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(["a"], await reading);
+        Assert.Equal(["a"], (await reading)!);
+    }
+
+    [Fact]
+    public async Task A_missing_group_is_told_apart_from_an_empty_one()
+    {
+        _graph.Responses.Enqueue((HttpStatusCode.OK, Token));
+        _graph.Responses.Enqueue((HttpStatusCode.OK, """{"value":[]}"""));
+        _graph.Responses.Enqueue((HttpStatusCode.NotFound, "{}"));
+        var client = Client();
+
+        Assert.Empty((await client.GetGroupMemberIdsAsync("g", Ct))!);
+        Assert.Null(await client.GetGroupMemberIdsAsync("g", Ct));
     }
 
     [Fact]

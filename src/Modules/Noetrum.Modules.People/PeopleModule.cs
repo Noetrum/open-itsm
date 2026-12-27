@@ -92,6 +92,11 @@ public static class PeopleModule
             .WithSummary("Create a group, optionally linked to an identity provider group.")
             .RequirePermission(CorePermissions.GroupsManage);
 
+        groups.MapPut("/{id:guid}/directory-members", PeopleEndpoints.SyncDirectoryMembers)
+            .WithName("SyncDirectoryGroupMembers")
+            .WithSummary("Integrations only: replace the synced members of a group linked to an identity provider group. Members an administrator added are kept. Idempotent.")
+            .RequirePermission(CorePermissions.GroupsManage);
+
         groups.MapPut("/{id:guid}/members/{personId:guid}", PeopleEndpoints.AddMember)
             .WithName("AddGroupMember")
             .WithSummary("Add a person to a group. Idempotent.")

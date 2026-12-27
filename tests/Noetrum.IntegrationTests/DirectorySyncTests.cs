@@ -219,6 +219,60 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
         Assert.Equal(subjects.Order(), first["people"]!.AsArray().Concat(last["people"]!.AsArray()).Select(p => p!["subject"]!.GetValue<string>()).Order());
     }
 
+    private static async Task<Guid> LinkedGroupAsync(ApiClient admin, string key, string? externalId)
+    {
+        var created = await admin.PostAsync("/api/v1/groups", new { key, name = key, externalId });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        return (await created.Content.ReadFromJsonAsync<JsonObject>(Ct))!["id"]!.GetValue<Guid>();
+    }
+
+    private static async Task<string[]> MembersAsync(ApiClient admin, Guid group) =>
+        [.. (await admin.GetJsonAsync<JsonObject>($"/api/v1/groups/{group}"))["members"]!.AsArray().Select(m => $"{m!["displayName"]} {m["source"]}").Order()];
+
+    private static Task<HttpResponseMessage> SyncMembersAsync(ApiClient client, Guid group, params string[] subjects) =>
+        client.PutAsync($"/api/v1/groups/{group}/directory-members", new { issuer = Issuer, subjectClaim = "sub", subjects });
+
+    [Fact]
+    public async Task Synced_members_replace_each_other_and_leave_the_administrators_alone()
+    {
+        _postgres.SkipIfUnavailable();
+        var client = await IntegrationAsync("people.manage", "groups.manage");
+        var (ann, bo, cy) = (Unique("ann"), Unique("bo"), Unique("cy"));
+        var people = await SyncAsync(client, Person(ann, "Ann"), Person(bo, "Bo"), Person(cy, "Cy"));
+        var group = await LinkedGroupAsync(Root, Unique("team"), Unique("idp"));
+        Assert.Equal(HttpStatusCode.NoContent, (await Root.PutAsync($"/api/v1/groups/{group}/members/{people[2]["personId"]}")).StatusCode);
+
+        var first = await (await SyncMembersAsync(client, group, ann, bo, "nobody")).Content.ReadFromJsonAsync<JsonObject>(Ct);
+        Assert.Equal((2, 0, 1), (first!["added"]!.GetValue<int>(), first["removed"]!.GetValue<int>(), first["unknown"]!.GetValue<int>()));
+        Assert.Equal(["Ann IdentityProvider", "Bo IdentityProvider", "Cy Manual"], await MembersAsync(Root, group));
+
+        // Signing in without a groups claim doesn't undo the sync.
+        await SignIn(ann).PersonIdAsync();
+        Assert.Equal(3, (await MembersAsync(Root, group)).Length);
+
+        Assert.Equal(HttpStatusCode.OK, (await SyncMembersAsync(client, group, bo)).StatusCode);
+        Assert.Equal(["Bo IdentityProvider", "Cy Manual"], await MembersAsync(Root, group));
+        Assert.Equal(HttpStatusCode.OK, (await SyncMembersAsync(client, group)).StatusCode);
+        Assert.Equal(["Cy Manual"], await MembersAsync(Root, group));
+    }
+
+    [Fact]
+    public async Task Only_a_linked_group_and_its_own_integration_can_sync_members()
+    {
+        _postgres.SkipIfUnavailable();
+        var (first, second) = (await IntegrationAsync("groups.manage"), await IntegrationAsync("groups.manage"));
+        var linked = await LinkedGroupAsync(Root, Unique("team"), Unique("idp"));
+        var unlinked = await LinkedGroupAsync(Root, Unique("team"), null);
+
+        Assert.Equal(HttpStatusCode.OK, (await SyncMembersAsync(first, linked)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SyncMembersAsync(second, linked)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SyncMembersAsync(first, unlinked)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SyncMembersAsync(first, Guid.NewGuid())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SyncMembersAsync(Root, linked)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SyncMembersAsync(await IntegrationAsync("people.manage"), linked)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync($"/api/v1/groups/{linked}/directory-members", new { issuer = Issuer, subjectClaim = "oid", subjects = Array.Empty<string>() })).StatusCode);
+    }
+
     [Fact]
     public async Task The_Entra_connector_syncs_people_managers_and_leavers()
     {
@@ -230,7 +284,7 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
         using var http = factory.CreateClient();
         var root = new ApiClient(http, "root", claims: "oid=root-oid");
         var clientId = Unique("entra");
-        await IntegrationClientSetup.RegisterAsync(root, clientId, "people.manage");
+        await IntegrationClientSetup.RegisterAsync(root, clientId, "people.manage", "groups.manage", "people.read");
         Assert.Equal(HttpStatusCode.Created, (await root.PostAsync("/api/v1/integrations/allowed-networks", new { clientId, network = "127.0.0.1/32" })).StatusCode);
         var issued = await root.PostAsync($"/api/v1/integrations/clients/{clientId}/api-keys", new { name = "Entra", expiresAt = DateTimeOffset.UtcNow.AddDays(1) });
         var key = (await issued.Content.ReadFromJsonAsync<CreatedKey>(ApiClient.Json, Ct))!.Key;
@@ -241,7 +295,14 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
         var entra = Options.Create(new EntraOptions { TenantId = Tenant, ClientId = "app", ClientSecret = "secret" });
         var sync = new DirectorySync(
             new GraphDirectoryClient(graph, entra, TimeProvider.System, NullLogger<GraphDirectoryClient>.Instance),
-            NoetrumClientFactory.Create(clientOptions, api), entra, Options.Create(new SyncOptions()), NullLogger<DirectorySync>.Instance);
+            NoetrumClientFactory.Create(clientOptions, api), entra, Options.Create(new SyncOptions { Groups = true }), NullLogger<DirectorySync>.Instance);
+
+        var (entraGroup, deletedGroup) = (Guid.NewGuid(), Guid.NewGuid());
+        var team = await LinkedGroupAsync(root, Unique("team"), entraGroup.ToString());
+        var orphan = await LinkedGroupAsync(root, Unique("orphan"), deletedGroup.ToString());
+        await LinkedGroupAsync(root, Unique("other"), Unique("not-a-guid"));
+        graph.Groups[entraGroup] = ["u5", "boss"];
+        graph.Groups[deletedGroup] = ["u6"];
 
         // More than one batch, listed with the manager last.
         graph.Users = [.. Enumerable.Range(0, 120).Select(i => FakeGraph.User($"u{i}", "boss")), FakeGraph.User("boss", null)];
@@ -251,9 +312,17 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
         var me = await new ApiClient(http, "pairwise-sub", claims: $"oid=u7;iss={Issuer}").GetJsonAsync<JsonObject>("/api/v1/people/me");
         Assert.Equal(("Name u7", "Name boss"), (me["displayName"]!.GetValue<string>(), me["manager"]!["displayName"]!.GetValue<string>()));
 
-        // One deleted, one disabled.
+        Assert.Equal(["Name boss IdentityProvider", "Name u5 IdentityProvider"], await MembersAsync(root, team));
+        Assert.Equal(["Name u6 IdentityProvider"], await MembersAsync(root, orphan));
+
+        // One deleted, one disabled, and changes to both groups.
+        graph.Groups[entraGroup] = ["u5"];
+        graph.Groups.Remove(deletedGroup);
         graph.Users = [.. graph.Users.Skip(2), FakeGraph.User("u1", "boss", enabled: false)];
         Assert.Equal(new SyncSummary(0, 2, 119, 0, false), await sync.RunAsync(Ct));
+
+        Assert.Equal(["Name u5 IdentityProvider"], await MembersAsync(root, team));
+        Assert.Empty(await MembersAsync(root, orphan));
 
         // Most of the directory missing looks like a mistake, so everyone stays.
         graph.Users = [FakeGraph.User("boss", null)];
@@ -264,6 +333,8 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
     private sealed class FakeGraph : HttpMessageHandler, IHttpClientFactory
     {
         public IReadOnlyList<object> Users { get; set; } = [];
+
+        public Dictionary<Guid, string[]> Groups { get; } = [];
 
         public static object User(string id, string? manager, bool enabled = true) => new
         {
@@ -280,6 +351,16 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             object body = request.Method == HttpMethod.Post ? new { access_token = "t", expires_in = 3600 } : new { value = Users };
+            if (request.RequestUri!.Segments is [_, _, "groups/", var id, ..])
+            {
+                if (!Groups.TryGetValue(Guid.Parse(id.TrimEnd('/')), out var members))
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                }
+
+                body = new { value = members.Select(m => new { id = m }) };
+            }
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body, options: JsonSerializerOptions.Web) });
         }
     }

@@ -18,6 +18,14 @@ public sealed record DirectorySyncRequest(string Issuer, string SubjectClaim, IR
 public sealed record DirectoryPersonEntry(
     string Subject, bool IsActive, string? DisplayName = null, string? Email = null, bool EmailVerified = false, string? ManagerSubject = null);
 
+/// <param name="Issuer">The <c>iss</c> claim of the tokens these people sign in with.</param>
+/// <param name="SubjectClaim">As for syncing people: must be the claim sign-ins are identified by.</param>
+/// <param name="Subjects">Everyone in the directory's group, including through nested groups. Empty removes all synced members.</param>
+public sealed record DirectoryMembersRequest(string Issuer, string SubjectClaim, IReadOnlyList<string> Subjects);
+
+/// <param name="Unknown">How many subjects have no person in Noetrum. They're skipped, and added by a later sync once they have one.</param>
+public sealed record DirectoryMembersResponse(int Added, int Removed, int Unknown);
+
 /// <summary>What became of one entry of a directory sync.</summary>
 /// <remarks>Extensible: clients should tolerate outcomes added later.</remarks>
 public enum DirectorySyncOutcome

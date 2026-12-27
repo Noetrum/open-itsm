@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Kiota.Abstractions;
 using Noetrum.Client;
 using Noetrum.Client.Models;
 
@@ -22,7 +23,8 @@ internal sealed partial class DirectorySync(
     {
         var settings = entra.Value;
         var users = await graph.GetUsersAsync(cancellationToken);
-        var group = string.IsNullOrEmpty(settings.GroupId) ? null : await graph.GetGroupMemberIdsAsync(settings.GroupId, cancellationToken);
+        var group = string.IsNullOrEmpty(settings.GroupId) ? null : await graph.GetGroupMemberIdsAsync(settings.GroupId, cancellationToken)
+            ?? throw new InvalidOperationException("The group in Entra:GroupId doesn't exist, so nobody was synced.");
         var synced = await GetSyncedAsync(settings.Issuer, cancellationToken);
 
         var plan = SyncPlan.Create(users, group, settings.IncludeGuests, synced);
@@ -59,7 +61,47 @@ internal sealed partial class DirectorySync(
             counts.GetValueOrDefault(DirectorySyncOutcome.Created), counts.GetValueOrDefault(DirectorySyncOutcome.Updated),
             counts.GetValueOrDefault(DirectorySyncOutcome.Unchanged), counts.GetValueOrDefault(DirectorySyncOutcome.Failed), refused);
         LogDone(logger, summary);
+
+        // After people, so new ones can be members straight away.
+        if (sync.Value.Groups)
+        {
+            await SyncGroupsAsync(settings.Issuer, cancellationToken);
+        }
+
         return summary;
+    }
+
+    private async Task SyncGroupsAsync(string issuer, CancellationToken cancellationToken)
+    {
+        var groups = await noetrum.Api.V1.Groups.GetAsync(cancellationToken: cancellationToken) ?? [];
+        foreach (var group in groups.Where(g => !string.IsNullOrEmpty(g.ExternalId)))
+        {
+            if (!Guid.TryParse(group.ExternalId, out var entraId))
+            {
+                LogNotEntra(logger, group.Key);
+                continue;
+            }
+
+            // A deleted group has no members, so what it gave access to ends too.
+            var members = await graph.GetGroupMemberIdsAsync(entraId.ToString("D"), cancellationToken);
+            if (members is null)
+            {
+                LogGroupMissing(logger, group.Key, entraId);
+            }
+
+            try
+            {
+                var result = await noetrum.Api.V1.Groups[group.Id!.Value].DirectoryMembers.PutAsync(
+                    new DirectoryMembersRequest { Issuer = issuer, SubjectClaim = SubjectClaim, Subjects = [.. members ?? new HashSet<string>()] },
+                    cancellationToken: cancellationToken);
+                LogGroupDone(logger, group.Key, result?.Added, result?.Removed, result?.Unknown);
+            }
+            catch (ApiException ex) when (ex.ResponseStatusCode is 400 or 404 or 409)
+            {
+                // Something about this one group; the others can still be synced.
+                LogGroupFailed(logger, group.Key, ex);
+            }
+        }
     }
 
     /// <summary>Subjects of the active people this connector synced earlier.</summary>
@@ -89,6 +131,18 @@ internal sealed partial class DirectorySync(
 
     [LoggerMessage(EventId = 113, Level = LogLevel.Warning, Message = "Managers form a loop in Entra; synced {Subject} without a manager")]
     private static partial void LogLoop(ILogger logger, string subject);
+
+    [LoggerMessage(EventId = 114, Level = LogLevel.Information, Message = "Group {Group}: {Added} added, {Removed} removed, {Unknown} not in Noetrum")]
+    private static partial void LogGroupDone(ILogger logger, string? group, int? added, int? removed, int? unknown);
+
+    [LoggerMessage(EventId = 115, Level = LogLevel.Warning, Message = "Group {Group} is linked to {EntraGroup}, which doesn't exist in Entra; its synced members are removed")]
+    private static partial void LogGroupMissing(ILogger logger, string? group, Guid entraGroup);
+
+    [LoggerMessage(EventId = 116, Level = LogLevel.Warning, Message = "Skipped group {Group}: the id it's linked to isn't an Entra object id")]
+    private static partial void LogNotEntra(ILogger logger, string? group);
+
+    [LoggerMessage(EventId = 117, Level = LogLevel.Warning, Message = "Noetrum refused the members of group {Group}")]
+    private static partial void LogGroupFailed(ILogger logger, string? group, Exception exception);
 }
 
 /// <param name="DeactivationsRefused">Too many people would have been deactivated, so none were.</param>
