@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
-import { describePatch, parsePatch } from "@/workItemCommands/workItemCommandModel";
+import { describePatch } from "@/workItemCommands/patchRows";
+import { parsePatch } from "@/workItemCommands/workItemCommandModel";
+import { editableFields } from "@/workItems/fieldCatalog";
+import type { ResolvedType } from "@/api/client";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { CommandsPage } from "@/routes/CommandsPage";
 
@@ -13,7 +16,23 @@ const state = vi.hoisted(() => ({
   updateError: null as unknown,
   noteError: null as unknown,
   actions: [] as unknown[],
+  permissions: ["people.read"],
 }));
+
+const choice = (key: string, label: string, parentKey: string | null = null) => ({ key, label, isActive: true, parentKey });
+const coreField = (path: string, label: string, kind: string, extra: object = {}) => ({
+  path, label, kind, listKey: null, parentPath: null, levels: [], maxLength: null, requiredToResolve: false, choices: [], notBeforePath: null, ...extra,
+});
+const incidentType = {
+  key: "incident",
+  lifecycle: { statuses: [{ key: "new", label: "New", isActive: true }, { key: "pending", label: "Pending", isActive: true }, { key: "old", label: "Old", isActive: false }] },
+  coreFields: [
+    coreField("category", "Category", "Choice", { choices: [choice("hardware", "Hardware"), choice("software", "Software")] }),
+    coreField("subcategory", "Subcategory", "Choice", { parentPath: "category", choices: [choice("laptop", "Laptop", "hardware"), choice("email", "Email", "software")] }),
+    coreField("majorIncident", "Major incident", "Boolean"),
+  ],
+  fields: [{ key: "tier", label: "Support tier", type: "Choice", options: [], maxLength: null, choices: [choice("gold", "Gold")] }],
+};
 
 vi.mock("@/api/queries", () => ({
   useWorkItemCommandsForType: () => ({ data: state.actions }),
@@ -33,6 +52,11 @@ vi.mock("@/api/queries", () => ({
   useWorkItemCommand: () => ({ isPending: true }),
   useSaveWorkItemCommand: () => ({ mutate: state.save, isPending: false, isError: false, error: null }),
   useDeleteWorkItemCommand: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
+  useGroups: () => ({ isPending: false, isError: false, data: [{ id: "g1", key: "network", name: "Network team" }, { id: "g2", key: "desk", name: "Service desk" }] }),
+  usePerson: () => ({ data: undefined }),
+  usePeopleSearch: () => ({ data: undefined, isPending: false, isError: false }),
+  useType: () => ({ isPending: false, isError: false, data: incidentType }),
   useTypes: () => ({ data: [{ key: "incident", name: "Incident", family: "WorkItem" }, { key: "server", name: "Server", family: "ConfigurationItem" }] }),
 }));
 
@@ -63,7 +87,14 @@ describe("command model", () => {
     // Indentation doesn't count against the limit.
     expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4000) } }, null, 8))).toHaveProperty("patch");
     expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4100) } }))).toHaveProperty("error");
-    expect(describePatch({ priority: 1, ext: { tier: "gold" } })).toBe('priority 1, ext {"tier":"gold"}');
+  });
+
+  it("describes a patch by field and value names", () => {
+    const fields = editableFields(incidentType as unknown as ResolvedType);
+    const groups = new Map([["g1", "Network team"]]);
+    const patch = { priority: 1, assignmentGroupId: "g1", assigneeId: null, majorIncident: true, unknown: "x", ext: { tier: "gold" } };
+    expect(describePatch(patch, fields, groups)).toBe("Priority: P1, Assignment group: Network team, Assignee: cleared, Major incident: Yes, unknown: x, Support tier: Gold");
+    expect(describePatch({ assignmentGroupId: "g9" }, fields, groups)).toBe("Assignment group: a chosen group");
   });
 });
 
@@ -156,13 +187,14 @@ describe("CommandsPage", () => {
   it("lists actions and creates one from a checked patch", async () => {
     const user = userEvent.setup();
     render(<CommandsPage />);
-    expect(screen.getByRole("row", { name: /Escalate/ })).toHaveTextContent("priority 1, assignmentGroupId g1");
+    expect(screen.getByRole("row", { name: /Escalate/ })).toHaveTextContent("Priority: P1, Assignment group: Network team");
 
     await user.click(screen.getByRole("button", { name: "New command" }));
     const form = screen.getByRole("form", { name: "New command" });
     expect(screen.getByLabelText("Type")).not.toHaveTextContent("Server");
     await user.type(screen.getByLabelText("Key"), "pending_vendor");
     await user.type(screen.getByLabelText("Name"), "Pending vendor");
+    await user.click(screen.getByRole("button", { name: "Edit as JSON" }));
     const patch = screen.getByLabelText(/Fields to set/);
     await user.clear(patch);
     await user.type(patch, '{{"title": "x"}');
@@ -189,7 +221,6 @@ describe("CommandsPage", () => {
     await user.click(screen.getByRole("button", { name: "New command" }));
     await user.type(screen.getByLabelText("Key"), "chased");
     await user.type(screen.getByLabelText("Name"), "Chased");
-    await user.clear(screen.getByLabelText(/Fields to set/));
     await user.type(screen.getByLabelText(/Note \(optional\)/), "Chased the requester.");
     await user.selectOptions(screen.getByLabelText("Note visibility"), "Public");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -197,5 +228,83 @@ describe("CommandsPage", () => {
       expect.objectContaining({ request: expect.objectContaining({ patch: {}, noteTemplate: "Chased the requester.", noteVisibility: "Public" }) }),
       expect.anything(),
     );
+  });
+
+  const openNew = async () => {
+    const user = userEvent.setup();
+    render(<CommandsPage />);
+    await user.click(screen.getByRole("button", { name: "New command" }));
+    await user.type(screen.getByLabelText("Key"), "to_network");
+    await user.type(screen.getByLabelText("Name"), "To network");
+    return user;
+  };
+  const savedPatch = () => (state.save.mock.calls[0][0] as { request: { patch: unknown } }).request.patch;
+
+  it("builds the patch from named fields and values", async () => {
+    const user = await openNew();
+    const add = screen.getByLabelText("Add a field");
+    await user.selectOptions(add, "Assignment group");
+    await user.selectOptions(screen.getByLabelText("Assignment group value"), "Network team");
+    await user.selectOptions(add, "Priority");
+    await user.selectOptions(screen.getByLabelText("Priority value"), "P2");
+    await user.selectOptions(add, "Major incident");
+    await user.selectOptions(screen.getByLabelText("Major incident value"), "No");
+    await user.selectOptions(add, "Support tier");
+    await user.selectOptions(screen.getByLabelText("Support tier value"), "Gold");
+    await user.selectOptions(add, "Assignee");
+    await user.click(screen.getByLabelText("Clear Assignee"));
+    await user.selectOptions(add, "Status");
+    expect(screen.queryByLabelText("Clear Status")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Status value")).not.toHaveTextContent("Old");
+    await user.click(screen.getByRole("button", { name: "Remove Status" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedPatch()).toEqual({ assignmentGroupId: "g1", priority: 2, majorIncident: false, assigneeId: null, ext: { tier: "gold" } });
+  });
+
+  it("won't save a field without a value", async () => {
+    const user = await openNew();
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Category");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a value for Category, or remove it.");
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it("drops a subcategory that doesn't belong to the new category", async () => {
+    const user = await openNew();
+    const add = screen.getByLabelText("Add a field");
+    await user.selectOptions(add, "Subcategory");
+    await user.selectOptions(screen.getByLabelText("Subcategory value"), "Email");
+    await user.selectOptions(add, "Category");
+    await user.selectOptions(screen.getByLabelText("Category value"), "Hardware");
+    expect(screen.getByLabelText("Subcategory value")).toHaveValue("");
+    expect(screen.getByLabelText("Subcategory value")).not.toHaveTextContent("Email");
+  });
+
+  it("switches to JSON and back, keeping values the builder has no input for", async () => {
+    const user = await openNew();
+    await user.click(screen.getByRole("button", { name: "Edit as JSON" }));
+    const json = screen.getByLabelText(/Fields to set/);
+    await user.clear(json);
+    expect(screen.getByRole("button", { name: "Use the builder" })).toBeEnabled();
+    await user.type(json, '{{"title"');
+    expect(screen.getByRole("button", { name: "Use the builder" })).toBeDisabled();
+    await user.clear(json);
+    await user.type(json, '{{"priority": 3, "ext": {{"other": {{"a": 1}}}');
+    await user.click(screen.getByRole("button", { name: "Use the builder" }));
+    expect(screen.getByLabelText("Priority value")).toHaveValue("3");
+    expect(screen.getByText('{"a":1}')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Priority value"), "P1");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedPatch()).toEqual({ priority: 1, ext: { other: { a: 1 } } });
+  });
+
+  it("asks for a group id when groups can't be listed", async () => {
+    state.permissions = [];
+    const user = await openNew();
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Assignment group");
+    await user.type(screen.getByLabelText("Assignment group value"), "g9");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(savedPatch()).toEqual({ assignmentGroupId: "g9" });
+    state.permissions = ["people.read"];
   });
 });

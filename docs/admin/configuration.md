@@ -98,6 +98,10 @@ field changes, such as *Escalate to network team* (assignment group and priority
 Pending), optionally with a note. The note template is editable before the agent runs the command, and its
 visibility (public or internal) is set per command.
 
+Choose the fields and their values by name, or select **Edit as JSON** to work on the same settings as a JSON merge
+patch, for example to paste one from another environment. You can switch between the two at any time. Values the
+builder has no input for, such as a field that only a derived type has, are kept as they are.
+
 A command belongs to a type and is offered on that type and its derived types. It can change any field except the
 title and description. It runs as the agent clicking it, with their permissions, rules and lifecycle, so a command
 never grants anything: if the agent couldn't make the change by hand, the command fails the same way.

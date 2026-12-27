@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { describePatch, isValidActionKey, parsePatch, workItemCommandError, workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
+import { isValidActionKey, parsePatch, workItemCommandError, workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
+import { PatchBuilder } from "@/workItemCommands/PatchBuilder";
+import { PatchSummary } from "@/workItemCommands/PatchSummary";
 import { HelpLink } from "@/help/HelpLink";
 
 const input = "h-9 rounded-md border bg-background px-2";
@@ -26,7 +28,9 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
   const [key, setKey] = useState(initial?.key ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [typeKey, setTypeKey] = useState(initial?.typeKey ?? "incident");
-  const [patchText, setPatchText] = useState(initial ? JSON.stringify(initial.patch, null, 2) : '{\n  "priority": 1\n}');
+  const [patchText, setPatchText] = useState(initial ? JSON.stringify(initial.patch, null, 2) : "{}");
+  // A field added in the builder that has no value yet.
+  const [incomplete, setIncomplete] = useState<string | null>(null);
   const [order, setOrder] = useState(initial?.order ?? 0);
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [noteTemplate, setNoteTemplate] = useState(initial?.noteTemplate ?? "");
@@ -39,6 +43,7 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
     e.preventDefault();
     const note = noteTemplate.trim();
     if (note.length > workItemCommandLimits.note) return setProblem(`The note can be at most ${workItemCommandLimits.note} characters.`);
+    if (incomplete !== null) return setProblem(`Choose a value for ${incomplete}, or remove it.`);
     const parsed = parsePatch(patchText, { hasNote: note !== "" });
     if ("error" in parsed) return setProblem(parsed.error);
     if (!initial && !isValidActionKey(key)) return setProblem("The key is 2 to 63 lowercase letters, digits and underscores, starting with a letter.");
@@ -85,14 +90,14 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
           Active
         </label>
       </div>
-      <label className="grid gap-1.5 text-sm">
-        Fields to set (JSON merge patch)
-        <textarea className="min-h-28 rounded-md border bg-background p-2 font-mono text-sm" value={patchText} onChange={(e) => setPatchText(e.target.value)} />
-        <span className="text-xs text-muted-foreground">
-          Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Values are checked when someone applies the action, against
-          that item.
-        </span>
-      </label>
+      <PatchBuilder
+        typeKey={typeKey}
+        text={patchText}
+        onChange={(text, waiting) => {
+          setPatchText(text);
+          setIncomplete(waiting);
+        }}
+      />
       <div className="flex flex-wrap gap-3">
         <label className="grid min-w-72 flex-1 gap-1.5 text-sm">
           Note (optional)
@@ -104,7 +109,7 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
             placeholder="Waiting on the vendor; next update by Friday."
           />
           <span className="text-xs text-muted-foreground">
-            Offered when someone applies the action; they can edit or clear it. It&apos;s posted as their note, so they need permission to add notes (and, for internal
+            Offered when someone runs the command; they can edit or clear it. It&apos;s posted as their note, so they need permission to add notes (and, for internal
             notes, to read them).
           </span>
         </label>
@@ -133,7 +138,7 @@ function WorkItemCommandForm({ initial, etag: shownEtag, onDone }: FormProps) {
   );
 }
 
-/** Loads the action with its ETag so the edit or delete applies to the version shown. */
+/** Loads the command with its ETag so the edit or delete applies to the version shown. */
 function EditWorkItemCommand({ actionKey, onDone }: { actionKey: string; onDone: () => void }) {
   const action = useWorkItemCommand(actionKey);
   const remove = useDeleteWorkItemCommand();
@@ -173,7 +178,7 @@ export function CommandsPage() {
             by editing.
           </p>
         </div>
-        {editing === null && <Button onClick={() => setEditing("new")}>New command</Button>}
+        {editing === null && <Button className="shrink-0" onClick={() => setEditing("new")}>New command</Button>}
       </div>
       {editing !== null && (
         <Card>{editing === "new" ? <WorkItemCommandForm onDone={() => setEditing(null)} /> : <EditWorkItemCommand key={editing} actionKey={editing} onDone={() => setEditing(null)} />}</Card>
@@ -204,7 +209,7 @@ export function CommandsPage() {
                   <span className="font-medium">{a.name}</span> {!a.isActive && <Badge>Inactive</Badge>}
                 </TableCell>
                 <TableCell>{typeNames.get(a.typeKey) ?? a.typeKey}</TableCell>
-                <TableCell className="max-w-md truncate font-mono text-xs">{describePatch(a.patch)}</TableCell>
+                <TableCell className="max-w-md truncate"><PatchSummary typeKey={a.typeKey} patch={a.patch} /></TableCell>
                 <TableCell>{a.order}</TableCell>
                 <TableCell>
                   <Button variant="outline" size="sm" disabled={editing !== null} onClick={() => setEditing(a.key)} aria-label={`Edit ${a.name}`}>

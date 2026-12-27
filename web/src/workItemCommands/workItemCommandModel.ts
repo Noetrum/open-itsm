@@ -12,8 +12,8 @@ export const isValidActionKey = (key: string) => keyPattern.test(key);
 const forbidden = new Set(["title", "description"]);
 
 /**
- * Parses the patch text an admin typed: a JSON object without title or description, non-empty unless the action
- * has a note (a note-only action such as "Chased the vendor").
+ * Parses the patch text an admin typed: a JSON object without title or description, non-empty unless the command
+ * has a note (a note-only command such as "Chased the vendor").
  */
 export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolean } = {}): { patch: Record<string, unknown> } | { error: string } {
   if (hasNote && text.trim() === "") return { patch: {} };
@@ -25,7 +25,7 @@ export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolea
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: "Enter a JSON object of fields to set." };
   const keys = Object.keys(value);
-  if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the action a note." };
+  if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the command a note." };
   const blocked = keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
@@ -33,17 +33,10 @@ export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolea
   return { patch: value as Record<string, unknown> };
 }
 
-/** A short reading of the patch for lists: "priority 1, status pending". */
-export function describePatch(patch: Record<string, unknown>): string {
-  return Object.entries(patch)
-    .map(([k, v]) => `${k} ${typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)}`)
-    .join(", ");
-}
-
-/** Why applying failed, in words: the action's values are checked against this item like any edit. */
+/** Why applying failed, in words: the command's values are checked against this item like any edit. */
 export function workItemCommandError(error: unknown): string {
   if (error instanceof ApiError && error.status === 412) return "Someone else changed this item. Reload it, then try again.";
   const fields = Object.entries(fieldErrors(error)).map(([path, message]) => (path ? `${path}: ${message}` : message));
   if (fields.length > 0) return fields.join(" ");
-  return error instanceof Error ? error.message : "The action couldn't be applied.";
+  return error instanceof Error ? error.message : "The command couldn't be applied.";
 }
