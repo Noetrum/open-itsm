@@ -1,31 +1,23 @@
-using System.Globalization;
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.ServiceDesk.Application;
-using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence.Auditing;
 using Noetrum.Persistence.SampleData;
 using Noetrum.SharedKernel.Domain;
-using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.ServiceDesk.Data;
 
 /// <summary>
-/// A sample service catalog, a policy that asks the requester's manager, and requests at every stage: one waiting for
-/// that manager (sign in as <c>user</c> to follow it and as <c>manager</c> to decide it), others rejected, with their
-/// tasks under way, or done.
+/// A sample service catalog and a policy that asks the requester's manager. <see cref="SampleCatalogRequests"/> has the
+/// requests made from it.
 /// </summary>
 internal sealed partial class CatalogSampleData(
     ServiceDeskDbContext db,
-    IServiceProvider services,
     TimeProvider timeProvider,
     ILogger<CatalogSampleData> logger) : ISampleDataLoader
 {
     private const string ManagerPolicyKey = "manager_approval";
-    private static readonly EventCause Cause = new(SampleDataSet.ActorName, 0);
 
     internal sealed record SampleCatalogItem(
         string Key, string Name, string Summary, string Category, string Icon, string Group, bool NeedsManager, bool Justify, CatalogQuestion[] Questions, string? Description = null)
@@ -141,8 +133,8 @@ internal sealed partial class CatalogSampleData(
         ]),
     ];
 
-    // After the other work items, so their numbers stay in order.
-    public int Order => 35;
+    // Before the work items, some of which are requests from it.
+    public int Order => 28;
 
     // A catalog alone doesn't mean the database is in use; the work items loader checks for that.
     public Task<bool> HasDataAsync(CancellationToken cancellationToken) => db.CatalogItems.AnyAsync(cancellationToken);
@@ -150,7 +142,7 @@ internal sealed partial class CatalogSampleData(
     public async Task LoadAsync(SampleDataSet data, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(data);
-        using var actor = AuditActorScope.Begin(AuditActor.Automation(Cause.AutomationRule));
+        using var actor = AuditActorScope.Begin(AuditActor.Automation(SampleDataSet.ActorName));
         var now = timeProvider.GetUtcNow();
 
         // An administrator may already have made a policy with this key: use it rather than replace it.
@@ -165,10 +157,9 @@ internal sealed partial class CatalogSampleData(
             db.ApprovalPolicies.Add(policy);
         }
 
-        var items = new Dictionary<string, CatalogItem>(StringComparer.Ordinal);
         foreach (var (sample, index) in Items.Select((s, i) => (s, i)))
         {
-            var item = new CatalogItem(OrderedIds.Next(now), sample.Key, now)
+            db.CatalogItems.Add(new CatalogItem(OrderedIds.Next(now), sample.Key, now)
             {
                 Name = sample.Name,
                 Summary = sample.Summary,
@@ -182,141 +173,11 @@ internal sealed partial class CatalogSampleData(
                 Questions = [.. sample.Questions.Select(CatalogForm.Normalize)],
                 Tasks = [.. sample.Tasks.Select(t => new CatalogTask(t.Title, t.Description, t.Group is null ? null : data.Get(SampleDataSet.Kinds.Group, t.Group)))],
                 Order = index * 10,
-            };
-            db.CatalogItems.Add(item);
-            items.Add(item.Key, item);
+            });
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await LoadRequestsAsync(items, policy, data, cancellationToken);
-        LogLoaded(logger, items.Count);
-    }
-
-    /// <param name="Verdict">Null leaves it waiting, or for items that need no approval.</param>
-    /// <param name="TasksDone">How many of its tasks are finished.</param>
-    private sealed record SampleRequest(
-        string Key, string Item, string Requester, int DaysAgo, string? Justification, (string Key, JsonNode Value, string Text)[] Answers,
-        ApprovalVerdict? Verdict = null, string? Comment = null, int TasksDone = 0);
-
-    private static SampleRequest[] Requests(SampleDataSet data)
-    {
-        (string, JsonNode, string) Day(string key, int days)
-        {
-            var day = DateOnly.FromDateTime(data.Now.UtcDateTime).AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            return (key, day, day);
-        }
-
-        return
-        [
-            new("events-mailbox", "shared_mailbox", "mei", 9, null, [("address", "events@noetrum.test", "events@noetrum.test"), ("owner", "Mei Tanaka", "Mei Tanaka"), ("members", 4, "4")], TasksDone: 2),
-            new("new-starter-finance", "new_starter", "priya", 7, null,
-                [("full_name", "Clara Nilsson", "Clara Nilsson"), Day("starts_on", 6), ("department", "Finance", "Finance"),
-                    ("equipment", new JsonArray("Laptop", "Headset"), "Laptop, Headset"), ("applications", "Payroll (read only) and Finance reporting.", "Payroll (read only) and Finance reporting.")],
-                ApprovalVerdict.Approved, TasksDone: 2),
-            new("phone-unlimited", "mobile_phone", "daniel", 5, "I'd like to work from the train.", [("plan", "Unlimited", "Unlimited"), ("abroad", false, "No")],
-                ApprovalVerdict.Rejected, "Your laptop can already use the tethering plan. Let's talk about it if that isn't enough."),
-            new("laptop-sofia", "new_laptop", "sofia", 3, "My laptop is five years old and no longer runs the reporting tool.",
-                [("model", "Standard 14\"", "Standard 14\""), ("accessories", new JsonArray("Docking station"), "Docking station"), Day("needed_by", 12)], ApprovalVerdict.Approved),
-            new("auditor-vpn", "external_vpn", "james", 2, "Year-end audit.",
-                [("external_name", "Robin Meyer, Meyer Audit", "Robin Meyer, Meyer Audit"), ("systems", "Finance reporting, read only.", "Finance reporting, read only."), Day("until", 40)], ApprovalVerdict.Approved, TasksDone: 1),
-            new("finance-reporting-access", "application_access", "user", 1, "Covering month-end reporting while a colleague is away.",
-                [("application", "Finance reporting", "Finance reporting"), ("temporary", false, "No")]),
-            new("board-visitors", "guest_wifi", "tom", 0, null, [Day("visit_on", 2), ("visitors", 8, "8")]),
-        ];
-    }
-
-    private async Task LoadRequestsAsync(Dictionary<string, CatalogItem> items, ApprovalPolicy policy, SampleDataSet data, CancellationToken cancellationToken)
-    {
-        // As in ServiceDeskSampleData: the real services, on a clock set to when each thing happened.
-        var clock = new SampleClock(data.Now);
-        var workItems = ActivatorUtilities.CreateInstance<WorkItemService>(services, clock);
-        var automation = new WorkItemAutomation(db, workItems, services.GetRequiredService<ILogger<WorkItemAutomation>>());
-        var fulfilment = ActivatorUtilities.CreateInstance<FulfilmentService>(services, clock, workItems);
-        var agent = data.Get(SampleDataSet.Kinds.Person, "agent").ToString();
-
-        foreach (var sample in Requests(data))
-        {
-            clock.MoveTo(data.Now.AddDays(-sample.DaysAgo).AddHours(-3));
-            var item = items[sample.Item];
-            var id = await SubmitAsync(workItems, item, sample, item.ApprovalPolicyId is null ? null : policy, data, cancellationToken);
-            data.Add(SampleDataSet.Kinds.WorkItem, sample.Key, id);
-            if (sample.Verdict is { } verdict)
-            {
-                clock.Advance(TimeSpan.FromHours(2));
-                await DecideAsync(id, verdict, sample.Comment, clock.GetUtcNow(), cancellationToken);
-            }
-
-            if (sample.Verdict == ApprovalVerdict.Rejected)
-            {
-                await UpdateAsync(automation, id, new JsonObject { ["status"] = "closed", ["resolutionCode"] = "rejected", ["resolutionNotes"] = "The manager didn't approve it." }, cancellationToken);
-            }
-
-            await fulfilment.AdvanceAsync(id, cancellationToken);
-            for (var done = 0; done < sample.TasksDone; done++)
-            {
-                clock.Advance(TimeSpan.FromHours(6));
-                var task = await db.FulfilmentSteps.AsNoTracking().Where(s => s.WorkItemId == id && s.TaskId != null).OrderByDescending(s => s.Position)
-                    .Join(db.WorkItems, s => s.TaskId, w => w.Id, (_, w) => new { w.Id, w.AssignmentGroupId }).FirstAsync(cancellationToken);
-
-                // The agent isn't in the Network team, whose tasks stay unassigned.
-                var patch = new JsonObject { ["status"] = "resolved" };
-                if (task.AssignmentGroupId != data.Get(SampleDataSet.Kinds.Group, "network"))
-                {
-                    patch["assigneeId"] = agent;
-                }
-
-                await UpdateAsync(automation, task.Id, patch, cancellationToken);
-                await fulfilment.AdvanceAsync(id, cancellationToken);
-            }
-
-            if (sample.TasksDone > 0)
-            {
-                var finished = sample.TasksDone == item.Tasks.Count;
-                await UpdateAsync(automation, id, finished
-                    ? new JsonObject { ["status"] = "resolved", ["resolutionCode"] = "fulfilled", ["resolutionNotes"] = "Everything is set up." }
-                    : new JsonObject { ["status"] = "in_progress" }, cancellationToken);
-            }
-        }
-    }
-
-    private static async Task<Guid> SubmitAsync(WorkItemService workItems, CatalogItem item, SampleRequest sample, ApprovalPolicy? policy, SampleDataSet data, CancellationToken cancellationToken)
-    {
-        var requester = data.Get(SampleDataSet.Kinds.Person, sample.Requester);
-        List<CatalogAnswer> answers = [.. sample.Answers.Select(a =>
-        {
-            var question = item.Questions.Single(q => q.Key == a.Key);
-            return new CatalogAnswer(a.Key, question.Label, question.Type, a.Value, a.Text);
-        })];
-        var created = await workItems.CreateCoreAsync(
-            new WorkItemService.NewWorkItem(item.TypeKey, item.Name, Description: null, item.Priority, requester, requester, item.AssignmentGroupId, AssigneeId: null, Ext: null)
-            {
-                Itil = sample.Justification is null ? null : new JsonObject { ["businessJustification"] = sample.Justification },
-                DefaultChannel = "portal",
-                Catalog = new WorkItemService.NewCatalogRequest(item, answers, policy),
-            },
-            [], Cause, cancellationToken);
-        SampleDataSet.Check(sample.Key, created.Error?.Errors);
-        return created.Value!.Item.Id;
-    }
-
-    private async Task DecideAsync(Guid id, ApprovalVerdict verdict, string? comment, DateTimeOffset at, CancellationToken cancellationToken)
-    {
-        var approval = await db.Approvals.SingleAsync(a => a.WorkItemId == id, cancellationToken);
-        var approver = await db.ApprovalApprovers.Where(a => a.ApprovalId == approval.Id).Select(a => a.PersonId).FirstAsync(cancellationToken);
-        db.ApprovalDecisions.Add(new ApprovalDecision(OrderedIds.Next(at), approval.Id, approval.CurrentStage, approver, verdict, comment, at));
-        approval.Apply(verdict, at);
-        db.EnqueueEvent(WorkItemEvents.ApprovalCompleted,
-            new WorkItemEvents.ApprovalPayload(id, approval.Id, ApprovalGate.ServiceRequest, approval.Status.ToString(), approval.CurrentStage, [], approver, approval.RequestedById), at);
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    private static async Task UpdateAsync(WorkItemAutomation automation, Guid id, JsonObject patch, CancellationToken cancellationToken)
-    {
-        var updated = await automation.UpdateAsync(id, patch, Cause, cancellationToken);
-        if (!updated.Succeeded)
-        {
-            throw new InvalidOperationException($"Sample work item {id} couldn't be updated with {patch.ToJsonString()}: {string.Join(" ", updated.Errors)}");
-        }
+        LogLoaded(logger, Items.Length);
     }
 
     [LoggerMessage(EventId = 4351, Level = LogLevel.Information, Message = "Loaded {Count} sample catalog items")]

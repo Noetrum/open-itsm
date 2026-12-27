@@ -8,11 +8,21 @@ public sealed class SampleDataSet(string issuer, DateTimeOffset now)
 
     private readonly Dictionary<(string Kind, string Key), Guid> _ids = [];
 
+    private readonly List<(string WorkItem, string ConfigurationItem, DateTimeOffset At)> _affected = [];
+
     /// <summary>The token issuer sample people belong to.</summary>
     public string Issuer { get; } = issuer;
 
     /// <summary>When loading started; sample dates are relative to it.</summary>
     public DateTimeOffset Now { get; } = now;
+
+    /// <summary>
+    /// Which configuration items each ticket is about, and since when. The Service Desk loader says so with its tickets;
+    /// the CMDB, which owns the links, saves them once both sides exist.
+    /// </summary>
+    public IReadOnlyList<(string WorkItem, string ConfigurationItem, DateTimeOffset At)> Affected => _affected;
+
+    public void AddAffected(string workItem, string configurationItem, DateTimeOffset at) => _affected.Add((workItem, configurationItem, at));
 
     public void Add(string kind, string key, Guid id) => _ids[(kind, key)] = id;
 
