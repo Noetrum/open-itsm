@@ -2,26 +2,13 @@
 
 Thanks for your interest in Noetrum! This guide covers how to get set up and what we expect from contributions.
 
-## Contributor License Agreement (CLA)
+## License of contributions
 
-Before we can merge your first pull request, you need to sign the
-[Noetrum Individual Contributor License Agreement](CLA.md). You keep the copyright in your work. The CLA
-grants the project owner the rights needed to distribute your contribution, under GPLv3 and potentially
-under other licenses as well. In return, every accepted contribution stays available under an open source
-license.
+Noetrum is licensed under the [GNU General Public License v3.0](LICENSE). By opening a pull request you agree that
+your contribution is licensed under the same terms, and that you have the right to submit it. You keep the
+copyright in your work, and there's nothing to sign.
 
-Signing takes one comment and only has to be done once:
-
-1. Open your pull request. The CLA Assistant bot will comment with a link to the agreement.
-2. Read the [CLA](CLA.md), then reply on the pull request with exactly:
-
-   ```text
-   I have read the CLA Document and I hereby sign the CLA
-   ```
-
-3. The CLA check turns green. If it doesn't, comment `recheck`.
-
-If you're contributing as part of your job, make sure your employer allows it. See section 5 of the CLA.
+If you're contributing as part of your job, make sure your employer allows it.
 
 ## Prerequisites
 
