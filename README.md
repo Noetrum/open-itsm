@@ -815,6 +815,14 @@ filter needs narrowing, rather than being cut short silently. Text that a spread
 formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) gets a leading apostrophe. Each export is
 logged with its size.
 
+## OData feed
+
+`/api/v1/odata` is a read-only OData v4 feed of work items for Excel and Power BI (`workitems.read`, with the same row-level
+access as the list). It supports `$filter` (comparisons, `in`, `contains`, `and`, `or`, `not`), `$orderby` one column, `$select`,
+`$top`, `$skip`, `$count` and paging by `@odata.nextLink`; anything else answers 501. It isn't in the OpenAPI document,
+since `/api/v1/odata/$metadata` describes it. An API key may be sent as the password of Basic authentication there, and nowhere
+else. See the [guide](docs/admin/reporting.md).
+
 ## Filters
 
 `GET /api/v1/work-items?filter=…` takes JSON Logic over the list's fields (`typeKey`, `status`,

@@ -267,6 +267,20 @@ public sealed partial class WorkItemService(
             return WorkItemError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
         }
 
+        return await ReadPageAsync(query, limit, skip: 0, cancellationToken);
+    }
+
+    /// <summary>How many items the list would return over all its pages.</summary>
+    internal async Task<WorkItemResult<int>> CountAsync(WorkItemQuery query, CancellationToken cancellationToken)
+    {
+        var (items, invalid) = Query(await GetActorAsync(cancellationToken), query);
+        return items is null ? invalid! : await items.CountAsync(cancellationToken);
+    }
+
+    /// <summary>A page of the list, of any size.</summary>
+    /// <param name="skip">Items to pass over first.</param>
+    internal async Task<WorkItemResult<WorkItemPage>> ReadPageAsync(WorkItemQuery query, int limit, int skip, CancellationToken cancellationToken)
+    {
         var actor = await GetActorAsync(cancellationToken);
         var (items, invalid) = Query(actor, query);
         if (items is null)
@@ -299,7 +313,8 @@ public sealed partial class WorkItemService(
             }
         }
 
-        var page = await sort.Order(items)
+        var ordered = sort.Order(items);
+        var page = await (skip > 0 ? ordered.Skip(skip) : ordered)
             .Take(limit + 1)
             .ToListAsync(cancellationToken);
 

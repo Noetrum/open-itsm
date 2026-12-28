@@ -11,7 +11,7 @@ Register each calling system as a client:
 - **OAuth client** (preferred): the system gets tokens from your identity provider with the client credentials
   flow (see [Identity](identity.md#integrations-service-principals)). Register it by its client id.
 - **API key only**: register it by name and issue keys. Keys are shown once, expire within 365 days and are sent as
-  `Authorization: Bearer nk_...`. Revoke a key and it stops working immediately; revoked keys stay listed.
+  `Authorization: Bearer nk_...` (or, for the [OData feed](reporting.md) only, as the password). Revoke a key and it stops working immediately; revoked keys stay listed.
 
 Only registered, enabled clients are accepted. Disabling a client stops its tokens, keys and webhooks at once.
 Each client has a rate limit (`Integrations__RateLimits__ClientPerMinute` by default, 600 per minute); calls beyond it

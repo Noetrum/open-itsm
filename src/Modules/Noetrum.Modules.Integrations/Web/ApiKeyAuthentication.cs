@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -18,18 +19,61 @@ public static class ApiKeyAuthentication
     /// <summary>Claim carrying the key's public prefix, so logs can tell a client's keys apart.</summary>
     public const string KeyPrefixClaimType = "noetrum_api_key";
 
+    /// <summary>
+    /// The OData feed, the only place a key may also be sent as the password of Basic authentication (with any user
+    /// name): Excel and Power BI can't send a Bearer key.
+    /// </summary>
+    private static readonly PathString BasicPath = "/api/v1/odata";
+
     private const string BearerPrefix = "Bearer ";
+    private const string BasicPrefix = "Basic ";
 
     /// <summary>True when the request presents a Noetrum API key (<c>Authorization: Bearer nk_…</c>) rather than a token.</summary>
     public static bool IsApiKeyRequest(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         return context.Request.Headers.Authorization is [{ } value]
-            && value.StartsWith(BearerPrefix + ApiKeySecrets.Marker, StringComparison.Ordinal);
+            && (value.StartsWith(BearerPrefix + ApiKeySecrets.Marker, StringComparison.Ordinal) || (TakesBasic(context.Request) && IsBasic(value)));
     }
 
-    internal static string? PresentedKey(HttpRequest request) =>
-        request.Headers.Authorization is [{ } value] && value.StartsWith(BearerPrefix, StringComparison.Ordinal) ? value[BearerPrefix.Length..].Trim() : null;
+    /// <summary>
+    /// True when a request without credentials should be answered by asking for a key: Excel only offers a user name and
+    /// password if the server says it takes them.
+    /// </summary>
+    public static bool ShouldAskForKey(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Request.Headers.Authorization.Count == 0 && TakesBasic(context.Request);
+    }
+
+    internal static bool TakesBasic(HttpRequest request) => request.Path.StartsWithSegments(BasicPath, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsBasic(string authorization) => authorization.StartsWith(BasicPrefix, StringComparison.OrdinalIgnoreCase);
+
+    internal static string? PresentedKey(HttpRequest request)
+    {
+        if (request.Headers.Authorization is not [{ } value])
+        {
+            return null;
+        }
+
+        return value.StartsWith(BearerPrefix, StringComparison.Ordinal) ? value[BearerPrefix.Length..].Trim()
+            : TakesBasic(request) && IsBasic(value) ? Password(value[BasicPrefix.Length..].Trim())
+            : null;
+    }
+
+    private static string? Password(string credentials)
+    {
+        var bytes = new byte[credentials.Length];
+        if (!Convert.TryFromBase64String(credentials, bytes, out var length))
+        {
+            return null;
+        }
+
+        var text = Encoding.UTF8.GetString(bytes, 0, length);
+        var colon = text.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? null : text[(colon + 1)..];
+    }
 }
 
 /// <summary>
@@ -114,7 +158,7 @@ internal sealed class ApiKeyAuthenticationHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
+        Response.Headers.WWWAuthenticate = ApiKeyAuthentication.TakesBasic(Request) ? "Basic realm=\"Noetrum\", charset=\"UTF-8\"" : "Bearer error=\"invalid_token\"";
         return Task.CompletedTask;
     }
 }

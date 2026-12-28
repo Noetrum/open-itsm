@@ -278,7 +278,7 @@ Built in milestones:
 
 ### Phase 4: Reporting and connectors
 
-- Read-only OData feed over reporting views (Power BI, Excel) and dashboards. Built so far: a work item
+- Read-only OData feed (Power BI, Excel) and dashboards. Built so far: an OData feed of work items; a work item
   summary API and Dashboard page (open work by age, SLA attainment and overdue items, MTTR), scoped by
   `reports.read`.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only. Intune and
