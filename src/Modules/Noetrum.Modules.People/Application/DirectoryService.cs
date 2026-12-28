@@ -64,6 +64,15 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
         return bySubject;
     }
 
+    public async Task<IReadOnlyDictionary<string, Guid>> FindPeopleAsync(string issuer, IReadOnlyCollection<string> subjects, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        var wanted = subjects.Distinct(StringComparer.Ordinal).ToList();
+        return await db.Persons.AsNoTracking()
+            .Where(p => p.Issuer == issuer && p.Kind == PersonKind.Person && wanted.Contains(p.Subject))
+            .ToDictionaryAsync(p => p.Subject, p => p.Id, StringComparer.Ordinal, cancellationToken);
+    }
+
     public Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken) =>
         db.Persons.AsNoTracking()
             .Where(p => p.Id == personId)

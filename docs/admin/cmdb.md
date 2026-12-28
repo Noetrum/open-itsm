@@ -96,6 +96,14 @@ Discovery tools and asset systems keep the CMDB current through the API as [inte
 integration links items to its own ids with `PUT /api/v1/cmdb/items/external/{externalId}` (or a batch of up to
 100), creating or replacing the item.
 
+The [Intune connector](intune-connector.md) does this for computers, phones and tablets. A batch can also:
+
+- **merge** (`"mode": "Merge"`), for a system that knows only some of the fields: what it leaves out stays as people
+  set it. Otherwise each sync replaces the whole item;
+- name people by how they sign in rather than by Noetrum's own ids;
+- be followed by a report of items the system no longer has. They can be made Inactive or Retired, their page says since when
+  they've been missing, and they get their earlier status back if the system sends them again.
+
 ### Identification rules
 
 When a sync sends an id it hasn't linked yet, **identification rules** (**Configuration items → Identification

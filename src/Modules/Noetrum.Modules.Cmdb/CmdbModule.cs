@@ -75,7 +75,18 @@ public static class CmdbModule
         cmdb.MapPost("/items/external", CmdbEndpoints.UpsertBatch)
             .WithName("UpsertConfigurationItemsByExternalId")
             .WithSummary("Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. "
-                + "Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors).")
+                + "Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors).")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapGet("/items/external", CmdbEndpoints.ListSynced)
+            .WithName("ListSyncedConfigurationItems")
+            .WithSummary("Integrations only: the items the calling integration syncs, up to 1000 a page, to compare with what its system has now.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapPost("/items/external/missing", CmdbEndpoints.ReportMissing)
+            .WithName("ReportMissingConfigurationItems")
+            .WithSummary("Integrations only: record that the calling integration's system no longer has up to 100 items, and optionally make them Inactive or Retired. "
+                + "Syncing one again clears this and gives back its earlier status, unless a person changed it.")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapGet("/items/{id:guid}/relationships", CmdbEndpoints.ListRelationships)

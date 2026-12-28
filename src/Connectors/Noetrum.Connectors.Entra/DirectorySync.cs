@@ -3,13 +3,17 @@ using Microsoft.Extensions.Options;
 using Microsoft.Kiota.Abstractions;
 using Noetrum.Client;
 using Noetrum.Client.Models;
+using Noetrum.Connectors.Graph;
 
 namespace Noetrum.Connectors.Entra;
 
 /// <summary>One run: reads the directory, compares it with who was synced before, and sends the result to Noetrum.</summary>
 internal sealed partial class DirectorySync(
     GraphDirectoryClient graph, NoetrumClient noetrum, IOptions<EntraOptions> entra, IOptions<SyncOptions> sync, ILogger<DirectorySync> logger)
+    : IConnectorSync
 {
+    Task IConnectorSync.RunAsync(CancellationToken cancellationToken) => RunAsync(cancellationToken);
+
     /// <summary>Entra's immutable user id. Noetrum must identify sign-ins by it (<c>Security:SubjectClaimType</c>) and refuses the sync otherwise.</summary>
     public const string SubjectClaim = "oid";
 

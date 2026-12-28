@@ -198,7 +198,7 @@ internal sealed partial class AutomationOutboxHandler(
             return null;
         }
 
-        var run = new AutomationRun(OrderedIds.Next(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow())
+        var run = new AutomationRun(NewRunId(timeProvider.GetUtcNow()), rule.Id, rule.Key, message.Id, message.Type, item.Id, depth, timeProvider.GetUtcNow())
         {
             RootRule = automationEvent.Cause is { } cause ? cause.RootRule ?? cause.AutomationRule : rule.Key,
         };
@@ -305,16 +305,13 @@ internal sealed partial class AutomationOutboxHandler(
     }
 
     /// <summary>
-    /// A stable id for action <paramref name="index"/> of a run: the run's UUIDv7 with its last byte replaced, so it
-    /// stays time-ordered and is the same on every retry.
+    /// A new run's id, with the ids after it reserved for its actions. Without the reservation, runs started while ids
+    /// are consecutive (after the clock went back) would share action ids.
     /// </summary>
-    internal static Guid ActionId(Guid runId, int index)
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        runId.TryWriteBytes(bytes, bigEndian: true, out _);
-        bytes[15] = (byte)index;
-        return new Guid(bytes, bigEndian: true);
-    }
+    internal static Guid NewRunId(DateTimeOffset at) => OrderedIds.Reserve(at, 1 + AutomationRuleService.MaxActions);
+
+    /// <summary>The id for action <paramref name="index"/> of a run: the same on every retry, and in the actions' order.</summary>
+    internal static Guid ActionId(Guid runId, int index) => OrderedIds.Offset(runId, 1 + index);
 
     private WorkItemCommandResult Enqueue(WorkItemSnapshot item, string type, object payload)
     {

@@ -35,6 +35,7 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             i.Property(x => x.Name).HasMaxLength(ConfigurationItem.NameMaxLength);
             i.Property(x => x.Description).HasMaxLength(ConfigurationItem.DescriptionMaxLength);
             i.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            i.Property(x => x.StatusBeforeMissing).HasConversion<string>().HasMaxLength(16);
             i.Property(x => x.Ext).HasJsonbConversion();
             i.Property(x => x.Version).IsRowVersion();
             i.HasIndex(x => new { x.TypeKey, x.Status });

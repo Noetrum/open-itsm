@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Entra/Noetrum.Connectors.Entra.csproj" />
+    <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Intune/Noetrum.Connectors.Intune.csproj" />
     <ProjectReference Include="../../src/Noetrum.Client/Noetrum.Client.csproj" />
     <ProjectReference Include="../Noetrum.Testing/Noetrum.Testing.csproj" />
   </ItemGroup>

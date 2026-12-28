@@ -27,6 +27,7 @@ public sealed partial class CmdbService(
     IDirectory directory,
     ICurrentCaller currentCaller,
     IOptionsMonitor<CmdbOptions> options,
+    IOptionsMonitor<SecurityOptions> security,
     TimeProvider timeProvider,
     ILogger<CmdbService> logger)
 {
@@ -216,6 +217,10 @@ public sealed partial class CmdbService(
             if (bySync)
             {
                 item.MarkSeen(now, always: true);
+            }
+            else if (changed.Contains("status"))
+            {
+                item.KeepStatus();
             }
 
             db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, changed, item.Status.ToString()), now);
@@ -469,7 +474,7 @@ public sealed partial class CmdbService(
 
         return new VersionedConfigurationItem(
             new ConfigurationItemDto(item.Id, item.TypeKey, item.CoreTypeKey, item.Name, item.Description, item.Status, group, item.Ext.DeepClone().AsObject(),
-                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt, item.LastSeenAt),
+                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt, item.LastSeenAt, item.MissingSince),
             item.Version);
     }
 

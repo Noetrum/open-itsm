@@ -81,6 +81,9 @@ internal sealed class FakeDirectory : IDirectory
         [(Ids.Network, Ids.Bob), (Ids.Database, Ids.Carol), (Ids.Network, Ids.Lee), (Ids.Database, Ids.Lee), (Ids.Hr, Ids.Gone), (Ids.Network, Ids.Bot)];
 
     /// <summary>Subjects are person ids, as <see cref="FakeIdentity"/> reports them.</summary>
+    public Task<IReadOnlyDictionary<string, Guid>> FindPeopleAsync(string issuer, IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<IReadOnlyDictionary<string, PersonInfo>> GetPeopleBySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, PersonInfo>>(subjects.Distinct(StringComparer.Ordinal)
             .Where(s => Guid.TryParse(s, out var id) && People.ContainsKey(id))

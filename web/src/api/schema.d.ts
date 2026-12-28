@@ -480,10 +480,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Integrations only: the items the calling integration syncs, up to 1000 a page, to compare with what its system has now. */
+        get: operations["ListSyncedConfigurationItems"];
+        put?: never;
+        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors). */
+        post: operations["UpsertConfigurationItemsByExternalId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/external/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
-        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors). */
-        post: operations["UpsertConfigurationItemsByExternalId"];
+        /** Integrations only: record that the calling integration's system no longer has up to 100 items, and optionally make them Inactive or Retired. Syncing one again clears this and gives back its earlier status, unless a person changed it. */
+        post: operations["ReportMissingConfigurationItems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2727,11 +2745,22 @@ export interface components {
         CiBatchUpsertEntry: {
             externalId: string;
             item: components["schemas"]["CreateConfigurationItemRequest"];
+            people?: null | {
+                [key: string]: string;
+            };
         };
+        /**
+         * @default Replace
+         * @enum {unknown}
+         */
+        CiBatchUpsertMode: "Replace" | "Merge";
         /** @enum {unknown} */
         CiBatchUpsertOutcome: "Created" | "Updated" | "Failed" | "Matched";
         CiBatchUpsertRequest: {
             items: components["schemas"]["CiBatchUpsertEntry"][];
+            mode?: components["schemas"]["CiBatchUpsertMode"];
+            issuer?: null | string;
+            subjectClaim?: null | string;
         };
         CiBatchUpsertResponse: {
             items: components["schemas"]["CiBatchUpsertResult"][];
@@ -2804,6 +2833,8 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             lastSeenAt: null | string;
+            /** Format: date-time */
+            missingSince: null | string;
         };
         ConfigurationItemPage: {
             items: components["schemas"]["ConfigurationItemSummaryDto"][];
@@ -3343,6 +3374,12 @@ export interface components {
             items: components["schemas"]["PackageItemResult"][];
             mode?: components["schemas"]["PackageImportMode"];
         };
+        MissingItemFailure: {
+            externalId: string;
+            errors: {
+                [key: string]: string[];
+            };
+        };
         NamedRefDto: {
             /** Format: uuid */
             id: string;
@@ -3614,6 +3651,17 @@ export interface components {
             /** Format: int32 */
             resolved: number;
         };
+        ReportMissingItemsRequest: {
+            externalIds: string[];
+            status?: null | components["schemas"]["CiStatus"];
+        };
+        ReportMissingItemsResponse: {
+            /** Format: int32 */
+            marked: number;
+            /** Format: int32 */
+            alreadyMissing: number;
+            failed: components["schemas"]["MissingItemFailure"][];
+        };
         ReportSla: {
             timer: string;
             /** Format: int32 */
@@ -3837,6 +3885,22 @@ export interface components {
             /** Format: uuid */
             requestedForId?: null | string;
             businessJustification?: null | string;
+        };
+        SyncedItemDto: {
+            /** Format: uuid */
+            id: string;
+            externalId: string;
+            typeKey: string;
+            status: components["schemas"]["CiStatus"];
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            /** Format: date-time */
+            missingSince: null | string;
+        };
+        SyncedItemPage: {
+            items: components["schemas"]["SyncedItemDto"][];
+            /** Format: uuid */
+            next: null | string;
         };
         TimelineActorDto: {
             kind: components["schemas"]["TimelineActorKind"];
@@ -5707,6 +5771,47 @@ export interface operations {
             };
         };
     };
+    ListSyncedConfigurationItems: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncedItemPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     UpsertConfigurationItemsByExternalId: {
         parameters: {
             query?: never;
@@ -5730,6 +5835,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiBatchUpsertResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportMissingConfigurationItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportMissingItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportMissingItemsResponse"];
                 };
             };
             /** @description Bad Request */

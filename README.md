@@ -703,6 +703,15 @@ the items they're about.
   - `POST /api/v1/cmdb/items/external` with `{"items": [{"externalId", "item"}]}` syncs up to 100
     items at once, each as the `PUT` above without `If-Match`. Entries succeed or fail on their own;
     the 200 response gives each one's outcome (`Created`, `Updated`, `Matched`, or `Failed` with errors by field).
+  - A batch with `"mode": "Merge"` changes only the fields it sends: what it leaves out is kept on an existing or
+    matched item, and an extension field sent as `null` is cleared. The default, `Replace`, is for systems that know
+    the whole item.
+  - An entry's `people` names person fields by sign-in subject (`{"used_by": "<subject>"}`), with the batch's `issuer`
+    and `subjectClaim` (which must be the claim sign-ins use). `null` or someone unknown clears the field.
+  - `GET /api/v1/cmdb/items/external` lists the caller's own synced items (up to 1000 a page). For those its system no
+    longer has, `POST /api/v1/cmdb/items/external/missing` with up to 100 `externalIds` records `missingSince` and
+    optionally sets `status` to `Inactive` or `Retired`. The next sync of an item clears this and gives back its earlier
+    status, unless a person changed it.
   - Each sync records when it last sent the item (`lastSeenAt`; unchanged resends update it at most
     hourly, with no event or audit entry, but a new ETag: an edit started before a sync passed may get 412 and need a reload). `GET /api/v1/cmdb/items?seenBefore=<time>` lists synced
     items not seen since then, so ones a discovery source stopped reporting can be reviewed and

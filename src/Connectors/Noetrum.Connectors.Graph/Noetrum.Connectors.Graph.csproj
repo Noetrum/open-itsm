@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- For hosting, configuration, logging and IHttpClientFactory; connectors serve no HTTP themselves. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Only the public API's client: connectors never reference the server's modules. -->
+  <ItemGroup>
+    <ProjectReference Include="../../Noetrum.Client/Noetrum.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noetrum.Connectors.Entra" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Intune" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Entra.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Intune.Tests" />
+    <InternalsVisibleTo Include="Noetrum.IntegrationTests" />
+  </ItemGroup>
+
+</Project>
