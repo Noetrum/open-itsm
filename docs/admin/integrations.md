@@ -71,7 +71,7 @@ Automation rules can call a webhook too (**Call webhook** action), but only one 
 
 `GET /api/v1/events?after=<cursor>` (`events.read`) returns the same CloudEvents in order, for systems that would
 rather poll than receive webhooks. Start from 0 and pass the last sequence number you saw. Events are kept for
-`Integrations__Events__Retention` (default 30 days).
+`Integrations__Events__Retention` (default 30 days). The [Teams and Slack connector](chat-connector.md) works this way.
 
 ## Typed API for your types
 

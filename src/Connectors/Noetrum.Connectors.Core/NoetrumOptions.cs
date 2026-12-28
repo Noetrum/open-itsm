@@ -1,6 +1,6 @@
-namespace Noetrum.Connectors.Graph;
+namespace Noetrum.Connectors.Core;
 
-/// <summary>The Noetrum server to sync to.</summary>
+/// <summary>The Noetrum server a connector works with.</summary>
 internal sealed class NoetrumOptions
 {
     public const string SectionName = "Noetrum";

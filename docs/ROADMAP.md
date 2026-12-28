@@ -285,7 +285,8 @@ Built in milestones:
   Entra also keep the CMDB current, through batch upserts and identification rules, without waiting for
   discovery in Phase 5. Built so far: the Entra connector for people, managers, leavers and group memberships. It runs as its own process
   on a directory sync API that other directories can use too. The Intune connector (built) syncs computers, phones and
-  tablets with their users, and notices devices that are gone.
+  tablets with their users, and notices devices that are gone. The Teams and Slack connector (built) posts ticket news to
+  channels.
 - IMAP mailboxes for email to ticket (needs a mail library).
 - A system settings page (built), where administrators change limits such as links per ticket and the CSV export cap, with
   their own permission and an audit trail.

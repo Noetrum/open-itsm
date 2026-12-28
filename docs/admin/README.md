@@ -20,6 +20,7 @@ in each admin page's header).
 | [Integrations](integrations.md) | Integration clients, API keys, allowed networks and origins, webhooks, the event feed |
 | [Microsoft Entra connector](entra-connector.md) | Syncing people, managers and leavers from Microsoft Entra ID |
 | [Microsoft Intune connector](intune-connector.md) | Syncing computers, phones and tablets from Microsoft Intune into the CMDB |
+| [Teams and Slack connector](chat-connector.md) | Posting ticket news to Microsoft Teams and Slack channels |
 | [Accessibility and themes](accessibility.md) | What the web app supports, contrast, the light and dark themes |
 | [Operations](operations.md) | Health checks, logging, background workers, retention, backups, upgrades |
 

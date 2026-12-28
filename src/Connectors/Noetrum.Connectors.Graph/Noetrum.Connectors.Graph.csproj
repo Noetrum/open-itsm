@@ -1,13 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- For hosting, configuration, logging and IHttpClientFactory; connectors serve no HTTP themselves. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- Only the public API's client: connectors never reference the server's modules. -->
   <ItemGroup>
-    <ProjectReference Include="../../Noetrum.Client/Noetrum.Client.csproj" />
+    <ProjectReference Include="../Noetrum.Connectors.Core/Noetrum.Connectors.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
