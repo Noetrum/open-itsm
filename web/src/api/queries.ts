@@ -856,12 +856,13 @@ export type RelationshipKind = Relationship["kind"];
 export type LinkedWorkItem = Schemas["LinkedWorkItemDto"];
 
 /** Configuration items: newest first, or the best matches for `q` (searches aren't paged). */
-/** `notSeenForDays` limits the list to synced items their integration hasn't sent for that long (stale ones). */
-export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean; notSeenForDays?: number }) {
+/** `notSeenForDays` limits the list to synced items their integration hasn't sent for that long (stale ones), `expiring` to ones with a date that ends soon. */
+export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean; notSeenForDays?: number; expiring?: boolean }) {
+  const expiring = options?.expiring || undefined;
   const notSeenForDays = options?.notSeenForDays;
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: ["cmdb", "items", { q, type, status, notSeenForDays }],
+    queryKey: ["cmdb", "items", { q, type, status, notSeenForDays, expiring }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
@@ -872,6 +873,7 @@ export function useConfigurationItems(q: string | undefined, type?: string, stat
               type: type || undefined,
               status,
               before: pageParam,
+              expiring,
               seenBefore: notSeenForDays === undefined ? undefined : new Date(Date.now() - notSeenForDays * 86_400_000).toISOString(),
             },
           },

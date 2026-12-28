@@ -1619,6 +1619,13 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "expiring",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -16393,7 +16400,8 @@
           "itemTitle",
           "excerpt",
           "createdAt",
-          "readAt"
+          "readAt",
+          "configurationItemId"
         ],
         "type": "object",
         "properties": {
@@ -16433,6 +16441,13 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "configurationItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -16449,7 +16464,8 @@
           "Automation",
           "ApprovalRequested",
           "ApprovalCompleted",
-          "ApprovalReminder"
+          "ApprovalReminder",
+          "ItemsExpiring"
         ]
       },
       "NotificationPage": {

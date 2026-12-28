@@ -31,6 +31,7 @@ instances). Where several instances run the same worker, each piece of work is c
 | Automation scheduler | `Automation__RunScheduler` | Runs scheduled rules |
 | SLA worker | `Sla__RunWorker` | Raises SLA warnings and breaches |
 | Approval reminders | `Approvals__RunReminders` | Reminds approvers and expires stale approvals |
+| Expiry reminders | `Cmdb__RunExpiryReminders` | Reminds owners before certificates, warranties and support run out |
 | Email delivery | `Notifications__Email__RunWorker` | Sends queued emails |
 | Email intake | `EmailIntake__RunWorker` | Reads the intake mailboxes |
 | Webhook delivery | `Integrations__Webhooks__Enabled` | Sends webhooks |

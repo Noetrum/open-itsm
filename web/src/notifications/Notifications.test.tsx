@@ -14,6 +14,7 @@ const unread: AppNotification = {
   summary: "Nina replied on INC000042",
   itemTitle: "<b>VPN</b> drops",
   excerpt: "Please reconnect.",
+  configurationItemId: null,
   createdAt: "2026-12-01T10:00:00Z",
   readAt: null,
 };
@@ -36,6 +37,22 @@ describe("NotificationList", () => {
   it("sends approvers to the approvals page, since they may not be able to open the item", async () => {
     renderWithRouter(<NotificationList items={[{ ...unread, kind: "ApprovalRequested", summary: "REQ000007 needs your approval" }]} onOpen={vi.fn()} />);
     expect(await screen.findByRole("link", { name: "REQ000007 needs your approval" })).toHaveAttribute("href", "/approvals");
+  });
+
+  it("links reminders to the expiring item, or to the list when there are several", async () => {
+    const expiring: AppNotification = { ...unread, kind: "ItemsExpiring", workItemId: "00000000-0000-0000-0000-000000000000", workItemNumber: "", itemTitle: "www", excerpt: null };
+    renderWithRouter(
+      <NotificationList
+        items={[
+          { ...expiring, summary: "www expires on 3 Jan 2027", configurationItemId: "ci-1" },
+          { ...expiring, id: "n2", summary: "2 expiry dates are coming up", excerpt: "www expires on 3 Jan 2027; vpn expires on 4 Jan 2027" },
+        ]}
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(await screen.findByRole("link", { name: "www expires on 3 Jan 2027" })).toHaveAttribute("href", "/cmdb/ci-1");
+    expect(screen.getByRole("link", { name: "2 expiry dates are coming up" })).toHaveAttribute("href", "/cmdb?expiring=true");
+    expect(screen.getByText("www expires on 3 Jan 2027; vpn expires on 4 Jan 2027")).toBeInTheDocument();
   });
 
   it("says when there's nothing new", () => {

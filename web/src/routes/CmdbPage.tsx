@@ -46,14 +46,14 @@ function generalError(error: unknown): string | undefined {
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
-export function CmdbPage() {
+export function CmdbPage({ expiring = false, onExpiringChange }: { expiring?: boolean; onExpiringChange?: (expiring: boolean) => void }) {
   const me = useMe();
   const types = useCiTypes();
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [status, setStatus] = useState<CiStatus | "">("");
   const [notSeen, setNotSeen] = useState("");
-  const items = useConfigurationItems(q, type, status === "" ? undefined : status, { notSeenForDays: notSeen === "" ? undefined : Number(notSeen) });
+  const items = useConfigurationItems(q, type, status === "" ? undefined : status, { notSeenForDays: notSeen === "" ? undefined : Number(notSeen), expiring });
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
   const typeNames = new Map(types.map((t) => [t.key, t.name]));
 
@@ -107,6 +107,10 @@ export function CmdbPage() {
               </option>
             ))}
           </select>
+        </label>
+        <label className="flex h-9 items-center gap-2 text-sm">
+          <input type="checkbox" checked={expiring} onChange={(e) => onExpiringChange?.(e.target.checked)} />
+          Expiring soon
         </label>
       </div>
       {items.isError ? (

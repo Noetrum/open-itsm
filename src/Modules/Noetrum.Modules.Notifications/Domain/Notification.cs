@@ -39,6 +39,9 @@ public enum NotificationKind
 
     /// <summary>To the approvers of a stage that has waited long: their decision is still needed.</summary>
     ApprovalReminder = 11,
+
+    /// <summary>To an item's technical owner, or else its support group: certificates, warranties or support end soon, or just did.</summary>
+    ItemsExpiring = 12,
 }
 
 /// <summary>
@@ -67,15 +70,25 @@ public sealed class Notification
         CreatedAt = createdAt;
     }
 
+    /// <summary>A notification about configuration items rather than a work item.</summary>
+    /// <param name="configurationItemId">The item, when it's about one.</param>
+    public static Notification AboutConfigurationItems(Guid id, Guid recipientId, NotificationKind kind, Guid? configurationItemId, string summary,
+        string itemTitle, string? excerpt, Guid sourceEventId, DateTimeOffset createdAt) =>
+        new(id, recipientId, kind, Guid.Empty, string.Empty, summary, itemTitle, excerpt, sourceEventId, createdAt) { ConfigurationItemId = configurationItemId };
+
     public Guid Id { get; private init; }
 
     public Guid RecipientId { get; private init; }
 
     public NotificationKind Kind { get; private init; }
 
+    /// <summary>All zeros when it isn't about a work item; <see cref="WorkItemNumber"/> is then empty.</summary>
     public Guid WorkItemId { get; private init; }
 
     public string WorkItemNumber { get; private init; }
+
+    /// <summary>The configuration item it's about; null for work items, and when it's about several.</summary>
+    public Guid? ConfigurationItemId { get; private init; }
 
     /// <summary>One line, such as "Nina replied on INC000042".</summary>
     public string Summary { get; private init; }

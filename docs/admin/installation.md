@@ -115,6 +115,7 @@ People with `system.manage` can change some limits under **Admin → Settings**,
 | --- | --- | --- | --- |
 | Configuration items per ticket | `cmdb.max_links_per_work_item` | `Cmdb__MaxLinksPerWorkItem`, or 100 | 1 to 1,000 |
 | Relationships per configuration item | `cmdb.max_relationships_per_item` | `Cmdb__MaxRelationshipsPerItem`, or 500 | 1 to 10,000 |
+| Days before expiry to send a reminder | `cmdb.expiry_reminder_days` | 30 | 0 (off) to 365 |
 | Work items per CSV export | `workitems.max_export_rows` | 5,000 | 1 to 25,000 |
 | Work items per bulk command | `workitems.max_command_items` | 200 | 1 to 500 |
 | Incidents per alert per hour | `alerts.max_incidents_per_hour` | `Alerts__MaxIncidentsPerHour`, or 3 | 0 (off) to 1,000 |
@@ -174,6 +175,7 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | `Alerts__MaxIncidentsPerHour` | `3` | Incidents one monitoring alert may open per hour; `0` turns the limit off. Can be [changed in the app](#settings-changed-in-the-app) |
 | `Cmdb__MaxRelationshipsPerItem` | `500` | Relationships per configuration item, unless [changed in the app](#settings-changed-in-the-app) |
 | `Cmdb__MaxLinksPerWorkItem` | `100` | Configuration items per work item, unless [changed in the app](#settings-changed-in-the-app) |
+| `Cmdb__RunExpiryReminders` | `true` | Send [expiry reminders](cmdb.md#expiry-reminders) from this process |
 | `Automation__Enabled` | `true` | Turn all automation off without deleting rules |
 | `Automation__MaxChainDepth` | `3` | Rules reacting to rules, at most this deep |
 | `Automation__RunScheduler` | `true` | Run scheduled rules from this process |

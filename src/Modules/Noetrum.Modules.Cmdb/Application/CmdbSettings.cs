@@ -8,6 +8,16 @@ internal static class CmdbSettings
 {
     public const string MaxLinksPerWorkItem = "cmdb.max_links_per_work_item";
 
+    public const string ExpiryReminderDays = "cmdb.expiry_reminder_days";
+
+    public static SystemSettingDefinition ExpiryReminders { get; } = new(
+        ExpiryReminderDays,
+        "Days before expiry to send a reminder",
+        "How long before a certificate, warranty or support contract ends its technical owner, or else its support group, is first reminded. They're reminded again a week before and once it has passed. 0 turns reminders off.",
+        Minimum: 0,
+        Maximum: 365,
+        Default: () => CiExpiry.DefaultPeriodDays);
+
     public const string MaxRelationshipsPerItem = "cmdb.max_relationships_per_item";
 
     public static SystemSettingDefinition RelationshipsPerItem(IOptionsMonitor<CmdbOptions> options) => new(

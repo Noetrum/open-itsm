@@ -15,7 +15,17 @@ export function NotificationList({ items, onOpen }: { items: AppNotification[]; 
         <li key={n.id} className={n.readAt ? "rounded-md border border-border p-3" : "rounded-md border border-primary/40 bg-primary/5 p-3"}>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {!n.readAt && <span className="sr-only">Unread:</span>}
-            {approvalKinds.includes(n.kind) ? (
+            {n.kind === "ItemsExpiring" ? (
+              n.configurationItemId ? (
+                <Link to="/cmdb/$id" params={{ id: n.configurationItemId }} onClick={() => onOpen(n)} className={linkClass}>
+                  {n.summary}
+                </Link>
+              ) : (
+                <Link to="/cmdb" search={{ expiring: true }} onClick={() => onOpen(n)} className={linkClass}>
+                  {n.summary}
+                </Link>
+              )
+            ) : approvalKinds.includes(n.kind) ? (
               <Link to="/approvals" onClick={() => onOpen(n)} className={linkClass}>
                 {n.summary}
               </Link>
@@ -28,10 +38,12 @@ export function NotificationList({ items, onOpen }: { items: AppNotification[]; 
               {dateFormat.format(new Date(n.createdAt))}
             </time>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {n.workItemNumber}: {n.itemTitle}
-          </p>
-          {n.excerpt && <p className="mt-1 text-sm">“{n.excerpt}”</p>}
+          {n.workItemNumber !== "" && (
+            <p className="text-sm text-muted-foreground">
+              {n.workItemNumber}: {n.itemTitle}
+            </p>
+          )}
+          {n.excerpt && <p className="mt-1 text-sm">{n.kind === "ItemsExpiring" ? n.excerpt : `“${n.excerpt}”`}</p>}
         </li>
       ))}
     </ul>

@@ -944,7 +944,10 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
 | `ApprovalRequested` | The current stage's approvers | An approval is requested or moves to its next stage |
 | `ApprovalCompleted` | Whoever requested the approval, and the assignee | The approval is granted, rejected, or superseded by an edit |
+| `ItemsExpiring` | A configuration item's technical owner, or else its support group | A certificate, warranty or support contract ends soon, or just did |
 
+- `ItemsExpiring` isn't about a work item: `workItemId` is all zeros, `workItemNumber` is empty, and `configurationItemId`
+  names the item when there's only one. [Expiry reminders](docs/admin/cmdb.md#expiry-reminders) covers when they're sent.
 - Nobody is notified of their own action, people get one notification per event, and repeated
   delivery of an event never notifies twice. Integrations and inactive people get none.
 - Notifications carry the item's number and title. Public notes include an excerpt (emails the

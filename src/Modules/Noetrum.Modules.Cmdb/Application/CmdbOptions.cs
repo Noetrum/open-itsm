@@ -17,5 +17,8 @@ public sealed class CmdbOptions
     /// <summary>Configuration items one work item may be linked to, unless an administrator saved another limit in the system settings.</summary>
     public int MaxLinksPerWorkItem { get; set; } = 100;
 
+    /// <summary>Whether this process sends expiry reminders. Several instances may; one at a time does.</summary>
+    public bool RunExpiryReminders { get; set; } = true;
+
     public bool IsValid() => MaxRelationshipsPerItem is >= 1 and <= HighestMaxRelationshipsPerItem && MaxLinksPerWorkItem is >= 1 and <= HighestMaxLinksPerWorkItem;
 }

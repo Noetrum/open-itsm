@@ -72,6 +72,12 @@ public sealed partial class CmdbService(
             items = items.Where(i => i.LastSeenAt != null && i.LastSeenAt < seenBefore);
         }
 
+        if (query.Expiring)
+        {
+            var period = await settings.GetAsync(CmdbSettings.ExpiryReminderDays, cancellationToken);
+            items = items.Expiring(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime), period == 0 ? CiExpiry.DefaultPeriodDays : period);
+        }
+
         if (!string.IsNullOrEmpty(text))
         {
             var hits = await items

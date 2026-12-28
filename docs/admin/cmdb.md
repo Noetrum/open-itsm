@@ -79,6 +79,31 @@ database.
 Each item may have at most 500 relationships, and each ticket at most 100 linked items; administrators can
 [change both in the app](installation.md#settings-changed-in-the-app).
 
+## Expiry reminders
+
+Noetrum reminds people before something they look after runs out. It watches three dates on every CI that isn't
+retired:
+
+| Date | On | Field key |
+| --- | --- | --- |
+| Expires | Certificates | `expires_on` |
+| Warranty expires | Hardware | `warranty_expires_on` |
+| Support ends | Every type | `support_ends_on` |
+
+A date field you add to your own type under one of these keys (such as `expires_on` on a licence type) is watched too.
+
+- **Who:** the CI's *technical owner*, or its support group when it has none or they're no longer active. Items with
+  neither can't be reminded about, so keep one of them filled in. Someone named as an owner sees the item's name and
+  date in the reminder, but needs `cmdb.read` (such as the Agent role) to open it.
+- **When:** 30 days before the date, again a week before, and once after it has passed. Change the 30 days, or turn
+  reminders off with 0, under **Admin → Settings**. Dates are compared in UTC. A renewed item, with a new date, starts
+  again.
+- **How:** everything due for the same person or group on the same check arrives as one notification, in the app and
+  by email if they haven't muted it.
+
+Dates that passed more than a week ago get no reminder, so importing old records doesn't raise years of expired
+warranties. Tick **Expiring soon** on the Configuration items page to see everything in the reminder period.
+
 ## Linking CIs to tickets
 
 Agents link affected CIs to incidents, problems and changes from the ticket. A CI's page shows the tickets linked to
