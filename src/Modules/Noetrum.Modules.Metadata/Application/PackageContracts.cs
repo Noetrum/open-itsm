@@ -32,10 +32,10 @@ public enum PackageImportMode
     Add,
 
     /// <summary>
-    /// Also changes what the API can change: value lists (name, description, each packaged value), rules,
-    /// lifecycles, SLAs, approval policies, catalog items, commands and automation rules. Types and fields can't be
-    /// changed once created, so differences there are still conflicts. Nothing is ever deleted: entries missing from
-    /// the package stay.
+    /// Also changes what the API can change: value lists (name, description, each packaged value), types, fields, rules,
+    /// lifecycles, SLAs, approval policies, catalog items, commands and automation rules. What can't change once
+    /// created, such as a type's parent or what a field holds, is still a conflict. Nothing is ever deleted: entries
+    /// missing from the package stay.
     /// </summary>
     Update,
 }

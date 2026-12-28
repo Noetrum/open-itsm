@@ -139,6 +139,159 @@ public sealed partial class MetadataService(
         return MetadataResult.Success(field);
     }
 
+    /// <summary>An admin-defined type as declared, or <c>null</c> for a built-in or unknown one.</summary>
+    public async Task<VersionedType?> GetTypeDefinitionAsync(string key, CancellationToken cancellationToken) =>
+        await db.Types.AsNoTracking().SingleOrDefaultAsync(t => t.Key == key, cancellationToken) is { } type
+            ? new VersionedType(type.ToDto(), type.Version)
+            : null;
+
+    public async Task<MetadataResult<VersionedType>> UpdateTypeAsync(string key, UpdateTypeRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (CoreTypes.TryGet(key, out _) && !await db.Types.AnyAsync(t => t.Key == key, cancellationToken))
+        {
+            return MetadataError.Conflict("key", $"'{key}' is a built-in type and can't be changed. Derive a type from it instead.");
+        }
+
+        var type = await db.Types.SingleOrDefaultAsync(t => t.Key == key, cancellationToken);
+        if (type is null)
+        {
+            return MetadataError.NotFound($"Type '{key}' does not exist.");
+        }
+
+        if (CheckIfMatch(ifMatch, type.Version) is { } precondition)
+        {
+            LogTypeConflict(logger, key);
+            return precondition;
+        }
+
+        if (ApplyTypeUpdate(type, request) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (!await TrySaveAsync(cancellationToken))
+        {
+            LogTypeConflict(logger, key);
+            return MetadataError.PreconditionFailed;
+        }
+
+        LogTypeUpdated(logger, key);
+        return MetadataResult.Success((await GetTypeDefinitionAsync(key, cancellationToken))!);
+    }
+
+    /// <summary>Validates new contents for a tracked type and applies them, without saving.</summary>
+    internal static MetadataError? ApplyTypeUpdate(TypeDefinition type, UpdateTypeRequest request)
+    {
+        if (Invalid(
+                ValidateText(request.Name, "name", 100, required: true),
+                ValidateText(request.Description, "description", 1000, required: false),
+                Disallowed(request.IsAbstract && !type.IsAbstract, "isAbstract", "Records of this type may exist, so it can't become a type that only groups others.")) is { } invalid)
+        {
+            return invalid;
+        }
+
+        type.Name = request.Name.Trim();
+        type.Description = request.Description?.Trim();
+        type.IsAbstract = request.IsAbstract;
+        return null;
+    }
+
+    /// <summary>A field as declared on a type, or <c>null</c> if that type itself doesn't declare it.</summary>
+    public async Task<VersionedField?> GetFieldAsync(string typeKey, string fieldKey, CancellationToken cancellationToken) =>
+        await db.Fields.AsNoTracking().SingleOrDefaultAsync(f => f.TypeKey == typeKey && f.Key == fieldKey, cancellationToken) is { } field
+            ? new VersionedField(field.ToDto(), field.Version)
+            : null;
+
+    public async Task<MetadataResult<VersionedField>> UpdateFieldAsync(string typeKey, string fieldKey, UpdateFieldRequest request, string? ifMatch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var field = await db.Fields.SingleOrDefaultAsync(f => f.TypeKey == typeKey && f.Key == fieldKey, cancellationToken);
+        if (field is null)
+        {
+            return MetadataError.NotFound($"Field '{fieldKey}' is not defined on '{typeKey}'.");
+        }
+
+        if (CheckIfMatch(ifMatch, field.Version) is { } precondition)
+        {
+            LogFieldConflict(logger, fieldKey, typeKey);
+            return precondition;
+        }
+
+        if (ApplyFieldUpdate(field, request, await registry.GetAsync(cancellationToken)) is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (!await TrySaveAsync(cancellationToken))
+        {
+            LogFieldConflict(logger, fieldKey, typeKey);
+            return MetadataError.PreconditionFailed;
+        }
+
+        LogFieldUpdated(logger, fieldKey, typeKey);
+        WithWarningsLogged((await GetTypeAsync(typeKey, cancellationToken))!);
+        return MetadataResult.Success((await GetFieldAsync(typeKey, fieldKey, cancellationToken))!);
+    }
+
+    /// <summary>
+    /// Validates new contents for a tracked field and applies them, without saving. Refuses anything that would make a
+    /// value some record already holds invalid: removing an option or shortening the longest text.
+    /// </summary>
+    internal MetadataError? ApplyFieldUpdate(FieldDefinition field, UpdateFieldRequest request, TypeHierarchy hierarchy)
+    {
+        var whole = new AddFieldRequest(
+            field.Key, request.Label, field.FieldType, request.Description, request.IsRequired, request.RequiredWhen, request.Options, field.ReferenceTypeKey,
+            request.MaxLength, request.IsIndexed, request.SortOrder, field.ListKey);
+        if (Invalid(
+                ValidateText(request.Label, "label", 100, required: true),
+                ValidateText(request.Description, "description", 1000, required: false),
+                ValidateFieldShape(whole, hierarchy),
+                ValidateCondition(request.RequiredWhen, "requiredWhen")) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var removed = field.Options.Except(request.Options ?? [], StringComparer.Ordinal).ToList();
+        if (removed.Count > 0)
+        {
+            return MetadataError.Invalid("options", $"Options can't be removed because records may use them: {string.Join(", ", removed)}.");
+        }
+
+        if (RecordValidator.MaxLengthOf(field.FieldType, request.MaxLength) < RecordValidator.MaxLengthOf(field.FieldType, field.MaxLength))
+        {
+            return MetadataError.Invalid("maxLength", $"Records may hold longer text, so this can't go below {RecordValidator.MaxLengthOf(field.FieldType, field.MaxLength)}.");
+        }
+
+        field.Label = request.Label.Trim();
+        field.Description = request.Description?.Trim();
+        field.IsRequired = request.IsRequired;
+        field.RequiredWhen = (JsonObject?)request.RequiredWhen?.DeepClone();
+        field.Options = [.. request.Options ?? []];
+        field.MaxLength = request.MaxLength;
+        field.IsIndexed = request.IsIndexed;
+        field.SortOrder = request.SortOrder;
+        return null;
+    }
+
+    /// <summary>Saves, or returns false when someone else changed the same row since it was read.</summary>
+    private async Task<bool> TrySaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+
+        registry.Invalidate();
+        return true;
+    }
+
     public async Task<MetadataResult<ResolvedTypeDto>> AddRuleAsync(string typeKey, AddRuleRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -697,6 +850,18 @@ public sealed partial class MetadataService(
     }
 
     private Guid NewId() => OrderedIds.Next(timeProvider.GetUtcNow());
+
+    [LoggerMessage(EventId = 3260, Level = LogLevel.Information, Message = "Updated type {TypeKey}")]
+    private static partial void LogTypeUpdated(ILogger logger, string typeKey);
+
+    [LoggerMessage(EventId = 3261, Level = LogLevel.Information, Message = "Concurrency conflict on type {TypeKey}")]
+    private static partial void LogTypeConflict(ILogger logger, string typeKey);
+
+    [LoggerMessage(EventId = 3262, Level = LogLevel.Information, Message = "Updated field {FieldKey} on type {TypeKey}")]
+    private static partial void LogFieldUpdated(ILogger logger, string fieldKey, string typeKey);
+
+    [LoggerMessage(EventId = 3263, Level = LogLevel.Information, Message = "Concurrency conflict on field {FieldKey} of type {TypeKey}")]
+    private static partial void LogFieldConflict(ILogger logger, string fieldKey, string typeKey);
 
     [LoggerMessage(EventId = 3200, Level = LogLevel.Information, Message = "Created type {TypeKey} deriving from {ParentKey}")]
     private static partial void LogTypeCreated(ILogger logger, string typeKey, string parentKey);

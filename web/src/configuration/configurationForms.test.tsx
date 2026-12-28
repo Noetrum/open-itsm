@@ -19,22 +19,32 @@ const outage: ResolvedType = {
   rules: [], warnings: [{ code: "hidden_required_field", message: "'Users affected' is required but can be hidden.", fieldKey: "users", ruleKey: "r" }], lifecycle: null, coreFields: [],
 };
 
-const state = vi.hoisted(() => ({ addField: vi.fn() }));
+const saved = { ...outage.fields[1], typeKey: "outage", type: "Choice", options: ["a", "b"], isRequired: true, sortOrder: 3 };
+const state = vi.hoisted(() => ({ addField: vi.fn(), updateField: vi.fn(), updateType: vi.fn(), permissions: ["metadata.manage"] }));
 vi.mock("@/api/queries", () => ({
   useType: () => ({ isPending: false, isError: false, data: outage }),
   useTypes: () => ({ isPending: false, isError: false, data: types }),
   useGroups: () => ({ data: [] }),
-  useMe: () => ({ data: { permissions: [{ permission: "metadata.manage", scopes: [] }] } }),
+  useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: [] })) } }),
 }));
 vi.mock("@/api/catalog", () => ({ useValueLists: () => ({ data: [{ key: "sites", name: "Sites" }] }) }));
 vi.mock("./LifecycleSection", () => ({ LifecycleSection: () => null }));
 vi.mock("./RulesSection", () => ({ RulesSection: () => null }));
 vi.mock("@/api/configuration", () => ({
   useAddField: () => ({ mutate: state.addField, reset: vi.fn(), isPending: false, error: null }),
+  useField: () => ({ isPending: false, isError: false, data: { field: saved, etag: '"4"' } }),
+  useUpdateField: () => ({ mutate: state.updateField, isPending: false, error: null }),
+  useTypeDefinition: () => ({ isPending: false, isError: false, data: { type: { key: "outage", parentKey: "incident", name: "Outage", description: null, isAbstract: false }, etag: '"5"' } }),
+  useUpdateType: () => ({ mutate: state.updateType, isPending: false, error: null }),
   useCreateType: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
 
-beforeEach(() => state.addField.mockReset());
+beforeEach(() => {
+  state.permissions = ["metadata.manage"];
+  state.addField.mockReset();
+  state.updateField.mockReset();
+  state.updateType.mockReset();
+});
 
 const list = (change: Partial<ValueList> = {}): ValueList => ({
   key: "sites", name: "Sites", description: null, isCore: false, usedBy: [], parentListKey: null,
@@ -125,5 +135,43 @@ describe("TypePage", () => {
     await user.click(form.getByRole("radio", { name: "Always required" }));
     await user.click(form.getByRole("button", { name: "Add field" }));
     expect(state.addField).toHaveBeenCalledWith(expect.objectContaining({ key: "second_site", type: "Choice", listKey: "sites", isRequired: true }), expect.anything());
+  });
+
+  it("changes the type's own field with its ETag, but not what it holds or an option in use", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<TypePage typeKey="outage" />);
+    expect(await screen.findByRole("button", { name: "Edit Users affected" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Site" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit Users affected" }));
+    const form = within(screen.getByRole("form", { name: "Edit field" }));
+    expect(form.getByRole("textbox", { name: /^Key/ })).toBeDisabled();
+    expect(form.getByRole("combobox", { name: /^Holds/ })).toBeDisabled();
+    const options = form.getByRole("textbox", { name: /^Options, one per line/ });
+    await user.clear(options);
+    await user.type(options, "b");
+    await user.click(form.getByRole("button", { name: "Save field" }));
+    expect(options).toHaveAccessibleDescription(/keep them: a/);
+    expect(state.updateField).not.toHaveBeenCalled();
+    await user.type(options, "{enter}c{enter}a");
+    await user.click(form.getByRole("button", { name: "Save field" }));
+    expect(state.updateField).toHaveBeenCalledWith({ field: expect.objectContaining({ key: "users", options: ["b", "c", "a"], isRequired: true, sortOrder: 3 }) as unknown, etag: '"4"' }, expect.anything());
+  });
+
+  it("renames the type", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<TypePage typeKey="outage" />);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.clear(screen.getByRole("textbox", { name: /^Name/ }));
+    await user.type(screen.getByRole("textbox", { name: /^Name/ }), "Major outage");
+    await user.click(screen.getByRole("button", { name: "Save type" }));
+    expect(state.updateType).toHaveBeenCalledWith({ request: { name: "Major outage", description: null, isAbstract: false }, etag: '"5"' }, expect.anything());
+  });
+
+  it("offers no changes to people who only manage rules", async () => {
+    state.permissions = ["rules.manage"];
+    renderWithRouter(<TypePage typeKey="outage" />);
+    expect(await screen.findByRole("table", { name: "Fields" })).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Derive a type" })).not.toBeInTheDocument();
   });
 });

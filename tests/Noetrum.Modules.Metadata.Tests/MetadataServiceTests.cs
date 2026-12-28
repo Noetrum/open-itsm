@@ -325,6 +325,63 @@ public sealed class MetadataServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Types_can_be_renamed_with_their_etag_but_not_moved_or_made_abstract()
+    {
+        await CreateSecurityIncidentAsync();
+        var etag = EntityTag.Format((await Service.GetTypeDefinitionAsync("security_incident", Ct))!.Version);
+
+        var missing = await Service.UpdateTypeAsync("security_incident", new UpdateTypeRequest("Renamed"), null, Ct);
+        var stale = await Service.UpdateTypeAsync("security_incident", new UpdateTypeRequest("Renamed"), "\"999\"", Ct);
+        var blank = await Service.UpdateTypeAsync("security_incident", new UpdateTypeRequest(" "), etag, Ct);
+        var grouping = await Service.UpdateTypeAsync("security_incident", new UpdateTypeRequest("Renamed", IsAbstract: true), etag, Ct);
+        var builtIn = await Service.UpdateTypeAsync(CoreTypes.Incident, new UpdateTypeRequest("Renamed"), etag, Ct);
+        var unknown = await Service.UpdateTypeAsync("nope", new UpdateTypeRequest("Renamed"), etag, Ct);
+        var updated = await Service.UpdateTypeAsync("security_incident", new UpdateTypeRequest(" Renamed ", "Now described"), etag, Ct);
+
+        Assert.Equal(MetadataErrorKind.PreconditionRequired, missing.Error?.Kind);
+        Assert.Equal(MetadataErrorKind.PreconditionFailed, stale.Error?.Kind);
+        Assert.Contains("name", blank.Error!.Errors.Keys);
+        Assert.Contains("isAbstract", grouping.Error!.Errors.Keys);
+        Assert.Equal(MetadataErrorKind.Conflict, builtIn.Error?.Kind);
+        Assert.Equal(MetadataErrorKind.NotFound, unknown.Error?.Kind);
+        Assert.True(updated.IsSuccess);
+        var type = (await Service.GetTypeAsync("security_incident", Ct))!;
+        Assert.Equal(("Renamed", "Now described"), (type.Name, type.Description));
+    }
+
+    [Fact]
+    public async Task Fields_can_change_in_ways_that_keep_stored_values_valid()
+    {
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("site", "Site", FieldType.Choice, Options: ["hq", "depot"]), Ct);
+        await Service.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("note", "Note", FieldType.Text, MaxLength: 50), Ct);
+        var site = EntityTag.Format((await Service.GetFieldAsync(CoreTypes.Incident, "site", Ct))!.Version);
+        var note = EntityTag.Format((await Service.GetFieldAsync(CoreTypes.Incident, "note", Ct))!.Version);
+
+        var missing = await Service.UpdateFieldAsync(CoreTypes.Incident, "site", new UpdateFieldRequest("Office", Options: ["hq", "depot"]), null, Ct);
+        var stale = await Service.UpdateFieldAsync(CoreTypes.Incident, "site", new UpdateFieldRequest("Office", Options: ["hq", "depot"]), "\"999\"", Ct);
+        var optionRemoved = await Service.UpdateFieldAsync(CoreTypes.Incident, "site", new UpdateFieldRequest("Office", Options: ["hq"]), site, Ct);
+        var shortened = await Service.UpdateFieldAsync(CoreTypes.Incident, "note", new UpdateFieldRequest("Note", MaxLength: 49), note, Ct);
+        var badCondition = await Service.UpdateFieldAsync(CoreTypes.Incident, "note", new UpdateFieldRequest("Note", RequiredWhen: Json("""{"nope": 1}"""), MaxLength: 50), note, Ct);
+        var elsewhere = await Service.UpdateFieldAsync(CoreTypes.Problem, "note", new UpdateFieldRequest("Note"), note, Ct);
+        var updated = await Service.UpdateFieldAsync(CoreTypes.Incident, "site", new UpdateFieldRequest("Office", "Where", IsRequired: true, Options: ["lab", "hq", "depot"], SortOrder: 9), site, Ct);
+
+        // Without a limit of its own a text field takes the usual, longer one.
+        var lifted = await Service.UpdateFieldAsync(CoreTypes.Incident, "note", new UpdateFieldRequest("Note"), note, Ct);
+
+        Assert.Equal(MetadataErrorKind.PreconditionRequired, missing.Error?.Kind);
+        Assert.Equal(MetadataErrorKind.PreconditionFailed, stale.Error?.Kind);
+        Assert.Contains("depot", optionRemoved.Error!.Errors["options"][0], StringComparison.Ordinal);
+        Assert.Contains("maxLength", shortened.Error!.Errors.Keys);
+        Assert.Contains("requiredWhen", badCondition.Error!.Errors.Keys);
+        Assert.Equal(MetadataErrorKind.NotFound, elsewhere.Error?.Kind);
+        Assert.True(updated.IsSuccess);
+        Assert.True(lifted.IsSuccess);
+        var field = (await Service.GetTypeAsync(CoreTypes.Incident, Ct))!.Fields.Single(f => f.Key == "site");
+        Assert.Equal(("Office", "Where", true), (field.Label, field.Description, field.IsRequired));
+        Assert.Equal(["lab", "hq", "depot"], field.Options);
+    }
+
+    [Fact]
     public async Task Listing_a_types_own_rules_includes_the_ones_it_switches_off()
     {
         await CreateSecurityIncidentAsync();

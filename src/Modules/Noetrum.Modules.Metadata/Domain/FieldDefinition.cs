@@ -48,4 +48,8 @@ public sealed class FieldDefinition
     public bool IsIndexed { get; set; }
 
     public int SortOrder { get; set; }
+
+    /// <summary>Concurrency token (Postgres <c>xmin</c>), exposed as the field's ETag.</summary>
+    [AuditIgnore]
+    public uint Version { get; private set; }
 }

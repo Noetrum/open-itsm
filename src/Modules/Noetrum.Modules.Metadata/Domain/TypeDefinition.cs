@@ -21,13 +21,17 @@ public sealed class TypeDefinition
 
     public string Key { get; private init; }
 
-    public string Name { get; private set; }
+    public string Name { get; set; }
 
-    public string? Description { get; private set; }
+    public string? Description { get; set; }
 
     public string ParentKey { get; private init; }
 
     public BaseFamily Family { get; private init; }
 
-    public bool IsAbstract { get; private set; }
+    public bool IsAbstract { get; set; }
+
+    /// <summary>Concurrency token (Postgres <c>xmin</c>), exposed as the type's ETag.</summary>
+    [AuditIgnore]
+    public uint Version { get; private set; }
 }

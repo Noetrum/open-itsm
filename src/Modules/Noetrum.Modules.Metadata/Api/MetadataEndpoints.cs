@@ -23,6 +23,67 @@ internal static class MetadataEndpoints
         string key, AddFieldRequest request, MetadataService service, CancellationToken cancellationToken) =>
         ToCreated(await service.AddFieldAsync(key, request, cancellationToken), _ => $"/api/v1/types/{key}");
 
+    public static async Task<Results<Ok<TypeDefinitionDto>, NotFound>> GetTypeDefinition(
+        string key, MetadataService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        if (await service.GetTypeDefinitionAsync(key, cancellationToken) is not { } type)
+        {
+            return TypedResults.NotFound();
+        }
+
+        SetETag(response, type.Version);
+        return TypedResults.Ok(type.Type);
+    }
+
+    public static async Task<Results<Ok<TypeDefinitionDto>, ValidationProblem, ProblemHttpResult>> UpdateType(
+        string key,
+        UpdateTypeRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        MetadataService service,
+        HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateTypeAsync(key, request, ifMatch, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<TypeDefinitionDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.Type);
+    }
+
+    public static async Task<Results<Ok<FieldDefinitionDto>, NotFound>> GetField(
+        string key, string fieldKey, MetadataService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        if (await service.GetFieldAsync(key, fieldKey, cancellationToken) is not { } field)
+        {
+            return TypedResults.NotFound();
+        }
+
+        SetETag(response, field.Version);
+        return TypedResults.Ok(field.Field);
+    }
+
+    public static async Task<Results<Ok<FieldDefinitionDto>, ValidationProblem, ProblemHttpResult>> UpdateField(
+        string key,
+        string fieldKey,
+        UpdateFieldRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        MetadataService service,
+        HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateFieldAsync(key, fieldKey, request, ifMatch, cancellationToken);
+        if (result.Error is { } error)
+        {
+            return ToProblem<Ok<FieldDefinitionDto>>(error);
+        }
+
+        SetETag(response, result.Value!.Version);
+        return TypedResults.Ok(result.Value.Field);
+    }
+
     public static async Task<Results<Created<ResolvedTypeDto>, ValidationProblem, ProblemHttpResult>> AddRule(
         string key, AddRuleRequest request, MetadataService service, CancellationToken cancellationToken) =>
         ToCreated(await service.AddRuleAsync(key, request, cancellationToken), _ => $"/api/v1/types/{key}");

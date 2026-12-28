@@ -78,6 +78,26 @@ public static class MetadataModule
             .WithSummary("Add an extension field to a type (inherited by derived types).")
             .RequirePermission(CorePermissions.MetadataManage);
 
+        types.MapGet("/{key}/definition", MetadataEndpoints.GetTypeDefinition)
+            .WithName("GetTypeDefinition")
+            .WithSummary("An admin-defined type as declared, without what it inherits, with its ETag.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        types.MapPut("/{key}/definition", MetadataEndpoints.UpdateType)
+            .WithName("UpdateType")
+            .WithSummary("Change an admin-defined type's name and description. Requires If-Match with the definition's ETag.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        types.MapGet("/{key}/fields/{fieldKey}", MetadataEndpoints.GetField)
+            .WithName("GetField")
+            .WithSummary("A field as declared on this type, with its ETag.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        types.MapPut("/{key}/fields/{fieldKey}", MetadataEndpoints.UpdateField)
+            .WithName("UpdateField")
+            .WithSummary("Change a field's label, help text, requirement, options, order or longest text. Requires If-Match with the field's ETag.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
         types.MapPost("/{key}/rules", MetadataEndpoints.AddRule)
             .WithName("AddRule")
             .WithSummary("Add a rule to a type, or override or disable an inherited one.")

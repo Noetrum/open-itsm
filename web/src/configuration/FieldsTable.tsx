@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { ResolvedType } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fieldTypeLabel } from "./typeModel";
 
@@ -35,11 +36,14 @@ interface Row {
   holds: ReactNode;
   required: string;
   from: ReactNode;
+  /** The type's own field, which can be changed here. */
+  isOwn: boolean;
 }
 
 function customField(type: ResolvedType, field: ResolvedType["fields"][number], typeName: (key: string) => string): Row {
   const own = field.declaredOn === type.key;
   return {
+    isOwn: own,
     path: field.key,
     label: field.label,
     description: field.description,
@@ -64,9 +68,10 @@ function customField(type: ResolvedType, field: ResolvedType["fields"][number], 
 }
 
 /** A type's fields: the ones built into it, then the ones added to it or to a type it's derived from. */
-export function FieldsTable({ type, typeName }: { type: ResolvedType; typeName: (key: string) => string }) {
+export function FieldsTable({ type, typeName, onEdit }: { type: ResolvedType; typeName: (key: string) => string; onEdit?: (fieldKey: string) => void }) {
   const rows: Row[] = [
     ...type.coreFields.map((f): Row => ({
+      isOwn: false,
       path: f.path,
       label: f.label,
       holds: (
@@ -89,6 +94,11 @@ export function FieldsTable({ type, typeName }: { type: ResolvedType; typeName: 
           <TableHead>Holds</TableHead>
           <TableHead>Required</TableHead>
           <TableHead>From</TableHead>
+          {onEdit && (
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -102,6 +112,15 @@ export function FieldsTable({ type, typeName }: { type: ResolvedType; typeName: 
             <TableCell>{row.holds}</TableCell>
             <TableCell>{row.required}</TableCell>
             <TableCell>{row.from}</TableCell>
+            {onEdit && (
+              <TableCell className="text-right">
+                {row.isOwn && (
+                  <Button size="sm" variant="ghost" aria-label={`Edit ${row.label}`} onClick={() => onEdit(row.path)}>
+                    Edit
+                  </Button>
+                )}
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

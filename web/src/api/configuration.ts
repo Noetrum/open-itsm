@@ -67,6 +67,65 @@ export function useAddField(typeKey: string) {
   });
 }
 
+export type TypeDefinition = Schemas["TypeDefinitionDto"];
+export type UpdateTypeRequest = Schemas["UpdateTypeRequest"];
+export type FieldDefinition = Schemas["FieldDefinitionDto"];
+
+/** An admin-defined type as declared, with the ETag to send back as If-Match. */
+export function useTypeDefinition(typeKey: string) {
+  return useQuery({
+    // Under "types", so a change to any type or list refreshes it.
+    queryKey: ["types", "definition", typeKey],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/types/{key}/definition", { params: { path: { key: typeKey } }, signal });
+      return { type: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useUpdateType(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, etag }: { request: UpdateTypeRequest; etag: string | undefined }) =>
+      unwrap(await api.PUT("/api/v1/types/{key}/definition", { params: { path: { key: typeKey }, header: { "If-Match": etag } }, body: request })),
+    onSuccess: () => refreshConfiguration(queryClient),
+  });
+}
+
+/** One of the type's own fields, with the ETag to send back as If-Match. */
+export function useField(typeKey: string, fieldKey: string) {
+  return useQuery({
+    queryKey: ["types", "fields", typeKey, fieldKey],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/types/{key}/fields/{fieldKey}", { params: { path: { key: typeKey, fieldKey } }, signal });
+      return { field: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useUpdateField(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ field, etag }: { field: AddFieldRequest; etag: string | undefined }) =>
+      unwrap(
+        await api.PUT("/api/v1/types/{key}/fields/{fieldKey}", {
+          params: { path: { key: typeKey, fieldKey: field.key }, header: { "If-Match": etag } },
+          body: {
+            label: field.label,
+            description: field.description,
+            isRequired: field.isRequired,
+            requiredWhen: field.requiredWhen,
+            options: field.options,
+            maxLength: field.maxLength,
+            isIndexed: field.isIndexed,
+            sortOrder: field.sortOrder,
+          },
+        }),
+      ),
+    onSuccess: () => refreshConfiguration(queryClient),
+  });
+}
+
 export type Lifecycle = Schemas["LifecycleDto"];
 export type SetLifecycle = Schemas["SetLifecycleRequest"];
 

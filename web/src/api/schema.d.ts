@@ -1352,6 +1352,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/types/{key}/definition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An admin-defined type as declared, without what it inherits, with its ETag. */
+        get: operations["GetTypeDefinition"];
+        /** Change an admin-defined type's name and description. Requires If-Match with the definition's ETag. */
+        put: operations["UpdateType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/types/{key}/fields/{fieldKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A field as declared on this type, with its ETag. */
+        get: operations["GetField"];
+        /** Change a field's label, help text, requirement, options, order or longest text. Requires If-Match with the field's ETag. */
+        put: operations["UpdateField"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/types/{key}/rules/dry-run": {
         parameters: {
             query?: never;
@@ -3349,6 +3385,23 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        FieldDefinitionDto: {
+            key: string;
+            typeKey: string;
+            label: string;
+            type: components["schemas"]["FieldType"];
+            description: null | string;
+            isRequired: boolean;
+            requiredWhen: null | components["schemas"]["JsonObject"];
+            options: string[];
+            listKey: null | string;
+            referenceTypeKey: null | string;
+            /** Format: int32 */
+            maxLength: null | number;
+            isIndexed: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+        };
         FieldDto: {
             key: string;
             label: string;
@@ -4170,6 +4223,13 @@ export interface components {
             /** Format: uuid */
             nextBefore: null | string;
         };
+        TypeDefinitionDto: {
+            key: string;
+            parentKey: string;
+            name: string;
+            description: null | string;
+            isAbstract: boolean;
+        };
         TypeSummaryDto: {
             key: string;
             name: string;
@@ -4237,6 +4297,23 @@ export interface components {
             ownerGroupId: null | string;
             ext: null | components["schemas"]["JsonObject"];
         };
+        UpdateFieldRequest: {
+            label: string;
+            description?: null | string;
+            /** @default false */
+            isRequired: boolean;
+            requiredWhen?: null | components["schemas"]["JsonObject"];
+            options?: null | string[];
+            /** Format: int32 */
+            maxLength?: null | number;
+            /** @default false */
+            isIndexed: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            sortOrder: number;
+        };
         UpdateIntegrationClientRequest: {
             name: null | string;
             description?: null | string;
@@ -4298,6 +4375,12 @@ export interface components {
         UpdateSystemSettingRequest: {
             /** Format: int32 */
             value: number;
+        };
+        UpdateTypeRequest: {
+            name: string;
+            description?: null | string;
+            /** @default false */
+            isAbstract: boolean;
         };
         UpdateValueListRequest: {
             name: string;
@@ -9261,6 +9344,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedTypeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetTypeDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeDefinitionDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateType: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeDefinitionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldDefinitionDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateField: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFieldRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldDefinitionDto"];
                 };
             };
             /** @description Bad Request */

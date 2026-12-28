@@ -53,8 +53,15 @@ own **extension fields** to any type; derived types inherit them.
 
 Options when adding a field: label and description, required (always or *required when* a condition holds), sort
 order on the form, and **indexed**, which marks fields people look records up by. (Creating the matching database
-index automatically is planned; until then, ask your database administrator to index heavily filtered fields.) Fields can't be removed once records may hold values; hide them with a
-*visible when* rule instead.
+index automatically is planned; until then, ask your database administrator to index heavily filtered fields.)
+
+Select **Edit** next to a field to change it later. Everything can change except what stored values depend on: the key,
+what the field holds, and the value list or type it refers to. Options can be added but not removed, and the longest
+text allowed can grow but not shrink. Making a field required doesn't touch existing records, but each needs a value the
+next time someone saves it. Fields can't be removed, because records may hold values; hide them with a *show only when*
+rule instead.
+
+Your types can be renamed and described with **Edit** too. What a type is derived from never changes.
 
 ## Value lists
 
@@ -164,7 +171,8 @@ page checks the package first and shows what would happen before you import it.
 
 Choose **Update existing definitions** when the target should match the package: entries that differ take
 the package's version, including whether they are active. Anything the package doesn't mention is never
-deleted. Types and fields can't change once created, so a difference there still stops the import.
+deleted. A difference in what a type is derived from or what a field holds still stops the import, because those can't
+change once created.
 
 Packages name groups by key, people by email address and webhooks by name, because their ids differ between
 environments. Before importing:
