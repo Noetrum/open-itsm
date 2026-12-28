@@ -3,10 +3,11 @@
 Noetrum is extended by configuration, not code. Configuration Admins (`metadata.manage`, `rules.manage`) shape what
 tickets and configuration items look like and how forms behave.
 
-> **What has a page in the web app.** [Commands](#commands) and
-> [Packages](#moving-configuration-between-environments) are under **Admin**. Types, fields, value lists, lifecycles and
-> rules **don't have pages yet**: change them through the API (`/api/v1/types`, `/api/v1/lists`), or export a package,
-> edit the JSON and import it under **Admin → Packages**. Pages for them are planned (see the [roadmap](../ROADMAP.md)).
+Everything here is set up under **Admin**: **Types and fields**, **Value lists**, [Commands](#commands) and
+[Packages](#moving-configuration-between-environments).
+
+> **Lifecycles and rules don't have pages yet.** Change them through the API (`/api/v1/types`), or export a package, edit
+> the JSON and import it under **Admin → Packages**. Pages for them are planned (see the [roadmap](../ROADMAP.md)).
 > Forms in the web app follow whatever is configured either way.
 
 ## Types
@@ -23,6 +24,9 @@ Every record has a **type**. Types form a tree:
 A derived type inherits its ancestors' fields, rules and lifecycle, and behaves as its core type everywhere else
 (SLA, approvals, reports, the portal). Mark a type *abstract* when it only groups others and nobody should create
 records of it directly. Type keys are lowercase (`a-z`, `0-9`, `_`) and permanent.
+
+**Admin → Types and fields** shows the tree. Open a type to see its fields and where each comes from, to add a field, or
+to select **Derive a type**.
 
 ## Fields
 
@@ -56,7 +60,7 @@ index automatically is planned; until then, ask your database administrator to i
 
 ## Value lists
 
-Choice fields and statuses take their values from **value lists** (`/api/v1/lists`). Each value has a permanent
+Choice fields and statuses take their values from **value lists** (**Admin → Value lists**, or `/api/v1/lists`). Each value has a permanent
 key, a label, a sort order, an active flag and, for status lists, a state category. Values can be relabelled or
 deactivated but never removed, so stored records stay valid: a record keeps an inactive value it already has but
 can't pick one anew. A value can name a parent value (subcategory → category) so forms show only the children of

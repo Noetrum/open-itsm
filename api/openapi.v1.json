@@ -20215,6 +20215,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "parentListKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

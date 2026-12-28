@@ -25,13 +25,15 @@ interface Props {
   initial: Condition;
   /** Called with the new condition, or with `valid: false` while the JSON being typed doesn't parse. */
   onChange: (condition: Condition, valid: boolean) => void;
+  /** Says what having no conditions means. */
+  emptyText?: string;
 }
 
 /**
  * Edits a rule condition as rows of field / operator / value joined by AND or OR, with a JSON view for
  * anything more complex. The server validates the condition again on save.
  */
-export function ConditionBuilder({ fields, initial, onChange }: Props) {
+export function ConditionBuilder({ fields, initial, onChange, emptyText = "No conditions: the rule applies to every matching event." }: Props) {
   const id = useId();
   const parsed = fromJsonLogic(initial, fields);
   const [mode, setMode] = useState<"visual" | "json">(parsed === undefined ? "json" : "visual");
@@ -121,7 +123,7 @@ export function ConditionBuilder({ fields, initial, onChange }: Props) {
 
   return (
     <div className="grid gap-2">
-      {model.rows.length === 0 && <p className="text-sm text-muted-foreground">No conditions: the rule applies to every matching event.</p>}
+      {model.rows.length === 0 && <p className="text-sm text-muted-foreground">{emptyText}</p>}
       {model.rows.length > 1 && (
         <div className="flex items-center gap-2 text-sm">
           <label htmlFor={`${id}-combinator`}>Match</label>

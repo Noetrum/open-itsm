@@ -47,6 +47,12 @@ import {
   SlaPage,
   NewSlaPolicyPage,
   SlaPolicyPage,
+  NewTypePage,
+  TypePage,
+  TypesPage,
+  NewValueListPage,
+  ValueListPage,
+  ValueListsPage,
   WorkItemPage,
   WorkItemsPage,
 } from "./pages";
@@ -387,6 +393,47 @@ const slaPolicyRoute = createRoute({
   },
 });
 
+const typesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/types", component: TypesPage });
+
+const newTypeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/types/new",
+  validateSearch: (search: Record<string, unknown>): { parent?: string } =>
+    typeof search.parent === "string" && typeKeyPattern.test(search.parent) ? { parent: search.parent } : {},
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => NewTypePage.preload?.(),
+  component: function NewTypeRoute() {
+    const { parent } = newTypeRoute.useSearch();
+    return <NewTypePage parentKey={parent} />;
+  },
+});
+
+const typeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/types/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => TypePage.preload?.(),
+  component: function TypeRoute() {
+    const { key } = typeRoute.useParams();
+    return <TypePage key={key} typeKey={key} />;
+  },
+});
+
+const valueListsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: ValueListsPage });
+
+const newValueListRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists/new", component: NewValueListPage });
+
+const valueListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/lists/$key",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => ValueListPage.preload?.(),
+  component: function ValueListRoute() {
+    const { key } = valueListRoute.useParams();
+    return <ValueListPage key={key} listKey={key} />;
+  },
+});
+
 export const router = createRouter({
   defaultPendingComponent: PagePending,
   routeTree: rootRoute.addChildren([
@@ -436,6 +483,12 @@ export const router = createRouter({
     automationRoute,
     newAutomationRuleRoute,
     automationRuleRoute,
+    typesRoute,
+    newTypeRoute,
+    typeRoute,
+    valueListsRoute,
+    newValueListRoute,
+    valueListRoute,
     settingsRoute,
     slaRoute,
     newSlaCalendarRoute,

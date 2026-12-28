@@ -29,6 +29,13 @@ const adminSections = [
     ],
   },
   {
+    title: "Data",
+    links: [
+      { to: "/types", label: "Types and fields", permission: "metadata.manage" },
+      { to: "/lists", label: "Value lists", permission: "metadata.manage" },
+    ],
+  },
+  {
     title: "System",
     links: [
       { to: "/roles", label: "Roles", permission: "roles.read" },
