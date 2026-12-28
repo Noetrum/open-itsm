@@ -28,6 +28,8 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
+    # Without a limit, Java sizes its heap from all the memory Docker has.
+    mem_limit: 800m
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
@@ -36,6 +38,8 @@ services:
       KC_HOSTNAME: http://localhost:8080
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      # Leaves about half the limit for Java itself, outside the heap.
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx400m"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     ports:
