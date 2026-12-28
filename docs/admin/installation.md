@@ -114,14 +114,16 @@ People with `system.manage` can change some limits under **Admin → Settings**,
 | Setting | Key | Default | Range |
 | --- | --- | --- | --- |
 | Configuration items per ticket | `cmdb.max_links_per_work_item` | `Cmdb__MaxLinksPerWorkItem`, or 100 | 1 to 1,000 |
+| Relationships per configuration item | `cmdb.max_relationships_per_item` | `Cmdb__MaxRelationshipsPerItem`, or 500 | 1 to 10,000 |
 | Work items per CSV export | `workitems.max_export_rows` | 5,000 | 1 to 25,000 |
+| Work items per bulk command | `workitems.max_command_items` | 200 | 1 to 500 |
+| Incidents per alert per hour | `alerts.max_incidents_per_hour` | `Alerts__MaxIncidentsPerHour`, or 3 | 0 (off) to 1,000 |
 
 A value saved in the app wins over server configuration, and applies at once on every instance. **Reset to default**
 removes it, so server configuration applies again. Changes are in the audit log as `settings.setting`. Lowering a
 limit never removes anything: a ticket over the new limit keeps its links, but can't gain more.
 
-`system.manage` is privileged, and the only built-in role with it is System Administrator. For day-to-day use, give it
-to a [custom role](access.md#custom-roles).
+This needs `system.manage`, which is privileged; the built-in **Settings Admin** role holds just that.
 
 ### Core
 
@@ -169,8 +171,8 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | `Approvals__ReminderAfter` | `1.00:00:00` | Wait before the first reminder, and between reminders |
 | `Approvals__MaxReminders` | `3` | Reminders per stage; `0` turns them off |
 | `Approvals__ExpireAfter` | off | Expire a stage still waiting after this long |
-| `Alerts__MaxIncidentsPerHour` | `3` | Incidents one monitoring alert may open per hour; `0` turns the limit off |
-| `Cmdb__MaxRelationshipsPerItem` | `500` | Relationships per configuration item |
+| `Alerts__MaxIncidentsPerHour` | `3` | Incidents one monitoring alert may open per hour; `0` turns the limit off. Can be [changed in the app](#settings-changed-in-the-app) |
+| `Cmdb__MaxRelationshipsPerItem` | `500` | Relationships per configuration item, unless [changed in the app](#settings-changed-in-the-app) |
 | `Cmdb__MaxLinksPerWorkItem` | `100` | Configuration items per work item, unless [changed in the app](#settings-changed-in-the-app) |
 | `Automation__Enabled` | `true` | Turn all automation off without deleting rules |
 | `Automation__MaxChainDepth` | `3` | Rules reacting to rules, at most this deep |

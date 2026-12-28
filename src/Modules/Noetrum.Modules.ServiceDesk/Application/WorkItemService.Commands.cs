@@ -53,17 +53,18 @@ public sealed partial class WorkItemService
             chosen = chosen.Where(w => ids.Contains(w.Id));
         }
 
+        var max = await settings.GetAsync(ServiceDeskSettings.MaxCommandItems, cancellationToken);
         var types = typeKeys.ToList();
         var ofType = chosen.Where(w => types.Contains(w.TypeKey));
         var targets = await ofType
             .Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsUpdate))
             .OrderByDescending(w => w.Id)
             .Select(w => new { w.Id, w.CoreTypeKey, w.Number, w.Title })
-            .Take(WorkItemCommandRunner.MaxItems + 1)
+            .Take(max + 1)
             .ToListAsync(cancellationToken);
-        if (targets.Count > WorkItemCommandRunner.MaxItems)
+        if (targets.Count > max)
         {
-            return WorkItemError.Invalid("filter", $"This would change more than {WorkItemCommandRunner.MaxItems} work items. Narrow the search, or choose some of them.");
+            return WorkItemError.Invalid("filter", $"This would change more than {max} work items. Narrow the search, or choose some of them.");
         }
 
         var readable = await chosen.CountAsync(cancellationToken);

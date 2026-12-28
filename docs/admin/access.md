@@ -37,6 +37,7 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Integration Admin | `integration_admin` | Integration clients, API keys, webhooks | Yes |
 | Automation Admin | `automation_admin` | Automation rules and their run log | Yes |
 | Security Admin | `security_admin` | Roles, assignments, groups, who reports to whom; the audit log and email intake log | Yes |
+| Settings Admin | `settings_admin` | [Limits changed in the app](installation.md#settings-changed-in-the-app) | Yes |
 | Auditor | `auditor` | Read-only: all tickets (with internal notes), reports, roles, the audit log | |
 | System Administrator | `system_administrator` | Break-glass: everything | Yes |
 

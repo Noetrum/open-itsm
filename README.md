@@ -166,7 +166,7 @@ addresses. `X-Forwarded-For` from anyone else is ignored.
 
 Access is deny-by-default. People get permissions only from roles. Built-in roles cover least-privilege
 duties, such as Agent, Team Lead, Service Desk Manager, Configuration Admin, Approval Policy Admin,
-Integration Admin, Security Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
+Integration Admin, Security Admin, Settings Admin and Auditor. A role can come from a sign-in group (`Security:GroupRoleMappings`) or from a role
 assignment to a person or group. Scoped permissions say which records they cover: `Own`, `Assigned`,
 `Group` or `All`.
 
@@ -743,8 +743,8 @@ the items they're about.
     `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item
     stays; that external id's next sync creates or links an item anew.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
-  and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`, or the
-  [system setting](#system-settings)); past that, adding is refused with 409.
+  and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`), both also
+  [system settings](#system-settings); past that, adding is refused with 409.
 - **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
   are.
 
@@ -838,7 +838,8 @@ Only integration clients can call it, with `workitems.create`, `workitems.read` 
   releases are added this way rather than by migrations).
 - Each integration's alerts are its own external ids (prefixed `alert:`, which sync upserts can't use), so one
   monitoring tool can't resolve another's incidents. Every alert in a request is applied on its own.
-- **Flapping.** One alert opens at most `Alerts:MaxIncidentsPerHour` (3; 0 turns this off) incidents an hour.
+- **Flapping.** One alert opens at most `Alerts:MaxIncidentsPerHour` (3; 0 turns this off; also a
+  [system setting](#system-settings)) incidents an hour.
   Past that, a new episode adds an internal note to the alert's latest incident instead of opening another
   (outcome `Flapping`); its repeats change nothing and its resolve is `Ignored`. An alert is the same across
   episodes by its Alertmanager fingerprint, Datadog id, or Azure Monitor rule and targets; generic senders name it
@@ -900,7 +901,7 @@ type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-
   command with a note may have an empty patch, such as "Chased the vendor".
 - `POST /api/v1/commands/{key}/preview` says which work items a command would be run on, given `workItemIds` or
   the list's `filter` and `q`, and how many are left out because of their type or the caller's access. It refuses
-  more than 200. `POST /api/v1/commands/{key}/run` then runs it on up to 200 `workItemIds`. Each item is checked
+  more than 200 (a [system setting](#system-settings)). `POST /api/v1/commands/{key}/run` then runs it on up to as many `workItemIds`. Each item is checked
   and saved by itself, so one that's refused is skipped with its reason and the others still change. There's no
   `If-Match`: items are changed as they are at that moment.
 - In the web app, commands appear as buttons on the work item page and under **Run a command** on the list, and Configuration Admins edit them

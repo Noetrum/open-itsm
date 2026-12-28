@@ -106,6 +106,48 @@ public sealed class SystemSettingsTests : IClassFixture<PostgresFixture>, IDispo
     }
 
     [Fact]
+    public async Task Lowering_the_relationship_limit_keeps_existing_ones_visible()
+    {
+        _postgres.SkipIfUnavailable();
+        const string setting = $"{Settings}/cmdb.max_relationships_per_item";
+        var manager = new ApiClient(_http!, "settings-cmdb", "itsm-cmdb-managers");
+        var ids = new List<Guid>();
+        for (var i = 0; i < 4; i++)
+        {
+            var item = await manager.PostAsync("/api/v1/cmdb/items", new { typeKey = "server", name = $"settings-rel-{i}" });
+            ids.Add((await item.Content.ReadFromJsonAsync<ConfigurationItemDto>(ApiClient.Json, Ct))!.Id);
+        }
+
+        async Task<HttpStatusCode> RelateAsync(int target) =>
+            (await manager.PostAsync($"/api/v1/cmdb/items/{ids[0]}/relationships", new { kind = "DependsOn", targetId = ids[target] })).StatusCode;
+
+        Assert.Equal(HttpStatusCode.Created, await RelateAsync(1));
+        Assert.Equal(HttpStatusCode.Created, await RelateAsync(2));
+        await SetAsync(setting, 1);
+        Assert.Equal(HttpStatusCode.Conflict, await RelateAsync(3));
+        Assert.Equal(2, (await manager.GetJsonAsync<List<RelationshipDto>>($"/api/v1/cmdb/items/{ids[0]}/relationships")).Count);
+        await ResetAsync(setting);
+        Assert.Equal(HttpStatusCode.Created, await RelateAsync(3));
+    }
+
+    [Fact]
+    public async Task The_bulk_command_limit_follows_the_saved_value()
+    {
+        _postgres.SkipIfUnavailable();
+        const string setting = $"{Settings}/workitems.max_command_items";
+        var key = $"cmd_{Guid.NewGuid():N}"[..20];
+        var command = await Root.PostAsync("/api/v1/commands", new { key, name = "Raise", typeKey = "incident", patch = new { priority = 1 } });
+        Assert.Equal(HttpStatusCode.Created, command.StatusCode);
+        var two = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        Task<HttpResponseMessage> RunAsync() => DeskManager.PostAsync($"/api/v1/commands/{key}/run", new { workItemIds = two });
+
+        Assert.Equal(HttpStatusCode.OK, (await RunAsync()).StatusCode);
+        await SetAsync(setting, 1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RunAsync()).StatusCode);
+        await ResetAsync(setting);
+    }
+
+    [Fact]
     public async Task The_export_limit_follows_the_saved_value()
     {
         _postgres.SkipIfUnavailable();

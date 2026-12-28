@@ -147,6 +147,13 @@ public static class BuiltInRoles
         new(PeopleRead),
         new(AuditRead));
 
+    public static readonly RoleDefinition SettingsAdmin = Role(
+        "settings_admin",
+        "Settings Admin",
+        "Changes system settings, such as limits. Privileged because they apply to everyone. Has no access to ticket data.",
+        isPrivileged: true,
+        new PermissionGrant(SystemManage));
+
     public static readonly RoleDefinition Auditor = Role(
         "auditor",
         "Auditor",
@@ -183,6 +190,7 @@ public static class BuiltInRoles
         IntegrationAdmin,
         AutomationAdmin,
         SecurityAdmin,
+        SettingsAdmin,
         Auditor,
         SystemAdministrator,
     ];

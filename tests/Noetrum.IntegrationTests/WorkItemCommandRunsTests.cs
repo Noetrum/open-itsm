@@ -246,7 +246,7 @@ public sealed class WorkItemCommandRunsTests : IClassFixture<PostgresFixture>, I
     {
         _postgres.SkipIfUnavailable();
         var command = await CreateCommandAsync(await CreateTypeAsync(), new { priority = 1 });
-        var tooMany = Enumerable.Range(0, WorkItemCommandRunner.MaxItems + 1).Select(_ => Guid.NewGuid()).ToArray();
+        var tooMany = Enumerable.Range(0, 201).Select(_ => Guid.NewGuid()).ToArray();
         foreach (var action in new[] { "preview", "run" })
         {
             var url = $"{Commands}/{command.Key}/{action}";

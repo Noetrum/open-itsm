@@ -24,6 +24,7 @@ public static class CmdbModule
             .BindConfiguration(CmdbOptions.SectionName)
             .Validate(o => o.IsValid(), "Cmdb settings are invalid: MaxRelationshipsPerItem 1-10000 and MaxLinksPerWorkItem 1-1000.")
             .ValidateOnStart();
+        services.AddSingleton(sp => CmdbSettings.RelationshipsPerItem(sp.GetRequiredService<IOptionsMonitor<CmdbOptions>>()));
         services.AddSingleton(sp => CmdbSettings.LinksPerWorkItem(sp.GetRequiredService<IOptionsMonitor<CmdbOptions>>()));
         services.TryAddScoped<CmdbService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());

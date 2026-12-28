@@ -306,6 +306,7 @@ public sealed class RoleServiceTests : IAsyncDisposable
     [InlineData("integration_admin")]
     [InlineData("automation_admin")]
     [InlineData("approval_admin")]
+    [InlineData("settings_admin")]
     public async Task Privileged_assignments_must_expire_for_people_and_groups(string roleKey)
     {
         var toPerson = await Assign(roleKey, person: Ids.Alice);

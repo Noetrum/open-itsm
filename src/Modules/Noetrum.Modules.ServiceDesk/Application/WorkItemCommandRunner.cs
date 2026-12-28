@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Modules.Settings.Contracts;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -45,11 +46,8 @@ public sealed record WorkItemCommandRunResult(int Applied, int Skipped, IReadOnl
 /// as missing.
 /// </summary>
 public sealed partial class WorkItemCommandRunner(
-    ServiceDeskDbContext db, WorkItemService items, ITypeCatalog catalog, ICurrentCaller currentCaller, ILogger<WorkItemCommandRunner> logger)
+    ServiceDeskDbContext db, WorkItemService items, ITypeCatalog catalog, ICurrentCaller currentCaller, ISystemSettings settings, ILogger<WorkItemCommandRunner> logger)
 {
-    /// <summary>Items one request may change. Each is a full edit with its own checks, so more would run for too long.</summary>
-    public const int MaxItems = 200;
-
     public async Task<WorkItemResult<VersionedWorkItem>> RunAsync(Guid id, string key, RunWorkItemCommandRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -78,7 +76,7 @@ public sealed partial class WorkItemCommandRunner(
                 return WorkItemError.Invalid("workItemIds", "Send either workItemIds, or filter and q.");
             }
 
-            if (CheckIds(ids) is { } invalid)
+            if (await CheckIdsAsync(ids, cancellationToken) is { } invalid)
             {
                 return invalid;
             }
@@ -95,7 +93,7 @@ public sealed partial class WorkItemCommandRunner(
             return Missing(key);
         }
 
-        if (CheckIds(request.WorkItemIds) is { } invalid)
+        if (await CheckIdsAsync(request.WorkItemIds, cancellationToken) is { } invalid)
         {
             return invalid;
         }
@@ -109,8 +107,11 @@ public sealed partial class WorkItemCommandRunner(
         return result;
     }
 
-    private static WorkItemError? CheckIds(IReadOnlyList<Guid>? ids) =>
-        ids is null || ids.Count is 0 or > MaxItems ? WorkItemError.Invalid("workItemIds", $"Choose between 1 and {MaxItems} work items.") : null;
+    private async Task<WorkItemError?> CheckIdsAsync(IReadOnlyList<Guid>? ids, CancellationToken cancellationToken)
+    {
+        var max = await settings.GetAsync(ServiceDeskSettings.MaxCommandItems, cancellationToken);
+        return ids is null || ids.Count == 0 || ids.Count > max ? WorkItemError.Invalid("workItemIds", $"Choose between 1 and {max} work items.") : null;
+    }
 
     private static WorkItemError Missing(string key) => WorkItemError.Missing($"Command '{key}' does not exist, or your roles don't include it.");
 
