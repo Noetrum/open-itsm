@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Modules.Settings.Contracts;
 using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
@@ -19,7 +19,7 @@ public sealed partial class WorkItemLinkService(
     CmdbDbContext db,
     IWorkItemVisibility workItems,
     ICurrentPerson currentPerson,
-    IOptionsMonitor<CmdbOptions> options,
+    ISystemSettings settings,
     TimeProvider timeProvider,
     ILogger<WorkItemLinkService> logger)
 {
@@ -30,11 +30,12 @@ public sealed partial class WorkItemLinkService(
             return null;
         }
 
+        // Bounded by the highest limit, not the current one: lowering the limit mustn't hide links that already exist.
         return await db.WorkItemLinks.AsNoTracking()
             .Where(l => l.WorkItemId == workItemId)
             .Join(db.Items, l => l.ItemId, i => i.Id, (_, i) => i)
             .OrderBy(i => i.Name)
-            .Take(options.CurrentValue.MaxLinksPerWorkItem)
+            .Take(CmdbOptions.HighestMaxLinksPerWorkItem)
             .Select(i => new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt))
             .ToListAsync(cancellationToken);
     }
@@ -82,7 +83,7 @@ public sealed partial class WorkItemLinkService(
             return CmdbError.Conflict("Retired items can't be linked to work items.");
         }
 
-        var max = options.CurrentValue.MaxLinksPerWorkItem;
+        var max = await settings.GetAsync(CmdbSettings.MaxLinksPerWorkItem, cancellationToken);
         if (await db.WorkItemLinks.CountAsync(l => l.WorkItemId == workItemId, cancellationToken) >= max)
         {
             return CmdbError.Conflict($"A work item can be linked to at most {max} configuration items. Remove some first.");

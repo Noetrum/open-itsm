@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Cmdb.Api;
 using Noetrum.Modules.Cmdb.Application;
@@ -23,6 +24,7 @@ public static class CmdbModule
             .BindConfiguration(CmdbOptions.SectionName)
             .Validate(o => o.IsValid(), "Cmdb settings are invalid: MaxRelationshipsPerItem 1-10000 and MaxLinksPerWorkItem 1-1000.")
             .ValidateOnStart();
+        services.AddSingleton(sp => CmdbSettings.LinksPerWorkItem(sp.GetRequiredService<IOptionsMonitor<CmdbOptions>>()));
         services.TryAddScoped<CmdbService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());

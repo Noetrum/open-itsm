@@ -3,6 +3,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Modules.Settings.Contracts;
 using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Tests;
@@ -176,6 +177,13 @@ internal sealed class FakeTypeSchemaService : ITypeSchemaService
         Task.FromResult(Lifecycles.TryGetValue(typeKey, out var lifecycle)
             ? lifecycle
             : Types.GetValueOrDefault(typeKey)?.Family == BaseFamily.WorkItem ? DefaultLifecycle : null);
+}
+
+internal sealed class FakeSystemSettings : ISystemSettings
+{
+    public Dictionary<string, int> Values { get; } = new(StringComparer.Ordinal);
+
+    public Task<int> GetAsync(string key, CancellationToken cancellationToken) => Task.FromResult(Values[key]);
 }
 
 internal sealed class FakeValueListReader : IValueListReader

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public surface of the Settings module: how modules declare and read settings. Other modules may reference this assembly, never Settings itself. -->
+
+</Project>

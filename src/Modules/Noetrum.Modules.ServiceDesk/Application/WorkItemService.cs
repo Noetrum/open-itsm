@@ -10,6 +10,7 @@ using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Modules.Settings.Contracts;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
@@ -29,12 +30,12 @@ public sealed partial class WorkItemService(
     ApprovalStarter approvals,
     IValueListReader valueLists,
     IOptionsMonitor<AlertOptions> alertOptions,
+    ISystemSettings settings,
     TimeProvider timeProvider,
     ILogger<WorkItemService> logger)
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
-    public const int MaxExportRows = 5000;
 
     private static readonly string[] PatchableFields =
         ["title", "description", "priority", "status", "assignmentGroupId", "assigneeId", "ext", .. ItilFields.Paths.Order(StringComparer.Ordinal)];
@@ -317,7 +318,7 @@ public sealed partial class WorkItemService(
 
     /// <summary>
     /// Every item matching the list filters (not paged), in the list's order, for a CSV export. Refused when more than
-    /// <see cref="MaxExportRows"/> match, rather than silently cutting the export short.
+    /// <see cref="ServiceDeskSettings.MaxExportRows"/> match, rather than silently cutting the export short.
     /// </summary>
     public async Task<WorkItemResult<IReadOnlyList<WorkItemDto>>> ExportAsync(WorkItemQuery query, CancellationToken cancellationToken)
     {
@@ -334,10 +335,11 @@ public sealed partial class WorkItemService(
             return InvalidSort;
         }
 
-        var rows = await sort.Order(items).Take(MaxExportRows + 1).ToListAsync(cancellationToken);
-        if (rows.Count > MaxExportRows)
+        var max = await settings.GetAsync(ServiceDeskSettings.MaxExportRows, cancellationToken);
+        var rows = await sort.Order(items).Take(max + 1).ToListAsync(cancellationToken);
+        if (rows.Count > max)
         {
-            return WorkItemError.Invalid("filter", $"More than {MaxExportRows} work items match. Narrow the filter to export them.");
+            return WorkItemError.Invalid("filter", $"More than {max} work items match. Narrow the filter to export them.");
         }
 
         LogExported(logger, rows.Count);

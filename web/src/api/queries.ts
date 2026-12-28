@@ -656,6 +656,35 @@ export function useDeleteSlaPolicy() {
   });
 }
 
+export type SystemSetting = Schemas["SystemSettingDto"];
+
+/** Settings that can be changed while the app runs, each with the ETag to send back when changing it (needs system.manage). */
+export function useSystemSettings() {
+  return useQuery({
+    queryKey: ["settings"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/settings", { signal })),
+  });
+}
+
+export function useSaveSystemSetting() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag, value }: { key: string; etag: string; value: number }) =>
+      unwrap(await api.PUT("/api/v1/settings/{key}", { params: { path: { key }, header: { "If-Match": etag } }, body: { value } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  });
+}
+
+/** Removes the saved value, so the default applies again. */
+export function useResetSystemSetting() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string }) =>
+      unwrap(await api.DELETE("/api/v1/settings/{key}", { params: { path: { key }, header: { "If-Match": etag } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  });
+}
+
 export type Article = Schemas["ArticleDto"];
 export type ArticleSummary = Schemas["ArticleSummaryDto"];
 export type ArticleRequest = Schemas["CreateArticleRequest"];
@@ -1069,7 +1098,7 @@ export function useAuditLog(filter: AuditFilter) {
   });
 }
 
-/** The work items matching the list's filter and search, as a CSV file (at most 5,000). */
+/** The work items matching the list's filter and search, as a CSV file. Refused when more match than the export limit in the system settings. */
 export async function exportWorkItems(filter: string | undefined, q: string | undefined, sort: string | undefined): Promise<Blob> {
   const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q, sort } }, parseAs: "blob" });
   return unwrap(result as { data?: Blob; error?: unknown; response: Response });

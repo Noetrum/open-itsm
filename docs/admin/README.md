@@ -32,7 +32,8 @@ in each admin page's header).
 - **Everything is audited.** Changes to records and to configuration land in the audit log in the same transaction
   as the change. Security Admins and Auditors can read it at **Audit log**.
 - **Settings vs. configuration.** *Settings* (this guide's [settings reference](installation.md#settings-reference))
-  are deployment options in `appsettings.json` or environment variables, changed by whoever runs the server.
+  are deployment options in `appsettings.json` or environment variables, changed by whoever runs the server. A few
+  limits can also be [changed in the app](installation.md#settings-changed-in-the-app).
   *Configuration* (types, rules, SLAs, roles, ...) lives in the database and is changed in the app or the API by
   people holding the matching permission.
 - **API first.** Everything the web app does goes through the documented API (`/scalar` when

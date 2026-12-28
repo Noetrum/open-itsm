@@ -76,8 +76,8 @@ database.
 | Contains | The rack contains `srv-app-01` |
 | Uses | The laptop uses the VPN service |
 
-Each item may have at most `Cmdb__MaxRelationshipsPerItem` relationships (default 500), and each ticket at most
-`Cmdb__MaxLinksPerWorkItem` linked items (default 100).
+Each item may have at most `Cmdb__MaxRelationshipsPerItem` relationships (default 500), and each ticket at most 100
+linked items, which administrators can [change in the app](installation.md#settings-changed-in-the-app).
 
 ## Linking CIs to tickets
 

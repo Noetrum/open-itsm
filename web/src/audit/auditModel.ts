@@ -37,6 +37,7 @@ export const entityTypes = [
   "metadata.value_list_item",
   "metadata.lifecycle",
   "notifications.preference",
+  "settings.setting",
 ] as const;
 
 export type AuditForm = { entityType: string; entityId: string; actorId: string; from: string; to: string };
