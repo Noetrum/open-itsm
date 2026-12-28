@@ -16,6 +16,7 @@ public sealed class WorkItemCommand
     public const int PatchMaxLength = 4096;
     public const int MaxCount = 200;
     public const int NoteMaxLength = 4000;
+    public const int MaxRoles = 20;
 
     public WorkItemCommand(Guid id, string key, string typeKey, string name, JsonObject patch, int order, DateTimeOffset createdAt)
     {
@@ -54,6 +55,12 @@ public sealed class WorkItemCommand
 
     public NoteVisibility NoteVisibility { get; private set; } = NoteVisibility.Internal;
 
+    /// <summary>
+    /// Keys of the roles that may see and run it; empty for everyone who can update work items. It limits the command,
+    /// not the edit: someone who can change an item can still make the same change by hand.
+    /// </summary>
+    public IReadOnlyList<string> Roles { get; private set; } = [];
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -65,6 +72,10 @@ public sealed class WorkItemCommand
     {
         (TypeKey, Name, Patch, Order, IsActive, UpdatedAt) = (typeKey, name, patch, order, isActive, now);
     }
+
+    public void SetRoles(IEnumerable<string> roles) => Roles = [.. roles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    public bool IsFor(IReadOnlyCollection<string> roleKeys) => Roles.Count == 0 || Roles.Any(roleKeys.Contains);
 
     public void SetNote(string? template, NoteVisibility visibility) => (NoteTemplate, NoteVisibility) = (template, visibility);
 }

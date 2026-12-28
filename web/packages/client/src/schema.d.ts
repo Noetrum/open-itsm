@@ -147,8 +147,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The active commands for items of this type, including those of the types it derives from, in order. Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match. */
+        /** The active commands your roles include for items of this type, with those of the types it derives from, in order. Run one with POST /api/v1/work-items/{id}/commands/{key}. */
         get: operations["ListWorkItemCommandsForType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every active command your roles include, of any type. */
+        get: operations["ListMyWorkItemCommands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/command-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The roles a command can be limited to, by name. */
+        get: operations["ListWorkItemCommandRoles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1516,7 +1550,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'. */
+        /** Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. */
         get: operations["ListWorkItems"];
         put?: never;
         /** Create a work item of any concrete work item type, including admin-derived types. */
@@ -1718,6 +1752,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/commands/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a command on a work item, as an edit by you, with its note if you send one. Requires If-Match. */
+        post: operations["RunWorkItemCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/relations/{relationId}": {
         parameters: {
             query?: never;
@@ -1798,11 +1849,45 @@ export interface paths {
         };
         /** A command. The ETag header is the version to send as If-Match. */
         get: operations["GetWorkItemCommand"];
-        /** Replace a command's type, name, patch, order and active flag. Requires If-Match. */
+        /** Replace a command's type, name, patch, order, active flag and note, and its roles if given. Requires If-Match. */
         put: operations["UpdateWorkItemCommand"];
         post?: never;
         /** Delete a command. Requires If-Match. */
         delete: operations["DeleteWorkItemCommand"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commands/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of the chosen work items, or of those a filter and search match, a command can be run on. Changes nothing. */
+        post: operations["PreviewWorkItemCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commands/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a command on up to 200 work items, each as an edit by you. Items that refuse it are skipped and say why; the others still change. */
+        post: operations["RunWorkItemCommandOnMany"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2913,6 +2998,7 @@ export interface components {
             isActive: boolean;
             noteTemplate?: null | string;
             noteVisibility?: components["schemas"]["NoteVisibility"];
+            roles?: null | string[];
         };
         CreateWorkItemRequest: {
             typeKey: null | string;
@@ -3469,6 +3555,11 @@ export interface components {
             kind: components["schemas"]["ActionKind"];
             effect: components["schemas"]["JsonObject"];
         };
+        PreviewWorkItemCommandRequest: {
+            workItemIds?: null | string[];
+            filter?: null | string;
+            q?: null | string;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -3580,6 +3671,10 @@ export interface components {
             isBuiltIn: boolean;
             grants: components["schemas"]["GrantDto"][];
         };
+        RoleName: {
+            key: string;
+            name: string;
+        };
         RuleApplication: {
             ruleKey: string;
             path: string;
@@ -3622,6 +3717,13 @@ export interface components {
         RuleKind: "Validation" | "Default" | "Calculated" | "ReadOnly" | "Visible" | "AllowedOptions" | "SetFields";
         /** @enum {unknown} */
         RunStatus: "Running" | "Succeeded" | "Failed" | "Skipped";
+        RunWorkItemCommandOnManyRequest: {
+            workItemIds: string[];
+            note?: null | string;
+        };
+        RunWorkItemCommandRequest: {
+            note?: null | string;
+        };
         SaveCatalogItemRequest: {
             name: string;
             summary?: null | string;
@@ -3908,6 +4010,7 @@ export interface components {
             isActive: boolean;
             noteTemplate?: null | string;
             noteVisibility?: components["schemas"]["NoteVisibility"];
+            roles?: null | string[];
         };
         ValidateRecordRequest: {
             record: components["schemas"]["JsonObject"];
@@ -4017,6 +4120,38 @@ export interface components {
             updatedAt: string;
             noteTemplate: null | string;
             noteVisibility: components["schemas"]["NoteVisibility"];
+            roles: string[];
+        };
+        WorkItemCommandItemResult: {
+            /** Format: uuid */
+            id: string;
+            number: null | string;
+            outcome: components["schemas"]["WorkItemCommandOutcome"];
+            reason: null | string;
+        };
+        /** @enum {unknown} */
+        WorkItemCommandOutcome: "Applied" | "Skipped";
+        WorkItemCommandPreview: {
+            /** Format: int32 */
+            total: number;
+            items: components["schemas"]["WorkItemCommandTarget"][];
+            /** Format: int32 */
+            otherType: number;
+            /** Format: int32 */
+            notAllowed: number;
+        };
+        WorkItemCommandRunResult: {
+            /** Format: int32 */
+            applied: number;
+            /** Format: int32 */
+            skipped: number;
+            items: components["schemas"]["WorkItemCommandItemResult"][];
+        };
+        WorkItemCommandTarget: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            title: string;
         };
         WorkItemDto: {
             /** Format: uuid */
@@ -4082,6 +4217,7 @@ export interface components {
             items: components["schemas"]["WorkItemDto"][];
             /** Format: uuid */
             nextBefore: null | string;
+            nextCursor?: null | string;
         };
         WorkItemRelationDto: {
             /** Format: uuid */
@@ -4458,6 +4594,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemCommandDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMyWorkItemCommands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListWorkItemCommandRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleName"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -9371,6 +9565,8 @@ export interface operations {
                 limit?: number;
                 filter?: string;
                 q?: string;
+                sort?: string;
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -9460,6 +9656,7 @@ export interface operations {
                 status?: string;
                 filter?: string;
                 q?: string;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -10101,6 +10298,55 @@ export interface operations {
             };
         };
     };
+    RunWorkItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunWorkItemCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RemoveWorkItemRelation: {
         parameters: {
             query?: never;
@@ -10466,6 +10712,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewWorkItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewWorkItemCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RunWorkItemCommandOnMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunWorkItemCommandOnManyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandRunResult"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -10984,6 +11324,8 @@ export interface operations {
                 limit?: number;
                 filter?: string;
                 q?: string;
+                sort?: string;
+                cursor?: string;
             };
             header?: never;
             path: {

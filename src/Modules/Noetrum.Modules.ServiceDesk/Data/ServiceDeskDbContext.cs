@@ -278,6 +278,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             action.Property(a => a.TypeKey).HasMaxLength(63);
             action.Property(a => a.Name).HasMaxLength(WorkItemCommand.NameMaxLength);
             action.Property(a => a.Patch).HasJsonbConversion();
+            action.PrimitiveCollection(a => a.Roles).HasDefaultValueSql("'{}'");
             action.Property(a => a.NoteTemplate).HasMaxLength(WorkItemCommand.NoteMaxLength);
             action.Property(a => a.NoteVisibility).HasConversion<string>().HasMaxLength(32).HasDefaultValue(NoteVisibility.Internal);
             action.Property(a => a.Version).IsRowVersion();

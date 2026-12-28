@@ -51,6 +51,18 @@ describe("Timeline", () => {
     expect(screen.getByText("created this")).toBeInTheDocument();
   });
 
+  it("tucks away what a new item started with, leaving out what was empty or is said elsewhere", () => {
+    const change = (field: string, value: unknown, newDisplay: string | null = null) => ({ field, old: null, new: value, oldDisplay: null, newDisplay, ruleKey: null });
+    const created: TimelineEntry = {
+      ...entries[2],
+      changes: [change("status", "new", "New"), change("assigneeId", null), change("createdAt", "2026-12-01T10:00:00Z"), change("typeKey", "incident"), change("ext.seen_at", "2026-12-01T10:00:00+00:00")],
+    };
+    render(<Timeline entries={[created]} extLabels={{ seen_at: "Seen at" }} />);
+    expect(screen.getByText("Starting values").closest("details")).not.toHaveAttribute("open");
+    expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["Status:", "Seen at:"]);
+    expect(screen.queryByText(/2026-12-01T/)).not.toBeInTheDocument();
+  });
+
   it("skips entry kinds it doesn't know", () => {
     const future = { ...entries[2], id: "9", kind: "Linked" } as unknown as TimelineEntry;
     render(<Timeline entries={[future, entries[2]]} extLabels={{}} />);
@@ -77,6 +89,9 @@ describe("timeline text", () => {
     expect(displayValue(null, null)).toBe("—");
     expect(displayValue("", null)).toBe("—");
     expect(displayValue(3, null)).toBe("3");
-    expect(displayValue(["a"], null)).toBe('["a"]');
+    expect(displayValue(false, null)).toBe("No");
+    expect(displayValue("2026-12-01", null)).toBe("2026-12-01");
+    expect(displayValue("2026-12-01T10:00:00Z", null)).not.toContain("T10");
+    expect(displayValue(["a"], null)).toBe("a");
   });
 });

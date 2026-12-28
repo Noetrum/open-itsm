@@ -3,12 +3,14 @@ import { useSlaCalendars, useSlaPolicies } from "@/api/queries";
 import { formatMinutes } from "@/sla/slaModel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { useTypeName } from "@/workItems/useTypeNames";
 
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
 
 export function SlaPage() {
   const calendars = useSlaCalendars();
   const policies = useSlaPolicies();
+  const typeName = useTypeName();
   const calendarNames = new Map((calendars.data ?? []).map((c) => [c.key, c.name]));
 
   return (
@@ -58,7 +60,7 @@ export function SlaPage() {
                     </Link>
                     <div className="font-mono text-xs text-muted-foreground">{policy.key}</div>
                   </TableCell>
-                  <TableCell>{policy.typeKey}</TableCell>
+                  <TableCell>{typeName(policy.typeKey)}</TableCell>
                   <TableCell>{policy.responseMinutes == null ? "—" : formatMinutes(policy.responseMinutes)}</TableCell>
                   <TableCell>{policy.resolutionMinutes == null ? "—" : formatMinutes(policy.resolutionMinutes)}</TableCell>
                   <TableCell>{calendarNames.get(policy.calendarKey) ?? policy.calendarKey}</TableCell>

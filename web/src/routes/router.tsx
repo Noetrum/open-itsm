@@ -52,6 +52,7 @@ import {
 import { HomeRedirect } from "./HomeRedirect";
 import { PagePending } from "./PagePending";
 import { RootLayout } from "./RootLayout";
+import { readListSearch } from "@/workItems/listSearch";
 
 
 const rootRoute = createRootRoute({ component: RootLayout });
@@ -59,7 +60,18 @@ const rootRoute = createRootRoute({ component: RootLayout });
 // Staff land on the console and everyone else on the portal; that needs the caller's permissions, so it's a component.
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeRedirect });
 
-const workItemsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/work-items", component: WorkItemsPage });
+const workItemsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/work-items",
+  validateSearch: readListSearch,
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => WorkItemsPage.preload?.(),
+  component: function WorkItemsRoute() {
+    const navigate = workItemsRoute.useNavigate();
+    // Replaces the address, so Back leaves the list rather than undoing filters one by one.
+    return <WorkItemsPage search={workItemsRoute.useSearch()} onSearchChange={(search) => void navigate({ search, replace: true, resetScroll: false })} />;
+  },
+});
 
 const typeKeyPattern = /^[a-z][a-z0-9_]{0,63}$/;
 

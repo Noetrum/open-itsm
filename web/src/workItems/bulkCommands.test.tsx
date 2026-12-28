@@ -1,0 +1,110 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WorkItemsPage } from "@/routes/WorkItemsPage";
+import { renderWithRouter } from "@/test/renderWithRouter";
+import type { ListSearch } from "@/workItems/listSearch";
+
+const state = vi.hoisted(() => ({
+  permissions: ["workitems.update"],
+  previewed: vi.fn(),
+  ran: vi.fn(),
+  preview: { total: 0, items: [] as { id: string; number: string; title: string }[], otherType: 0, notAllowed: 0 },
+  result: { applied: 0, skipped: 0, items: [] as unknown[] },
+}));
+
+const row = (n: number) => ({ id: `w${n}`, number: `INC-${n}`, typeKey: "incident", title: `Ticket ${n}`, statusLabel: "New", stateCategory: "New", priority: 3, updatedAt: "2026-12-01T10:00:00Z" });
+const command = { key: "escalate", typeKey: "incident", name: "Escalate", patch: { priority: 1 }, noteTemplate: "Escalated.", noteVisibility: "Internal", roles: [] };
+
+vi.mock("@/api/queries", async () => {
+  const { useMutation } = await import("@tanstack/react-query");
+  return {
+    exportWorkItems: vi.fn(),
+    useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
+    useTypes: () => ({ data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
+    useType: () => ({ data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
+    useGroups: () => ({ isPending: true }),
+    usePerson: () => ({ data: undefined }),
+    usePeopleSearch: () => ({ data: undefined }),
+    useMyPerson: () => ({ isPending: false, data: { id: "me" } }),
+    useSavedViews: () => ({ data: [] }),
+    useSaveView: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
+    useDeleteView: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
+    useWorkItems: () => ({ isPending: false, isError: false, data: { pages: [{ items: [row(1), row(2), row(3)] }] }, hasNextPage: false }),
+    useMyWorkItemCommands: () => ({ data: [command] }),
+    usePreviewWorkItemCommand: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(state.preview)) }),
+    useRunWorkItemCommandOnMany: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(state.result)) }),
+  };
+});
+
+function Page() {
+  const [search, setSearch] = useState<ListSearch>({});
+  const [client] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={client}>
+      <button onClick={() => setSearch({ q: "vpn" })}>Search vpn</button>
+      <WorkItemsPage search={search} onSearchChange={setSearch} />
+    </QueryClientProvider>
+  );
+}
+
+describe("running a command on the list", () => {
+  beforeEach(() => {
+    state.previewed.mockClear();
+    state.ran.mockClear();
+    state.permissions = ["workitems.update"];
+  });
+
+  it("runs on the ticked items after showing which ones it can change, and reports the skipped", async () => {
+    state.preview = { total: 2, items: [{ id: "w1", number: "INC-1", title: "Ticket 1" }], otherType: 0, notAllowed: 1 };
+    state.result = { applied: 0, skipped: 1, items: [{ id: "w1", number: "INC-1", outcome: "Skipped", reason: "It's closed." }] };
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByLabelText("Tick INC-1"));
+    await user.click(screen.getByLabelText("Tick INC-3"));
+    await user.click(screen.getByRole("button", { name: "Run a command (2 ticked)" }));
+    await user.selectOptions(screen.getByLabelText("Command"), "Incident: Escalate");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(state.previewed).toHaveBeenCalledWith({ key: "escalate", request: { workItemIds: ["w1", "w3"] } });
+
+    expect(await screen.findByText("“Escalate” will be run on 1 work item of 2.")).toBeInTheDocument();
+    expect(screen.getByText(/1 work item you can't change/)).toBeInTheDocument();
+    expect(state.ran).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/Internal note/), " Urgent.");
+    await user.click(screen.getByRole("button", { name: "Run on 1 work item" }));
+    expect(state.ran).toHaveBeenCalledWith({ key: "escalate", request: { workItemIds: ["w1"], note: "Escalated. Urgent." } });
+
+    const skipped = await screen.findByRole("list", { name: "Skipped" });
+    expect(within(skipped).getByRole("link", { name: "INC-1" })).toBeInTheDocument();
+    expect(skipped).toHaveTextContent("It's closed.");
+    expect(screen.getByLabelText("Tick INC-1")).not.toBeChecked();
+  });
+
+  it("runs on everything the search matches, and a new search drops the ticks and the open command", async () => {
+    state.preview = { total: 0, items: [], otherType: 0, notAllowed: 0 };
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByLabelText("Tick every work item shown"));
+    await user.click(screen.getByRole("button", { name: "Run a command (3 ticked)" }));
+    await user.click(screen.getByRole("button", { name: "Search vpn" }));
+    expect(screen.queryByLabelText("Command")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Tick INC-2")).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Run a command" }));
+    await user.selectOptions(screen.getByLabelText("Command"), "Incident: Escalate");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(state.previewed).toHaveBeenCalledWith({ key: "escalate", request: { filter: null, q: "vpn" } });
+    expect(await screen.findByText(/can't be run on any/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Run on/ })).not.toBeInTheDocument();
+  });
+
+  it("isn't offered to people who can't change work items", async () => {
+    state.permissions = [];
+    await renderWithRouter(<Page />);
+    expect(await screen.findByText("INC-1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Run a command/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+});

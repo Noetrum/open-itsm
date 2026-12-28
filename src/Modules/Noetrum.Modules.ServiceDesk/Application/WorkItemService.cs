@@ -275,14 +275,32 @@ public sealed partial class WorkItemService(
             return invalid!;
         }
 
+        if (!WorkItemSort.TryParse(query.Sort, out var sort))
+        {
+            return InvalidSort;
+        }
+
         if (query.Before is { } before)
         {
+            if (query.Cursor is not null || sort != WorkItemSort.Default)
+            {
+                return WorkItemError.Invalid("before", "'before' only pages the default order. Page a sorted list with 'cursor'.");
+            }
+
             // UUIDv7 ids sort by creation time, so the id doubles as a stable keyset cursor.
             items = items.Where(w => w.Id.CompareTo(before) < 0);
         }
 
-        var page = await items
-            .OrderByDescending(w => w.Id)
+        if (query.Cursor is { } cursor)
+        {
+            items = sort.After(items, cursor);
+            if (items is null)
+            {
+                return WorkItemError.Invalid("cursor", "The cursor isn't from a list with this sort. Start again without it.");
+            }
+        }
+
+        var page = await sort.Order(items)
             .Take(limit + 1)
             .ToListAsync(cancellationToken);
 
@@ -292,11 +310,13 @@ public sealed partial class WorkItemService(
             page.RemoveAt(page.Count - 1);
         }
 
-        return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore ? page[^1].Id : null);
+        return new WorkItemPage(await ToDtosAsync(page, cancellationToken), hasMore && sort == WorkItemSort.Default ? page[^1].Id : null, hasMore ? sort.CursorAfter(page[^1]) : null);
     }
 
+    private static WorkItemError InvalidSort => WorkItemError.Invalid("sort", $"Sort by {string.Join(", ", WorkItemSort.Fields)}, with '-' in front for descending.");
+
     /// <summary>
-    /// Every item matching the list filters (not paged), newest first, for a CSV export. Refused when more than
+    /// Every item matching the list filters (not paged), in the list's order, for a CSV export. Refused when more than
     /// <see cref="MaxExportRows"/> match, rather than silently cutting the export short.
     /// </summary>
     public async Task<WorkItemResult<IReadOnlyList<WorkItemDto>>> ExportAsync(WorkItemQuery query, CancellationToken cancellationToken)
@@ -309,7 +329,12 @@ public sealed partial class WorkItemService(
             return invalid!;
         }
 
-        var rows = await items.OrderByDescending(w => w.Id).Take(MaxExportRows + 1).ToListAsync(cancellationToken);
+        if (!WorkItemSort.TryParse(query.Sort, out var sort))
+        {
+            return InvalidSort;
+        }
+
+        var rows = await sort.Order(items).Take(MaxExportRows + 1).ToListAsync(cancellationToken);
         if (rows.Count > MaxExportRows)
         {
             return WorkItemError.Invalid("filter", $"More than {MaxExportRows} work items match. Narrow the filter to export them.");

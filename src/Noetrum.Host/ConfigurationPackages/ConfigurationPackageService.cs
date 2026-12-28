@@ -244,12 +244,17 @@ internal sealed partial class ConfigurationPackageService(
             async (r, ct) => await commands.GetAsync(r.Key, ct) is { } current
                 ? PackageFailure.From((await commands.UpdateAsync(
                     r.Key,
-                    new UpdateWorkItemCommandRequest(r.TypeKey, r.Name, r.Patch, r.Order, r.IsActive, r.NoteTemplate, r.NoteVisibility),
+                    new UpdateWorkItemCommandRequest(r.TypeKey, r.Name, r.Patch, r.Order, r.IsActive, r.NoteTemplate, r.NoteVisibility, r.Roles),
                     EntityTag.Format(current.Version),
                     ct)).Error)
                 : PackageFailure.Gone,
             async (key, ct) => await commands.GetAsync(key, ct) is { } saved ? PackageMapper.ToRequest(saved.Action) : null);
-        await importer.ImportAsync(section, await MapAsync(packaged, c => mapper.FromPackageAsync(c, cancellationToken)), cancellationToken);
+        await importer.ImportAsync(section, await MapAsync(packaged, async c =>
+        {
+            // A package from before commands had roles leaves them as they are.
+            var roles = c.Roles ?? (c.Key is null ? null : (await commands.GetAsync(c.Key, cancellationToken))?.Action.Roles) ?? [];
+            return await mapper.FromPackageAsync(c with { Roles = [.. roles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)] }, cancellationToken);
+        }), cancellationToken);
     }
 
     private async Task ImportAutomationAsync(PackageImporter importer, ConfigurationPackage package, CancellationToken cancellationToken)

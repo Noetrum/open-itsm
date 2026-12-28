@@ -1,20 +1,22 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
 
 export const queryKeys = {
-  workItems: (filter: string | undefined, q: string | undefined) => ["work-items", { filter, q }] as const,
+  workItems: (filter: string | undefined, q: string | undefined, sort?: string) => ["work-items", { filter, q, sort }] as const,
   type: (key: string) => ["types", key] as const,
 };
 
 /** Work items visible to the caller, narrowed by a JSON Logic filter and/or full-text search. */
-export function useWorkItems(filter: string | undefined, q?: string, options?: { enabled?: boolean }) {
+/** Pages of the work item list. `keepPrevious` leaves the old list up while a changed one loads, so the page doesn't jump. */
+export function useWorkItems(filter: string | undefined, q?: string, options?: { enabled?: boolean; sort?: string; keepPrevious?: boolean }) {
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: queryKeys.workItems(filter, q),
+    queryKey: queryKeys.workItems(filter, q, options?.sort),
+    placeholderData: options?.keepPrevious ? keepPreviousData : undefined,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/work-items", { params: { query: { before: pageParam, filter, q, limit: 50 } }, signal })),
-    getNextPageParam: (page) => page.nextBefore ?? undefined,
+      unwrap(await api.GET("/api/v1/work-items", { params: { query: { cursor: pageParam, filter, q, sort: options?.sort, limit: 50 } }, signal })),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 }
 
@@ -327,6 +329,56 @@ export function useWorkItemCommandsForType(typeKey: string, options?: { enabled?
   });
 }
 
+/** Every active command the caller's roles include, of any type (needs workitems.update). */
+export function useMyWorkItemCommands(options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["commands", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/commands", { signal })),
+    staleTime: 60_000,
+  });
+}
+
+/** The roles a command can be limited to, by name (needs metadata.manage). */
+export function useWorkItemCommandRoles() {
+  return useQuery({
+    queryKey: ["command-roles"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/command-roles", { signal })),
+  });
+}
+
+/** Runs a command on one item; its note, if any, is saved with the edit. */
+export function useRunWorkItemCommand(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag, note }: { key: string; etag: string | undefined; note: string | null }) =>
+      unwrap(await api.POST("/api/v1/work-items/{id}/commands/{key}", { params: { path: { id, key }, header: { "If-Match": etag } }, body: { note } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+    // After a conflict, reload the item so the next attempt starts from its current version.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 412) void queryClient.invalidateQueries({ queryKey: ["work-items", "item", id] });
+    },
+  });
+}
+
+/** Which of the chosen items a command can be run on; changes nothing. */
+export function usePreviewWorkItemCommand() {
+  return useMutation({
+    mutationFn: async ({ key, request }: { key: string; request: Schemas["PreviewWorkItemCommandRequest"] }) =>
+      unwrap(await api.POST("/api/v1/commands/{key}/preview", { params: { path: { key } }, body: request })),
+  });
+}
+
+export function useRunWorkItemCommandOnMany() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, request }: { key: string; request: Schemas["RunWorkItemCommandOnManyRequest"] }) =>
+      unwrap(await api.POST("/api/v1/commands/{key}/run", { params: { path: { key } }, body: request })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
 /** Every command, for configuring them (needs metadata.manage). */
 export function useWorkItemCommands() {
   return useQuery({
@@ -350,11 +402,11 @@ export function useSaveWorkItemCommand() {
   return useMutation({
     mutationFn: async ({ request, existing }: { request: WorkItemCommandRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/commands", { body: request }));
-      const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility } = request;
+      const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility, roles } = request;
       return unwrap(
         await api.PUT("/api/v1/commands/{key}", {
           params: { path: { key }, header: { "If-Match": existing.etag } },
-          body: { typeKey, name, patch, order, isActive, noteTemplate, noteVisibility },
+          body: { typeKey, name, patch, order, isActive, noteTemplate, noteVisibility, roles },
         }),
       );
     },
@@ -1018,8 +1070,8 @@ export function useAuditLog(filter: AuditFilter) {
 }
 
 /** The work items matching the list's filter and search, as a CSV file (at most 5,000). */
-export async function exportWorkItems(filter: string | undefined, q: string | undefined): Promise<Blob> {
-  const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q } }, parseAs: "blob" });
+export async function exportWorkItems(filter: string | undefined, q: string | undefined, sort: string | undefined): Promise<Blob> {
+  const result = await api.GET("/api/v1/work-items/export", { params: { query: { filter, q, sort } }, parseAs: "blob" });
   return unwrap(result as { data?: Blob; error?: unknown; response: Response });
 }
 

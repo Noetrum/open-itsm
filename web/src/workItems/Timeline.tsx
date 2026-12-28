@@ -1,6 +1,6 @@
 import type { TimelineEntry } from "@/api/queries";
 import { displayItil, type CoreField } from "./itilModel";
-import { displayValue, fieldLabel } from "./timelineText";
+import { displayValue, fieldLabel, isEmptyValue } from "./timelineText";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -10,17 +10,47 @@ interface Labels {
   coreFields: readonly CoreField[];
 }
 
-function Change({ change, extLabels, coreFields }: { change: TimelineEntry["changes"][number] } & Labels) {
+type Change = TimelineEntry["changes"][number];
+
+function showValue(core: CoreField | undefined, value: unknown, display: string | null): string {
+  if (!core || display !== null) return displayValue(value, display);
+  return displayItil(core, value, (iso) => dateFormat.format(new Date(iso))) ?? "—";
+}
+
+/** Said by the entry itself (who and when), or by the page above it. */
+const saidElsewhere = new Set(["createdAt", "createdById", "typeKey", "coreTypeKey", "stateCategory", "title", "description"]);
+
+/** What a new item started with: only what was filled in, out of the way until asked for. */
+function StartingValues({ changes, extLabels, coreFields }: { changes: readonly Change[] } & Labels) {
+  const filled = changes.filter((c) => !isEmptyValue(c.new) && !saidElsewhere.has(c.field));
+  if (filled.length === 0) return null;
+  return (
+    <details className="mt-1 border-l border-border pl-3 text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Starting values</summary>
+      <dl className="mt-1 grid gap-0.5">
+        {filled.map((change) => {
+          const core = coreFields.find((f) => f.path === change.field);
+          return (
+            <div key={change.field} className="flex flex-wrap gap-x-1">
+              <dt className="font-medium">{core?.label ?? fieldLabel(change.field, extLabels)}:</dt>
+              <dd className="break-words whitespace-pre-wrap">{showValue(core, change.new, change.newDisplay)}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </details>
+  );
+}
+
+function ChangeLine({ change, extLabels, coreFields }: { change: Change } & Labels) {
   const core = coreFields.find((f) => f.path === change.field);
-  const show = (value: unknown, display: string | null) =>
-    core && display === null ? (displayItil(core, value, (iso) => dateFormat.format(new Date(iso))) ?? "—") : displayValue(value, display);
   return (
     <li className="text-sm">
       <span className="font-medium">{core?.label ?? fieldLabel(change.field, extLabels)}</span>
       {": "}
-      <span className="text-muted-foreground line-through decoration-1">{show(change.old, change.oldDisplay)}</span>
+      <span className="text-muted-foreground line-through decoration-1">{showValue(core, change.old, change.oldDisplay)}</span>
       {" → "}
-      <span>{show(change.new, change.newDisplay)}</span>
+      <span>{showValue(core, change.new, change.newDisplay)}</span>
       {change.ruleKey && <span className="ml-2 text-xs text-muted-foreground">(rule {change.ruleKey})</span>}
     </li>
   );
@@ -52,10 +82,12 @@ function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labe
         <span className="text-muted-foreground">{entry.kind === "Created" ? "created this" : "changed"}</span>
         <span className="ml-auto text-xs text-muted-foreground">{when}</span>
       </div>
-      {entry.changes.length > 0 && (
+      {entry.kind === "Created" ? (
+        <StartingValues changes={entry.changes} extLabels={extLabels} coreFields={coreFields} />
+      ) : entry.changes.length > 0 && (
         <ul className="mt-1 grid gap-0.5 border-l border-border pl-3">
           {entry.changes.map((change) => (
-            <Change key={change.field} change={change} extLabels={extLabels} coreFields={coreFields} />
+            <ChangeLine key={change.field} change={change} extLabels={extLabels} coreFields={coreFields} />
           ))}
         </ul>
       )}

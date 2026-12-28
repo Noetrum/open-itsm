@@ -9,19 +9,61 @@ import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { canWriteArticles } from "@/knowledge/knowledgeModel";
 import { isStaff } from "@/portal/portalModel";
 import { useAuth } from "@/auth/authContext";
+import { DisclosureMenu, menuLink } from "@/components/DisclosureMenu";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const navLink =
   "rounded-md px-2.5 py-1.5 text-sm text-nav-foreground/80 transition-colors hover:bg-white/10 hover:text-nav-foreground [&.active]:bg-white/15 [&.active]:font-medium [&.active]:text-nav-foreground";
 
-// Only hides the link; the API enforces the permission.
-function AutomationLink() {
+/** The pages people set the service desk up with, each needing its own permission. Only hides links; the API enforces it. */
+const adminSections = [
+  {
+    title: "Process",
+    links: [
+      { to: "/automation", label: "Automation", permission: "automation.manage" },
+      { to: "/commands", label: "Commands", permission: "metadata.manage" },
+      { to: "/sla", label: "SLAs", permission: "sla.manage" },
+      { to: "/approval-policies", label: "Approval policies", permission: "approvals.manage" },
+      { to: "/catalog-items", label: "Catalog", permission: "catalog.manage" },
+    ],
+  },
+  {
+    title: "System",
+    links: [
+      { to: "/roles", label: "Roles", permission: "roles.read" },
+      { to: "/integrations", label: "Integrations", permission: "integrations.manage" },
+      { to: "/metadata-package", label: "Packages", permission: "metadata.manage" },
+      { to: "/audit", label: "Audit", permission: "audit.read" },
+    ],
+  },
+] as const;
+
+function AdminMenu() {
   const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "automation.manage")) return null;
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const sections = adminSections
+    .map((section) => ({ ...section, links: section.links.filter((l) => me.data?.permissions.some((p) => p.permission === l.permission)) }))
+    .filter((section) => section.links.length > 0);
+  if (sections.length === 0) return null;
+  const here = sections.some((section) => section.links.some((l) => path === l.to || path.startsWith(`${l.to}/`)));
   return (
-    <Link to="/automation" className={navLink}>
-      Automation
-    </Link>
+    <DisclosureMenu label="Admin" variant="ghost" className={cn(navLink, "h-auto gap-1 font-normal focus-visible:outline-nav-foreground", here && "active")}>
+      {sections.map((section) => (
+        <div key={section.title}>
+          <p className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">{section.title}</p>
+          <ul aria-label={section.title}>
+            {section.links.map((l) => (
+              <li key={l.to}>
+                <Link to={l.to} className={cn(menuLink, "[&.active]:font-medium [&.active]:text-primary")}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </DisclosureMenu>
   );
 }
 
@@ -53,92 +95,12 @@ function ApprovalsLink() {
   );
 }
 
-function ApprovalPoliciesLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "approvals.manage")) return null;
-  return (
-    <Link to="/approval-policies" className={navLink}>
-      Approval policies
-    </Link>
-  );
-}
-
-function CatalogLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "catalog.manage")) return null;
-  return (
-    <Link to="/catalog-items" className={navLink}>
-      Catalog
-    </Link>
-  );
-}
-
 function DashboardLink() {
   const me = useMe();
   if (!me.data?.permissions.some((p) => p.permission === "reports.read")) return null;
   return (
     <Link to="/dashboard" className={navLink}>
       Dashboard
-    </Link>
-  );
-}
-
-function CommandsLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
-  return (
-    <Link to="/commands" className={navLink}>
-      Commands
-    </Link>
-  );
-}
-
-function MetadataPackageLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "metadata.manage")) return null;
-  return (
-    <Link to="/metadata-package" className={navLink}>
-      Packages
-    </Link>
-  );
-}
-
-function AuditLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "audit.read")) return null;
-  return (
-    <Link to="/audit" className={navLink}>
-      Audit
-    </Link>
-  );
-}
-
-function IntegrationsLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "integrations.manage")) return null;
-  return (
-    <Link to="/integrations" className={navLink}>
-      Integrations
-    </Link>
-  );
-}
-
-function RolesLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "roles.read")) return null;
-  return (
-    <Link to="/roles" className={navLink}>
-      Roles
-    </Link>
-  );
-}
-
-function SlaLink() {
-  const me = useMe();
-  if (!me.data?.permissions.some((p) => p.permission === "sla.manage")) return null;
-  return (
-    <Link to="/sla" className={navLink}>
-      SLAs
     </Link>
   );
 }
@@ -247,16 +209,8 @@ export function RootLayout() {
           <CmdbLink />
           <ApprovalsLink />
           <NotificationsLink />
-          <AutomationLink />
           <DashboardLink />
-          <SlaLink />
-          <CommandsLink />
-          <MetadataPackageLink />
-          <AuditLink />
-          <IntegrationsLink />
-          <RolesLink />
-          <ApprovalPoliciesLink />
-          <CatalogLink />
+          <AdminMenu />
           <div className="ml-auto flex items-center gap-2">
             <span className="text-sm text-nav-foreground/80">{state.user.profile.name ?? state.user.profile.preferred_username}</span>
             <ThemeSelect />

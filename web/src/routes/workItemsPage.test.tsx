@@ -1,8 +1,10 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkItemsPage } from "@/routes/WorkItemsPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
+import { lastListSearch, type ListSearch } from "@/workItems/listSearch";
 
 const me = "0190f000-0000-7000-8000-000000000001";
 const mine = JSON.stringify({ and: [{ "==": [{ var: "stateCategory" }, "Active"] }, { "==": [{ var: "assigneeId" }, me] }] });
@@ -10,6 +12,7 @@ const custom = JSON.stringify({ "==": [{ var: "title" }, "Printer"] });
 
 const state = vi.hoisted(() => ({
   listed: [] as [string | undefined, string | undefined][],
+  sorts: [] as (string | undefined)[],
   save: vi.fn(),
   remove: vi.fn(),
   exported: vi.fn(),
@@ -18,12 +21,13 @@ const state = vi.hoisted(() => ({
 vi.mock("@/api/queries", () => ({
   exportWorkItems: state.exported,
   useMe: () => ({ data: undefined }),
+  useMyWorkItemCommands: () => ({ data: undefined }),
   useTypes: () => ({ isPending: false, isError: false, data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
   useType: () => ({ isPending: false, isError: false, data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
   useGroups: () => ({ isPending: true }),
   usePerson: () => ({ data: undefined }),
   usePeopleSearch: () => ({ data: undefined }),
-  useMyPerson: () => ({ data: { id: me } }),
+  useMyPerson: () => ({ isPending: false, data: { id: me } }),
   useSavedViews: () => ({
     data: [
       { id: "v1", name: "My active", filter: mine, search: "vpn", updatedAt: "" },
@@ -32,11 +36,25 @@ vi.mock("@/api/queries", () => ({
   }),
   useSaveView: () => ({ mutate: state.save, reset: vi.fn(), isPending: false, error: null }),
   useDeleteView: () => ({ mutate: state.remove, reset: vi.fn(), isPending: false, error: null }),
-  useWorkItems: (filter: string | undefined, q: string | undefined) => {
+  useWorkItems: (filter: string | undefined, q: string | undefined, options?: { sort?: string }) => {
+    state.sorts.push(options?.sort);
     state.listed.push([filter, q]);
     return { isPending: false, isError: false, data: { pages: [{ items: [] }] }, hasNextPage: false };
   },
 }));
+
+/** The page with its address kept in state, and a button standing in for a link that clears it. */
+function Page({ initial = {} }: { initial?: ListSearch }) {
+  const [search, setSearch] = useState(initial);
+  return (
+    <>
+      <button onClick={() => setSearch({})}>Fresh list</button>
+      <output>{JSON.stringify(search)}</output>
+      <WorkItemsPage search={search} onSearchChange={setSearch} />
+    </>
+  );
+}
+const address = () => JSON.parse(screen.getByRole("status").textContent) as ListSearch;
 
 const lastListed = () => state.listed.at(-1);
 
@@ -49,7 +67,7 @@ describe("WorkItemsPage views", () => {
 
   it("applies a saved view's criteria and search, and offers to update it once changed", async () => {
     const user = userEvent.setup();
-    await renderWithRouter(<WorkItemsPage />);
+    await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("View"), "v1");
 
     expect(screen.getByLabelText("State")).toHaveValue("Active");
@@ -69,7 +87,7 @@ describe("WorkItemsPage views", () => {
 
   it("opens a view the simple filters can't show in advanced search, and clears it on the way back", async () => {
     const user = userEvent.setup();
-    await renderWithRouter(<WorkItemsPage />);
+    await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("View"), "v2");
 
     expect(lastListed()).toEqual([custom, undefined]);
@@ -84,7 +102,7 @@ describe("WorkItemsPage views", () => {
 
   it("carries the simple filters into advanced search, runs it on request and saves what ran", async () => {
     const user = userEvent.setup();
-    await renderWithRouter(<WorkItemsPage />);
+    await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("Type"), "incident");
     await user.selectOptions(screen.getByLabelText("Priority"), "1");
     await user.click(screen.getByRole("button", { name: "Advanced search" }));
@@ -107,7 +125,7 @@ describe("WorkItemsPage views", () => {
 
   it("saves the current criteria as a new named view", async () => {
     const user = userEvent.setup();
-    await renderWithRouter(<WorkItemsPage />);
+    await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("Assigned to"), "unassigned");
     await user.click(screen.getByRole("button", { name: "Save as view" }));
     await user.type(screen.getByLabelText("View name"), "  Unassigned  ");
@@ -121,7 +139,7 @@ describe("WorkItemsPage views", () => {
 
   it("deletes the selected view", async () => {
     const user = userEvent.setup();
-    await renderWithRouter(<WorkItemsPage />);
+    await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("View"), "v1");
     await user.click(screen.getByRole("button", { name: "Delete view" }));
     expect(state.remove).toHaveBeenCalledWith("v1", expect.anything());
@@ -129,9 +147,51 @@ describe("WorkItemsPage views", () => {
 
   it("exports the list as filtered now, and says why an export was refused", async () => {
     state.exported.mockRejectedValueOnce(new Error("More than 5000 work items match. Narrow the filter to export them."));
-    await renderWithRouter(<WorkItemsPage />);
+    await renderWithRouter(<Page />);
     await userEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
-    expect(state.exported).toHaveBeenCalledWith(state.listed.at(-1)?.[0], undefined);
+    expect(state.exported).toHaveBeenCalledWith(state.listed.at(-1)?.[0], undefined, undefined);
     expect(await screen.findByRole("alert")).toHaveTextContent("Narrow the filter");
+  });
+
+  it("shows what its address says, and remembers it for the way back from a work item", async () => {
+    const initial = { filter: mine, q: "vpn", sort: "-priority" };
+    await renderWithRouter(<Page initial={initial} />);
+    expect(await screen.findByLabelText("State")).toHaveValue("Active");
+    expect(screen.getByRole("searchbox")).toHaveValue("vpn");
+    expect(lastListed()).toEqual([mine, "vpn"]);
+    expect(state.sorts.at(-1)).toBe("-priority");
+    expect(lastListSearch()).toEqual(initial);
+  });
+
+  it("keeps its address short, and starts afresh when that's cleared from outside", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page initial={{ filter: custom }} />);
+    await user.clear(await screen.findByLabelText("Condition 1 value"));
+    await user.type(screen.getByLabelText("Condition 1 value"), "Scanner");
+    const run = screen.getByRole("button", { name: "Run search" });
+    await user.click(run);
+    // The builder it ran from stays, focus included.
+    expect(run).toHaveFocus();
+    expect(address()).toEqual({ filter: JSON.stringify({ "==": [{ var: "title" }, "Scanner"] }) });
+
+    await user.type(screen.getByRole("searchbox"), "tray{Enter}");
+    expect(address().q).toBe("tray");
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Fresh list" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByLabelText("State")).toHaveValue("");
+    expect(address()).toEqual({});
+  });
+
+  it("sorts by a column, then the other way round", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    const updated = await screen.findByRole("button", { name: "Updated" });
+    await user.click(updated);
+    expect(state.sorts.at(-1)).toBe("-updatedAt");
+    await user.click(updated);
+    expect(state.sorts.at(-1)).toBe("updatedAt");
+    expect(screen.getByRole("columnheader", { name: "Updated" })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.queryByRole("button", { name: "Status" })).not.toBeInTheDocument();
   });
 });

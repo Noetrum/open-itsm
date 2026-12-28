@@ -37,17 +37,17 @@ internal static class WorkItemEndpoints
     }
 
     public static async Task<Results<Ok<WorkItemPage>, ValidationProblem, ProblemHttpResult>> List(
-        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, string? q, WorkItemService service, CancellationToken cancellationToken)
+        string? typeKey, string? coreType, string? status, Guid? before, int? limit, string? filter, string? q, string? sort, string? cursor, WorkItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter, q), cancellationToken);
+        var result = await service.ListAsync(new WorkItemQuery(typeKey, coreType, status, before, limit, filter, q, sort, cursor), cancellationToken);
         return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
     }
 
     /// <summary>The matching items as a CSV attachment.</summary>
     public static async Task<Results<FileContentHttpResult, ValidationProblem, ProblemHttpResult>> Export(
-        string? typeKey, string? coreType, string? status, string? filter, string? q, WorkItemService service, TimeProvider timeProvider, CancellationToken cancellationToken)
+        string? typeKey, string? coreType, string? status, string? filter, string? q, string? sort, WorkItemService service, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        var result = await service.ExportAsync(new WorkItemQuery(typeKey, coreType, status, Before: null, Limit: null, filter, q), cancellationToken);
+        var result = await service.ExportAsync(new WorkItemQuery(typeKey, coreType, status, Before: null, Limit: null, filter, q, sort), cancellationToken);
         if (result.Error is { } error)
         {
             return ToProblem<FileContentHttpResult>(error);

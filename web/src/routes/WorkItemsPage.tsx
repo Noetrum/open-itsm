@@ -1,17 +1,23 @@
-import { useState } from "react";
-import { exportWorkItems, useDeleteView, useMyPerson, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
+import { useEffect, useState } from "react";
+import { exportWorkItems, useDeleteView, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
 import { QueryBuilder } from "@/search/QueryBuilder";
+import { useResetKey } from "@/lib/useResetKey";
+import { BulkCommands } from "@/workItems/BulkCommands";
+import { nextSort, rememberListSearch, type ListSearch } from "@/workItems/listSearch";
 import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
 import { stateCategories } from "./filters";
 import { WorkItemsTable } from "./WorkItemsTable";
 
+/** What a saved view of everything holds; the address leaves it out. */
+const everything = filterToSave(emptyCriteria, undefined);
+
 /** Downloads the list as filtered and searched now, as CSV. */
-function ExportButton({ filter, search }: { filter: string | undefined; search: string | undefined }) {
+function ExportButton({ filter, search, sort }: { filter: string | undefined; search: string | undefined; sort: string | undefined }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -22,7 +28,7 @@ function ExportButton({ filter, search }: { filter: string | undefined; search: 
         onClick={() => {
           setBusy(true);
           setError(null);
-          exportWorkItems(filter, search)
+          exportWorkItems(filter, search, sort)
             .then((blob) => {
               const url = URL.createObjectURL(blob);
               const link = document.createElement("a");
@@ -46,52 +52,85 @@ function ExportButton({ filter, search }: { filter: string | undefined; search: 
   );
 }
 
-export function WorkItemsPage() {
+interface WorkItemsPageProps {
+  /** The list as the page's address describes it. */
+  search: ListSearch;
+  onSearchChange: (search: ListSearch) => void;
+}
+
+export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPageProps) {
   const me = useMyPerson();
   const meId = me.data?.id;
   const views = useSavedViews();
   const saveView = useSaveView();
   const deleteView = useDeleteView();
 
-  const [criteria, setCriteria] = useState<ViewCriteria>(emptyCriteria);
-  const [search, setSearch] = useState("");
-  // What advanced search last ran, or a saved view the simple controls can't show. It replaces their criteria.
-  const [customFilter, setCustomFilter] = useState<string | null>(null);
-  const [advanced, setAdvanced] = useState(false);
-  const [viewId, setViewId] = useState("");
-  const [searchKey, setSearchKey] = useState(0);
+  const { filter, q: search = "", view: viewId = "", sort } = address;
+  // Null when only advanced search can show the filter, which may be from a saved view or a shared link.
+  const parsed = filter === undefined ? emptyCriteria : parseFilter(filter, meId);
+  const criteria = parsed ?? emptyCriteria;
+  const [builderKey, expectFilter] = useResetKey(filter ?? "");
+  // Open only for the filter it was opened on: another one, from a link say, starts with the simple controls again.
+  const [builderOpenAt, setBuilderOpenAt] = useState<number | null>(null);
+  // "Assigned to me" is only recognised once we know who that is.
+  const advanced = builderOpenAt === builderKey || (parsed === null && !me.isPending);
+  const [searchKey, expectSearch] = useResetKey(search);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
-  const filter = customFilter ?? buildFilter(criteria, meId);
-  const query = useWorkItems(filter, search || undefined);
+  useEffect(() => rememberListSearch(address), [address]);
+
+  const query = useWorkItems(filter, search || undefined, { sort, keepPrevious: true });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const account = useMe();
+  const canUpdate = account.data?.permissions.some((p) => p.permission === "workitems.update") ?? false;
+  const commands = useMyWorkItemCommands({ enabled: canUpdate });
+  const canRunCommands = canUpdate && (commands.data?.length ?? 0) > 0;
+  // Ticks and an open command belong to the search they were made on: another one must not inherit them.
+  const listKey = JSON.stringify([filter, search]);
+  const [ticks, setTicks] = useState<{ on: string; ids: ReadonlySet<string> }>({ on: "", ids: new Set() });
+  const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
+  const ticked = items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
+  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
+  const commandOpen = canRunCommands && commandOpenOn === listKey;
   const selected = views.data?.find((v) => v.id === viewId);
-  const savedFilter = customFilter ?? filterToSave(criteria, meId);
+  const savedFilter = filter ?? everything;
   const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null));
   const mutationError = saveView.error ?? deleteView.error;
 
+  function change(patch: Partial<ListSearch>) {
+    const next = { ...address, ...patch };
+    // Absent rather than empty, so the address stays short.
+    onSearchChange(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined && value !== "")));
+  }
+
   function update(patch: Partial<ViewCriteria>) {
-    setCustomFilter(null);
-    setCriteria((current) => ({ ...current, ...patch }));
+    change({ filter: buildFilter({ ...criteria, ...patch }, meId) });
+  }
+
+  function runSearch(text: string) {
+    expectSearch(text);
+    change({ q: text });
+  }
+
+  function runFilter(text: string) {
+    const wanted = text === everything ? undefined : text;
+    expectFilter(wanted ?? "");
+    setBuilderOpenAt(builderKey);
+    change({ filter: wanted });
   }
 
   function apply(view: SavedView | undefined) {
     saveView.reset();
     deleteView.reset();
-    setViewId(view?.id ?? "");
-    const parsed = view ? parseFilter(view.filter, meId) : emptyCriteria;
-    setCriteria(parsed ?? emptyCriteria);
-    setCustomFilter(view && parsed === null ? view.filter : null);
-    setAdvanced(view !== undefined && parsed === null);
-    setSearch(view?.search ?? "");
-    setSearchKey((k) => k + 1);
+    setBuilderOpenAt(null);
+    const wanted = view?.filter === everything ? undefined : view?.filter;
+    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined });
   }
 
   function showSimple() {
-    setCriteria(parseFilter(savedFilter, meId) ?? emptyCriteria);
-    setCustomFilter(null);
-    setAdvanced(false);
+    setBuilderOpenAt(null);
+    if (parsed === null) change({ filter: undefined });
   }
 
   function saveAs() {
@@ -99,7 +138,7 @@ export function WorkItemsPage() {
       { body: { name: name.trim(), filter: savedFilter, search: search || null } },
       {
         onSuccess: (view) => {
-          setViewId(view.id);
+          change({ view: view.id });
           setNaming(false);
           setName("");
         },
@@ -112,8 +151,13 @@ export function WorkItemsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Work items</h1>
         <div className="flex flex-wrap items-end gap-3">
-          <SearchBox key={searchKey} initial={search} onSearch={setSearch} />
-          <ExportButton filter={filter} search={search || undefined} />
+          <SearchBox key={searchKey} initial={search} onSearch={runSearch} />
+          {canRunCommands && (
+            <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+              Run a command{ticked.length > 0 && ` (${ticked.length} ticked)`}
+            </Button>
+          )}
+          <ExportButton filter={filter} search={search || undefined} sort={sort} />
           <NewWorkItemMenu />
         </div>
       </div>
@@ -191,7 +235,7 @@ export function WorkItemsPage() {
         )}
 
         <div className="flex flex-wrap items-end gap-2">
-          <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setAdvanced(true)}>
+          <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setBuilderOpenAt(builderKey)}>
             {advanced ? "Simple filters" : "Advanced search"}
           </Button>
           {naming ? (
@@ -233,10 +277,10 @@ export function WorkItemsPage() {
 
       {advanced && (
         <div className="grid gap-3 rounded-lg border p-4">
-          <QueryBuilder key={viewId} initial={savedFilter} onSearch={setCustomFilter} />
+          <QueryBuilder key={builderKey} initial={savedFilter} onSearch={runFilter} />
           <p className="text-xs text-muted-foreground">
             Saving a view or exporting uses the search you last ran.
-            {parseFilter(savedFilter, meId) === null && " Going back to the simple filters clears it, because they can't show it."}
+            {parsed === null && " Going back to the simple filters clears it, because they can't show it."}
           </p>
         </div>
       )}
@@ -246,6 +290,17 @@ export function WorkItemsPage() {
         </p>
       )}
 
+      {commandOpen && (
+        <BulkCommands
+          key={listKey}
+          selected={ticked}
+          filter={filter}
+          search={search || undefined}
+          onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
+          onClose={() => setCommandOpenOn(null)}
+        />
+      )}
+
       {query.isPending ? (
         <p role="status" className="text-muted-foreground">Loading…</p>
       ) : query.isError ? (
@@ -253,14 +308,21 @@ export function WorkItemsPage() {
           {query.error.message}
         </p>
       ) : (
-        <>
-          {search && items.length === 0 ? <p className="text-muted-foreground">Nothing matches "{search}".</p> : <WorkItemsTable items={items} />}
+        <div aria-busy={query.isPlaceholderData} className={query.isPlaceholderData ? "grid gap-4 opacity-60" : "grid gap-4"}>
+          {search && items.length === 0 ? <p className="text-muted-foreground">Nothing matches "{search}".</p> : (
+            <WorkItemsTable
+              items={items}
+              sort={sort}
+              onSort={(field) => change({ sort: nextSort(sort, field) })}
+              selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined}
+            />
+          )}
           {query.hasNextPage && (
             <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
               {query.isFetchingNextPage ? "Loading…" : "Load more"}
             </Button>
           )}
-        </>
+        </div>
       )}
     </section>
   );

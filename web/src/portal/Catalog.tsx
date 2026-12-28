@@ -13,13 +13,14 @@ export function Catalog({ sections }: { sections: readonly CatalogSection[] }) {
             <h2 className="font-semibold">{section.title}</h2>
             <p className="text-sm text-muted-foreground">{section.description}</p>
           </div>
-          <ul className="grid gap-1">
+          <ul className="grid gap-2">
             {section.types.map((type) => (
-              <li key={type.key}>
-                <Link to="/portal/new" search={{ type: type.key }} className="text-sm underline-offset-4 hover:underline">
+              <li key={type.key} className="relative rounded-md border border-border p-3 transition-colors focus-within:border-primary hover:border-primary">
+                {/* The link covers the whole row. */}
+                <Link to="/portal/new" search={{ type: type.key }} className="font-medium after:absolute after:inset-0">
                   {type.name}
                 </Link>
-                {type.description && <span className="text-sm text-muted-foreground"> — {type.description}</span>}
+                {type.description && <p className="text-sm text-muted-foreground">{type.description}</p>}
               </li>
             ))}
           </ul>

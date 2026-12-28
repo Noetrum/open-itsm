@@ -37,6 +37,7 @@ public static class ServiceDeskModule
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
+        services.TryAddScoped<WorkItemCommandRunner>();
         services.TryAddScoped<WorkItemReportService>();
         services.AddOptions<AlertOptions>()
             .BindConfiguration(AlertOptions.SectionName)
@@ -72,7 +73,7 @@ public static class ServiceDeskModule
 
         items.MapGet("/", WorkItemEndpoints.List)
             .WithName("ListWorkItems")
-            .WithSummary("Work items visible to the caller, newest first. Page with 'before'; narrow with a JSON Logic 'filter' or a text search 'q'.")
+            .WithSummary("Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapGet("/export", WorkItemEndpoints.Export)
@@ -218,7 +219,7 @@ public static class ServiceDeskModule
 
         commands.MapPut("/{key}", WorkItemCommandEndpoints.Update)
             .WithName("UpdateWorkItemCommand")
-            .WithSummary("Replace a command's type, name, patch, order and active flag. Requires If-Match.")
+            .WithSummary("Replace a command's type, name, patch, order, active flag and note, and its roles if given. Requires If-Match.")
             .RequirePermission(CorePermissions.MetadataManage);
 
         commands.MapDelete("/{key}", WorkItemCommandEndpoints.Delete)
@@ -229,8 +230,35 @@ public static class ServiceDeskModule
         api.MapGet("/types/{typeKey}/commands", WorkItemCommandEndpoints.ListForType)
             .WithTags("Commands")
             .WithName("ListWorkItemCommandsForType")
-            .WithSummary("The active commands for items of this type, including those of the types it derives from, in order. "
-                + "Apply one by sending its patch to PATCH /api/v1/work-items/{id} with If-Match.")
+            .WithSummary("The active commands your roles include for items of this type, with those of the types it derives from, in order. "
+                + "Run one with POST /api/v1/work-items/{id}/commands/{key}.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        api.MapGet("/me/commands", WorkItemCommandEndpoints.ListMine)
+            .WithTags("Commands")
+            .WithName("ListMyWorkItemCommands")
+            .WithSummary("Every active command your roles include, of any type.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        api.MapGet("/command-roles", WorkItemCommandEndpoints.ListRoles)
+            .WithTags("Commands")
+            .WithName("ListWorkItemCommandRoles")
+            .WithSummary("The roles a command can be limited to, by name.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        items.MapPost("/{id:guid}/commands/{key}", WorkItemCommandEndpoints.Run)
+            .WithName("RunWorkItemCommand")
+            .WithSummary("Run a command on a work item, as an edit by you, with its note if you send one. Requires If-Match.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        commands.MapPost("/{key}/preview", WorkItemCommandEndpoints.Preview)
+            .WithName("PreviewWorkItemCommand")
+            .WithSummary("Which of the chosen work items, or of those a filter and search match, a command can be run on. Changes nothing.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        commands.MapPost("/{key}/run", WorkItemCommandEndpoints.RunOnMany)
+            .WithName("RunWorkItemCommandOnMany")
+            .WithSummary("Run a command on up to 200 work items, each as an edit by you. Items that refuse it are skipped and say why; the others still change.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
         var catalog = api.MapGroup("/catalog").WithTags("Service catalog");

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -14,26 +15,29 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 
 /// <param name="Patch">The JSON Merge Patch the action applies (<c>PATCH /api/v1/work-items/{id}</c>).</param>
 /// <param name="NoteTemplate">Offered as a note when applying; the person clicking may edit or clear it.</param>
+/// <param name="Roles">Keys of the roles that may see and run it; empty for everyone who can update work items.</param>
 public sealed record WorkItemCommandDto(
     Guid Id, string Key, string TypeKey, string Name, JsonObject Patch, int Order, bool IsActive, DateTimeOffset UpdatedAt,
-    string? NoteTemplate, NoteVisibility NoteVisibility);
+    string? NoteTemplate, NoteVisibility NoteVisibility, IReadOnlyList<string> Roles);
 
 public sealed record VersionedWorkItemCommand(WorkItemCommandDto Action, uint Version);
 
 public sealed record CreateWorkItemCommandRequest(
     string Key, string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
-    string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
+    string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal, IReadOnlyList<string>? Roles = null);
 
+/// <param name="Roles">Omit to keep the roles as they are, so a client that doesn't know them can't open the command to everyone.</param>
 public sealed record UpdateWorkItemCommandRequest(
     string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
-    string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
+    string? NoteTemplate = null, NoteVisibility NoteVisibility = NoteVisibility.Internal, IReadOnlyList<string>? Roles = null);
 
 /// <summary>
 /// Commands: Configuration Admins (<c>metadata.manage</c>) define them, and anyone who can update work items
-/// lists the active ones for a type. The patch is only checked for which fields it sets; its values are validated
+/// lists the active ones their roles include. The patch is only checked for which fields it sets; its values are validated
 /// when applied, like any edit, because whether a status or assignee is allowed depends on the item.
 /// </summary>
-public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITypeCatalog catalog, TimeProvider timeProvider, ILogger<WorkItemCommandService> logger)
+public sealed partial class WorkItemCommandService(
+    ServiceDeskDbContext db, ITypeCatalog catalog, IRoleNames roleNames, ICurrentCaller currentCaller, TimeProvider timeProvider, ILogger<WorkItemCommandService> logger)
 {
     public const int MaxOrder = 10_000;
 
@@ -44,7 +48,7 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
     public async Task<IReadOnlyList<WorkItemCommandDto>> ListAsync(CancellationToken cancellationToken) =>
         [.. (await db.WorkItemCommands.AsNoTracking().OrderBy(a => a.TypeKey).ThenBy(a => a.Order).ThenBy(a => a.Name).ToListAsync(cancellationToken)).Select(ToDto)];
 
-    /// <summary>The active actions for items of this type: its own and those of the types it derives from. Null for an unknown type.</summary>
+    /// <summary>The active actions for items of this type: its own and those of the types it derives from, if the caller's roles include them. Null for an unknown type.</summary>
     public async Task<IReadOnlyList<WorkItemCommandDto>?> ListForTypeAsync(string typeKey, CancellationToken cancellationToken)
     {
         var type = (await catalog.ListTypesAsync(cancellationToken)).FirstOrDefault(t => t.Key == typeKey && t.Family == BaseFamily.WorkItem);
@@ -58,8 +62,22 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
             .Where(a => a.IsActive && lineage.Contains(a.TypeKey))
             .OrderBy(a => a.Order).ThenBy(a => a.Name)
             .ToListAsync(cancellationToken);
-        return [.. actions.Select(ToDto)];
+        return await ForCallerAsync(actions, cancellationToken);
     }
+
+    /// <summary>Every active command the caller's roles include, for running on a list.</summary>
+    public async Task<IReadOnlyList<WorkItemCommandDto>> ListMineAsync(CancellationToken cancellationToken) =>
+        await ForCallerAsync(
+            await db.WorkItemCommands.AsNoTracking().Where(a => a.IsActive).OrderBy(a => a.TypeKey).ThenBy(a => a.Order).ThenBy(a => a.Name).ToListAsync(cancellationToken),
+            cancellationToken);
+
+    private async Task<IReadOnlyList<WorkItemCommandDto>> ForCallerAsync(List<WorkItemCommand> actions, CancellationToken cancellationToken)
+    {
+        var roles = (await currentCaller.GetAsync(cancellationToken)).Permissions.RoleKeys;
+        return [.. actions.Where(a => a.IsFor(roles)).Select(ToDto)];
+    }
+
+    public async Task<IReadOnlyList<RoleName>> ListRolesAsync(CancellationToken cancellationToken) => await roleNames.ListAsync(cancellationToken);
 
     public async Task<VersionedWorkItemCommand?> GetAsync(string key, CancellationToken cancellationToken) =>
         await db.WorkItemCommands.AsNoTracking().SingleOrDefaultAsync(a => a.Key == key, cancellationToken) is { } action
@@ -76,6 +94,7 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
         }
 
         await ValidateAsync(request.TypeKey, request.Name, request.Patch, request.Order, request.NoteTemplate, request.NoteVisibility, errors, cancellationToken);
+        await ValidateRolesAsync(request.Roles, [], errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
@@ -93,6 +112,7 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
             IsActive = request.IsActive,
         };
         action.SetNote(NormalizeNote(request.NoteTemplate), request.NoteVisibility);
+        action.SetRoles(request.Roles ?? []);
         db.WorkItemCommands.Add(action);
         if (await SaveAsync(action.Key, cancellationToken) is { } conflict)
         {
@@ -114,6 +134,7 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         await ValidateAsync(request.TypeKey, request.Name, request.Patch, request.Order, request.NoteTemplate, request.NoteVisibility, errors, cancellationToken);
+        await ValidateRolesAsync(request.Roles, action!.Roles, errors, cancellationToken);
         if (errors.Count > 0)
         {
             return WorkItemError.Invalid(errors);
@@ -121,6 +142,11 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
 
         action!.Replace(request.TypeKey, request.Name.Trim(), (JsonObject)(request.Patch?.DeepClone() ?? new JsonObject()), request.Order, request.IsActive, timeProvider.GetUtcNow());
         action.SetNote(NormalizeNote(request.NoteTemplate), request.NoteVisibility);
+        if (request.Roles is { } roles)
+        {
+            action.SetRoles(roles);
+        }
+
         if (await SaveAsync(key, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -184,6 +210,28 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
 
     private static string? NormalizeNote(string? template) => string.IsNullOrWhiteSpace(template) ? null : template.Trim();
 
+    /// <param name="current">Roles the command already has, which may since have been deleted: they match nobody, and don't block other edits.</param>
+    private async Task ValidateRolesAsync(IReadOnlyList<string>? roles, IReadOnlyList<string> current, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
+    {
+        if (roles is null || roles.Count == 0)
+        {
+            return;
+        }
+
+        if (roles.Count > WorkItemCommand.MaxRoles)
+        {
+            errors["roles"] = [$"Choose at most {WorkItemCommand.MaxRoles} roles, or none for everyone who can update work items."];
+            return;
+        }
+
+        var known = (await roleNames.ListAsync(cancellationToken)).Select(r => r.Key).Concat(current).ToHashSet(StringComparer.Ordinal);
+        var unknown = roles.Where(r => r is null || !known.Contains(r)).ToList();
+        if (unknown.Count > 0)
+        {
+            errors["roles"] = [$"There's no role {string.Join(", ", unknown.Select(r => $"'{r}'"))}."];
+        }
+    }
+
     private async Task ValidateAsync(
         string? typeKey, string? name, JsonObject? patch, int order, string? noteTemplate, NoteVisibility noteVisibility, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
     {
@@ -244,7 +292,7 @@ public sealed partial class WorkItemCommandService(ServiceDeskDbContext db, ITyp
     private static readonly JsonSerializerOptions CompactJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static WorkItemCommandDto ToDto(WorkItemCommand a) =>
-        new(a.Id, a.Key, a.TypeKey, a.Name, (JsonObject)a.Patch.DeepClone(), a.Order, a.IsActive, a.UpdatedAt, a.NoteTemplate, a.NoteVisibility);
+        new(a.Id, a.Key, a.TypeKey, a.Name, (JsonObject)a.Patch.DeepClone(), a.Order, a.IsActive, a.UpdatedAt, a.NoteTemplate, a.NoteVisibility, a.Roles);
 
     [GeneratedRegex("^[a-z][a-z0-9_]{1,62}$")]
     private static partial Regex KeyPattern();

@@ -1,10 +1,17 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PatchBuilder } from "@/workItemCommands/PatchBuilder";
+import { PatchValueInput } from "@/workItemCommands/PatchValueInput";
+import { TypeSelect } from "@/workItems/TypeSelect";
+import { ruleAssignments } from "./assignmentFields";
 import { actionKinds, emptyDraft, fromDraft, notifyRecipients, type ActionDraft, type ActionKind, type WebhookTarget } from "./actionModel";
 
 interface Props {
   drafts: readonly ActionDraft[];
+  /** The rule's type, whose fields actions set. */
+  typeKey: string;
   statuses: readonly { key: string; label: string }[];
   /** Webhooks that accept automation calls; empty while loading or when none have opted in. */
   webhookTargets?: readonly WebhookTarget[];
@@ -13,10 +20,22 @@ interface Props {
 
 const maxActions = 10;
 
+const groupField = { path: "assignmentGroupId", label: "Assignment group", kind: "group", choices: [], clearable: true } as const;
+const personField = { path: "assigneeId", label: "Assignee", kind: "person", choices: [], clearable: true } as const;
+
+let lastKey = 0;
+
+const idText = (value: unknown) => (typeof value === "string" ? value : "");
+
 /** Edits a rule's actions in order. Each kind shows only the inputs it accepts; the server re-validates all of them. */
-export function ActionsEditor({ drafts, statuses, webhookTargets = [], onChange }: Props) {
+export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], onChange }: Props) {
   const set = (index: number, change: Partial<ActionDraft>) => onChange(drafts.map((d, i) => (i === index ? { ...d, ...change } : d)));
+  // Each action's inputs keep their own state, so they need a name that moves with them.
+  const [keys, setKeys] = useState(() => drafts.map(() => ++lastKey));
   const move = (index: number, by: number) => {
+    const order = [...keys];
+    order.splice(index + by, 0, ...order.splice(index, 1));
+    setKeys(order);
     const next = [...drafts];
     const [item] = next.splice(index, 1);
     next.splice(index + by, 0, item);
@@ -31,7 +50,7 @@ export function ActionsEditor({ drafts, statuses, webhookTargets = [], onChange 
         const id = `action-${n}`;
         const result = fromDraft(draft);
         return (
-          <fieldset key={index} className="grid gap-3 rounded-md border border-border p-3">
+          <fieldset key={keys[index]} className="grid gap-3 rounded-md border border-border p-3">
             <legend className="px-1 text-sm font-medium">Action {n}</legend>
             <div className="flex flex-wrap items-center gap-2">
               <Select
@@ -52,36 +71,33 @@ export function ActionsEditor({ drafts, statuses, webhookTargets = [], onChange 
               <Button variant="ghost" size="sm" aria-label={`Move action ${n} down`} disabled={index === drafts.length - 1} onClick={() => move(index, 1)}>
                 ↓
               </Button>
-              <Button variant="ghost" size="sm" aria-label={`Remove action ${n}`} onClick={() => onChange(drafts.filter((_, i) => i !== index))}>
+              <Button variant="ghost" size="sm" aria-label={`Remove action ${n}`} onClick={() => {
+                  setKeys(keys.filter((_, i) => i !== index));
+                  onChange(drafts.filter((_, i) => i !== index));
+                }}
+              >
                 Remove
               </Button>
             </div>
 
             {draft.kind === "SetFields" && (
-              <div className="grid gap-1.5">
-                <Label htmlFor={`${id}-assignments`}>Fields to set</Label>
-                <Textarea
-                  id={`${id}-assignments`}
-                  className="font-mono text-xs"
-                  value={draft.assignments}
-                  onChange={(e) => set(index, { assignments: e.target.value })}
-                  placeholder='{"priority": 1, "title": {"cat": ["[URGENT] ", {"var": "title"}]}}'
-                />
-                <p className="text-xs text-muted-foreground">
-                  Paths: title, description, priority or ext.&lt;field&gt;. Values may be JSON Logic expressions over the item.
-                </p>
-              </div>
+              <PatchBuilder
+                typeKey={typeKey}
+                dialect={ruleAssignments}
+                text={draft.assignments}
+                onChange={(assignments, waiting) => set(index, { assignments, waiting: waiting ?? "" })}
+              />
             )}
 
             {draft.kind === "Assign" && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-group`}>Assignment group id</Label>
-                  <Input id={`${id}-group`} value={draft.assignmentGroupId} onChange={(e) => set(index, { assignmentGroupId: e.target.value })} />
+                  <Label htmlFor={`${id}-group`}>Assignment group</Label>
+                  <PatchValueInput field={groupField} id={`${id}-group`} label="Assignment group" value={draft.assignmentGroupId} parentValue={undefined} onChange={(value) => set(index, { assignmentGroupId: idText(value) })} />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-assignee`}>Assignee id</Label>
-                  <Input id={`${id}-assignee`} value={draft.assigneeId} onChange={(e) => set(index, { assigneeId: e.target.value })} />
+                  <Label htmlFor={`${id}-assignee`}>Assignee (optional)</Label>
+                  <PatchValueInput field={personField} id={`${id}-assignee`} label="Assignee" value={draft.assigneeId} parentValue={undefined} onChange={(value) => set(index, { assigneeId: idText(value) })} />
                 </div>
               </div>
             )}
@@ -109,7 +125,7 @@ export function ActionsEditor({ drafts, statuses, webhookTargets = [], onChange 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
                   <Label htmlFor={`${id}-type`}>Type</Label>
-                  <Input id={`${id}-type`} value={draft.typeKey} onChange={(e) => set(index, { typeKey: e.target.value })} placeholder="task" />
+                  <TypeSelect id={`${id}-type`} value={draft.typeKey} onChange={(typeKey) => set(index, { typeKey })} />
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor={`${id}-priority`}>Priority</Label>
@@ -214,7 +230,11 @@ export function ActionsEditor({ drafts, statuses, webhookTargets = [], onChange 
         );
       })}
       <div>
-        <Button variant="outline" size="sm" disabled={drafts.length >= maxActions} onClick={() => onChange([...drafts, emptyDraft("SetFields")])}>
+        <Button variant="outline" size="sm" disabled={drafts.length >= maxActions} onClick={() => {
+            setKeys([...keys, ++lastKey]);
+            onChange([...drafts, emptyDraft("SetFields")]);
+          }}
+        >
           Add action
         </Button>
       </div>

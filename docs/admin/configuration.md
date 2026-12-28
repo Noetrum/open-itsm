@@ -106,6 +106,16 @@ A command belongs to a type and is offered on that type and its derived types. I
 title and description. It runs as the agent clicking it, with their permissions, rules and lifecycle, so a command
 never grants anything: if the agent couldn't make the change by hand, the command fails the same way.
 
+Under **Roles**, tick the roles that may see and run a command, for example Team Lead and Service Desk Manager for
+*Declare a major incident*. With none ticked, everyone who can edit the ticket can run it. Roles limit the command,
+not the edit: someone who can change a ticket can still make the same change by hand. If every ticked role is later
+deleted, nobody can run the command until you choose others.
+
+Agents can also run a command on several tickets from the **Work items** list: tick tickets, or search for them,
+then select **Run a command**. **Check** shows which tickets would change and how many are left out, because the
+command isn't for their type or the agent can't change them. Nothing changes until the agent confirms. A command
+runs on at most 200 tickets at a time, and any it couldn't change are listed with the reason.
+
 ## Moving configuration between environments
 
 **Packages** (`/api/v1/metadata/package`) exports configuration as one JSON document, to import into another

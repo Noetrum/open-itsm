@@ -4,10 +4,12 @@ import { RunsTable } from "@/automation/RunsTable";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { useTypeName } from "@/workItems/useTypeNames";
 
 export function AutomationRulesPage() {
   const rules = useAutomationRules();
   const runs = useAutomationRuns(undefined);
+  const typeName = useTypeName();
 
   return (
     <section className="grid gap-6">
@@ -50,7 +52,7 @@ export function AutomationRulesPage() {
                   </Link>
                   <div className="font-mono text-xs text-muted-foreground">{rule.key}</div>
                 </TableCell>
-                <TableCell>{rule.typeKey}</TableCell>
+                <TableCell>{typeName(rule.typeKey)}</TableCell>
                 <TableCell>{rule.schedule ? `Every ${rule.schedule.everyMinutes} min` : rule.triggers.join(", ")}</TableCell>
                 <TableCell>{rule.isEnabled ? "Yes" : "No"}</TableCell>
               </TableRow>

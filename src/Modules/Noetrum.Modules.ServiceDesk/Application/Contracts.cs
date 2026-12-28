@@ -152,11 +152,15 @@ public sealed record WorkItemItilDto(
     string? TestPlan,
     string? BusinessJustification);
 
-/// <param name="NextBefore">Pass as <c>before</c> to fetch the next (older) page; <c>null</c> on the last page.</param>
-public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore);
+/// <param name="NextBefore">Pass as <c>before</c> to fetch the next (older) page; <c>null</c> on the last page and when the list is sorted.</param>
+/// <param name="NextCursor">Pass as <c>cursor</c>, with the same <c>sort</c>, to fetch the next page in any order; <c>null</c> on the last page.</param>
+public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBefore, string? NextCursor = null);
 
 /// <param name="Filter">Optional JSON Logic expression over the fields in <see cref="WorkItemFilter.Fields"/>.</param>
-public sealed record WorkItemQuery(string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null, string? Search = null);
+/// <param name="Sort">A field in <see cref="WorkItemSort.Fields"/>, with <c>-</c> in front for descending; newest first by default.</param>
+/// <param name="Cursor">The previous page's <see cref="WorkItemPage.NextCursor"/>.</param>
+public sealed record WorkItemQuery(
+    string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null, string? Search = null, string? Sort = null, string? Cursor = null);
 
 /// <param name="Source">The integration client that linked the id; each integration has its own namespace.</param>
 public sealed record ExternalRefDto(string Source, string ExternalId, DateTimeOffset CreatedAt);

@@ -1,8 +1,10 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { WorkItem } from "@/api/client";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { WorkItemsTable } from "./WorkItemsTable";
+
+vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }) }));
 
 const item: WorkItem = {
   id: "0190f0a0-0000-7000-8000-000000000001",
@@ -60,6 +62,7 @@ describe("WorkItemsTable", () => {
     expect(row).not.toBeNull();
     const cells = within(row as HTMLElement);
     expect(cells.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
+    expect(cells.getByText("Incident")).toBeInTheDocument();
     expect(cells.getByText("Service Desk")).toBeInTheDocument();
     expect(cells.getByText("In progress")).toHaveAttribute("data-tone", "accent");
     expect(cells.getByText("P2")).toHaveAttribute("data-tone", "caution");

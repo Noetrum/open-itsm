@@ -150,6 +150,12 @@ public sealed class ConfigurationPackageTests : IClassFixture<PostgresFixture>, 
         Assert.Equal($"@person:{email}", (string?)Entry("automationRules", keys.Rule)["condition"]!["=="]![1]);
         Assert.Equal(email, (string?)Entry("automationRules", keys.Rule)["actions"]![0]!["assignee"]);
         Assert.Equal($"@group:{group}", (string?)Entry("types", keys.Type)["rules"]![0]!["assignments"]!["assignmentGroupId"]);
+        // A package that says nothing about a command's roles leaves a restriction made here alone.
+        var commandUrl = $"/api/v1/commands/{keys.Command}";
+        var limited = new { typeKey = keys.Type, name = "Hand to the team", patch = command["patch"], roles = new[] { "team_lead" } };
+        Assert.Equal(HttpStatusCode.OK, (await Root.SendIfMatchAsync(HttpMethod.Put, commandUrl, limited, (await Root.GetAsync(commandUrl)).Headers.ETag!.ToString())).StatusCode);
+        exported = await Root.GetJsonAsync<JsonObject>(Package);
+        Assert.Equal("team_lead", (string?)Entry("commands", keys.Command)["roles"]![0]);
         foreach (var source in new[] { exported, package })
         {
             var again = await ImportAsync(Root, source);

@@ -761,10 +761,17 @@ way (newest first).
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database).
 
+## Sorting and paging
+
+`GET /api/v1/work-items` and `GET /api/v1/types/{key}/items` are newest first. `sort` changes that: `createdAt`,
+`number`, `priority`, `title`, `typeKey` or `updatedAt`, with `-` in front for descending. Items with the same value are
+newest first. To read on, pass a page's `nextCursor` as `cursor` with the same `sort`; a page starts where the last one
+ended even if that item has changed since. `before` with `nextBefore` still pages the default order only.
+
 ## Exporting work items
 
 `GET /api/v1/work-items/export` returns the items the caller can read that match the list's filters
-(`filter`, `q`, `typeKey`, `coreType`, `status`) as a CSV file. The **Export CSV** button on the Work items
+(`filter`, `q`, `typeKey`, `coreType`, `status`) in the same `sort` order, as a CSV file. The **Export CSV** button on the Work items
 page sends the current view. An export holds at most 5,000 items; if more match, it's refused and the
 filter needs narrowing, rather than being cut short silently. Text that a spreadsheet would run as a
 formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) gets a leading apostrophe. Each export is
@@ -846,6 +853,8 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. **Advanced search** there searches any field of a chosen type, including custom fields
   and retired choices, with nested and/or groups, or as JSON; views made through the API open in it.
+- The page's address holds the filter, search, view and sort order, so going back, reloading or sharing the link brings
+  the same list back. Whoever opens a shared link sees only the matching items they can read.
 
 ## Commands
 
@@ -854,18 +863,28 @@ Configuration Admins (`metadata.manage`) manage them under `/api/v1/commands` (k
 type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-Match`).
 
 - A command applies to its type and the types derived from it. Staff with `workitems.update` list the active
-  ones with `GET /api/v1/types/{typeKey}/commands`.
-- Applying one sends its patch with the item's ETag to `PATCH /api/v1/work-items/{id}` as the person
+  ones with `GET /api/v1/types/{typeKey}/commands`, or those of every type with `GET /api/v1/me/commands`.
+- `roles` limits a command to people holding one of the named built-in or custom roles
+  (`GET /api/v1/command-roles` lists them). An empty list leaves it open to everyone with `workitems.update`.
+  Others don't see the command, and running it answers 404. Integration clients hold permissions, not roles, so
+  they can't run a limited command. Roles limit the command, not the edit: someone who can change an item can
+  still make the same change with `PATCH`. A `PUT` without `roles` keeps them; send `[]` to clear them.
+- `POST /api/v1/work-items/{id}/commands/{key}` with the item's ETag in `If-Match` runs one as the person
   clicking. Their permissions, row-level access, rules and lifecycle apply as for any edit, so a command
   grants nothing.
 - A patch may set any patchable field except `title` and `description`. Values are checked when applied,
   since whether a status or assignee is allowed depends on the item. There are at most 200 commands.
 - A command may carry a `noteTemplate` (up to 4000 characters) with a `noteVisibility` (`Internal`, the
   default, or `Public`). The web app offers the note for editing before applying; the person clicking can
-  change or clear it, and it's posted after the patch through `POST /api/v1/work-items/{id}/notes` as their
-  own note, so it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). A
+  change or clear it, and sends it as `note` when running the command. It's saved together with the edit as their
+  own note, so neither happens without the other, and it needs their `workitems.comment` (and `workitems.read_internal` for internal notes). A
   command with a note may have an empty patch, such as "Chased the vendor".
-- In the web app, commands appear as buttons on the work item page, and Configuration Admins edit them
+- `POST /api/v1/commands/{key}/preview` says which work items a command would be run on, given `workItemIds` or
+  the list's `filter` and `q`, and how many are left out because of their type or the caller's access. It refuses
+  more than 200. `POST /api/v1/commands/{key}/run` then runs it on up to 200 `workItemIds`. Each item is checked
+  and saved by itself, so one that's refused is skipped with its reason and the others still change. There's no
+  `If-Match`: items are changed as they are at that moment.
+- In the web app, commands appear as buttons on the work item page and under **Run a command** on the list, and Configuration Admins edit them
   under **Commands**.
 
 ## Reports

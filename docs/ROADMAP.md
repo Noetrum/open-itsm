@@ -255,7 +255,8 @@ Built in milestones:
 - Fulfilment tasks (built): an ordered list of tasks on a catalog item, opened one at a time once its request is
   approved, each for its own team. Workflow orchestration (Elsa) and a "start workflow" rule action only if tasks
   turn out not to be enough.
-- Commands (built): admin-defined one-click edits per type, applied as the person clicking.
+- Commands (built): admin-defined one-click edits per type, applied as the person clicking, optionally limited to
+  roles, on one ticket or on many from the list.
 - Configuration packages (built): export and import configuration as one document, to promote it between
   environments or keep it as code: lists, types, fields, rules, lifecycles, SLAs, approval policies, the catalog,
   commands and automation. Groups, people and webhooks are named rather than identified by id. Imports add by
