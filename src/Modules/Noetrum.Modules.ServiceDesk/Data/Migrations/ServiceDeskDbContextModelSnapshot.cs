@@ -684,6 +684,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(4096)")
                         .HasColumnName("filter");
 
+                    b.Property<string>("GroupBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("group_by");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -698,6 +703,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("search");
+
+                    b.Property<string>("Sort")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sort");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")

@@ -7,7 +7,7 @@ import { QueryBuilder } from "@/search/QueryBuilder";
 import { useResetKey } from "@/lib/useResetKey";
 import { BulkCommands } from "@/workItems/BulkCommands";
 import { GroupedWorkItems } from "@/workItems/GroupedWorkItems";
-import { groupOptions, nextSort, rememberListSearch, type GroupField, type ListSearch } from "@/workItems/listSearch";
+import { groupOptions, nextSort, readListSearch, rememberListSearch, type GroupField, type ListSearch } from "@/workItems/listSearch";
 import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
@@ -98,7 +98,9 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const commandOpen = canRunCommands && commandOpenOn === listKey;
   const selected = views.data?.find((v) => v.id === viewId);
   const savedFilter = filter ?? everything;
-  const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null));
+  const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null));
+  /** The list as it is now, for saving. */
+  const layout = { filter: savedFilter, search: search || null, sort: sort ?? null, groupBy: group ?? null };
   const mutationError = saveView.error ?? deleteView.error;
 
   function change(patch: Partial<ListSearch>) {
@@ -128,7 +130,9 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
     deleteView.reset();
     setBuilderOpenAt(null);
     const wanted = view?.filter === everything ? undefined : view?.filter;
-    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined });
+    // Read like an address, so a value this version doesn't know is left out.
+    const { sort, group } = readListSearch({ sort: view?.sort, group: view?.groupBy });
+    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined, sort, group });
   }
 
   function showSimple() {
@@ -138,7 +142,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
 
   function saveAs() {
     saveView.mutate(
-      { body: { name: name.trim(), filter: savedFilter, search: search || null } },
+      { body: { name: name.trim(), ...layout } },
       {
         onSuccess: (view) => {
           change({ view: view.id });
@@ -278,7 +282,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
             </Button>
           )}
           {selected && changed && !naming && (
-            <Button variant="outline" disabled={saveView.isPending} onClick={() => saveView.mutate({ id: selected.id, body: { name: selected.name, filter: savedFilter, search: search || null } })}>
+            <Button variant="outline" disabled={saveView.isPending} onClick={() => saveView.mutate({ id: selected.id, body: { name: selected.name, ...layout } })}>
               Update "{selected.name}"
             </Button>
           )}

@@ -890,8 +890,8 @@ Datadog webhook payload:
 
 `GET`/`POST /api/v1/me/work-item-views` and `PUT`/`DELETE …/{id}` keep named work item list filters
 for the signed-in person. Each view holds a JSON Logic `filter` (checked like the list's own `filter`
-parameter) and an optional search text; run one by passing them to `GET /api/v1/work-items` as
-`filter` and `q`.
+parameter) and an optional search text, sort order and grouping (`groupBy`); run one by passing them to
+`GET /api/v1/work-items` as `filter`, `q` and `sort`, or to `/groups` with `by`.
 
 - Views are personal: nobody else, administrators included, can see or change them, and another
   person's view id answers 404. They grant nothing, since the list applies row-level security as

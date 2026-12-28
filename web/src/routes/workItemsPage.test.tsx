@@ -30,12 +30,15 @@ vi.mock("@/api/queries", () => ({
   useMyPerson: () => ({ isPending: false, data: { id: me } }),
   useSavedViews: () => ({
     data: [
-      { id: "v1", name: "My active", filter: mine, search: "vpn", updatedAt: "" },
-      { id: "v2", name: "From the API", filter: custom, search: null, updatedAt: "" },
+      { id: "v1", name: "My active", filter: mine, search: "vpn", sort: null, groupBy: null, updatedAt: "" },
+      { id: "v2", name: "From the API", filter: custom, search: null, sort: null, groupBy: null, updatedAt: "" },
+      { id: "v3", name: "By team", filter: mine, search: null, sort: "priority", groupBy: "assignmentGroupId", updatedAt: "" },
+      { id: "v4", name: "From a newer server", filter: mine, search: null, sort: "weather", groupBy: "mood", updatedAt: "" },
     ],
   }),
   useSaveView: () => ({ mutate: state.save, reset: vi.fn(), isPending: false, error: null }),
   useDeleteView: () => ({ mutate: state.remove, reset: vi.fn(), isPending: false, error: null }),
+  useWorkItemGroups: () => ({ isPending: false, isError: false, data: { total: 0, groupCount: 0, groups: [] } }),
   useWorkItems: (filter: string | undefined, q: string | undefined, options?: { sort?: string }) => {
     state.sorts.push(options?.sort);
     state.listed.push([filter, q]);
@@ -120,7 +123,7 @@ describe("WorkItemsPage views", () => {
     await user.click(screen.getByRole("button", { name: "Save as view" }));
     await user.type(screen.getByLabelText("View name"), "Urgent VPN");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(state.save).toHaveBeenCalledWith({ body: { name: "Urgent VPN", filter: ran, search: null } }, expect.anything());
+    expect(state.save).toHaveBeenCalledWith({ body: { name: "Urgent VPN", filter: ran, search: null, sort: null, groupBy: null } }, expect.anything());
   });
 
   it("saves the current criteria as a new named view", async () => {
@@ -132,9 +135,26 @@ describe("WorkItemsPage views", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(state.save).toHaveBeenCalledWith(
-      { body: { name: "Unassigned", filter: JSON.stringify({ "==": [{ var: "assigneeId" }, null] }), search: null } },
+      { body: { name: "Unassigned", filter: JSON.stringify({ "==": [{ var: "assigneeId" }, null] }), search: null, sort: null, groupBy: null } },
       expect.anything(),
     );
+  });
+
+  it("brings back a view's order and grouping, and offers to save a change to them", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.selectOptions(await screen.findByLabelText("View"), "v3");
+    expect(address()).toEqual({ view: "v3", filter: mine, sort: "priority", group: "assignmentGroupId" });
+    expect(screen.queryByRole("button", { name: /^Update/ })).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Group by"), "status");
+    await user.click(screen.getByRole("button", { name: 'Update "By team"' }));
+    expect(state.save).toHaveBeenCalledWith({ id: "v3", body: { name: "By team", filter: mine, search: null, sort: "priority", groupBy: "status" } });
+
+    await user.selectOptions(screen.getByLabelText("View"), "v4");
+    expect(address()).toEqual({ view: "v4", filter: mine });
+    await user.selectOptions(screen.getByLabelText("View"), "");
+    expect(address()).toEqual({});
   });
 
   it("deletes the selected view", async () => {
