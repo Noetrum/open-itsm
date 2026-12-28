@@ -4,7 +4,9 @@ import type { WorkItem } from "@/api/client";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { WorkItemsTable } from "./WorkItemsTable";
 
-vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }) }));
+const slas = vi.hoisted(() => ({ current: { byItem: new Map<string, unknown>(), isPending: false, isError: false } }));
+
+vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }), useWorkItemSlas: () => slas.current }));
 
 const item: WorkItem = {
   id: "0190f0a0-0000-7000-8000-000000000001",
@@ -52,7 +54,33 @@ const item: WorkItem = {
   },
 };
 
+/** The text of the item's SLA cell. */
+async function slaCell() {
+  const row = await screen.findByRole("row", { name: /INC-000042/ });
+  const column = screen.getAllByRole("columnheader").findIndex((h) => h.textContent === "SLA");
+  return within(row).getAllByRole("cell")[column]?.textContent;
+}
+
 describe("WorkItemsTable", () => {
+  it("shows the time left on the SLA timer to watch", async () => {
+    const timer = { kind: "Response", status: "Running", targetMinutes: 60, elapsedMinutes: 10, remainingMinutes: 50, isBreached: false, dueAt: "2026-12-01T11:00:00Z" };
+    slas.current = { byItem: new Map([[item.id, { workItemId: item.id, timers: [timer] }]]), isPending: false, isError: false };
+    renderWithRouter(<WorkItemsTable items={[item]} />);
+
+    expect(await slaCell()).toBe("Response: 50m left");
+  });
+
+  it.each([
+    ["no SLA", { isPending: false, isError: false }, "—"],
+    ["not known yet", { isPending: true, isError: false }, ""],
+    ["failed to load", { isPending: false, isError: true }, "Unavailable"],
+  ])("tells apart an SLA that is missing: %s", async (_, state, text) => {
+    slas.current = { byItem: new Map(), ...state };
+    renderWithRouter(<WorkItemsTable items={[item]} />);
+
+    expect(await slaCell()).toBe(text);
+  });
+
   it("renders one row per work item, with titles as text", async () => {
     renderWithRouter(<WorkItemsTable items={[item]} />);
 

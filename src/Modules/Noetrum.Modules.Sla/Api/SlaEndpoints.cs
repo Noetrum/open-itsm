@@ -115,6 +115,13 @@ internal static class SlaEndpoints
     public static async Task<Results<Ok<WorkItemSlaDto>, NotFound>> GetWorkItemSla(Guid id, WorkItemSlaService service, CancellationToken cancellationToken) =>
         await service.GetAsync(id, cancellationToken) is { } sla ? TypedResults.Ok(sla) : TypedResults.NotFound();
 
+    public static async Task<Results<Ok<IReadOnlyList<WorkItemSlaDto>>, ValidationProblem, ProblemHttpResult>> ListWorkItemSla(
+        [FromQuery] Guid[] id, WorkItemSlaService service, CancellationToken cancellationToken)
+    {
+        var result = await service.ListAsync(id, cancellationToken);
+        return result.Value is { } timers ? TypedResults.Ok(timers) : ToProblem<Ok<IReadOnlyList<WorkItemSlaDto>>>(result.Error);
+    }
+
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(SlaError? error)
         where TSuccess : IResult => error?.Kind switch

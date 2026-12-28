@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SlaTimer, WorkItemSla } from "@/api/queries";
 import { CalendarForm } from "./CalendarForm";
 import { SlaTimers } from "./SlaTimers";
-import { buildCalendarRequest, buildPolicyRequest, formatMinutes, officeHours, timerState } from "./slaModel";
+import { buildCalendarRequest, buildPolicyRequest, formatMinutes, officeHours, timerState, timerSummary, timerToWatch } from "./slaModel";
 
 const running: SlaTimer = {
   kind: "Response",
@@ -48,6 +48,38 @@ describe("timerState", () => {
     expect(timerState({ status: "Met", isBreached: true }).label).toBe("Met late");
     expect(timerState({ status: "Running", isBreached: true })).toEqual({ label: "Breached", tone: "bad" });
     expect(timerState({ status: "Suspended" as SlaTimer["status"], isBreached: false }).label).toBe("Suspended");
+  });
+});
+
+describe("timerToWatch", () => {
+  const next = { ...running, kind: "Resolution" as const, dueAt: "2027-01-04T12:00:00Z" };
+  const met: SlaTimer = { ...running, status: "Met", dueAt: null };
+  const paused: SlaTimer = { ...next, status: "Paused", dueAt: null };
+  const overdue: SlaTimer = { ...next, isBreached: true, remainingMinutes: -5 };
+
+  it("picks a missed target first, then the one due next, then a paused one", () => {
+    expect(timerToWatch([running, overdue])).toBe(overdue);
+    expect(timerToWatch([next, running])).toBe(running);
+    expect(timerToWatch([paused, running])).toBe(running);
+    expect(timerToWatch([met, paused])).toBe(paused);
+    expect(timerToWatch([{ ...met, isBreached: true }, next])).toBe(next);
+  });
+
+  it("shows a late one once every target is met, and nothing without timers", () => {
+    const late = { ...met, isBreached: true };
+    expect(timerToWatch([late, met])).toBe(late);
+    expect(timerToWatch([met])).toBe(met);
+    expect(timerToWatch([])).toBeUndefined();
+  });
+});
+
+describe("timerSummary", () => {
+  it("says how long is left and warns when it's close", () => {
+    expect(timerSummary({ ...running, elapsedMinutes: 10, remainingMinutes: 50 })).toEqual({ label: "Response: 50m left", tone: "ok" });
+    expect(timerSummary(running)).toEqual({ label: "Response: 15m left", tone: "warn" });
+    expect(timerSummary({ ...running, status: "Paused" })).toEqual({ label: "Response: 15m left, paused", tone: "done" });
+    expect(timerSummary({ ...running, isBreached: true, remainingMinutes: -90 })).toEqual({ label: "Response: over by 1h 30m", tone: "bad" });
+    expect(timerSummary({ ...running, status: "Met" })).toEqual({ label: "Met", tone: "done" });
   });
 });
 

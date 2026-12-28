@@ -94,6 +94,12 @@ public static class SlaModule
             .WithSummary("The work item's SLA timers: target, business time used and left, paused, met or breached.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        api.MapGet("/work-items/sla", SlaEndpoints.ListWorkItemSla)
+            .WithTags("SLA")
+            .WithName("ListWorkItemSla")
+            .WithSummary("The SLA timers of up to 100 work items, given as repeated id parameters. Items you can't read or that have no SLA are left out.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         return api;
     }
 }

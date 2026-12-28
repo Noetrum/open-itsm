@@ -16,6 +16,39 @@ public sealed partial class WorkItemSlaService(
     TimeProvider timeProvider,
     ILogger<WorkItemSlaService> logger)
 {
+    /// <summary>The most work items one list request takes: a full page of the work item list.</summary>
+    public const int MaxListed = 100;
+
+    /// <summary>
+    /// The timers of several work items, in no particular order. Items the caller can't read are left out, as are
+    /// items without an SLA, so the answer doesn't tell those apart.
+    /// </summary>
+    public async Task<SlaResult<IReadOnlyList<WorkItemSlaDto>>> ListAsync(IReadOnlyCollection<Guid> workItemIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(workItemIds);
+        var wanted = workItemIds.Distinct().ToList();
+        if (wanted.Count > MaxListed)
+        {
+            return SlaError.Invalid("id", $"Ask for at most {MaxListed} work items at a time.");
+        }
+
+        if (wanted.Count == 0)
+        {
+            return new SlaResult<IReadOnlyList<WorkItemSlaDto>>([], null);
+        }
+
+        var readable = (await visibility.GetReadableAsync(wanted, cancellationToken)).Select(w => w.Id).ToList();
+        var items = await db.Items.AsNoTracking().Where(i => readable.Contains(i.WorkItemId) && i.PolicyId != null).ToListAsync(cancellationToken);
+        var ids = items.Select(i => i.WorkItemId).ToList();
+        var timers = (await db.Timers.AsNoTracking().Where(t => ids.Contains(t.WorkItemId)).ToListAsync(cancellationToken)).ToLookup(t => t.WorkItemId);
+        var calendarIds = timers.SelectMany(g => g).Select(t => t.CalendarId).Distinct().ToList();
+        var calendars = await db.Calendars.AsNoTracking().Where(c => calendarIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        LogListed(logger, items.Count, wanted.Count);
+        return items.ConvertAll(i => new WorkItemSlaDto(
+            i.WorkItemId, i.PolicyKey, i.PolicyName, [.. timers[i.WorkItemId].OrderBy(t => t.Kind).Select(t => ToDto(t, calendars[t.CalendarId], now))]));
+    }
+
     /// <returns>Null when there's no such item or the caller can't read it.</returns>
     public async Task<WorkItemSlaDto?> GetAsync(Guid workItemId, CancellationToken cancellationToken)
     {
@@ -50,4 +83,7 @@ public sealed partial class WorkItemSlaService(
 
     [LoggerMessage(EventId = 9040, Level = LogLevel.Debug, Message = "SLA of work item {WorkItemId} requested by a caller who can't read it")]
     private static partial void LogHidden(ILogger logger, Guid workItemId);
+
+    [LoggerMessage(EventId = 9041, Level = LogLevel.Debug, Message = "SLA timers listed for {Count} of {Requested} work items")]
+    private static partial void LogListed(ILogger logger, int count, int requested);
 }

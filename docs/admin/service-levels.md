@@ -37,6 +37,13 @@ condition that can't be evaluated doesn't match, and the next policy is tried.
   notify the assignee (or, when nobody is assigned, the assignment group), appear on the ticket, and are events automation and webhooks can react
   to.
 
+## SLAs in the work item list
+
+The **Work items** list has an **SLA** column with the one timer that needs watching: a target already missed, or
+else the one due next, with the business time left. It turns amber once three quarters of the target is used and
+red when the target passes. *Paused* means the item is waiting in Pending, and a dash means no SLA applies. The
+figures refresh every minute. The list can't be sorted or filtered by SLA yet.
+
 ## Reporting on SLAs
 
 The **Dashboard** shows, for each timer, the share of items created in the chosen period that met their

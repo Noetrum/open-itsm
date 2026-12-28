@@ -1037,6 +1037,8 @@ with `sla.manage` (Configuration Admin and Service Desk Manager); updates and de
   and left (negative when overdue), status (`Running`, `Paused`, `Met`), whether it's breached, and
   when it's due or was met. It follows the item's read access: an item you can't read is 404. Timer
   kinds and statuses are code vocabularies that may grow.
+- `GET /api/v1/work-items/sla?id=…&id=…` gives the same for up to 100 items at once, leaving out items
+  you can't read and items without an SLA. The **SLA** column of the Work items list uses it.
 - Timers are replayed from the item's events, so repeated or out-of-order delivery gives the same
   result, and work on one item is serialized with an advisory lock.
 

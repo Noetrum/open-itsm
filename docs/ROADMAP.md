@@ -187,8 +187,8 @@ Built in milestones:
      derived types), order and a JSON Logic condition that fails closed; response and resolution
      timers replayed from work item events (resolution pauses while Pending, reopening resumes
      it); a worker emitting `sla.warning` and `sla.breached` once per timer, re-checked against the
-     current calendar; notifications to the assignee or group; the timers on the work item page,
-     behind the item's read access; admin pages for calendars and policies.
+     current calendar; notifications to the assignee or group; the timers on the work item page
+     and in the work item list, behind the item's read access; admin pages for calendars and policies.
    - Full-text search (built): `q` on the work item lists matches title, description and notes
      with web-search syntax (words, quoted phrases, `-exclude`, `or`) and finds items by number;
      internal notes match only where the caller may read them. Web: a search box on the list.

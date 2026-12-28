@@ -377,6 +377,38 @@ public sealed class SlaTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Listed_timers_leave_out_items_the_caller_cannot_read_and_items_without_an_sla()
+    {
+        _postgres.SkipIfUnavailable();
+        var marker = Unique("list");
+        await CreatePolicyAsync(await CreateAlwaysOpenCalendarAsync(), TitleContains(marker), 30, 240);
+        var requester = Person(Unique("req"));
+        var other = Person(Unique("other"));
+        var mine = await CreateItemAsync(requester, new { typeKey = "incident", title = $"Mine {marker}" });
+        var theirs = await CreateItemAsync(other, new { typeKey = "incident", title = $"Theirs {marker}" });
+        var untimed = await CreateItemAsync(requester, new { typeKey = "incident", title = "No policy applies" });
+        await DrainAsync();
+        _time.Advance(TimeSpan.FromMinutes(31));
+
+        static string Url(params Guid[] ids) => $"{WorkItems}/sla?{string.Join('&', ids.Select(id => $"id={id}"))}";
+        var url = Url(mine.Id, theirs.Id, untimed.Id, Guid.NewGuid(), mine.Id);
+
+        var seen = Assert.Single(await requester.GetJsonAsync<List<WorkItemSlaDto>>(url));
+        var single = await SlaAsync(mine.Id, requester);
+        Assert.Equal((mine.Id, single.PolicyKey, single.PolicyName), (seen.WorkItemId, seen.PolicyKey, seen.PolicyName));
+        Assert.Equal(single.Timers.OrderBy(t => t.Kind), seen.Timers);
+        Assert.True(seen.Timers[0].IsBreached);
+
+        Assert.Equal(
+            new[] { mine.Id, theirs.Id }.Order(),
+            (await DeskManager.GetJsonAsync<List<WorkItemSlaDto>>(url)).Select(s => s.WorkItemId).Order());
+
+        Assert.Empty(await requester.GetJsonAsync<List<WorkItemSlaDto>>($"{WorkItems}/sla"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await requester.GetAsync(Url([.. Enumerable.Range(0, WorkItemSlaService.MaxListed + 1).Select(_ => Guid.NewGuid())]))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await requester.GetAsync($"{WorkItems}/sla?id=nonsense")).StatusCode);
+    }
+
+    [Fact]
     public async Task Sla_views_follow_the_items_read_access_and_only_staff_replies_count_as_a_response()
     {
         _postgres.SkipIfUnavailable();
