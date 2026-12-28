@@ -24,13 +24,13 @@ export function SearchBox({
   return (
     <form
       role="search"
-      className="flex items-end gap-2"
+      className="flex max-w-full items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         onSearch(draft.trim());
       }}
     >
-      <div className="grid gap-1.5">
+      <div className="grid min-w-0 grid-cols-1 gap-1.5">
         <Label htmlFor={id}>{label}</Label>
         <Input
           id={id}

@@ -162,6 +162,16 @@ public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBe
 public sealed record WorkItemQuery(
     string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null, string? Search = null, string? Sort = null, string? Cursor = null);
 
+/// <param name="By">The field the items are grouped by.</param>
+/// <param name="Total">Every matching item, including those in groups left out.</param>
+/// <param name="GroupCount">How many groups there are. Only the 100 largest are returned.</param>
+public sealed record WorkItemGroups(string By, int Total, int GroupCount, IReadOnlyList<WorkItemGroupDto> Groups);
+
+/// <param name="Value">The field's value, or <c>null</c> for items without one.</param>
+/// <param name="StateCategory">Set when grouping by status or state.</param>
+/// <param name="Filter">JSON Logic that matches this group. Combine it with the list's own filter using <c>and</c> to list the items.</param>
+public sealed record WorkItemGroupDto(string? Value, string Label, int Count, StateCategory? StateCategory, string Filter);
+
 /// <param name="Source">The integration client that linked the id; each integration has its own namespace.</param>
 public sealed record ExternalRefDto(string Source, string ExternalId, DateTimeOffset CreatedAt);
 

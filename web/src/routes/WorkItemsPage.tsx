@@ -6,7 +6,8 @@ import { Input, Select } from "@/components/ui/input";
 import { QueryBuilder } from "@/search/QueryBuilder";
 import { useResetKey } from "@/lib/useResetKey";
 import { BulkCommands } from "@/workItems/BulkCommands";
-import { nextSort, rememberListSearch, type ListSearch } from "@/workItems/listSearch";
+import { GroupedWorkItems } from "@/workItems/GroupedWorkItems";
+import { groupOptions, nextSort, rememberListSearch, type GroupField, type ListSearch } from "@/workItems/listSearch";
 import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
@@ -65,7 +66,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const saveView = useSaveView();
   const deleteView = useDeleteView();
 
-  const { filter, q: search = "", view: viewId = "", sort } = address;
+  const { filter, q: search = "", view: viewId = "", sort, group } = address;
   // Null when only advanced search can show the filter, which may be from a saved view or a shared link.
   const parsed = filter === undefined ? emptyCriteria : parseFilter(filter, meId);
   const criteria = parsed ?? emptyCriteria;
@@ -80,17 +81,19 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
 
   useEffect(() => rememberListSearch(address), [address]);
 
-  const query = useWorkItems(filter, search || undefined, { sort, keepPrevious: true });
+  const query = useWorkItems(filter, search || undefined, { sort, keepPrevious: true, enabled: group === undefined });
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const account = useMe();
   const canUpdate = account.data?.permissions.some((p) => p.permission === "workitems.update") ?? false;
   const commands = useMyWorkItemCommands({ enabled: canUpdate });
   const canRunCommands = canUpdate && (commands.data?.length ?? 0) > 0;
   // Ticks and an open command belong to the search they were made on: another one must not inherit them.
-  const listKey = JSON.stringify([filter, search]);
+  const listKey = JSON.stringify([filter, search, group]);
   const [ticks, setTicks] = useState<{ on: string; ids: ReadonlySet<string> }>({ on: "", ids: new Set() });
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
-  const ticked = items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
+  // Groups load their own items, so there the ticks themselves are all there is to go by.
+  const ticked = group ? [...tickedIds] : items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
+  const selection = canRunCommands ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
   const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
   const commandOpen = canRunCommands && commandOpenOn === listKey;
   const selected = views.data?.find((v) => v.id === viewId);
@@ -234,6 +237,18 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
           </>
         )}
 
+        <div className="grid gap-1.5">
+          <Label htmlFor="group">Group by</Label>
+          <Select id="group" value={group ?? ""} onChange={(e) => change({ group: (e.target.value || undefined) as GroupField | undefined })}>
+            <option value="">Nothing</option>
+            {groupOptions.map((o) => (
+              <option key={o.key} value={o.key}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+
         <div className="flex flex-wrap items-end gap-2">
           <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setBuilderOpenAt(builderKey)}>
             {advanced ? "Simple filters" : "Advanced search"}
@@ -301,7 +316,9 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         />
       )}
 
-      {query.isPending ? (
+      {group ? (
+        <GroupedWorkItems by={group} filter={filter} search={search || undefined} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} selection={selection} />
+      ) : query.isPending ? (
         <p role="status" className="text-muted-foreground">Loading…</p>
       ) : query.isError ? (
         <p role="alert" className="text-destructive">
@@ -314,7 +331,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
               items={items}
               sort={sort}
               onSort={(field) => change({ sort: nextSort(sort, field) })}
-              selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined}
+              selection={selection}
             />
           )}
           {query.hasNextPage && (

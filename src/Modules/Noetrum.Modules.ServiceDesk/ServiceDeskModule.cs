@@ -80,6 +80,12 @@ public static class ServiceDeskModule
             .WithSummary("Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
+        items.MapGet("/groups", WorkItemEndpoints.Groups)
+            .WithName("GroupWorkItems")
+            .WithSummary("How many work items visible to the caller match the list filters under each value of 'by': "
+                + "assigneeId, assignmentGroupId, priority, stateCategory, status or typeKey. Each group has the filter that lists its items.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapGet("/export", WorkItemEndpoints.Export)
             .WithName("ExportWorkItems")
             .WithSummary("Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more).")

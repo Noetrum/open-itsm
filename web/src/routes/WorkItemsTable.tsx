@@ -59,9 +59,11 @@ interface WorkItemsTableProps {
   onSort?: (field: SortField) => void;
   /** Adds a tick box to each row. */
   selection?: { ids: ReadonlySet<string>; onChange: (ids: ReadonlySet<string>) => void };
+  /** Tells the tables on one page apart. */
+  tickAllLabel?: string;
 }
 
-export function WorkItemsTable({ items, sort, onSort, selection }: WorkItemsTableProps) {
+export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = "Tick every work item shown" }: WorkItemsTableProps) {
   // The React Compiler isn't enabled, so this hook's non-memoizable return value is fine here.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({ data: items, columns, getCoreRowModel: getCoreRowModel(), getRowId: (item) => item.id });
@@ -74,6 +76,17 @@ export function WorkItemsTable({ items, sort, onSort, selection }: WorkItemsTabl
     selection.onChange(ids);
   };
 
+  /** Other tables may share the selection, so only this one's rows change. */
+  const toggleAll = (on: boolean) => {
+    if (!selection) return;
+    const ids = new Set(selection.ids);
+    for (const item of items) {
+      if (on) ids.add(item.id);
+      else ids.delete(item.id);
+    }
+    selection.onChange(ids);
+  };
+
   return (
     <Table>
       <TableHeader>
@@ -83,13 +96,13 @@ export function WorkItemsTable({ items, sort, onSort, selection }: WorkItemsTabl
               <TableHead className="w-8">
                 <input
                   type="checkbox"
-                  aria-label="Tick every work item shown"
+                  aria-label={tickAllLabel}
                   checked={items.length > 0 && ticked === items.length}
                   ref={(box) => {
                     if (box) box.indeterminate = ticked > 0 && ticked < items.length;
                   }}
                   disabled={items.length === 0}
-                  onChange={(e) => selection.onChange(new Set(e.target.checked ? items.map((item) => item.id) : []))}
+                  onChange={(e) => toggleAll(e.target.checked)}
                 />
               </TableHead>
             )}

@@ -3,6 +3,7 @@ import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
 
 export const queryKeys = {
   workItems: (filter: string | undefined, q: string | undefined, sort?: string) => ["work-items", { filter, q, sort }] as const,
+  workItemGroups: (by: string, filter: string | undefined, q: string | undefined) => ["work-items", "groups", { by, filter, q }] as const,
   type: (key: string) => ["types", key] as const,
 };
 
@@ -17,6 +18,17 @@ export function useWorkItems(filter: string | undefined, q?: string, options?: {
     queryFn: async ({ pageParam, signal }) =>
       unwrap(await api.GET("/api/v1/work-items", { params: { query: { cursor: pageParam, filter, q, sort: options?.sort, limit: 50 } }, signal })),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+}
+
+export type WorkItemGroup = Schemas["WorkItemGroupDto"];
+
+/** How many work items the same list would show under each value of a field. */
+export function useWorkItemGroups(by: string, filter: string | undefined, q: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.workItemGroups(by, filter, q),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/groups", { params: { query: { by, filter, q } }, signal })),
   });
 }
 
