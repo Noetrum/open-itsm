@@ -224,6 +224,22 @@ public sealed partial class MetadataService(
     private static MetadataError RuleExists(string typeKey, string ruleKey) =>
         MetadataError.Conflict("ruleKey", $"Rule '{ruleKey}' is already defined on '{typeKey}'.");
 
+    /// <summary>The rules declared on a type itself, disabled overrides included, or <c>null</c> if there's no such type.</summary>
+    public async Task<IReadOnlyList<RuleDefinitionDto>?> ListRulesAsync(string typeKey, CancellationToken cancellationToken)
+    {
+        if (!(await registry.GetAsync(cancellationToken)).TryGet(typeKey, out _))
+        {
+            return null;
+        }
+
+        var rules = await db.Rules.AsNoTracking()
+            .Where(r => r.TypeKey == typeKey)
+            .OrderBy(r => r.Priority)
+            .ThenBy(r => r.RuleKey)
+            .ToListAsync(cancellationToken);
+        return [.. rules.Select(r => r.ToDto())];
+    }
+
     public async Task<VersionedRule?> GetRuleAsync(string typeKey, string ruleKey, CancellationToken cancellationToken) =>
         await db.Rules.AsNoTracking()
             .Where(r => r.TypeKey == typeKey && r.RuleKey == ruleKey)

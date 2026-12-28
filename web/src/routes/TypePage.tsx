@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useCan } from "@/access/useCan";
 import type { ResolvedType } from "@/api/client";
 import { useValueLists } from "@/api/catalog";
 import { useAddField, useCreateType } from "@/api/configuration";
@@ -11,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { FieldForm } from "@/configuration/FieldForm";
 import { FieldsTable } from "@/configuration/FieldsTable";
 import { LifecycleSection } from "@/configuration/LifecycleSection";
+import { RulesSection } from "@/configuration/RulesSection";
 import { saveError } from "@/configuration/saveError";
 import { TypeForm } from "@/configuration/TypeForm";
 import { useTypeName } from "@/workItems/useTypeNames";
@@ -68,6 +70,7 @@ function Warnings({ warnings }: { warnings: ResolvedType["warnings"] }) {
 
 function Fields({ type }: { type: ResolvedType }) {
   const [adding, setAdding] = useState(false);
+  const canManage = useCan("metadata.manage");
   const typeName = useTypeName();
   const types = useTypes();
   const lists = useValueLists();
@@ -82,7 +85,7 @@ function Fields({ type }: { type: ResolvedType }) {
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
         <h2 className="font-semibold">Fields</h2>
-        {!adding && (
+        {canManage && !adding && (
           <Button size="sm" onClick={() => setAdding(true)}>
             Add field
           </Button>
@@ -115,6 +118,7 @@ export function TypePage({ typeKey }: { typeKey: string }) {
   const type = useType(typeKey);
   const types = useTypes();
   const typeName = useTypeName();
+  const canManage = useCan("metadata.manage");
   if (type.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (type.isError) {
     return (
@@ -158,13 +162,16 @@ export function TypePage({ typeKey }: { typeKey: string }) {
             </p>
           )}
         </div>
-        <Link to="/types/new" search={{ parent: current.key }} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
-          Derive a type
-        </Link>
+        {canManage && (
+          <Link to="/types/new" search={{ parent: current.key }} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
+            Derive a type
+          </Link>
+        )}
       </div>
       <Warnings warnings={current.warnings} />
       <Fields type={current} />
       {current.family === "WorkItem" && <LifecycleSection type={current} />}
+      <RulesSection type={current} />
     </section>
   );
 }

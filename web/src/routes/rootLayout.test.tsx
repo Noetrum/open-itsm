@@ -27,6 +27,14 @@ describe("the admin menu", () => {
     expect(screen.queryByRole("link", { name: "Automation" })).not.toBeInTheDocument();
   });
 
+  it("offers types to people who manage only their rules", async () => {
+    state.permissions = ["rules.manage"];
+    const user = userEvent.setup();
+    renderWithRouter(<RootLayout />);
+    await user.click(await screen.findByRole("button", { name: "Admin" }));
+    expect(within(screen.getByRole("list", { name: "Data" })).getAllByRole("link").map((l) => l.textContent)).toEqual(["Types and fields"]);
+  });
+
   it("isn't there for people without admin pages", async () => {
     state.permissions = ["workitems.read"];
     renderWithRouter(<RootLayout />);

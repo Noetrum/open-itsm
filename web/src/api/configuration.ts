@@ -101,3 +101,79 @@ export function useDeleteLifecycle(typeKey: string) {
     onSuccess: () => refreshConfiguration(queryClient),
   });
 }
+
+export type RuleKind = Schemas["RuleKind"];
+export type RuleDefinition = Schemas["RuleDefinitionDto"];
+export type AddRuleRequest = Schemas["AddRuleRequest"];
+export type DryRunRequest = Schemas["RuleDryRunRequest"];
+export type DryRunResult = Schemas["ValidateRecordResponse"];
+
+/** Rules declared on the type itself, including those that switch an inherited rule off. Needs rules.manage. */
+export function useOwnRules(typeKey: string, options: { enabled: boolean }) {
+  return useQuery({
+    // Under "types", so a change to any type or list refreshes it.
+    queryKey: ["types", "rules", typeKey],
+    enabled: options.enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{key}/rules", { params: { path: { key: typeKey } }, signal })),
+  });
+}
+
+/** Reads a rule's current ETag for changing or deleting it. */
+async function readRule(typeKey: string, ruleKey: string) {
+  const result = await api.GET("/api/v1/types/{key}/rules/{ruleKey}", { params: { path: { key: typeKey, ruleKey } } });
+  return { rule: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+}
+
+/** One of the type's own rules, with the ETag to send back as If-Match. */
+export function useRule(typeKey: string, ruleKey: string | null) {
+  return useQuery({
+    queryKey: ["types", "rules", typeKey, ruleKey],
+    enabled: ruleKey !== null,
+    queryFn: () => readRule(typeKey, ruleKey ?? ""),
+  });
+}
+
+export function useSaveRule(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ rule, existing }: { rule: AddRuleRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) {
+        unwrap(await api.POST("/api/v1/types/{key}/rules", { params: { path: { key: typeKey } }, body: rule }));
+        return;
+      }
+      const { ruleKey } = rule;
+      const update = {
+        condition: rule.condition,
+        message: rule.message,
+        fieldKey: rule.fieldKey,
+        priority: rule.priority,
+        isDisabled: rule.isDisabled,
+        value: rule.value,
+        assignments: rule.assignments,
+        allowedOptions: rule.allowedOptions,
+      };
+      unwrap(await api.PUT("/api/v1/types/{key}/rules/{ruleKey}", { params: { path: { key: typeKey, ruleKey }, header: { "If-Match": existing.etag } }, body: update }));
+    },
+    onSuccess: () => refreshConfiguration(queryClient),
+  });
+}
+
+/** Deletes one of the type's own rules; an inherited rule it replaced or switched off applies again. */
+export function useDeleteRule(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ruleKey: string) => {
+      const { etag } = await readRule(typeKey, ruleKey);
+      const result = await api.DELETE("/api/v1/types/{key}/rules/{ruleKey}", { params: { path: { key: typeKey, ruleKey }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => refreshConfiguration(queryClient),
+  });
+}
+
+/** Runs the type's rules, with an unsaved draft, over a made-up record. Nothing is saved. */
+export function useDryRunRules(typeKey: string) {
+  return useMutation({
+    mutationFn: async (request: DryRunRequest) => unwrap(await api.POST("/api/v1/types/{key}/rules/dry-run", { params: { path: { key: typeKey } }, body: request })),
+  });
+}

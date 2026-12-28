@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useCan } from "@/access/useCan";
 import type { ResolvedType } from "@/api/client";
 import { useValueLists } from "@/api/catalog";
 import { useDeleteLifecycle, useLifecycle, useSetLifecycle } from "@/api/configuration";
@@ -17,6 +18,7 @@ const link = "underline underline-offset-4";
 /** A work item type's lifecycle: its own, which can be changed or removed, or the one it inherits, which can be replaced. */
 export function LifecycleSection({ type }: { type: ResolvedType }) {
   const [editing, setEditing] = useState(false);
+  const canManage = useCan("metadata.manage");
   const typeName = useTypeName();
   const lists = useValueLists();
   const lifecycle = useLifecycle(type.key);
@@ -45,7 +47,7 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
         <h2 className="font-semibold">
           Lifecycle <HelpLink topic="lifecycles" />
         </h2>
-        {!editing && (
+        {canManage && !editing && (
           <div className="flex gap-2">
             {isOwn && (
               <Button
