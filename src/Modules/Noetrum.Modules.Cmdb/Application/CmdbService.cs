@@ -8,6 +8,7 @@ using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Modules.Settings.Contracts;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 using Npgsql;
@@ -26,7 +27,7 @@ public sealed partial class CmdbService(
     ITypeCatalog catalog,
     IDirectory directory,
     ICurrentCaller currentCaller,
-    IOptionsMonitor<CmdbOptions> options,
+    ISystemSettings settings,
     IOptionsMonitor<SecurityOptions> security,
     TimeProvider timeProvider,
     ILogger<CmdbService> logger)
@@ -69,6 +70,12 @@ public sealed partial class CmdbService(
             // Npgsql only writes UTC offsets; a client's local time would otherwise fail the query.
             // Synced items their integration hasn't sent since; items made by people are never stale.
             items = items.Where(i => i.LastSeenAt != null && i.LastSeenAt < seenBefore);
+        }
+
+        if (query.Expiring)
+        {
+            var period = await settings.GetAsync(CmdbSettings.ExpiryReminderDays, cancellationToken);
+            items = items.Expiring(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime), period == 0 ? CiExpiry.DefaultPeriodDays : period);
         }
 
         if (!string.IsNullOrEmpty(text))
@@ -251,8 +258,8 @@ public sealed partial class CmdbService(
             return CmdbError.NotFound;
         }
 
-        // Adding is capped too, so this only trims if the cap was lowered after items reached it.
-        var limit = options.CurrentValue.MaxRelationshipsPerItem;
+        // Bounded by the highest limit, not the current one: lowering the limit mustn't hide relationships that already exist.
+        const int limit = CmdbOptions.HighestMaxRelationshipsPerItem;
         var outgoing = await db.Relationships.AsNoTracking().Where(r => r.SourceId == id)
             .Join(db.Items, r => r.TargetId, i => i.Id, (r, i) => new { r.Id, r.Kind, Direction = RelationshipDirection.Outgoing, Other = new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt), r.CreatedAt })
             .OrderBy(r => r.Id).Take(limit)
@@ -306,7 +313,7 @@ public sealed partial class CmdbService(
             return CmdbError.Conflict("Retired items can't gain relationships.");
         }
 
-        var max = options.CurrentValue.MaxRelationshipsPerItem;
+        var max = await settings.GetAsync(CmdbSettings.MaxRelationshipsPerItem, cancellationToken);
         var otherId = target.Id;
         if (await db.Relationships.CountAsync(r => r.SourceId == sourceId || r.TargetId == sourceId, cancellationToken) >= max
             || await db.Relationships.CountAsync(r => r.SourceId == otherId || r.TargetId == otherId, cancellationToken) >= max)

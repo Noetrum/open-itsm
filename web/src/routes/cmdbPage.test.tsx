@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CmdbPage } from "@/routes/CmdbPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ calls: [] as (number | undefined)[] }));
+const state = vi.hoisted(() => ({ calls: [] as (number | undefined)[], expiring: [] as (boolean | undefined)[] }));
 
 vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: [{ permission: "cmdb.read" }] } }),
   useTypes: () => ({ data: [{ key: "server", name: "Server", family: "ConfigurationItem" }] }),
-  useConfigurationItems: (_q: unknown, _type: unknown, _status: unknown, options?: { notSeenForDays?: number }) => {
+  useConfigurationItems: (_q: unknown, _type: unknown, _status: unknown, options?: { notSeenForDays?: number; expiring?: boolean }) => {
+    state.expiring.push(options?.expiring);
     state.calls.push(options?.notSeenForDays);
     const items = [
       { id: "ci-1", typeKey: "server", name: "web-01", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: "2026-12-20T00:00:00Z" },
@@ -35,5 +36,15 @@ describe("CmdbPage", () => {
 
     await user.selectOptions(screen.getByLabelText("Last synced"), "Not seen for 30 days");
     expect(state.calls.at(-1)).toBe(30);
+  });
+
+  it("filters to items that expire soon, as reminders link to", async () => {
+    const onExpiringChange = vi.fn();
+    renderWithRouter(<CmdbPage expiring onExpiringChange={onExpiringChange} />);
+    const filter = await screen.findByLabelText("Expiring soon");
+    expect(filter).toBeChecked();
+    expect(state.expiring.at(-1)).toBe(true);
+    await userEvent.click(filter);
+    expect(onExpiringChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 });

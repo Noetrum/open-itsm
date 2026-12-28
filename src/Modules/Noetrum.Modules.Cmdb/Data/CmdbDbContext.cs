@@ -17,6 +17,8 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<WorkItemLink> WorkItemLinks => Set<WorkItemLink>();
 
+    public DbSet<ExpiryReminder> ExpiryReminders => Set<ExpiryReminder>();
+
     public DbSet<IdentificationRuleSet> IdentificationRules => Set<IdentificationRuleSet>();
 
     protected override string Schema => SchemaName;
@@ -24,6 +26,7 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasJsonbFunctions();
 
         modelBuilder.Entity<ConfigurationItem>(i =>
         {
@@ -71,6 +74,15 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             l.HasIndex(x => new { x.WorkItemId, x.ItemId }).IsUnique();
             l.HasIndex(x => x.ItemId);
             l.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ExpiryReminder>(r =>
+        {
+            r.ToTable("expiry_reminders");
+            r.HasKey(x => new { x.ItemId, x.Field });
+            r.Property(x => x.Field).HasMaxLength(63);
+            r.Property(x => x.Stage).HasConversion<string>().HasMaxLength(16);
+            r.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<IdentificationRuleSet>(r =>

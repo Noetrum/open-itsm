@@ -287,9 +287,10 @@ Built in milestones:
   on a directory sync API that other directories can use too. The Intune connector (built) syncs computers, phones and
   tablets with their users, and notices devices that are gone.
 - IMAP mailboxes for email to ticket (needs a mail library).
-- A system settings page (built), where administrators change links per ticket and the CSV export cap, with their
-  own permission and an audit trail.
-- Reminders before certificates, warranties and support contracts recorded in the CMDB expire.
+- A system settings page (built), where administrators change limits such as links per ticket and the CSV export cap, with
+  their own permission and an audit trail.
+- Reminders before certificates, warranties and support contracts recorded in the CMDB expire (built), to the
+  technical owner or support group.
 - Grouping work item list results, for example by status, assignee or team.
 
 ### Phase 5: Asset discovery

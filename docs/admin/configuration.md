@@ -114,7 +114,7 @@ deleted, nobody can run the command until you choose others.
 Agents can also run a command on several tickets from the **Work items** list: tick tickets, or search for them,
 then select **Run a command**. **Check** shows which tickets would change and how many are left out, because the
 command isn't for their type or the agent can't change them. Nothing changes until the agent confirms. A command
-runs on at most 200 tickets at a time, and any it couldn't change are listed with the reason.
+runs on at most 200 tickets at a time ([a setting](installation.md#settings-changed-in-the-app)), and any it couldn't change are listed with the reason.
 
 ## Moving configuration between environments
 

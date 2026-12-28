@@ -70,7 +70,7 @@ Security__GroupRoleMappings__itsm-desk-managers__0=service_desk_manager
 ```
 
 The key is the group as it appears in the groups claim. Privileged roles (Security Admin, Integration Admin,
-Automation Admin, Approval Policy Admin, System Administrator) can't be mapped this way unless
+Automation Admin, Approval Policy Admin, Settings Admin, System Administrator) can't be mapped this way unless
 `Security__AllowPrivilegedGroupMappings=true`: they should be assigned to named people, with an expiry. Role
 assignments made in the app (to people or to Noetrum groups) work alongside mappings.
 

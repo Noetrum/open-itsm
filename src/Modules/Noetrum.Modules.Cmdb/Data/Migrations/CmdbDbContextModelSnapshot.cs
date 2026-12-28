@@ -183,6 +183,37 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                     b.ToTable("configuration_items", "cmdb");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ExpiryReminder", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Field")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("field");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("stage");
+
+                    b.HasKey("ItemId", "Field")
+                        .HasName("pk_expiry_reminders");
+
+                    b.ToTable("expiry_reminders", "cmdb");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.IdentificationRuleSet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -399,6 +430,16 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_relationships_configuration_items_target_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ExpiryReminder", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expiry_reminders_configuration_items_item_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.WorkItemLink", b =>

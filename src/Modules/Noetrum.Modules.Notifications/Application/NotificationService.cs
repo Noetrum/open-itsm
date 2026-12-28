@@ -7,6 +7,8 @@ using Noetrum.Modules.People.Contracts;
 
 namespace Noetrum.Modules.Notifications.Application;
 
+/// <param name="WorkItemId">All zeros, with an empty number, when it isn't about a work item (<c>ItemsExpiring</c>).</param>
+/// <param name="ConfigurationItemId">The configuration item it's about; null for work items, and when it's about several.</param>
 public sealed record NotificationDto(
     Guid Id,
     NotificationKind Kind,
@@ -16,7 +18,8 @@ public sealed record NotificationDto(
     string ItemTitle,
     string? Excerpt,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ReadAt);
+    DateTimeOffset? ReadAt,
+    Guid? ConfigurationItemId);
 
 /// <param name="UnreadCount">All unread notifications, not just this page's.</param>
 /// <param name="NextBefore">Pass as <c>before</c> to fetch older notifications; <c>null</c> on the last page.</param>
@@ -61,7 +64,7 @@ public sealed partial class NotificationService(
         }
 
         var page = await query.OrderByDescending(n => n.Id).Take(take + 1)
-            .Select(n => new NotificationDto(n.Id, n.Kind, n.WorkItemId, n.WorkItemNumber, n.Summary, n.ItemTitle, n.Excerpt, n.CreatedAt, n.ReadAt))
+            .Select(n => new NotificationDto(n.Id, n.Kind, n.WorkItemId, n.WorkItemNumber, n.Summary, n.ItemTitle, n.Excerpt, n.CreatedAt, n.ReadAt, n.ConfigurationItemId))
             .ToListAsync(cancellationToken);
         var unread = await mine.CountAsync(n => n.ReadAt == null, cancellationToken);
         var hasMore = page.Count > take;

@@ -151,6 +151,13 @@
     ]
   },
   {
+    "Key": "settings_admin",
+    "IsPrivileged": true,
+    "Grants": [
+      "system.manage:All"
+    ]
+  },
+  {
     "Key": "auditor",
     "IsPrivileged": false,
     "Grants": [

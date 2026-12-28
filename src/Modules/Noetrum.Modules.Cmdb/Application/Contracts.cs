@@ -66,7 +66,8 @@ public sealed record UpdateConfigurationItemRequest(string? Name, string? Descri
 /// <param name="Type">Only this type and the types derived from it.</param>
 /// <param name="Q">Words to find in the name and description (web search syntax), best match first.</param>
 /// <param name="SeenBefore">Only synced items their integration last sent before this time: the stale ones.</param>
-public sealed record ConfigurationItemQuery(string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit, DateTimeOffset? SeenBefore = null);
+/// <param name="Expiring">Only items in use whose certificate, warranty or support ends within the reminder period, or ended in the last week.</param>
+public sealed record ConfigurationItemQuery(string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit, DateTimeOffset? SeenBefore = null, bool Expiring = false);
 
 public sealed record VersionedConfigurationItem(ConfigurationItemDto Item, uint Version);
 

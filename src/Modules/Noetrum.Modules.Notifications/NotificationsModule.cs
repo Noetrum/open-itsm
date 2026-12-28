@@ -26,7 +26,9 @@ public static class NotificationsModule
             .ValidateOnStart();
 
         services.TryAddScoped<NotificationService>();
+        services.TryAddScoped<NotificationDelivery>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, NotificationOutboxHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, ExpiryReminderOutboxHandler>());
         services.TryAddSingleton<IEmailSender, SmtpEmailSender>();
         services.TryAddSingleton<EmailDeliveryWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<EmailDeliveryWorker>());

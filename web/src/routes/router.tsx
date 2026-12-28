@@ -182,7 +182,18 @@ const articleRoute = createRoute({
   },
 });
 
-const cmdbRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb", component: CmdbPage });
+const cmdbRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb",
+  // In the address, so reminders can link to the list of what they're about.
+  validateSearch: (search: Record<string, unknown>): { expiring?: true } => (search.expiring === true ? { expiring: true } : {}),
+  loader: () => CmdbPage.preload?.(),
+  component: function CmdbRoute() {
+    const navigate = cmdbRoute.useNavigate();
+    const { expiring } = cmdbRoute.useSearch();
+    return <CmdbPage expiring={expiring ?? false} onExpiringChange={(on) => void navigate({ search: on ? { expiring: true } : {}, replace: true, resetScroll: false })} />;
+  },
+});
 
 const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/new", component: NewCiPage });
 

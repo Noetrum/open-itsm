@@ -247,7 +247,7 @@ public sealed partial class WorkItemService
     /// <summary>The alert's latest incident when it already opened its hourly limit of them, else null.</summary>
     private async Task<Guid?> FlappingIncidentAsync(string source, string alertKey, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var limit = alertOptions.CurrentValue.MaxIncidentsPerHour;
+        var limit = await settings.GetAsync(ServiceDeskSettings.MaxAlertIncidentsPerHour, cancellationToken);
         if (limit == 0)
         {
             return null;
@@ -272,7 +272,7 @@ public sealed partial class WorkItemService
             return new AlertResult(alert.DedupKey, AlertOutcome.Failed, null, "The alert is flapping, and this integration may no longer change its latest incident.");
         }
 
-        var limit = alertOptions.CurrentValue.MaxIncidentsPerHour;
+        var limit = await settings.GetAsync(ServiceDeskSettings.MaxAlertIncidentsPerHour, cancellationToken);
         var body = Truncate($"The alert fired again (\"{alert.Title}\") after opening {limit} incidents within an hour, so no new incident was opened. It's flapping: check the monitor's thresholds.", Note.BodyMaxLength);
         db.AlertEpisodes.Add(new AlertEpisode(OrderedIds.Next(now), source, alertKey, externalId, incidentId, suppressed: true, now));
         await SaveNoteAsync(Note.ByPerson(OrderedIds.Next(now), incidentId, body, NoteVisibility.Internal, me, now), item.TypeKey, cause: null, cancellationToken);

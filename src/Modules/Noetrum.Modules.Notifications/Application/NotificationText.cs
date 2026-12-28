@@ -45,18 +45,24 @@ internal static class NotificationText
 
     /// <summary>Subjects can't hold line breaks or control characters (they'd let text inject mail headers).</summary>
     public static string Subject(Notification notification) =>
-        Truncate(OneLine($"[{notification.WorkItemNumber}] {notification.Summary}"), Domain.EmailMessage.SubjectMaxLength);
+        Truncate(OneLine(notification.WorkItemNumber.Length == 0 ? notification.Summary : $"[{notification.WorkItemNumber}] {notification.Summary}"), Domain.EmailMessage.SubjectMaxLength);
 
     public static string EmailBody(Notification notification, Uri appBaseUrl, string? fullNote)
     {
         // Approvers may not be able to open the change itself; the Approvals page shows what they need.
-        var link = notification.Kind is NotificationKind.ApprovalRequested or NotificationKind.ApprovalReminder
-            ? new Uri(appBaseUrl, "approvals")
-            : new Uri(appBaseUrl, $"work-items/{notification.WorkItemId:D}");
+        var link = new Uri(appBaseUrl, notification.Kind switch
+        {
+            NotificationKind.ApprovalRequested or NotificationKind.ApprovalReminder => "approvals",
+            NotificationKind.ItemsExpiring => notification.ConfigurationItemId is { } item ? $"cmdb/{item:D}" : "cmdb?expiring=true",
+            _ => $"work-items/{notification.WorkItemId:D}",
+        });
         var body = new StringBuilder()
-            .AppendLine(notification.Summary)
-            .AppendLine()
-            .Append(notification.WorkItemNumber).Append(": ").AppendLine(notification.ItemTitle);
+            .AppendLine(notification.Summary);
+        if (notification.WorkItemNumber.Length > 0)
+        {
+            body.AppendLine().Append(notification.WorkItemNumber).Append(": ").AppendLine(notification.ItemTitle);
+        }
+
         if (fullNote is not null)
         {
             body.AppendLine().AppendLine(Truncate(fullNote, Domain.EmailMessage.BodyMaxLength / 2));
@@ -79,7 +85,7 @@ internal static class NotificationText
 
     public static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 
-    private static string OneLine(string text)
+    public static string OneLine(string text)
     {
         var builder = new StringBuilder(text.Length);
         foreach (var c in text)

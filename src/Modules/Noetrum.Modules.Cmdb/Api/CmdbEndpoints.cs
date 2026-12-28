@@ -10,9 +10,9 @@ namespace Noetrum.Modules.Cmdb.Api;
 internal static class CmdbEndpoints
 {
     public static async Task<Results<Ok<ConfigurationItemPage>, ValidationProblem, ProblemHttpResult>> List(
-        string? type, CiStatus? status, string? q, Guid? before, int? limit, DateTimeOffset? seenBefore, CmdbService service, CancellationToken cancellationToken)
+        string? type, CiStatus? status, string? q, Guid? before, int? limit, DateTimeOffset? seenBefore, bool? expiring, CmdbService service, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(new ConfigurationItemQuery(type, status, q, before, limit, seenBefore), cancellationToken);
+        var result = await service.ListAsync(new ConfigurationItemQuery(type, status, q, before, limit, seenBefore, expiring ?? false), cancellationToken);
         return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<ConfigurationItemPage>>(result.Error);
     }
 

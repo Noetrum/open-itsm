@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Api;
@@ -26,6 +27,8 @@ public static class ServiceDeskModule
     {
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.AddSingleton(ServiceDeskSettings.ExportRows);
+        services.AddSingleton(ServiceDeskSettings.CommandItems);
+        services.AddSingleton(sp => ServiceDeskSettings.AlertIncidentsPerHour(sp.GetRequiredService<IOptionsMonitor<AlertOptions>>()));
         services.TryAddScoped<WorkItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ApprovalPolicyUpgrades>());
         services.TryAddScoped<ApprovalStarter>();

@@ -3453,9 +3453,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             readAt: null | string;
+            /** Format: uuid */
+            configurationItemId: null | string;
         };
         /** @enum {unknown} */
-        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation" | "ApprovalRequested" | "ApprovalCompleted" | "ApprovalReminder";
+        NotificationKind: "Received" | "AssignedToYou" | "AssignedToGroup" | "Replied" | "NoteAdded" | "Resolved" | "SlaWarning" | "SlaBreached" | "Automation" | "ApprovalRequested" | "ApprovalCompleted" | "ApprovalReminder" | "ItemsExpiring";
         NotificationPage: {
             items: components["schemas"]["NotificationDto"][];
             /** Format: uuid */
@@ -5521,6 +5523,7 @@ export interface operations {
                 before?: string;
                 limit?: number;
                 seenBefore?: string;
+                expiring?: boolean;
             };
             header?: never;
             path?: never;

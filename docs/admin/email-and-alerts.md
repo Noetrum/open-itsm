@@ -83,7 +83,7 @@ Alertmanager), `azure-monitor` (common alert schema) and `datadog`.
 - When the alert resolves, its incident is resolved (with `resolutionCode` from the request, default
   `alert_cleared`) unless it is already resolved or closed.
 - If an alert fires again after resolving, a new incident opens.
-- **Flapping**: one alert may open at most `Alerts__MaxIncidentsPerHour` incidents per hour (default 3). Past that,
+- **Flapping**: one alert may open at most 3 incidents per hour ([a setting](installation.md#settings-changed-in-the-app)). Past that,
   new episodes add a note to its latest incident instead.
 - Query parameter `type` picks the incident type (default `incident`), for example a derived `monitoring_incident`
   type with its own SLA policy and routing rule.
