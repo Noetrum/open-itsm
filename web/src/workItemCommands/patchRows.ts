@@ -1,6 +1,6 @@
 import type { ResolvedType } from "@/api/client";
 import { editableFields, type WorkItemField } from "@/workItems/fieldCatalog";
-import { parsePatch } from "./workItemCommandModel";
+import { parseCiPatch, parsePatch } from "./workItemCommandModel";
 
 /** One field a command sets. `undefined` means no value was chosen yet; `null` clears the field. */
 export interface PatchRow {
@@ -105,4 +105,13 @@ export const commandPatch: PatchDialect = {
     "Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Use null to clear a field. Values are checked when someone runs the command, against that item.",
   hint: "Values are checked when someone runs the command, against that item.",
   emptyText: "No fields yet. A command can also just offer a note.",
+};
+
+/** The same for a command on configuration items. */
+export const ciCommandPatch: PatchDialect = {
+  ...commandPatch,
+  parse: (text) => (text.trim() === "{}" ? { patch: {} } : parseCiPatch(text)),
+  jsonHint: "status (Active, Inactive or Retired), ownerGroupId, and the type's own fields under ext. Use null to clear a field. The type's fields are checked when someone runs the command, against that item.",
+  hint: "The type's own fields are checked when someone runs the command, against that item.",
+  emptyText: "No fields yet. Add at least one.",
 };

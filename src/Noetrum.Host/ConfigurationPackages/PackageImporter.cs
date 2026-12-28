@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Noetrum.Modules.Automation.Application;
+using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.Sla.Application;
@@ -20,6 +21,9 @@ internal sealed record PackageFailure(bool IsConflict, IReadOnlyList<string> Mes
 
     public static PackageFailure? From(AutomationError? error) =>
         error is null ? null : From(error.Kind is AutomationErrorKind.Conflict or AutomationErrorKind.PreconditionFailed, error.Errors);
+
+    public static PackageFailure? From(CmdbError? error) =>
+        error is null ? null : From(error.Kind is CmdbErrorKind.Conflict or CmdbErrorKind.PreconditionFailed, error.Errors);
 
     public static PackageFailure? From(WorkItemError? error) =>
         error is null ? null : From(error.Kind is WorkItemErrorKind.Conflict or WorkItemErrorKind.PreconditionFailed, error.Errors);

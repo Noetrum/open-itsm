@@ -94,6 +94,7 @@ public sealed class ConfigurationPackageTests : IClassFixture<PostgresFixture>, 
                 "questions": [{ "key": "size", "label": "Size", "type": "Choice", "options": ["S", "L"] }],
                 "tasks": [{ "title": "Order it", "assignmentGroup": "{{group}}" }, { "title": "Hand it over" }] }],
               "commands": [{ "key": "{{keys.Command}}", "typeKey": "{{keys.Type}}", "name": "Hand to the team", "patch": { "assignmentGroupId": "@group:{{group}}", "assigneeId": null } }],
+              "cmdbCommands": [{ "key": "{{keys.Command}}", "typeKey": "server", "name": "Hand to the team", "patch": { "ownerGroupId": "@group:{{group}}", "ext": { "location": null } } }],
               "automationRules": [{ "key": "{{keys.Rule}}", "name": "Packaged", "typeKey": "{{keys.Type}}", "triggers": ["workitem.created"], "isEnabled": false,
                 "condition": { "==": [{ "var": "requesterId" }, "@person:{{person}}"] },
                 "actions": [{ "kind": "Assign", "assignmentGroup": "{{group}}", "assignee": "{{person}}" }] }]
@@ -115,7 +116,7 @@ public sealed class ConfigurationPackageTests : IClassFixture<PostgresFixture>, 
         Assert.False(dry.Applied);
         Assert.All(dry.Items, i => Assert.True(i.Outcome == PackageOutcome.Created, $"{i.Kind} {i.Key}: {string.Join(' ', i.Messages)}"));
         Assert.Equal(
-            ["approvalPolicy", "automationRule", "catalogItem", "command", "rule", "slaCalendar", "slaPolicy", "type"],
+            ["approvalPolicy", "automationRule", "catalogItem", "cmdbCommand", "command", "rule", "slaCalendar", "slaPolicy", "type"],
             dry.Items.Select(i => i.Kind).Order(StringComparer.Ordinal));
         Assert.Equal(HttpStatusCode.NotFound, (await Root.GetAsync($"/api/v1/types/{keys.Type}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Root.GetAsync($"/api/v1/sla/calendars/{keys.Calendar}")).StatusCode);
@@ -139,6 +140,10 @@ public sealed class ConfigurationPackageTests : IClassFixture<PostgresFixture>, 
         Assert.Equal(groupId.ToString(), command["patch"]!["assignmentGroupId"]!.GetValue<string>());
         Assert.True(command["patch"]!.AsObject().ContainsKey("assigneeId"));
 
+        var ciCommand = await Root.GetJsonAsync<JsonObject>($"/api/v1/cmdb/commands/{keys.Command}");
+        Assert.Equal(groupId.ToString(), ciCommand["patch"]!["ownerGroupId"]!.GetValue<string>());
+        Assert.True(ciCommand["patch"]!["ext"]!.AsObject().ContainsKey("location"));
+
         // The export names them again, and importing it here changes nothing.
         var exported = await Root.GetJsonAsync<JsonObject>(Package);
         JsonNode Entry(string section, string key) => exported[section]!.AsArray().Single(e => (string?)e!["key"] == key)!;
@@ -147,6 +152,7 @@ public sealed class ConfigurationPackageTests : IClassFixture<PostgresFixture>, 
         Assert.Equal(group, (string?)Entry("catalogItems", keys.Item)["tasks"]![0]!["assignmentGroup"]);
         Assert.Equal($"@group:{group}", (string?)Entry("slaPolicies", keys.Sla)["condition"]!["in"]![1]![0]);
         Assert.Equal($"@group:{group}", (string?)Entry("commands", keys.Command)["patch"]!["assignmentGroupId"]);
+        Assert.Equal($"@group:{group}", (string?)Entry("cmdbCommands", keys.Command)["patch"]!["ownerGroupId"]);
         Assert.Equal($"@person:{email}", (string?)Entry("automationRules", keys.Rule)["condition"]!["=="]![1]);
         Assert.Equal(email, (string?)Entry("automationRules", keys.Rule)["actions"]![0]!["assignee"]);
         Assert.Equal($"@group:{group}", (string?)Entry("types", keys.Type)["rules"]![0]!["assignments"]!["assignmentGroupId"]);
@@ -182,7 +188,7 @@ public sealed class ConfigurationPackageTests : IClassFixture<PostgresFixture>, 
         foreach (var url in new[]
         {
             $"/api/v1/types/{keys.Type}", $"/api/v1/sla/calendars/{keys.Calendar}", $"/api/v1/sla/policies/{keys.Sla}", $"/api/v1/approval-policies/{keys.Policy}",
-            $"/api/v1/catalog-items/{keys.Item}", $"/api/v1/commands/{keys.Command}",
+            $"/api/v1/catalog-items/{keys.Item}", $"/api/v1/commands/{keys.Command}", $"/api/v1/cmdb/commands/{keys.Command}",
         })
         {
             Assert.True((await Root.GetAsync(url)).StatusCode == HttpStatusCode.NotFound, url);

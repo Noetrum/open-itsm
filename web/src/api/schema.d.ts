@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/cmdb-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The active commands for configuration items your roles include; with type, those offered on its items, in order. */
+        get: operations["ListMyConfigurationItemCommands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/email-intake/messages": {
         parameters: {
             query?: never;
@@ -608,6 +625,94 @@ export interface paths {
         post?: never;
         /** Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match. */
         delete: operations["DeleteIdentificationRules"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/{id}/commands/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a command on a configuration item, as an edit by you. Requires If-Match. */
+        post: operations["RunConfigurationItemCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every command for configuration items, active or not, for configuring them. */
+        get: operations["ListConfigurationItemCommands"];
+        put?: never;
+        /** Add a one-click edit for a configuration item type and its derived types: a merge patch of status, ownerGroupId and ext. It's applied as the person clicking, and extension fields are checked then, like any edit. */
+        post: operations["CreateConfigurationItemCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/commands/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A command. The ETag header is the version to send as If-Match. */
+        get: operations["GetConfigurationItemCommand"];
+        /** Replace a command's type, name, patch, order and active flag, and its roles if given. Requires If-Match. */
+        put: operations["UpdateConfigurationItemCommand"];
+        post?: never;
+        /** Delete a command. Requires If-Match. */
+        delete: operations["DeleteConfigurationItemCommand"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/commands/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of the chosen items, or of those the list's conditions match, a command can be run on. Changes nothing. */
+        post: operations["PreviewConfigurationItemCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/commands/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a command on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. Items that refuse it are skipped and say why; the others still change. */
+        post: operations["RunConfigurationItemCommandOnMany"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2810,6 +2915,52 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        CiCommandDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /** Format: int32 */
+            order: number;
+            isActive: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            roles: string[];
+        };
+        CiCommandItemResult: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            outcome: components["schemas"]["CiCommandOutcome"];
+            reason: null | string;
+        };
+        /** @enum {unknown} */
+        CiCommandOutcome: "Applied" | "Skipped";
+        CiCommandPreview: {
+            /** Format: int32 */
+            total: number;
+            items: components["schemas"]["CiCommandTarget"][];
+            /** Format: int32 */
+            otherType: number;
+            /** Format: int32 */
+            notAllowed: number;
+        };
+        CiCommandRunResult: {
+            /** Format: int32 */
+            applied: number;
+            /** Format: int32 */
+            skipped: number;
+            items: components["schemas"]["CiCommandItemResult"][];
+        };
+        CiCommandTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            typeKey: string;
+            isSynced: boolean;
+        };
         CiGroupDto: {
             /** Format: uuid */
             id: string;
@@ -2899,6 +3050,7 @@ export interface components {
             catalogItems?: null | components["schemas"]["PackageCatalogItem"][];
             commands?: null | components["schemas"]["CreateWorkItemCommandRequest"][];
             automationRules?: null | components["schemas"]["PackageAutomationRule"][];
+            cmdbCommands?: null | components["schemas"]["CreateCiCommandRequest"][];
         };
         CoreFieldDto: {
             path: string;
@@ -2958,6 +3110,20 @@ export interface components {
         CreateCatalogItemRequest: {
             key: string;
             item: components["schemas"]["SaveCatalogItemRequest"];
+        };
+        CreateCiCommandRequest: {
+            key: string;
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+            roles?: null | string[];
         };
         CreateConfigurationItemRequest: {
             typeKey: null | string;
@@ -3630,6 +3796,17 @@ export interface components {
             kind: components["schemas"]["ActionKind"];
             effect: components["schemas"]["JsonObject"];
         };
+        PreviewCiCommandRequest: {
+            itemIds?: null | string[];
+            type?: null | string;
+            status?: null | components["schemas"]["CiStatus"];
+            q?: null | string;
+            /** Format: date-time */
+            seenBefore?: null | string;
+            /** @default false */
+            expiring: boolean;
+            filter?: null | string;
+        };
         PreviewWorkItemCommandRequest: {
             workItemIds?: null | string[];
             filter?: null | string;
@@ -3801,6 +3978,9 @@ export interface components {
         };
         /** @enum {unknown} */
         RuleKind: "Validation" | "Default" | "Calculated" | "ReadOnly" | "Visible" | "AllowedOptions" | "SetFields";
+        RunCiCommandRequest: {
+            itemIds: string[];
+        };
         /** @enum {unknown} */
         RunStatus: "Running" | "Succeeded" | "Failed" | "Skipped";
         RunWorkItemCommandOnManyRequest: {
@@ -4034,6 +4214,19 @@ export interface components {
              */
             order: number;
             schedule?: null | components["schemas"]["AutomationScheduleDto"];
+        };
+        UpdateCiCommandRequest: {
+            typeKey: string;
+            name: string;
+            patch: components["schemas"]["JsonObject"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            order: number;
+            /** @default true */
+            isActive: boolean;
+            roles?: null | string[];
         };
         UpdateConfigurationItemRequest: {
             name: null | string;
@@ -4470,6 +4663,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMyConfigurationItemCommands: {
+        parameters: {
+            query?: {
+                type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandDto"][];
                 };
             };
             /** @description Bad Request */
@@ -6298,6 +6531,336 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RunConfigurationItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListConfigurationItemCommands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateConfigurationItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCiCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConfigurationItemCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateConfigurationItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCiCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteConfigurationItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewConfigurationItemCommand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewCiCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RunConfigurationItemCommandOnMany: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunCiCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandRunResult"];
+                };
             };
             /** @description Bad Request */
             400: {

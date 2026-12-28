@@ -12,6 +12,7 @@ export const entityTypes = [
   "servicedesk.command",
   "servicedesk.external_ref",
   "cmdb.item",
+  "cmdb.command",
   "cmdb.relationship",
   "cmdb.work_item_link",
   "cmdb.identification",

@@ -256,7 +256,7 @@ Built in milestones:
   approved, each for its own team. Workflow orchestration (Elsa) and a "start workflow" rule action only if tasks
   turn out not to be enough.
 - Commands (built): admin-defined one-click edits per type, applied as the person clicking, optionally limited to
-  roles, on one ticket or on many from the list.
+  roles, on one ticket or on many from the list. Configuration items have them too.
 - Configuration packages (built): export and import configuration as one document, to promote it between
   environments or keep it as code: lists, types, fields, rules, lifecycles, SLAs, approval policies, the catalog,
   commands and automation. Groups, people and webhooks are named rather than identified by id. Imports add by
@@ -291,6 +291,8 @@ Built in milestones:
   their own permission and an audit trail.
 - Reminders before certificates, warranties and support contracts recorded in the CMDB expire (built), to the
   technical owner or support group.
+- Configuration pages in the web app for types, fields, value lists, lifecycles and rules, which so far can only be changed
+  through the API and configuration packages. Needed before the first release.
 - Grouping work item list results, for example by status, assignee or team.
 
 ### Phase 5: Asset discovery

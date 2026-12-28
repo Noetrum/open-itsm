@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Noetrum.Modules.Automation.Application;
 using Noetrum.Modules.Automation.Data;
+using Noetrum.Modules.Cmdb.Application;
+using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.ServiceDesk.Application;
@@ -27,11 +29,13 @@ internal sealed partial class ConfigurationPackageService(
     CatalogItemService catalogItems,
     WorkItemCommandService commands,
     AutomationRuleService automationRules,
+    CiCommandService cmdbCommands,
     PackageMapper mapper,
     MetadataDbContext metadataDb,
     SlaDbContext slaDb,
     ServiceDeskDbContext serviceDeskDb,
     AutomationDbContext automationDb,
+    CmdbDbContext cmdbDb,
     ILogger<ConfigurationPackageService> logger)
 {
     /// <summary>Most entries in each section besides types and value lists, which have their own limits.</summary>
@@ -58,7 +62,8 @@ internal sealed partial class ConfigurationPackageService(
             sections.Contains(PackageSections.ApprovalPolicies) ? await MapAsync(ByKey(await approvalPolicies.ListAsync(cancellationToken), p => p.Key), p => mapper.ToPackageAsync(p, cancellationToken)) : null,
             sections.Contains(PackageSections.CatalogItems) ? await MapAsync(ByKey(await catalogItems.ListAsync(cancellationToken), c => c.Key), c => mapper.ToPackageAsync(c, cancellationToken)) : null,
             sections.Contains(PackageSections.Commands) ? await MapAsync(ByKey(await commands.ListAsync(cancellationToken), c => c.Key), c => mapper.ToPackageAsync(c, cancellationToken)) : null,
-            sections.Contains(PackageSections.AutomationRules) ? await MapAsync(ByKey(await automationRules.ListAsync(cancellationToken), r => r.Key), r => mapper.ToPackageAsync(r, cancellationToken)) : null);
+            sections.Contains(PackageSections.AutomationRules) ? await MapAsync(ByKey(await automationRules.ListAsync(cancellationToken), r => r.Key), r => mapper.ToPackageAsync(r, cancellationToken)) : null,
+            sections.Contains(PackageSections.CmdbCommands) ? await MapAsync(ByKey(await cmdbCommands.ListAsync(cancellationToken), c => c.Key), c => mapper.ToPackageAsync(c, cancellationToken)) : null);
         LogExported(logger, sections);
         return package;
     }
@@ -74,7 +79,7 @@ internal sealed partial class ConfigurationPackageService(
         var results = new List<PackageItemResult>();
         try
         {
-            await using var transaction = await SharedTransaction.BeginAsync([metadataDb, slaDb, serviceDeskDb, automationDb], cancellationToken);
+            await using var transaction = await SharedTransaction.BeginAsync([metadataDb, slaDb, serviceDeskDb, automationDb, cmdbDb], cancellationToken);
 
             // One import at a time, so two can't each hold rows the other needs.
             await metadataDb.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockSpace}, 0)", cancellationToken);
@@ -97,6 +102,7 @@ internal sealed partial class ConfigurationPackageService(
                 await ImportSlasAsync(importer, package, cancellationToken);
                 await ImportApprovalsAndCatalogAsync(importer, package, cancellationToken);
                 await ImportCommandsAsync(importer, package, cancellationToken);
+                await ImportCmdbCommandsAsync(importer, package, cancellationToken);
                 await ImportAutomationAsync(importer, package, cancellationToken);
             }
 
@@ -257,6 +263,30 @@ internal sealed partial class ConfigurationPackageService(
         }), cancellationToken);
     }
 
+    private async Task ImportCmdbCommandsAsync(PackageImporter importer, ConfigurationPackage package, CancellationToken cancellationToken)
+    {
+        if (package.CmdbCommands is not { Count: > 0 } packaged)
+        {
+            return;
+        }
+
+        var section = new PackageSection<CreateCiCommandRequest>(
+            "cmdbCommand",
+            async ct => (await cmdbCommands.ListAsync(ct)).ToDictionary(c => c.Key, PackageMapper.ToRequest, StringComparer.Ordinal),
+            async (r, ct) => PackageFailure.From((await cmdbCommands.CreateAsync(r, ct)).Error),
+            async (r, ct) => await cmdbCommands.GetAsync(r.Key, ct) is { } current
+                ? PackageFailure.From((await cmdbCommands.UpdateAsync(
+                    r.Key, new UpdateCiCommandRequest(r.TypeKey, r.Name, r.Patch, r.Order, r.IsActive, r.Roles), EntityTag.Format(current.Version), ct)).Error)
+                : PackageFailure.Gone,
+            async (key, ct) => await cmdbCommands.GetAsync(key, ct) is { } saved ? PackageMapper.ToRequest(saved.Command) : null);
+        await importer.ImportAsync(section, await MapAsync(packaged, async c =>
+        {
+            // A package that leaves out the roles keeps those a command has, rather than opening it to everyone.
+            var roles = c.Roles ?? (await cmdbCommands.GetAsync(c.Key, cancellationToken))?.Command.Roles ?? [];
+            return await mapper.FromPackageAsync(c with { Roles = [.. roles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)] }, cancellationToken);
+        }), cancellationToken);
+    }
+
     private async Task ImportAutomationAsync(PackageImporter importer, ConfigurationPackage package, CancellationToken cancellationToken)
     {
         if (package.AutomationRules is not { Count: > 0 } packaged)
@@ -292,7 +322,8 @@ internal sealed partial class ConfigurationPackageService(
             ?? CheckKeys(PackageSections.ApprovalPolicies, package.ApprovalPolicies, p => p.Key)
             ?? CheckKeys(PackageSections.CatalogItems, package.CatalogItems, c => c.Key)
             ?? CheckKeys(PackageSections.Commands, package.Commands, c => c.Key)
-            ?? CheckKeys(PackageSections.AutomationRules, package.AutomationRules, r => r.Key);
+            ?? CheckKeys(PackageSections.AutomationRules, package.AutomationRules, r => r.Key)
+            ?? CheckKeys(PackageSections.CmdbCommands, package.CmdbCommands, c => c.Key);
     }
 
     private static MetadataError? CheckKeys<T>(string section, IReadOnlyList<T>? entries, Func<T, string?> key)

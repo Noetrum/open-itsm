@@ -277,7 +277,7 @@ endpoints need:
 | `slaCalendars`, `slaPolicies` | Service levels | `sla.manage` |
 | `approvalPolicies` | Approval policies | `approvals.manage` |
 | `catalogItems` | Service catalog items | `catalog.manage` |
-| `commands` | Commands | |
+| `commands`, `cmdbCommands` | Commands for work items and for configuration items | |
 | `automationRules` | Automation rules | `automation.manage` |
 
 An export holds every section the caller may manage, and the others are `null`. Ask for certain ones with
@@ -670,6 +670,12 @@ the items they're about.
   `description`, `status`, `ownerGroupId`, `createdAt`, `updatedAt`, `lastSeenAt`, `missingSince`, `externalSource`, `externalId`,
   `typeKey`, `coreTypeKey` and extension fields as `ext.<key>`. Conditions combine, so each one narrows the list. The CMDB page's
   **Advanced search** builds the filter by field name, with nested and/or groups, or as JSON, and keeps it in the page's address.
+- **Commands.** One-click edits like [those on work items](#commands), under `/api/v1/cmdb/commands`. Their patch sets `status`,
+  `ownerGroupId` and `ext`, merged into the item, where null clears a field; there is no note. Configuration Admins
+  (`metadata.manage`) define them, and running them needs `cmdb.manage` and one of the command's `roles`, if it names any.
+  `GET /api/v1/me/cmdb-commands` lists the ones the caller can run. `POST /api/v1/cmdb/items/{id}/commands/{key}` with
+  `If-Match` runs one on an item. `POST /api/v1/cmdb/commands/{key}/preview` takes `itemIds`, or the list's own conditions, and
+  says what would change; `.../run` changes up to 200 `itemIds` (a [system setting](#system-settings)), one by one, and reports those skipped.
 - **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.

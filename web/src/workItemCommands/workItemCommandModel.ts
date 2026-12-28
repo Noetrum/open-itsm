@@ -33,6 +33,19 @@ export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolea
   return { patch: value as Record<string, unknown> };
 }
 
+/** What a command may set on a configuration item, whose name and description people wrote. */
+const ciFields = ["status", "ownerGroupId", "ext"];
+
+/** Parses the patch of a configuration item command, which always sets something: these commands have no note. */
+export function parseCiPatch(text: string): { patch: Record<string, unknown> } | { error: string } {
+  const parsed = parsePatch(text, { hasNote: true });
+  if ("error" in parsed) return parsed;
+  const keys = Object.keys(parsed.patch);
+  if (keys.length === 0) return { error: "Set at least one field." };
+  const unknown = keys.filter((k) => !ciFields.includes(k));
+  return unknown.length > 0 ? { error: `A command can't set ${unknown.join(" or ")} on configuration items.` } : parsed;
+}
+
 /** Why applying failed, in words: the command's values are checked against this item like any edit. */
 export function workItemCommandError(error: unknown): string {
   if (error instanceof ApiError && error.status === 412) return "Someone else changed this item. Reload it, then try again.";

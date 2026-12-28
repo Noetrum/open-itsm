@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Noetrum.Modules.Automation.Application;
 using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Automation.Domain;
+using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -24,6 +25,7 @@ namespace Noetrum.Host.ConfigurationPackages;
 /// <param name="CatalogItems">Needs <c>catalog.manage</c>.</param>
 /// <param name="Commands">Needs <c>metadata.manage</c>.</param>
 /// <param name="AutomationRules">Needs <c>automation.manage</c>.</param>
+/// <param name="CmdbCommands">Commands for configuration items. Needs <c>metadata.manage</c>.</param>
 public sealed record ConfigurationPackage(
     int FormatVersion,
     IReadOnlyList<CreateValueListRequest>? ValueLists = null,
@@ -33,7 +35,8 @@ public sealed record ConfigurationPackage(
     IReadOnlyList<PackageApprovalPolicy>? ApprovalPolicies = null,
     IReadOnlyList<PackageCatalogItem>? CatalogItems = null,
     IReadOnlyList<CreateWorkItemCommandRequest>? Commands = null,
-    IReadOnlyList<PackageAutomationRule>? AutomationRules = null);
+    IReadOnlyList<PackageAutomationRule>? AutomationRules = null,
+    IReadOnlyList<CreateCiCommandRequest>? CmdbCommands = null);
 
 /// <param name="Person">For <c>Person</c> stages: the approver's email address.</param>
 public sealed record PackageApprovalStage(

@@ -191,16 +191,21 @@ public sealed partial class CmdbService(
             return CmdbError.NotFound;
         }
 
-        // An integration may only change another integration's synced items through its own sync; people may edit any.
-        if (item.ExternalSource is { } owner && await currentCaller.GetAsync(cancellationToken) is { IsServicePrincipal: true } caller && caller.ClientId != owner)
+        if (await CheckOwnerAsync(item, cancellationToken) is { } forbidden)
         {
-            return CmdbError.Forbidden("Another integration syncs this item, so only it can change the item.");
+            return forbidden;
         }
 
         return string.IsNullOrWhiteSpace(ifMatch)
             ? CmdbError.PreconditionRequired
             : await ReplaceAsync(item, request, ifMatch, bySync: false, cancellationToken);
     }
+
+    /// <summary>An integration may only change its own synced items and ones nobody syncs; people may edit any.</summary>
+    private async Task<CmdbError?> CheckOwnerAsync(ConfigurationItem item, CancellationToken cancellationToken) =>
+        item.ExternalSource is { } owner && await currentCaller.GetAsync(cancellationToken) is { IsServicePrincipal: true } caller && caller.ClientId != owner
+            ? CmdbError.Forbidden("Another integration syncs this item, so only it can change the item.")
+            : null;
 
     /// <summary>Replaces a tracked item's fields; <paramref name="ifMatch"/>, when given, must be its current ETag.</summary>
     /// <param name="bySync">The owning integration's sync sent it, so it was seen (see <see cref="ConfigurationItem.LastSeenAt"/>).</param>

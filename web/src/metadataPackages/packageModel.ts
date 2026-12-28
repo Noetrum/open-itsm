@@ -23,6 +23,7 @@ export const kindLabels: Record<string, string> = {
   approvalPolicy: "Approval policy",
   catalogItem: "Catalog item",
   command: "Command",
+  cmdbCommand: "Configuration item command",
   automationRule: "Automation rule",
   package: "Package",
 };
@@ -35,6 +36,7 @@ const sectionLabels = {
   approvalPolicies: "approval policies",
   catalogItems: "catalog items",
   commands: "commands",
+  cmdbCommands: "configuration item commands",
   automationRules: "automation rules",
 } satisfies Partial<Record<keyof ConfigurationPackage, string>>;
 
