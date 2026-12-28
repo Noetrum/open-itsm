@@ -101,8 +101,13 @@ public sealed partial class WorkItemReportService(
         var ages = new List<ReportCount>(AgeBuckets.Length);
         foreach (var (key, newerThan, atLeast) in AgeBuckets)
         {
-            var newest = now - atLeast;
-            var bucket = open.Where(w => w.CreatedAt <= newest);
+            var bucket = open;
+            if (atLeast is { } least)
+            {
+                var newest = now - least;
+                bucket = bucket.Where(w => w.CreatedAt <= newest);
+            }
+
             if (newerThan is { } limit)
             {
                 var oldest = now - limit;
@@ -142,9 +147,10 @@ public sealed partial class WorkItemReportService(
     }
 
     // Key, then the age range (newer than, at least): the first bucket has no lower age limit, the last no upper.
-    private static readonly (string Key, TimeSpan? NewerThan, TimeSpan AtLeast)[] AgeBuckets =
+    // An item can even be from slightly later than now, when servers' clocks differ or a clock is set back.
+    private static readonly (string Key, TimeSpan? NewerThan, TimeSpan? AtLeast)[] AgeBuckets =
     [
-        ("lt1d", TimeSpan.FromDays(1), TimeSpan.Zero),
+        ("lt1d", TimeSpan.FromDays(1), null),
         ("1to3d", TimeSpan.FromDays(3), TimeSpan.FromDays(1)),
         ("3to7d", TimeSpan.FromDays(7), TimeSpan.FromDays(3)),
         ("7to30d", TimeSpan.FromDays(30), TimeSpan.FromDays(7)),
