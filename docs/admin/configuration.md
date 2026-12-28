@@ -6,7 +6,7 @@ tickets and configuration items look like and how forms behave.
 Everything here is set up under **Admin**: **Types and fields**, **Value lists**, [Commands](#commands) and
 [Packages](#moving-configuration-between-environments).
 
-> **Lifecycles and rules don't have pages yet.** Change them through the API (`/api/v1/types`), or export a package, edit
+> **Rules don't have pages yet.** Change them through the API (`/api/v1/types/{key}/rules`), or export a package, edit
 > the JSON and import it under **Admin → Packages**. Pages for them are planned (see the [roadmap](../ROADMAP.md)).
 > Forms in the web app follow whatever is configured either way.
 
@@ -76,7 +76,19 @@ A **lifecycle** is a type's statuses, its initial status and the transitions all
 their own lifecycle inherit their parent's, or use the built-in default. Every status maps to a fixed state
 category (New, Active, Pending, Resolved, Closed), which is what SLAs, reports and automation rely on, so a custom
 lifecycle never breaks them. A status's category can't change once a lifecycle uses it: add a new status and
-deactivate the old one instead. The API's answer warns about unreachable statuses and lifecycles that can never finish.
+deactivate the old one instead.
+
+To give a type its own lifecycle:
+
+1. Under **Admin → Value lists**, make a list, tick **These values are statuses** and choose each value's state. The
+   built-in status list can't be changed.
+2. Under **Admin → Types and fields**, open the type and select **Give it its own lifecycle**. It starts as a copy of the
+   one the type follows now.
+3. Choose the list and the status new records start in, then tick the statuses each status may move to. The page points
+   out statuses nothing leads to and lifecycles that can never finish.
+
+It applies as soon as you save. Records whose status the new lifecycle doesn't have keep it, and can be moved to any
+active status. **Remove** puts the type back on the lifecycle of the type it's derived from.
 
 ## Rules
 

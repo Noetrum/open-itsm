@@ -26,6 +26,7 @@ vi.mock("@/api/queries", () => ({
   useGroups: () => ({ data: [] }),
 }));
 vi.mock("@/api/catalog", () => ({ useValueLists: () => ({ data: [{ key: "sites", name: "Sites" }] }) }));
+vi.mock("./LifecycleSection", () => ({ LifecycleSection: () => null }));
 vi.mock("@/api/configuration", () => ({
   useAddField: () => ({ mutate: state.addField, reset: vi.fn(), isPending: false, error: null }),
   useCreateType: () => ({ mutate: vi.fn(), isPending: false, error: null }),

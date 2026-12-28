@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldForm } from "@/configuration/FieldForm";
 import { FieldsTable } from "@/configuration/FieldsTable";
+import { LifecycleSection } from "@/configuration/LifecycleSection";
 import { saveError } from "@/configuration/saveError";
 import { TypeForm } from "@/configuration/TypeForm";
 import { useTypeName } from "@/workItems/useTypeNames";
@@ -163,6 +164,7 @@ export function TypePage({ typeKey }: { typeKey: string }) {
       </div>
       <Warnings warnings={current.warnings} />
       <Fields type={current} />
+      {current.family === "WorkItem" && <LifecycleSection type={current} />}
     </section>
   );
 }

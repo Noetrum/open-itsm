@@ -66,3 +66,38 @@ export function useAddField(typeKey: string) {
     onSuccess: () => refreshConfiguration(queryClient),
   });
 }
+
+export type Lifecycle = Schemas["LifecycleDto"];
+export type SetLifecycle = Schemas["SetLifecycleRequest"];
+
+/** The lifecycle a type follows, its own or inherited. Only its own has an ETag, needed to change or delete it. */
+export function useLifecycle(typeKey: string) {
+  return useQuery({
+    // Under "types", so a change to any type or list refreshes it.
+    queryKey: ["types", "lifecycle", typeKey],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/types/{key}/lifecycle", { params: { path: { key: typeKey } }, signal });
+      return { lifecycle: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSetLifecycle(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ lifecycle, etag }: { lifecycle: SetLifecycle; etag: string | undefined }) =>
+      unwrap(await api.PUT("/api/v1/types/{key}/lifecycle", { params: { path: { key: typeKey }, header: { "If-Match": etag } }, body: lifecycle })),
+    onSuccess: () => refreshConfiguration(queryClient),
+  });
+}
+
+export function useDeleteLifecycle(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag }: { etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/types/{key}/lifecycle", { params: { path: { key: typeKey }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => refreshConfiguration(queryClient),
+  });
+}
