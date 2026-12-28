@@ -15,11 +15,11 @@ import {
   useTypes,
   useUnlinkConfigurationItem,
   useUpdateConfigurationItem,
-  type CiStatus,
   type ConfigurationItem,
   type RelationshipKind,
 } from "@/api/queries";
 import { CiForm } from "@/cmdb/CiForm";
+import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
@@ -27,13 +27,12 @@ import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useResetKey } from "@/lib/useResetKey";
+import { QueryBuilder } from "@/search/QueryBuilder";
 import { SearchBox } from "@/workItems/SearchBox";
 
 const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-/** Days without a sync after which an item counts as stale, offered as list filters. */
-const staleOptions = [7, 30, 90] as const;
 
 function useCiTypes() {
   const types = useTypes();
@@ -46,14 +45,47 @@ function generalError(error: unknown): string | undefined {
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
-export function CmdbPage({ expiring = false, onExpiringChange }: { expiring?: boolean; onExpiringChange?: (expiring: boolean) => void }) {
+interface CmdbPageProps {
+  /** The list as the page's address describes it. */
+  search: CiListSearch;
+  onSearchChange: (search: CiListSearch) => void;
+}
+
+export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const me = useMe();
+  const allTypes = useTypes();
   const types = useCiTypes();
-  const [q, setQ] = useState("");
-  const [type, setType] = useState("");
-  const [status, setStatus] = useState<CiStatus | "">("");
-  const [notSeen, setNotSeen] = useState("");
-  const items = useConfigurationItems(q, type, status === "" ? undefined : status, { notSeenForDays: notSeen === "" ? undefined : Number(notSeen), expiring });
+  const { q = "", type, status, notSeen, expiring = false, filter } = search;
+  const [builderKey, expectFilter] = useResetKey(filter ?? "");
+  const [searchKey, expectSearch] = useResetKey(q);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const advanced = builderOpen || filter !== undefined;
+  const items = useConfigurationItems({ q, type, status, notSeenForDays: notSeen, expiring, filter });
+
+  function change(patch: Partial<CiListSearch>) {
+    // Absent rather than empty, so the address stays short.
+    onSearchChange(Object.fromEntries(Object.entries({ ...search, ...patch }).filter(([, value]) => value !== undefined && value !== "")));
+  }
+
+  function runFilter(text: string) {
+    const wanted = text === "true" ? undefined : text;
+    expectFilter(wanted ?? "");
+    setBuilderOpen(true);
+    change({ filter: wanted });
+  }
+
+  function toggleAdvanced() {
+    if (advanced) {
+      setBuilderOpen(false);
+      change({ filter: undefined });
+      return;
+    }
+    // The simple filters become conditions, so the list stays the same.
+    const started = toAdvanced(search, allTypes.data ?? []);
+    setBuilderOpen(true);
+    change({ filter: started === "true" ? undefined : started, type: undefined, status: undefined, notSeen: undefined });
+  }
+
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
   const typeNames = new Map(types.map((t) => [t.key, t.name]));
 
@@ -76,43 +108,67 @@ export function CmdbPage({ expiring = false, onExpiringChange }: { expiring?: bo
         )}
       </div>
       <div className="flex flex-wrap items-end gap-4">
-        <SearchBox id="cmdb-search" onSearch={setQ} placeholder="Name or description" />
-        <label className="grid gap-1.5 text-sm">
-          Type
-          <select className="h-9 rounded-md border bg-background px-2" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">Any</option>
-            {types.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-sm">
-          Status
-          <select className="h-9 rounded-md border bg-background px-2" value={status} onChange={(e) => setStatus(e.target.value as CiStatus | "")}>
-            <option value="">Any</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-            <option value="Retired">Retired</option>
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-sm">
-          Last synced
-          <select className="h-9 rounded-md border bg-background px-2" value={notSeen} onChange={(e) => setNotSeen(e.target.value)}>
-            <option value="">Any</option>
-            {staleOptions.map((days) => (
-              <option key={days} value={days}>
-                Not seen for {days} days
-              </option>
-            ))}
-          </select>
-        </label>
+        <SearchBox
+          key={searchKey}
+          id="cmdb-search"
+          initial={q}
+          onSearch={(text) => {
+            expectSearch(text);
+            change({ q: text });
+          }}
+          placeholder="Name or description"
+        />
+        {!advanced && (
+          <>
+            <label className="grid gap-1.5 text-sm">
+              Type
+              <select className="h-9 rounded-md border bg-background px-2" value={type ?? ""} onChange={(e) => change({ type: e.target.value })}>
+                <option value="">Any</option>
+                {types.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              Status
+              <select className="h-9 rounded-md border bg-background px-2" value={status ?? ""} onChange={(e) => change({ status: ciStatuses.find((s) => s === e.target.value) })}>
+                <option value="">Any</option>
+                {ciStatuses.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              Last synced
+              <select className="h-9 rounded-md border bg-background px-2" value={notSeen ?? ""} onChange={(e) => change({ notSeen: e.target.value === "" ? undefined : Number(e.target.value) })}>
+                <option value="">Any</option>
+                {staleOptions.map((days) => (
+                  <option key={days} value={days}>
+                    Not seen for {days} days
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
         <label className="flex h-9 items-center gap-2 text-sm">
-          <input type="checkbox" checked={expiring} onChange={(e) => onExpiringChange?.(e.target.checked)} />
+          <input type="checkbox" checked={expiring} onChange={(e) => change({ expiring: e.target.checked || undefined })} />
           Expiring soon
         </label>
+        <Button variant="outline" aria-expanded={advanced} disabled={!advanced && allTypes.data === undefined} onClick={toggleAdvanced}>
+          {advanced ? "Simple filters" : "Advanced search"}
+        </Button>
       </div>
+      {advanced && (
+        <div className="grid gap-3 rounded-lg border p-4">
+          <QueryBuilder key={builderKey} family="ConfigurationItem" initial={filter ?? "true"} onSearch={runFilter} />
+          <p className="text-xs text-muted-foreground">Going back to the simple filters clears these conditions.</p>
+        </div>
+      )}
       {items.isError ? (
         <p role="alert" className="text-destructive">
           {items.error.message}

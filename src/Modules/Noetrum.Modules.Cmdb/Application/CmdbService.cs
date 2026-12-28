@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.Expressions.Queries;
 using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
@@ -45,13 +46,52 @@ public sealed partial class CmdbService(
             return CmdbError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
         }
 
+        var (items, invalid) = await QueryAsync(query, cancellationToken);
+        if (items is null)
+        {
+            return invalid!;
+        }
+
+        if (query.Q?.Trim() is { Length: > 0 } text)
+        {
+            var hits = await items
+                .OrderByDescending(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Rank(EF.Functions.WebSearchToTsQuery("simple", text)))
+                .ThenByDescending(i => i.Id)
+                .Take(take)
+                .Select(Summary)
+                .ToListAsync(cancellationToken);
+            return new ConfigurationItemPage(hits, null);
+        }
+
+        if (query.Before is { } before)
+        {
+            items = items.Where(i => i.Id < before);
+        }
+
+        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(Summary).ToListAsync(cancellationToken);
+        return new ConfigurationItemPage([.. page.Take(take)], page.Count > take ? page[take - 1].Id : null);
+    }
+
+    /// <summary>The items a list's conditions match, in no order; <c>Before</c> and <c>Limit</c> are left to the caller.</summary>
+    private async Task<(IQueryable<ConfigurationItem>? Items, CmdbError? Error)> QueryAsync(ConfigurationItemQuery query, CancellationToken cancellationToken)
+    {
         var text = query.Q?.Trim();
         if (text is { Length: > SearchMaxLength } || (text is not null && text.Any(char.IsControl)))
         {
-            return CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters.");
+            return (null, CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters."));
         }
 
         var items = db.Items.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query.Filter))
+        {
+            if (!JsonLogicFilter.TryParse(query.Filter, timeProvider.GetUtcNow(), ConfigurationItemFilter.Fields, out var predicate, out var filterError))
+            {
+                return (null, CmdbError.Invalid("filter", filterError!));
+            }
+
+            items = items.Where(predicate!);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Type))
         {
             // The type and everything derived from it (servers are computers).
@@ -80,23 +120,10 @@ public sealed partial class CmdbService(
 
         if (!string.IsNullOrEmpty(text))
         {
-            var hits = await items
-                .Where(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Matches(EF.Functions.WebSearchToTsQuery("simple", text)))
-                .OrderByDescending(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Rank(EF.Functions.WebSearchToTsQuery("simple", text)))
-                .ThenByDescending(i => i.Id)
-                .Take(take)
-                .Select(Summary)
-                .ToListAsync(cancellationToken);
-            return new ConfigurationItemPage(hits, null);
+            items = items.Where(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Matches(EF.Functions.WebSearchToTsQuery("simple", text)));
         }
 
-        if (query.Before is { } before)
-        {
-            items = items.Where(i => i.Id < before);
-        }
-
-        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(Summary).ToListAsync(cancellationToken);
-        return new ConfigurationItemPage([.. page.Take(take)], page.Count > take ? page[take - 1].Id : null);
+        return (items, null);
     }
 
     public async Task<VersionedConfigurationItem?> GetAsync(Guid id, CancellationToken cancellationToken) =>

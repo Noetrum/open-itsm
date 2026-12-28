@@ -42,7 +42,8 @@ public static class CmdbModule
 
         cmdb.MapGet("/items", CmdbEndpoints.List)
             .WithName("ListConfigurationItems")
-            .WithSummary("Configuration items, newest first; with q, the best matches by name and description (not paged).")
+            .WithSummary("Configuration items, newest first; with q, the best matches by name and description (not paged). "
+                + "filter is a JSON Logic expression over their fields, with extension fields as ext.<key>.")
             .RequirePermission(CorePermissions.CmdbRead);
 
         cmdb.MapGet("/items/{id:guid}", CmdbEndpoints.Get)

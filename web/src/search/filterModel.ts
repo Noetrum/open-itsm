@@ -4,7 +4,7 @@ import { withDerived } from "./searchFields";
 
 type TypeSummary = Schemas["TypeSummaryDto"];
 
-/** Server limit on a filter's length (WorkItemFilter.MaxLength). */
+/** Server limit on a filter's length (JsonLogicFilter.MaxLength). */
 export const filterMaxLength = 4096;
 
 export type Combinator = "and" | "or";
@@ -192,7 +192,9 @@ export function toLogic(node: FilterNode): unknown {
 }
 
 function typeLogic(typeKey: string, types: readonly TypeSummary[]): unknown {
-  if (types.find((t) => t.key === typeKey)?.isCore) return { "==": [{ var: "coreTypeKey" }, typeKey] };
+  const type = types.find((t) => t.key === typeKey);
+  // Every core work item type stands on its own, but core configuration item types derive from each other (servers are computers).
+  if (type?.isCore && type.family === "WorkItem") return { "==": [{ var: "coreTypeKey" }, typeKey] };
   const keys = withDerived(types, typeKey);
   return keys.length === 1 ? { "==": [{ var: "typeKey" }, typeKey] } : { in: [{ var: "typeKey" }, keys] };
 }

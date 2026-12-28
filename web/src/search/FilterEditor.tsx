@@ -26,7 +26,7 @@ import {
   type SearchOperator,
 } from "./filterModel";
 import { FilterValueInput } from "./FilterValueInput";
-import { searchFields, type SearchField } from "./searchFields";
+import { ciSearchFields, searchFields, type SearchFamily, type SearchField } from "./searchFields";
 
 /** Deeper nesting is hard to read on screen; JSON allows more. */
 const maxDepth = 4;
@@ -175,6 +175,8 @@ interface FilterEditorProps {
   types: readonly Schemas["TypeSummaryDto"][];
   /** Names the whole filter, such as "Search". */
   title: string;
+  /** What is searched; work items by default. */
+  family?: SearchFamily;
   /** Searches one type's items, chosen elsewhere, instead of offering a choice of types. */
   fixedType?: string;
   /** Leaves out fields the filter can't use where it runs. */
@@ -183,8 +185,13 @@ interface FilterEditorProps {
   onChange: (result: FilterResult) => void;
 }
 
-/** Edits a work item filter as conditions and nested and/or groups over any field of a type, or as JSON. */
-export function FilterEditor({ initial, types, title, fixedType, allows = () => true, onChange }: FilterEditorProps) {
+const typeLabels: Readonly<Record<SearchFamily, string>> = { WorkItem: "Work item type", ConfigurationItem: "Configuration item type" };
+
+const selectableTypes = (family: SearchFamily, types: FilterEditorProps["types"]) =>
+  family === "WorkItem" ? creatableTypes(types) : types.filter((t) => t.family === family).sort((a, b) => a.name.localeCompare(b.name));
+
+/** Edits a list's filter as conditions and nested and/or groups over any field of a type, or as JSON. */
+export function FilterEditor({ initial, types, title, family = "WorkItem", fixedType, allows = () => true, onChange }: FilterEditorProps) {
   const id = useId();
   // With a fixed type, a condition on the type is just another condition.
   const selectable = fixedType === undefined ? types : [];
@@ -197,7 +204,8 @@ export function FilterEditor({ initial, types, title, fixedType, allows = () => 
   const [problem, setProblem] = useState<string | null>(null);
   const typeKey = fixedType ?? model.typeKey;
   const type = useType(typeKey);
-  const fields = searchFields(typeKey === "" ? undefined : type.data).filter((f) => allows(f.path));
+  const chosen = typeKey === "" ? undefined : type.data;
+  const fields = (family === "WorkItem" ? searchFields(chosen) : ciSearchFields(chosen)).filter((f) => allows(f.path));
   const parsed = text === null ? null : parse(text);
 
   /** Says which condition still needs a value, if one does. */
@@ -232,10 +240,10 @@ export function FilterEditor({ initial, types, title, fixedType, allows = () => 
         <>
           {fixedType === undefined && (
             <div className="grid w-64 gap-1.5">
-              <Label htmlFor={`${id}-type`}>Work item type</Label>
+              <Label htmlFor={`${id}-type`}>{typeLabels[family]}</Label>
               <Select id={`${id}-type`} value={model.typeKey} onChange={(e) => change({ ...model, typeKey: e.target.value })}>
                 <option value="">Any type (shared fields only)</option>
-                {creatableTypes(types).map((t) => (
+                {selectableTypes(family, types).map((t) => (
                   <option key={t.key} value={t.key}>
                     {t.name}
                   </option>
@@ -255,7 +263,7 @@ export function FilterEditor({ initial, types, title, fixedType, allows = () => 
           <label htmlFor={`${id}-json`}>{title} as JSON Logic</label>
           <Textarea id={`${id}-json`} aria-describedby={`${id}-hint`} className="min-h-40 font-mono" value={text} onChange={(e) => changeText(e.target.value)} />
           <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-            Fields are named as in the API, such as status or category{allows("ext.site") && ", or ext.site for a custom field"}. Use contains for text in any case, in for lists, and
+            Fields are named as in the API, such as {family === "WorkItem" ? "status or category" : "status or name"}{allows("ext.site") && ", or ext.site for a custom field"}. Use contains for text in any case, in for lists, and
             ago or fromNow for relative dates.
           </p>
         </div>

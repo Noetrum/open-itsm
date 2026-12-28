@@ -666,6 +666,10 @@ the items they're about.
 - **Types.** Items are typed like work items: Computer, Server (a Computer) and Application, plus
   admin-defined types derived from them. Each type's extension fields are validated and its rules
   run on every save. Filtering by a type includes the types derived from it.
+- **Search.** `GET /api/v1/cmdb/items` takes `type`, `status`, words (`q`) and a JSON Logic `filter` over `name`,
+  `description`, `status`, `ownerGroupId`, `createdAt`, `updatedAt`, `lastSeenAt`, `missingSince`, `externalSource`, `externalId`,
+  `typeKey`, `coreTypeKey` and extension fields as `ext.<key>`. Conditions combine, so each one narrows the list. The CMDB page's
+  **Advanced search** builds the filter by field name, with nested and/or groups, or as JSON, and keeps it in the page's address.
 - **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.

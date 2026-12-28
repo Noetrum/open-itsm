@@ -2,18 +2,21 @@ import { useState } from "react";
 import { useTypes } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { FilterEditor, type FilterResult } from "./FilterEditor";
+import type { SearchFamily } from "./searchFields";
 
 interface QueryBuilderProps {
   /** The filter to start from, as JSON Logic text. Re-key the builder to load another. */
   initial: string;
   onSearch: (filter: string) => void;
+  /** What is searched; work items by default. */
+  family?: SearchFamily;
 }
 
 /**
- * Builds a work item search and runs it. Nothing runs until Search is pressed, so half-made conditions never empty
+ * Builds a search of a list and runs it. Nothing runs until Search is pressed, so half-made conditions never empty
  * the list.
  */
-export function QueryBuilder({ initial, onSearch }: QueryBuilderProps) {
+export function QueryBuilder({ initial, onSearch, family }: QueryBuilderProps) {
   const types = useTypes();
   const [result, setResult] = useState<FilterResult>({ filter: initial });
   const [attempted, setAttempted] = useState(false);
@@ -39,6 +42,7 @@ export function QueryBuilder({ initial, onSearch }: QueryBuilderProps) {
         initial={initial}
         types={types.data}
         title="Search"
+        family={family}
         onChange={(next) => {
           setAttempted(false);
           setResult(next);

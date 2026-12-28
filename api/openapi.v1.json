@@ -1572,7 +1572,7 @@
         "tags": [
           "CMDB"
         ],
-        "summary": "Configuration items, newest first; with q, the best matches by name and description (not paged).",
+        "summary": "Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.\u003Ckey\u003E.",
         "operationId": "ListConfigurationItems",
         "parameters": [
           {
@@ -1625,6 +1625,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
