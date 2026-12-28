@@ -34,6 +34,7 @@ const adminSections = [
       { to: "/roles", label: "Roles", permission: "roles.read" },
       { to: "/integrations", label: "Integrations", permission: "integrations.manage" },
       { to: "/metadata-package", label: "Packages", permission: "metadata.manage" },
+      { to: "/settings", label: "Settings", permission: "system.manage" },
       { to: "/audit", label: "Audit", permission: "audit.read" },
     ],
   },

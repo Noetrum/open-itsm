@@ -20,6 +20,7 @@ contexts=(
   "src/Modules/Noetrum.Modules.Notifications/Noetrum.Modules.Notifications.csproj NotificationsDbContext"
   "src/Modules/Noetrum.Modules.People/Noetrum.Modules.People.csproj PeopleDbContext"
   "src/Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj ServiceDeskDbContext"
+  "src/Modules/Noetrum.Modules.Settings/Noetrum.Modules.Settings.csproj SettingsDbContext"
   "src/Modules/Noetrum.Modules.Sla/Noetrum.Modules.Sla.csproj SlaDbContext"
 )
 

@@ -1,0 +1,85 @@
+import { useState } from "react";
+import { ApiError } from "@/api/client";
+import { fieldErrors } from "@/api/problems";
+import { useResetSystemSetting, useSaveSystemSetting, type SystemSetting } from "@/api/queries";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { FormRow } from "@/forms/FormRow";
+import { invalidProps } from "@/forms/invalidProps";
+import { parseSetting } from "./settingModel";
+
+function generalError(error: unknown): string | undefined {
+  if (error instanceof ApiError && error.status === 412) return "Someone else changed this setting. Reload the page to see their change, then save again.";
+  if (Object.keys(fieldErrors(error)).length > 0) return undefined;
+  return error instanceof Error ? error.message : undefined;
+}
+
+/** One setting with its own Save, so a mistake or conflict in one doesn't hold up the others. */
+export function SettingForm({ setting }: { setting: SystemSetting }) {
+  const [text, setText] = useState(String(setting.value));
+  const [mistake, setMistake] = useState<string>();
+  const save = useSaveSystemSetting();
+  const reset = useResetSystemSetting();
+  const id = `setting-${setting.key}`;
+  const message = mistake ?? fieldErrors(save.error)["value"];
+  const general = generalError(save.error) ?? generalError(reset.error);
+  const busy = save.isPending || reset.isPending;
+
+  return (
+    <Card>
+      <form
+        noValidate
+        aria-label={setting.name}
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          reset.reset();
+          const parsed = parseSetting(text, setting);
+          setMistake("error" in parsed ? parsed.error : undefined);
+          if ("value" in parsed) save.mutate({ key: setting.key, etag: setting.etag, value: parsed.value });
+        }}
+      >
+        <FormRow id={id} label={setting.name} message={message}>
+          <Input
+            id={id}
+            className="max-w-40"
+            inputMode="numeric"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            {...invalidProps(id, message, `${id}-hint`)}
+          />
+        </FormRow>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {setting.description} From {setting.minimum} to {setting.maximum}; the default is {setting.defaultValue}.
+        </p>
+        {general && (
+          <p role="alert" className="text-sm text-destructive">
+            {general}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" size="sm" disabled={busy}>
+            Save
+          </Button>
+          {setting.isCustomized && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                save.reset();
+                setMistake(undefined);
+                reset.mutate({ key: setting.key, etag: setting.etag });
+              }}
+            >
+              Reset to default
+            </Button>
+          )}
+          {setting.isCustomized && <Badge>Changed from default</Badge>}
+        </div>
+      </form>
+    </Card>
+  );
+}

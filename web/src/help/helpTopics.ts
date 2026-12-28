@@ -19,6 +19,7 @@ export const helpTopics = {
   webhooks: "integrations.md#webhooks",
   commands: "configuration.md#commands",
   metadataPackage: "configuration.md#moving-configuration-between-environments",
+  settings: "installation.md#settings-changed-in-the-app",
   emailIntake: "email-and-alerts.md#intake-log",
 } as const;
 

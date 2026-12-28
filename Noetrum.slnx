@@ -32,6 +32,8 @@
     <Project Path="src/Modules/Noetrum.Modules.People/Noetrum.Modules.People.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.ServiceDesk.Contracts/Noetrum.Modules.ServiceDesk.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.ServiceDesk/Noetrum.Modules.ServiceDesk.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Settings.Contracts/Noetrum.Modules.Settings.Contracts.csproj" />
+    <Project Path="src/Modules/Noetrum.Modules.Settings/Noetrum.Modules.Settings.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Sla.Contracts/Noetrum.Modules.Sla.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Cmdb.Contracts/Noetrum.Modules.Cmdb.Contracts.csproj" />
     <Project Path="src/Modules/Noetrum.Modules.Sla/Noetrum.Modules.Sla.csproj" />

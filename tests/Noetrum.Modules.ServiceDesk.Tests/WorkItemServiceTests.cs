@@ -9,6 +9,7 @@ using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Modules.Settings.Contracts;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
@@ -21,6 +22,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
     private readonly FakeTimeProvider _time = new(Actors.Now);
     private readonly FakeIdentity _identity = new();
     private readonly FakeTypeSchemaService _schemas = new();
+    private readonly FakeSystemSettings _settings = new();
     private readonly ServiceProvider _services;
 
     public WorkItemServiceTests()
@@ -34,6 +36,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
             .AddSingleton<IDirectory>(new FakeDirectory())
             .AddSingleton<ITypeSchemaService>(_schemas)
             .AddSingleton<IValueListReader>(new FakeValueListReader())
+            .AddSingleton<ISystemSettings>(_settings)
             .AddOptions()
             .AddDbContext<ServiceDeskDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton<IContactDirectory>(new FakeContactDirectory())
@@ -688,6 +691,23 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
         var result = await List(Manager, $$"""{"and":[{"<=":[{"var":"priority"},2]},{"==":[{"var":"assignmentGroupId"},"{{Ids.Network}}"]}]}""");
 
         Assert.Equal([urgent.Value!.Item.Id], result.Value!.Items.Select(i => i.Id));
+    }
+
+    [Fact]
+    public async Task Exports_over_the_limit_are_refused_rather_than_cut_short()
+    {
+        await Seed();
+        await Seed();
+        Task<WorkItemResult<IReadOnlyList<WorkItemDto>>> Export() => As(Manager, s => s.ExportAsync(new WorkItemQuery(null, null, null, null, null), Ct));
+
+        _settings.Values[ServiceDeskSettings.MaxExportRows] = 1;
+        var refused = await Export();
+        _settings.Values[ServiceDeskSettings.MaxExportRows] = 2;
+        var allowed = await Export();
+
+        Assert.Null(refused.Value);
+        Assert.NotNull(refused.Error);
+        Assert.Equal(2, allowed.Value!.Count);
     }
 
     [Fact]

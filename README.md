@@ -15,7 +15,7 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Cmdb (configuration items, relationships, work item links), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Cmdb (configuration items, relationships, work item links), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Settings (limits administrators change at runtime), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -743,8 +743,8 @@ the items they're about.
     `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item
     stays; that external id's next sync creates or links an item anew.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
-  and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`); past that, adding is refused
-  with 409.
+  and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`, or the
+  [system setting](#system-settings)); past that, adding is refused with 409.
 - **Vocabularies.** Statuses and relationship kinds may grow; show values you don't know as they
   are.
 
@@ -777,11 +777,21 @@ way (newest first).
 newest first. To read on, pass a page's `nextCursor` as `cursor` with the same `sort`; a page starts where the last one
 ended even if that item has changed since. `before` with `nextBefore` still pages the default order only.
 
+## System settings
+
+`GET /api/v1/settings` (`system.manage`) lists the limits that can change while the app runs, with their values,
+defaults and allowed ranges. `PUT /api/v1/settings/{key}` with `{ "value": 200 }` saves a value and `DELETE` resets it to
+the default; both need the setting's ETag in `If-Match`. A saved value wins over server configuration. It's read from
+the database whenever it's needed, so a change applies at once on every instance. Changes are audited as `settings.setting`.
+
+A module adds a setting by registering a `SystemSettingDefinition` and reading it through `ISystemSettings`, both in
+`Noetrum.Modules.Settings.Contracts`; it then appears in the API and on the Settings page.
+
 ## Exporting work items
 
 `GET /api/v1/work-items/export` returns the items the caller can read that match the list's filters
 (`filter`, `q`, `typeKey`, `coreType`, `status`) in the same `sort` order, as a CSV file. The **Export CSV** button on the Work items
-page sends the current view. An export holds at most 5,000 items; if more match, it's refused and the
+page sends the current view. An export holds at most 5,000 items (a [system setting](#system-settings)); if more match, it's refused and the
 filter needs narrowing, rather than being cut short silently. Text that a spreadsheet would run as a
 formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) gets a leading apostrophe. Each export is
 logged with its size.

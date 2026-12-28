@@ -25,6 +25,7 @@ public static class ServiceDeskModule
     public static IServiceCollection AddServiceDeskModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
+        services.AddSingleton(ServiceDeskSettings.ExportRows);
         services.TryAddScoped<WorkItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ApprovalPolicyUpgrades>());
         services.TryAddScoped<ApprovalStarter>();
