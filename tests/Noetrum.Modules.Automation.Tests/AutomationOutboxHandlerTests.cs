@@ -10,6 +10,7 @@ using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
 namespace Noetrum.Modules.Automation.Tests;
@@ -139,6 +140,27 @@ public sealed class AutomationOutboxHandlerTests : IAsyncDisposable
         Assert.Equal(id, call["id"]!.GetValue<Guid>());
         Assert.Empty(_items.Updates);
         Assert.Equal((RunStatus.Succeeded, 3), Assert.Single(await RunsAsync()) is var run ? (run.Status, run.CompletedActions) : default);
+    }
+
+    [Fact]
+    public async Task Every_run_adds_its_own_notes_when_the_clock_has_gone_back()
+    {
+        // Ids are consecutive while the clock is behind the last one issued, so neighbouring runs have neighbouring ids.
+        OrderedIds.Next(new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        await AddRuleAsync("two_notes", "incident", null, actions:
+        [
+            new AutomationActionDto(ActionKind.AddNote, Body: "First", Visibility: "Internal"),
+            new AutomationActionDto(ActionKind.AddNote, Body: "Second", Visibility: "Internal"),
+        ]);
+        var items = Enumerable.Range(0, 5).Select(_ => _items.Add("incident", "{}")).ToList();
+
+        foreach (var item in items)
+        {
+            await HandleAsync(Message(item));
+        }
+
+        Assert.Equal(items.SelectMany(i => new[] { (i, "First"), (i, "Second") }), _items.Notes.Select(n => (n.Id, n.Body)));
+        Assert.Equal(_items.Notes.Select(n => n.NoteId).Order(), _items.Notes.Select(n => n.NoteId));
     }
 
     [Fact]

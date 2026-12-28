@@ -38,4 +38,28 @@ public sealed class OrderedIdsTests
     {
         Assert.Equal(Guid.Parse(expected), OrderedIds.After(Guid.Parse(previous)));
     }
+
+    [Fact]
+    public void Reserved_ids_are_never_handed_out_again()
+    {
+        // A clock behind the last id makes every following id consecutive, the case where blocks could overlap.
+        OrderedIds.Next(At.AddHours(1));
+        var ids = new List<Guid>();
+        for (var i = 0; i < 100; i++)
+        {
+            var first = OrderedIds.Reserve(At, 5);
+            ids.AddRange(Enumerable.Range(0, 5).Select(n => OrderedIds.Offset(first, n)));
+            ids.Add(OrderedIds.Next(At));
+        }
+
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Equal(ids.Order(), ids);
+    }
+
+    [Fact]
+    public void An_empty_reservation_is_refused()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => OrderedIds.Reserve(At, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => OrderedIds.Offset(Guid.CreateVersion7(At), -1));
+    }
 }

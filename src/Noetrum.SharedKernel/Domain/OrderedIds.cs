@@ -14,30 +14,44 @@ public static class OrderedIds
     // The version nibble (bits 76-79) and the variant (bits 62-63) must survive the increment.
     private static readonly UInt128 FixedBits = ((UInt128)0xF << 76) | ((UInt128)0x3 << 62);
 
-    public static Guid Next(DateTimeOffset at)
+    public static Guid Next(DateTimeOffset at) => Reserve(at, 1);
+
+    /// <summary>
+    /// Takes <paramref name="count"/> consecutive ids that <see cref="Next"/> won't hand out again, and returns the first;
+    /// <see cref="Offset"/> gives the others. For ids that must be the same on a retry without being stored.
+    /// </summary>
+    public static Guid Reserve(DateTimeOffset at, int count)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         var candidate = ToNumber(Guid.CreateVersion7(at));
         lock (Gate)
         {
             if (candidate <= _last)
             {
-                candidate = Increment(_last);
+                candidate = Add(_last, 1);
             }
 
-            _last = candidate;
+            _last = Add(candidate, count - 1);
         }
 
         return FromNumber(candidate);
     }
 
     /// <summary>The smallest UUIDv7 greater than <paramref name="previous"/>: one more in its random bits.</summary>
-    public static Guid After(Guid previous) => FromNumber(Increment(ToNumber(previous)));
+    public static Guid After(Guid previous) => Offset(previous, 1);
 
-    // Adds one to the random bits only, carrying across the fixed version and variant bits.
-    private static UInt128 Increment(UInt128 value)
+    /// <summary>The id <paramref name="count"/> places after <paramref name="first"/>, counting in its random bits.</summary>
+    public static Guid Offset(Guid first, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        return FromNumber(Add(ToNumber(first), count));
+    }
+
+    // Adds to the random bits only, carrying across the fixed version and variant bits.
+    private static UInt128 Add(UInt128 value, int count)
     {
         var fixedPart = value & FixedBits;
-        var free = Compact(value & ~FixedBits) + 1;
+        var free = Compact(value & ~FixedBits) + (UInt128)count;
         return Expand(free) | fixedPart;
     }
 
