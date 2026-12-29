@@ -31,7 +31,7 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
         // Graph only sorts on a property that's also in the filter, hence the always-true date condition.
         var query = string.Create(CultureInfo.InvariantCulture,
             $"{MailboxPath(mailbox)}/mailFolders/inbox/messages?$filter=receivedDateTime ge 1900-01-01T00:00:00Z and isRead eq false&$orderby=receivedDateTime asc&$top={max}&$select=id,internetMessageId,subject,from,receivedDateTime");
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(mailbox.Graph.BaseUrl, query));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Settings(mailbox).BaseUrl, query));
         using var response = await SendAsync(mailbox, request, cancellationToken);
         var page = await ReadLimitedAsync<MessagePage>(response, MaxMessageBytes, cancellationToken)
             ?? throw new HttpRequestException($"Microsoft Graph returned an oversized message list for mailbox '{mailbox.Key}'.");
@@ -40,7 +40,7 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
         foreach (var listed in (page.Value ?? []).Where(m => !string.IsNullOrEmpty(m.Id)).Take(max))
         {
             using var detailRequest = new HttpRequestMessage(HttpMethod.Get,
-                new Uri(mailbox.Graph.BaseUrl, $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(listed.Id!)}?$select=body,internetMessageHeaders"));
+                new Uri(Settings(mailbox).BaseUrl, $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(listed.Id!)}?$select=body,internetMessageHeaders"));
             detailRequest.Headers.Add("Prefer", "outlook.body-content-type=\"text\"");
             using var detailResponse = await SendAsync(mailbox, detailRequest, cancellationToken);
             var detail = await ReadLimitedAsync<GraphMessage>(detailResponse, MaxMessageBytes, cancellationToken);
@@ -68,7 +68,7 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
     {
         ArgumentNullException.ThrowIfNull(mailbox);
         using var request = new HttpRequestMessage(HttpMethod.Patch,
-            new Uri(mailbox.Graph.BaseUrl, $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(providerId)}"))
+            new Uri(Settings(mailbox).BaseUrl, $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(providerId)}"))
         {
             Content = JsonContent.Create(new { isRead = true }),
         };
@@ -108,7 +108,7 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
             return cached.Token;
         }
 
-        var graph = mailbox.Graph;
+        var graph = Settings(mailbox);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["client_id"] = graph.ClientId,
@@ -164,7 +164,14 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
         return await JsonSerializer.DeserializeAsync<T>(buffer, Json, cancellationToken);
     }
 
-    private static string TokenKey(MailboxOptions mailbox) => $"{mailbox.Graph.Authority}|{mailbox.Graph.TenantId}|{mailbox.Graph.ClientId}";
+    private static string TokenKey(MailboxOptions mailbox)
+    {
+        var graph = Settings(mailbox);
+        return $"{graph.Authority}|{graph.TenantId}|{graph.ClientId}";
+    }
+
+    private static GraphMailboxOptions Settings(MailboxOptions mailbox) =>
+        mailbox.Graph ?? throw new InvalidOperationException($"Mailbox '{mailbox.Key}' has no Graph settings.");
 
     [LoggerMessage(EventId = 11000, Level = LogLevel.Debug, Message = "Fetched {Count} unread messages from mailbox {MailboxKey}")]
     private static partial void LogFetched(ILogger logger, string mailboxKey, int count);

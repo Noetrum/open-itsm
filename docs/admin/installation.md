@@ -2,7 +2,7 @@
 
 Noetrum is one ASP.NET Core application (the API, which also serves the web app) backed by PostgreSQL, plus an
 OpenID Connect identity provider you already run or choose. Optional: an SMTP relay for outgoing email and a
-Microsoft 365 mailbox for email intake.
+Microsoft 365 or IMAP mailbox for email intake.
 
 ## Try it locally
 

@@ -21,7 +21,7 @@ they get by email in their notification preferences. Sent and failed emails are 
 ## Email intake
 
 Email intake turns mail sent to a service desk mailbox into tickets, and replies into notes on them. It reads unread
-messages in the inbox of Microsoft 365 mailboxes through Microsoft Graph, marks them read once processed, and is off
+messages in Microsoft 365 mailboxes through Microsoft Graph, or in other mailboxes over IMAP, marks them read once processed, and is off
 by default.
 
 ### How a message is handled
@@ -66,6 +66,26 @@ EmailIntake__Mailboxes__0__Graph__ClientSecret=<secret>
 
 The app registration needs the Graph application permission `Mail.ReadWrite`, which you should restrict to the
 service desk mailboxes with an Exchange application access policy.
+
+For a mailbox on another mail server, use IMAP instead of `Graph`:
+
+```bash
+EmailIntake__Mailboxes__1__Key=plant
+EmailIntake__Mailboxes__1__Address=plant@example.com
+EmailIntake__Mailboxes__1__Imap__Host=imap.example.com
+EmailIntake__Mailboxes__1__Imap__Username=plant@example.com
+EmailIntake__Mailboxes__1__Imap__Password=<secret>
+EmailIntake__Mailboxes__1__SenderVerification__AuthServId=mx.example.com
+```
+
+- The connection is always encrypted: TLS on port 993, or `Imap__Security=StartTls` with `Imap__Port=143`. The server's
+  certificate must be trusted by the machine Noetrum runs on. If your private certificate authority publishes no
+  revocation list, set `Imap__CheckCertificateRevocation=false`.
+- An IMAP mailbox needs its own `SenderVerification` section, with the settings from the table above. It replaces the
+  general one for that mailbox. Don't use `UseTopmostHeader` or `TrustExchangeInternal` unless your mail server always
+  adds or removes those headers itself: otherwise anyone could raise items as someone else.
+- Only the inbox is read, unless you name another folder in `Imap__Folder`. The account must be able to mark mail read.
+- Sign-in is by user name and password; OAuth isn't supported. For Exchange Online, use Graph.
 
 ### Intake log
 

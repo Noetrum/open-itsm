@@ -15,7 +15,7 @@ public sealed record MailboxMessage(
     DateTimeOffset ReceivedAt,
     bool TooLarge = false);
 
-/// <summary>Reads a mailbox. Implementations: Microsoft Graph (IMAP can follow).</summary>
+/// <summary>Reads a mailbox. Implementations: Microsoft Graph and IMAP, chosen per mailbox by <see cref="MailboxClientSelector"/>.</summary>
 public interface IMailboxClient
 {
     /// <summary>Unread messages, oldest first, at most <paramref name="max"/>.</summary>

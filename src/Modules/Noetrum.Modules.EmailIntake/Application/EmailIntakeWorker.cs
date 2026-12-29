@@ -38,7 +38,7 @@ public sealed partial class EmailIntakeWorker(
             return;
         }
 
-        if (settings.SenderVerification.AllowUnverifiedSenders)
+        if (settings.AllowsUnverifiedSenders)
         {
             LogUnverifiedAllowed(logger);
         }
@@ -86,7 +86,7 @@ public sealed partial class EmailIntakeWorker(
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                // One mailbox failing (Graph refusing access, the database briefly down) mustn't stop the others.
+                // One mailbox failing (the server refusing access, the database briefly down) mustn't stop the others.
                 LogMailboxFailed(logger, ex, mailbox.Key);
             }
         }

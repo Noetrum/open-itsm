@@ -196,12 +196,12 @@ Built in milestones:
      and by email) and `CallWebhook` (one webhook whose owner opted in to `automation.webhook`,
      through the signed delivery pipeline). Notifications and webhook calls are queued with the
      run's progress, so each is sent exactly once. Web: editors for the new actions.
-6. **Email to ticket** (built for Microsoft 365): Microsoft 365 mailboxes read through Graph.
+6. **Email to ticket** (built): Microsoft 365 mailboxes read through Graph, others over IMAP.
    New mail from a verified sender (DMARC by the receiving system, or Exchange-internal) who
    matches one active person raises an item for them. A reply with `[NUMBER]` in the subject adds
    the new text as a public note, if the sender is the item's requester. Includes a loop guard,
    an hourly limit per sender, an idempotent processing log with retention, and an advisory lock
-   per mailbox. Administrators can view the log. IMAP mailboxes follow in Phase 4.
+   per mailbox. Administrators can view the log.
 7. **Self-service portal** (built): `/portal` in the web app. A catalog of the concrete types under
    Incident ("Report an issue") and Service Request ("Request something"), including derived
    types; the type's form with its rules; "My requests" with status; a request page with the
@@ -287,7 +287,7 @@ Built in milestones:
   on a directory sync API that other directories can use too. The Intune connector (built) syncs computers, phones and
   tablets with their users, and notices devices that are gone. The Teams and Slack connector (built) posts ticket news to
   channels. The Jira connector (built) sends tickets to other teams' projects and shows the issue's status on the ticket.
-- IMAP mailboxes for email to ticket (needs a mail library).
+- IMAP mailboxes for email to ticket (built, with MailKit).
 - A system settings page (built), where administrators change limits such as links per ticket and the CSV export cap, with
   their own permission and an audit trail.
 - Reminders before certificates, warranties and support contracts recorded in the CMDB expire (built), to the

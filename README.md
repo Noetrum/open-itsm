@@ -1060,8 +1060,8 @@ with `sla.manage` (Configuration Admin and Service Desk Manager); updates and de
 
 ## Email to ticket
 
-Noetrum can read Microsoft 365 mailboxes through Microsoft Graph. A new email raises a work item
-for its sender. A reply whose subject carries the item's number, such as
+Noetrum can read Microsoft 365 mailboxes through Microsoft Graph, and other mailboxes over IMAP. A
+new email raises a work item for its sender. A reply whose subject carries the item's number, such as
 `RE: [INC000123] VPN drops`, becomes a public note on that item. Notification emails already use
 that subject format, so people can simply reply to them.
 
@@ -1109,7 +1109,7 @@ audit log, to see why a message did or didn't become a ticket.
 **Failures.**
 
 - Text is cleaned before it's stored: no control characters, and cut between whole characters.
-- Messages over 4 MiB aren't read; they're refused.
+- Messages with over 4 MiB of text aren't read; they're refused. Attachments don't count, and aren't kept.
 - A message that fails in three polls running is recorded as `Failed` and marked read, so it can't
   block the mailbox. If the database is unavailable, the poll stops instead.
 - One mailbox failing doesn't stop the others.
@@ -1157,7 +1157,32 @@ in the tenant.
 | `TrustExchangeInternal` | Mail Exchange marks as sent inside your organization (`X-MS-Exchange-Organization-AuthAs: Internal`) |
 | `AllowUnverifiedSenders` | Any From address. Development only: anyone could raise items as anyone. It logs a warning |
 
-IMAP mailboxes are planned.
+**IMAP mailboxes.** Give the mailbox an `Imap` section instead of `Graph`, and its own
+`SenderVerification`:
+
+```json
+{
+  "Key": "plant",
+  "Address": "plant@example.com",
+  "Imap": { "Host": "imap.example.com", "Username": "plant@example.com", "Password": "…" },
+  "SenderVerification": { "AuthServId": "mx.example.com" }
+}
+```
+
+| Setting (`Imap`) | Default | Meaning |
+|---------|---------|---------|
+| `Host`, `Port` | port `993` | The IMAP server |
+| `Security` | `Tls` | `Tls`, or `StartTls` (usually port 143). There is no unencrypted option |
+| `CheckCertificateRevocation` | `true` | Turn off only for a private certificate authority that publishes no revocation list |
+| `Username`, `Password` | | The account. Keep the password in a secret store or environment variable |
+| `Folder` | `INBOX` | The folder to read. The account must be able to mark its messages read |
+
+- `SenderVerification` on a mailbox replaces the general one as a whole. IMAP mailboxes must have their
+  own: a header that proves the sender in Exchange Online can be written by anyone in mail another
+  server received. Most mail servers need `AuthServId`. Any mailbox can have its own section.
+- Only password sign-in is supported, not OAuth. Use Graph for Exchange Online, which doesn't accept
+  passwords over IMAP.
+- Mail with several From addresses is refused. HTML-only mail is turned into plain text.
 
 ## Development
 
