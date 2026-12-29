@@ -19324,6 +19324,18 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "sort": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "groupBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19341,6 +19353,18 @@
             "type": "string"
           },
           "search": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sort": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "groupBy": {
             "type": [
               "null",
               "string"

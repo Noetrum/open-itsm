@@ -4097,11 +4097,15 @@ export interface components {
             search: null | string;
             /** Format: date-time */
             updatedAt: string;
+            sort?: null | string;
+            groupBy?: null | string;
         };
         SaveViewRequest: {
             name: string;
             filter: string;
             search?: null | string;
+            sort?: null | string;
+            groupBy?: null | string;
         };
         SetClientPermissionsRequest: {
             permissions: null | string[];

@@ -294,6 +294,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             view.Property(v => v.Name).HasMaxLength(SavedView.NameMaxLength);
             view.Property(v => v.Filter).HasMaxLength(Application.WorkItemFilter.MaxLength);
             view.Property(v => v.Search).HasMaxLength(Application.WorkItemService.SearchMaxLength);
+            view.Property(v => v.Sort).HasMaxLength(SavedView.FieldMaxLength);
+            view.Property(v => v.GroupBy).HasMaxLength(SavedView.FieldMaxLength);
             view.HasIndex(v => new { v.OwnerId, v.Name }).IsUnique();
         });
 

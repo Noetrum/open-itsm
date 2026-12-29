@@ -102,6 +102,14 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         var stale = await CreateAsync(owner, "Stale", """{"<":[{"var":"updatedAt"},{"ago":[3,"days"]}]}""");
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/v1/work-items?filter={Uri.EscapeDataString(stale.Filter)}")).StatusCode);
 
+        // How the list is laid out is checked too, and comes back as saved.
+        var badLayout = await (await owner.PostAsync(Views, new { name = "Layout", filter = OpenFilter, sort = "-description", groupBy = "title" })).Content.ReadAsStringAsync(Ct);
+        Assert.Contains("\"sort\"", badLayout, StringComparison.Ordinal);
+        Assert.Contains("\"groupBy\"", badLayout, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Created, (await owner.PostAsync(Views, new { name = "Layout", filter = OpenFilter, sort = "-priority", groupBy = "status" })).StatusCode);
+        var layout = Assert.Single(await owner.GetJsonAsync<List<SavedViewDto>>(Views), v => v.Name == "Layout");
+        Assert.Equal(("-priority", "status"), (layout.Sort, layout.GroupBy));
+
         await CreateAsync(owner, "Mine");
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsync(Views, new { name = "Mine", filter = OpenFilter })).StatusCode);
     }
