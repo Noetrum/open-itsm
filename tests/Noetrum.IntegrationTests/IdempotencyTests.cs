@@ -15,6 +15,8 @@ public sealed class IdempotencyTests : IClassFixture<PostgresFixture>, IDisposab
 {
     private const string Url = "/api/v1/work-items";
 
+    private static readonly string[] WorkItemCreated = ["workitem.created"];
+
     private readonly PostgresFixture _postgres;
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly NoetrumFactory? _factory;
@@ -211,6 +213,66 @@ public sealed class IdempotencyTests : IClassFixture<PostgresFixture>, IDisposab
     }
 
     [Fact]
+    public async Task New_api_keys_are_never_stored_and_a_repeat_issues_no_second_key()
+    {
+        _postgres.SkipIfUnavailable();
+        var root = new ApiClient(_http!, IntegrationFactory.RootSubject);
+        var clientId = $"client-{Guid.NewGuid():N}";
+        await IntegrationClientSetup.RegisterAsync(root, clientId);
+        var url = $"/api/v1/integrations/clients/{clientId}/api-keys";
+        var body = new { name = "Sync", expiresAt = _time.GetUtcNow().AddDays(30) };
+        var key = NewKey();
+
+        var first = await root.PostAsync(url, body, key);
+        var second = await root.PostAsync(url, body, key);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.StartsWith("nk_", (await first.Content.ReadFromJsonAsync<JsonObject>(Ct))!["key"]!.GetValue<string>(), StringComparison.Ordinal);
+        await AssertRepeatRefusedAsync(second, key);
+        Assert.Single(await root.GetJsonAsync<JsonArray>(url));
+    }
+
+    [Fact]
+    public async Task Webhook_secrets_are_never_stored_on_creation_or_rotation()
+    {
+        _postgres.SkipIfUnavailable();
+        var root = new ApiClient(_http!, IntegrationFactory.RootSubject);
+        var clientId = $"client-{Guid.NewGuid():N}";
+        await IntegrationClientSetup.RegisterAsync(root, clientId);
+        const string url = "/api/v1/integrations/webhooks";
+        var body = new { clientId, name = "Receiver", url = "https://hooks.example.com/x", eventTypes = WorkItemCreated };
+        var createKey = NewKey();
+
+        var created = await root.PostAsync(url, body, createKey);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        await AssertRepeatRefusedAsync(await root.PostAsync(url, body, createKey), createKey);
+
+        var rotateKey = NewKey();
+        Task<HttpResponseMessage> RotateAsync() => root.SendHeadersAsync(
+            HttpMethod.Post, $"{created.Headers.Location}/rotate-secret", null,
+            ("If-Match", created.Headers.ETag!.ToString()), (IdempotencyHeaders.Key, rotateKey));
+        Assert.Equal(HttpStatusCode.OK, (await RotateAsync()).StatusCode);
+        await AssertRepeatRefusedAsync(await RotateAsync(), rotateKey);
+    }
+
+    [Fact]
+    public async Task Errors_from_endpoints_that_return_secrets_are_still_replayed()
+    {
+        _postgres.SkipIfUnavailable();
+        var root = new ApiClient(_http!, IntegrationFactory.RootSubject);
+        var url = $"/api/v1/integrations/clients/missing-{Guid.NewGuid():N}/api-keys";
+        var body = new { name = "Sync", expiresAt = _time.GetUtcNow().AddDays(30) };
+        var key = NewKey();
+
+        var first = await root.PostAsync(url, body, key);
+        var second = await root.PostAsync(url, body, key);
+
+        Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, second.StatusCode);
+        Assert.True(second.Headers.Contains(IdempotencyHeaders.Replayed));
+    }
+
+    [Fact]
     public async Task Unauthorized_requests_never_reserve_a_key()
     {
         _postgres.SkipIfUnavailable();
@@ -224,6 +286,18 @@ public sealed class IdempotencyTests : IClassFixture<PostgresFixture>, IDisposab
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.False(await KeyExistsAsync("alice", key));
+    }
+
+    private async Task AssertRepeatRefusedAsync(HttpResponseMessage repeat, string key)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, repeat.StatusCode);
+        Assert.Contains("shown only once", await repeat.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdempotencyDbContext>();
+        var record = await db.Records.AsNoTracking().SingleAsync(r => r.Scope == IntegrationFactory.RootSubject && r.Key == key, Ct);
+        Assert.NotNull(record.StatusCode);
+        Assert.Empty(record.Body!);
     }
 
     private async Task SeedInProgressAsync(string subject, string key, string body)

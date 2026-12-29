@@ -1,8 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Authorization;
-
+using Noetrum.Modules.Integrations;
 using Noetrum.Testing;
 
 namespace Noetrum.Host.Tests;
@@ -38,6 +39,28 @@ public sealed class EndpointAuthorizationCoverageTests
                 Assert.True(catalog.TryGet(permission.Permission, out _), $"Endpoint '{endpoint.DisplayName}' requires unknown permission '{permission.Permission}'.");
             }
         }
+    }
+
+    /// <summary>
+    /// A shown-once secret must not end up in the idempotency store. An endpoint that returns a new kind of
+    /// secret needs <c>ReturnsSecret()</c> and an entry here.
+    /// </summary>
+    [Fact]
+    public void Endpoints_that_return_secrets_are_marked()
+    {
+        using var factory = new NoetrumFactory();
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
+
+        static string? Name(RouteEndpoint endpoint) => endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName;
+        var marked = endpoints.Where(e => e.Metadata.GetMetadata<ReturnsSecretMetadata>() is not null).Select(Name).Order(StringComparer.Ordinal);
+        var returning = endpoints
+            .Where(e => e.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Any(m =>
+                m.Type is { } type && (type == typeof(CreatedApiKeyDto) || type.GetProperty("Secret") is not null)))
+            .Select(Name).Order(StringComparer.Ordinal);
+
+        string[] expected = ["CreateApiKey", "CreateWebhook", "RotateWebhookSecret"];
+        Assert.Equal(expected, marked);
+        Assert.Equal(expected, returning);
     }
 
     [Fact]

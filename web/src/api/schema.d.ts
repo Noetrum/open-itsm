@@ -7750,7 +7750,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                /** @description Makes the request safe to retry. The response holds a secret, so it isn't stored: once the request has succeeded, repeats with the same key and body within 24 hours return 409. Reusing a key for a different request returns 422. */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -7867,7 +7867,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                /** @description Makes the request safe to retry. The response holds a secret, so it isn't stored: once the request has succeeded, repeats with the same key and body within 24 hours return 409. Reusing a key for a different request returns 422. */
                 "Idempotency-Key"?: string;
             };
             path?: never;
@@ -8037,7 +8037,7 @@ export interface operations {
             query?: never;
             header?: {
                 "If-Match"?: string;
-                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                /** @description Makes the request safe to retry. The response holds a secret, so it isn't stored: once the request has succeeded, repeats with the same key and body within 24 hours return 409. Reusing a key for a different request returns 422. */
                 "Idempotency-Key"?: string;
             };
             path: {

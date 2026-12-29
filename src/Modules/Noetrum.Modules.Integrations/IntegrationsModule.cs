@@ -138,7 +138,8 @@ public static class IntegrationsModule
         clients.MapPost("/{clientId}/api-keys", IntegrationClientEndpoints.CreateKey)
             .WithName("CreateApiKey")
             .WithSummary("Issue an API key, shown once. Keys expire within 365 days; send them as 'Authorization: Bearer nk_...'.")
-            .RequirePermission(CorePermissions.IntegrationsManage);
+            .RequirePermission(CorePermissions.IntegrationsManage)
+            .ReturnsSecret();
 
         clients.MapDelete("/{clientId}/api-keys/{id:guid}", IntegrationClientEndpoints.RevokeKey)
             .WithName("RevokeApiKey")
@@ -155,7 +156,8 @@ public static class IntegrationsModule
         webhooks.MapPost("/", WebhookEndpoints.Create)
             .WithName("CreateWebhook")
             .WithSummary("Send a client's chosen events to an HTTPS endpoint as signed CloudEvents. The signing secret is shown once. Nothing is sent unless the client holds events.read.")
-            .RequirePermission(CorePermissions.IntegrationsManage);
+            .RequirePermission(CorePermissions.IntegrationsManage)
+            .ReturnsSecret();
 
         webhooks.MapGet("/{id:guid}", WebhookEndpoints.Get)
             .WithName("GetWebhook")
@@ -175,7 +177,8 @@ public static class IntegrationsModule
         webhooks.MapPost("/{id:guid}/rotate-secret", WebhookEndpoints.RotateSecret)
             .WithName("RotateWebhookSecret")
             .WithSummary("Replace the signing secret, shown once. The old secret stops working at once. Requires If-Match.")
-            .RequirePermission(CorePermissions.IntegrationsManage);
+            .RequirePermission(CorePermissions.IntegrationsManage)
+            .ReturnsSecret();
 
         webhooks.MapGet("/{id:guid}/deliveries", WebhookEndpoints.ListDeliveries)
             .WithName("ListWebhookDeliveries")

@@ -50,7 +50,7 @@ never deleted automatically.
 | Sent and failed emails | 14 days | `Notifications__Email__Retention` |
 | Email intake log | 30 days | `EmailIntake__Retention` |
 | Events and webhook deliveries | 30 days | `Integrations__Events__Retention` |
-| Idempotency keys | 24 hours | `Idempotency__Retention` |
+| Idempotency keys, with the response to repeat (never one that holds a new API key or webhook secret) | 24 hours | `Idempotency__Retention` |
 
 ## Backups
 
