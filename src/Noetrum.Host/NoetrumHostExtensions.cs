@@ -73,7 +73,9 @@ public static class NoetrumHostExtensions
         // One entry point: API keys ("Bearer nk_...") go to the Integrations module's handler, everything else is a JWT.
         services.AddAuthentication(CallerScheme)
             .AddPolicyScheme(CallerScheme, "Token or API key", options =>
-                options.ForwardDefaultSelector = context => ApiKeyAuthentication.IsApiKeyRequest(context) ? ApiKeyAuthentication.SchemeName : JwtBearerDefaults.AuthenticationScheme)
+                options.ForwardDefaultSelector = context => ApiKeyAuthentication.IsApiKeyRequest(context) || ApiKeyAuthentication.ShouldAskForKey(context)
+                    ? ApiKeyAuthentication.SchemeName
+                    : JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<IOptions<OidcOptions>>((jwt, oidc) =>

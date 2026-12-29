@@ -12,6 +12,7 @@ using Noetrum.Modules.ServiceDesk.Api;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
+using Noetrum.Modules.ServiceDesk.OData;
 using Noetrum.Persistence;
 using Noetrum.Persistence.SampleData;
 using Noetrum.SharedKernel.Outbox;
@@ -201,6 +202,8 @@ public static class ServiceDeskModule
             .WithName("DeleteSavedView")
             .WithSummary("Delete one of your saved views.")
             .RequirePermission(CorePermissions.WorkItemsRead);
+
+        api.MapODataEndpoints();
 
         api.MapGet("/reports/work-items", ReportEndpoints.Summary)
             .WithTags("Reports")

@@ -128,7 +128,10 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
             services.AddAuthentication()
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { })
                 .AddPolicyScheme(TestCallerScheme, "Test headers or API key", options =>
-                    options.ForwardDefaultSelector = context => ApiKeyAuthentication.IsApiKeyRequest(context) ? ApiKeyAuthentication.SchemeName : TestAuthHandler.SchemeName);
+                    options.ForwardDefaultSelector = context =>
+                        ApiKeyAuthentication.IsApiKeyRequest(context) || (ApiKeyAuthentication.ShouldAskForKey(context) && !context.Request.Headers.ContainsKey(TestAuthHandler.SubjectHeader))
+                            ? ApiKeyAuthentication.SchemeName
+                            : TestAuthHandler.SchemeName);
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.DefaultScheme = TestCallerScheme;

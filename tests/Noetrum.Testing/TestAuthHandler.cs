@@ -14,10 +14,11 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "Test";
+    public const string SubjectHeader = "X-Test-Subject";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.Headers.TryGetValue("X-Test-Subject", out var subject))
+        if (!Request.Headers.TryGetValue(SubjectHeader, out var subject))
         {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
