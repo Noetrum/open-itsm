@@ -515,27 +515,6 @@ public sealed class WebhooksTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Contains("can't be decrypted", delivery.LastError, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Without_a_key_no_secret_is_created_or_replaced()
-    {
-        _postgres.SkipIfUnavailable();
-        var clientId = await RegisterAsync(EventsRead);
-        var existing = await CreateWebhookAsync(clientId, UniqueUrl(), OnCreated);
-        using var factory = IntegrationFactory.Create(_postgres.ConnectionString!).WithSetting("Integrations:Webhooks:SecretKey", "");
-        using var http = factory.CreateClient();
-        var root = new ApiClient(http, IntegrationFactory.RootSubject);
-        const string webhooks = "/api/v1/integrations/webhooks";
-
-        var created = await root.PostAsync(webhooks, new { clientId, name = "Refused", url = UniqueUrl(), eventTypes = OnCreated });
-        var etag = (await root.GetAsync($"{webhooks}/{existing.Webhook.Id}")).Headers.ETag!.ToString();
-        var rotated = await root.SendIfMatchAsync(HttpMethod.Post, $"{webhooks}/{existing.Webhook.Id}/rotate-secret", null, etag);
-
-        Assert.Equal(HttpStatusCode.Conflict, created.StatusCode);
-        Assert.Contains("Integrations:Webhooks:SecretKey", await created.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
-        Assert.Equal(HttpStatusCode.Conflict, rotated.StatusCode);
-        Assert.Single(await root.GetJsonAsync<List<WebhookDto>>($"{webhooks}?clientId={clientId}"));
-    }
-
     private async Task<string> StoredSecretAsync(Guid webhookId)
     {
         await using var scope = _factory!.Services.CreateAsyncScope();

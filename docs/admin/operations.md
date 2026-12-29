@@ -68,11 +68,11 @@ openssl rand -base64 32                              # generate it once and keep
 Integrations__Webhooks__SecretKey=<the key>          # the same on every instance
 ```
 
-- **Without a key**, creating a webhook or rotating its secret is refused. Existing webhooks keep working, but secrets
-  stored by an earlier version stay unencrypted, and a warning is logged at startup.
-- **When upgrading**, set the key once every instance runs the new version: older versions can't read encrypted
-  secrets. The first start with the key encrypts the existing ones. Backups made before that still hold plain secrets, so
-  rotate the secrets if those backups may have been exposed.
+- **The key is required**, even if you don't use webhooks: without a valid one, the app stops at startup.
+- **When upgrading** from a version without this setting, set the key before you start the new version. Its first start
+  encrypts the existing secrets, which older versions can't read, so stop older instances first. If one keeps running, the
+  webhooks it tries to send fail until it's stopped. Backups made before the upgrade still hold plain secrets, so rotate
+  the secrets if those backups may have been exposed.
 - **To change the key**, put the new one in `SecretKey` and the old one in
   `Integrations__Webhooks__PreviousSecretKeys__0`. With several instances, first add the new key as a previous key
   everywhere, so each can read what the others write. Startup re-encrypts every secret; remove the old key after the log

@@ -82,11 +82,6 @@ public sealed class WebhookService(
             return IntegrationsError.Invalid("clientId", $"A client can have at most {MaxWebhooksPerClient} webhooks.");
         }
 
-        if (MissingKeyError() is { } missingKey)
-        {
-            return missingKey;
-        }
-
         var now = timeProvider.GetUtcNow();
         var id = OrderedIds.Next(now);
         var secret = WebhookSignatures.NewSecret();
@@ -156,11 +151,6 @@ public sealed class WebhookService(
             return error ?? NotFound(id);
         }
 
-        if (MissingKeyError() is { } missingKey)
-        {
-            return missingKey;
-        }
-
         var secret = WebhookSignatures.NewSecret();
         webhook.RotateSecret(protector.Protect(id, secret), timeProvider.GetUtcNow());
         if (await SaveAsync(id, cancellationToken) is { } saveError)
@@ -170,18 +160,6 @@ public sealed class WebhookService(
 
         Log.WebhookChanged(logger, id, clientId, "secret rotated");
         return new Versioned<WebhookSecretDto>(new WebhookSecretDto(secret), webhook.Version);
-    }
-
-    /// <summary>A new secret is never stored unencrypted, so without a key there can't be one.</summary>
-    private IntegrationsError? MissingKeyError()
-    {
-        if (protector.HasKey)
-        {
-            return null;
-        }
-
-        Log.WebhookSecretKeyMissing(logger);
-        return IntegrationsError.Conflict("Webhook secrets can't be encrypted yet. Ask an operator to set Integrations:Webhooks:SecretKey on the server.");
     }
 
     public async Task<IntegrationsResult<IReadOnlyList<WebhookDeliveryDto>>> ListDeliveriesAsync(

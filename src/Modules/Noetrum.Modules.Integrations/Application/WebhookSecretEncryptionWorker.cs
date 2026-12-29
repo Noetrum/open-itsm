@@ -8,7 +8,7 @@ using Noetrum.Modules.Integrations.Data;
 namespace Noetrum.Modules.Integrations.Application;
 
 /// <summary>
-/// Once at startup, encrypts webhook secrets stored before a key was set, and re-encrypts those under a previous
+/// Once at startup, encrypts webhook secrets stored by versions that didn't encrypt them, and re-encrypts those under a previous
 /// key. Safe to run on several instances: each row changes only if it still holds the value that was read.
 /// </summary>
 public sealed partial class WebhookSecretEncryptionWorker(
@@ -21,12 +21,6 @@ public sealed partial class WebhookSecretEncryptionWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!protector.HasKey)
-        {
-            LogNoKey(logger);
-            return;
-        }
-
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -78,9 +72,6 @@ public sealed partial class WebhookSecretEncryptionWorker(
         LogDone(logger, encrypted, webhooks.Count);
         return encrypted;
     }
-
-    [LoggerMessage(EventId = 7060, Level = LogLevel.Warning, Message = "Integrations:Webhooks:SecretKey isn't set: webhooks can't be created or get a new secret, and any existing plain secrets stay unencrypted")]
-    private static partial void LogNoKey(ILogger logger);
 
     [LoggerMessage(EventId = 7061, Level = LogLevel.Information, Message = "Encrypted {Count} of {Total} webhook secrets with the current key")]
     private static partial void LogDone(ILogger logger, int count, int total);

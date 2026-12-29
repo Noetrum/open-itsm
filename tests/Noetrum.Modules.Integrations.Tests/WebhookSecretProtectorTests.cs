@@ -12,7 +12,7 @@ public sealed class WebhookSecretProtectorTests
 
     private static string Key(byte value) => Convert.ToBase64String(Enumerable.Repeat(value, WebhookSecretProtector.KeyBytes).ToArray());
 
-    private static WebhookSecretProtector Create(string? key, params string[] previous) =>
+    private static WebhookSecretProtector Create(string key, params string[] previous) =>
         new(new FixedOptions(new IntegrationsOptions { Webhooks = { SecretKey = key, PreviousSecretKeys = previous } }));
 
     [Fact]
@@ -73,16 +73,13 @@ public sealed class WebhookSecretProtectorTests
         Assert.Throws<CryptographicException>(() => Create(KeyB).Unprotect(WebhookId, stored));
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void Without_a_key_nothing_is_protected_but_plain_values_still_open(string? key)
+    [Fact]
+    public void Plain_values_from_earlier_versions_open_but_are_not_current()
     {
-        var protector = Create(key);
+        var protector = Create(KeyA);
 
-        Assert.False(protector.HasKey);
-        Assert.Throws<InvalidOperationException>(() => protector.Protect(WebhookId, "whsec_x"));
         Assert.Equal("whsec_x", protector.Unprotect(WebhookId, "whsec_x"));
+        Assert.False(protector.IsCurrent("whsec_x"));
     }
 
     private sealed class FixedOptions(IntegrationsOptions value) : IOptionsMonitor<IntegrationsOptions>

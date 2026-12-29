@@ -78,17 +78,16 @@ public sealed class WebhookOptions
     public string[] AllowedPrivateNetworks { get; set; } = [];
 
     /// <summary>
-    /// Encrypts signing secrets in the database: 32 random bytes, base64. Supply through a secret store or environment
-    /// variable, never in a committed settings file. Without it, webhooks can't be created or get a new secret.
+    /// Required. Encrypts signing secrets in the database: 32 random bytes, base64. Supply through a secret store or environment
+    /// variable, never in a committed settings file.
     /// </summary>
-    public string? SecretKey { get; set; }
+    public string SecretKey { get; set; } = string.Empty;
 
     /// <summary>Earlier keys, still accepted for decryption while startup re-encrypts secrets with <see cref="SecretKey"/>.</summary>
     public string[] PreviousSecretKeys { get; set; } = [];
 
     internal bool HasValidKeys() =>
-        (string.IsNullOrEmpty(SecretKey) || Application.WebhookSecretProtector.IsValidKey(SecretKey))
-        && PreviousSecretKeys.All(Application.WebhookSecretProtector.IsValidKey);
+        Application.WebhookSecretProtector.IsValidKey(SecretKey) && PreviousSecretKeys.All(Application.WebhookSecretProtector.IsValidKey);
 
     internal bool IsValid() =>
         PollInterval > TimeSpan.Zero && BatchSize is > 0 and <= 200 && MaxAttempts is > 0 and <= 50

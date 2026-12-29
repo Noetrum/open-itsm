@@ -17,9 +17,6 @@ public sealed class WebhookSecretProtector(IOptionsMonitor<IntegrationsOptions> 
     private static readonly int NonceBytes = AesGcm.NonceByteSizes.MaxSize;
     private static readonly int TagBytes = AesGcm.TagByteSizes.MaxSize;
 
-    /// <summary>False until an operator sets a key. Secrets are then neither created nor replaced.</summary>
-    public bool HasKey => !string.IsNullOrEmpty(options.CurrentValue.Webhooks.SecretKey);
-
     public string Protect(Guid webhookId, string secret)
     {
         ArgumentException.ThrowIfNullOrEmpty(secret);
@@ -34,7 +31,7 @@ public sealed class WebhookSecretProtector(IOptionsMonitor<IntegrationsOptions> 
         return $"{Marker}{KeyId(key)}:{Convert.ToBase64String(sealedBytes)}";
     }
 
-    /// <summary>The secret to sign with. Values from before encryption was set up are returned as they are.</summary>
+    /// <summary>The secret to sign with. Values from before secrets were encrypted are returned as they are.</summary>
     /// <exception cref="CryptographicException">No configured key opens the value, or it was changed or moved.</exception>
     public string Unprotect(Guid webhookId, string stored)
     {
@@ -84,14 +81,12 @@ public sealed class WebhookSecretProtector(IOptionsMonitor<IntegrationsOptions> 
         return key is not null && Convert.TryFromBase64String(key, bytes, out var length) && length == KeyBytes;
     }
 
-    private byte[] CurrentKey() => HasKey
-        ? Convert.FromBase64String(options.CurrentValue.Webhooks.SecretKey!)
-        : throw new InvalidOperationException("Integrations:Webhooks:SecretKey isn't set.");
+    private byte[] CurrentKey() => Convert.FromBase64String(options.CurrentValue.Webhooks.SecretKey);
 
     private IEnumerable<byte[]> ConfiguredKeys()
     {
         var settings = options.CurrentValue.Webhooks;
-        return (HasKey ? [settings.SecretKey!, .. settings.PreviousSecretKeys] : settings.PreviousSecretKeys).Select(Convert.FromBase64String);
+        return settings.PreviousSecretKeys.Prepend(settings.SecretKey).Select(Convert.FromBase64String);
     }
 
     /// <summary>Tells keys apart. The key is random, so part of its hash reveals nothing useful about it.</summary>
