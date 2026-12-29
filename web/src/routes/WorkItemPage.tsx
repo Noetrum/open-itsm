@@ -16,6 +16,7 @@ import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemB
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
+import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
@@ -191,6 +192,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
       {(workItem.catalogRequest || workItem.coreTypeKey === "task") && <WorkItemFulfilment workItemId={id} portal={portal} />}
 
       {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
+
+      {!portal && permissions.includes("workitems.read_internal") && <WorkItemEscalations item={workItem} canEscalate={capabilities.data?.canEscalate ?? false} />}
 
       {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
 

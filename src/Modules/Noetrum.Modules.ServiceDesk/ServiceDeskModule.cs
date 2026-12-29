@@ -33,6 +33,8 @@ public static class ServiceDeskModule
         services.TryAddScoped<WorkItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ApprovalPolicyUpgrades>());
         services.TryAddScoped<ApprovalStarter>();
+        services.TryAddScoped<EscalationService>();
+        services.TryAddScoped<EscalationDeliveryService>();
         services.TryAddScoped<ApprovalService>();
         services.TryAddScoped<CatalogItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IValueListUsage, CatalogListUsage>());
@@ -356,6 +358,8 @@ public static class ServiceDeskModule
             .WithSummary("Remove a relation from either of its items. Needs workitems.update on the item in the path.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
+        MapEscalations(api, items);
+
         // The same operations scoped to one type, so generated clients get a typed model per type (see the live document).
         var typed = api.MapGroup("/types/{typeKey}/items").WithTags("Work items by type");
 
@@ -403,5 +407,60 @@ public static class ServiceDeskModule
             .AllowAnyAuthenticatedUser();
 
         return api;
+    }
+
+    /// <summary>Sending work items to another team's tracker: first what people do, then what the delivering integration does.</summary>
+    private static void MapEscalations(IEndpointRouteBuilder api, RouteGroupBuilder items)
+    {
+        api.MapGet("/escalation-destinations", EscalationEndpoints.ListDestinations)
+            .WithTags("Escalations")
+            .WithName("ListEscalationDestinations")
+            .WithSummary("Where work items can be sent, such as Jira projects. Empty until a connector offers some.")
+            .RequirePermission(CorePermissions.WorkItemsEscalate);
+
+        items.MapGet("/{id:guid}/escalations", EscalationEndpoints.List)
+            .WithTags("Escalations")
+            .WithName("ListWorkItemEscalations")
+            .WithSummary("Where this work item was sent, newest first, with the issue there and its status.")
+            .RequirePermission(CorePermissions.WorkItemsReadInternal);
+
+        items.MapPost("/{id:guid}/escalations", EscalationEndpoints.Send)
+            .WithTags("Escalations")
+            .WithName("EscalateWorkItem")
+            .WithSummary("Send this work item to another team's tracker. Only the title and description in the request are sent, with the work item's number and a link.")
+            .RequirePermission(CorePermissions.WorkItemsEscalate);
+
+        items.MapPost("/{id:guid}/escalations/{escalationId:guid}/cancel", EscalationEndpoints.Cancel)
+            .WithTags("Escalations")
+            .WithName("CancelWorkItemEscalation")
+            .WithSummary("Withdraw an escalation that is still waiting to be delivered.")
+            .RequirePermission(CorePermissions.WorkItemsEscalate);
+
+        var delivery = api.MapGroup("/escalations").WithTags("Escalations");
+
+        delivery.MapPut("/destinations", EscalationEndpoints.Offer)
+            .WithName("OfferEscalationDestinations")
+            .WithSummary("Integrations only: replace the destinations this integration delivers to. Ones left out are no longer offered.")
+            .RequirePermission(CorePermissions.EscalationsDeliver);
+
+        delivery.MapGet("/pending", EscalationEndpoints.ListPending)
+            .WithName("ListPendingEscalations")
+            .WithSummary("Integrations only: up to 50 escalations waiting for this integration to deliver them, oldest first.")
+            .RequirePermission(CorePermissions.EscalationsDeliver);
+
+        delivery.MapGet("/tracked", EscalationEndpoints.ListTracked)
+            .WithName("ListTrackedEscalations")
+            .WithSummary("Integrations only: issues this integration reported, as last reported, to check for changes. Leaves out those finished or missing for 30 days.")
+            .RequirePermission(CorePermissions.EscalationsDeliver);
+
+        delivery.MapPut("/{escalationId:guid}/issue", EscalationEndpoints.ReportIssue)
+            .WithName("ReportEscalatedIssue")
+            .WithSummary("Integrations only: report the issue made for an escalation, or its new status. Reporting the same again changes nothing.")
+            .RequirePermission(CorePermissions.EscalationsDeliver);
+
+        delivery.MapPost("/{escalationId:guid}/failure", EscalationEndpoints.ReportFailure)
+            .WithName("ReportEscalationFailure")
+            .WithSummary("Integrations only: report that the other system refused an escalation, so trying again is pointless.")
+            .RequirePermission(CorePermissions.EscalationsDeliver);
     }
 }

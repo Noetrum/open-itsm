@@ -221,6 +221,46 @@ export function useChangeWorkItemRelation(id: string) {
   });
 }
 
+export type Escalation = Schemas["EscalationDto"];
+
+/** Where work items can be sent, such as Jira projects. Empty until a connector offers some. */
+export function useEscalationDestinations({ enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: ["escalation-destinations"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/escalation-destinations", { signal })),
+    enabled,
+  });
+}
+
+/** Where this item was sent, newest first. Checks for news while one is waiting to be delivered. */
+export function useEscalations(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "escalations", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/escalations", { params: { path: { id } }, signal })),
+    refetchInterval: (query) => (query.state.data?.some((e) => e.status === "Pending") ? 15_000 : false),
+  });
+}
+
+export function useEscalate(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: { destinationId: string; title: string; description: string }) =>
+      unwrap(await api.POST("/api/v1/work-items/{id}/escalations", { params: { path: { id } }, body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "escalations", id] }),
+  });
+}
+
+/** Withdraws an escalation that's still waiting. */
+export function useCancelEscalation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (escalationId: string) =>
+      unwrap(await api.POST("/api/v1/work-items/{id}/escalations/{escalationId}/cancel", { params: { path: { id, escalationId } } })),
+    // Also after a refusal: it was probably delivered just now.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items", "escalations", id] }),
+  });
+}
+
 export type Approval = Schemas["ApprovalDto"];
 export type ApprovalStage = Schemas["ApprovalStageDto"];
 export type ApprovalVerdict = Schemas["ApprovalVerdict"];

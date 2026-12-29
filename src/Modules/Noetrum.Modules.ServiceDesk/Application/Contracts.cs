@@ -296,4 +296,5 @@ public sealed record RelatedWorkItemDto(
 
 /// <summary>What the caller may do with a work item, within their permissions' scopes. A hint for showing controls; actions are checked when made.</summary>
 /// <param name="CanWriteInternal">May add internal notes (comment and read internal notes on this item).</param>
-public sealed record WorkItemCapabilities(bool CanUpdate, bool CanAssign, bool CanComment, bool CanWriteInternal);
+/// <param name="CanEscalate">May send this item to another team's tracker.</param>
+public sealed record WorkItemCapabilities(bool CanUpdate, bool CanAssign, bool CanComment, bool CanWriteInternal, bool CanEscalate);
