@@ -26,7 +26,7 @@ import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { CiTable } from "@/cmdb/CiTable";
-import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
+import { canManageCmdb, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,9 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
             </Link>
             <Link to="/cmdb/identification" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
               Identification rules
+            </Link>
+            <Link to="/cmdb/precedence" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+              Source precedence
             </Link>
             <Link to="/cmdb/new" className={linkButton}>
               New item
@@ -378,6 +381,12 @@ export function CiPage({ id }: { id: string }) {
   const { item: current, etag } = item.data;
   const typeName = types.find((t) => t.key === current.typeKey)?.name ?? current.typeKey;
   const ext = extensionDisplay(type.data?.fields ?? [], current.ext ?? null);
+  // Who set a field is only worth saying when it isn't the same for all of them.
+  const coreSetBy = [["name", "Name"], ["description", "Description"], ["status", "Status"], ["ownerGroupId", "Support group"]]
+    .filter(([key]) => current.fieldSources[key])
+    .map(([key, label]) => `${label} set by ${sourceLabel(current.fieldSources[key])}`)
+    .join(", ");
+  const mixedSources = new Set(Object.values(current.fieldSources)).size > 1;
 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
@@ -388,21 +397,22 @@ export function CiPage({ id }: { id: string }) {
             {current.ownerGroup ? ` · supported by ${current.ownerGroup.name}` : ""}
           </p>
           <h1 className="text-xl font-semibold">{current.name}</h1>
-          {current.externalSource && (
-            <p className="text-sm text-muted-foreground">
-              Synced by {current.externalSource} as {current.externalId}
-              {current.lastSeenAt ? `, last seen ${dateFormat.format(new Date(current.lastSeenAt))}` : ""}. Its next sync can replace
-              changes made here.{current.missingSince && ` It has been missing there since ${dateFormat.format(new Date(current.missingSince))}.`}
+          {current.sources.map((source) => (
+            <p key={source.source} className="text-sm text-muted-foreground">
+              Synced by {source.source} as {source.externalId}
+              {source.lastSeenAt ? `, last seen ${dateFormat.format(new Date(source.lastSeenAt))}` : ""}.
+              {source.missingSince && ` It has been missing there since ${dateFormat.format(new Date(source.missingSince))}.`}
               {canManage && (
                 <>
                   {" "}
                   <button
                     type="button"
+                    aria-label={current.sources.length > 1 ? `Unlink ${source.source}` : undefined}
                     className="underline underline-offset-4 disabled:opacity-50"
                     disabled={unlink.isPending}
                     onClick={() => {
-                      if (window.confirm(`Stop ${current.externalSource} syncing this item? Its next sync of ${current.externalId} creates or links another item.`)) {
-                        unlink.mutate({ id: current.id, etag });
+                      if (window.confirm(`Stop ${source.source} syncing this item? Its next sync of ${source.externalId} creates or links another item.`)) {
+                        unlink.mutate({ id: current.id, source: source.source, etag });
                       }
                     }}
                   >
@@ -410,6 +420,16 @@ export function CiPage({ id }: { id: string }) {
                   </button>
                 </>
               )}
+            </p>
+          ))}
+          {current.sources.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              A sync can replace changes made here, unless the type&apos;s{" "}
+              <Link to="/cmdb/precedence" className="underline underline-offset-4">
+                source precedence
+              </Link>{" "}
+              puts people first.
+              {mixedSources && ` ${coreSetBy}.`}
             </p>
           )}
           {unlink.error && (
@@ -462,6 +482,9 @@ export function CiPage({ id }: { id: string }) {
                   <dt className="text-xs text-muted-foreground">{value.label}</dt>
                   <dd className="text-sm break-words">
                     <ExtensionValue value={value} />
+                    {mixedSources && current.fieldSources[`ext.${value.key}`] && (
+                      <span className="block text-xs text-muted-foreground">Set by {sourceLabel(current.fieldSources[`ext.${value.key}`])}</span>
+                    )}
                   </dd>
                 </div>
               ))}

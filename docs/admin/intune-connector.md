@@ -49,7 +49,8 @@ item for it again.
 
 If the CMDB already has these devices, set an [identification rule](cmdb.md#identification-rules) of **Serial number** on
 *Hardware* first. The connector then links each device to the existing item with the same type and serial number instead of
-creating another. An item of another type, such as your own *Laptop* type, isn't matched; see `Intune__ComputerType` below.
+creating another. If another integration already syncs those items, set a [source precedence](cmdb.md#source-precedence) that
+names both, or the devices are refused. An item of another type, such as your own *Laptop* type, isn't matched; see `Intune__ComputerType` below.
 
 To fill in **Used by**, people must sign in with Entra's object id, as the
 [Entra connector](entra-connector.md#before-you-start-identify-people-by-object-id) needs too

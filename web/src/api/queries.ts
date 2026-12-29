@@ -1118,8 +1118,8 @@ export function useUpdateConfigurationItem() {
 export function useUnlinkConfigurationItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) =>
-      unwrap(await api.DELETE("/api/v1/cmdb/items/{id}/external", { params: { path: { id }, header: { "If-Match": etag } } })),
+    mutationFn: async ({ id, source, etag }: { id: string; source: string; etag: string | undefined }) =>
+      unwrap(await api.DELETE("/api/v1/cmdb/items/{id}/external", { params: { path: { id }, query: { source }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });
 }
@@ -1334,6 +1334,56 @@ export function useDeleteIdentificationRules(typeKey: string) {
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "identification"] }),
+  });
+}
+
+export type SourcePrecedence = Schemas["SourcePrecedenceDto"];
+
+/** A configuration item type's effective order of precedence; the ETag is set only when the type declares its own. */
+export function useSourcePrecedence(typeKey: string) {
+  return useQuery({
+    queryKey: ["cmdb", "precedence", typeKey],
+    enabled: typeKey !== "",
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/cmdb/source-precedence/{typeKey}", { params: { path: { typeKey } }, signal });
+      return { precedence: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+/** Declares or replaces (with the ETag) a type's order of precedence (needs cmdb.manage). */
+export function useSetSourcePrecedence(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ etag, sources }: { etag: string | undefined; sources: string[] }) =>
+      unwrap(
+        await api.PUT("/api/v1/cmdb/source-precedence/{typeKey}", {
+          params: { path: { typeKey }, header: etag === undefined ? undefined : { "If-Match": etag } },
+          body: { sources },
+        }),
+      ),
+    // Derived types inherit it, so every type's effective order may have changed.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "precedence"] }),
+  });
+}
+
+/** Removes a type's own order of precedence so it inherits again. */
+export function useDeleteSourcePrecedence(typeKey: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (etag: string | undefined) => {
+      const result = await api.DELETE("/api/v1/cmdb/source-precedence/{typeKey}", { params: { path: { typeKey }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "precedence"] }),
+  });
+}
+
+/** The client ids of the integrations that sync at least one configuration item. */
+export function useCiSources() {
+  return useQuery({
+    queryKey: ["cmdb", "sources"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/sources", { signal })),
   });
 }
 

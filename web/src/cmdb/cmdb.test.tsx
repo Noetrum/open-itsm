@@ -157,6 +157,8 @@ const saved: ConfigurationItem = {
   updatedAt: "2026-12-01T00:00:00Z",
   lastSeenAt: null,
   missingSince: null,
+  sources: [],
+  fieldSources: {},
 };
 
 describe("CiForm", () => {

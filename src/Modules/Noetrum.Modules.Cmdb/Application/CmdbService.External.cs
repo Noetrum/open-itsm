@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.SharedKernel.Concurrency;
+using Noetrum.SharedKernel.Domain;
 using Npgsql;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -22,7 +23,8 @@ public sealed partial class CmdbService
             return sourceError ?? CmdbError.NotFound;
         }
 
-        return await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.ExternalSource == source && i.ExternalId == externalId, cancellationToken) is { } item
+        return await db.Items.AsNoTracking().Include(i => i.Sources)
+            .SingleOrDefaultAsync(i => i.Sources.Any(s => s.Source == source && s.ExternalId == externalId), cancellationToken) is { } item
             ? await ToVersionedAsync(item, cancellationToken)
             : CmdbError.NotFound;
     }
@@ -47,9 +49,7 @@ public sealed partial class CmdbService
         {
             // The row lock queues concurrent syncs of one item, so a sync that sent no If-Match never fails on a version race.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var item = await db.Items
-                .FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE external_source = {source} AND external_id = {externalId} FOR UPDATE")
-                .SingleOrDefaultAsync(cancellationToken);
+            var item = await LockLinkedAsync(source, externalId, cancellationToken);
             if (item is not null)
             {
                 if (request.TypeKey is { } typeKey && !string.Equals(typeKey, item.TypeKey, StringComparison.Ordinal))
@@ -57,8 +57,8 @@ public sealed partial class CmdbService
                     return CmdbError.Conflict($"'{externalId}' is a {item.TypeKey}; an item's type can't change.");
                 }
 
-                var replaced = await ReplaceAsync(item, ToUpdate(item, request, merge),
-                    ifMatch, bySync: true, cancellationToken);
+                var (update, sent) = ToUpdate(item, request, merge);
+                var replaced = await ReplaceAsync(item, update, sent, ifMatch, bySync: true, cancellationToken);
                 if (replaced.Value is not { } value)
                 {
                     return replaced.Error ?? CmdbError.NotFound;
@@ -73,7 +73,8 @@ public sealed partial class CmdbService
                 return CmdbError.PreconditionFailedBecause($"Nothing is linked to '{externalId}' yet, so If-Match can't match.");
             }
 
-            // Before creating, recognize an unlinked item of the same type (made by people or an import) by the type's identification rules.
+            // Before creating, recognize an item of the same type by the type's identification rules: one nobody syncs, or
+            // one whose integrations the type's order lists together with this one.
             var (claim, identifyError, raced) = await IdentifyAsync(source, externalId, request, cancellationToken);
             if (identifyError is not null)
             {
@@ -98,9 +99,10 @@ public sealed partial class CmdbService
             {
                 // Saved on its own first: the replace below reverts the entry when the sent fields change nothing.
                 var linkedAt = timeProvider.GetUtcNow();
-                claim.LinkExternal(source, externalId);
-                claim.MarkSeen(linkedAt, always: true);
-                db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(claim.Id, claim.TypeKey, LinkedFields, claim.Status.ToString()), linkedAt);
+                var changed = claim.Sources.Count == 0 ? LinkedFields : SourceFields;
+                claim.LinkExternal(OrderedIds.Next(linkedAt), source, externalId, linkedAt);
+                db.Entry(claim).Property(i => i.UpdatedAt).IsModified = true;
+                db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(claim.Id, claim.TypeKey, changed, claim.Status.ToString()), linkedAt);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);
@@ -114,8 +116,8 @@ public sealed partial class CmdbService
                     continue;
                 }
 
-                var claimed = await ReplaceAsync(claim, ToUpdate(claim, request, merge),
-                    ifMatch: null, bySync: true, cancellationToken);
+                var (update, sent) = ToUpdate(claim, request, merge);
+                var claimed = await ReplaceAsync(claim, update, sent, ifMatch: null, bySync: true, cancellationToken);
                 if (claimed.Value is not { } claimedValue)
                 {
                     return claimed.Error ?? CmdbError.NotFound;
@@ -148,18 +150,43 @@ public sealed partial class CmdbService
     }
 
     /// <summary>
-    /// Detaches an item from the integration that syncs it, for example after an identification rule linked the wrong
-    /// item. Only people may: an integration could otherwise free another's items for itself. Its next sync of that
-    /// external id creates a new item (or, by the rules, links one again).
+    /// Locks the item an integration's external id is linked to for the caller's transaction, with its links as they are
+    /// under the lock. Null when nothing is linked, also when the link went while waiting for the lock.
     /// </summary>
-    public async Task<CmdbResult<VersionedConfigurationItem>> UnlinkExternalAsync(Guid id, string? ifMatch, CancellationToken cancellationToken)
+    private async Task<ConfigurationItem?> LockLinkedAsync(string source, string externalId, CancellationToken cancellationToken)
+    {
+        // Locked by id, not through a join: after waiting, Postgres could pair the new item with an old link.
+        var id = await db.ItemSources.AsNoTracking().Where(s => s.Source == source && s.ExternalId == externalId).Select(s => (Guid?)s.ItemId).SingleOrDefaultAsync(cancellationToken);
+        if (id is not { } itemId)
+        {
+            return null;
+        }
+
+        var item = await db.Items.FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE id = {itemId} FOR UPDATE").SingleAsync(cancellationToken);
+        await db.Entry(item).Collection(i => i.Sources).LoadAsync(cancellationToken);
+        if (item.SourceOf(source)?.ExternalId == externalId)
+        {
+            return item;
+        }
+
+        db.ChangeTracker.Clear();
+        return null;
+    }
+
+    /// <summary>
+    /// Detaches an item from an integration that syncs it, for example after an identification rule linked the wrong
+    /// item. Only people may: an integration could otherwise free another's items for itself. Its next sync of that
+    /// external id creates a new item (or, by the rules, links one again). <paramref name="source"/> may be left out when
+    /// only one integration syncs the item.
+    /// </summary>
+    public async Task<CmdbResult<VersionedConfigurationItem>> UnlinkExternalAsync(Guid id, string? source, string? ifMatch, CancellationToken cancellationToken)
     {
         if ((await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal)
         {
             return CmdbError.Forbidden("Only people can unlink an item from its integration.");
         }
 
-        var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+        var item = await db.Items.Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
         if (item is null)
         {
             return CmdbError.NotFound;
@@ -175,14 +202,36 @@ public sealed partial class CmdbService
             return CmdbError.PreconditionFailed;
         }
 
-        if (item.ExternalSource is not { } source)
+        if (item.Sources.Count == 0)
         {
             return CmdbError.Conflict("No integration syncs this item.");
         }
 
+        if (string.IsNullOrWhiteSpace(source) && item.Sources.Count > 1)
+        {
+            return CmdbError.Conflict("Several integrations sync this item. Say which one to unlink in 'source'.");
+        }
+
+        var link = string.IsNullOrWhiteSpace(source) ? item.Sources[0] : item.SourceOf(source);
+        if (link is null)
+        {
+            return CmdbError.Conflict($"'{source}' doesn't sync this item.");
+        }
+
         var now = timeProvider.GetUtcNow();
-        item.UnlinkExternal();
-        db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, LinkedFields, item.Status.ToString()), now);
+        var (previous, previousSource, wasMissing) = (ToRecord(item), item.ExternalSource, item.MissingSince is not null);
+        item.UnlinkExternal(link);
+
+        // It may have been the only one that still had the item.
+        if (!wasMissing && await SettleMissingAsync(item, previous, now, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        // Always written, so the ETag changes and a sync at the same moment can't be overlooked.
+        db.Entry(item).Property(i => i.UpdatedAt).IsModified = true;
+        string[] changed = [.. item.ExternalSource == previousSource ? SourceFields : LinkedFields, .. ChangedFields(previous, ToRecord(item))];
+        db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, changed, item.Status.ToString()), now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -192,7 +241,7 @@ public sealed partial class CmdbService
             return CmdbError.PreconditionFailed;
         }
 
-        LogExternalUnlinked(logger, id, source);
+        LogExternalUnlinked(logger, id, link.Source);
         return await ToVersionedAsync(item, cancellationToken);
     }
 
@@ -201,6 +250,9 @@ public sealed partial class CmdbService
 
     /// <summary>The fields a claim changes, reported in its update event.</summary>
     private static readonly string[] LinkedFields = ["externalSource", "externalId"];
+
+    /// <summary>What changes when an integration other than the first starts or stops sharing an item.</summary>
+    private static readonly string[] SourceFields = ["sources"];
 
     private async Task<(string? Source, CmdbError? Error)> ExternalSourceAsync(string externalId, CancellationToken cancellationToken)
     {

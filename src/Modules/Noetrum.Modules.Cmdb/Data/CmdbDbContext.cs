@@ -13,6 +13,10 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<ConfigurationItem> Items => Set<ConfigurationItem>();
 
+    public DbSet<ItemSource> ItemSources => Set<ItemSource>();
+
+    public DbSet<SourcePrecedence> SourcePrecedence => Set<SourcePrecedence>();
+
     public DbSet<CiRelationship> Relationships => Set<CiRelationship>();
 
     public DbSet<WorkItemLink> WorkItemLinks => Set<WorkItemLink>();
@@ -42,6 +46,8 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             i.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             i.Property(x => x.StatusBeforeMissing).HasConversion<string>().HasMaxLength(16);
             i.Property(x => x.Ext).HasJsonbConversion();
+            i.Property(x => x.FieldSources).HasJsonbConversion().HasDefaultValueSql("'{}'");
+            i.HasMany(x => x.Sources).WithOne().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
             i.Property(x => x.Version).IsRowVersion();
             i.HasIndex(x => new { x.TypeKey, x.Status });
             i.HasIndex(x => x.Name);
@@ -51,6 +57,31 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             // One item per external id per integration; concurrent upserts of the same id fail here instead of duplicating.
             i.HasIndex(x => new { x.ExternalSource, x.ExternalId }).IsUnique().HasFilter("external_source IS NOT NULL");
             i.HasIndex(x => x.LastSeenAt).HasFilter("last_seen_at IS NOT NULL");
+        });
+
+        modelBuilder.Entity<ItemSource>(s =>
+        {
+            s.ToTable("item_sources");
+            s.HasKey(x => x.Id);
+            s.Property(x => x.Id).ValueGeneratedNever();
+            s.Property(x => x.Source).HasMaxLength(ConfigurationItem.ExternalSourceMaxLength);
+            s.Property(x => x.ExternalId).HasMaxLength(ConfigurationItem.ExternalIdMaxLength);
+            s.Property(x => x.MissingStatus).HasConversion<string>().HasMaxLength(16);
+
+            // One item per external id per integration, and one id per integration on an item.
+            s.HasIndex(x => new { x.Source, x.ExternalId }).IsUnique();
+            s.HasIndex(x => new { x.Source, x.ItemId }).IsUnique();
+            s.HasIndex(x => x.ItemId);
+        });
+
+        modelBuilder.Entity<SourcePrecedence>(p =>
+        {
+            p.ToTable("source_precedence");
+            p.HasKey(x => x.Id);
+            p.Property(x => x.Id).ValueGeneratedNever();
+            p.Property(x => x.TypeKey).HasMaxLength(63);
+            p.Property(x => x.Version).IsRowVersion();
+            p.HasIndex(x => x.TypeKey).IsUnique();
         });
 
         modelBuilder.Entity<CiRelationship>(r =>

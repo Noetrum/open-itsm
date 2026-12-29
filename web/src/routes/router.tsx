@@ -29,6 +29,7 @@ import {
   CommandsPage,
   DashboardPage,
   CmdbIdentificationPage,
+  CmdbPrecedencePage,
   CmdbImportPage,
   CiPage,
   CmdbPage,
@@ -204,6 +205,7 @@ const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/n
 
 const cmdbImportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/import", component: CmdbImportPage });
 const cmdbIdentificationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/identification", component: CmdbIdentificationPage });
+const cmdbPrecedenceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/precedence", component: CmdbPrecedencePage });
 
 const ciRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -453,6 +455,7 @@ export const router = createRouter({
     newCiRoute,
     cmdbImportRoute,
     cmdbIdentificationRoute,
+    cmdbPrecedenceRoute,
     ciRoute,
     notificationsRoute,
     approvalsRoute,

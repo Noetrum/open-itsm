@@ -202,9 +202,9 @@ public sealed partial class CmdbService
     }
 
     /// <summary>
-    /// Finds the unlinked item of the request's type that the effective identification rules select, locking it for
+    /// Finds the item of the request's type that the effective identification rules select and the caller may link, locking it for
     /// the caller's transaction. Returns neither when no rule applies or matches, so the caller creates a new item.
-    /// A rule that matches several items, or an item already linked, is a conflict: claiming the wrong item or
+    /// A rule that matches several items, or an item linked to integrations the type's order doesn't let share it, is a conflict: claiming the wrong item or
     /// another integration's item would silently merge two things.
     /// </summary>
     /// <returns><c>Raced</c> when a concurrent upsert of the same external id claimed the item first: retry as an update.</returns>
@@ -241,6 +241,9 @@ public sealed partial class CmdbService
         var compared = request with { Ext = prepared.Record["ext"] as JsonObject ?? [] };
         var textFields = (await catalog.GetFieldsAsync(type.Key, cancellationToken) ?? [])
             .Where(f => f.Type == "Text").Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        // Row locks can't hold back a new item nobody has made yet: two integrations finding the same new device at once
+        // would each create it. So first syncs of a type's items take turns, until the caller's transaction ends.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('cmdb.identify'), hashtext({type.Key}))", cancellationToken);
         var rules = set.Parse();
         for (var i = 0; i < rules.Count; i++)
         {
@@ -253,21 +256,30 @@ public sealed partial class CmdbService
             var (sql, parameters) = ProbeSql(type.Key, probe);
             var matches = await db.Items.FromSqlRaw(sql, parameters).ToListAsync(cancellationToken);
             var fields = string.Join(", ", rules[i]);
+            if (matches is [var only])
+            {
+                // Read under the lock taken above, so a link made while waiting for it is seen.
+                await db.Entry(only).Collection(m => m.Sources).LoadAsync(cancellationToken);
+            }
+
             switch (matches)
             {
                 case []:
                     continue;
-                case [var item] when item.ExternalSource is null:
+                case [var item] when item.Sources.Count == 0:
                     LogIdentified(logger, item.Id, i, source);
                     return (item, null, false);
-                case [var item] when item.ExternalSource == source && item.ExternalId == externalId:
+                case [var item] when item.SourceOf(source) is { } link && link.ExternalId == externalId:
                     return (null, null, true);
-                case [var item] when item.ExternalSource == source:
+                case [var item] when item.SourceOf(source) is { } link:
                     LogIdentifyConflict(logger, i, source);
-                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item already linked to your external id '{item.ExternalId}'."), false);
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item already linked to your external id '{link.ExternalId}'."), false);
+                case [var item] when MayJoin(item, source, await EffectiveOrderAsync(type, cancellationToken)):
+                    LogIdentified(logger, item.Id, i, source);
+                    return (item, null, false);
                 case [_]:
                     LogIdentifyConflict(logger, i, source);
-                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item another integration syncs, so it can't be linked to this one."), false);
+                    return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches an item another integration syncs, so it can't be linked to this one. An order of precedence naming both would let them share it."), false);
                 default:
                     LogIdentifyConflict(logger, i, source);
                     return (null, CmdbError.Conflict($"Identification rule {i + 1} ({fields}) matches more than one {type.Key}. Link the right one by hand or make the rules stricter."), false);
@@ -357,11 +369,14 @@ public sealed partial class CmdbService
     }
 
     /// <summary>The rule set declared nearest the type in its lineage (its own, else its closest ancestor's).</summary>
-    private static IdentificationRuleSet? Nearest(TypeSchemaInfo type, IReadOnlyList<IdentificationRuleSet> sets)
+    private static IdentificationRuleSet? Nearest(TypeSchemaInfo type, IReadOnlyList<IdentificationRuleSet> sets) => Nearest(type, sets, s => s.TypeKey);
+
+    private static T? Nearest<T>(TypeSchemaInfo type, IReadOnlyList<T> sets, Func<T, string> typeKeyOf)
+        where T : class
     {
         for (var i = type.Lineage.Count - 1; i >= 0; i--)
         {
-            if (sets.FirstOrDefault(s => s.TypeKey == type.Lineage[i]) is { } set)
+            if (sets.FirstOrDefault(s => typeKeyOf(s) == type.Lineage[i]) is { } set)
             {
                 return set;
             }
@@ -377,11 +392,11 @@ public sealed partial class CmdbService
     private static readonly HashSet<string> IdentifyingFieldTypes = new(["Text", "WholeNumber", "Number", "Choice", "Reference"], StringComparer.Ordinal);
 
     /// <summary>
-    /// Integrations hold cmdb.manage to sync, but rules decide which items a sync may take over, so only people set them.
+    /// Integrations hold cmdb.manage to sync, but rules and orders decide which items and fields a sync may take over, so only people set them.
     /// </summary>
     private async Task<CmdbError?> RefuseIntegrationsAsync(CancellationToken cancellationToken) =>
         (await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal
-            ? CmdbError.Forbidden("Identification rules are managed by people, not integrations.")
+            ? CmdbError.Forbidden("Identification rules and orders of precedence are managed by people, not integrations.")
             : null;
 
     private async Task<TypeSchemaInfo?> CiTypeAsync(string typeKey, CancellationToken cancellationToken) =>
