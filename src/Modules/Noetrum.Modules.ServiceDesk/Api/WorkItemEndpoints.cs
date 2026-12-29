@@ -43,6 +43,13 @@ internal static class WorkItemEndpoints
         return result.Error is { } error ? ToProblem<Ok<WorkItemPage>>(error) : TypedResults.Ok(result.Value);
     }
 
+    public static async Task<Results<Ok<WorkItemGroups>, ValidationProblem, ProblemHttpResult>> Groups(
+        string? by, string? typeKey, string? coreType, string? status, string? filter, string? q, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.GroupAsync(by, new WorkItemQuery(typeKey, coreType, status, Before: null, Limit: null, filter, q), cancellationToken);
+        return result.Error is { } error ? ToProblem<Ok<WorkItemGroups>>(error) : TypedResults.Ok(result.Value);
+    }
+
     /// <summary>The matching items as a CSV attachment.</summary>
     public static async Task<Results<FileContentHttpResult, ValidationProblem, ProblemHttpResult>> Export(
         string? typeKey, string? coreType, string? status, string? filter, string? q, string? sort, WorkItemService service, TimeProvider timeProvider, CancellationToken cancellationToken)

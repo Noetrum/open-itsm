@@ -1721,6 +1721,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many work items visible to the caller match the list filters under each value of 'by': assigneeId, assignmentGroupId, priority, stateCategory, status or typeKey. Each group has the filter that lists its items. */
+        get: operations["GroupWorkItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/export": {
         parameters: {
             query?: never;
@@ -4580,6 +4597,22 @@ export interface components {
             ext: components["schemas"]["JsonObject"];
             itil: components["schemas"]["WorkItemItilDto"];
             catalogRequest?: null | components["schemas"]["CatalogRequestDto"];
+        };
+        WorkItemGroupDto: {
+            value: null | string;
+            label: string;
+            /** Format: int32 */
+            count: number;
+            stateCategory: null | components["schemas"]["StateCategory"];
+            filter: string;
+        };
+        WorkItemGroups: {
+            by: string;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            groupCount: number;
+            groups: components["schemas"]["WorkItemGroupDto"][];
         };
         WorkItemItilDto: {
             category: null | string;
@@ -10691,6 +10724,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GroupWorkItems: {
+        parameters: {
+            query?: {
+                by?: string;
+                typeKey?: string;
+                coreType?: string;
+                status?: string;
+                filter?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemGroups"];
                 };
             };
             /** @description Bad Request */

@@ -788,6 +788,14 @@ way (newest first).
 newest first. To read on, pass a page's `nextCursor` as `cursor` with the same `sort`; a page starts where the last one
 ended even if that item has changed since. `before` with `nextBefore` still pages the default order only.
 
+## Grouping work items
+
+`GET /api/v1/work-items/groups?by=status` counts the items the caller can read that match the list's filters (`filter`,
+`q`, `typeKey`, `coreType`, `status`) under each value of a field: `assigneeId`, `assignmentGroupId`, `priority`,
+`stateCategory`, `status` or `typeKey`. Each group has a label, a count and a `filter`; put that together with your own in
+an `and` to list its items. Items without a value come first, as "Unassigned" or "No group". Only the 100 largest groups
+are returned, and `groupCount` says how many there are. **Group by** on the Work items page uses this.
+
 ## System settings
 
 `GET /api/v1/settings` (`system.manage`) lists the limits that can change while the app runs, with their values,
@@ -884,7 +892,7 @@ parameter) and an optional search text; run one by passing them to `GET /api/v1/
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. **Advanced search** there searches any field of a chosen type, including custom fields
   and retired choices, with nested and/or groups, or as JSON; views made through the API open in it.
-- The page's address holds the filter, search, view and sort order, so going back, reloading or sharing the link brings
+- The page's address holds the filter, search, view, sort order and grouping, so going back, reloading or sharing the link brings
   the same list back. Whoever opens a shared link sees only the matching items they can read.
 
 ## Commands

@@ -292,7 +292,7 @@ Built in milestones:
 - Reminders before certificates, warranties and support contracts recorded in the CMDB expire (built), to the
   technical owner or support group.
 - Configuration pages in the web app for types, fields, value lists, lifecycles and rules, with a dry run for rules (built).
-- Grouping work item list results, for example by status, assignee or team.
+- Grouping work item list results by status, state, priority, type, assignee or team (built).
 
 ### Phase 5: Asset discovery
 
