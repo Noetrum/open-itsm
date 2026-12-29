@@ -138,7 +138,8 @@ Syncs that change nothing raise no event. Event types may grow, so ignore types 
   [Standard Webhooks](https://www.standardwebhooks.com/) format: `webhook-id` (the same on every
   retry, for de-duplication), `webhook-timestamp` and `webhook-signature` (`v1,` + base64
   HMAC-SHA256 of `id.timestamp.body`, keyed with the `whsec_` secret shown once at creation or
-  rotation). Check the signature in constant time and reject old timestamps.
+  rotation). Check the signature in constant time and reject old timestamps. Secrets are encrypted in the
+  database with `Integrations:Webhooks:SecretKey`, which the app needs to start.
 - **Delivery.** Any 2xx is success. Failures are retried with exponential backoff (30 seconds
   doubling to 6 hours, `Integrations:Webhooks:*`) and dead-lettered after 8 attempts, or at once on
   410 Gone. `GET .../webhooks/{id}/deliveries` shows each attempt's status and error, and

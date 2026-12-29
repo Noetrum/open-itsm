@@ -21,7 +21,12 @@ public sealed class StartupValidationTests
     [InlineData("ForwardedHeaders:ForwardLimit", "0")]
     [InlineData("Integrations:AllowListRefreshInterval", "00:00:00")]
     [InlineData("Integrations:AllowListRefreshInterval", "01:00:00")]
-    public void Insecure_or_invalid_configuration_stops_startup(string key, string value)
+    [InlineData("Integrations:Webhooks:SecretKey", null)]
+    [InlineData("Integrations:Webhooks:SecretKey", "")]
+    [InlineData("Integrations:Webhooks:SecretKey", "not base64!")]
+    [InlineData("Integrations:Webhooks:SecretKey", "c2hvcnQ=")]
+    [InlineData("Integrations:Webhooks:PreviousSecretKeys:0", "c2hvcnQ=")]
+    public void Insecure_or_invalid_configuration_stops_startup(string key, string? value)
     {
         using var factory = new NoetrumFactory().WithSetting(key, value);
 

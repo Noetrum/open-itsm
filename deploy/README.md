@@ -11,6 +11,7 @@ the version matching the AppHost packages through `dnx`, which ships with the .N
 
 ```bash
 dotnet user-secrets set Parameters:keycloak-admin-password '<choose one>' --project src/Noetrum.AppHost
+dotnet user-secrets set Parameters:webhook-secret-key "$(openssl rand -base64 32)" --project src/Noetrum.AppHost
 aspire run --project src/Noetrum.AppHost    # or: dotnet run --project src/Noetrum.AppHost
 ```
 
@@ -23,6 +24,7 @@ API on <http://localhost:5080> (API reference at `/scalar`), and Keycloak is fix
 
 ```bash
 export POSTGRES_PASSWORD='<choose one>' KEYCLOAK_ADMIN_PASSWORD='<choose one>'
+export NOETRUM_WEBHOOK_SECRET_KEY='<the output of: openssl rand -base64 32>'
 docker compose -f deploy/docker-compose.yml up --build
 ```
 
@@ -33,6 +35,9 @@ docker compose -f deploy/docker-compose.yml up --build
 | Mailpit  | <http://localhost:8025>               |
 
 All ports are bound to `127.0.0.1` only.
+
+`NOETRUM_WEBHOOK_SECRET_KEY` encrypts webhook signing secrets in the database. Generate it once and use the same value
+every time: secrets already stored can't be read with another key.
 
 To start with demo data (sample people, tickets, configuration items and articles; loaded once, into an empty
 database), set `NOETRUM_SAMPLE_DATA=true` before `docker compose up`, then sign in as one of the sample realm's users.

@@ -44,6 +44,7 @@ internal static class DevelopmentEnvironment
             .WithHttpEndpoint(targetPort: 8025, name: "http")
             .WithEndpoint(targetPort: 1025, name: "smtp", scheme: "tcp");
 
+        var webhookSecretKey = builder.AddParameter("webhook-secret-key", secret: true);
         var api = builder.AddDotnetProject("api", "../Noetrum.Host/Noetrum.Host.csproj")
             .WithReference(database)
             .WaitFor(database)
@@ -55,6 +56,7 @@ internal static class DevelopmentEnvironment
             .WithEnvironment("ApiDocs__Enabled", "true")
             // Demo data, loaded once into an empty database: dotnet user-secrets set SampleData:Load true --project src/Noetrum.AppHost
             .WithEnvironment("SampleData__Load", builder.Configuration["SampleData:Load"] ?? "false")
+            .WithEnvironment("Integrations__Webhooks__SecretKey", webhookSecretKey)
             .WithEnvironment("Security__BootstrapAdmins__0", BootstrapAdminSubject)
             .WithEnvironment("Security__GroupRoleMappings__itsm-agents__0", "agent")
             .WithEnvironment("Security__GroupRoleMappings__itsm-team-leads__0", "team_lead")

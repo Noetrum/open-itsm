@@ -32,6 +32,7 @@ public static class IntegrationsModule
         services.AddOptions<IntegrationsOptions>()
             .BindConfiguration(IntegrationsOptions.SectionName)
             .Validate(o => o.IsValid(), "Integrations settings are out of range: AllowListRefreshInterval 1s-10m; Webhooks (poll interval, batch 1-200, attempts 1-50, delays, timeout up to 1 minute, CIDR networks); Events (source, retention at least 1 day, settle delay up to 1 minute).")
+            .Validate(o => o.Webhooks.HasValidKeys(), "Integrations:Webhooks:SecretKey is required. It and any PreviousSecretKeys must each be 32 random bytes in base64, for example from 'openssl rand -base64 32'.")
             .Validate(
                 o => o.RateLimits is { ClientPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, UserPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, AnonymousPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute },
                 "Integrations:RateLimits limits must be between 1 and 1000000 requests per minute.")
@@ -45,6 +46,9 @@ public static class IntegrationsModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IServiceClientSource, DatabaseServiceClientSource>());
 
         services.TryAddSingleton(_ => JsonLogicEvaluator.CreateDefault());
+        services.TryAddSingleton<WebhookSecretProtector>();
+        services.TryAddSingleton<WebhookSecretEncryptionWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<WebhookSecretEncryptionWorker>());
         services.TryAddScoped<WebhookService>();
         services.TryAddScoped<IWebhookTargets, AutomationWebhookTargets>();
         services.TryAddScoped<EventFeedService>();

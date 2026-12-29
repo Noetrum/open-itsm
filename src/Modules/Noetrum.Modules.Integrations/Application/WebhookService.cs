@@ -20,6 +20,7 @@ namespace Noetrum.Modules.Integrations.Application;
 public sealed class WebhookService(
     IntegrationsDbContext db,
     JsonLogicEvaluator evaluator,
+    WebhookSecretProtector protector,
     IHttpContextAccessor httpContextAccessor,
     IOptionsMonitor<SecurityOptions> securityOptions,
     IOptionsMonitor<IntegrationsOptions> options,
@@ -82,8 +83,9 @@ public sealed class WebhookService(
         }
 
         var now = timeProvider.GetUtcNow();
+        var id = OrderedIds.Next(now);
         var secret = WebhookSignatures.NewSecret();
-        var webhook = new WebhookSubscription(OrderedIds.Next(now), client.Id, details.Name, details.Url, secret, now);
+        var webhook = new WebhookSubscription(id, client.Id, details.Name, details.Url, protector.Protect(id, secret), now);
         webhook.Update(details.Name, details.Url, details.EventTypes, details.Condition, isEnabled: true, now);
         db.Webhooks.Add(webhook);
         await db.SaveChangesAsync(cancellationToken);
@@ -150,7 +152,7 @@ public sealed class WebhookService(
         }
 
         var secret = WebhookSignatures.NewSecret();
-        webhook.RotateSecret(secret, timeProvider.GetUtcNow());
+        webhook.RotateSecret(protector.Protect(id, secret), timeProvider.GetUtcNow());
         if (await SaveAsync(id, cancellationToken) is { } saveError)
         {
             return saveError;
