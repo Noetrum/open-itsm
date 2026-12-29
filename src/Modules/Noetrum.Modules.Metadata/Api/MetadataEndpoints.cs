@@ -27,6 +27,9 @@ internal static class MetadataEndpoints
         string key, AddRuleRequest request, MetadataService service, CancellationToken cancellationToken) =>
         ToCreated(await service.AddRuleAsync(key, request, cancellationToken), _ => $"/api/v1/types/{key}");
 
+    public static async Task<Results<Ok<IReadOnlyList<RuleDefinitionDto>>, NotFound>> ListRules(string key, MetadataService service, CancellationToken cancellationToken) =>
+        await service.ListRulesAsync(key, cancellationToken) is { } rules ? TypedResults.Ok(rules) : TypedResults.NotFound();
+
     public static async Task<Results<Ok<RuleDefinitionDto>, NotFound>> GetRule(
         string key, string ruleKey, MetadataService service, HttpResponse response, CancellationToken cancellationToken)
     {

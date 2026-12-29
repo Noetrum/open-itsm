@@ -6,9 +6,7 @@ tickets and configuration items look like and how forms behave.
 Everything here is set up under **Admin**: **Types and fields**, **Value lists**, [Commands](#commands) and
 [Packages](#moving-configuration-between-environments).
 
-> **Rules don't have pages yet.** Change them through the API (`/api/v1/types/{key}/rules`), or export a package, edit
-> the JSON and import it under **Admin → Packages**. Pages for them are planned (see the [roadmap](../ROADMAP.md)).
-> Forms in the web app follow whatever is configured either way.
+The same settings are available through the API (`/api/v1/types` and `/api/v1/lists`).
 
 ## Types
 
@@ -109,8 +107,19 @@ browser and on the server.
 Rules run in a fixed order on every save, from any source (web, API, email, automation): read-only check, defaults
 (create only), calculated values, set-field rules, calculated values again, then validation. Rule-made changes are
 tagged with the rule in the audit trail. If a condition can't be evaluated, the rule **fails closed** (a validation
-fails, a field stays required or read-only). Send a draft rule to
-`POST /api/v1/types/{key}/rules/dry-run` to try it against a sample record before saving it.
+fails, a field stays required or read-only).
+
+Rules are at the bottom of a type's page under **Admin → Types and fields**, and managing them needs `rules.manage`:
+
+- **Add rule** writes a new one. Choose what it does, the field it's about and its conditions. A default or calculated
+  value can be chosen, or worked out from the record by a JSON Logic formula.
+- **Try rules** runs every rule of the type, with the one you're writing, on a made-up record and shows whether it would
+  be saved, what rules set, and which fields end up required, read-only or hidden. Nothing is saved. Through the API it's
+  `POST /api/v1/types/{key}/rules/dry-run`.
+- **Override** replaces an inherited rule for this type and the types derived from it. **Switch off** stops it applying to
+  them. Deleting the override, or **Switch on**, brings the inherited rule back.
+
+Rules apply from the next save as soon as they're saved.
 
 ## Commands
 

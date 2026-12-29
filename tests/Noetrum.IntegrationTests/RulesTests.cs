@@ -145,6 +145,8 @@ public sealed class RulesTests : IClassFixture<PostgresFixture>, IDisposable
         var record = JsonNode.Parse("""{"priority": 3, "ext": {}}""");
         var draft = new { ruleKey = "score", kind = "Calculated", fieldKey = "score", value = 8 };
 
+        Assert.Equal(HttpStatusCode.Forbidden, (await Alice.GetAsync($"/api/v1/types/{type}/rules")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ConfigAdmin.GetAsync($"/api/v1/types/{type}/rules")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Alice.PostAsync($"/api/v1/types/{type}/rules/dry-run", new { record, draftRule = draft })).StatusCode);
 
         var dryRun = await ConfigAdmin.PostAsync($"/api/v1/types/{type}/rules/dry-run", new { record, draftRule = draft });

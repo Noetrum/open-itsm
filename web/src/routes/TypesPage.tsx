@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useCan } from "@/access/useCan";
 import type { TypeSummary } from "@/api/configuration";
 import { useTypes } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ const families: readonly TypeSummary["family"][] = ["WorkItem", "ConfigurationIt
 
 export function TypesPage() {
   const types = useTypes();
+  const canManage = useCan("metadata.manage");
   return (
     <section className="grid gap-6">
       <div className="flex items-end justify-between gap-4">
@@ -22,9 +24,11 @@ export function TypesPage() {
             What tickets and configuration items look like. A type has the fields of the type it&apos;s derived from, plus its own.
           </p>
         </div>
-        <Link to="/types/new" className={linkButton}>
-          New type
-        </Link>
+        {canManage && (
+          <Link to="/types/new" className={linkButton}>
+            New type
+          </Link>
+        )}
       </div>
       {types.isPending ? (
         <p role="status" className="text-muted-foreground">Loading…</p>

@@ -291,8 +291,7 @@ Built in milestones:
   their own permission and an audit trail.
 - Reminders before certificates, warranties and support contracts recorded in the CMDB expire (built), to the
   technical owner or support group.
-- Configuration pages in the web app. Types, fields, value lists and lifecycles (built); rules, which so far can only be
-  changed through the API and configuration packages, are needed before the first release.
+- Configuration pages in the web app for types, fields, value lists, lifecycles and rules, with a dry run for rules (built).
 - Grouping work item list results, for example by status, assignee or team.
 
 ### Phase 5: Asset discovery

@@ -325,6 +325,22 @@ public sealed class MetadataServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Listing_a_types_own_rules_includes_the_ones_it_switches_off()
+    {
+        await CreateSecurityIncidentAsync();
+        await AddIncidentFieldsAsync();
+        await Service.AddRuleAsync(CoreTypes.Incident, new AddRuleRequest("default_impact", FieldKey: "impact", Kind: RuleKind.Default, Value: JsonValue.Create("low")), Ct);
+        await Service.AddRuleAsync("security_incident", new AddRuleRequest("default_impact", Kind: RuleKind.Default, IsDisabled: true), Ct);
+        await Service.AddRuleAsync("security_incident", new AddRuleRequest("lock_notes", FieldKey: "notes", Priority: -1, Kind: RuleKind.ReadOnly), Ct);
+
+        var own = await Service.ListRulesAsync("security_incident", Ct);
+
+        Assert.Equal([("lock_notes", false), ("default_impact", true)], own!.Select(r => (r.RuleKey, r.IsDisabled)));
+        Assert.Empty((await Service.ListRulesAsync(CoreTypes.Problem, Ct))!);
+        Assert.Null(await Service.ListRulesAsync("nope", Ct));
+    }
+
+    [Fact]
     public async Task Validate_returns_the_record_after_rules_with_trace_and_form_state()
     {
         await AddIncidentFieldsAsync();

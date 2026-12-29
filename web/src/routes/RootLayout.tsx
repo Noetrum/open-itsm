@@ -16,33 +16,33 @@ import { cn } from "@/lib/utils";
 const navLink =
   "rounded-md px-2.5 py-1.5 text-sm text-nav-foreground/80 transition-colors hover:bg-white/10 hover:text-nav-foreground [&.active]:bg-white/15 [&.active]:font-medium [&.active]:text-nav-foreground";
 
-/** The pages people set the service desk up with, each needing its own permission. Only hides links; the API enforces it. */
+/** The pages people set the service desk up with, each needing one of its permissions. Only hides links; the API enforces it. */
 const adminSections = [
   {
     title: "Process",
     links: [
-      { to: "/automation", label: "Automation", permission: "automation.manage" },
-      { to: "/commands", label: "Commands", permission: "metadata.manage" },
-      { to: "/sla", label: "SLAs", permission: "sla.manage" },
-      { to: "/approval-policies", label: "Approval policies", permission: "approvals.manage" },
-      { to: "/catalog-items", label: "Catalog", permission: "catalog.manage" },
+      { to: "/automation", label: "Automation", permissions: ["automation.manage"] },
+      { to: "/commands", label: "Commands", permissions: ["metadata.manage"] },
+      { to: "/sla", label: "SLAs", permissions: ["sla.manage"] },
+      { to: "/approval-policies", label: "Approval policies", permissions: ["approvals.manage"] },
+      { to: "/catalog-items", label: "Catalog", permissions: ["catalog.manage"] },
     ],
   },
   {
     title: "Data",
     links: [
-      { to: "/types", label: "Types and fields", permission: "metadata.manage" },
-      { to: "/lists", label: "Value lists", permission: "metadata.manage" },
+      { to: "/types", label: "Types and fields", permissions: ["metadata.manage", "rules.manage"] },
+      { to: "/lists", label: "Value lists", permissions: ["metadata.manage"] },
     ],
   },
   {
     title: "System",
     links: [
-      { to: "/roles", label: "Roles", permission: "roles.read" },
-      { to: "/integrations", label: "Integrations", permission: "integrations.manage" },
-      { to: "/metadata-package", label: "Packages", permission: "metadata.manage" },
-      { to: "/settings", label: "Settings", permission: "system.manage" },
-      { to: "/audit", label: "Audit", permission: "audit.read" },
+      { to: "/roles", label: "Roles", permissions: ["roles.read"] },
+      { to: "/integrations", label: "Integrations", permissions: ["integrations.manage"] },
+      { to: "/metadata-package", label: "Packages", permissions: ["metadata.manage"] },
+      { to: "/settings", label: "Settings", permissions: ["system.manage"] },
+      { to: "/audit", label: "Audit", permissions: ["audit.read"] },
     ],
   },
 ] as const;
@@ -51,7 +51,7 @@ function AdminMenu() {
   const me = useMe();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const sections = adminSections
-    .map((section) => ({ ...section, links: section.links.filter((l) => me.data?.permissions.some((p) => p.permission === l.permission)) }))
+    .map((section) => ({ ...section, links: section.links.filter((l) => me.data?.permissions.some((p) => (l.permissions as readonly string[]).includes(p.permission))) }))
     .filter((section) => section.links.length > 0);
   if (sections.length === 0) return null;
   const here = sections.some((section) => section.links.some((l) => path === l.to || path.startsWith(`${l.to}/`)));

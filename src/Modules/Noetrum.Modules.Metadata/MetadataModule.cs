@@ -57,6 +57,12 @@ public static class MetadataModule
             .WithSummary("Run a type's rules over a record and validate the result, as a save would. Nothing is saved.")
             .AllowAnyAuthenticatedUser();
 
+        // The type itself lists the rules in effect; this adds the ones switched off, which only matter to whoever manages rules.
+        types.MapGet("/{key}/rules", MetadataEndpoints.ListRules)
+            .WithName("ListRules")
+            .WithSummary("Rules declared on this type itself, including overrides that switch an inherited rule off.")
+            .RequirePermission(CorePermissions.RulesManage);
+
         types.MapGet("/{key}/rules/{ruleKey}", MetadataEndpoints.GetRule)
             .WithName("GetRule")
             .WithSummary("A rule as declared on this type (including disabled overrides), with its ETag.")

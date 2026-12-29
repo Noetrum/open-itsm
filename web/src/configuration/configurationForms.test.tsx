@@ -24,9 +24,11 @@ vi.mock("@/api/queries", () => ({
   useType: () => ({ isPending: false, isError: false, data: outage }),
   useTypes: () => ({ isPending: false, isError: false, data: types }),
   useGroups: () => ({ data: [] }),
+  useMe: () => ({ data: { permissions: [{ permission: "metadata.manage", scopes: [] }] } }),
 }));
 vi.mock("@/api/catalog", () => ({ useValueLists: () => ({ data: [{ key: "sites", name: "Sites" }] }) }));
 vi.mock("./LifecycleSection", () => ({ LifecycleSection: () => null }));
+vi.mock("./RulesSection", () => ({ RulesSection: () => null }));
 vi.mock("@/api/configuration", () => ({
   useAddField: () => ({ mutate: state.addField, reset: vi.fn(), isPending: false, error: null }),
   useCreateType: () => ({ mutate: vi.fn(), isPending: false, error: null }),

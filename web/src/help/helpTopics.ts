@@ -20,6 +20,7 @@ export const helpTopics = {
   types: "configuration.md#types",
   valueLists: "configuration.md#value-lists",
   lifecycles: "configuration.md#lifecycles",
+  rules: "configuration.md#rules",
   commands: "configuration.md#commands",
   metadataPackage: "configuration.md#moving-configuration-between-environments",
   settings: "installation.md#settings-changed-in-the-app",

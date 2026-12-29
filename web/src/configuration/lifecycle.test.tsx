@@ -32,7 +32,7 @@ describe("lifecycle checks", () => {
 });
 
 const state = vi.hoisted(() => ({ lifecycle: undefined as unknown, set: vi.fn(), remove: vi.fn(), other: undefined as unknown }));
-vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }) }));
+vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }), useMe: () => ({ data: { permissions: [{ permission: "metadata.manage", scopes: [] }] } }) }));
 vi.mock("@/api/catalog", () => ({ useValueLists: () => ({ data: [{ key: "statuses", name: "Statuses" }, { key: "sites", name: "Sites" }] }) }));
 vi.mock("@/api/configuration", () => ({
   useLifecycle: () => ({ isPending: false, isError: false, data: state.lifecycle }),
