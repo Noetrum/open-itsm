@@ -1,18 +1,41 @@
 import type { ResolvedType, Schemas } from "@/api/client";
 import { stateCategories } from "@/routes/filters";
-import { editableFields, type WorkItemField } from "@/workItems/fieldCatalog";
+import { ciFields, editableFields, type WorkItemField } from "@/workItems/fieldCatalog";
 
 type TypeSummary = Schemas["TypeSummaryDto"];
 
-/** A field the work item list can be searched by, with the heading it's offered under. */
+/** Which list a search is of. */
+export type SearchFamily = "WorkItem" | "ConfigurationItem";
+
+/** A field a list can be searched by, with the heading it's offered under. */
 export interface SearchField extends WorkItemField {
   section: string;
 }
 
 const common = "All work items";
-const field = (path: string, label: string, kind: WorkItemField["kind"], clearable = false, choices: WorkItemField["choices"] = []): SearchField => ({ path, label, kind, choices, clearable, section: common });
+const field = (path: string, label: string, kind: WorkItemField["kind"], clearable = false, choices: WorkItemField["choices"] = [], section = common): SearchField => ({ path, label, kind, choices, clearable, section });
 
-/** Every field of a type, or only what all work items share when no type is chosen. */
+const commonCi = "All configuration items";
+const ciField = (path: string, label: string, kind: WorkItemField["kind"], clearable = false) => field(path, label, kind, clearable, [], commonCi);
+
+/** Every field of a configuration item type, or only what they all share when no type is chosen. */
+export function ciSearchFields(type: Pick<ResolvedType, "fields"> | undefined): SearchField[] {
+  const custom = type === undefined ? [] : editableFields({ family: "ConfigurationItem", lifecycle: null, coreFields: [], fields: type.fields }, { includeRetired: true });
+  return [
+    ciField("name", "Name", "text"),
+    ciField("description", "Description", "longText", true),
+    ...ciFields.map((f) => ({ ...f, section: commonCi })),
+    ciField("createdAt", "Created", "dateTime"),
+    ciField("updatedAt", "Updated", "dateTime"),
+    ciField("externalSource", "Synced by (client id)", "text", true),
+    ciField("externalId", "External id", "text", true),
+    ciField("lastSeenAt", "Last synced", "dateTime", true),
+    ciField("missingSince", "Missing since", "dateTime", true),
+    ...custom.filter((f) => f.path.startsWith("ext.")).map((f) => ({ ...f, section: "Type fields" })),
+  ];
+}
+
+/** Every field of a work item type, or only what all work items share when no type is chosen. */
 export function searchFields(type: Pick<ResolvedType, "name" | "lifecycle" | "coreFields" | "fields"> | undefined): SearchField[] {
   const own = editableFields(type ?? { lifecycle: null, coreFields: [], fields: [] }, { includeRetired: true });
   const shared = own.filter((f) => ["priority", "assignmentGroupId", "assigneeId"].includes(f.path)).map((f) => ({ ...f, section: common }));

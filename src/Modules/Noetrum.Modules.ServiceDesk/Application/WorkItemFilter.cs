@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Noetrum.Expressions;
 using Noetrum.Expressions.Queries;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
@@ -14,7 +11,7 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// </summary>
 public static class WorkItemFilter
 {
-    public const int MaxLength = 4096;
+    public const int MaxLength = JsonLogicFilter.MaxLength;
 
     public static readonly FieldMap<WorkItem> Fields = new FieldMap<WorkItem>()
         .Map("typeKey", w => w.TypeKey)
@@ -94,36 +91,6 @@ public static class WorkItemFilter
     public static bool TryParse(string filter, DateTimeOffset now, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error) =>
         TryParse(filter, now, Fields, out predicate, out error);
 
-    public static bool TryParse(string filter, DateTimeOffset now, FieldMap<WorkItem> fields, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error)
-    {
-        predicate = null;
-        if (filter.Length > MaxLength)
-        {
-            error = $"Filter must be at most {MaxLength} characters.";
-            return false;
-        }
-
-        JsonNode? rule;
-        try
-        {
-            rule = JsonNode.Parse(filter);
-        }
-        catch (JsonException)
-        {
-            error = "Filter must be a JSON Logic expression.";
-            return false;
-        }
-
-        try
-        {
-            predicate = JsonLogicQueryTranslator.ToPredicate(rule, fields, now);
-            error = null;
-            return true;
-        }
-        catch (JsonLogicException ex)
-        {
-            error = ex.Message;
-            return false;
-        }
-    }
+    public static bool TryParse(string filter, DateTimeOffset now, FieldMap<WorkItem> fields, out System.Linq.Expressions.Expression<Func<WorkItem, bool>>? predicate, out string? error) =>
+        JsonLogicFilter.TryParse(filter, now, fields, out predicate, out error);
 }

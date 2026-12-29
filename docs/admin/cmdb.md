@@ -62,6 +62,14 @@ instead of deleting them. Retired items can't gain relationships or new ticket l
 a list you can edit. It is information only. Changing it doesn't change the status, and only the status affects
 what can be done with an item.
 
+## Searching
+
+The **Configuration items** page searches names and descriptions, and narrows by type, status, when an item was last
+synced and what [expires soon](#expiry-reminders). **Advanced search** goes further: choose a type to search by any of
+its fields, such as *Memory is at least 64* or *Warranty expires is in the next 90 days*, combine conditions with
+nested and/or groups, or edit the search as JSON. It starts from the simple filters you had. The page's address holds
+the search, so you can bookmark it or send the link to a colleague.
+
 ## Relationships
 
 Relationships read "source *kind* target": an application **runs on** a server, a service **depends on** a

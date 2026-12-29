@@ -6,7 +6,7 @@ import { SearchBox } from "@/workItems/SearchBox";
 /** Finds a configuration item by name. Retired items and `exclude` aren't offered. */
 export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: string; onPick: (item: ConfigurationItemSummary) => void; exclude?: readonly string[]; busy?: boolean }) {
   const [q, setQ] = useState("");
-  const found = useConfigurationItems(q, undefined, undefined, { enabled: q !== "" });
+  const found = useConfigurationItems({ q }, { enabled: q !== "" });
   const items = (found.data?.pages.flatMap((p) => p.items) ?? []).filter((i) => i.status !== "Retired" && !exclude.includes(i.id)).slice(0, 10);
 
   return (

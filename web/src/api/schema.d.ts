@@ -409,7 +409,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Configuration items, newest first; with q, the best matches by name and description (not paged). */
+        /** Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.<key>. */
         get: operations["ListConfigurationItems"];
         put?: never;
         /** Create a configuration item of a concrete configuration item type. The type's rules run and its fields are validated. */
@@ -5524,6 +5524,7 @@ export interface operations {
                 limit?: number;
                 seenBefore?: string;
                 expiring?: boolean;
+                filter?: string;
             };
             header?: never;
             path?: never;

@@ -53,6 +53,7 @@ import {
 import { HomeRedirect } from "./HomeRedirect";
 import { PagePending } from "./PagePending";
 import { RootLayout } from "./RootLayout";
+import { readCiListSearch } from "@/cmdb/ciListSearch";
 import { readListSearch } from "@/workItems/listSearch";
 
 
@@ -185,13 +186,11 @@ const articleRoute = createRoute({
 const cmdbRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cmdb",
-  // In the address, so reminders can link to the list of what they're about.
-  validateSearch: (search: Record<string, unknown>): { expiring?: true } => (search.expiring === true ? { expiring: true } : {}),
+  validateSearch: readCiListSearch,
   loader: () => CmdbPage.preload?.(),
   component: function CmdbRoute() {
     const navigate = cmdbRoute.useNavigate();
-    const { expiring } = cmdbRoute.useSearch();
-    return <CmdbPage expiring={expiring ?? false} onExpiringChange={(on) => void navigate({ search: on ? { expiring: true } : {}, replace: true, resetScroll: false })} />;
+    return <CmdbPage search={cmdbRoute.useSearch()} onSearchChange={(search) => void navigate({ search, replace: true, resetScroll: false })} />;
   },
 });
 

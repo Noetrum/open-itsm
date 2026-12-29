@@ -855,27 +855,40 @@ export type Relationship = Schemas["RelationshipDto"];
 export type RelationshipKind = Relationship["kind"];
 export type LinkedWorkItem = Schemas["LinkedWorkItemDto"];
 
+/** What a list of configuration items is narrowed to; every condition must hold. */
+export interface CiListQuery {
+  q?: string;
+  type?: string;
+  status?: CiStatus;
+  /** Only synced items their integration hasn't sent for that long (stale ones). */
+  notSeenForDays?: number;
+  /** Only items with a date that ends soon. */
+  expiring?: boolean;
+  /** JSON Logic text. */
+  filter?: string;
+}
+
+/** The query as the API takes it. */
+const ciListParams = ({ q, type, status, notSeenForDays, expiring, filter }: CiListQuery) => ({
+  q: q || undefined,
+  type: type || undefined,
+  status,
+  expiring: expiring || undefined,
+  filter: filter || undefined,
+  seenBefore: notSeenForDays === undefined ? undefined : new Date(Date.now() - notSeenForDays * 86_400_000).toISOString(),
+});
+
 /** Configuration items: newest first, or the best matches for `q` (searches aren't paged). */
-/** `notSeenForDays` limits the list to synced items their integration hasn't sent for that long (stale ones), `expiring` to ones with a date that ends soon. */
-export function useConfigurationItems(q: string | undefined, type?: string, status?: CiStatus, options?: { enabled?: boolean; notSeenForDays?: number; expiring?: boolean }) {
-  const expiring = options?.expiring || undefined;
-  const notSeenForDays = options?.notSeenForDays;
+export function useConfigurationItems(query: CiListQuery, options?: { enabled?: boolean }) {
   return useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    queryKey: ["cmdb", "items", { q, type, status, notSeenForDays, expiring }],
+    queryKey: ["cmdb", "items", query],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.GET("/api/v1/cmdb/items", {
           params: {
-            query: {
-              q: q || undefined,
-              type: type || undefined,
-              status,
-              before: pageParam,
-              expiring,
-              seenBefore: notSeenForDays === undefined ? undefined : new Date(Date.now() - notSeenForDays * 86_400_000).toISOString(),
-            },
+            query: { ...ciListParams(query), before: pageParam },
           },
           signal,
         }),
