@@ -87,8 +87,8 @@ is audited.
 - **No self-service.** An integration can't change its own client, network list or keys, so a leaked
   credential can't widen or renew itself. (It may revoke its own keys.)
 - **Rate limits.** Requests to `/api` are limited per minute: per client (`Integrations:RateLimits:ClientPerMinute`,
-  default 600, or the client's own limit), per person (`UserPerMinute`, 1200) and per address for
-  unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
+  default 600, or the client's own limit), per person (`UserPerMinute`, 1200) and per address
+  (per /64 network for IPv6) for unauthenticated calls, including failed API keys (`AnonymousPerMinute`, 120). Over the limit, the API
   answers 429 with `Retry-After`.
 - **In the web app.** Integration Admins manage all of this on the **Integrations** page. That covers
   clients, allowed networks, allowed websites and API keys. It also covers permissions, for people who

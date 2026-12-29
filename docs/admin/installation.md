@@ -204,7 +204,7 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | --- | --- | --- |
 | `Integrations__RateLimits__ClientPerMinute` | `600` | Default per integration client (a client can have its own) |
 | `Integrations__RateLimits__UserPerMinute` | `1200` | Per signed-in person |
-| `Integrations__RateLimits__AnonymousPerMinute` | `120` | Per address for unauthenticated calls (limits key guessing) |
+| `Integrations__RateLimits__AnonymousPerMinute` | `120` | Per address (per /64 network for IPv6) for unauthenticated calls (limits key guessing) |
 | `Integrations__AllowListRefreshInterval` | `00:00:30` | How long each instance caches allow lists |
 | `Integrations__AllowInsecureLoopbackOrigins` | `false` | Allow `http://localhost` browser origins (development) |
 | `Integrations__Webhooks__SecretKey` | (required) | Encrypts [webhook secrets](operations.md#webhook-secrets) in the database: 32 random bytes in base64. Supply it as a secret |

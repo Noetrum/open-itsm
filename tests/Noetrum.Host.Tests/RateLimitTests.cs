@@ -61,6 +61,28 @@ public sealed class RateLimitTests
     }
 
     [Fact]
+    public async Task Unauthenticated_calls_from_one_ipv6_network_share_a_limit()
+    {
+        using var factory = new NoetrumFactory().WithSetting("Integrations:RateLimits:AnonymousPerMinute", "1");
+        using var client = factory.CreateClient();
+        async Task<HttpStatusCode> From(string address)
+        {
+            var request = TestRequests.Get("/api/v1/me");
+            request.Headers.Add("X-Test-Remote-IP", address);
+            return (await client.SendAsync(request, Ct)).StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await From("2001:db8:1:1::1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await From("2001:db8:1:1:ffff::2"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await From("2001:db8:1:2::1"));
+
+        // An IPv4 address counts as itself, however the socket reports it.
+        Assert.Equal(HttpStatusCode.Unauthorized, await From("::ffff:203.0.113.1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await From("203.0.113.1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await From("::ffff:203.0.113.2"));
+    }
+
+    [Fact]
     public async Task Limits_can_be_switched_off()
     {
         using var factory = new NoetrumFactory()
