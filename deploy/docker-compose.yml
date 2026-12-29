@@ -88,6 +88,9 @@ services:
       Security__GroupRoleMappings__itsm-knowledge-managers__0: knowledge_manager
       Security__GroupRoleMappings__itsm-cmdb-managers__0: cmdb_manager
       Security__GroupRoleMappings__itsm-change-approvers__0: change_approver
+      # Encrypts webhook signing secrets. Without it, everything works except creating webhooks and rotating their secrets:
+      #   export NOETRUM_WEBHOOK_SECRET_KEY="$(openssl rand -base64 32)"    (keep it: stored secrets need the same key)
+      Integrations__Webhooks__SecretKey: ${NOETRUM_WEBHOOK_SECRET_KEY:-}
       # Notification emails go to Mailpit (no TLS and no password, so only for this local environment).
       Notifications__Email__Enabled: "true"
       Notifications__Email__AppBaseUrl: http://localhost:5080/

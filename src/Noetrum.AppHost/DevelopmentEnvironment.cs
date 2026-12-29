@@ -55,6 +55,8 @@ internal static class DevelopmentEnvironment
             .WithEnvironment("ApiDocs__Enabled", "true")
             // Demo data, loaded once into an empty database: dotnet user-secrets set SampleData:Load true --project src/Noetrum.AppHost
             .WithEnvironment("SampleData__Load", builder.Configuration["SampleData:Load"] ?? "false")
+            // Needed only to create webhooks: dotnet user-secrets set Integrations:Webhooks:SecretKey "$(openssl rand -base64 32)" --project src/Noetrum.AppHost
+            .WithEnvironment("Integrations__Webhooks__SecretKey", builder.Configuration["Integrations:Webhooks:SecretKey"] ?? "")
             .WithEnvironment("Security__BootstrapAdmins__0", BootstrapAdminSubject)
             .WithEnvironment("Security__GroupRoleMappings__itsm-agents__0", "agent")
             .WithEnvironment("Security__GroupRoleMappings__itsm-team-leads__0", "team_lead")

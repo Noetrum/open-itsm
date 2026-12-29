@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ namespace Noetrum.Modules.Integrations.Application;
 public sealed partial class WebhookDeliveryWorker(
     IServiceScopeFactory scopeFactory,
     IHttpClientFactory httpClientFactory,
+    WebhookSecretProtector protector,
     IOptionsMonitor<IntegrationsOptions> options,
     TimeProvider timeProvider,
     ILogger<WebhookDeliveryWorker> logger) : BackgroundService
@@ -135,6 +137,19 @@ public sealed partial class WebhookDeliveryWorker(
             return;
         }
 
+        string secret;
+        try
+        {
+            secret = protector.Unprotect(target.Id, target.Secret);
+        }
+        catch (CryptographicException ex)
+        {
+            // Never send unsigned. Retrying leaves time to restore the key; the other webhooks in the batch still go out.
+            LogSecretUnreadable(logger, ex, target.Id);
+            RecordFailure(delivery, evt.Type, new Uri(target.Url).Host, status: null, "Not sent: the signing secret can't be decrypted on the server.", settings.Webhooks);
+            return;
+        }
+
         var body = PublicEvents.ToCloudEvent(evt, settings.Events.Source).ToJsonString();
         var timestamp = now.ToUnixTimeSeconds();
         var messageId = delivery.Id.ToString("D");
@@ -144,7 +159,7 @@ public sealed partial class WebhookDeliveryWorker(
         };
         request.Headers.Add("webhook-id", messageId);
         request.Headers.Add("webhook-timestamp", timestamp.ToString(CultureInfo.InvariantCulture));
-        request.Headers.Add("webhook-signature", WebhookSignatures.Sign(target.Secret, messageId, timestamp, body));
+        request.Headers.Add("webhook-signature", WebhookSignatures.Sign(secret, messageId, timestamp, body));
 
         int? status = null;
         string error;
@@ -173,18 +188,23 @@ public sealed partial class WebhookDeliveryWorker(
             error = $"Couldn't connect: {ex.Message}";
         }
 
+        RecordFailure(delivery, evt.Type, request.RequestUri?.Host, status, error, settings.Webhooks);
+    }
+
+    private void RecordFailure(WebhookDelivery delivery, string eventType, string? host, int? status, string error, WebhookOptions settings)
+    {
         // 410 Gone means the receiver has been retired on purpose: don't keep knocking.
         var attempts = delivery.Attempts + 1;
-        var permanent = status == (int)HttpStatusCode.Gone || attempts >= settings.Webhooks.MaxAttempts;
-        DateTimeOffset? retryAt = permanent ? null : timeProvider.GetUtcNow() + Backoff(attempts, settings.Webhooks);
+        var permanent = status == (int)HttpStatusCode.Gone || attempts >= settings.MaxAttempts;
+        DateTimeOffset? retryAt = permanent ? null : timeProvider.GetUtcNow() + Backoff(attempts, settings);
         delivery.Failed(status, error, timeProvider.GetUtcNow(), retryAt);
         if (retryAt is null)
         {
-            LogDeadLettered(logger, delivery.Id, evt.Type, request.RequestUri?.Host, attempts, error);
+            LogDeadLettered(logger, delivery.Id, eventType, host, attempts, error);
         }
         else
         {
-            LogRetrying(logger, delivery.Id, evt.Type, request.RequestUri?.Host, attempts, retryAt.Value, error);
+            LogRetrying(logger, delivery.Id, eventType, host, attempts, retryAt.Value, error);
         }
     }
 
@@ -258,6 +278,9 @@ public sealed partial class WebhookDeliveryWorker(
 
     [LoggerMessage(EventId = 7115, Level = LogLevel.Warning, Message = "Webhook delivery poll failed; will retry")]
     private static partial void LogPollFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 7117, Level = LogLevel.Error, Message = "The secret of webhook {WebhookId} can't be decrypted, so nothing was sent. Restore the key it was encrypted with, or rotate the secret")]
+    private static partial void LogSecretUnreadable(ILogger logger, Exception exception, Guid webhookId);
 
     [LoggerMessage(EventId = 7116, Level = LogLevel.Information, Message = "Pruned {Count} events recorded before {Cutoff}")]
     private static partial void LogPruned(ILogger logger, int count, DateTimeOffset cutoff);

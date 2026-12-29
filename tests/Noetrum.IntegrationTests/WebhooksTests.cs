@@ -38,6 +38,8 @@ public sealed class WebhooksTests : IClassFixture<PostgresFixture>, IDisposable
 
         _factory = IntegrationFactory.Create(postgres.ConnectionString)
             .WithSetting("Integrations:Webhooks:MaxAttempts", "2")
+            // The tests share a database, so each new work item also queues deliveries for the other tests' webhooks.
+            .WithSetting("Integrations:Webhooks:BatchSize", "200")
             .WithServices(services =>
             {
                 services.AddSingleton<TimeProvider>(_time);
@@ -450,6 +452,101 @@ public sealed class WebhooksTests : IClassFixture<PostgresFixture>, IDisposable
         var deleted = await Root.SendIfMatchAsync(HttpMethod.Delete, path, null, rotated.Headers.ETag?.ToString() ?? string.Empty);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Root.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Secrets_are_encrypted_in_the_database()
+    {
+        _postgres.SkipIfUnavailable();
+        var clientId = await RegisterAsync(EventsRead);
+        var created = await CreateWebhookAsync(clientId, UniqueUrl(), OnCreated);
+
+        var stored = await StoredSecretAsync(created.Webhook.Id);
+        Assert.StartsWith("enc1:", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain(created.Secret["whsec_".Length..], stored, StringComparison.Ordinal);
+
+        var path = $"/api/v1/integrations/webhooks/{created.Webhook.Id}";
+        var etag = (await Root.GetAsync(path)).Headers.ETag!.ToString();
+        Assert.Equal(HttpStatusCode.OK, (await Root.SendIfMatchAsync(HttpMethod.Post, $"{path}/rotate-secret", null, etag)).StatusCode);
+        var rotated = await StoredSecretAsync(created.Webhook.Id);
+        Assert.StartsWith("enc1:", rotated, StringComparison.Ordinal);
+        Assert.NotEqual(stored, rotated);
+    }
+
+    [Fact]
+    public async Task Plain_secrets_from_before_encryption_are_encrypted_and_keep_signing()
+    {
+        _postgres.SkipIfUnavailable();
+        var clientId = await RegisterAsync(EventsRead);
+        var url = UniqueUrl();
+        var created = await CreateWebhookAsync(clientId, url, OnCreated);
+        await StoreSecretAsync(created.Webhook.Id, created.Secret);
+        var encryption = _factory!.Services.GetRequiredService<WebhookSecretEncryptionWorker>();
+
+        Assert.Equal(1, await encryption.EncryptAsync(Ct));
+        Assert.Equal(0, await encryption.EncryptAsync(Ct));
+
+        Assert.StartsWith("enc1:", await StoredSecretAsync(created.Webhook.Id), StringComparison.Ordinal);
+        await CreateItemAsync();
+        await DrainOutboxAsync();
+        await Worker.DeliverBatchAsync(Ct);
+        var request = Assert.Single(_receiver.RequestsTo(url));
+        Assert.Equal(WebhookSignatures.Sign(created.Secret, request.WebhookId, long.Parse(request.Timestamp, System.Globalization.CultureInfo.InvariantCulture), request.Body), request.Signature);
+    }
+
+    [Fact]
+    public async Task An_unreadable_secret_sends_nothing_and_holds_up_no_other_webhook()
+    {
+        _postgres.SkipIfUnavailable();
+        var clientId = await RegisterAsync(EventsRead);
+        var (brokenUrl, healthyUrl) = (UniqueUrl(), UniqueUrl());
+        var broken = await CreateWebhookAsync(clientId, brokenUrl, OnCreated);
+        var healthy = await CreateWebhookAsync(clientId, healthyUrl, OnCreated);
+        // Another webhook's value: encrypted with the right key, but bound to the other id.
+        await StoreSecretAsync(broken.Webhook.Id, await StoredSecretAsync(healthy.Webhook.Id));
+
+        await CreateItemAsync();
+        await DrainOutboxAsync();
+        await Worker.DeliverBatchAsync(Ct);
+
+        Assert.Empty(_receiver.RequestsTo(brokenUrl));
+        Assert.Single(_receiver.RequestsTo(healthyUrl));
+        var delivery = Assert.Single(await Root.GetJsonAsync<List<WebhookDeliveryDto>>($"/api/v1/integrations/webhooks/{broken.Webhook.Id}/deliveries"));
+        Assert.Contains("can't be decrypted", delivery.LastError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_a_key_no_secret_is_created_or_replaced()
+    {
+        _postgres.SkipIfUnavailable();
+        var clientId = await RegisterAsync(EventsRead);
+        var existing = await CreateWebhookAsync(clientId, UniqueUrl(), OnCreated);
+        using var factory = IntegrationFactory.Create(_postgres.ConnectionString!).WithSetting("Integrations:Webhooks:SecretKey", "");
+        using var http = factory.CreateClient();
+        var root = new ApiClient(http, IntegrationFactory.RootSubject);
+        const string webhooks = "/api/v1/integrations/webhooks";
+
+        var created = await root.PostAsync(webhooks, new { clientId, name = "Refused", url = UniqueUrl(), eventTypes = OnCreated });
+        var etag = (await root.GetAsync($"{webhooks}/{existing.Webhook.Id}")).Headers.ETag!.ToString();
+        var rotated = await root.SendIfMatchAsync(HttpMethod.Post, $"{webhooks}/{existing.Webhook.Id}/rotate-secret", null, etag);
+
+        Assert.Equal(HttpStatusCode.Conflict, created.StatusCode);
+        Assert.Contains("Integrations:Webhooks:SecretKey", await created.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, rotated.StatusCode);
+        Assert.Single(await root.GetJsonAsync<List<WebhookDto>>($"{webhooks}?clientId={clientId}"));
+    }
+
+    private async Task<string> StoredSecretAsync(Guid webhookId)
+    {
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>().Webhooks.Where(w => w.Id == webhookId).Select(w => w.Secret).SingleAsync(Ct);
+    }
+
+    private async Task StoreSecretAsync(Guid webhookId, string stored)
+    {
+        await using var scope = _factory!.Services.CreateAsyncScope();
+        var webhooks = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>().Webhooks;
+        Assert.Equal(1, await webhooks.Where(w => w.Id == webhookId).ExecuteUpdateAsync(set => set.SetProperty(w => w.Secret, stored), Ct));
     }
 
     [Fact]

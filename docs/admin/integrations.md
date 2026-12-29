@@ -55,6 +55,8 @@ A webhook sends a client's chosen events to an HTTPS endpoint as [CloudEvents](h
 `webhook-signature: v1,<HMAC-SHA256>`). Verify the signature and reject old timestamps on the receiving side.
 
 - The signing secret is shown once. **Rotate secret** replaces it; the old one stops working at once.
+- Signing secrets are encrypted in the database. An operator must set the [key](operations.md#webhook-secrets) before
+  anyone can create a webhook or rotate its secret.
 - A webhook can carry a JSON Logic condition to send only some events.
 - Nothing is sent unless the client holds `events.read`, and configuration item events also need `cmdb.read`.
 - Payloads hold ids, types, statuses and changed field names, never field values: the receiver calls the API, with

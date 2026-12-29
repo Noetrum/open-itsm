@@ -12,6 +12,7 @@ public sealed class WebhookSubscription
 {
     public const int NameMaxLength = 100;
     public const int UrlMaxLength = 2000;
+    public const int SecretMaxLength = 500;
 
     public WebhookSubscription(Guid id, Guid integrationClientId, string name, string url, string secret, DateTimeOffset createdAt)
     {
@@ -40,7 +41,10 @@ public sealed class WebhookSubscription
 
     public bool IsEnabled { get; private set; }
 
-    /// <summary>HMAC signing secret (<c>whsec_…</c>). It must be readable to sign, so it's stored as is; never audited or returned after creation.</summary>
+    /// <summary>
+    /// The signing secret as <c>WebhookSecretProtector</c> stores it: encrypted, or plain (<c>whsec_…</c>) if it dates from
+    /// before a key was set. Never audited or returned after creation.
+    /// </summary>
     [AuditIgnore]
     public string Secret { get; private set; }
 

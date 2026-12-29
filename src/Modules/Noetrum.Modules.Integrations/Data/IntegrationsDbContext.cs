@@ -100,7 +100,7 @@ public sealed class IntegrationsDbContext(DbContextOptions<IntegrationsDbContext
             hook.Property(h => h.Url).HasMaxLength(WebhookSubscription.UrlMaxLength);
             hook.Property(h => h.EventTypes).HasDefaultValueSql("'{}'::text[]");
             hook.Property(h => h.Condition).HasColumnType("jsonb");
-            hook.Property(h => h.Secret).HasMaxLength(100);
+            hook.Property(h => h.Secret).HasMaxLength(WebhookSubscription.SecretMaxLength);
             hook.Property(h => h.Version).IsRowVersion();
             hook.HasIndex(h => h.IntegrationClientId);
             hook.HasOne<IntegrationClient>().WithMany().HasForeignKey(h => h.IntegrationClientId).OnDelete(DeleteBehavior.Cascade);

@@ -17,8 +17,9 @@ well-known test passwords. To fill a test environment with demo data, see [Sampl
 3. **Container image**: build `deploy/Dockerfile` (it builds the web app into the API image) and run it behind
    HTTPS. Set `ASPNETCORE_ENVIRONMENT=Production`.
 4. **Settings**: at least the connection string, `Oidc__Authority`, `Oidc__Audience` and one entry in
-   `Security__BootstrapAdmins` for the first sign-in. Supply secrets (database password, SMTP password, Graph
-   client secret) through environment variables or a secret store, never a committed settings file.
+   `Security__BootstrapAdmins` for the first sign-in. To use webhooks, also set
+   `Integrations__Webhooks__SecretKey` ([Webhook secrets](operations.md#webhook-secrets)). Supply secrets (database
+   password, SMTP password, Graph client secret, webhook secret key) through environment variables or a secret store, never a committed settings file.
 5. **Migrations**: apply them as a deploy step, or set `Database__ApplyMigrationsOnStartup=true` on a single
    instance (see [Database](#database)).
 6. **Reverse proxy**: list it in `ForwardedHeaders__TrustedProxies` (see [Reverse proxies](#reverse-proxies)).
@@ -206,6 +207,8 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | `Integrations__RateLimits__AnonymousPerMinute` | `120` | Per address for unauthenticated calls (limits key guessing) |
 | `Integrations__AllowListRefreshInterval` | `00:00:30` | How long each instance caches allow lists |
 | `Integrations__AllowInsecureLoopbackOrigins` | `false` | Allow `http://localhost` browser origins (development) |
+| `Integrations__Webhooks__SecretKey` | none | Encrypts [webhook secrets](operations.md#webhook-secrets) in the database: 32 random bytes in base64. Needed to create webhooks; supply it as a secret |
+| `Integrations__Webhooks__PreviousSecretKeys` | none | Earlier keys, while you [change the key](operations.md#webhook-secrets) |
 | `Integrations__Webhooks__AllowInsecureUrls` | `false` | Allow `http://` webhooks (development) |
 | `Integrations__Webhooks__AllowedPrivateNetworks` | none | Private ranges webhooks may reach (blocked by default against SSRF) |
 | `Integrations__Webhooks__Timeout` | `00:00:10` | Per delivery attempt |

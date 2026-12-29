@@ -54,9 +54,31 @@ never deleted automatically.
 
 ## Backups
 
-Everything lives in the PostgreSQL database: back it up with your usual tooling (`pg_dump`, or continuous archiving
-for point-in-time recovery) and test restores. Settings and secrets live outside the database; keep them in your
-deployment configuration or secret store.
+All data lives in the PostgreSQL database: back it up with your usual tooling (`pg_dump`, or continuous archiving
+for point-in-time recovery) and test restores. Server settings and the secrets in them live outside the database; keep
+them in your deployment configuration or secret store. The database holds only hashes of API keys, and webhook signing
+secrets encrypted with a key it doesn't hold. Back that key up too, but not with the database.
+
+## Webhook secrets
+
+Noetrum signs webhooks with secrets it has to be able to read, so it encrypts them (AES-256-GCM) with a key you supply:
+
+```bash
+openssl rand -base64 32                              # generate it once and keep it in your secret store
+Integrations__Webhooks__SecretKey=<the key>          # the same on every instance
+```
+
+- **Without a key**, creating a webhook or rotating its secret is refused. Existing webhooks keep working, but secrets
+  stored by an earlier version stay unencrypted, and a warning is logged at startup.
+- **When upgrading**, set the key once every instance runs the new version: older versions can't read encrypted
+  secrets. The first start with the key encrypts the existing ones. Backups made before that still hold plain secrets, so
+  rotate the secrets if those backups may have been exposed.
+- **To change the key**, put the new one in `SecretKey` and the old one in
+  `Integrations__Webhooks__PreviousSecretKeys__0`. With several instances, first add the new key as a previous key
+  everywhere, so each can read what the others write. Startup re-encrypts every secret; remove the old key after the log
+  shows "Encrypted ... webhook secrets with the current key" and no decryption errors.
+- **If the key is lost**, deliveries fail with "the signing secret can't be decrypted". Set a new key, rotate each webhook's
+  secret and give receivers the new one.
 
 ## Upgrading
 

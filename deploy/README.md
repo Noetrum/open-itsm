@@ -38,6 +38,10 @@ To start with demo data (sample people, tickets, configuration items and article
 database), set `NOETRUM_SAMPLE_DATA=true` before `docker compose up`, then sign in as one of the sample realm's users.
 See the [administrator guide](../docs/admin/installation.md#sample-data).
 
+To create webhooks, also set `NOETRUM_WEBHOOK_SECRET_KEY` to the output of `openssl rand -base64 32`, and keep using the
+same value: it encrypts their signing secrets in the database. With Aspire, store it as the AppHost user secret
+`Integrations:Webhooks:SecretKey`.
+
 The image (`deploy/Dockerfile`) builds `web/` and the API serves it from the same origin, so the app
 needs no CORS. Sign-in settings reach the app at runtime through `/app-config.json`:
 

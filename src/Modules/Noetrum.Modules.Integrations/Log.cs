@@ -72,6 +72,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 7033, Level = LogLevel.Information, Message = "Queued delivery {DeliveryId} of webhook {WebhookId} for redelivery")]
     public static partial void WebhookRedelivered(ILogger logger, Guid deliveryId, Guid webhookId);
 
+    [LoggerMessage(EventId = 7035, Level = LogLevel.Warning, Message = "Refused to create a webhook secret: Integrations:Webhooks:SecretKey isn't set")]
+    public static partial void WebhookSecretKeyMissing(ILogger logger);
+
     [LoggerMessage(EventId = 7034, Level = LogLevel.Debug, Message = "Event feed read after {After}: {Count} events")]
     public static partial void EventFeedRead(ILogger logger, long after, int count);
 }

@@ -21,6 +21,9 @@ namespace Noetrum.Testing;
 /// </summary>
 public sealed class NoetrumFactory : WebApplicationFactory<Program>
 {
+    /// <summary>Encrypts webhook secrets in test databases. Not a real key: 32 bytes of 0x01.</summary>
+    public const string WebhookSecretKey = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+
     private const string TestCallerScheme = "TestCaller";
 
     private readonly Dictionary<string, string?> _settings = new(StringComparer.Ordinal)
@@ -100,7 +103,9 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     public NoetrumFactory WithDatabase(string connectionString)
     {
         _usesDatabase = true;
-        return WithSetting("ConnectionStrings:noetrum", connectionString).WithSetting("Database:ApplyMigrationsOnStartup", "true");
+        return WithSetting("ConnectionStrings:noetrum", connectionString)
+            .WithSetting("Database:ApplyMigrationsOnStartup", "true")
+            .WithSetting("Integrations:Webhooks:SecretKey", WebhookSecretKey);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
