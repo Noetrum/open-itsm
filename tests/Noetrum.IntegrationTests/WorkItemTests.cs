@@ -85,6 +85,23 @@ public sealed partial class WorkItemTests : IClassFixture<PostgresFixture>, IDis
             HttpStatusCode.Created);
 
     [Fact]
+    public async Task Text_that_cannot_be_used_is_a_bad_request()
+    {
+        _postgres.SkipIfUnavailable();
+
+        var inTitle = await Alice.PostAsync("/api/v1/work-items", new { typeKey = "incident", title = "a\0b" });
+        var inQuery = await Auditor.GetAsync("/api/v1/audit?entityType=%00");
+        var (item, etag) = await ReadAsync(await Alice.PostAsync("/api/v1/work-items", new { typeKey = "incident", title = "Fine" }), HttpStatusCode.Created);
+        var halfPair = await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", """{"title":"\ud800"}""", etag);
+
+        Assert.Equal(HttpStatusCode.BadRequest, inTitle.StatusCode);
+        Assert.Equal("application/problem+json", inTitle.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("NUL", await inTitle.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, inQuery.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, halfPair.StatusCode);
+    }
+
+    [Fact]
     public async Task Migration_creates_work_items_table_and_number_sequence()
     {
         _postgres.SkipIfUnavailable();

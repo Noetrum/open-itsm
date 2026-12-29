@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Noetrum.Api.Conventions;
 using Noetrum.Api.Conventions.Idempotency;
@@ -41,6 +42,8 @@ public static class NoetrumHostExtensions
         services.AddHttpContextAccessor();
         services.AddSingleton<IAuditActorAccessor, HttpAuditActorAccessor>();
         services.AddApiConventions();
+        services.AddExceptionHandler<UnusableTextExceptionHandler>();
+        services.Configure<KestrelServerOptions>(kestrel => kestrel.AddServerHeader = false);
         services.AddIdempotency(configuration);
         services.AddOpenApi(options =>
         {

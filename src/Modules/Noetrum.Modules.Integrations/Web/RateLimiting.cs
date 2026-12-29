@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
@@ -6,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.Modules.Integrations.Application;
 
 namespace Noetrum.Modules.Integrations.Web;
 
@@ -44,8 +47,25 @@ internal static class RateLimiting
             return PerMinute($"user:{subject}:{limits.UserPerMinute}", limits.UserPerMinute);
         }
 
-        var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var address = context.Connection.RemoteIpAddress is { } remote ? AddressKey(remote) : "unknown";
         return PerMinute($"address:{address}:{limits.AnonymousPerMinute}", limits.AnonymousPerMinute);
+    }
+
+    /// <summary>
+    /// One caller's addresses share a limit. An IPv6 network is given to a site or a machine as a /64 at least, so
+    /// counting single addresses would hand out a new limit for each of billions of them.
+    /// </summary>
+    private static string AddressKey(IPAddress remote)
+    {
+        var address = AllowListRules.Canonical(remote);
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+        {
+            return address.ToString();
+        }
+
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return $"{new IPAddress(bytes)}/64";
     }
 
     private static RateLimitPartition<string> PerMinute(string key, int permits) =>

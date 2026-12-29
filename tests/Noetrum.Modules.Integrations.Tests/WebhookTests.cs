@@ -30,6 +30,12 @@ public sealed class WebhookTargetsTests
     [InlineData("64:ff9b::a00:1")]
     [InlineData("2002:a00:1::")]
     [InlineData("2001:0:a00:1::")]
+    [InlineData("::127.0.0.1")]
+    [InlineData("::10.0.0.1")]
+    [InlineData("fec0::1")]
+    [InlineData("192.88.99.1")]
+    [InlineData("3fff::1")]
+    [InlineData("5f00::1")]
     public void Private_and_reserved_addresses_are_blocked(string address) =>
         Assert.False(WebhookTargets.IsAllowed(IPAddress.Parse(address), None));
 
@@ -59,6 +65,7 @@ public sealed class WebhookTargetsTests
     [InlineData("https://10.0.0.5/x", false)]
     [InlineData("https://[::1]/x", false)]
     [InlineData("https://localhost/x", false)]
+    [InlineData("https://localhost./x", false)]
     [InlineData("https://api.localhost/x", false)]
     [InlineData("/relative", false)]
     [InlineData("", false)]
