@@ -108,10 +108,13 @@ jobs:
       - name: Lint Dockerfiles
         run: |
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/chat-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/entra-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/intune-connector.Dockerfile
       - name: Build image
         run: docker build -f deploy/Dockerfile -t noetrum-api:ci .
+      - name: Build Teams and Slack connector image
+        run: docker build -f deploy/chat-connector.Dockerfile -t noetrum-chat-connector:ci .
       - name: Build Entra connector image
         run: docker build -f deploy/entra-connector.Dockerfile -t noetrum-entra-connector:ci .
       - name: Build Intune connector image
