@@ -1,8 +1,7 @@
 # Security assessment, 29 December 2026
 
 A code review and a penetration test of the server, web app, connectors, deployment files and CI. It was done by Claude Code
-for the maintainer, not by an independent firm. Everything listed under Findings is fixed in the change that adds this report
-or the ones it builds on. To repeat the automated part, see [`eng/security`](../../eng/security/README.md).
+for the maintainer, not by an independent firm. Everything listed under Findings is fixed. To repeat the automated part, see [`eng/security`](../../eng/security/README.md).
 
 ## Findings
 
@@ -14,8 +13,9 @@ or the ones it builds on. To repeat the automated part, see [`eng/security`](../
 | 4 | Low | The limit on unauthenticated calls counted single IPv6 addresses, so one network could avoid it. | Counted per /64 |
 | 5 | Low | NUL characters, or half a surrogate pair, in text caused server failures (HTTP 500) on many endpoints. Nothing was stored or disclosed. | Answered with 400 |
 | 6 | Info | Responses named the server software. | Header removed |
+| 7 | Low | A change could be renamed after approval and stay approved, so it could pass for something its approvers never saw. | A new title needs approval again |
 
-Findings 1, 2, 3, 5 and 6 were shown against a running server, then tried again after the fix. Finding 4 is covered by a test.
+Findings 1, 2, 3, 5 and 6 were shown against a running server, then tried again after the fix. Findings 4 and 7 are covered by tests.
 
 If you ran an earlier version, look for rules that set `requestedForId`, and check who was added to groups with privileged roles:
 the audit log has both.

@@ -423,8 +423,11 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         var (change, _) = await ChangeAsync(new { typeKey = "change", title = "Upgrade the database", changeType = "normal", assignmentGroupId = cast.TeamId, backoutPlan = "Restore the snapshot." });
         await ApproveAsync(change.Id);
 
-        // A new backout plan voids the approval; a new title doesn't.
-        Assert.Equal(HttpStatusCode.OK, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"title":"Upgrade the main database"}""", await ETagAsync(change.Id))).StatusCode);
+        // A new title voids the approval, as a new backout plan does.
+        Assert.Equal(HttpStatusCode.OK, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"title":"Replace the database"}""", await ETagAsync(change.Id))).StatusCode);
+        Assert.Equal(ApprovalStatus.Superseded, (await DeskManager.GetJsonAsync<List<ApprovalDto>>($"{WorkItems}/{change.Id}/approvals"))[0].Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"status":"in_progress"}""", await ETagAsync(change.Id))).StatusCode);
+        await ApproveAsync(change.Id);
         Assert.Equal(HttpStatusCode.OK, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"backoutPlan":"Hope."}""", await ETagAsync(change.Id))).StatusCode);
         Assert.Equal(ApprovalStatus.Superseded, (await DeskManager.GetJsonAsync<List<ApprovalDto>>($"{WorkItems}/{change.Id}/approvals"))[0].Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"status":"in_progress"}""", await ETagAsync(change.Id))).StatusCode);
@@ -434,6 +437,7 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.OK, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"status":"in_progress"}""", await ETagAsync(change.Id))).StatusCode);
         var underway = await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"risk":1}""", await ETagAsync(change.Id));
         Assert.Equal(HttpStatusCode.BadRequest, underway.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PatchAsync($"{WorkItems}/{change.Id}", """{"title":"Something else"}""", await ETagAsync(change.Id))).StatusCode);
         Assert.Contains("under way as approved", await underway.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
 
         // A stricter policy (any edit) means approvals given under the old one no longer count.
