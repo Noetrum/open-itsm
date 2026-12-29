@@ -3889,7 +3889,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "description": "Makes the request safe to retry. The response holds a secret, so it isn\u0027t stored: once the request has succeeded, repeats with the same key and body within 24 hours return 409. Reusing a key for a different request returns 422.",
             "schema": {
               "maxLength": 255,
               "minLength": 1,
@@ -4046,7 +4046,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "description": "Makes the request safe to retry. The response holds a secret, so it isn\u0027t stored: once the request has succeeded, repeats with the same key and body within 24 hours return 409. Reusing a key for a different request returns 422.",
             "schema": {
               "maxLength": 255,
               "minLength": 1,
@@ -4287,7 +4287,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "description": "Makes the request safe to retry. The response holds a secret, so it isn\u0027t stored: once the request has succeeded, repeats with the same key and body within 24 hours return 409. Reusing a key for a different request returns 422.",
             "schema": {
               "maxLength": 255,
               "minLength": 1,

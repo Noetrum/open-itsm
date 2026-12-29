@@ -93,7 +93,8 @@ is audited.
 - **In the web app.** Integration Admins manage all of this on the **Integrations** page. That covers
   clients, allowed networks, allowed websites and API keys. It also covers permissions, for people who
   also hold `roles.assign`, and webhooks, with their delivery log and redelivery. New API keys and webhook
-  secrets are shown once, then never again.
+  secrets are shown once, then never again. Repeating one of those requests with the same `Idempotency-Key`
+  returns 409, because the response isn't stored.
 
 ### Typed endpoints, external ids and the live OpenAPI document
 

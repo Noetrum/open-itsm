@@ -15,6 +15,8 @@ namespace Noetrum.Api.Conventions.Idempotency;
 /// its response is stored; repeats with the same key and request get the stored response back
 /// (marked <c>Idempotent-Replayed: true</c>). Keys are scoped to the caller. Reusing a key for a
 /// different request returns 422, and a repeat while the first is still running returns 409.
+/// Responses of endpoints marked <see cref="ReturnsSecretMetadata"/> are never stored: the key is remembered
+/// so the request can't run twice, and a repeat returns 409.
 /// Runs after authorization, so rejected requests never reserve a key.
 /// </summary>
 internal sealed partial class IdempotencyMiddleware(
@@ -113,8 +115,14 @@ internal sealed partial class IdempotencyMiddleware(
         }
         else
         {
+            // The database and its backups must never hold a secret that is shown once.
+            var withheld = HoldsSecret(context, response.StatusCode);
             record.Complete(response.StatusCode, response.ContentType, response.Headers.Location.ToString() is { Length: > 0 } location ? location : null,
-                response.Headers.ETag.ToString() is { Length: > 0 } etag ? etag : null, buffer.ToArray());
+                response.Headers.ETag.ToString() is { Length: > 0 } etag ? etag : null, withheld ? [] : buffer.ToArray());
+            if (withheld)
+            {
+                LogBodyWithheld(logger, context.Request.Path);
+            }
         }
 
         // Stored even if the client disconnected: the work is done and a retry should replay it.
@@ -143,6 +151,10 @@ internal sealed partial class IdempotencyMiddleware(
         statusCode < 500 && statusCode is not (StatusCodes.Status408RequestTimeout or StatusCodes.Status409Conflict
             or 425 /* Too Early */ or StatusCodes.Status429TooManyRequests);
 
+    /// <summary>Errors from these endpoints hold no secret, so they're stored and replayed as usual.</summary>
+    private static bool HoldsSecret(HttpContext context, int statusCode) =>
+        statusCode is >= 200 and < 300 && context.GetEndpoint()?.Metadata.GetMetadata<ReturnsSecretMetadata>() is not null;
+
     private static bool IsReplaceable(IdempotencyRecord record, IdempotencyOptions settings, DateTimeOffset now) =>
         record.ExpiresAt <= now || (record.StatusCode is null && record.CreatedAt + settings.InProgressTimeout <= now);
 
@@ -158,6 +170,14 @@ internal sealed partial class IdempotencyMiddleware(
         if (existing.StatusCode is not { } status)
         {
             await Problem(context, StatusCodes.Status409Conflict, "A request with this Idempotency-Key is still in progress.");
+            return;
+        }
+
+        if (HoldsSecret(context, status))
+        {
+            LogSecretRepeatRefused(logger, context.Request.Path);
+            await Problem(context, StatusCodes.Status409Conflict,
+                "This request already succeeded. Its response held a secret, which is shown only once and isn't stored. If you didn't receive it, revoke or rotate it and use a new Idempotency-Key.");
             return;
         }
 
@@ -229,6 +249,12 @@ internal sealed partial class IdempotencyMiddleware(
 
     [LoggerMessage(EventId = 7003, Level = LogLevel.Error, Message = "Could not release idempotency key after a failed request")]
     private static partial void LogReleaseFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 7004, Level = LogLevel.Debug, Message = "Remembered the idempotency key on {Path} without the response body, which holds a secret")]
+    private static partial void LogBodyWithheld(ILogger logger, PathString path);
+
+    [LoggerMessage(EventId = 7005, Level = LogLevel.Information, Message = "Refused to repeat a finished request on {Path}: its response held a secret that isn't stored")]
+    private static partial void LogSecretRepeatRefused(ILogger logger, PathString path);
 
     [LoggerMessage(EventId = 7001, Level = LogLevel.Warning, Message = "Idempotency-Key reused with a different request on {Path}")]
     private static partial void LogMismatch(ILogger logger, PathString path);
