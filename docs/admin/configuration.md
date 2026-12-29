@@ -111,6 +111,9 @@ browser and on the server.
 | Allowed options | Limits a choice field's options (dependent picklists) |
 | Set fields | Before save, sets fields (including assignment) when the condition holds |
 
+A rule can't set **Requested for**, because the person named there can read the ticket. A rule saved before this was
+refused still runs, but skips that field and logs a warning. Rules can route tickets to a team, whose agents then see them.
+
 Rules run in a fixed order on every save, from any source (web, API, email, automation): read-only check, defaults
 (create only), calculated values, set-field rules, calculated values again, then validation. Rule-made changes are
 tagged with the rule in the audit trail. If a condition can't be evaluated, the rule **fails closed** (a validation

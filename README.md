@@ -178,7 +178,8 @@ assignment to a person or group. Scoped permissions say which records they cover
   expiry, and assigning them also needs `roles.assign_privileged`.
 - **In the web app**, people with `roles.read` see the **Roles** page: every role and its grants, and
   who holds which role. Security Admins edit custom roles there, assign and revoke roles, and manage
-  groups and their manual members (`groups.manage`).
+  groups and their manual members (`groups.manage`). Changing the members of a group that holds a
+  privileged role also needs `roles.assign_privileged`.
 
 ## Business rules
 
@@ -194,7 +195,7 @@ are JSON Logic.
 | `ReadOnly` | While the condition holds, callers can't change the field. |
 | `Visible` | Form hint: show the field while the condition holds. Not a security control. |
 | `AllowedOptions` | While the condition holds, a choice field accepts only `allowedOptions`. |
-| `SetFields` | Before save, sets each path in `assignments` (e.g. `priority`, `ext.severity`). |
+| `SetFields` | Before save, sets each path in `assignments` (e.g. `priority`, `ext.severity`). Not `requestedForId`: it lets that person read the ticket. |
 
 Every save runs them in a fixed order (read-only check, defaults, calculated, set fields,
 calculated, validation), each rule at most once, so rules can't loop. A rule that fails to

@@ -14,6 +14,7 @@ public sealed partial class PeopleService(
     PeopleDbContext db,
     ICurrentCaller currentCaller,
     ICurrentPerson currentPerson,
+    IPrivilegedGroups privilegedGroups,
     TimeProvider timeProvider,
     ILogger<PeopleService> logger)
 {
@@ -187,6 +188,11 @@ public sealed partial class PeopleService(
             return denied;
         }
 
+        if (await RejectPrivilegedGroupAsync(groupId, personId, cancellationToken) is { } privileged)
+        {
+            return privileged;
+        }
+
         if (!await db.Groups.AnyAsync(g => g.Id == groupId, cancellationToken))
         {
             return PeopleError.NotFound("Group not found.");
@@ -229,6 +235,11 @@ public sealed partial class PeopleService(
         if (await RejectSelfChangeAsync(personId, cancellationToken) is { } denied)
         {
             return denied;
+        }
+
+        if (await RejectPrivilegedGroupAsync(groupId, personId, cancellationToken) is { } privileged)
+        {
+            return privileged;
         }
 
         var membership = await db.Memberships.SingleOrDefaultAsync(m => m.GroupId == groupId && m.PersonId == personId, cancellationToken);
@@ -282,6 +293,19 @@ public sealed partial class PeopleService(
         return null;
     }
 
+    // Membership passes on the group's roles, so changing it in a group with a privileged role is assigning or revoking that role.
+    private async Task<PeopleError?> RejectPrivilegedGroupAsync(Guid groupId, Guid personId, CancellationToken cancellationToken)
+    {
+        if ((await currentCaller.GetAsync(cancellationToken)).Permissions.Has(CorePermissions.RolesAssignPrivileged)
+            || !await privilegedGroups.HoldsPrivilegedRoleAsync(groupId, cancellationToken))
+        {
+            return null;
+        }
+
+        LogPrivilegedGroupDenied(logger, personId, groupId);
+        return PeopleError.Forbidden("This group holds a privileged role, so changing its members requires roles.assign_privileged.");
+    }
+
     private async Task<bool> CanSeeEmailAsync(CancellationToken cancellationToken) =>
         (await currentCaller.GetAsync(cancellationToken)).Permissions.Has(CorePermissions.PeopleManage);
 
@@ -308,4 +332,7 @@ public sealed partial class PeopleService(
 
     [LoggerMessage(EventId = 5102, Level = LogLevel.Warning, Message = "Denied change to own group membership by {PersonId}")]
     private static partial void LogSelfChangeDenied(ILogger logger, Guid personId);
+
+    [LoggerMessage(EventId = 5105, Level = LogLevel.Warning, Message = "Denied changing the membership of person {PersonId} in group {GroupId}: the group holds a privileged role")]
+    private static partial void LogPrivilegedGroupDenied(ILogger logger, Guid personId, Guid groupId);
 }

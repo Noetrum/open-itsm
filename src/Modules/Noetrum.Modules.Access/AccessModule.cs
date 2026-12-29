@@ -24,6 +24,7 @@ public static class AccessModule
         services.AddModuleDbContext<AccessDbContext>(configuration, AccessDbContext.SchemaName, migrationOrder: 30);
         services.TryAddScoped<RoleCatalog>();
         services.TryAddScoped<IRoleNames>(sp => sp.GetRequiredService<RoleCatalog>());
+        services.TryAddScoped<IPrivilegedGroups, PrivilegedGroups>();
         services.TryAddScoped<RoleService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRoleAssignmentSource, DatabaseRoleAssignmentSource>());
         return services;

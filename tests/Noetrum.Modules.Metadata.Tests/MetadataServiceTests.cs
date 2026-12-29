@@ -224,6 +224,16 @@ public sealed class MetadataServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Rules_cannot_choose_who_a_request_is_for()
+    {
+        var result = await Service.AddRuleAsync(CoreTypes.ServiceRequest,
+            new AddRuleRequest("let_me_in", Kind: RuleKind.SetFields, Assignments: Json("""{"requestedForId": "8a3e3c62-0e0b-4d39-9d6b-6c7f4a0e1f00"}""")), Ct);
+
+        Assert.Equal(MetadataErrorKind.Validation, result.Error?.Kind);
+        Assert.Contains("assignments", result.Error!.Errors.Keys);
+    }
+
+    [Fact]
     public async Task Each_rule_kind_can_be_added_and_is_returned_with_the_type()
     {
         await AddIncidentFieldsAsync();

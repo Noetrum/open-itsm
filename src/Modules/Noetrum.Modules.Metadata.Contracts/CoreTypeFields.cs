@@ -42,7 +42,14 @@ public sealed record CoreTypeField(
     IReadOnlyList<FieldLevel>? Levels = null,
     int? MaxLength = null,
     bool RequiredToResolve = false,
-    string? NotBeforePath = null);
+    string? NotBeforePath = null)
+{
+    /// <summary>
+    /// Whether set-fields rules may write the field. Naming a person on a ticket lets them read it, and people who
+    /// write rules needn't have access to tickets, so a rule never chooses that person.
+    /// </summary>
+    public bool IsSettableByRules => Kind != CoreFieldKind.Person;
+}
 
 /// <summary>
 /// The built-in fields of each core type. They differ by type: only incidents have severity, only problems a root

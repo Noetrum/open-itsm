@@ -15,6 +15,7 @@ public sealed class PeopleServiceTests
 
     private readonly FakeTimeProvider _time = new(Start);
     private readonly FakeCaller _caller = new();
+    private readonly FakePrivilegedGroups _privileged = new();
     private readonly DbContextOptions<PeopleDbContext> _options = new DbContextOptionsBuilder<PeopleDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
 
@@ -48,7 +49,7 @@ public sealed class PeopleServiceTests
     private async Task<T> Run<T>(Func<PeopleService, Task<T>> action)
     {
         await using var db = new PeopleDbContext(_options);
-        return await action(new PeopleService(db, _caller, _caller, _time, NullLogger<PeopleService>.Instance));
+        return await action(new PeopleService(db, _caller, _caller, _privileged, _time, NullLogger<PeopleService>.Instance));
     }
 
     private async Task<Guid> CreateGroup(string key, string? externalId = null) =>
@@ -113,6 +114,23 @@ public sealed class PeopleServiceTests
 
         Assert.Equal(PeopleErrorKind.Forbidden, add.Error?.Kind);
         Assert.Equal(PeopleErrorKind.Forbidden, remove.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task Members_of_a_group_with_a_privileged_role_need_the_privileged_permission()
+    {
+        var admins = await CreateGroup("admins");
+        var team = await CreateGroup("network");
+        _privileged.Ids.Add(admins);
+
+        ActAs(_admin, new RoleDefinition("group_manager", "Group manager", "", IsPrivileged: true, IsBuiltIn: false, [new(CorePermissions.GroupsManage)]));
+        Assert.Equal(PeopleErrorKind.Forbidden, (await Run(s => s.AddMemberAsync(admins, _alice, Ct))).Error?.Kind);
+        Assert.Equal(PeopleErrorKind.Forbidden, (await Run(s => s.RemoveMemberAsync(admins, _alice, Ct))).Error?.Kind);
+        Assert.True((await Run(s => s.AddMemberAsync(team, _alice, Ct))).Value);
+
+        ActAs(_admin, BuiltInRoles.SecurityAdmin);
+        Assert.True((await Run(s => s.AddMemberAsync(admins, _alice, Ct))).Value);
+        Assert.True((await Run(s => s.RemoveMemberAsync(admins, _alice, Ct))).Value);
     }
 
     [Fact]

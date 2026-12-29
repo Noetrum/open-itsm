@@ -115,6 +115,20 @@ public sealed class RuleEngineTests
     }
 
     [Fact]
+    public void A_stored_rule_naming_who_a_request_is_for_is_ignored()
+    {
+        var rule = Rule(CoreTypes.ServiceRequest, "let_me_in", RuleKind.SetFields, null, null,
+            r => r.Assignments = Json("""{"requestedForId": "8a3e3c62-0e0b-4d39-9d6b-6c7f4a0e1f00", "priority": 2}"""));
+        new TypeHierarchy([], Fields, [rule]).TryResolve(CoreTypes.ServiceRequest, out var type);
+
+        var prepared = Engine.Prepare(type, Json("""{"priority": 4, "ext": {}}"""), previous: null);
+
+        Assert.True(prepared.IsValid);
+        Assert.Null(prepared.Record["requestedForId"]);
+        Assert.Equal(2, prepared.Record["priority"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void Calculations_rerun_on_set_fields_output_but_set_fields_rules_do_not_rerun()
     {
         var type = Incident(

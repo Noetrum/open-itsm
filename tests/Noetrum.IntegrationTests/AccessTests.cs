@@ -101,6 +101,31 @@ public sealed class AccessTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Group_manager_cannot_pass_on_a_privileged_role_through_a_group()
+    {
+        _postgres.SkipIfUnavailable();
+        var role = Unique("groupmgr");
+        Assert.Equal(HttpStatusCode.Created, (await Root.PostAsync("/api/v1/roles", new { key = role, name = "Group manager", grants = new[] { new { permission = "groups.manage" } } })).StatusCode);
+        var manager = User(Unique("mgr"));
+        await AssignAsync(Root, new { roleKey = role, personId = await manager.PersonIdAsync(), expiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+        var groupKey = Unique("ops").Replace('_', '-');
+        var group = (await (await Root.PostAsync("/api/v1/groups", new { key = groupKey, name = "Ops" })).Content.ReadFromJsonAsync<JsonObject>(Ct))!["id"]!.GetValue<Guid>();
+        var friend = User(Unique("friend"));
+        var member = $"/api/v1/groups/{group}/members/{await friend.PersonIdAsync()}";
+
+        await AssignAsync(Root, new { roleKey = "agent", groupId = group });
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.PutAsync(member)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync(member)).StatusCode);
+
+        await AssignAsync(Root, new { roleKey = "system_administrator", groupId = group, expiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PutAsync(member)).StatusCode);
+        Assert.DoesNotContain("system_administrator", (await MeAsync(friend)).Roles);
+        Assert.Equal(HttpStatusCode.NoContent, (await Root.PutAsync(member)).StatusCode);
+        Assert.Contains("system_administrator", (await MeAsync(friend)).Roles);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.DeleteAsync(member)).StatusCode);
+    }
+
+    [Fact]
     public async Task Delegated_role_manager_cannot_escalate()
     {
         _postgres.SkipIfUnavailable();
