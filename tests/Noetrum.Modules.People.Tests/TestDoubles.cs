@@ -25,6 +25,13 @@ internal sealed class FakeCaller : ICurrentCaller, ICurrentPerson
     ValueTask<CurrentPerson?> ICurrentPerson.GetAsync(CancellationToken cancellationToken) => ValueTask.FromResult(Person);
 }
 
+internal sealed class FakePrivilegedGroups : IPrivilegedGroups
+{
+    public HashSet<Guid> Ids { get; } = [];
+
+    public Task<bool> HoldsPrivilegedRoleAsync(Guid groupId, CancellationToken cancellationToken) => Task.FromResult(Ids.Contains(groupId));
+}
+
 internal static class Tokens
 {
     public static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>

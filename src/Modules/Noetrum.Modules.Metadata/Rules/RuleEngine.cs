@@ -149,6 +149,13 @@ public sealed partial class RuleEngine(JsonLogicEvaluator evaluator, RecordValid
             var values = new List<(string Path, JsonNode? Value)>();
             foreach (var (path, expression) in rule.Assignments ?? [])
             {
+                // Such a rule can't be saved any more, but one saved before that was refused may still be stored.
+                if (run.Type.CoreFields.Any(f => f.Path == path && !f.IsSettableByRules))
+                {
+                    LogAssignmentIgnored(logger, rule.RuleKey, rule.TypeKey, path);
+                    continue;
+                }
+
                 if (!TryEvaluate(run, rule, expression, path, out var value))
                 {
                     values = null;
@@ -337,4 +344,7 @@ public sealed partial class RuleEngine(JsonLogicEvaluator evaluator, RecordValid
 
     [LoggerMessage(EventId = 3011, Level = LogLevel.Debug, Message = "Rule {RuleKey} set {Path}")]
     private static partial void LogRuleApplied(ILogger logger, string ruleKey, string path);
+
+    [LoggerMessage(EventId = 3012, Level = LogLevel.Warning, Message = "Ignored rule {RuleKey} on type {TypeKey} setting {Path}, which rules may not set; remove it from the rule")]
+    private static partial void LogAssignmentIgnored(ILogger logger, string ruleKey, string typeKey, string path);
 }

@@ -35,13 +35,17 @@ Each group has a **key** (used in rules, approval policies and the API), a name 
 
 ### Membership
 
-- **App-managed**: add and remove members in the app.
+- **App-managed**: add and remove members in the app. If the group holds a privileged role, this also needs
+  `roles.assign_privileged` (Security Admin has it), because members get the role.
 - **Linked to an identity provider group**: give the group an identity provider id (the value in the groups
   claim) when you create it. Membership then follows each person's token at sign-in. Members an administrator added by hand are never removed
   by synchronisation; members who came from the token are removed when they leave the provider group.
 
 The [Entra connector](entra-connector.md#group-memberships) can sync linked groups from Microsoft Entra ID instead, without waiting
 for people to sign in.
+
+Whoever controls membership of a linked group in the provider controls who gets the roles assigned to it here, privileged
+ones included. Link privileged roles only to provider groups that are managed as carefully.
 
 Linking is the easier option at scale: your existing joiner/mover/leaver process then keeps Noetrum teams correct.
 
