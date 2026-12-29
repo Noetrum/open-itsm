@@ -39,6 +39,10 @@ public sealed partial class EmailIntakeOptions
 
     public List<MailboxOptions> Mailboxes { get; set; } = [];
 
+    /// <summary>Whether any mailbox accepts forged senders.</summary>
+    internal bool AllowsUnverifiedSenders =>
+        SenderVerification.AllowUnverifiedSenders || Mailboxes.Exists(m => m.SenderVerification is { AllowUnverifiedSenders: true });
+
     internal bool IsValid() =>
         PollInterval >= TimeSpan.FromSeconds(5) && PollInterval <= TimeSpan.FromHours(1)
         && BatchSize is >= 1 and <= 100
@@ -101,13 +105,29 @@ public sealed class MailboxOptions
     /// <summary>The type of item new emails raise.</summary>
     public string DefaultTypeKey { get; set; } = "incident";
 
-    public GraphMailboxOptions Graph { get; set; } = new();
+    /// <summary>Read the mailbox through Microsoft Graph. Set either this or <see cref="Imap"/>.</summary>
+    public GraphMailboxOptions? Graph { get; set; }
+
+    /// <summary>Read the mailbox over IMAP. Set either this or <see cref="Graph"/>.</summary>
+    public ImapMailboxOptions? Imap { get; set; }
+
+    /// <summary>
+    /// How senders are verified for this mailbox, replacing <see cref="EmailIntakeOptions.SenderVerification"/> as a
+    /// whole. Required for IMAP: headers that can be trusted from one mail system (such as Exchange Online's) can be
+    /// written by anyone in mail that another system received.
+    /// </summary>
+    public SenderVerificationOptions? SenderVerification { get; set; }
 
     internal bool IsValid() =>
         EmailIntakeOptions.KeyPattern().IsMatch(Key)
         && MailAddress.TryCreate(Address, out _)
         && EmailIntakeOptions.KeyPattern().IsMatch(DefaultTypeKey)
-        && Graph.IsValid();
+        && (Graph, Imap) switch
+        {
+            ({ } graph, null) => graph.IsValid(),
+            (null, { } imap) => imap.IsValid() && SenderVerification is not null,
+            _ => false,
+        };
 }
 
 /// <summary>A Microsoft 365 mailbox read through Microsoft Graph with an app registration (client credentials).</summary>
@@ -130,4 +150,45 @@ public sealed class GraphMailboxOptions
 
     // Relative URLs resolve against the last '/', so without a trailing slash "/v1.0" would be dropped.
     private static bool IsBase(Uri? uri) => uri is { IsAbsoluteUri: true, Scheme: "https" } && uri.AbsolutePath.EndsWith('/');
+}
+
+/// <summary>A mailbox read over IMAP with a user name and password, always encrypted.</summary>
+public sealed class ImapMailboxOptions
+{
+    public string Host { get; set; } = string.Empty;
+
+    /// <summary>Usually 993 for <see cref="ImapSecurity.Tls"/> and 143 for <see cref="ImapSecurity.StartTls"/>.</summary>
+    public int Port { get; set; } = 993;
+
+    public ImapSecurity Security { get; set; } = ImapSecurity.Tls;
+
+    /// <summary>
+    /// Refuse the server's certificate when it can't be confirmed that it wasn't revoked. Turn off only for a private
+    /// certificate authority that publishes no revocation list; the certificate is still checked otherwise.
+    /// </summary>
+    public bool CheckCertificateRevocation { get; set; } = true;
+
+    public string Username { get; set; } = string.Empty;
+
+    /// <summary>Keep this in a secret store or environment variable, not in appsettings.</summary>
+    public string Password { get; set; } = string.Empty;
+
+    /// <summary>The folder to read, as the server names it.</summary>
+    public string Folder { get; set; } = "INBOX";
+
+    internal bool IsValid() =>
+        Uri.CheckHostName(Host) != UriHostNameType.Unknown
+        && Port is >= 1 and <= 65_535
+        && Enum.IsDefined(Security)
+        && !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(Password) && !string.IsNullOrWhiteSpace(Folder);
+}
+
+/// <summary>How an IMAP connection is encrypted. There is deliberately no unencrypted option.</summary>
+public enum ImapSecurity
+{
+    /// <summary>TLS from the start.</summary>
+    Tls = 0,
+
+    /// <summary>Upgrade with STARTTLS; the connection fails when the server doesn't offer it.</summary>
+    StartTls = 1,
 }

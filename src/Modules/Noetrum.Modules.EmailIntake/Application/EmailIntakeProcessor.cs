@@ -113,7 +113,7 @@ internal sealed partial class EmailIntakeProcessor(
             return (IntakeOutcome.Rejected, "The message is too large to process.", null, null);
         }
 
-        if (!IntakeRules.IsVerified(message, sender, settings.SenderVerification))
+        if (!IntakeRules.IsVerified(message, sender, mailbox.SenderVerification ?? settings.SenderVerification))
         {
             return (IntakeOutcome.Rejected, "The receiving mail system didn't verify the sender (DMARC).", null, null);
         }

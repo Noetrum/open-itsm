@@ -16,7 +16,7 @@ using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
 
-/// <summary>Email to ticket end to end, with a fake mailbox in place of Microsoft Graph.</summary>
+/// <summary>Email to ticket end to end, with fake mailboxes in place of Microsoft Graph and IMAP.</summary>
 public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string Desk = "desk@noetrum.test";
@@ -43,6 +43,12 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
             .WithSetting("EmailIntake:Mailboxes:0:Graph:TenantId", "tenant")
             .WithSetting("EmailIntake:Mailboxes:0:Graph:ClientId", "client")
             .WithSetting("EmailIntake:Mailboxes:0:Graph:ClientSecret", "not-used")
+            .WithSetting("EmailIntake:Mailboxes:1:Key", "plant")
+            .WithSetting("EmailIntake:Mailboxes:1:Address", "plant@noetrum.test")
+            .WithSetting("EmailIntake:Mailboxes:1:Imap:Host", "imap.noetrum.test")
+            .WithSetting("EmailIntake:Mailboxes:1:Imap:Username", "plant")
+            .WithSetting("EmailIntake:Mailboxes:1:Imap:Password", "not-used")
+            .WithSetting("EmailIntake:Mailboxes:1:SenderVerification:AuthServId", "mx.noetrum.test")
             .WithServices(services =>
             {
                 services.RemoveAll<IMailboxClient>();
@@ -86,12 +92,12 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
 
     private async Task<int> PollAsync() => await _factory!.Services.GetRequiredService<EmailIntakeWorker>().PollAsync(Ct);
 
-    private async Task<InboundMessage> RecordAsync(MailboxMessage message)
+    private async Task<InboundMessage> RecordAsync(MailboxMessage message, string mailbox = "desk")
     {
         await using var scope = _factory!.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<EmailIntakeDbContext>();
         var key = IntakeRules.MessageKey(message);
-        return await db.Messages.AsNoTracking().SingleAsync(m => m.MailboxKey == "desk" && m.MessageKey == key, Ct);
+        return await db.Messages.AsNoTracking().SingleAsync(m => m.MailboxKey == mailbox && m.MessageKey == key, Ct);
     }
 
     [Fact]
@@ -194,6 +200,35 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         Assert.All(new[] { forged, stranger, ambiguous, autoReply, fromDesk }, m => Assert.Contains(m.ProviderId, _mailbox.Read));
         var mine = Uri.EscapeDataString($$"""{"==": [{"var": "requesterId"}, "{{pat.Id}}"]}""");
         Assert.Empty((await pat.Client.GetJsonAsync<WorkItemPage>($"/api/v1/work-items?filter={mine}")).Items);
+    }
+
+    [Fact]
+    public async Task Each_mailbox_verifies_senders_its_own_way()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("pat");
+
+        // The first mailbox trusts the topmost header. In the second, whose server signs its headers, anyone could have written it.
+        var forged = Mail(pat.Email, "Forged", "x");
+        var genuine = Mail(pat.Email, "Genuine", "x") with
+        {
+            Headers = [KeyValuePair.Create("Authentication-Results", "mx.noetrum.test; dmarc=pass header.from=contoso.test")],
+        };
+        _mailbox.Deliver(forged, "plant");
+        _mailbox.Deliver(genuine, "plant");
+        Assert.Equal(2, await PollAsync());
+
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(forged, "plant")).Outcome);
+        Assert.Equal(IntakeOutcome.Created, (await RecordAsync(genuine, "plant")).Outcome);
+    }
+
+    [Fact]
+    public async Task The_host_reads_mailboxes_with_the_client_their_settings_call_for()
+    {
+        _postgres.SkipIfUnavailable();
+        await using var factory = IntegrationFactory.Create(_postgres.ConnectionString!);
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.IsType<MailboxClientSelector>(scope.ServiceProvider.GetRequiredService<IMailboxClient>());
     }
 
     [Fact]
@@ -317,16 +352,18 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
 
     private sealed class FakeMailbox : IMailboxClient
     {
-        private readonly ConcurrentQueue<MailboxMessage> _unread = new();
+        private readonly ConcurrentDictionary<string, ConcurrentQueue<MailboxMessage>> _unread = new(StringComparer.Ordinal);
 
         public ConcurrentBag<string> Read { get; } = [];
 
-        public void Deliver(MailboxMessage message) => _unread.Enqueue(message);
+        public void Deliver(MailboxMessage message) => Deliver(message, "desk");
+
+        public void Deliver(MailboxMessage message, string mailbox) => Unread(mailbox).Enqueue(message);
 
         public Task<IReadOnlyList<MailboxMessage>> FetchUnreadAsync(MailboxOptions mailbox, int max, CancellationToken cancellationToken)
         {
             var batch = new List<MailboxMessage>();
-            while (batch.Count < max && _unread.TryDequeue(out var message))
+            while (batch.Count < max && Unread(mailbox.Key).TryDequeue(out var message))
             {
                 batch.Add(message);
             }
@@ -339,5 +376,7 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
             Read.Add(providerId);
             return Task.CompletedTask;
         }
+
+        private ConcurrentQueue<MailboxMessage> Unread(string mailbox) => _unread.GetOrAdd(mailbox, _ => new());
     }
 }
