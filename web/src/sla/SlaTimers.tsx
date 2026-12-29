@@ -1,6 +1,6 @@
 import type { WorkItemSla } from "@/api/queries";
 import { cn } from "@/lib/utils";
-import { formatMinutes, timerState } from "./slaModel";
+import { formatMinutes, timerState, timerSummary, timerToWatch } from "./slaModel";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -15,6 +15,14 @@ const barClasses = { ok: "bg-emerald-600", warn: "bg-amber-500", bad: "bg-red-60
 
 /** Unknown timer kinds (the list may grow) are shown by their key. */
 const kindLabels: Record<string, string> = { Response: "Response", Resolution: "Resolution" };
+
+/** The timer to watch, for a list. */
+export function SlaBadge({ sla }: { sla: WorkItemSla }) {
+  const timer = timerToWatch(sla.timers);
+  if (!timer) return <>—</>;
+  const { label, tone } = timerSummary(timer);
+  return <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", toneClasses[tone])}>{label}</span>;
+}
 
 /** A work item's SLA timers: state, business time used against the target, and when it's due or was met. */
 export function SlaTimers({ sla }: { sla: WorkItemSla }) {

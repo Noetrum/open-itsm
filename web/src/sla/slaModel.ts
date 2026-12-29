@@ -46,6 +46,30 @@ export function timerState(timer: Pick<SlaTimer, "status" | "isBreached">): { la
   }
 }
 
+/**
+ * The one timer worth showing where there's only room for one: a target already missed and still not met, then the
+ * one due next, then a paused one. Once every target is met, one met late if there is any.
+ */
+export function timerToWatch(timers: readonly SlaTimer[]): SlaTimer | undefined {
+  const rank = (t: SlaTimer) => (t.status === "Met" ? 3 : t.isBreached ? 0 : t.status === "Paused" ? 2 : 1);
+  const open = timers.filter((t) => t.status !== "Met");
+  if (open.length === 0) return timers.find((t) => t.isBreached) ?? timers.at(-1);
+  return open.toSorted((a, b) => rank(a) - rank(b) || (a.dueAt ?? "").localeCompare(b.dueAt ?? "") || a.remainingMinutes - b.remainingMinutes)[0];
+}
+
+/** The share of the target after which a running timer is shown as close. */
+const closeShare = 0.75;
+
+/** A timer in a few words, e.g. "Response: 15m left". */
+export function timerSummary(timer: SlaTimer): { label: string; tone: "ok" | "warn" | "bad" | "done" } {
+  const { label, tone } = timerState(timer);
+  if (timer.status === "Met") return { label, tone };
+  if (timer.isBreached) return { label: `${timer.kind}: over by ${formatMinutes(timer.remainingMinutes)}`, tone };
+  const left = `${timer.kind}: ${formatMinutes(timer.remainingMinutes)} left`;
+  if (timer.status === "Paused") return { label: `${left}, paused`, tone: "done" };
+  return { label: left, tone: timer.elapsedMinutes >= timer.targetMinutes * closeShare ? "warn" : tone };
+}
+
 /** The calendar's request, or the first problem that stops it being sent. The server validates again. */
 export function buildCalendarRequest(state: {
   key: string;

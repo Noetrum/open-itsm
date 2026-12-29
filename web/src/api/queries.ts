@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
 
 export const queryKeys = {
@@ -584,6 +584,39 @@ export function useWorkItemSla(id: string, options?: { enabled?: boolean }) {
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/sla", { params: { path: { id } }, signal })),
     refetchInterval: 60_000,
   });
+}
+
+/** The most items one request takes; the server refuses more. */
+const slaBatch = 100;
+
+export interface ListedSlas {
+  /** By work item id. An item missing here has no SLA, unless some are still loading or failed to load. */
+  byItem: ReadonlyMap<string, WorkItemSla>;
+  isPending: boolean;
+  isError: boolean;
+}
+
+/** The SLA timers of the listed items, refreshed every minute like a single item's. */
+export function useWorkItemSlas(ids: readonly string[]): ListedSlas {
+  const batches = Array.from({ length: Math.ceil(ids.length / slaBatch) }, (_, i) => ids.slice(i * slaBatch, (i + 1) * slaBatch));
+  return useQueries({
+    queries: batches.map((batch) => ({
+      queryKey: ["work-items", "sla", "list", batch],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await api.GET("/api/v1/work-items/sla", { params: { query: { id: [...batch] } }, signal })),
+      refetchInterval: 60_000,
+      placeholderData: keepPreviousData,
+    })),
+    combine: slaByItem,
+  });
+}
+
+/** Declared once, so the result is only worked out again when the answers change. */
+function slaByItem(results: UseQueryResult<WorkItemSla[]>[]): ListedSlas {
+  return {
+    byItem: new Map(results.flatMap((r) => r.data ?? []).map((sla) => [sla.workItemId, sla])),
+    isPending: results.some((r) => r.isPending || r.isPlaceholderData),
+    isError: results.some((r) => r.isError),
+  };
 }
 
 export function useSlaCalendars() {

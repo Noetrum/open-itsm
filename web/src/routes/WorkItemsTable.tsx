@@ -1,6 +1,9 @@
+import { createContext, useContext } from "react";
 import { Link } from "@tanstack/react-router";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import type { WorkItem } from "@/api/client";
+import { useWorkItemSlas, type ListedSlas } from "@/api/queries";
+import { SlaBadge } from "@/sla/SlaTimers";
 import { sortableFields, type SortField } from "@/workItems/listSearch";
 import { useTypeName } from "@/workItems/useTypeNames";
 import { PriorityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
@@ -8,6 +11,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 function TypeName({ typeKey }: { typeKey: string }) {
   return <>{useTypeName()(typeKey)}</>;
+}
+
+const ListedSlasContext = createContext<ListedSlas>({ byItem: new Map(), isPending: true, isError: false });
+
+/** A dash means no SLA, so it only appears once that's known. */
+function SlaCell({ id }: { id: string }) {
+  const { byItem, isPending, isError } = useContext(ListedSlasContext);
+  const sla = byItem.get(id);
+  if (sla) return <SlaBadge sla={sla} />;
+  if (isError) return <span className="text-muted-foreground">Unavailable</span>;
+  return isPending ? null : <>—</>;
 }
 
 const column = createColumnHelper<WorkItem>();
@@ -26,6 +40,7 @@ const columns = [
   column.accessor("typeKey", { header: "Type", cell: (info) => <TypeName typeKey={info.getValue()} /> }),
   column.accessor("statusLabel", { header: "Status", cell: (info) => <StatusBadge label={info.getValue()} stateCategory={info.row.original.stateCategory} /> }),
   column.accessor("priority", { header: "Priority", cell: (info) => <PriorityBadge priority={info.getValue()} /> }),
+  column.display({ id: "sla", header: "SLA", cell: (info) => <SlaCell id={info.row.id} /> }),
   column.accessor((item) => item.assignmentGroup?.name ?? "—", { id: "group", header: "Group" }),
   column.accessor((item) => item.assignee?.displayName ?? "—", { id: "assignee", header: "Assignee" }),
   column.accessor("updatedAt", { header: "Updated", cell: (info) => dateFormat.format(new Date(info.getValue())) }),
@@ -68,6 +83,8 @@ export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({ data: items, columns, getCoreRowModel: getCoreRowModel(), getRowId: (item) => item.id });
 
+  const slas = useWorkItemSlas(items.map((item) => item.id));
+
   const ticked = selection ? items.filter((item) => selection.ids.has(item.id)).length : 0;
   const toggle = (id: string) => {
     if (!selection) return;
@@ -88,58 +105,60 @@ export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = 
   };
 
   return (
-    <Table>
-      <TableHeader>
-        {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id}>
-            {selection && (
-              <TableHead className="w-8">
-                <input
-                  type="checkbox"
-                  aria-label={tickAllLabel}
-                  checked={items.length > 0 && ticked === items.length}
-                  ref={(box) => {
-                    if (box) box.indeterminate = ticked > 0 && ticked < items.length;
-                  }}
-                  disabled={items.length === 0}
-                  onChange={(e) => toggleAll(e.target.checked)}
-                />
-              </TableHead>
-            )}
-            {group.headers.map((header) => {
-              const field = sortableFields.find((f) => f === header.column.id);
-              const label = header.column.columnDef.header;
-              return field && onSort && typeof label === "string" ? (
-                <SortHeader key={header.id} field={field} label={label} sort={sort} onSort={onSort} />
-              ) : (
-                <TableHead key={header.id}>{flexRender(label, header.getContext())}</TableHead>
-              );
-            })}
-          </TableRow>
-        ))}
-      </TableHeader>
-      <TableBody>
-        {table.getRowModel().rows.length === 0 ? (
-          <TableRow>
-            <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="py-8 text-center text-muted-foreground">
-              No work items.
-            </TableCell>
-          </TableRow>
-        ) : (
-          table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
+    <ListedSlasContext value={slas}>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id}>
               {selection && (
-                <TableCell>
-                  <input type="checkbox" aria-label={`Tick ${row.original.number}`} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
-                </TableCell>
+                <TableHead className="w-8">
+                  <input
+                    type="checkbox"
+                    aria-label={tickAllLabel}
+                    checked={items.length > 0 && ticked === items.length}
+                    ref={(box) => {
+                      if (box) box.indeterminate = ticked > 0 && ticked < items.length;
+                    }}
+                    disabled={items.length === 0}
+                    onChange={(e) => toggleAll(e.target.checked)}
+                  />
+                </TableHead>
               )}
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
-              ))}
+              {group.headers.map((header) => {
+                const field = sortableFields.find((f) => f === header.column.id);
+                const label = header.column.columnDef.header;
+                return field && onSort && typeof label === "string" ? (
+                  <SortHeader key={header.id} field={field} label={label} sort={sort} onSort={onSort} />
+                ) : (
+                  <TableHead key={header.id}>{flexRender(label, header.getContext())}</TableHead>
+                );
+              })}
             </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="py-8 text-center text-muted-foreground">
+                No work items.
+              </TableCell>
+            </TableRow>
+          ) : (
+            table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {selection && (
+                  <TableCell>
+                    <input type="checkbox" aria-label={`Tick ${row.original.number}`} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
+                  </TableCell>
+                )}
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                ))}
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </ListedSlasContext>
   );
 }

@@ -22,6 +22,7 @@ vi.mock("@/api/queries", async () => {
   const { useMutation } = await import("@tanstack/react-query");
   return {
     exportWorkItems: vi.fn(),
+    useWorkItemSlas: () => ({ byItem: new Map(), isPending: false, isError: false }),
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
     useTypes: () => ({ data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
     useType: () => ({ data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
