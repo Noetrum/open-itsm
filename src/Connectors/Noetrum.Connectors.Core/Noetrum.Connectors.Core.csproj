@@ -15,9 +15,11 @@
     <InternalsVisibleTo Include="Noetrum.Connectors.Entra" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Graph" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Intune" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Jira" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Chat.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Entra.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Intune.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Jira.Tests" />
     <InternalsVisibleTo Include="Noetrum.IntegrationTests" />
   </ItemGroup>
 

@@ -42,8 +42,8 @@ public sealed class WorkItemCapabilitiesTests : IClassFixture<PostgresFixture>, 
         var id = (await created.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Id;
         var url = $"/api/v1/work-items/{id}/capabilities";
 
-        Assert.Equal(new WorkItemCapabilities(CanUpdate: false, CanAssign: false, CanComment: true, CanWriteInternal: false), await requester.GetJsonAsync<WorkItemCapabilities>(url));
-        Assert.Equal(new WorkItemCapabilities(true, true, true, true), await new ApiClient(_http!, "cap-desk", "itsm-desk-managers").GetJsonAsync<WorkItemCapabilities>(url));
+        Assert.Equal(new WorkItemCapabilities(CanUpdate: false, CanAssign: false, CanComment: true, CanWriteInternal: false, CanEscalate: false), await requester.GetJsonAsync<WorkItemCapabilities>(url));
+        Assert.Equal(new WorkItemCapabilities(true, true, true, true, true), await new ApiClient(_http!, "cap-desk", "itsm-desk-managers").GetJsonAsync<WorkItemCapabilities>(url));
 
         // Someone who can't read the item learns nothing about it.
         Assert.Equal(HttpStatusCode.NotFound, (await new ApiClient(_http!, "cap-other").GetAsync(url)).StatusCode);

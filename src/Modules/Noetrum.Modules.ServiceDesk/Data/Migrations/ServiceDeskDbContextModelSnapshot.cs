@@ -503,6 +503,141 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("catalog_requests", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Escalation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("DestinationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destination_id");
+
+                    b.Property<DateTimeOffset?>("IssueChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issue_changed_at");
+
+                    b.Property<string>("IssueId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("issue_id");
+
+                    b.Property<string>("IssueKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("issue_key");
+
+                    b.Property<string>("IssueState")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("issue_state");
+
+                    b.Property<string>("IssueStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("issue_status");
+
+                    b.Property<string>("IssueUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("issue_url");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("problem");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_escalations");
+
+                    b.HasIndex("WorkItemId", "DestinationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_escalations_one_pending")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("WorkItemId", "Id")
+                        .HasDatabaseName("ix_escalations_work_item_id_id");
+
+                    b.HasIndex("DestinationId", "Status", "Id")
+                        .HasDatabaseName("ix_escalations_destination_id_status_id");
+
+                    b.ToTable("escalations", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.EscalationDestination", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("client_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_escalation_destinations");
+
+                    b.HasIndex("ClientId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_escalation_destinations_client_id_key");
+
+                    b.ToTable("escalation_destinations", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.ExternalRef", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1283,6 +1418,23 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_catalog_requests_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Escalation", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.EscalationDestination", null)
+                        .WithMany()
+                        .HasForeignKey("DestinationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_escalations_escalation_destinations_destination_id");
+
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_escalations_work_items_work_item_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.ExternalRef", b =>

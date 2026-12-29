@@ -226,7 +226,8 @@ public sealed partial class WorkItemService(
             WorkItemAccess.Allows(actor, CorePermissions.WorkItemsUpdate, item),
             WorkItemAccess.MayChangeAssignment(actor, item),
             comment,
-            comment && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item));
+            comment && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item),
+            actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsEscalate, item));
     }
 
     /// <summary>Whether the caller may edit the item (see <see cref="IWorkItemVisibility"/>).</summary>
@@ -570,7 +571,7 @@ public sealed partial class WorkItemService(
         return await VersionedAsync(item, cancellationToken);
     }
 
-    private async Task<Actor> GetActorAsync(CancellationToken cancellationToken)
+    internal async Task<Actor> GetActorAsync(CancellationToken cancellationToken)
     {
         var caller = await currentCaller.GetAsync(cancellationToken);
         var person = await currentPerson.GetAsync(cancellationToken);

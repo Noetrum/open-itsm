@@ -225,6 +225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/escalation-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where work items can be sent, such as Jira projects. Empty until a connector offers some. */
+        get: operations["ListEscalationDestinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/openapi/types.json": {
         parameters: {
             query?: never;
@@ -1980,6 +1997,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/escalations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where this work item was sent, newest first, with the issue there and its status. */
+        get: operations["ListWorkItemEscalations"];
+        put?: never;
+        /** Send this work item to another team's tracker. Only the title and description in the request are sent, with the work item's number and a link. */
+        post: operations["EscalateWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/escalations/{escalationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw an escalation that is still waiting to be delivered. */
+        post: operations["CancelWorkItemEscalation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/work-item-views": {
         parameters: {
             query?: never;
@@ -2207,6 +2259,91 @@ export interface paths {
         post?: never;
         /** Delete a policy; changes of its type then need no approval. Refused while catalog items or open requests use it. Requires If-Match. */
         delete: operations["DeleteApprovalPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalations/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Integrations only: replace the destinations this integration delivers to. Ones left out are no longer offered. */
+        put: operations["OfferEscalationDestinations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalations/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Integrations only: up to 50 escalations waiting for this integration to deliver them, oldest first. */
+        get: operations["ListPendingEscalations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalations/tracked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Integrations only: issues this integration reported, as last reported, to check for changes. Leaves out those finished or missing for 30 days. */
+        get: operations["ListTrackedEscalations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalations/{escalationId}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Integrations only: report the issue made for an escalation, or its new status. Reporting the same again changes nothing. */
+        put: operations["ReportEscalatedIssue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalations/{escalationId}/failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: report that the other system refused an escalation, so trying again is pointless. */
+        post: operations["ReportEscalationFailure"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3407,6 +3544,42 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        EscalatedIssueDto: {
+            key: string;
+            url: string;
+            status: string;
+            state: components["schemas"]["EscalatedIssueState"];
+            /** Format: date-time */
+            changedAt: string;
+        };
+        /** @enum {unknown} */
+        EscalatedIssueState: "ToDo" | "InProgress" | "Done" | "Missing";
+        EscalateRequest: {
+            /** Format: uuid */
+            destinationId: null | string;
+            title: null | string;
+            description: null | string;
+        };
+        EscalationDestinationDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        EscalationDto: {
+            /** Format: uuid */
+            id: string;
+            destination: string;
+            status: components["schemas"]["EscalationStatus"];
+            title: string;
+            description: string;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            problem: null | string;
+            issue: null | components["schemas"]["EscalatedIssueDto"];
+        };
+        /** @enum {unknown} */
+        EscalationStatus: "Pending" | "Sent" | "Failed" | "Cancelled";
         EventPage: {
             events: components["schemas"]["CloudEventDto"][];
             /** Format: int64 */
@@ -3725,6 +3898,13 @@ export interface components {
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
+        OfferDestinationsRequest: {
+            destinations: null | components["schemas"]["OfferedDestination"][];
+        };
+        OfferedDestination: {
+            key: null | string;
+            name: null | string;
+        };
         PackageApprovalPolicy: {
             key: string;
             name: string;
@@ -3838,6 +4018,18 @@ export interface components {
         PendingApprovalDto: {
             approval: components["schemas"]["ApprovalDto"];
             item: components["schemas"]["ApprovalSubjectDto"];
+        };
+        PendingEscalationDto: {
+            /** Format: uuid */
+            id: string;
+            destinationKey: string;
+            /** Format: uuid */
+            workItemId: string;
+            workItemNumber: string;
+            title: string;
+            description: string;
+            /** Format: date-time */
+            requestedAt: string;
         };
         PermissionDto: {
             name: string;
@@ -3953,6 +4145,16 @@ export interface components {
             created: number;
             /** Format: int32 */
             resolved: number;
+        };
+        ReportEscalationFailureRequest: {
+            problem: null | string;
+        };
+        ReportIssueRequest: {
+            issueId: null | string;
+            key: null | string;
+            url: null | string;
+            status: null | string;
+            state: null | components["schemas"]["EscalatedIssueState"];
         };
         ReportMissingItemsRequest: {
             externalIds: string[];
@@ -4261,6 +4463,21 @@ export interface components {
             /** Format: uuid */
             nextBefore: null | string;
         };
+        TrackedEscalationDto: {
+            /** Format: uuid */
+            id: string;
+            destinationKey: string;
+            issueId: string;
+            issueKey: string;
+            issueUrl: string;
+            issueStatus: string;
+            issueState: components["schemas"]["EscalatedIssueState"];
+        };
+        TrackedEscalationPage: {
+            items: components["schemas"]["TrackedEscalationDto"][];
+            /** Format: uuid */
+            next: null | string;
+        };
         TypeDefinitionDto: {
             key: string;
             parentKey: string;
@@ -4542,6 +4759,7 @@ export interface components {
             canAssign: boolean;
             canComment: boolean;
             canWriteInternal: boolean;
+            canEscalate: boolean;
         };
         WorkItemCommandDto: {
             /** Format: uuid */
@@ -5174,6 +5392,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogPolicyDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListEscalationDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationDestinationDto"][];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -11590,6 +11837,137 @@ export interface operations {
             };
         };
     };
+    ListWorkItemEscalations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EscalateWorkItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscalateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelWorkItemEscalation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                escalationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListMySavedViews: {
         parameters: {
             query?: never;
@@ -12492,6 +12870,213 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    OfferEscalationDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferDestinationsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationDestinationDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPendingEscalations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingEscalationDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListTrackedEscalations: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedEscalationPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportEscalatedIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                escalationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportEscalationFailure: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                escalationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportEscalationFailureRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

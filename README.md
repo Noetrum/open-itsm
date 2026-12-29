@@ -394,6 +394,22 @@ Either item can remove a relation. An item can have at most 200.
 A related problem's `workaround` and `knownError` flag come with the relation. An incident caused by a
 known error then shows the workaround on its page, where the person working it sees it.
 
+## Escalations
+
+A work item can be sent to another team's tracker, such as a Jira project
+([Jira connector](docs/admin/jira-connector.md)). `POST /api/v1/work-items/{id}/escalations` takes a `destinationId`
+(from `GET /api/v1/escalation-destinations`), a `title` and a `description`; that text is all the other team gets, with
+the item's number and a link. It needs `workitems.escalate` on the item. `GET` on the same path lists the item's
+escalations with the issue's key, link and status, for callers with `workitems.read_internal` on it.
+
+- An item can be sent at most 20 times, and can't be waiting twice for the same destination.
+- A waiting escalation can be withdrawn (`POST .../escalations/{escalationId}/cancel`).
+- When the issue is finished, or the other system refuses it, the item gets an internal note. Its status doesn't change.
+
+Integrations with `escalations.deliver` do the sending, through `/api/v1/escalations`: they offer destinations, collect
+what's pending, and report the issue and its status. Each reaches only what was sent to its own destinations, and the
+permission gives no access to work items.
+
 ## Change approval
 
 Changes that need approval can't start work (move to an Active or Resolved status) until they're
@@ -762,7 +778,7 @@ the items they're about.
 ## Work item capabilities
 
 `GET /api/v1/work-items/{id}/capabilities` says what the caller may do with one item they can read:
-`canUpdate`, `canAssign`, `canComment` and `canWriteInternal`, each within that permission's scope. An
+`canUpdate`, `canAssign`, `canComment`, `canWriteInternal` and `canEscalate`, each within that permission's scope. An
 agent with `workitems.update` for their groups gets `canUpdate: false` on another group's item. The web
 app uses it to show only controls that would work; every action is still checked when it's made.
 

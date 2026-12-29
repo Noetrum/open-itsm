@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkItemPage } from "@/routes/WorkItemPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ capabilities: undefined as undefined | { canUpdate: boolean; canAssign: boolean; canComment: boolean; canWriteInternal: boolean } }));
+const state = vi.hoisted(() => ({ capabilities: undefined as undefined | { canUpdate: boolean; canAssign: boolean; canComment: boolean; canWriteInternal: boolean; canEscalate: boolean } }));
 
 const item = {
   id: "0190f000-0000-7000-8000-000000000001",
@@ -34,11 +34,12 @@ vi.mock("@/api/queries", () => ({
   useTimeline: () => ({ isPending: false, isError: false, data: { pages: [{ items: [] }] } }),
   useWorkItemSla: () => ({ data: undefined }),
   useType: () => ({ data: { key: "incident", fields: [], rules: [], coreFields: [] } }),
-  useMe: () => ({ data: { permissions: [{ permission: "workitems.update" }, { permission: "workitems.comment" }] } }),
+  useMe: () => ({ data: { permissions: [{ permission: "workitems.update" }, { permission: "workitems.comment" }, { permission: "workitems.read_internal" }] } }),
 }));
 
 vi.mock("@/workItems/WorkItemCommands", () => ({ WorkItemCommands: () => <p>commands</p> }));
 vi.mock("@/workItems/WorkItemRelations", () => ({ WorkItemRelations: ({ canEdit }: { canEdit: boolean }) => <p>relations {canEdit ? "editable" : "read-only"}</p> }));
+vi.mock("@/workItems/WorkItemEscalations", () => ({ WorkItemEscalations: ({ canEscalate }: { canEscalate: boolean }) => <p>escalations {canEscalate ? "allowed" : "read-only"}</p> }));
 vi.mock("@/workItems/Timeline", () => ({ Timeline: () => null }));
 vi.mock("@/workItems/AddNoteForm", () => ({ AddNoteForm: ({ canWriteInternal }: { canWriteInternal: boolean }) => <p>note form {canWriteInternal ? "internal" : "public"}</p> }));
 
@@ -56,17 +57,25 @@ describe("WorkItemPage", () => {
   });
 
   it("follows the item's capabilities, not just the caller's permissions", async () => {
-    state.capabilities = { canUpdate: false, canAssign: false, canComment: true, canWriteInternal: false };
+    state.capabilities = { canUpdate: false, canAssign: false, canComment: true, canWriteInternal: false, canEscalate: false };
     const { unmount } = await renderWithRouter(<WorkItemPage id={item.id} />);
     expect(await screen.findByText("note form public")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     unmount();
 
-    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true };
+    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true, canEscalate: true };
     await renderWithRouter(<WorkItemPage id={item.id} />);
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByText("commands")).toBeInTheDocument();
     expect(screen.getByText("relations editable")).toBeInTheDocument();
     expect(screen.getByText("note form internal")).toBeInTheDocument();
+    expect(screen.getByText("escalations allowed")).toBeInTheDocument();
+  });
+
+  it("keeps escalations out of the portal", async () => {
+    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true, canEscalate: true };
+    await renderWithRouter(<WorkItemPage id={item.id} portal />);
+    expect(await screen.findByText("note form public")).toBeInTheDocument();
+    expect(screen.queryByText(/escalations/)).not.toBeInTheDocument();
   });
 });

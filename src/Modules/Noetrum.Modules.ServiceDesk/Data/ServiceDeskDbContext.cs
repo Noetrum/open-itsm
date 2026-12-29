@@ -26,6 +26,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<WorkItemRelation> Relations => Set<WorkItemRelation>();
 
+    public DbSet<EscalationDestination> EscalationDestinations => Set<EscalationDestination>();
+
+    public DbSet<Escalation> Escalations => Set<Escalation>();
+
     public DbSet<Note> Notes => Set<Note>();
 
     public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
@@ -114,6 +118,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
         ConfigureApprovals(modelBuilder);
         ConfigureCatalog(modelBuilder);
+        ConfigureEscalations(modelBuilder);
 
         modelBuilder.Entity<AlertEpisode>(episode =>
         {
@@ -175,6 +180,45 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
     }
 
     private static readonly JsonSerializerOptions StageJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private static void ConfigureEscalations(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<EscalationDestination>(destination =>
+        {
+            destination.ToTable("escalation_destinations");
+            destination.HasKey(d => d.Id);
+            destination.Property(d => d.Id).ValueGeneratedNever();
+            destination.Property(d => d.ClientId).HasMaxLength(ExternalRef.SourceMaxLength);
+            destination.Property(d => d.Key).HasMaxLength(EscalationDestination.KeyMaxLength);
+            destination.Property(d => d.Name).HasMaxLength(EscalationDestination.NameMaxLength);
+            destination.HasIndex(d => new { d.ClientId, d.Key }).IsUnique();
+        });
+
+        modelBuilder.Entity<Escalation>(escalation =>
+        {
+            escalation.ToTable("escalations");
+            escalation.HasKey(e => e.Id);
+            escalation.Property(e => e.Id).ValueGeneratedNever();
+            escalation.Property(e => e.Title).HasMaxLength(Escalation.TitleMaxLength);
+            escalation.Property(e => e.Description).HasMaxLength(Escalation.DescriptionMaxLength);
+            escalation.Property(e => e.Status).HasConversion<string>().HasMaxLength(32);
+            escalation.Property(e => e.Problem).HasMaxLength(Escalation.ProblemMaxLength);
+            escalation.Property(e => e.IssueId).HasMaxLength(EscalatedIssue.IdMaxLength);
+            escalation.Property(e => e.IssueKey).HasMaxLength(EscalatedIssue.KeyMaxLength);
+            escalation.Property(e => e.IssueUrl).HasMaxLength(EscalatedIssue.UrlMaxLength);
+            escalation.Property(e => e.IssueStatus).HasMaxLength(EscalatedIssue.StatusMaxLength);
+            escalation.Property(e => e.IssueState).HasConversion<string>().HasMaxLength(32);
+            escalation.Property(e => e.Version).IsRowVersion();
+            escalation.Ignore(e => e.Issue);
+            escalation.HasIndex(e => new { e.WorkItemId, e.Id });
+            escalation.HasIndex(e => new { e.DestinationId, e.Status, e.Id });
+
+            // A double click can't send the same item to the same place twice.
+            escalation.HasIndex(e => new { e.WorkItemId, e.DestinationId }).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ix_escalations_one_pending");
+            escalation.HasOne<WorkItem>().WithMany().HasForeignKey(e => e.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+            escalation.HasOne<EscalationDestination>().WithMany().HasForeignKey(e => e.DestinationId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
 
     private static void ConfigureCatalog(ModelBuilder modelBuilder)
     {
