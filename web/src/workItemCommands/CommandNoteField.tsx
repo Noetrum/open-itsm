@@ -1,8 +1,8 @@
-import type { WorkItemCommand } from "@/api/queries";
+import type { BulkCommand } from "@/workItemCommands/BulkCommandPanel";
 import { workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
 
 /** The note a command offers, for the person running it to edit or clear. */
-export function CommandNoteField({ command, value, onChange }: { command: WorkItemCommand; value: string; onChange: (note: string) => void }) {
+export function CommandNoteField({ command, value, onChange }: { command: Pick<BulkCommand, "patch" | "noteVisibility">; value: string; onChange: (note: string) => void }) {
   const noteOnly = Object.keys(command.patch).length === 0;
   return (
     <label className="grid gap-1.5 text-sm">

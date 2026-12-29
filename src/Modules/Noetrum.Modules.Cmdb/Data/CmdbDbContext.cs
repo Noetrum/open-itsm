@@ -21,6 +21,8 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<IdentificationRuleSet> IdentificationRules => Set<IdentificationRuleSet>();
 
+    public DbSet<CiCommand> Commands => Set<CiCommand>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -83,6 +85,21 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             r.Property(x => x.Field).HasMaxLength(63);
             r.Property(x => x.Stage).HasConversion<string>().HasMaxLength(16);
             r.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CiCommand>(c =>
+        {
+            c.ToTable("commands");
+            c.HasKey(x => x.Id);
+            c.Property(x => x.Id).ValueGeneratedNever();
+            c.Property(x => x.Key).HasMaxLength(CiCommand.KeyMaxLength);
+            c.Property(x => x.TypeKey).HasMaxLength(63);
+            c.Property(x => x.Name).HasMaxLength(CiCommand.NameMaxLength);
+            c.Property(x => x.Patch).HasJsonbConversion();
+            c.PrimitiveCollection(x => x.Roles).HasDefaultValueSql("'{}'");
+            c.Property(x => x.Version).IsRowVersion();
+            c.HasIndex(x => x.Key).IsUnique();
+            c.HasIndex(x => new { x.TypeKey, x.Order });
         });
 
         modelBuilder.Entity<IdentificationRuleSet>(r =>

@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
-import { describePatch } from "@/workItemCommands/patchRows";
-import { parsePatch } from "@/workItemCommands/workItemCommandModel";
+import { ciCommandPatch, describePatch } from "@/workItemCommands/patchRows";
+import { parseCiPatch, parsePatch } from "@/workItemCommands/workItemCommandModel";
 import { editableFields } from "@/workItems/fieldCatalog";
 import type { ResolvedType } from "@/api/client";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
@@ -11,6 +11,8 @@ import { CommandsPage } from "@/routes/CommandsPage";
 
 const state = vi.hoisted(() => ({
   run: vi.fn(),
+  saveCi: vi.fn(),
+  ciActions: [] as unknown[],
   save: vi.fn(),
   runError: null as unknown,
   actions: [] as unknown[],
@@ -32,6 +34,14 @@ const incidentType = {
   fields: [{ key: "tier", label: "Support tier", type: "Choice", options: [], maxLength: null, choices: [choice("gold", "Gold")] }],
 };
 
+const serverType = {
+  key: "server",
+  family: "ConfigurationItem",
+  lifecycle: null,
+  coreFields: [],
+  fields: [{ key: "rack", label: "Rack", type: "Text", options: [], maxLength: 50, choices: [] }],
+};
+
 vi.mock("@/api/queries", () => ({
   useWorkItemCommandsForType: () => ({ data: state.actions }),
   useRunWorkItemCommand: () => ({
@@ -47,11 +57,15 @@ vi.mock("@/api/queries", () => ({
   useWorkItemCommand: () => ({ isPending: true }),
   useSaveWorkItemCommand: () => ({ mutate: state.save, isPending: false, isError: false, error: null }),
   useDeleteWorkItemCommand: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useCiCommands: () => ({ isPending: false, isError: false, data: state.ciActions }),
+  useCiCommand: () => ({ isPending: false, isError: false, data: { action: state.ciActions[0], etag: '"3"' } }),
+  useSaveCiCommand: () => ({ mutate: state.saveCi, isPending: false, isError: false, error: null }),
+  useDeleteCiCommand: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
   useGroups: () => ({ isPending: false, isError: false, data: [{ id: "g1", key: "network", name: "Network team" }, { id: "g2", key: "desk", name: "Service desk" }] }),
   usePerson: () => ({ data: undefined }),
   usePeopleSearch: () => ({ data: undefined, isPending: false, isError: false }),
-  useType: () => ({ isPending: false, isError: false, data: incidentType }),
+  useType: (key: string) => ({ isPending: false, isError: false, data: key === "server" ? serverType : incidentType }),
   useTypes: () => ({ data: [{ key: "incident", name: "Incident", family: "WorkItem" }, { key: "server", name: "Server", family: "ConfigurationItem" }] }),
 }));
 
@@ -83,6 +97,13 @@ describe("command model", () => {
     // Indentation doesn't count against the limit.
     expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4000) } }, null, 8))).toHaveProperty("patch");
     expect(parsePatch(JSON.stringify({ ext: { notes: "x".repeat(4100) } }))).toHaveProperty("error");
+  });
+
+  it("accepts only what a configuration item command can set", () => {
+    expect(parseCiPatch('{"status": "Retired", "ext": {"rack": null}}')).toHaveProperty("patch");
+    expect(parseCiPatch('{"priority": 1, "name": "x"}')).toEqual({ error: "A command can't set priority or name on configuration items." });
+    expect(parseCiPatch("{}")).toEqual({ error: "Set at least one field." });
+    expect(ciCommandPatch.parse("{}")).toEqual({ patch: {} });
   });
 
   it("describes a patch by field and value names", () => {
@@ -182,7 +203,6 @@ describe("CommandsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "New command" }));
     const form = screen.getByRole("form", { name: "New command" });
-    expect(screen.getByLabelText("Type")).not.toHaveTextContent("Server");
     await user.type(screen.getByLabelText("Key"), "pending_vendor");
     await user.type(screen.getByLabelText("Name"), "Pending vendor");
     await user.click(screen.getByRole("button", { name: "Edit as JSON" }));
@@ -206,6 +226,45 @@ describe("CommandsPage", () => {
     );
   });
 
+  it("creates and edits commands for configuration items", async () => {
+    const retire = { id: "c1", key: "retire", typeKey: "server", name: "Retire", patch: { status: "Retired" }, order: 0, isActive: true, updatedAt: "", roles: ["agent"] };
+    state.ciActions = [retire];
+    const user = userEvent.setup();
+    render(<CommandsPage />);
+    expect(within(screen.getByRole("region", { name: "Configuration items" })).getByRole("row", { name: /Retire/ })).toHaveTextContent("Status: Retired");
+
+    await user.click(screen.getByRole("button", { name: "New command" }));
+    await user.type(screen.getByLabelText("Key"), "move");
+    await user.type(screen.getByLabelText("Name"), "Move");
+    await user.selectOptions(screen.getByLabelText("Type"), "Server");
+    expect(screen.queryByLabelText(/Note \(optional\)/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Set at least one field.");
+    const add = screen.getByLabelText("Add a field");
+    expect(add).not.toHaveTextContent("Priority");
+    await user.selectOptions(add, "Support group");
+    await user.selectOptions(screen.getByLabelText("Support group value"), "Service desk");
+    await user.selectOptions(add, "Rack");
+    await user.type(screen.getByLabelText("Rack value"), "B2");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.saveCi).toHaveBeenLastCalledWith(
+      { request: { key: "move", name: "Move", typeKey: "server", patch: { ownerGroupId: "g2", ext: { rack: "B2" } }, order: 0, isActive: true, roles: [] }, existing: undefined },
+      expect.anything(),
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // An existing one stays a configuration item command, with its version and roles.
+    await user.click(screen.getByRole("button", { name: "Edit Retire" }));
+    expect(screen.queryByRole("option", { name: "Incident" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.saveCi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: expect.objectContaining({ patch: { status: "Retired" }, roles: ["agent"] }), existing: { etag: '"3"' } }),
+      expect.anything(),
+    );
+    state.ciActions = [];
+  });
+
   it("limits a command to roles, and says who can run each", async () => {
     state.actions = [{ ...escalate, roles: ["team_lead", "gone"] }];
     const user = userEvent.setup();
@@ -215,7 +274,7 @@ describe("CommandsPage", () => {
     await user.type(screen.getByLabelText("Key"), "chased");
     await user.type(screen.getByLabelText("Name"), "Chased");
     await user.type(screen.getByLabelText(/Note \(optional\)/), "Chased.");
-    expect(screen.getByText(/Everyone who can edit the ticket can run it/)).toBeInTheDocument();
+    expect(screen.getByText(/Everyone who can edit the item can run it/)).toBeInTheDocument();
     await user.click(screen.getByLabelText("Agent"));
     await user.click(screen.getByLabelText("Team Lead"));
     await user.click(screen.getByLabelText("Agent"));

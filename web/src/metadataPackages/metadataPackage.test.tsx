@@ -67,6 +67,7 @@ describe("missingSections", () => {
       catalogItems: [],
       commands: [],
       automationRules: null,
+      cmdbCommands: [],
     };
     expect(missingSections(pkg)).toEqual(["approval policies", "automation rules"]);
   });

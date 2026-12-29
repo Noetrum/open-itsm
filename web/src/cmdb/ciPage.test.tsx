@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CiPage } from "@/routes/CmdbPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ unlink: vi.fn(), permissions: ["cmdb.read", "cmdb.manage"] }));
+const state = vi.hoisted(() => ({ unlink: vi.fn(), run: vi.fn(), runError: null as Error | null, commands: [{ key: "retire", name: "Retire" }], permissions: ["cmdb.read", "cmdb.manage"] }));
 
 const item = {
   id: "ci-1",
@@ -25,6 +25,8 @@ const item = {
 const idle = { mutate: vi.fn(), isPending: false, error: null };
 
 vi.mock("@/api/queries", () => ({
+  useMyCiCommands: () => ({ data: state.commands }),
+  useRunCiCommand: () => ({ mutate: state.run, isPending: false, error: state.runError, variables: { key: "retire" } }),
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: ["All"] })) } }),
   useTypes: () => ({ data: [{ key: "server", name: "Server", family: "ConfigurationItem", isAbstract: false }] }),
   useType: () => ({ data: { key: "server", fields: [] } }),
@@ -40,6 +42,23 @@ vi.mock("@/api/queries", () => ({
 }));
 
 describe("CiPage", () => {
+  it("runs a command with the item's ETag, and says why one was refused", async () => {
+    state.runError = new Error("Rack isn't a field of this type.");
+    await renderWithRouter(<CiPage id="ci-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Retire" }));
+    expect(state.run).toHaveBeenCalledWith({ key: "retire", etag: '"5"' });
+    expect(screen.getByRole("alert")).toHaveTextContent("“Retire” wasn't applied. Rack isn't a field of this type.");
+    state.runError = null;
+  });
+
+  it("doesn't offer commands to people who can only read", async () => {
+    state.permissions = ["cmdb.read"];
+    await renderWithRouter(<CiPage id="ci-1" />);
+    expect(await screen.findByRole("heading", { name: "web-01" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retire" })).not.toBeInTheDocument();
+    state.permissions = ["cmdb.read", "cmdb.manage"];
+  });
+
   it("lets CMDB managers unlink a synced item with its ETag", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await renderWithRouter(<CiPage id="ci-1" />);

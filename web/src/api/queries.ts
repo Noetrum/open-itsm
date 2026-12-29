@@ -897,6 +897,97 @@ export function useConfigurationItems(query: CiListQuery, options?: { enabled?: 
   });
 }
 
+export type CiCommand = Schemas["CiCommandDto"];
+export type CiCommandRequest = Schemas["CreateCiCommandRequest"];
+
+/** The active commands the caller's roles include; with a type, those offered on its items (needs cmdb.manage). */
+export function useMyCiCommands(options?: { typeKey?: string; enabled?: boolean }) {
+  const type = options?.typeKey;
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["cmdb-commands", "mine", type],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/cmdb-commands", { params: { query: { type } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
+export function useRunCiCommand(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) =>
+      unwrap(await api.POST("/api/v1/cmdb/items/{id}/commands/{key}", { params: { path: { id, key }, header: { "If-Match": etag } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+    // After a conflict, reload the item so the next attempt starts from its current version.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 412) void queryClient.invalidateQueries({ queryKey: ["cmdb", "items", id] });
+    },
+  });
+}
+
+/** Which of these items, or of those a list shows, a command can be run on; changes nothing. */
+export function usePreviewCiCommand() {
+  return useMutation({
+    mutationFn: async ({ key, target }: { key: string; target: readonly string[] | CiListQuery }) =>
+      unwrap(
+        await api.POST("/api/v1/cmdb/commands/{key}/preview", {
+          params: { path: { key } },
+          body: "length" in target ? { itemIds: [...target], expiring: false } : { ...ciListParams(target), expiring: target.expiring ?? false },
+        }),
+      ),
+  });
+}
+
+export function useRunCiCommandOnMany() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, itemIds }: { key: string; itemIds: string[] }) =>
+      unwrap(await api.POST("/api/v1/cmdb/commands/{key}/run", { params: { path: { key } }, body: { itemIds } })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+/** Every command for configuration items, for configuring them (needs metadata.manage). */
+export function useCiCommands() {
+  return useQuery({
+    queryKey: ["cmdb-commands", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/commands", { signal })),
+  });
+}
+
+export function useCiCommand(key: string) {
+  return useQuery({
+    queryKey: ["cmdb-commands", "one", key],
+    queryFn: async ({ signal }) => {
+      const result = await api.GET("/api/v1/cmdb/commands/{key}", { params: { path: { key } }, signal });
+      return { action: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
+    },
+  });
+}
+
+export function useSaveCiCommand() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ request, existing }: { request: CiCommandRequest; existing?: { etag: string | undefined } }) => {
+      if (existing === undefined) return unwrap(await api.POST("/api/v1/cmdb/commands", { body: request }));
+      const { key, ...body } = request;
+      return unwrap(await api.PUT("/api/v1/cmdb/commands/{key}", { params: { path: { key }, header: { "If-Match": existing.etag } }, body }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb-commands"] }),
+  });
+}
+
+export function useDeleteCiCommand() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
+      const result = await api.DELETE("/api/v1/cmdb/commands/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb-commands"] }),
+  });
+}
+
 /** An item with the ETag to send back as If-Match when changing it. */
 export function useConfigurationItem(id: string) {
   return useQuery({

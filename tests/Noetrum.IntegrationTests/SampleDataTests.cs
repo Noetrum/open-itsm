@@ -303,6 +303,7 @@ public sealed class SampleDataTests : IClassFixture<PostgresFixture>, IDisposabl
         async Task<int> CountAsync(ApiClient who, string url) => await who.GetJsonAsync<JsonNode>(url) is var page && page is JsonArray list ? list.Count : page["items"]!.AsArray().Count;
         Assert.Equal(6, await CountAsync(root, "/api/v1/automation/rules"));
         Assert.Equal(10, await CountAsync(root, "/api/v1/commands"));
+        Assert.Equal(4, await CountAsync(root, "/api/v1/cmdb/commands"));
         Assert.Equal(4, await CountAsync(root, "/api/v1/sla/policies"));
         Assert.Equal(2, await CountAsync(SampleAgent, "/api/v1/me/work-item-views"));
     }

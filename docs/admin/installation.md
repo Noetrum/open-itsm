@@ -115,6 +115,7 @@ People with `system.manage` can change some limits under **Admin → Settings**,
 | --- | --- | --- | --- |
 | Configuration items per ticket | `cmdb.max_links_per_work_item` | `Cmdb__MaxLinksPerWorkItem`, or 100 | 1 to 1,000 |
 | Relationships per configuration item | `cmdb.max_relationships_per_item` | `Cmdb__MaxRelationshipsPerItem`, or 500 | 1 to 10,000 |
+| Configuration items per bulk command | `cmdb.max_command_items` | 200 | 1 to 500 |
 | Days before expiry to send a reminder | `cmdb.expiry_reminder_days` | 30 | 0 (off) to 365 |
 | Work items per CSV export | `workitems.max_export_rows` | 5,000 | 1 to 25,000 |
 | Work items per bulk command | `workitems.max_command_items` | 200 | 1 to 500 |

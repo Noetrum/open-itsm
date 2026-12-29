@@ -205,7 +205,7 @@ internal static class CmdbEndpoints
     }
 
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
-    private static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)
+    internal static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)
         where TSuccess : IResult => error?.Kind switch
         {
             CmdbErrorKind.Validation => TypedResults.ValidationProblem(error.Errors),

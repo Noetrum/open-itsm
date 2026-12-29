@@ -70,6 +70,22 @@ its fields, such as *Memory is at least 64* or *Warranty expires is in the next 
 nested and/or groups, or edit the search as JSON. It starts from the simple filters you had. The page's address holds
 the search, so you can bookmark it or send the link to a colleague.
 
+## Changing many items at once
+
+**Commands** are one-click edits, such as *Retire* or *Hand to the server team*. A Configuration Admin defines them on
+the **Commands** page (see [Commands](configuration.md#commands)) for a type and the types derived from it, and can
+limit them to roles. CMDB Managers run them from an item's page, or on many items from the list:
+
+1. Search for the items, and tick some if you don't want all of them.
+2. Select **Run a command**, choose the command, and whether to run it on the ticked items or on everything the search
+   matches.
+3. **Check** lists the items it would change, how many are left out and how many an integration syncs. The next sync
+   of those can replace the change. Nothing changes until you confirm.
+
+Every item is edited as you, with its type's rules, and shows in the audit log like any edit. Items that refuse the
+command are skipped and listed with the reason. A run changes at most 200 items
+([a setting](installation.md#settings-changed-in-the-app)).
+
 ## Relationships
 
 Relationships read "source *kind* target": an application **runs on** a server, a service **depends on** a

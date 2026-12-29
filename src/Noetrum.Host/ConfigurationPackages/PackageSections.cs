@@ -13,6 +13,7 @@ internal static class PackageSections
     public const string CatalogItems = "catalogItems";
     public const string Commands = "commands";
     public const string AutomationRules = "automationRules";
+    public const string CmdbCommands = "cmdbCommands";
 
     /// <summary>Section to permission, the same one its own endpoints need.</summary>
     public static readonly IReadOnlyDictionary<string, string> Permissions = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -25,6 +26,7 @@ internal static class PackageSections
         [CatalogItems] = CorePermissions.CatalogManage,
         [Commands] = CorePermissions.MetadataManage,
         [AutomationRules] = CorePermissions.AutomationManage,
+        [CmdbCommands] = CorePermissions.MetadataManage,
     };
 
     /// <summary>The sections with something in them, which are the ones importing needs permission for.</summary>
@@ -40,6 +42,7 @@ internal static class PackageSections
             (CatalogItems, package.CatalogItems?.Count),
             (Commands, package.Commands?.Count),
             (AutomationRules, package.AutomationRules?.Count),
+            (CmdbCommands, package.CmdbCommands?.Count),
         };
         return counts.Where(c => c.Count > 0).Select(c => c.Section);
     }

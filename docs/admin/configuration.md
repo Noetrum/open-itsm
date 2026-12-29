@@ -1,8 +1,13 @@
 # Types, fields and rules
 
 Noetrum is extended by configuration, not code. Configuration Admins (`metadata.manage`, `rules.manage`) shape what
-tickets and configuration items look like and how forms behave. Everything here is also available through the API
-(`/api/v1/types`, `/api/v1/lists`).
+tickets and configuration items look like and how forms behave.
+
+> **What has a page in the web app.** [Commands](#commands) and
+> [Packages](#moving-configuration-between-environments) are under **Admin**. Types, fields, value lists, lifecycles and
+> rules **don't have pages yet**: change them through the API (`/api/v1/types`, `/api/v1/lists`), or export a package,
+> edit the JSON and import it under **Admin → Packages**. Pages for them are planned (see the [roadmap](../ROADMAP.md)).
+> Forms in the web app follow whatever is configured either way.
 
 ## Types
 
@@ -67,7 +72,7 @@ A **lifecycle** is a type's statuses, its initial status and the transitions all
 their own lifecycle inherit their parent's, or use the built-in default. Every status maps to a fixed state
 category (New, Active, Pending, Resolved, Closed), which is what SLAs, reports and automation rely on, so a custom
 lifecycle never breaks them. A status's category can't change once a lifecycle uses it: add a new status and
-deactivate the old one instead. The editor warns about unreachable statuses and lifecycles that can never finish.
+deactivate the old one instead. The API's answer warns about unreachable statuses and lifecycles that can never finish.
 
 ## Rules
 
@@ -88,8 +93,8 @@ browser and on the server.
 Rules run in a fixed order on every save, from any source (web, API, email, automation): read-only check, defaults
 (create only), calculated values, set-field rules, calculated values again, then validation. Rule-made changes are
 tagged with the rule in the audit trail. If a condition can't be evaluated, the rule **fails closed** (a validation
-fails, a field stays required or read-only). Use **Dry run** to try a draft rule against a sample record before
-saving it.
+fails, a field stays required or read-only). Send a draft rule to
+`POST /api/v1/types/{key}/rules/dry-run` to try it against a sample record before saving it.
 
 ## Commands
 
@@ -115,6 +120,10 @@ Agents can also run a command on several tickets from the **Work items** list: t
 then select **Run a command**. **Check** shows which tickets would change and how many are left out, because the
 command isn't for their type or the agent can't change them. Nothing changes until the agent confirms. A command
 runs on at most 200 tickets at a time ([a setting](installation.md#settings-changed-in-the-app)), and any it couldn't change are listed with the reason.
+
+Commands for **configuration items** are made on the same page: choose a configuration item type. They set the
+status, the support group and the type's own fields, and have no note. People with `cmdb.manage` run them from an
+item's page or [on many items at once](cmdb.md#changing-many-items-at-once).
 
 ## Moving configuration between environments
 

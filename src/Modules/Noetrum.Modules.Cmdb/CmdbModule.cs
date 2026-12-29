@@ -29,9 +29,12 @@ public static class CmdbModule
         services.AddHostedService<ExpiryReminderScheduler>();
         services.AddSingleton(sp => CmdbSettings.RelationshipsPerItem(sp.GetRequiredService<IOptionsMonitor<CmdbOptions>>()));
         services.AddSingleton(sp => CmdbSettings.LinksPerWorkItem(sp.GetRequiredService<IOptionsMonitor<CmdbOptions>>()));
+        services.AddSingleton(CmdbSettings.CommandItems);
         services.TryAddScoped<CmdbService>();
+        services.TryAddScoped<CiCommandService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleCommands>());
         services.TryAddScoped<WorkItemLinkService>();
         return services;
     }
@@ -141,6 +144,56 @@ public static class CmdbModule
         cmdb.MapDelete("/identification-rules/{typeKey}", CmdbEndpoints.DeleteIdentificationRules)
             .WithName("DeleteIdentificationRules")
             .WithSummary("Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        var commands = cmdb.MapGroup("/commands");
+
+        commands.MapGet("/", CiCommandEndpoints.List)
+            .WithName("ListConfigurationItemCommands")
+            .WithSummary("Every command for configuration items, active or not, for configuring them.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        commands.MapGet("/{key}", CiCommandEndpoints.Get)
+            .WithName("GetConfigurationItemCommand")
+            .WithSummary("A command. The ETag header is the version to send as If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        commands.MapPost("/", CiCommandEndpoints.Create)
+            .WithName("CreateConfigurationItemCommand")
+            .WithSummary("Add a one-click edit for a configuration item type and its derived types: a merge patch of status, ownerGroupId and ext. "
+                + "It's applied as the person clicking, and extension fields are checked then, like any edit.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        commands.MapPut("/{key}", CiCommandEndpoints.Update)
+            .WithName("UpdateConfigurationItemCommand")
+            .WithSummary("Replace a command's type, name, patch, order and active flag, and its roles if given. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        commands.MapDelete("/{key}", CiCommandEndpoints.Delete)
+            .WithName("DeleteConfigurationItemCommand")
+            .WithSummary("Delete a command. Requires If-Match.")
+            .RequirePermission(CorePermissions.MetadataManage);
+
+        commands.MapPost("/{key}/preview", CiCommandEndpoints.Preview)
+            .WithName("PreviewConfigurationItemCommand")
+            .WithSummary("Which of the chosen items, or of those the list's conditions match, a command can be run on. Changes nothing.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        commands.MapPost("/{key}/run", CiCommandEndpoints.RunOnMany)
+            .WithName("RunConfigurationItemCommandOnMany")
+            .WithSummary("Run a command on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. "
+                + "Items that refuse it are skipped and say why; the others still change.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapPost("/items/{id:guid}/commands/{key}", CiCommandEndpoints.Run)
+            .WithName("RunConfigurationItemCommand")
+            .WithSummary("Run a command on a configuration item, as an edit by you. Requires If-Match.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        api.MapGet("/me/cmdb-commands", CiCommandEndpoints.ListMine)
+            .WithTags("CMDB")
+            .WithName("ListMyConfigurationItemCommands")
+            .WithSummary("The active commands for configuration items your roles include; with type, those offered on its items, in order.")
             .RequirePermission(CorePermissions.CmdbManage);
 
         // ServiceDesk decides about the work item itself: reading needs read access, linking needs workitems.update.

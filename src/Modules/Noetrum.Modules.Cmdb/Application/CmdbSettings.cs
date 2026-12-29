@@ -28,6 +28,17 @@ internal static class CmdbSettings
         Maximum: CmdbOptions.HighestMaxRelationshipsPerItem,
         Default: () => options.CurrentValue.MaxRelationshipsPerItem);
 
+    public const string MaxCommandItems = "cmdb.max_command_items";
+
+    /// <summary>Each item is a full edit with its own checks inside one request, so the highest limit keeps a run from timing out.</summary>
+    public static SystemSettingDefinition CommandItems { get; } = new(
+        MaxCommandItems,
+        "Configuration items per bulk command",
+        "The most configuration items one bulk command can change at a time. High limits make a run take longer.",
+        Minimum: 1,
+        Maximum: 500,
+        Default: () => 200);
+
     public static SystemSettingDefinition LinksPerWorkItem(IOptionsMonitor<CmdbOptions> options) => new(
         MaxLinksPerWorkItem,
         "Configuration items per ticket",

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Noetrum.Modules.Automation.Application;
+using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -33,6 +34,8 @@ internal sealed class PackageMapper(PackageReferences references)
     public static CreateWorkItemCommandRequest ToRequest(WorkItemCommandDto c) =>
         new(c.Key, c.TypeKey, c.Name, c.Patch, c.Order, c.IsActive, c.NoteTemplate, c.NoteVisibility, c.Roles);
 
+    public static CreateCiCommandRequest ToRequest(CiCommandDto c) => new(c.Key, c.TypeKey, c.Name, c.Patch, c.Order, c.IsActive, c.Roles);
+
     public static CreateAutomationRuleRequest ToRequest(AutomationRuleDto r) =>
         new(r.Key, r.Name, r.TypeKey, r.Triggers, r.Actions, r.Condition, r.Description, r.IsEnabled, r.Order, r.Schedule);
 
@@ -60,6 +63,9 @@ internal sealed class PackageMapper(PackageReferences references)
         await MapAsync(c.Tasks, async t => new PackageCatalogTask(t.Title, t.Description, await references.NameGroupAsync(t.AssignmentGroupId, cancellationToken))));
 
     public async Task<CreateWorkItemCommandRequest> ToPackageAsync(WorkItemCommandDto c, CancellationToken cancellationToken) =>
+        ToRequest(c) with { Patch = await NameAsync(c.Patch, cancellationToken) ?? [] };
+
+    public async Task<CreateCiCommandRequest> ToPackageAsync(CiCommandDto c, CancellationToken cancellationToken) =>
         ToRequest(c) with { Patch = await NameAsync(c.Patch, cancellationToken) ?? [] };
 
     public async Task<PackageAutomationRule> ToPackageAsync(AutomationRuleDto r, CancellationToken cancellationToken) => new(
@@ -141,6 +147,12 @@ internal sealed class PackageMapper(PackageReferences references)
     }
 
     public async Task<PackageEntry<CreateWorkItemCommandRequest>> FromPackageAsync(CreateWorkItemCommandRequest c, CancellationToken cancellationToken)
+    {
+        var problems = new List<string>();
+        return new(c.Key, c with { Patch = await FindAsync(c.Patch, "patch", problems, cancellationToken) ?? [] }, problems);
+    }
+
+    public async Task<PackageEntry<CreateCiCommandRequest>> FromPackageAsync(CreateCiCommandRequest c, CancellationToken cancellationToken)
     {
         var problems = new List<string>();
         return new(c.Key, c with { Patch = await FindAsync(c.Patch, "patch", problems, cancellationToken) ?? [] }, problems);

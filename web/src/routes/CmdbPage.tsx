@@ -9,24 +9,28 @@ import {
   useCreateConfigurationItem,
   useItemWorkItems,
   useMe,
+  useMyCiCommands,
   useRelationships,
   useRemoveRelationship,
   useType,
   useTypes,
   useUnlinkConfigurationItem,
   useUpdateConfigurationItem,
+  type CiListQuery,
   type ConfigurationItem,
   type RelationshipKind,
 } from "@/api/queries";
+import { CiBulkCommands } from "@/cmdb/CiBulkCommands";
+import { CiCommands } from "@/cmdb/CiCommands";
 import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
+import { CiTable } from "@/cmdb/CiTable";
 import { canManageCmdb, relationshipKinds, relationshipPhrase } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResetKey } from "@/lib/useResetKey";
 import { QueryBuilder } from "@/search/QueryBuilder";
 import { SearchBox } from "@/workItems/SearchBox";
@@ -60,7 +64,8 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const [searchKey, expectSearch] = useResetKey(q);
   const [builderOpen, setBuilderOpen] = useState(false);
   const advanced = builderOpen || filter !== undefined;
-  const items = useConfigurationItems({ q, type, status, notSeenForDays: notSeen, expiring, filter });
+  const query: CiListQuery = { q, type, status, notSeenForDays: notSeen, expiring, filter };
+  const items = useConfigurationItems(query);
 
   function change(patch: Partial<CiListSearch>) {
     // Absent rather than empty, so the address stays short.
@@ -87,14 +92,28 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   }
 
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
-  const typeNames = new Map(types.map((t) => [t.key, t.name]));
+  const canManage = canManageCmdb(me.data);
+  const commands = useMyCiCommands({ enabled: canManage });
+  const canRunCommands = canManage && (commands.data?.length ?? 0) > 0;
+  // Ticks and an open command belong to the search they were made on: another one must not inherit them.
+  const listKey = JSON.stringify(query);
+  const [ticks, setTicks] = useState<{ on: string; ids: ReadonlySet<string> }>({ on: "", ids: new Set() });
+  const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
+  const ticked = rows.filter((row) => tickedIds.has(row.id)).map((row) => row.id);
+  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
+  const commandOpen = canRunCommands && commandOpenOn === listKey;
 
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Configuration items</h1>
-        {canManageCmdb(me.data) && (
-          <div className="flex gap-2">
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            {canRunCommands && (
+              <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+                Run a command{ticked.length > 0 && ` (${ticked.length} ticked)`}
+              </Button>
+            )}
             <Link to="/cmdb/import" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
               Import CSV
             </Link>
@@ -169,6 +188,15 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           <p className="text-xs text-muted-foreground">Going back to the simple filters clears these conditions.</p>
         </div>
       )}
+      {commandOpen && (
+        <CiBulkCommands
+          key={listKey}
+          selected={ticked}
+          query={query}
+          onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
+          onClose={() => setCommandOpenOn(null)}
+        />
+      )}
       {items.isError ? (
         <p role="alert" className="text-destructive">
           {items.error.message}
@@ -179,32 +207,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         <p className="text-sm text-muted-foreground">No configuration items found.</p>
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead>Last synced</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <Link to="/cmdb/$id" params={{ id: row.id }} className="font-medium underline-offset-4 hover:underline">
-                      {row.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{typeNames.get(row.typeKey) ?? row.typeKey}</TableCell>
-                  <TableCell>{row.status}</TableCell>
-                  <TableCell>{dateFormat.format(new Date(row.updatedAt))}</TableCell>
-                  <TableCell>{row.lastSeenAt ? dateFormat.format(new Date(row.lastSeenAt)) : "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <CiTable items={rows} selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
           {items.hasNextPage && (
             <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
               {items.isFetchingNextPage ? "Loading…" : "Load more"}
@@ -421,6 +424,7 @@ export function CiPage({ id }: { id: string }) {
           </Button>
         )}
       </div>
+      {canManage && !editing && <CiCommands itemId={current.id} typeKey={current.typeKey} etag={etag} />}
       {editing ? (
         <>
           {generalError(update.error) && (
