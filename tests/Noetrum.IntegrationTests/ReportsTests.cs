@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Testing;
 
@@ -78,6 +80,25 @@ public sealed class ReportsTests : IClassFixture<PostgresFixture>, IDisposable
 
         Assert.Equal(0, (await lead.GetJsonAsync<WorkItemReport>($"{Report}?coreType=change")).Open);
         Assert.True((await DeskManager.GetJsonAsync<WorkItemReport>(Report)).Open >= 3);
+    }
+
+    [Fact]
+    public async Task An_item_created_by_a_server_whose_clock_is_ahead_is_still_counted_by_age()
+    {
+        _postgres.SkipIfUnavailable();
+        var time = new FakeTimeProvider(new DateTimeOffset(2027, 3, 1, 12, 0, 0, TimeSpan.Zero));
+        using var factory = IntegrationFactory.Create(_postgres.ConnectionString!).WithServices(services => services.AddSingleton<TimeProvider>(time));
+        using var http = factory.CreateClient();
+        var desk = new ApiClient(http, "report-desk", "itsm-desk-managers");
+        Assert.Equal(HttpStatusCode.Created, (await desk.PostAsync("/api/v1/work-items", new { typeKey = "incident", title = "From the future" })).StatusCode);
+
+        var before = await desk.GetJsonAsync<WorkItemReport>(Report);
+        time.AdjustTime(time.GetUtcNow().AddSeconds(-2));
+        var after = await desk.GetJsonAsync<WorkItemReport>(Report);
+
+        Assert.True(before.OpenByAge[0].Count >= 1);
+        Assert.Equal(before.OpenByAge, after.OpenByAge);
+        Assert.Equal(after.Open, after.OpenByAge.Sum(a => a.Count));
     }
 
     [Fact]
