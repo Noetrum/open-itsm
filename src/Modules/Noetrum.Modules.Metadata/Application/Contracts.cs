@@ -22,6 +22,26 @@ public sealed record AddFieldRequest(
     int SortOrder = 0,
     string? ListKey = null);
 
+/// <summary>Replaces what can change about a type. Its key and parent can't.</summary>
+/// <param name="IsAbstract">Can be turned off, but not on: records of the type may exist.</param>
+public sealed record UpdateTypeRequest(string Name, string? Description = null, bool IsAbstract = false);
+
+/// <summary>
+/// Replaces what can change about a field. Its key, type, value list and referenced type can't, because records hold
+/// values that depend on them.
+/// </summary>
+/// <param name="Options">For a choice field with its own options: the current ones, in any order, and any new ones. None can be removed.</param>
+/// <param name="MaxLength">Can grow but not shrink, so every stored value still fits.</param>
+public sealed record UpdateFieldRequest(
+    string Label,
+    string? Description = null,
+    bool IsRequired = false,
+    JsonObject? RequiredWhen = null,
+    IReadOnlyList<string>? Options = null,
+    int? MaxLength = null,
+    bool IsIndexed = false,
+    int SortOrder = 0);
+
 /// <param name="Condition">JSON Logic. Required for validation and visibility rules; optional ("always") otherwise.</param>
 /// <param name="Message">Required for validation rules; not allowed on other kinds.</param>
 /// <param name="FieldKey">Target extension field. Required for every kind except validation (optional) and set-fields (not allowed).</param>
@@ -88,6 +108,29 @@ public sealed record RuleDefinitionDto(
     bool IsDisabled);
 
 public sealed record VersionedRule(RuleDefinitionDto Rule, uint Version);
+
+/// <summary>An admin-defined type as declared, without what it inherits.</summary>
+public sealed record TypeDefinitionDto(string Key, string ParentKey, string Name, string? Description, bool IsAbstract);
+
+public sealed record VersionedType(TypeDefinitionDto Type, uint Version);
+
+/// <summary>A field as declared on one type.</summary>
+public sealed record FieldDefinitionDto(
+    string Key,
+    string TypeKey,
+    string Label,
+    FieldType Type,
+    string? Description,
+    bool IsRequired,
+    JsonObject? RequiredWhen,
+    IReadOnlyList<string> Options,
+    string? ListKey,
+    string? ReferenceTypeKey,
+    int? MaxLength,
+    bool IsIndexed,
+    int SortOrder);
+
+public sealed record VersionedField(FieldDefinitionDto Field, uint Version);
 
 public sealed record TypeSummaryDto(string Key, string Name, string? Description, BaseFamily Family, string? ParentKey, bool IsAbstract, bool IsCore);
 
@@ -282,6 +325,11 @@ internal static class Mapping
 
     public static ValueListDto ToDto(this ListSnapshot list, IReadOnlyList<string> usedBy) =>
         new(list.Key, list.Name, list.Description, list.IsCore, [.. list.Values.Select(ToDto)], usedBy, CoreTypeFields.ParentListOf(list.Key));
+
+    public static TypeDefinitionDto ToDto(this TypeDefinition t) => new(t.Key, t.ParentKey, t.Name, t.Description, t.IsAbstract);
+
+    public static FieldDefinitionDto ToDto(this FieldDefinition f) =>
+        new(f.Key, f.TypeKey, f.Label, f.FieldType, f.Description, f.IsRequired, f.RequiredWhen, f.Options, f.ListKey, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.SortOrder);
 
     public static RuleDefinitionDto ToDto(this RuleDefinition r) =>
         new(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Value, r.Assignments, r.AllowedOptions, r.Priority, r.IsDisabled);

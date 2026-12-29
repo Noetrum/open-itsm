@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { TypeSummary } from "@/api/configuration";
+import type { FieldDefinition, TypeSummary } from "@/api/configuration";
 import { valueKeyFromLabel } from "./keys";
 import { buildList, move, newRow, toRows, type ValueRow } from "./listModel";
-import { buildField, recordConditionFields, typeTree, type FieldInputValues } from "./typeModel";
+import { buildField, recordConditionFields, toFieldInput, typeTree, type FieldInputValues } from "./typeModel";
 
 const row = (id: number, change: Partial<ValueRow>): ValueRow => ({ ...newRow([]), id, ...change });
 
@@ -104,6 +104,22 @@ describe("buildField", () => {
     expect(buildField({ ...input, requirement: "when", requiredWhen, conditionValid: false })).toHaveProperty("errors.requiredWhen");
     expect(buildField({ ...input, requirement: "when", requiredWhen })).toMatchObject({ request: { isRequired: false, requiredWhen } });
     expect(buildField({ ...input, requirement: "always", requiredWhen })).toMatchObject({ request: { isRequired: true, requiredWhen: null } });
+  });
+});
+
+describe("buildField for a saved field", () => {
+  const saved: FieldDefinition = {
+    key: "note", typeKey: "incident", label: "Note", type: "Text", description: null, isRequired: false, requiredWhen: null, options: [], listKey: null, referenceTypeKey: null, maxLength: 600, isIndexed: false, sortOrder: 0,
+  };
+
+  it("lets the longest text grow but not shrink, counting the usual limit", () => {
+    const input = toFieldInput(saved);
+    expect(buildField(input, saved)).toMatchObject({ request: { maxLength: 600 } });
+    expect(buildField({ ...input, maxLength: "601" }, saved)).toHaveProperty("request");
+    expect(buildField({ ...input, maxLength: "599" }, saved)).toHaveProperty("errors.maxLength");
+    // Without its own limit a text field takes 500 characters, fewer than this one does now.
+    expect(buildField({ ...input, maxLength: "" }, saved)).toHaveProperty("errors.maxLength");
+    expect(buildField({ ...input, maxLength: "" }, { ...saved, maxLength: 50 })).toHaveProperty("request");
   });
 });
 

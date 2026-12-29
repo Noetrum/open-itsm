@@ -19,6 +19,9 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
     public const int DefaultTextMaxLength = 500;
     public const int DefaultLongTextMaxLength = 100_000;
 
+    /// <summary>The longest text a text field accepts, given its own limit if it has one.</summary>
+    public static int MaxLengthOf(FieldType type, int? maxLength) => maxLength ?? (type == FieldType.Text ? DefaultTextMaxLength : DefaultLongTextMaxLength);
+
     public IReadOnlyList<FieldError> Validate(ResolvedType type, JsonObject record, JsonObject? previous = null)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -240,7 +243,7 @@ public sealed partial class RecordValidator(JsonLogicEvaluator evaluator, ILogge
                     return "must be text";
                 }
 
-                var max = field.MaxLength ?? (field.FieldType == FieldType.Text ? DefaultTextMaxLength : DefaultLongTextMaxLength);
+                var max = MaxLengthOf(field.FieldType, field.MaxLength);
                 return value.GetValue<string>().Length > max ? $"must be at most {max} characters" : null;
 
             case FieldType.WholeNumber:

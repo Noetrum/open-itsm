@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import type { CreateTypeRequest, TypeSummary } from "@/api/configuration";
+import type { CreateTypeRequest, TypeDefinition, TypeSummary, UpdateTypeRequest } from "@/api/configuration";
 import { keyFromLabel } from "@/catalog/itemModel";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -73,6 +73,62 @@ export function TypeForm({ types, parentKey, submitting, serverErrors, onSubmit 
       <div>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : "Create type"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+interface EditProps {
+  type: TypeDefinition;
+  submitting: boolean;
+  serverErrors: Readonly<Record<string, string>>;
+  onSubmit: (request: UpdateTypeRequest) => void;
+  onCancel: () => void;
+}
+
+/** Renames and describes a type. Its key and what it's derived from stay. */
+export function EditTypeForm({ type, submitting, serverErrors, onSubmit, onCancel }: EditProps) {
+  const id = useId();
+  const [name, setName] = useState(type.name);
+  const [description, setDescription] = useState(type.description ?? "");
+  const [isAbstract, setIsAbstract] = useState(type.isAbstract);
+  const [attempted, setAttempted] = useState(false);
+  const nameMessage = attempted && name.trim() === "" ? "Enter a name." : serverErrors.name;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setAttempted(true);
+    if (name.trim() !== "") onSubmit({ name: name.trim(), description: description.trim() || null, isAbstract });
+  };
+
+  return (
+    <form className="grid gap-4" noValidate onSubmit={submit} aria-label="Edit type">
+      <FormRow id={`${id}-name`} label="Name" required message={nameMessage}>
+        <Input id={`${id}-name`} value={name} maxLength={typeLimits.name} {...invalidProps(`${id}-name`, nameMessage)} onChange={(e) => setName(e.target.value)} />
+      </FormRow>
+      <FormRow id={`${id}-description`} label="Description" message={serverErrors.description}>
+        <Textarea
+          id={`${id}-description`}
+          className="min-h-16"
+          value={description}
+          maxLength={typeLimits.description}
+          {...invalidProps(`${id}-description`, serverErrors.description)}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </FormRow>
+      {type.isAbstract && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={isAbstract} onChange={(e) => setIsAbstract(e.target.checked)} />
+          Only groups other types. Once unticked and saved, this can&apos;t be turned back on.
+        </label>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "Saving…" : "Save type"}
+        </Button>
+        <Button variant="outline" onClick={onCancel}>
+          Cancel
         </Button>
       </div>
     </form>

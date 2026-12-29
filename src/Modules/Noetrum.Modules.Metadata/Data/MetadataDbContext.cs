@@ -35,6 +35,7 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             type.Property(t => t.Description).HasMaxLength(1000);
             type.Property(t => t.ParentKey).HasMaxLength(63);
             type.Property(t => t.Family).HasConversion<string>().HasMaxLength(32);
+            type.Property(t => t.Version).IsRowVersion();
             type.HasIndex(t => t.Key).IsUnique();
             type.HasIndex(t => t.ParentKey);
         });
@@ -52,6 +53,7 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             field.Property(f => f.RequiredWhen!).HasJsonbConversion();
             field.Property(f => f.ReferenceTypeKey).HasMaxLength(63);
             field.Property(f => f.ListKey).HasMaxLength(63);
+            field.Property(f => f.Version).IsRowVersion();
             field.HasIndex(f => new { f.TypeKey, f.Key }).IsUnique();
         });
 

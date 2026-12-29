@@ -10,8 +10,8 @@ namespace Noetrum.Modules.Metadata.Application;
 /// <summary>
 /// Exports admin-defined metadata as a package and imports packages. By default an import only adds: new lists,
 /// types, fields, rules and lifecycles, and new or relabelled values on existing lists. Anything else that differs
-/// is a conflict. In <see cref="PackageImportMode.Update"/> mode lists, rules and lifecycles that differ take the
-/// package's definition, as their update endpoints would; nothing is deleted. Every entry is checked as the API call that
+/// is a conflict. In <see cref="PackageImportMode.Update"/> mode entries that differ take the package's definition,
+/// within what their update endpoints allow; nothing is deleted. Every entry is checked as the API call that
 /// creates it would check it, against the metadata as it will be after the entries before it. The host adds the other
 /// modules' configuration and saves it all in one transaction or not at all.
 /// </summary>
@@ -27,6 +27,9 @@ public sealed partial class MetadataPackageService(
     public const int MaxTypes = 500;
     public const int MaxFields = 2000;
     public const int MaxRules = 2000;
+
+    /// <summary>What records' values depend on, so it stays as created. Named as in <see cref="FieldDifferences"/>.</summary>
+    private static readonly string[] PermanentFieldParts = ["type", "referenceTypeKey", "listKey"];
 
     public async Task<MetadataPackage> ExportAsync(CancellationToken cancellationToken)
     {
@@ -309,9 +312,25 @@ public sealed partial class MetadataPackageService(
             AddIf(differences, existing.ParentKey != type.ParentKey, "parentKey");
             AddIf(differences, !existing.IsCore && !SameText(existing.Description, type.Description), "description");
             AddIf(differences, existing.IsAbstract != type.IsAbstract, "isAbstract");
-            return differences.Count == 0
-                ? Result(Kind, type.Key!, PackageOutcome.Unchanged)
-                : Result(Kind, type.Key!, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.{Immutable(update, "Types")}");
+            if (differences.Count == 0 || !update)
+            {
+                return Compared(Kind, type.Key!, differences);
+            }
+
+            if (existing.IsCore)
+            {
+                return Result(Kind, type.Key!, PackageOutcome.Conflict, $"'{type.Key}' is a built-in type here, so it can't change.");
+            }
+
+            if (existing.ParentKey != type.ParentKey)
+            {
+                return Result(Kind, type.Key!, PackageOutcome.Conflict, "What a type is derived from can't be changed once created.");
+            }
+
+            var stored = state.Types.Single(t => t.Key == type.Key);
+            return MetadataService.ApplyTypeUpdate(stored, new UpdateTypeRequest(type.Name!, type.Description, type.IsAbstract)) is { } error
+                ? Failed(Kind, type.Key!, error)
+                : Changed(Kind, type.Key!, differences);
         }
 
         if (type.Name is null || type.ParentKey is null)
@@ -337,9 +356,22 @@ public sealed partial class MetadataPackageService(
         if (state.Fields.FirstOrDefault(f => f.TypeKey == typeKey && f.Key == request.Key) is { } existing)
         {
             var differences = FieldDifferences(ToRequest(existing), request);
-            return differences.Count == 0
-                ? Result(Kind, key, PackageOutcome.Unchanged)
-                : Result(Kind, key, PackageOutcome.Conflict, $"Differs from this environment's: {string.Join(", ", differences)}.{Immutable(update, "Fields")}");
+            if (differences.Count == 0 || !update)
+            {
+                return Compared(Kind, key, differences);
+            }
+
+            var permanent = differences.Intersect(PermanentFieldParts, StringComparer.Ordinal).ToList();
+            if (permanent.Count > 0)
+            {
+                return Result(Kind, key, PackageOutcome.Conflict, $"A field's {string.Join(", ", permanent)} can't be changed once created.");
+            }
+
+            var changed = new UpdateFieldRequest(
+                request.Label, request.Description, request.IsRequired, request.RequiredWhen, request.Options, request.MaxLength, request.IsIndexed, request.SortOrder);
+            return metadata.ApplyFieldUpdate(existing, changed, state.Hierarchy()) is { } error
+                ? Failed(Kind, key, error)
+                : Changed(Kind, key, differences);
         }
 
         var planned = metadata.PlanField(typeKey, request, state.Hierarchy());
@@ -491,8 +523,6 @@ public sealed partial class MetadataPackageService(
 
     private static PackageItemResult Changed(string kind, string key, IEnumerable<string> changes) =>
         Result(kind, key, PackageOutcome.Updated, $"Changes: {string.Join(", ", changes)}.");
-
-    private static string Immutable(bool update, string what) => update ? $" {what} can't be changed once created." : string.Empty;
 
     private static PackageItemResult Failed(string kind, string key, MetadataError error) =>
         new(kind, key, error.Kind == MetadataErrorKind.Conflict ? PackageOutcome.Conflict : PackageOutcome.Invalid,

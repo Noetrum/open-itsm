@@ -192,7 +192,7 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
     }
 
     [Fact]
-    public async Task Update_mode_changes_lists_rules_and_lifecycles_but_never_deletes_or_changes_fields()
+    public async Task Update_mode_takes_the_packages_definitions_but_never_deletes_or_changes_what_a_field_holds()
     {
         _postgres.SkipIfUnavailable();
         var (package, list, _, type) = await RekeyedPackageAsync();
@@ -207,14 +207,24 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         packagedType["lifecycle"]!["transitions"]!["closed"] = new JsonArray("open");
         var impact = packagedType["fields"]!.AsArray().Single(f => (string?)f!["key"] == "impact")!;
         impact["label"] = "Business impact";
+        impact["options"] = new JsonArray("low");
 
-        // Fields still conflict, so nothing is applied, but the report shows what update mode would change.
+        // A removed option is refused, so nothing is applied, but the report shows what update mode would change.
         var (status, refused) = await ImportAsync(package, mode: "update");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
         Assert.Equal(PackageImportMode.Update, refused.Mode);
-        var field = Assert.Single(refused.Items, i => i.Outcome == PackageOutcome.Conflict);
+        var field = Assert.Single(refused.Items, i => i.Outcome is PackageOutcome.Conflict or PackageOutcome.Invalid);
         Assert.Equal($"{type}.impact", field.Key);
-        Assert.Contains("can't be changed once created", field.Messages[0], StringComparison.Ordinal);
+        Assert.Contains("can't be removed", field.Messages[0], StringComparison.Ordinal);
+
+        // So is a change to what the field holds.
+        impact["type"] = "Text";
+        impact["options"] = null;
+        var retyped = (await ImportAsync(package, dryRun: true, mode: "update")).Result.Items.Single(i => i.Key == $"{type}.impact");
+        Assert.Equal(PackageOutcome.Conflict, retyped.Outcome);
+        Assert.Contains("can't be changed once created", retyped.Messages[0], StringComparison.Ordinal);
+        impact["type"] = "Choice";
+        impact["options"] = new JsonArray([.. ImpactOptions.Select(o => (JsonNode)o)]);
         var listResult = refused.Items.Single(i => i.Key == list);
         Assert.Equal(PackageOutcome.Updated, listResult.Outcome);
         Assert.Contains("value app", listResult.Messages[0], StringComparison.Ordinal);
@@ -227,7 +237,7 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal(PackageImportMode.Add, added.Mode);
         Assert.Equal(4, added.Items.Count(i => i.Outcome == PackageOutcome.Conflict));
 
-        impact["label"] = "Impact";
+        packagedType["name"] = "Renamed Incident";
         var (appliedStatus, applied) = await ImportAsync(package, mode: "update");
         Assert.Equal(HttpStatusCode.OK, appliedStatus);
         Assert.True(applied.Applied);
@@ -237,6 +247,10 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal("high", (string?)(await ConfigAdmin.GetJsonAsync<JsonObject>($"/api/v1/types/{type}/rules/default_impact"))["value"]);
         var lifecycle = await ConfigAdmin.GetJsonAsync<JsonObject>($"/api/v1/types/{type}/lifecycle");
         Assert.Equal("open", (string?)lifecycle["transitions"]!["closed"]![0]);
+
+        var changedType = await ConfigAdmin.GetJsonAsync<ResolvedTypeDto>($"/api/v1/types/{type}");
+        Assert.Equal("Renamed Incident", changedType.Name);
+        Assert.Equal("Business impact", changedType.Fields.Single(f => f.Key == "impact").Label);
 
         // A rule's kind never changes, and only the two modes are accepted.
         packagedType["rules"]![0]!["kind"] = "Validation";

@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
 import type { ResolvedType } from "@/api/client";
-import type { AddFieldRequest, FieldType, TypeSummary } from "@/api/configuration";
+import type { AddFieldRequest, FieldDefinition, FieldType, TypeSummary } from "@/api/configuration";
 import { ConditionBuilder } from "@/automation/ConditionBuilder";
 import { keyFromLabel } from "@/catalog/itemModel";
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,12 @@ import { FieldError } from "@/forms/FieldError";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { TypeOptions } from "./TypeOptions";
-import { buildField, fieldLimits, fieldTypeLabels, isChoice, isText, recordConditionFields, type FieldInputValues, type Requirement } from "./typeModel";
+import { buildField, fieldLimits, fieldTypeLabels, isChoice, isText, recordConditionFields, toFieldInput, type FieldInputValues, type Requirement } from "./typeModel";
 
 interface Props {
   type: ResolvedType;
+  /** The field being changed; what it holds and its key stay. */
+  existing?: FieldDefinition;
   types: readonly TypeSummary[];
   lists: readonly { key: string; name: string }[];
   submitting: boolean;
@@ -42,16 +44,16 @@ const blank: Omit<FieldInputValues, "key"> = {
   sortOrder: "0",
 };
 
-/** Adds a field to a type. */
-export function FieldForm({ type, types, lists, submitting, serverErrors, onSubmit, onCancel }: Props) {
+/** Adds a field to a type, or changes one of its own. */
+export function FieldForm({ type, existing, types, lists, submitting, serverErrors, onSubmit, onCancel }: Props) {
   const id = useId();
-  const [input, setInput] = useState(blank);
-  const [typedKey, setTypedKey] = useState<string>();
+  const [input, setInput] = useState<typeof blank>(() => (existing ? toFieldInput(existing) : blank));
+  const [typedKey, setTypedKey] = useState(existing?.key);
   const [attempted, setAttempted] = useState(false);
   const conditionFields = useMemo(() => recordConditionFields(type), [type]);
 
   const key = typedKey ?? keyFromLabel(input.label);
-  const built = buildField({ ...input, key });
+  const built = buildField({ ...input, key }, existing);
   const messages: Readonly<Record<string, string>> = attempted && "errors" in built ? built.errors : serverErrors;
   const set = (change: Partial<typeof blank>) => setInput((current) => ({ ...current, ...change }));
 
@@ -62,16 +64,16 @@ export function FieldForm({ type, types, lists, submitting, serverErrors, onSubm
   };
 
   return (
-    <form className="grid gap-4" noValidate onSubmit={submit} aria-label="New field">
+    <form className="grid gap-4" noValidate onSubmit={submit} aria-label={existing ? "Edit field" : "New field"}>
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <FormRow id={`${id}-label`} label="Label" required message={messages.label}>
           <Input id={`${id}-label`} value={input.label} maxLength={fieldLimits.label} placeholder="Cost centre" {...invalidProps(`${id}-label`, messages.label)} onChange={(e) => set({ label: e.target.value })} />
         </FormRow>
-        <FormRow id={`${id}-key`} label="Key" required hint="Permanent: records store the field's value under it." message={messages.key}>
-          <Input id={`${id}-key`} value={key} className="font-mono" {...invalidProps(`${id}-key`, messages.key)} onChange={(e) => setTypedKey(e.target.value)} />
+        <FormRow id={`${id}-key`} label="Key" required hint={existing ? undefined : "Permanent: records store the field's value under it."} message={messages.key}>
+          <Input id={`${id}-key`} value={key} disabled={existing !== undefined} className="font-mono" {...invalidProps(`${id}-key`, messages.key)} onChange={(e) => setTypedKey(e.target.value)} />
         </FormRow>
-        <FormRow id={`${id}-type`} label="Holds" required hint="Can't change once the field is saved." message={messages.type}>
-          <Select id={`${id}-type`} value={input.type} {...invalidProps(`${id}-type`, messages.type)} onChange={(e) => set({ type: e.target.value as FieldType })}>
+        <FormRow id={`${id}-type`} label="Holds" required hint={existing ? undefined : "Can't change once the field is saved."} message={messages.type}>
+          <Select id={`${id}-type`} value={input.type} disabled={existing !== undefined} {...invalidProps(`${id}-type`, messages.type)} onChange={(e) => set({ type: e.target.value as FieldType })}>
             {Object.entries(fieldTypeLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -80,21 +82,21 @@ export function FieldForm({ type, types, lists, submitting, serverErrors, onSubm
           </Select>
         </FormRow>
         {isText(input.type) && (
-          <FormRow id={`${id}-max`} label="Longest text allowed" hint="In characters. Leave empty for the usual limit." message={messages.maxLength}>
+          <FormRow id={`${id}-max`} label="Longest text allowed" hint={`In characters. Leave empty for the usual limit.${existing ? " It can grow but not shrink." : ""}`} message={messages.maxLength}>
             <Input id={`${id}-max`} type="number" min={1} max={fieldLimits.maxLength} value={input.maxLength} {...invalidProps(`${id}-max`, messages.maxLength)} onChange={(e) => set({ maxLength: e.target.value })} />
           </FormRow>
         )}
         {input.type === "Reference" && (
           <FormRow id={`${id}-reference`} label="Records of type" required message={messages.referenceTypeKey}>
-            <Select id={`${id}-reference`} value={input.referenceTypeKey} {...invalidProps(`${id}-reference`, messages.referenceTypeKey)} onChange={(e) => set({ referenceTypeKey: e.target.value })}>
+            <Select id={`${id}-reference`} value={input.referenceTypeKey} disabled={existing !== undefined} {...invalidProps(`${id}-reference`, messages.referenceTypeKey)} onChange={(e) => set({ referenceTypeKey: e.target.value })}>
               <option value="">Choose…</option>
               <TypeOptions types={types} />
             </Select>
           </FormRow>
         )}
         {isChoice(input.type) && (
-          <FormRow id={`${id}-list`} label="Options from" hint="A value list can be renamed, reordered and added to later; options typed here can't." message={messages.listKey}>
-            <Select id={`${id}-list`} value={input.listKey} {...invalidProps(`${id}-list`, messages.listKey)} onChange={(e) => set({ listKey: e.target.value })}>
+          <FormRow id={`${id}-list`} label="Options from" hint={existing ? undefined : "Values of a list can be renamed and retired later; options typed here can only be added to."} message={messages.listKey}>
+            <Select id={`${id}-list`} value={input.listKey} disabled={existing !== undefined} {...invalidProps(`${id}-list`, messages.listKey)} onChange={(e) => set({ listKey: e.target.value })}>
               <option value="">Typed here</option>
               {lists.map((l) => (
                 <option key={l.key} value={l.key}>
@@ -106,7 +108,7 @@ export function FieldForm({ type, types, lists, submitting, serverErrors, onSubm
         )}
         {isChoice(input.type) && input.listKey === "" && (
           <div className="sm:col-span-2">
-            <FormRow id={`${id}-options`} label="Options, one per line" required message={messages.options}>
+            <FormRow id={`${id}-options`} label="Options, one per line" required hint={existing ? "Add or reorder options. Ones already there stay, because records may use them." : undefined} message={messages.options}>
               <Textarea id={`${id}-options`} value={input.options} {...invalidProps(`${id}-options`, messages.options)} onChange={(e) => set({ options: e.target.value })} />
             </FormRow>
           </div>
@@ -157,7 +159,7 @@ export function FieldForm({ type, types, lists, submitting, serverErrors, onSubm
 
       <div className="flex gap-2">
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : "Add field"}
+          {submitting ? "Saving…" : existing ? "Save field" : "Add field"}
         </Button>
         <Button variant="outline" onClick={onCancel}>
           Cancel

@@ -317,7 +317,8 @@ API can change. A dry run in this mode lists each change:
 - An existing lifecycle takes the package's status list, initial status and transitions.
 - Existing SLAs, approval policies, catalog items, commands and automation rules take the package's
   definition, including whether they're active. The core type an approval policy covers can't change.
-- Types and fields can't be changed once created, so differences in them are still conflicts.
+- What a type is derived from, and what a field holds (its type, value list or referenced type), can't change once created,
+  so differences there are still conflicts. Options can't be removed from a field, nor its longest text shortened.
 - Nothing is ever deleted. `mode` is `add` (the default) or `update`; anything else is a 400.
 
 Each entry is checked as the API call that creates it would be, against the configuration as it will be after

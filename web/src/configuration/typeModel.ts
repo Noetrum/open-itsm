@@ -1,5 +1,5 @@
 import type { ResolvedType } from "@/api/client";
-import type { AddFieldRequest, FieldType, TypeSummary } from "@/api/configuration";
+import type { AddFieldRequest, FieldDefinition, FieldType, TypeSummary } from "@/api/configuration";
 import { builderFields, type BuilderField } from "@/automation/conditionModel";
 import { ciFields } from "@/workItems/fieldCatalog";
 import { isKey, keyRule } from "./keys";
@@ -76,8 +76,31 @@ export interface FieldInputValues {
   sortOrder: string;
 }
 
-/** The request, or messages by the server's field names. */
-export function buildField(input: FieldInputValues): { request: AddFieldRequest } | { errors: Record<string, string> } {
+/** The longest text the server takes when a field has no limit of its own (RecordValidator). */
+const usualMaxLength = (type: FieldType) => (type === "Text" ? 500 : 100_000);
+
+/** A saved field as the form edits it. */
+export const toFieldInput = (field: FieldDefinition): FieldInputValues => ({
+  key: field.key,
+  label: field.label,
+  type: field.type,
+  description: field.description ?? "",
+  requirement: field.isRequired ? "always" : field.requiredWhen ? "when" : "never",
+  requiredWhen: (field.requiredWhen as Record<string, unknown> | null | undefined) ?? null,
+  conditionValid: true,
+  listKey: field.listKey ?? "",
+  options: field.options.join("\n"),
+  referenceTypeKey: field.referenceTypeKey ?? "",
+  maxLength: field.maxLength ? String(field.maxLength) : "",
+  isIndexed: field.isIndexed,
+  sortOrder: String(field.sortOrder),
+});
+
+/**
+ * The request, or messages by the server's field names. A saved field may only change in ways that keep the values
+ * records already hold valid.
+ */
+export function buildField(input: FieldInputValues, saved?: FieldDefinition): { request: AddFieldRequest } | { errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   if (input.label.trim() === "") errors.label = "Enter a label.";
   if (!isKey(input.key)) errors.key = keyRule;
@@ -92,6 +115,12 @@ export function buildField(input: FieldInputValues): { request: AddFieldRequest 
   const maxLength = input.maxLength.trim() === "" ? null : Number(input.maxLength);
   if (isText(input.type) && maxLength !== null && (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > fieldLimits.maxLength)) {
     errors.maxLength = `Enter a whole number from 1 to ${fieldLimits.maxLength}.`;
+  }
+  if (saved) {
+    const removed = saved.options.filter((o) => !options.includes(o));
+    if (removed.length > 0) errors.options = `Records may use these options, so keep them: ${removed.join(", ")}.`;
+    const longest = saved.maxLength ?? usualMaxLength(saved.type);
+    if (isText(input.type) && !errors.maxLength && (maxLength ?? usualMaxLength(input.type)) < longest) errors.maxLength = `Records may hold longer text, so this can't go below ${longest}.`;
   }
   const sortOrder = Number(input.sortOrder.trim() || "0");
   if (!Number.isInteger(sortOrder)) errors.sortOrder = "Enter a whole number.";

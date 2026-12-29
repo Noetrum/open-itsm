@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useCan } from "@/access/useCan";
 import type { ResolvedType } from "@/api/client";
 import { useValueLists } from "@/api/catalog";
-import { useAddField, useCreateType } from "@/api/configuration";
+import { useAddField, useCreateType, useField, useTypeDefinition, useUpdateField, useUpdateType } from "@/api/configuration";
 import { fieldErrors } from "@/api/problems";
 import { useType, useTypes } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { FieldsTable } from "@/configuration/FieldsTable";
 import { LifecycleSection } from "@/configuration/LifecycleSection";
 import { RulesSection } from "@/configuration/RulesSection";
 import { saveError } from "@/configuration/saveError";
-import { TypeForm } from "@/configuration/TypeForm";
+import { EditTypeForm, TypeForm } from "@/configuration/TypeForm";
 import { useTypeName } from "@/workItems/useTypeNames";
 
 const link = "underline underline-offset-4";
@@ -68,49 +68,102 @@ function Warnings({ warnings }: { warnings: ResolvedType["warnings"] }) {
   );
 }
 
-function Fields({ type }: { type: ResolvedType }) {
-  const [adding, setAdding] = useState(false);
-  const canManage = useCan("metadata.manage");
-  const typeName = useTypeName();
+function Failure({ message }: { message: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  );
+}
+
+function AddField({ type, onClose }: { type: ResolvedType; onClose: () => void }) {
   const types = useTypes();
   const lists = useValueLists();
   const add = useAddField(type.key);
-  const general = saveError(add.error, "type");
-  const close = () => {
-    setAdding(false);
-    add.reset();
-  };
+  return (
+    <Card className="grid gap-4">
+      <Failure message={saveError(add.error, "type")} />
+      <FieldForm
+        type={type}
+        types={types.data ?? []}
+        lists={lists.data ?? []}
+        submitting={add.isPending}
+        serverErrors={fieldErrors(add.error)}
+        onSubmit={(request) => add.mutate(request, { onSuccess: onClose })}
+        onCancel={onClose}
+      />
+    </Card>
+  );
+}
+
+function EditField({ type, fieldKey, onClose }: { type: ResolvedType; fieldKey: string; onClose: () => void }) {
+  const types = useTypes();
+  const lists = useValueLists();
+  const field = useField(type.key, fieldKey);
+  const update = useUpdateField(type.key);
+  if (field.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (field.isError) return <Failure message={field.error.message} />;
+  return (
+    <Card className="grid gap-4">
+      <Failure message={saveError(update.error, "field")} />
+      <FieldForm
+        // Reloaded after someone else's change, it starts from what they saved.
+        key={field.data.etag}
+        type={type}
+        existing={field.data.field}
+        types={types.data ?? []}
+        lists={lists.data ?? []}
+        submitting={update.isPending}
+        serverErrors={fieldErrors(update.error)}
+        onSubmit={(request) => update.mutate({ field: request, etag: field.data.etag }, { onSuccess: onClose })}
+        onCancel={onClose}
+      />
+    </Card>
+  );
+}
+
+function Fields({ type }: { type: ResolvedType }) {
+  /** A field's key while it's edited, or true while one is added. */
+  const [open, setOpen] = useState<string | true>();
+  const canManage = useCan("metadata.manage");
+  const typeName = useTypeName();
+  const close = () => setOpen(undefined);
 
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
         <h2 className="font-semibold">Fields</h2>
-        {canManage && !adding && (
-          <Button size="sm" onClick={() => setAdding(true)}>
+        {canManage && open === undefined && (
+          <Button size="sm" onClick={() => setOpen(true)}>
             Add field
           </Button>
         )}
       </div>
-      {adding && (
-        <Card>
-          {general && (
-            <p role="alert" className="mb-4 text-sm text-destructive">
-              {general}
-            </p>
-          )}
-          <FieldForm
-            type={type}
-            types={types.data ?? []}
-            lists={lists.data ?? []}
-            submitting={add.isPending}
-            serverErrors={fieldErrors(add.error)}
-            onSubmit={(request) => add.mutate(request, { onSuccess: close })}
-            onCancel={close}
-          />
-        </Card>
-      )}
-      <FieldsTable type={type} typeName={typeName} />
+      {open === true && <AddField type={type} onClose={close} />}
+      {typeof open === "string" && <EditField key={open} type={type} fieldKey={open} onClose={close} />}
+      <FieldsTable type={type} typeName={typeName} onEdit={canManage && open === undefined ? setOpen : undefined} />
     </div>
+  );
+}
+
+function EditType({ typeKey, onClose }: { typeKey: string; onClose: () => void }) {
+  const type = useTypeDefinition(typeKey);
+  const update = useUpdateType(typeKey);
+  if (type.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (type.isError) return <Failure message={type.error.message} />;
+  return (
+    <Card className="grid gap-4">
+      <Failure message={saveError(update.error, "type")} />
+      <EditTypeForm
+        key={type.data.etag}
+        type={type.data.type}
+        submitting={update.isPending}
+        serverErrors={fieldErrors(update.error)}
+        onSubmit={(request) => update.mutate({ request, etag: type.data.etag }, { onSuccess: onClose })}
+        onCancel={onClose}
+      />
+    </Card>
   );
 }
 
@@ -119,6 +172,7 @@ export function TypePage({ typeKey }: { typeKey: string }) {
   const types = useTypes();
   const typeName = useTypeName();
   const canManage = useCan("metadata.manage");
+  const [editing, setEditing] = useState(false);
   if (type.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
   if (type.isError) {
     return (
@@ -163,11 +217,19 @@ export function TypePage({ typeKey }: { typeKey: string }) {
           )}
         </div>
         {canManage && (
-          <Link to="/types/new" search={{ parent: current.key }} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
-            Derive a type
-          </Link>
+          <div className="flex shrink-0 gap-2">
+            {!current.isCore && !editing && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )}
+            <Link to="/types/new" search={{ parent: current.key }} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
+              Derive a type
+            </Link>
+          </div>
         )}
       </div>
+      {editing && <EditType typeKey={current.key} onClose={() => setEditing(false)} />}
       <Warnings warnings={current.warnings} />
       <Fields type={current} />
       {current.family === "WorkItem" && <LifecycleSection type={current} />}
