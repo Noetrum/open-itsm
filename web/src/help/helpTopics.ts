@@ -17,6 +17,8 @@ export const helpTopics = {
   cmdbIdentification: "cmdb.md#identification-rules",
   integrations: "integrations.md#integration-clients",
   webhooks: "integrations.md#webhooks",
+  types: "configuration.md#types",
+  valueLists: "configuration.md#value-lists",
   commands: "configuration.md#commands",
   metadataPackage: "configuration.md#moving-configuration-between-environments",
   settings: "installation.md#settings-changed-in-the-app",

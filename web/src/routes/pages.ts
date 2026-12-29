@@ -62,5 +62,11 @@ export const SlaCalendarPage = page(() => import("./SlaCalendarPage"), "SlaCalen
 export const SlaPage = page(() => import("./SlaPage"), "SlaPage");
 export const NewSlaPolicyPage = page(() => import("./SlaPolicyPage"), "NewSlaPolicyPage");
 export const SlaPolicyPage = page(() => import("./SlaPolicyPage"), "SlaPolicyPage");
+export const NewTypePage = page(() => import("./TypePage"), "NewTypePage");
+export const TypePage = page(() => import("./TypePage"), "TypePage");
+export const TypesPage = page(() => import("./TypesPage"), "TypesPage");
+export const NewValueListPage = page(() => import("./ValueListsPage"), "NewValueListPage");
+export const ValueListPage = page(() => import("./ValueListsPage"), "ValueListPage");
+export const ValueListsPage = page(() => import("./ValueListsPage"), "ValueListsPage");
 export const WorkItemPage = page(() => import("./WorkItemPage"), "WorkItemPage");
 export const WorkItemsPage = page(() => import("./WorkItemsPage"), "WorkItemsPage");

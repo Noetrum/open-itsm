@@ -170,6 +170,16 @@ public static class CoreTypeFields
         return field is not null;
     }
 
+    /// <summary>
+    /// The list whose values the values of <paramref name="listKey"/> belong under (subcategories under categories), or
+    /// <c>null</c> when the list doesn't depend on another.
+    /// </summary>
+    public static string? ParentListOf(string listKey) =>
+        ListBindings
+            .Where(b => b.Field.ListKey == listKey && b.Field.ParentPath is not null)
+            .Select(b => TryGet(b.CoreTypeKey, b.Field.ParentPath!, out var parent) ? parent.ListKey : null)
+            .FirstOrDefault(k => k is not null);
+
     /// <summary>Every list a built-in field uses, with the fields that use it, so those lists can't be deleted.</summary>
     public static IEnumerable<(string CoreTypeKey, CoreTypeField Field)> ListBindings =>
         ByCoreType.SelectMany(t => t.Value.Where(f => f.ListKey is not null).Select(f => (t.Key, f)));

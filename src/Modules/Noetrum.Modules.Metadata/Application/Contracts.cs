@@ -172,7 +172,15 @@ public sealed record RenameValueListRequest(string Key);
 public sealed record ValueListSummaryDto(string Key, string Name, string? Description, bool IsCore, int ValueCount);
 
 /// <param name="UsedBy">Fields and lifecycles using the list, e.g. <c>field incident.category</c>.</param>
-public sealed record ValueListDto(string Key, string Name, string? Description, bool IsCore, IReadOnlyList<ListValueDto> Values, IReadOnlyList<string> UsedBy);
+/// <param name="ParentListKey">For dependent lists, such as subcategories: the list its values' parent keys come from.</param>
+public sealed record ValueListDto(
+    string Key,
+    string Name,
+    string? Description,
+    bool IsCore,
+    IReadOnlyList<ListValueDto> Values,
+    IReadOnlyList<string> UsedBy,
+    string? ParentListKey = null);
 
 public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory, string? ParentKey = null);
 
@@ -273,7 +281,7 @@ internal static class Mapping
     public static ValueListSummaryDto ToSummary(this ListSnapshot list) => new(list.Key, list.Name, list.Description, list.IsCore, list.Values.Count);
 
     public static ValueListDto ToDto(this ListSnapshot list, IReadOnlyList<string> usedBy) =>
-        new(list.Key, list.Name, list.Description, list.IsCore, [.. list.Values.Select(ToDto)], usedBy);
+        new(list.Key, list.Name, list.Description, list.IsCore, [.. list.Values.Select(ToDto)], usedBy, CoreTypeFields.ParentListOf(list.Key));
 
     public static RuleDefinitionDto ToDto(this RuleDefinition r) =>
         new(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Value, r.Assignments, r.AllowedOptions, r.Priority, r.IsDisabled);

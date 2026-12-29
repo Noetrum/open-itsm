@@ -35,6 +35,14 @@ public sealed class CoreTypeFieldTests
             List(CoreTypeFields.Lists.ChangeClosure, ("successful", true, null)),
         ]);
 
+    [Theory]
+    [InlineData(CoreTypeFields.Lists.IncidentSubcategory, CoreTypeFields.Lists.IncidentCategory)]
+    [InlineData(CoreTypeFields.Lists.RequestSubcategory, CoreTypeFields.Lists.RequestCategory)]
+    [InlineData(CoreTypeFields.Lists.IncidentCategory, null)]
+    [InlineData("made_by_an_admin", null)]
+    public void Dependent_lists_name_the_list_their_values_belong_under(string listKey, string? parent) =>
+        Assert.Equal(parent, CoreTypeFields.ParentListOf(listKey));
+
     private static ResolvedType Resolve(string key)
     {
         Assert.True(Hierarchy.TryResolve(key, out var type));

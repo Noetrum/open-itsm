@@ -4344,6 +4344,7 @@ export interface components {
             isCore: boolean;
             values: components["schemas"]["ListValueDto"][];
             usedBy: string[];
+            parentListKey?: null | string;
         };
         ValueListItemRequest: {
             key: string;

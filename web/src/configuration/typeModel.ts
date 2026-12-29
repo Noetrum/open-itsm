@@ -1,0 +1,136 @@
+import type { ResolvedType } from "@/api/client";
+import type { AddFieldRequest, FieldType, TypeSummary } from "@/api/configuration";
+import { builderFields, type BuilderField } from "@/automation/conditionModel";
+import { ciFields } from "@/workItems/fieldCatalog";
+import { isKey, keyRule } from "./keys";
+
+export const typeLimits = { name: 100, description: 1000 } as const;
+export const fieldLimits = { label: 100, description: 1000, options: 500, option: 100, maxLength: 100_000 } as const;
+
+export const familyLabels: Readonly<Record<TypeSummary["family"], string>> = {
+  WorkItem: "Work items",
+  ConfigurationItem: "Configuration items",
+  Record: "Records",
+};
+
+export interface TypeRow {
+  type: TypeSummary;
+  /** How far below its family's root the type is. */
+  depth: number;
+}
+
+/** A family's types as a tree in reading order: each type followed by the types derived from it, by name. */
+export function typeTree(types: readonly TypeSummary[], family: TypeSummary["family"]): TypeRow[] {
+  const members = types.filter((t) => t.family === family);
+  const keys = new Set(members.map((t) => t.key));
+  const under = (parent: string | null, depth: number): TypeRow[] =>
+    // Deeper than any real tree: stops a loop that bad data could cause.
+    depth > 32
+      ? []
+      : members
+          .filter((t) => (parent === null ? !t.parentKey || !keys.has(t.parentKey) : t.parentKey === parent))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .flatMap((type) => [{ type, depth }, ...under(type.key, depth + 1)]);
+  return under(null, 0);
+}
+
+export const fieldTypeLabels: Readonly<Record<FieldType, string>> = {
+  Text: "Text",
+  LongText: "Long text",
+  WholeNumber: "Whole number",
+  Number: "Number",
+  Boolean: "Yes or no",
+  Date: "Date",
+  DateTime: "Date and time",
+  Choice: "One choice",
+  MultiChoice: "Several choices",
+  Person: "Person",
+  Group: "Group",
+  Reference: "Another record",
+};
+
+/** Names a type of field; the API may gain ones this version doesn't know. */
+export const fieldTypeLabel = (type: string) => (fieldTypeLabels as Readonly<Record<string, string>>)[type] ?? type;
+
+export const isChoice = (type: FieldType) => type === "Choice" || type === "MultiChoice";
+export const isText = (type: FieldType) => type === "Text" || type === "LongText";
+
+export type Requirement = "never" | "always" | "when";
+
+export interface FieldInputValues {
+  key: string;
+  label: string;
+  type: FieldType;
+  description: string;
+  requirement: Requirement;
+  requiredWhen: Record<string, unknown> | null;
+  /** False while the condition is edited as JSON that doesn't parse. */
+  conditionValid: boolean;
+  /** Empty to use the options typed here. */
+  listKey: string;
+  /** One option per line. */
+  options: string;
+  referenceTypeKey: string;
+  maxLength: string;
+  isIndexed: boolean;
+  sortOrder: string;
+}
+
+/** The request, or messages by the server's field names. */
+export function buildField(input: FieldInputValues): { request: AddFieldRequest } | { errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  if (input.label.trim() === "") errors.label = "Enter a label.";
+  if (!isKey(input.key)) errors.key = keyRule;
+  const options = input.options.split("\n").map((o) => o.trim()).filter(Boolean);
+  if (isChoice(input.type) && input.listKey === "") {
+    if (options.length === 0) errors.options = "Enter at least one option.";
+    else if (options.length > fieldLimits.options) errors.options = `Enter at most ${fieldLimits.options} options.`;
+    else if (new Set(options).size !== options.length) errors.options = "Each option may appear once.";
+    else if (options.some((o) => o.length > fieldLimits.option)) errors.options = `Options can have at most ${fieldLimits.option} characters.`;
+  }
+  if (input.type === "Reference" && input.referenceTypeKey === "") errors.referenceTypeKey = "Choose a type.";
+  const maxLength = input.maxLength.trim() === "" ? null : Number(input.maxLength);
+  if (isText(input.type) && maxLength !== null && (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > fieldLimits.maxLength)) {
+    errors.maxLength = `Enter a whole number from 1 to ${fieldLimits.maxLength}.`;
+  }
+  const sortOrder = Number(input.sortOrder.trim() || "0");
+  if (!Number.isInteger(sortOrder)) errors.sortOrder = "Enter a whole number.";
+  if (input.requirement === "when") {
+    if (!input.conditionValid) errors.requiredWhen = "The condition isn't valid JSON.";
+    else if (input.requiredWhen === null) errors.requiredWhen = "Add a condition, or choose another option.";
+  }
+  if (Object.keys(errors).length > 0) return { errors };
+  return {
+    request: {
+      key: input.key,
+      label: input.label.trim(),
+      type: input.type,
+      description: input.description.trim() || null,
+      isRequired: input.requirement === "always",
+      requiredWhen: input.requirement === "when" ? input.requiredWhen : null,
+      options: isChoice(input.type) && input.listKey === "" ? options : null,
+      listKey: isChoice(input.type) && input.listKey !== "" ? input.listKey : null,
+      referenceTypeKey: input.type === "Reference" ? input.referenceTypeKey : null,
+      maxLength: isText(input.type) ? maxLength : null,
+      isIndexed: input.isIndexed,
+      sortOrder,
+    },
+  };
+}
+
+/** What a type's own conditions (required when, rules) can test: the record alone, with no event as in automation. */
+export function recordConditionFields(type: Pick<ResolvedType, "family" | "fields" | "coreFields" | "lifecycle">): BuilderField[] {
+  const statuses = (type.lifecycle?.statuses ?? []).map((s) => ({ key: s.key, label: s.label }));
+  const all = builderFields(type.fields, statuses, type.coreFields)
+    .filter((f) => !f.path.startsWith("event."))
+    .map((f) => ({ ...f, trackedChange: false }));
+  if (type.family === "WorkItem") return all;
+  const own = all.filter((f) => f.path.startsWith("ext."));
+  if (type.family !== "ConfigurationItem") return own;
+  return [
+    { path: "name", label: "Name", kind: "text", trackedChange: false },
+    { path: "description", label: "Description", kind: "text", trackedChange: false },
+    ...ciFields.map((f): BuilderField => ({ path: f.path, label: f.label, kind: f.kind === "group" ? "group" : "choice", choices: f.choices, trackedChange: false })),
+    ...own,
+  ];
+}

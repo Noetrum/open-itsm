@@ -1,0 +1,126 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ResolvedType } from "@/api/client";
+import type { TypeSummary, ValueList } from "@/api/configuration";
+import { TypePage } from "@/routes/TypePage";
+import { renderWithRouter } from "@/test/renderWithRouter";
+import { TypeForm } from "./TypeForm";
+import { ValueListForm } from "./ValueListForm";
+
+const summary = (key: string, name: string, parentKey: string | null, isCore = true): TypeSummary => ({ key, name, parentKey, isCore, family: "WorkItem", description: null, isAbstract: parentKey === null });
+const types = [summary("work_item", "Work item", null), summary("incident", "Incident", "work_item"), summary("outage", "Outage", "incident", false)];
+const outage: ResolvedType = {
+  key: "outage", name: "Outage", description: null, family: "WorkItem", parentKey: "incident", isAbstract: false, isCore: false, lineage: ["work_item", "incident", "outage"],
+  fields: [
+    { key: "site", label: "Site", description: "Where it is", type: "Choice", declaredOn: "incident", isRequired: false, requiredWhen: null, options: [], referenceTypeKey: null, maxLength: null, isIndexed: false, listKey: "sites", choices: [] },
+    { key: "users", label: "Users affected", description: null, type: "WholeNumber", declaredOn: "outage", isRequired: true, requiredWhen: null, options: [], referenceTypeKey: null, maxLength: null, isIndexed: false, listKey: null, choices: [] },
+  ],
+  rules: [], warnings: [{ code: "hidden_required_field", message: "'Users affected' is required but can be hidden.", fieldKey: "users", ruleKey: "r" }], lifecycle: null, coreFields: [],
+};
+
+const state = vi.hoisted(() => ({ addField: vi.fn() }));
+vi.mock("@/api/queries", () => ({
+  useType: () => ({ isPending: false, isError: false, data: outage }),
+  useTypes: () => ({ isPending: false, isError: false, data: types }),
+  useGroups: () => ({ data: [] }),
+}));
+vi.mock("@/api/catalog", () => ({ useValueLists: () => ({ data: [{ key: "sites", name: "Sites" }] }) }));
+vi.mock("@/api/configuration", () => ({
+  useAddField: () => ({ mutate: state.addField, reset: vi.fn(), isPending: false, error: null }),
+  useCreateType: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+}));
+
+beforeEach(() => state.addField.mockReset());
+
+const list = (change: Partial<ValueList> = {}): ValueList => ({
+  key: "sites", name: "Sites", description: null, isCore: false, usedBy: [], parentListKey: null,
+  values: [
+    { key: "hq", label: "Head office", sortOrder: 10, isActive: true, stateCategory: null, parentKey: null },
+    { key: "depot", label: "Depot", sortOrder: 20, isActive: true, stateCategory: null, parentKey: null },
+  ],
+  ...change,
+});
+
+describe("ValueListForm", () => {
+  it("relabels, retires, reorders and adds values, but offers no way to remove or rekey a saved one", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<ValueListForm existing={list()} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    expect(screen.queryByRole("button", { name: "Remove value 1" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Value 1 key" })).not.toBeInTheDocument();
+    await user.clear(screen.getByRole("textbox", { name: "Value 1 label" }));
+    await user.type(screen.getByRole("textbox", { name: "Value 1 label" }), "HQ");
+    await user.click(screen.getByRole("checkbox", { name: "Value 2 active" }));
+    await user.click(screen.getByRole("button", { name: "Move value 2 up" }));
+    await user.click(screen.getByRole("button", { name: "Add value" }));
+    await user.type(screen.getByRole("textbox", { name: "Value 3 label" }), "Lab 2");
+    await user.click(screen.getByRole("button", { name: "Save list" }));
+    expect(onSubmit).toHaveBeenCalledWith("sites", expect.objectContaining({
+      items: [expect.objectContaining({ key: "depot", isActive: false }), expect.objectContaining({ key: "hq", label: "HQ" }), expect.objectContaining({ key: "lab_2", label: "Lab 2" })],
+    }));
+  });
+
+  it("puts each mistake next to its value and doesn't send the list", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<ValueListForm submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("button", { name: "Create list" }));
+    expect(screen.getByRole("textbox", { name: "Value 1 label" })).toHaveAccessibleDescription("Enter a label.");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the state of statuses a lifecycle uses, and lets new ones choose", async () => {
+    const user = userEvent.setup();
+    const values = [{ key: "open", label: "Open", sortOrder: 10, isActive: true, stateCategory: "New" as const, parentKey: null }];
+    render(<ValueListForm existing={list({ usedBy: ["lifecycle of outage"], values })} submitting={false} serverErrors={{}} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("combobox", { name: "Value 1 state" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /These values are statuses/ })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Add value" }));
+    expect(screen.getByRole("combobox", { name: "Value 2 state" })).toBeEnabled();
+  });
+
+  it("chooses which value of the parent list each value belongs to", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<ValueListForm existing={list()} parent={list({ key: "regions", values: [{ key: "north", label: "North", sortOrder: 1, isActive: true, stateCategory: null, parentKey: null }] })} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Value 1 belongs to" }), "North");
+    await user.click(screen.getByRole("button", { name: "Save list" }));
+    expect(onSubmit).toHaveBeenCalledWith("sites", expect.objectContaining({ items: [expect.objectContaining({ parentKey: "north" }), expect.objectContaining({ parentKey: null })] }));
+  });
+});
+
+describe("TypeForm", () => {
+  it("makes the key from the name and starts from the type it was opened for", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<TypeForm types={types} parentKey="incident" submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    await user.type(screen.getByRole("textbox", { name: /^Name/ }), "Security incident");
+    await user.click(screen.getByRole("button", { name: "Create type" }));
+    expect(onSubmit).toHaveBeenCalledWith({ key: "security_incident", name: "Security incident", parentKey: "incident", description: null, isAbstract: false });
+  });
+});
+
+describe("TypePage", () => {
+  it("shows where each field comes from, links to its list, and passes on the server's advice", async () => {
+    renderWithRouter(<TypePage typeKey="outage" />);
+    const fields = await screen.findByRole("table", { name: "Fields" });
+    expect(within(fields).getByRole("link", { name: "Incident" })).toHaveAttribute("href", "/types/incident");
+    expect(within(fields).getByRole("link", { name: "sites" })).toHaveAttribute("href", "/lists/sites");
+    expect(within(fields).getByText("This type")).toBeInTheDocument();
+    expect(screen.getByText("'Users affected' is required but can be hidden.")).toBeInTheDocument();
+  });
+
+  it("adds a choice field that takes its options from a list", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<TypePage typeKey="outage" />);
+    await user.click(await screen.findByRole("button", { name: "Add field" }));
+    const form = within(screen.getByRole("form", { name: "New field" }));
+    await user.type(form.getByRole("textbox", { name: /^Label/ }), "Second site");
+    await user.selectOptions(form.getByRole("combobox", { name: /^Holds/ }), "One choice");
+    await user.selectOptions(form.getByRole("combobox", { name: "Options from" }), "List: Sites");
+    await user.click(form.getByRole("radio", { name: "Always required" }));
+    await user.click(form.getByRole("button", { name: "Add field" }));
+    expect(state.addField).toHaveBeenCalledWith(expect.objectContaining({ key: "second_site", type: "Choice", listKey: "sites", isRequired: true }), expect.anything());
+  });
+});
