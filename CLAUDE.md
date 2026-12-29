@@ -15,6 +15,7 @@ ASP.NET Core (.NET 10) modular monolith on PostgreSQL, with a React web app in `
 - `web/src/`: one folder per feature, pages in `routes/`, every API hook in `api/queries.ts`, basic controls in
   `components/ui/`. Tests sit beside the code.
 - `tests/Noetrum.IntegrationTests/` covers the API against real Postgres. The other test projects need no database.
+- `eng/security/` is the penetration test and scanners (`run.sh`, needs Postgres); past assessments are in `docs/security/`.
 - `docs/admin/` is the admin guide, `docs/ROADMAP.md` the plan. `spec/` holds cases shared by C# and TypeScript.
 
 ## Reading cheaply
@@ -51,6 +52,7 @@ dotnet test --project tests/<Project> --no-build --filter-class "*.<Class>"   # 
   `api/openapi.v1.json`, then `pnpm generate:api` in `web/`. The C# client regenerates when it's built. Do this once the
   API's shape has settled, not after every edit.
 - **Permissions or built-in roles**: run `tests/Noetrum.Authorization.Tests` with `UPDATE_SNAPSHOTS=1` and review the diff.
+- **An endpoint's permission, or a new endpoint**: run the `matrix` attack with `--update-matrix` (`eng/security/README.md`) and review the diff.
 - **An EF model**: `dotnet tool run dotnet-ef migrations add <Name> --project <module> --context <Context> --output-dir
   Data/Migrations`. Add a new migration; never edit or regenerate one that's committed.
 - **Expressions or rules**: update the shared cases in `spec/`.

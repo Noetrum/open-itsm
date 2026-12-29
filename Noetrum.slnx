@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/eng/">
+    <Project Path="eng/security/Noetrum.PenTest/Noetrum.PenTest.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Noetrum.Api.Conventions/Noetrum.Api.Conventions.csproj" />
     <Project Path="src/Noetrum.AppHost/Noetrum.AppHost.csproj" />

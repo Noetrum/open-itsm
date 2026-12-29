@@ -1,0 +1,6 @@
+# Static analysis findings that were reviewed and aren't problems: "<rule> <file>", then why.
+# A new finding of the same rule in the same file is accepted too, so keep reasons specific and review changes there.
+csharp.lang.security.sqli.csharp-sqli.csharp-sqli src/Noetrum.Persistence/SeedConflicts.cs
+#   Table and column names come from compiled migrations and are quoted; values are parameters.
+csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine eng/security/Noetrum.PenTest/ScoreBoard.cs
+#   The directory is the one the person running the tool names with --output.
