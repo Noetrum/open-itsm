@@ -39,10 +39,11 @@ unapproved (fail closed); see [Approver groups](people-and-groups.md#approver-gr
 
 - A change can't move into an Active or Resolved status without approval under its policy. Closing (cancelling)
   a change never needs approval.
-- Approvers sign off on what they saw. Editing a **material field** (description, assignment group, change type,
+- Approvers sign off on what they saw. Editing a **material field** (title, description, assignment group, change type,
   risk, impact, planned start and end, implementation, backout and test plans) voids pending and granted approvals;
-  approval must be requested again. While the change is being worked (Active), such edits are refused. Editing the
-  title or adding notes is always allowed.
+  approval must be requested again. While the change is being worked (Active), such edits are refused.
+  Even a small correction to the title counts, because approvers may know the change by its title alone. Adding notes
+  is always allowed.
 - Editing a policy doesn't affect approvals already requested; they keep the stages they started with.
   Changes approved under the earlier version need approval again before work starts; approved catalog requests don't.
 

@@ -32,7 +32,7 @@ internal static class ApprovalGate
     {
         [Change] =
         [
-            "description", "assignmentGroupId", "changeType", "risk", "impact", "plannedStartAt", "plannedEndAt",
+            "title", "description", "assignmentGroupId", "changeType", "risk", "impact", "plannedStartAt", "plannedEndAt",
             "implementationPlan", "backoutPlan", "testPlan",
         ],
         [ServiceRequest] = ["description", "requestedForId", "businessJustification"],
@@ -149,7 +149,7 @@ internal static class ApprovalGate
         }
 
         return previousStatus is not null && materialEdit && item.Status == previousStatus
-            ? $"This {item.ChangeType} change is under way as approved. To change its plan, window, risk, type or team, move it back to a status before work starts, edit it, and request approval again."
+            ? $"This {item.ChangeType} change is under way as approved. To change its title, description, plan, window, risk, type or team, move it back to a status before work starts, edit it, and request approval again."
             : $"This {item.ChangeType} change needs approval ({policy.Name}) before work starts. Request approval and wait for it to be approved.";
     }
 

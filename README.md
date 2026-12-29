@@ -455,7 +455,7 @@ involved in the change later can't decide it either. There can be one pending re
 withdraw it (`POST .../approvals/{approvalId}/cancel`).
 
 **What an approval covers.** An approval is for the change as it was and the policy as it was.
-Editing the description, plans, planned window, risk, impact, change type or assignment group
+Editing the title, description, plans, planned window, risk, impact, change type or assignment group
 supersedes pending and approved requests (status `Superseded`), so approval is needed again. Once
 work has started, those fields are fixed. Move the change back to a status before work starts to edit
 them. Editing a policy, or deleting and recreating it, means approvals given under the old version no
