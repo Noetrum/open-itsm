@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Noetrum.Client;
 using Noetrum.Connectors.Collector;
+using Noetrum.Connectors.Devices;
 using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Testing;

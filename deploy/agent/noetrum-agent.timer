@@ -1,0 +1,11 @@
+[Unit]
+Description=Reports this computer to Noetrum every four hours
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=4h
+# Spreads the devices out.
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Noetrum.Connectors.Devices" />
     <Using Include="Xunit" />
   </ItemGroup>
 

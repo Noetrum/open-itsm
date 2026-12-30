@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Net;
 
-namespace Noetrum.Connectors.Collector.WinRm;
+namespace Noetrum.Connectors.Devices;
 
 /// <summary>What a Windows computer is asked, and how its answers are read.</summary>
 internal static class WindowsFacts
