@@ -11,10 +11,10 @@ namespace Noetrum.Modules.Cmdb.Application;
 /// <summary>
 /// The protocol that collectors and device agents speak. They say what a device is, never which fields to write, so they keep working
 /// when the CMDB's schema changes, and <c>cmdb.discover</c> lets them do nothing else: only hardware, only the caller's own items, and
-/// only facts about the device. What happens then is an ordinary sync, with its identification rules and order of precedence.
+/// only facts about the device and what's installed on it. What happens then is an ordinary sync, with its identification rules and order of precedence.
 /// </summary>
 public sealed partial class DiscoveryService(
-    CmdbDbContext db, CmdbService cmdb, ITypeSchemaService schemas, ITypeCatalog catalog, ICurrentCaller currentCaller, ILogger<DiscoveryService> logger)
+    CmdbDbContext db, CmdbService cmdb, ITypeSchemaService schemas, ITypeCatalog catalog, ICurrentCaller currentCaller, TimeProvider timeProvider, ILogger<DiscoveryService> logger)
 {
     /// <summary>The built-in type that every discoverable type derives from.</summary>
     private const string HardwareType = "hardware";

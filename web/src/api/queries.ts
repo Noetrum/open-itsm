@@ -1191,6 +1191,46 @@ export function useItemWorkItems(id: string) {
   });
 }
 
+export type ItemSoftware = Schemas["ItemSoftwareDto"];
+
+/** What's installed on a configuration item, as last reported. */
+export function useItemSoftware(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "item-software", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/software", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Software installed anywhere, by name. */
+export function useSoftwareList(q: string) {
+  return useInfiniteQuery({
+    queryKey: ["cmdb", "software", "list", q],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/cmdb/software", { params: { query: { q: q || undefined, after: pageParam } }, signal })),
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+}
+
+/** A program with its versions. */
+export function useSoftware(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "software", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/software/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+/** The configuration items that have a program; an empty version means those whose version is unknown. */
+export function useSoftwareItems(id: string, version: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: ["cmdb", "software", id, "items", version ?? null],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/cmdb/software/{id}/items", { params: { path: { id }, query: { version, after: pageParam } }, signal })),
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+}
+
 /** Configuration items a work item is about. */
 export type ArticleWorkItem = Schemas["ArticleWorkItemDto"];
 

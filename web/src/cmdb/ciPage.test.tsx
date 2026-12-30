@@ -40,6 +40,7 @@ vi.mock("@/api/queries", () => ({
   useAddRelationship: () => idle,
   useRemoveRelationship: () => idle,
   useItemWorkItems: () => ({ isPending: false, isError: false, data: [] }),
+  useItemSoftware: () => ({ isPending: false, isError: false, data: { reportedAt: null, source: null, items: [] } }),
   useConfigurationItems: () => ({ isPending: false, isError: false, data: { pages: [] } }),
   useCreateConfigurationItem: () => idle,
 }));

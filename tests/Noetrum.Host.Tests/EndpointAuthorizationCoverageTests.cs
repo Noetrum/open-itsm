@@ -74,7 +74,7 @@ public sealed class EndpointAuthorizationCoverageTests
             .Select(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["RenewAgentKey", "ReportDiscoveredDevices"], open);
+        Assert.Equal(["RenewAgentKey", "ReportDeviceSoftware", "ReportDiscoveredDevices"], open);
     }
 
     [Fact]

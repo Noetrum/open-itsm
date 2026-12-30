@@ -329,6 +329,34 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                     b.ToTable("identification_rules", "cmdb");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.InstalledSoftware", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid>("TitleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("title_id");
+
+                    b.Property<string>("Version")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("version");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_seen_at");
+
+                    b.HasKey("ItemId", "TitleId", "Version")
+                        .HasName("pk_installed_software");
+
+                    b.HasIndex("TitleId", "Version")
+                        .HasDatabaseName("ix_installed_software_title_id_version");
+
+                    b.ToTable("installed_software", "cmdb");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ItemSource", b =>
                 {
                     b.Property<Guid>("Id")
@@ -383,6 +411,66 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasDatabaseName("ix_item_sources_source_item_id");
 
                     b.ToTable("item_sources", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareInventory", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source");
+
+                    b.HasKey("ItemId")
+                        .HasName("pk_software_inventories");
+
+                    b.ToTable("software_inventories", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareTitle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Publisher")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("publisher");
+
+                    b.Property<string>("SortName")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("sort_name")
+                        .HasComputedColumnSql("lower(name)", true);
+
+                    b.HasKey("Id")
+                        .HasName("pk_software_titles");
+
+                    b.HasIndex("Name", "Publisher")
+                        .IsUnique()
+                        .HasDatabaseName("ix_software_titles_name_publisher");
+
+                    b.HasIndex("SortName", "Id")
+                        .HasDatabaseName("ix_software_titles_sort_name_id");
+
+                    b.ToTable("software_titles", "cmdb");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SourcePrecedence", b =>
@@ -613,6 +701,23 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasConstraintName("fk_expiry_reminders_configuration_items_item_id");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.InstalledSoftware", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_installed_software_configuration_items_item_id");
+
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.SoftwareTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_installed_software_software_titles_title_id");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ItemSource", b =>
                 {
                     b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
@@ -621,6 +726,16 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_item_sources_configuration_items_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareInventory", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_software_inventories_configuration_items_item_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.WorkItemLink", b =>
