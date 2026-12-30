@@ -1,3 +1,4 @@
+using Noetrum.Connectors.Core;
 using Noetrum.Connectors.Graph;
 
 namespace Noetrum.Connectors.Entra;

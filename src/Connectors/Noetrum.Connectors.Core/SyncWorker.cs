@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Noetrum.Connectors.Graph;
+namespace Noetrum.Connectors.Core;
 
 /// <summary>One run of a connector.</summary>
 internal interface IConnectorSync

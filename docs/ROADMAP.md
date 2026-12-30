@@ -304,6 +304,8 @@ several ways and mixed per environment:
 - **On-prem collectors:** a service that runs inside the customer's network and scans it agentlessly
   (SNMP, WinRM/WMI, SSH, hypervisor and storage APIs). It only makes outbound connections to Noetrum,
   so no inbound firewall rules are needed, and can relay for networks that can't reach the server.
+  Built so far: network devices over SNMP, Linux over SSH and Windows over WinRM. Hypervisor and storage APIs and
+  relaying are still to come.
 - **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
   and configuration from the device itself, directly or through a collector. They suit laptops that
   are rarely on the corporate network.

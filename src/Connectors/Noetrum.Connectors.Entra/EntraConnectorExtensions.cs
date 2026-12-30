@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Noetrum.Connectors.Core;
 using Noetrum.Connectors.Graph;
 
 namespace Noetrum.Connectors.Entra;

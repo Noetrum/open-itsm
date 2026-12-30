@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Client;
 using Noetrum.Client.Models;
+using Noetrum.Connectors.Core;
 using Noetrum.Connectors.Graph;
 
 namespace Noetrum.Connectors.Intune;

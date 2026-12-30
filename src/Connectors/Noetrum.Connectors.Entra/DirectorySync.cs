@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Kiota.Abstractions;
 using Noetrum.Client;
 using Noetrum.Client.Models;
+using Noetrum.Connectors.Core;
 using Noetrum.Connectors.Graph;
 
 namespace Noetrum.Connectors.Entra;
