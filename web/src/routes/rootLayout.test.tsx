@@ -72,6 +72,14 @@ describe("the layout", () => {
     expect(screen.getByRole("link", { name: "CMDB" })).toBeInTheDocument();
   });
 
+  it.each(["All", "Own"])("links the product name to the start page (scope: %s)", async (scope) => {
+    state.permissions = ["workitems.read"];
+    state.scope = scope;
+    renderWithRouter(<RootLayout />);
+    await screen.findByRole("navigation", { name: "Main" });
+    for (const link of screen.getAllByRole("link", { name: "Noetrum" })) expect(link).toHaveAttribute("href", "/");
+  });
+
   it("keeps signing out in the account menu", async () => {
     const user = userEvent.setup();
     renderWithRouter(<RootLayout />);
