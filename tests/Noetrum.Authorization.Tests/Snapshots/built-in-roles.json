@@ -183,6 +183,7 @@
       "audit.read:All",
       "automation.manage:All",
       "catalog.manage:All",
+      "cmdb.discover:All",
       "cmdb.manage:All",
       "cmdb.read:All",
       "escalations.deliver:All",
