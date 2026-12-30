@@ -150,6 +150,29 @@ public sealed class DeviceAgentTests : IClassFixture<PostgresFixture>, IDisposab
         Assert.Equal(["serial:AGENT-0003", "serial:AGENT-0004"], (await AgentsAsync(clientId)).Select(a => a.ExternalId).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task A_computer_reports_its_software_and_is_reported_without_it_when_that_fails()
+    {
+        _postgres.SkipIfUnavailable();
+        var (_, enrolmentKey) = await FleetAsync();
+        using var computer = Start("AGENT-0005");
+        await computer.ConfigureAsync(enrolmentKey);
+        computer.Software = [new SoftwareEntry("7-Zip", "24.09", "Igor Pavlov"), new SoftwareEntry("Unversioned", null, null)];
+        Assert.True(await computer.RunAsync());
+        var id = Assert.Single((await Root.GetJsonAsync<ItemPage>("/api/v1/cmdb/items?limit=50")).Items, i => i.Name == "pc-AGENT-0005").Id;
+        await HasBothAsync();
+
+        computer.Software = [];
+        Assert.True(await computer.RunAsync());
+        computer.Software = null;
+        Assert.True(await computer.RunAsync());
+        await HasBothAsync();
+
+        async Task HasBothAsync() => Assert.Equal(
+            [("7-Zip", "24.09", "Igor Pavlov"), ("Unversioned", null, null)],
+            (await Root.GetJsonAsync<ItemSoftwareDto>($"/api/v1/cmdb/items/{id}/software")).Items.Select(s => (s.Name, s.Version, s.Publisher)));
+    }
+
     private sealed record ItemPage(IReadOnlyList<ItemRow> Items);
 
     private sealed record ItemRow(Guid Id, string Name);
@@ -184,6 +207,11 @@ public sealed class DeviceAgentTests : IClassFixture<PostgresFixture>, IDisposab
 
         Task<(Finding Finding, string? Address)> ILocalDevice.ReadAsync(string? macBefore, CancellationToken cancellationToken) =>
             Task.FromResult<(Finding, string?)>((Finding, "10.0.0.5"));
+
+        public IReadOnlyList<SoftwareEntry>? Software { get; set; }
+
+        Task<IReadOnlyList<SoftwareEntry>?> ILocalDevice.ReadSoftwareAsync(CancellationToken cancellationToken) =>
+            Software is [] ? throw new InvalidOperationException("The package manager hangs.") : Task.FromResult(Software);
 
         public void Dispose() => _http.Dispose();
 

@@ -4,10 +4,11 @@ using Noetrum.Client.Models;
 namespace Noetrum.Connectors.Collector;
 
 /// <summary>What one scan reports to Noetrum.</summary>
+/// <param name="Software">What's installed, by external id, for the devices that said so.</param>
 /// <param name="Unidentified">Addresses of devices without anything that would recognise them next time.</param>
 /// <param name="Untyped">Devices found of each kind that has no type in <see cref="TypeOptions"/>.</param>
 internal sealed record ScanPlan(
-    IReadOnlyList<DiscoveredDevice> Devices, IReadOnlyList<string> Unidentified, IReadOnlyDictionary<DeviceKind, int> Untyped)
+    IReadOnlyList<DiscoveredDevice> Devices, IReadOnlyDictionary<string, IReadOnlyList<SoftwareEntry>> Software, IReadOnlyList<string> Unidentified, IReadOnlyDictionary<DeviceKind, int> Untyped)
 {
     private sealed record Device(IPAddress Address, Finding Finding, DeviceKeys Keys);
 
@@ -27,6 +28,8 @@ internal sealed record ScanPlan(
         var externalIds = ids.Assign([.. known.Select(d => d.Device.Keys)], reported);
         return new ScanPlan(
             [.. known.Zip(externalIds).Where(d => d.Second is not null).Select(d => DeviceReport.Create(d.Second!, d.First.Device.Finding, d.First.Device.Address.ToString(), types.For(d.First.Kind)!))],
+            known.Zip(externalIds).Where(d => d.Second is not null && d.First.Device.Finding.Software is not null)
+                .ToDictionary(d => d.Second!, d => d.First.Device.Finding.Software!, StringComparer.Ordinal),
             [.. all.Where(d => !d.Keys.All.Any()).Select(d => d.Address.ToString()), .. known.Zip(externalIds).Where(d => d.Second is null).Select(d => d.First.Device.Address.ToString())],
             typed[false].GroupBy(d => d.Kind).ToDictionary(g => g.Key, g => g.Count()));
     }

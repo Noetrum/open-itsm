@@ -85,13 +85,14 @@ public sealed class CollectorTests : IClassFixture<PostgresFixture>, IDisposable
 
         // Tomorrow the serial number can't be read, and the address is another one.
         _network.Devices.Remove("10.0.0.3");
-        _network.Devices["10.0.0.5"] = new Finding { Kind = DeviceKind.Server, MacAddress = "B0:7B:25:00:00:01", HostName = "db1", OsVersion = "26.04", OperatingSystem = "Ubuntu" };
+        _network.Devices["10.0.0.5"] = new Finding { Kind = DeviceKind.Server, MacAddress = "B0:7B:25:00:00:01", HostName = "db1", OsVersion = "26.04", OperatingSystem = "Ubuntu", Software = [new SoftwareEntry("nginx", "1.24", "Ubuntu")] };
         Assert.Equal((2, 0, 0), await RunAsync());
 
         var items = (await Manager.GetJsonAsync<CiPage>("/api/v1/cmdb/items?limit=50")).Items.ToDictionary(i => i.Name);
         Assert.Equal(["db1", "sw1"], items.Keys.Order());
         var server = await Manager.GetJsonAsync<ConfigurationItemDto>($"/api/v1/cmdb/items/{items["db1"].Id}");
         Assert.Equal(("server", "SRV1234", "10.0.0.5", "26.04"), (server.TypeKey, Ext(server, "serial_number"), Ext(server, "ip_address"), Ext(server, "os_version")));
+        Assert.Equal("nginx", Assert.Single((await Manager.GetJsonAsync<ItemSoftwareDto>($"/api/v1/cmdb/items/{server.Id}/software")).Items).Name);
         Assert.Equal("switch", Ext(await Manager.GetJsonAsync<ConfigurationItemDto>($"/api/v1/cmdb/items/{items["sw1"].Id}"), "network_role"));
 
         // Unseen for a while is not gone; for a month is, but not when the whole network is silent.

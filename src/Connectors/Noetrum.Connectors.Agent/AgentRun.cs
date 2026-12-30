@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Kiota.Abstractions;
@@ -40,6 +42,12 @@ internal sealed partial class AgentRun(
         var report = DeviceReport.Create(externalId, finding, address, type);
         if (options.Value.DryRun)
         {
+            if (await ReadSoftwareAsync(cancellationToken) is { } installed && logger.IsEnabled(LogLevel.Information))
+            {
+                var names = string.Join(", ", installed.Select(s => $"{s.Name} {s.Version}".Trim()));
+                LogDryRunSoftware(logger, installed.Count, names);
+            }
+
             LogDryRun(logger, type, report.Name, externalId, report.SerialNumber, report.MacAddress, address, report.Manufacturer, report.Model, report.OperatingSystem, report.OsVersion, report.CpuCores, report.MemoryGb, report.DiskGb);
             return true;
         }
@@ -75,7 +83,53 @@ internal sealed partial class AgentRun(
         }
 
         LogReported(logger, report.Name, externalId, result.Outcome.Value);
-        return true;
+        return await ReportSoftwareAsync(current.Key, externalId, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<SoftwareEntry>?> ReadSoftwareAsync(CancellationToken cancellationToken)
+    {
+        if (!options.Value.ReportSoftware)
+        {
+            return null;
+        }
+
+        try
+        {
+            var software = await device.ReadSoftwareAsync(cancellationToken);
+            if (software is null)
+            {
+                LogNoSoftwareList(logger);
+            }
+
+            return software;
+        }
+        catch (Exception ex) when (ex is TimeoutException or JsonException or InvalidOperationException or Win32Exception or IOException)
+        {
+            // The device itself is worth reporting without it.
+            LogSoftwareUnreadable(logger, ex);
+            return null;
+        }
+    }
+
+    /// <returns>Whether it was reported, or there was nothing to report.</returns>
+    private async Task<bool> ReportSoftwareAsync(StoredKey key, string externalId, CancellationToken cancellationToken)
+    {
+        if (await ReadSoftwareAsync(cancellationToken) is not { } software)
+        {
+            return true;
+        }
+
+        try
+        {
+            var response = await clients.For(key.Value).Api.V1.Discovery.Devices.Software.PostAsync(SoftwareFacts.Report(externalId, software), cancellationToken: cancellationToken);
+            LogSoftwareReported(logger, response?.Installed, response?.Added, response?.Removed);
+            return true;
+        }
+        catch (ApiException ex)
+        {
+            LogSoftwareRefused(logger, ex.ResponseStatusCode, ex);
+            return false;
+        }
     }
 
     /// <summary>Reports with the keys from earlier runs, the newest first. The state's key is then the one that worked.</summary>
@@ -205,4 +259,19 @@ internal sealed partial class AgentRun(
 
     [LoggerMessage(EventId = 413, Level = LogLevel.Information, Message = "Would report {Type} {Name} as {ExternalId}: serial number {SerialNumber}, {MacAddress}, {Address}, {Manufacturer} {Model}, {System} {Version}, {Cores} cores, {MemoryGb} GB memory, {DiskGb} GB disk")]
     private static partial void LogDryRun(ILogger logger, string type, string? name, string externalId, string? serialNumber, string? macAddress, string? address, string? manufacturer, string? model, string? system, string? version, long? cores, long? memoryGb, long? diskGb);
+
+    [LoggerMessage(EventId = 414, Level = LogLevel.Information, Message = "Reported {Count} installed programs: {Added} new, {Removed} gone")]
+    private static partial void LogSoftwareReported(ILogger logger, int? count, int? added, int? removed);
+
+    [LoggerMessage(EventId = 415, Level = LogLevel.Error, Message = "Noetrum refused the installed software with status {Status}")]
+    private static partial void LogSoftwareRefused(ILogger logger, int status, Exception exception);
+
+    [LoggerMessage(EventId = 416, Level = LogLevel.Warning, Message = "Couldn't read which software is installed")]
+    private static partial void LogSoftwareUnreadable(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 417, Level = LogLevel.Information, Message = "This system has no package manager the agent knows, so installed software isn't reported")]
+    private static partial void LogNoSoftwareList(ILogger logger);
+
+    [LoggerMessage(EventId = 418, Level = LogLevel.Information, Message = "Would report {Count} installed programs: {Software}")]
+    private static partial void LogDryRunSoftware(ILogger logger, int count, string software);
 }

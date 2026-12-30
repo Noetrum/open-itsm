@@ -77,6 +77,30 @@ public sealed class LocalFactsTests
     }
 
     [Fact]
+    public void Reads_what_PowerShell_says_is_installed()
+    {
+        var software = WindowsQuery.ReadSoftware("""
+            {"Software":[{"Name":"7-Zip 24.09 (x64)","Version":"24.09","Publisher":"Igor Pavlov"},{"Name":"Old thing","Version":"","Publisher":""},{"Name":"7-Zip 24.09 (x64)","Version":"24.09","Publisher":"Igor Pavlov"}]}
+            """);
+
+        Assert.Equal([new SoftwareEntry("7-Zip 24.09 (x64)", "24.09", "Igor Pavlov"), new SoftwareEntry("Old thing", null, null)], software);
+        Assert.Empty(WindowsQuery.ReadSoftware("""{"Software":[]}""")!);
+        Assert.DoesNotContain('"', WindowsQuery.SoftwareScript);
+    }
+
+    [Fact]
+    public void Reads_what_package_managers_say_is_installed()
+    {
+        Assert.Equal(
+            [new SoftwareEntry("bash", "5.2.21-2ubuntu4", "Ubuntu Developers"), new SoftwareEntry("tool", "1", null)],
+            SoftwareFacts.Read("a login banner\npackages=dpkg\nbash\t5.2.21-2ubuntu4\tUbuntu Developers <ubuntu-devel@lists.ubuntu.com>\ntool\t1\tada@example.com\n"));
+        Assert.Equal([new SoftwareEntry("kernel", "6.12-1.el10", null)], SoftwareFacts.Read("packages=rpm\nkernel\t6.12-1.el10\t(none)\n"));
+        Assert.Equal([new SoftwareEntry("musl", "1.2.5-r9", null), new SoftwareEntry("busybox", "1.37.0-r12", null)], SoftwareFacts.Read("packages=apk\nname=musl\nversion=1.2.5-r9\nname=busybox\nversion=1.37.0-r12\n"));
+        Assert.Equal([new SoftwareEntry("Visual Studio Code", "1.99", null)], SoftwareFacts.Read("packages=mac\nVisual Studio Code\t1.99\t\n"));
+        Assert.Null(SoftwareFacts.Read("sh: not found\n"));
+    }
+
+    [Fact]
     public void Keeps_to_one_real_network_adapter()
     {
         var address = IPAddress.Parse("192.168.1.5");

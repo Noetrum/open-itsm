@@ -43,6 +43,9 @@ internal sealed record Finding
 
     public bool? IsVirtual { get; init; }
 
+    /// <summary>What's installed; null when that wasn't asked or couldn't be read.</summary>
+    public IReadOnlyList<SoftwareEntry>? Software { get; init; }
+
     /// <summary>This, with the gaps filled in from a source that knows less well.</summary>
     public Finding Or(Finding? other) => other is null ? this : new Finding
     {
@@ -63,5 +66,6 @@ internal sealed record Finding
         CpuCores = CpuCores ?? other.CpuCores,
         MemoryGb = MemoryGb ?? other.MemoryGb,
         IsVirtual = IsVirtual ?? other.IsVirtual,
+        Software = Software ?? other.Software,
     };
 }
