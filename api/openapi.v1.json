@@ -3541,6 +3541,189 @@
         }
       }
     },
+    "/api/v1/discovery/devices": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Integrations only: report up to 100 devices as they are now. Each is created, updated, matched (an existing item found by identification rules) or failed (with errors), independently. What a report leaves out is kept, and facts the item\u0027s type has no field for are ignored.",
+        "operationId": "ReportDiscoveredDevices",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDevicesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiBatchUpsertResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Integrations only: the devices the calling integration reported, up to 1000 a page, to compare with what it finds now. A page can hold fewer while there are more: continue until next is null.",
+        "operationId": "ListDiscoveredDevices",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncedItemPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discovery/devices/missing": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Integrations only: record that up to 100 devices the calling integration reported are gone, and optionally make them Inactive. Reporting one again clears this and gives back its earlier status, unless a person changed it.",
+        "operationId": "ReportMissingDevices",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportMissingDevicesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportMissingItemsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{id}/configuration-items": {
       "get": {
         "tags": [
@@ -17228,6 +17411,120 @@
           }
         }
       },
+      "DiscoveredDevice": {
+        "required": [
+          "externalId",
+          "typeKey"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hostName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "macAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "operatingSystem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "osVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "diskGb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "cpuCores": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "memoryGb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "isVirtual": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hypervisor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "networkRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "EscalatedIssueDto": {
         "required": [
           "key",
@@ -19702,6 +19999,20 @@
           }
         }
       },
+      "ReportDevicesRequest": {
+        "required": [
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredDevice"
+            }
+          }
+        }
+      },
       "ReportEscalationFailureRequest": {
         "required": [
           "problem"
@@ -19759,6 +20070,24 @@
                 "$ref": "#/components/schemas/EscalatedIssueState"
               }
             ]
+          }
+        }
+      },
+      "ReportMissingDevicesRequest": {
+        "required": [
+          "externalIds"
+        ],
+        "type": "object",
+        "properties": {
+          "externalIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "makeInactive": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -23109,6 +23438,9 @@
     },
     {
       "name": "Automation"
+    },
+    {
+      "name": "Discovery"
     },
     {
       "name": "Integrations"

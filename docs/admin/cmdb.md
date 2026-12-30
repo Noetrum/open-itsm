@@ -153,6 +153,23 @@ The [Intune connector](intune-connector.md) does this for computers, phones and 
 - be followed by a report of items the system no longer has. They can be made Inactive or Retired, their page says since when
   they've been missing, and they get their earlier status back if the system sends them again.
 
+### Discovery collectors and agents
+
+Tools that find devices, rather than keep their own records of them, use the discovery API instead. They report what a
+device is (serial number, addresses, operating system, size), and Noetrum decides which fields that fills in. Give such
+an integration `cmdb.discover` and nothing else. It can then report devices and say which of its own are gone, but can't
+read the CMDB, choose an owner or status, or touch anything that isn't hardware.
+
+- [Identification rules](#identification-rules) and [source precedence](#source-precedence) apply as for any sync, and
+  a report changes only what it mentions. Declare rules for the hardware types first, or devices entered by hand are duplicated.
+- Placeholder serial numbers ("To be filled by O.E.M."), empty MAC addresses and loopback or link-local IP addresses are
+  ignored, so devices sharing one aren't taken for the same item.
+- A device's type counts the first time only. After that the item keeps its type, whatever a report says.
+- Identification rules compare items of exactly the same type. If you use your own types, such as `laptop`, have the tool report those.
+
+The collector and agents that come with Noetrum aren't built yet; until then this API is for tools of your own. The
+[feature reference](../../README.md) has the requests.
+
 ### Identification rules
 
 When a sync sends an id it hasn't linked yet, **identification rules** (**Configuration items → Identification

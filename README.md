@@ -747,6 +747,17 @@ the items they're about.
     items not seen since then, so ones a discovery source stopped reporting can be reviewed and
     retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
     next sync; items made by people never do.
+- **Discovery.** Collectors and device agents need only `cmdb.discover`, and only integrations can use it:
+  - `POST /api/v1/discovery/devices` with `{"devices": [{"externalId", "typeKey", "name", "serialNumber", ...}]}` reports up
+    to 100 devices as they are now. `typeKey` is a concrete type derived from `hardware`. The other facts are `manufacturer`,
+    `model`, `hostName`, `ipAddress`, `macAddress`, `operatingSystem`, `osVersion`, `diskGb`, `cpuCores`, `memoryGb`,
+    `isVirtual`, `hypervisor`, `networkRole` and `firmwareVersion`. Results are as for a batch upsert.
+  - It works as a `Merge`: what a report leaves out is kept, so a fact can't be cleared this way. Facts the item's type has no
+    field for, and values that identify nothing (placeholder serial numbers, loopback addresses), are ignored. A malformed
+    address fails that device only.
+  - Send the current state, not a backlog: reports are applied as they arrive.
+  - `GET /api/v1/discovery/devices` lists the caller's own devices, and `POST /api/v1/discovery/devices/missing` with
+    `externalIds` records those that are gone. `"makeInactive": true` also makes them Inactive until they're reported again.
 - **Identification rules (reconciliation).** Items made by people or imported before a discovery
   source arrives are recognized instead of duplicated:
   - CMDB Managers declare up to 5 rules per type at `PUT /api/v1/cmdb/identification-rules/{typeKey}`

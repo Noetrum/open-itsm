@@ -32,6 +32,7 @@ public static class CmdbModule
         services.AddSingleton(CmdbSettings.CommandItems);
         services.TryAddScoped<CmdbService>();
         services.TryAddScoped<CiCommandService>();
+        services.TryAddScoped<DiscoveryService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleCommands>());
@@ -171,6 +172,23 @@ public static class CmdbModule
             .WithName("ListConfigurationItemSources")
             .WithSummary("The client ids of the integrations that sync at least one item.")
             .RequirePermission(CorePermissions.CmdbRead);
+
+        var devices = api.MapGroup("/discovery/devices").WithTags("Discovery").RequirePermission(CorePermissions.CmdbDiscover);
+
+        devices.MapPost("/", DiscoveryEndpoints.Report)
+            .WithName("ReportDiscoveredDevices")
+            .WithSummary("Integrations only: report up to 100 devices as they are now. Each is created, updated, matched (an existing item found by identification rules) or failed "
+                + "(with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored.");
+
+        devices.MapGet("/", DiscoveryEndpoints.List)
+            .WithName("ListDiscoveredDevices")
+            .WithSummary("Integrations only: the devices the calling integration reported, up to 1000 a page, to compare with what it finds now. "
+                + "A page can hold fewer while there are more: continue until next is null.");
+
+        devices.MapPost("/missing", DiscoveryEndpoints.ReportMissing)
+            .WithName("ReportMissingDevices")
+            .WithSummary("Integrations only: record that up to 100 devices the calling integration reported are gone, and optionally make them Inactive. "
+                + "Reporting one again clears this and gives back its earlier status, unless a person changed it.");
 
         var commands = cmdb.MapGroup("/commands");
 

@@ -805,6 +805,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discovery/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Integrations only: the devices the calling integration reported, up to 1000 a page, to compare with what it finds now. A page can hold fewer while there are more: continue until next is null. */
+        get: operations["ListDiscoveredDevices"];
+        put?: never;
+        /** Integrations only: report up to 100 devices as they are now. Each is created, updated, matched (an existing item found by identification rules) or failed (with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored. */
+        post: operations["ReportDiscoveredDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discovery/devices/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: record that up to 100 devices the calling integration reported are gone, and optionally make them Inactive. Reporting one again clears this and gives back its earlier status, unless a person changed it. */
+        post: operations["ReportMissingDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/configuration-items": {
         parameters: {
             query?: never;
@@ -3611,6 +3646,29 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        DiscoveredDevice: {
+            externalId: string;
+            typeKey: string;
+            name?: null | string;
+            serialNumber?: null | string;
+            manufacturer?: null | string;
+            model?: null | string;
+            hostName?: null | string;
+            ipAddress?: null | string;
+            macAddress?: null | string;
+            operatingSystem?: null | string;
+            osVersion?: null | string;
+            /** Format: int64 */
+            diskGb?: null | number;
+            /** Format: int64 */
+            cpuCores?: null | number;
+            /** Format: int64 */
+            memoryGb?: null | number;
+            isVirtual?: null | boolean;
+            hypervisor?: null | string;
+            networkRole?: null | string;
+            firmwareVersion?: null | string;
+        };
         EscalatedIssueDto: {
             key: string;
             url: string;
@@ -4213,6 +4271,9 @@ export interface components {
             /** Format: int32 */
             resolved: number;
         };
+        ReportDevicesRequest: {
+            devices: components["schemas"]["DiscoveredDevice"][];
+        };
         ReportEscalationFailureRequest: {
             problem: null | string;
         };
@@ -4222,6 +4283,11 @@ export interface components {
             url: null | string;
             status: null | string;
             state: null | components["schemas"]["EscalatedIssueState"];
+        };
+        ReportMissingDevicesRequest: {
+            externalIds: string[];
+            /** @default false */
+            makeInactive: boolean;
         };
         ReportMissingItemsRequest: {
             externalIds: string[];
@@ -7549,6 +7615,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiCommandRunResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListDiscoveredDevices: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncedItemPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportDiscoveredDevices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDevicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiBatchUpsertResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportMissingDevices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportMissingDevicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportMissingItemsResponse"];
                 };
             };
             /** @description Bad Request */

@@ -308,7 +308,8 @@ several ways and mixed per environment:
   and configuration from the device itself, directly or through a collector. They suit laptops that
   are rarely on the corporate network.
 - **Technology (decided):** the collector and agents are .NET single-file, cross-platform builds that
-  share one discovery protocol over the public API.
+  share one discovery protocol over the public API. The protocol is built for hardware: devices are reported as
+  facts, with a permission that allows nothing else. Installed software is still to come.
 - **API connectors:** no agent at all, for fleets already managed elsewhere (Jamf, Configuration
   Manager, AWS, Azure, GCP, VMware). Intune and Entra come earlier, in Phase 4.
 - **Security:** every collector and agent is a registered integration client with its own
@@ -321,8 +322,7 @@ several ways and mixed per environment:
   Built so far: batch upserts by external id, a last-seen time per synced item with a stale filter
   (`seenBefore`) in the API and the CMDB page, and identification rules per type that link unlinked
   items by their field values (refusing ambiguous matches), and an order of precedence per type that lets
-  several integrations share an item and decides whose value wins, field by field. Exceptions to the order for
-  single fields are still to come.
+  several integrations share an item and decides whose value wins, field by field.
 - Everything is built on the public API and event feed, so customers and partners can write their
   own collectors.
 

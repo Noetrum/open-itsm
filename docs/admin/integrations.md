@@ -21,7 +21,7 @@ get `429` with `Retry-After`.
 
 A client's permissions are a list of permissions held at scope All (an integration has no "own" or "assigned"
 tickets). Grant the least it needs, for example `workitems.create` for a monitoring tool,
-`cmdb.read` and `cmdb.manage` for a discovery tool, `events.read` for a reporting feed. Privileged permissions also
+`cmdb.discover` for a [discovery tool](cmdb.md#discovery-collectors-and-agents), `events.read` for a reporting feed. Privileged permissions also
 need `roles.assign_privileged`, so an Integration Admin alone can't hand an integration admin powers.
 
 ### Allowed networks

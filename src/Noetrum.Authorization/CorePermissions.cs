@@ -27,6 +27,7 @@ public sealed class CorePermissions : IPermissionSource
 
     public const string CmdbRead = "cmdb.read";
     public const string CmdbManage = "cmdb.manage";
+    public const string CmdbDiscover = "cmdb.discover";
 
     public const string PeopleRead = "people.read";
     public const string PeopleManage = "people.manage";
@@ -74,6 +75,7 @@ public sealed class CorePermissions : IPermissionSource
 
         new(CmdbRead, "View configuration items, their relationships and the work items they're linked to.", IsScoped: false),
         new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
+        new(CmdbDiscover, "Integrations only: report discovered devices, and which of them are gone. Gives no access to other configuration items.", IsScoped: false),
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),
         new(PeopleManage, "Edit people records, such as who they report to. Integrations can also sync people from a directory, which creates and deactivates them. Privileged because approvals can go to someone's manager.", IsScoped: false, IsPrivileged: true),
