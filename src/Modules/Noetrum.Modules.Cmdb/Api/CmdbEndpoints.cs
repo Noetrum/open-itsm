@@ -151,9 +151,9 @@ internal static class CmdbEndpoints
     }
 
     public static async Task<Results<Ok<ConfigurationItemDto>, ValidationProblem, ProblemHttpResult>> UnlinkExternal(
-        Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+        Guid id, string? source, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
     {
-        var result = await service.UnlinkExternalAsync(id, ifMatch, cancellationToken);
+        var result = await service.UnlinkExternalAsync(id, source, ifMatch, cancellationToken);
         if (result.Value is not { } item)
         {
             return ToProblem<Ok<ConfigurationItemDto>>(result.Error);
@@ -203,6 +203,50 @@ internal static class CmdbEndpoints
         var result = await service.DeleteIdentificationRulesAsync(typeKey, ifMatch, cancellationToken);
         return result.Error is null ? TypedResults.NoContent() : ToProblem<NoContent>(result.Error);
     }
+
+    public static async Task<Ok<IReadOnlyList<SourcePrecedenceDto>>> ListSourcePrecedence(CmdbService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListSourcePrecedenceAsync(cancellationToken));
+
+    public static async Task<Results<Ok<SourcePrecedenceDto>, ValidationProblem, ProblemHttpResult>> GetSourcePrecedence(
+        string typeKey, CmdbService service, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var result = await service.GetSourcePrecedenceAsync(typeKey, cancellationToken);
+        if (result.Value is not { } precedence)
+        {
+            return ToProblem<Ok<SourcePrecedenceDto>>(result.Error);
+        }
+
+        if (precedence.Version is { } version)
+        {
+            response.Headers.ETag = EntityTag.Format(version);
+        }
+
+        return TypedResults.Ok(precedence.Precedence);
+    }
+
+    public static async Task<Results<Ok<SourcePrecedenceDto>, ValidationProblem, ProblemHttpResult>> SetSourcePrecedence(
+        string typeKey, SetSourcePrecedenceRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.SetSourcePrecedenceAsync(typeKey, request, ifMatch, cancellationToken);
+        if (result.Value is not { } precedence)
+        {
+            return ToProblem<Ok<SourcePrecedenceDto>>(result.Error);
+        }
+
+        response.Headers.ETag = EntityTag.Format(precedence.Version!.Value);
+        return TypedResults.Ok(precedence.Precedence);
+    }
+
+    public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DeleteSourcePrecedence(
+        string typeKey, [FromHeader(Name = "If-Match")] string? ifMatch, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteSourcePrecedenceAsync(typeKey, ifMatch, cancellationToken);
+        return result.Error is null ? TypedResults.NoContent() : ToProblem<NoContent>(result.Error);
+    }
+
+    public static async Task<Ok<IReadOnlyList<string>>> ListSources(CmdbService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListSourcesAsync(cancellationToken));
 
     /// <summary>Maps a failed result; a missing error (which shouldn't happen) is a server error rather than a success.</summary>
     internal static Results<TSuccess, ValidationProblem, ProblemHttpResult> ToProblem<TSuccess>(CmdbError? error)

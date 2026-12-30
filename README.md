@@ -764,14 +764,32 @@ the items they're about.
     sync). Rules made only of text fields or the name scan the type's items rather than use an index.
   - One unlinked match is linked to the external id and replaced by the sent fields (200, batch outcome
     `Matched`); the audit trail records the link. Several matches, or an item already linked (to this
-    or another integration), are refused with 409 rather than merged; the message doesn't reveal
+    or another integration, unless source precedence lets them share it), are refused with 409 rather than merged; the message doesn't reveal
     another integration's id. No match creates a new item as before. A sync can tell from the outcome
     that some item of the type has the values it sent (an existence check). This is accepted: the rules
     are chosen by people, and the outcome never reveals which item or another integration's id. A claim raises `ci.updated` with
     `externalSource` and `externalId` as the changed fields.
   - A wrong link is undone by people with `cmdb.manage` (never integrations):
-    `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match`, or "Unlink" on the item's page. The item
-    stays; that external id's next sync creates or links an item anew.
+    `DELETE /api/v1/cmdb/items/{id}/external` with `If-Match` (and `?source=<client id>` when several
+    integrations sync the item), or "Unlink" on the item's page. The item stays; that external id's next
+    sync creates or links an item anew.
+- **Source precedence.** Several integrations can sync one item, with an order that says whose values win:
+  - CMDB Managers declare it per type at `PUT /api/v1/cmdb/source-precedence/{typeKey}`
+    (`{"sources": ["client:intune", "people", "client:scanner"]}`, highest first, at most 10) or on the CMDB page's
+    "Source precedence". Inheritance, `If-Match` and removal work as for identification rules, and integrations can't
+    set it. `GET /api/v1/cmdb/sources` lists the client ids that sync something.
+  - An integration joins an item others sync when an identification rule matches it and the order names it and
+    all of them (outcome `Matched`; `ci.updated` with `sources` as the changed field).
+  - Each field belongs to whoever set it last (`fieldSources` on the item). Only the same or a higher source replaces
+    it, or any source once its owner is unlinked or reported the item missing, and only its owner clears it. A sync's fields that lose are left
+    out silently; the response has the item as it is. `PUT /api/v1/cmdb/items/{id}` or a command by an integration is refused with 403 instead.
+  - `people` hold their edits only when the order lists them. Values the type's rules fill in belong to nobody.
+  - `sources` on the item has each integration's external id, `lastSeenAt` and `missingSince`. `externalSource` and
+    `externalId` (also in filters) are the first one linked, `lastSeenAt` the latest of all, and `missingSince` is set (and the status
+    the highest of them reported applied) once all of them report it missing.
+  - **Upgrading:** stop the old version before migrating. Items it links during the migration would be unknown to the new one.
+    Who set the fields of existing synced items wasn't recorded, so they all count as the integration's: putting `people`
+    first protects only edits made from then on.
 - **Limits.** An item has at most 500 relationships (both directions, `Cmdb:MaxRelationshipsPerItem`)
   and a work item links at most 100 items (`Cmdb:MaxLinksPerWorkItem`), both also
   [system settings](#system-settings); past that, adding is refused with 409.

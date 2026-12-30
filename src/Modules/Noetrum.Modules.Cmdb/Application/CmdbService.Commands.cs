@@ -25,7 +25,7 @@ public sealed partial class CmdbService
             return CmdbError.PreconditionRequired;
         }
 
-        var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+        var item = await db.Items.Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
         var result = item is null ? CmdbError.NotFound : await ApplyCommandAsync(item, command, ifMatch, cancellationToken);
         LogCommandRun(logger, key, result.Error is null ? 1 : 0, result.Error is null ? 0 : 1);
         return result;
@@ -70,7 +70,7 @@ public sealed partial class CmdbService
         var caller = await currentCaller.GetAsync(cancellationToken);
         var (isIntegration, clientId) = (caller.IsServicePrincipal, caller.ClientId);
         var targets = await ofType
-            .Where(i => !isIntegration || i.ExternalSource == null || i.ExternalSource == clientId)
+            .Where(i => !isIntegration || i.ExternalSource == null || i.Sources.Any(s => s.Source == clientId))
             .OrderByDescending(i => i.Id)
             .Select(i => new CiCommandTarget(i.Id, i.Name, i.TypeKey, i.ExternalSource != null))
             .Take(max + 1)
@@ -112,7 +112,7 @@ public sealed partial class CmdbService
             CmdbError? error;
             try
             {
-                var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+                var item = await db.Items.Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
                 name = item?.Name;
                 error = item is null ? CmdbError.NotFound : (await ApplyCommandAsync(item, command, ifMatch: null, cancellationToken)).Error;
             }
@@ -171,7 +171,7 @@ public sealed partial class CmdbService
 
         return await CheckOwnerAsync(item, cancellationToken) is { } forbidden
             ? forbidden
-            : await ReplaceAsync(item, command.Patch.ApplyTo(item), ifMatch, bySync: false, cancellationToken);
+            : await ReplaceAsync(item, command.Patch.ApplyTo(item), sent: null, ifMatch, bySync: false, cancellationToken);
     }
 
     [LoggerMessage(EventId = 12050, Level = LogLevel.Information, Message = "Ran configuration item command {Key}: {Applied} applied, {Skipped} skipped")]

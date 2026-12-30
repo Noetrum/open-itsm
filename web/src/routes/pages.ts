@@ -44,6 +44,7 @@ export const MetadataPackagePage = page(() => import("./MetadataPackagePage"), "
 export const CommandsPage = page(() => import("./CommandsPage"), "CommandsPage");
 export const DashboardPage = page(() => import("./DashboardPage"), "DashboardPage");
 export const CmdbIdentificationPage = page(() => import("./CmdbIdentificationPage"), "CmdbIdentificationPage");
+export const CmdbPrecedencePage = page(() => import("./CmdbPrecedencePage"), "CmdbPrecedencePage");
 export const CmdbImportPage = page(() => import("./CmdbImportPage"), "CmdbImportPage");
 export const CiPage = page(() => import("./CmdbPage"), "CiPage");
 export const CmdbPage = page(() => import("./CmdbPage"), "CmdbPage");

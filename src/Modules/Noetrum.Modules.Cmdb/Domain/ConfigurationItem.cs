@@ -33,6 +33,8 @@ public sealed class ConfigurationItem
     /// <summary>How often a sync that changes nothing records that it still saw the item.</summary>
     public static readonly TimeSpan SeenResolution = TimeSpan.FromHours(1);
 
+    private readonly List<ItemSource> _sources = [];
+
     public ConfigurationItem(Guid id, string typeKey, string coreTypeKey, string name, string? description, CiStatus status, Guid? ownerGroupId, JsonObject ext, DateTimeOffset createdAt)
     {
         Id = id;
@@ -65,10 +67,21 @@ public sealed class ConfigurationItem
 
     public JsonObject Ext { get; private set; }
 
-    /// <summary>The integration (client id) that owns <see cref="ExternalId"/>; null for items made by people.</summary>
+    /// <summary>The integrations that sync it, in the order they were linked. The authority on links; the columns below summarize it.</summary>
+    public IReadOnlyList<ItemSource> Sources => _sources;
+
+    /// <summary>
+    /// Who last set each field that has a value: <c>name</c>, <c>description</c>, <c>status</c>, <c>ownerGroupId</c> or
+    /// <c>ext.&lt;key&gt;</c> to <see cref="SourcePrecedence.People"/> or <c>client:&lt;client id&gt;</c>. Fields the type's
+    /// rules filled in aren't listed.
+    /// </summary>
+    [AuditIgnore]
+    public JsonObject FieldSources { get; private set; } = [];
+
+    /// <summary>The first integration (client id) linked of those that sync it; null when none does.</summary>
     public string? ExternalSource { get; private set; }
 
-    /// <summary>The item's id in the integration's own system, unique per integration.</summary>
+    /// <summary>The item's id in <see cref="ExternalSource"/>'s own system, unique per integration.</summary>
     public string? ExternalId { get; private set; }
 
     [AuditIgnore]
@@ -78,13 +91,13 @@ public sealed class ConfigurationItem
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>
-    /// When the owning integration's sync last sent this item; null if no sync ever has. Items a sync stops sending
+    /// When any integration's sync last sent this item; null if no sync ever has. Items a sync stops sending
     /// grow stale instead of being deleted. Precise to <see cref="SeenResolution"/> when nothing changes.
     /// </summary>
     [AuditIgnore]
     public DateTimeOffset? LastSeenAt { get; private set; }
 
-    /// <summary>When the owning integration reported that its system no longer has the item; null while it does.</summary>
+    /// <summary>When the last of its integrations reported that its system no longer has the item; null while any still does.</summary>
     [AuditIgnore]
     public DateTimeOffset? MissingSince { get; private set; }
 
@@ -95,34 +108,70 @@ public sealed class ConfigurationItem
     [AuditIgnore]
     public uint Version { get; private set; }
 
-    public void LinkExternal(string source, string externalId) => (ExternalSource, ExternalId) = (source, externalId);
+    public ItemSource? SourceOf(string? clientId) => _sources.Find(s => s.Source == clientId);
 
-    /// <summary>Detaches the item from its integration: it's then edited by people only, and never stale.</summary>
-    public void UnlinkExternal() => (ExternalSource, ExternalId, LastSeenAt, MissingSince, StatusBeforeMissing) = (null, null, null, null, null);
-
-    /// <summary>Records that the integration's system no longer has the item, putting it in <paramref name="status"/> if given. A retired item stays retired.</summary>
-    public void MarkMissing(CiStatus? status, DateTimeOffset at)
+    /// <summary>Links the item to an integration that has just sent it.</summary>
+    public void LinkExternal(Guid linkId, string source, string externalId, DateTimeOffset at)
     {
-        MissingSince = at;
-        if (status is { } missing && missing != Status && Status != CiStatus.Retired)
+        _sources.Add(new ItemSource(linkId, Id, source, externalId, at) { LastSeenAt = at });
+        Summarize();
+    }
+
+    /// <summary>Detaches the item from an integration. With none left it's edited by people only, and never stale.</summary>
+    public void UnlinkExternal(ItemSource link)
+    {
+        _sources.Remove(link);
+        Summarize();
+        if (MissingSince is null)
         {
-            (StatusBeforeMissing, Status, UpdatedAt) = (Status, missing, at);
+            StatusBeforeMissing = null;
+        }
+    }
+
+    /// <summary>
+    /// Records that one integration's system no longer has the item, and the status it asks for. The status is for the
+    /// caller to apply with <see cref="ApplyMissingStatus"/>, once none of them has the item.
+    /// </summary>
+    public void MarkMissing(ItemSource link, CiStatus? status, DateTimeOffset at)
+    {
+        (link.MissingSince, link.MissingStatus) = (at, status);
+        Summarize();
+    }
+
+    /// <summary>Puts a missing item in a status until it returns. A retired item stays retired.</summary>
+    public void ApplyMissingStatus(CiStatus status, DateTimeOffset at)
+    {
+        if (status != Status && Status != CiStatus.Retired)
+        {
+            (StatusBeforeMissing, Status, UpdatedAt) = (Status, status, at);
         }
     }
 
     /// <summary>A person chose the status of a missing item, so it isn't put back when the item returns.</summary>
     public void KeepStatus() => StatusBeforeMissing = null;
 
-    /// <summary>Records a sync sending the item. Unless <paramref name="always"/>, skipped (false) within <see cref="SeenResolution"/>.</summary>
-    public bool MarkSeen(DateTimeOffset at, bool always)
+    /// <summary>Records an integration's sync sending the item. Unless <paramref name="always"/>, skipped (false) within <see cref="SeenResolution"/>.</summary>
+    public bool MarkSeen(ItemSource link, DateTimeOffset at, bool always)
     {
-        if (!always && MissingSince is null && LastSeenAt is { } seen && at - seen < SeenResolution)
+        if (!always && link.MissingSince is null && StatusBeforeMissing is null && link.LastSeenAt is { } seen && at - seen < SeenResolution)
         {
             return false;
         }
 
-        (LastSeenAt, MissingSince, StatusBeforeMissing) = (at, null, null);
+        (link.LastSeenAt, link.MissingSince, link.MissingStatus) = (at, null, null);
+        StatusBeforeMissing = null;
+        Summarize();
         return true;
+    }
+
+    public void SetFieldSources(JsonObject fieldSources) => FieldSources = fieldSources;
+
+    private void Summarize()
+    {
+        var first = _sources.OrderBy(s => s.LinkedAt).ThenBy(s => s.Source, StringComparer.Ordinal).FirstOrDefault();
+        (ExternalSource, ExternalId) = (first?.Source, first?.ExternalId);
+        LastSeenAt = _sources.Max(s => s.LastSeenAt);
+        MissingSince = _sources.Exists(s => s.MissingSince is null) ? null : _sources.Max(s => s.MissingSince);
     }
 
     /// <summary>1-200 characters, without slashes, control characters or surrounding spaces (it appears in URLs).</summary>

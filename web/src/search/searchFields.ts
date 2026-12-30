@@ -27,7 +27,7 @@ export function ciSearchFields(type: Pick<ResolvedType, "fields"> | undefined): 
     ...ciFields.map((f) => ({ ...f, section: commonCi })),
     ciField("createdAt", "Created", "dateTime"),
     ciField("updatedAt", "Updated", "dateTime"),
-    ciField("externalSource", "Synced by (client id)", "text", true),
+    ciField("externalSource", "First synced by (client id)", "text", true),
     ciField("externalId", "External id", "text", true),
     ciField("lastSeenAt", "Last synced", "dateTime", true),
     ciField("missingSince", "Missing since", "dateTime", true),

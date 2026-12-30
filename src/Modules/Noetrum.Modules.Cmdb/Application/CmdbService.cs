@@ -127,7 +127,7 @@ public sealed partial class CmdbService(
     }
 
     public async Task<VersionedConfigurationItem?> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken) is { } item
+        await db.Items.AsNoTracking().Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken) is { } item
             ? await ToVersionedAsync(item, cancellationToken)
             : null;
 
@@ -169,11 +169,18 @@ public sealed partial class CmdbService(
             request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], now);
         if (external is { } link)
         {
-            item.LinkExternal(link.Source, link.Id);
-            item.MarkSeen(now, always: true);
+            item.LinkExternal(OrderedIds.Next(now), link.Source, link.Id, now);
         }
 
-        return await PrepareAsync(item, previous: null, cancellationToken) is { } invalid ? invalid : item;
+        // Before the type's rules run: what they fill in belongs to nobody, so any source may replace it.
+        var owners = FieldPrecedence.ForNew(item, request.Status is not null, await WriterAsync(cancellationToken));
+        if (await PrepareAsync(item, previous: null, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        item.SetFieldSources(FieldPrecedence.Prune(owners, item.Ext));
+        return item;
     }
 
     private void Add(ConfigurationItem item)
@@ -185,7 +192,7 @@ public sealed partial class CmdbService(
     public async Task<CmdbResult<VersionedConfigurationItem>> UpdateAsync(Guid id, UpdateConfigurationItemRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+        var item = await db.Items.Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
         if (item is null)
         {
             return CmdbError.NotFound;
@@ -198,19 +205,23 @@ public sealed partial class CmdbService(
 
         return string.IsNullOrWhiteSpace(ifMatch)
             ? CmdbError.PreconditionRequired
-            : await ReplaceAsync(item, request, ifMatch, bySync: false, cancellationToken);
+            : await ReplaceAsync(item, request, sent: null, ifMatch, bySync: false, cancellationToken);
     }
 
-    /// <summary>An integration may only change its own synced items and ones nobody syncs; people may edit any.</summary>
+    /// <summary>
+    /// An integration may only change items it syncs and ones nobody syncs; people may edit any. Which fields of a shared
+    /// item it may change is up to <see cref="FieldPrecedence"/>.
+    /// </summary>
     private async Task<CmdbError?> CheckOwnerAsync(ConfigurationItem item, CancellationToken cancellationToken) =>
-        item.ExternalSource is { } owner && await currentCaller.GetAsync(cancellationToken) is { IsServicePrincipal: true } caller && caller.ClientId != owner
+        item.Sources.Count > 0 && await currentCaller.GetAsync(cancellationToken) is { IsServicePrincipal: true } caller && item.SourceOf(caller.ClientId) is null
             ? CmdbError.Forbidden("Another integration syncs this item, so only it can change the item.")
             : null;
 
     /// <summary>Replaces a tracked item's fields; <paramref name="ifMatch"/>, when given, must be its current ETag.</summary>
-    /// <param name="bySync">The owning integration's sync sent it, so it was seen (see <see cref="ConfigurationItem.LastSeenAt"/>).</param>
+    /// <param name="sent">The fields the request names, when it doesn't name all of them (see <see cref="FieldPrecedence"/>).</param>
+    /// <param name="bySync">An integration's sync sent it, so it was seen (see <see cref="ConfigurationItem.LastSeenAt"/>).</param>
     private async Task<CmdbResult<VersionedConfigurationItem>> ReplaceAsync(
-        ConfigurationItem item, UpdateConfigurationItemRequest request, string? ifMatch, bool bySync, CancellationToken cancellationToken)
+        ConfigurationItem item, UpdateConfigurationItemRequest request, IReadOnlySet<string>? sent, string? ifMatch, bool bySync, CancellationToken cancellationToken)
     {
         var id = item.Id;
         if (!string.IsNullOrWhiteSpace(ifMatch) && (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version))
@@ -230,7 +241,22 @@ public sealed partial class CmdbService(
 
         var previous = ToRecord(item);
         var now = timeProvider.GetUtcNow();
-        item.Update(name!, description, request.Status ?? item.Status, request.OwnerGroupId, request.Ext?.DeepClone().AsObject() ?? [], now);
+        var writer = await WriterAsync(cancellationToken);
+        var settled = new FieldPrecedence(item, await OrderForAsync(item, writer, cancellationToken))
+            .Resolve(request with { Name = name, Description = description }, writer, sent, bySync);
+        if (settled.Withheld.Count > 0)
+        {
+            var fields = string.Join(", ", settled.Withheld);
+            if (!bySync)
+            {
+                return CmdbError.Forbidden($"Other sources set these fields, and the type's order of precedence doesn't let you change or clear them: {fields}.");
+            }
+
+            LogWithheld(logger, id, writer, fields);
+        }
+
+        // The settled request always has a status.
+        item.Update(settled.Request.Name!, settled.Request.Description, settled.Request.Status!.Value, settled.Request.OwnerGroupId, settled.Request.Ext!, now);
         if (await PrepareAsync(item, previous, cancellationToken) is { } invalid)
         {
             return invalid;
@@ -238,6 +264,9 @@ public sealed partial class CmdbService(
 
         // Sync tools resend unchanged items; those save nothing and raise no event.
         var changed = ChangedFields(previous, ToRecord(item));
+        var owners = FieldPrecedence.Prune(settled.FieldSources, item.Ext);
+        var ownersChanged = !JsonNode.DeepEquals(owners, item.FieldSources);
+        var link = bySync ? item.SourceOf(ClientIdOf(writer)) : null;
         if (changed.Count == 0)
         {
             var entry = db.Entry(item);
@@ -245,17 +274,24 @@ public sealed partial class CmdbService(
             entry.State = EntityState.Unchanged;
             LogUnchanged(logger, id);
 
-            // Only the sighting is saved: no event, and no audit entry since the column isn't audited.
-            if (!bySync || !item.MarkSeen(now, always: false))
+            // Only the sighting and who holds the fields are saved: no event, and no audit entry since those columns aren't audited.
+            var seen = link is not null && item.MarkSeen(link, now, always: false);
+            if (ownersChanged)
+            {
+                item.SetFieldSources(owners);
+            }
+
+            if (!seen && !ownersChanged)
             {
                 return await ToVersionedAsync(item, cancellationToken);
             }
         }
         else
         {
-            if (bySync)
+            item.SetFieldSources(owners);
+            if (link is not null)
             {
-                item.MarkSeen(now, always: true);
+                item.MarkSeen(link, now, always: true);
             }
             else if (changed.Contains("status"))
             {
@@ -513,7 +549,9 @@ public sealed partial class CmdbService(
 
         return new VersionedConfigurationItem(
             new ConfigurationItemDto(item.Id, item.TypeKey, item.CoreTypeKey, item.Name, item.Description, item.Status, group, item.Ext.DeepClone().AsObject(),
-                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt, item.LastSeenAt, item.MissingSince),
+                item.ExternalSource, item.ExternalId, item.CreatedAt, item.UpdatedAt, item.LastSeenAt, item.MissingSince,
+                [.. item.Sources.OrderBy(s => s.LinkedAt).ThenBy(s => s.Source, StringComparer.Ordinal).Select(s => new CiSourceDto(s.Source, s.ExternalId, s.LinkedAt, s.LastSeenAt, s.MissingSince))],
+                item.FieldSources.ToDictionary(p => p.Key, p => (string)p.Value!, StringComparer.Ordinal)),
             item.Version);
     }
 

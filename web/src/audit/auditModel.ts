@@ -18,6 +18,8 @@ export const entityTypes = [
   "cmdb.relationship",
   "cmdb.work_item_link",
   "cmdb.identification",
+  "cmdb.item_source",
+  "cmdb.source_precedence",
   "kb.article",
   "kb.article_revision",
   "people.person",

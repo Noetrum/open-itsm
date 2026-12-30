@@ -171,6 +171,13 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("external_source");
 
+                    b.Property<string>("FieldSources")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("field_sources")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
@@ -320,6 +327,99 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasDatabaseName("ix_identification_rules_type_key");
 
                     b.ToTable("identification_rules", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ItemSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("linked_at");
+
+                    b.Property<DateTimeOffset?>("MissingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("missing_since");
+
+                    b.Property<string>("MissingStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("missing_status");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item_sources");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_item_sources_item_id");
+
+                    b.HasIndex("Source", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_item_sources_source_external_id");
+
+                    b.HasIndex("Source", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_item_sources_source_item_id");
+
+                    b.ToTable("item_sources", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SourcePrecedence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<string[]>("Sources")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("sources");
+
+                    b.Property<string>("TypeKey")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("type_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_source_precedence");
+
+                    b.HasIndex("TypeKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_source_precedence_type_key");
+
+                    b.ToTable("source_precedence", "cmdb");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.WorkItemLink", b =>
@@ -513,6 +613,16 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .HasConstraintName("fk_expiry_reminders_configuration_items_item_id");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ItemSource", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
+                        .WithMany("Sources")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_sources_configuration_items_item_id");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.WorkItemLink", b =>
                 {
                     b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
@@ -521,6 +631,11 @@ namespace Noetrum.Modules.Cmdb.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_work_item_links_configuration_items_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", b =>
+                {
+                    b.Navigation("Sources");
                 });
 #pragma warning restore 612, 618
         }

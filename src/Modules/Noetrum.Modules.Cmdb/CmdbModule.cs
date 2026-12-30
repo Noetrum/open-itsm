@@ -79,13 +79,13 @@ public static class CmdbModule
             .WithName("UpsertConfigurationItemByExternalId")
             .WithSummary("Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. "
                 + "If-Match is optional; the type can't change (409). When nothing is linked yet, the type's identification rules may find an unlinked item to link "
-                + "and replace (200); a rule matching several items or an already linked one is a 409. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag.")
+                + "and replace (200); a rule matching several items, or one linked to integrations the type's order of precedence doesn't name together with this one, is a 409. On a shared item, fields a higher source set are kept. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag.")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapPost("/items/external", CmdbEndpoints.UpsertBatch)
             .WithName("UpsertConfigurationItemsByExternalId")
             .WithSummary("Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. "
-                + "Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors).")
+                + "Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an existing item found by identification rules) or failed (with errors).")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapGet("/items/external", CmdbEndpoints.ListSynced)
@@ -121,8 +121,8 @@ public static class CmdbModule
 
         cmdb.MapDelete("/items/{id:guid}/external", CmdbEndpoints.UnlinkExternal)
             .WithName("UnlinkConfigurationItemExternalId")
-            .WithSummary("People only: detach an item from the integration that syncs it (for example one an identification rule linked by mistake). "
-                + "Requires If-Match; the item stays, and that external id's next sync creates or links an item anew.")
+            .WithSummary("People only: detach an item from an integration that syncs it (for example one an identification rule linked by mistake). "
+                + "When several do, name one in source. Requires If-Match; the item stays, and that external id's next sync creates or links an item anew.")
             .RequirePermission(CorePermissions.CmdbManage);
 
         cmdb.MapGet("/identification-rules", CmdbEndpoints.ListIdentificationRules)
@@ -145,6 +145,32 @@ public static class CmdbModule
             .WithName("DeleteIdentificationRules")
             .WithSummary("Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match.")
             .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapGet("/source-precedence", CmdbEndpoints.ListSourcePrecedence)
+            .WithName("ListSourcePrecedence")
+            .WithSummary("Types that declare their own order of precedence, which lets several integrations share an item and decides whose values win.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/source-precedence/{typeKey}", CmdbEndpoints.GetSourcePrecedence)
+            .WithName("GetSourcePrecedence")
+            .WithSummary("A type's effective order of precedence: its own (with an ETag) or its nearest ancestor's.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapPut("/source-precedence/{typeKey}", CmdbEndpoints.SetSourcePrecedence)
+            .WithName("SetSourcePrecedence")
+            .WithSummary("People only: declare a type's order of precedence, or replace it (then If-Match is required). Up to 10 sources, highest first: "
+                + "client:<client id> for an integration, or people. Integrations may share an item only when the order names all of them. Derived types inherit it.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapDelete("/source-precedence/{typeKey}", CmdbEndpoints.DeleteSourcePrecedence)
+            .WithName("DeleteSourcePrecedence")
+            .WithSummary("People only: remove a type's own order of precedence so it inherits its ancestors' again. Requires If-Match.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapGet("/sources", CmdbEndpoints.ListSources)
+            .WithName("ListConfigurationItemSources")
+            .WithSummary("The client ids of the integrations that sync at least one item.")
+            .RequirePermission(CorePermissions.CmdbRead);
 
         var commands = cmdb.MapGroup("/commands");
 

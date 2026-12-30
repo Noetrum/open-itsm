@@ -15,7 +15,7 @@ in each admin page's header).
 | [Service catalog](service-catalog.md) | What people can request, the questions asked, approval of requests |
 | [Change approval](change-approval.md) | Approval policies, stages, reminders and expiry |
 | [Automation](automation.md) | After-save and scheduled rules, the run log, safety limits |
-| [Configuration management (CMDB)](cmdb.md) | Configuration items, relationships, import, identification rules |
+| [Configuration management (CMDB)](cmdb.md) | Configuration items, relationships, import, identification rules, source precedence |
 | [Email and alerts](email-and-alerts.md) | Email intake, outgoing email, monitoring alerts |
 | [Integrations](integrations.md) | Integration clients, API keys, allowed networks and origins, webhooks, the event feed |
 | [Microsoft Entra connector](entra-connector.md) | Syncing people, managers and leavers from Microsoft Entra ID |

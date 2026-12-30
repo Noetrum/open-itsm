@@ -15,6 +15,7 @@ export const helpTopics = {
   serviceLevels: "service-levels.md",
   cmdbImport: "cmdb.md#bulk-import",
   cmdbIdentification: "cmdb.md#identification-rules",
+  cmdbPrecedence: "cmdb.md#source-precedence",
   integrations: "integrations.md#integration-clients",
   webhooks: "integrations.md#webhooks",
   types: "configuration.md#types",

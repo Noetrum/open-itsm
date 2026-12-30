@@ -515,7 +515,7 @@ export interface paths {
         };
         /** Integrations only: the item linked to this id in the calling integration's own system. */
         get: operations["GetConfigurationItemByExternalId"];
-        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). When nothing is linked yet, the type's identification rules may find an unlinked item to link and replace (200); a rule matching several items or an already linked one is a 409. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag. */
+        /** Integrations only: create (201) or replace (200) the item linked to this id in the calling integration's system. If-Match is optional; the type can't change (409). When nothing is linked yet, the type's identification rules may find an unlinked item to link and replace (200); a rule matching several items, or one linked to integrations the type's order of precedence doesn't name together with this one, is a 409. On a shared item, fields a higher source set are kept. Each sync records lastSeenAt (at most hourly when nothing changed), which changes the ETag. */
         put: operations["UpsertConfigurationItemByExternalId"];
         post?: never;
         delete?: never;
@@ -534,7 +534,7 @@ export interface paths {
         /** Integrations only: the items the calling integration syncs, up to 1000 a page, to compare with what its system has now. */
         get: operations["ListSyncedConfigurationItems"];
         put?: never;
-        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an unlinked item found by identification rules) or failed (with errors). */
+        /** Integrations only: upsert up to 100 items by external id, each as the single PUT without If-Match would. Mode Merge changes only the fields sent. Entries are independent; each result is created, updated, matched (an existing item found by identification rules) or failed (with errors). */
         post: operations["UpsertConfigurationItemsByExternalId"];
         delete?: never;
         options?: never;
@@ -621,7 +621,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** People only: detach an item from the integration that syncs it (for example one an identification rule linked by mistake). Requires If-Match; the item stays, and that external id's next sync creates or links an item anew. */
+        /** People only: detach an item from an integration that syncs it (for example one an identification rule linked by mistake). When several do, name one in source. Requires If-Match; the item stays, and that external id's next sync creates or links an item anew. */
         delete: operations["UnlinkConfigurationItemExternalId"];
         options?: never;
         head?: never;
@@ -659,6 +659,59 @@ export interface paths {
         post?: never;
         /** Remove a type's own identification rules so it inherits its ancestors' again. Requires If-Match. */
         delete: operations["DeleteIdentificationRules"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/source-precedence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Types that declare their own order of precedence, which lets several integrations share an item and decides whose values win. */
+        get: operations["ListSourcePrecedence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/source-precedence/{typeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A type's effective order of precedence: its own (with an ETag) or its nearest ancestor's. */
+        get: operations["GetSourcePrecedence"];
+        /** People only: declare a type's order of precedence, or replace it (then If-Match is required). Up to 10 sources, highest first: client:<client id> for an integration, or people. Integrations may share an item only when the order names all of them. Derived types inherit it. */
+        put: operations["SetSourcePrecedence"];
+        post?: never;
+        /** People only: remove a type's own order of precedence so it inherits its ancestors' again. Requires If-Match. */
+        delete: operations["DeleteSourcePrecedence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The client ids of the integrations that sync at least one item. */
+        get: operations["ListConfigurationItemSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3191,6 +3244,16 @@ export interface components {
             /** Format: uuid */
             id: null | string;
         };
+        CiSourceDto: {
+            source: string;
+            externalId: string;
+            /** Format: date-time */
+            linkedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            /** Format: date-time */
+            missingSince: null | string;
+        };
         /** @enum {unknown} */
         CiStatus: "Active" | "Inactive" | "Retired";
         ClientPermissionsDto: {
@@ -3230,6 +3293,10 @@ export interface components {
             lastSeenAt: null | string;
             /** Format: date-time */
             missingSince: null | string;
+            sources: components["schemas"]["CiSourceDto"][];
+            fieldSources: {
+                [key: string]: string;
+            };
         };
         ConfigurationItemPage: {
             items: components["schemas"]["ConfigurationItemSummaryDto"][];
@@ -4343,6 +4410,9 @@ export interface components {
             /** Format: uuid */
             managerId: null | string;
         };
+        SetSourcePrecedenceRequest: {
+            sources: null | string[];
+        };
         SlaCalendarDto: {
             key: string;
             name: string;
@@ -4390,6 +4460,13 @@ export interface components {
         SlaTimerKind: "Response" | "Resolution";
         /** @enum {unknown} */
         SlaTimerStatus: "Running" | "Paused" | "Met";
+        SourcePrecedenceDto: {
+            typeKey: string;
+            declaredOn: null | string;
+            sources: string[];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         /** @enum {unknown} */
         StateCategory: "New" | "Active" | "Pending" | "Resolved" | "Closed";
         SubmitCatalogRequest: {
@@ -6783,7 +6860,9 @@ export interface operations {
     };
     UnlinkConfigurationItemExternalId: {
         parameters: {
-            query?: never;
+            query?: {
+                source?: string;
+            };
             header?: {
                 "If-Match"?: string;
             };
@@ -6965,6 +7044,190 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSourcePrecedence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePrecedenceDto"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSourcePrecedence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePrecedenceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetSourcePrecedence: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSourcePrecedenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePrecedenceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSourcePrecedence: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                typeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListConfigurationItemSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */

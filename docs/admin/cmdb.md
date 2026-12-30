@@ -164,8 +164,32 @@ types inherit their ancestors' rules.
 
 - A rule matching exactly one unlinked item of the same type links it to the integration and replaces it.
 - A rule matching several items, or an item already linked to another integration, is refused (409) for a person to
-  sort out, rather than guessed.
+  sort out, rather than guessed. [Source precedence](#source-precedence) lets integrations share an item instead.
 - Nothing matching creates a new item.
 
-To detach an item from the integration that syncs it (for example one an identification rule claimed by mistake),
-use **Unlink** on the item.
+To detach an item from an integration that syncs it (for example one an identification rule claimed by mistake),
+use **Unlink** next to that integration on the item.
+
+### Source precedence
+
+When several systems know the same devices, an order of precedence (**Configuration items → Source precedence**,
+`cmdb.manage`) lets them share one item and decides whose values win. It belongs to a type, lists up to ten sources
+with the highest first, and derived types inherit it until they have their own. A source is an integration, by client id,
+or **People**.
+
+- **Sharing:** an integration joins an item that others already sync only when an identification rule matches it and the
+  order names that integration and all the others. Otherwise it's refused as before.
+- **Values:** when two sources send the same field, the higher one wins. A lower source fills in fields the higher ones
+  leave empty, and can clear only what it set itself. The item's page says who set each field when it isn't the same for all.
+- **People:** their edits are replaced by the next sync unless **People** is in the order; then integrations below it
+  leave those edits alone. To hand a field back to the integrations, clear it. A name or status can't be empty, so once a
+  person has changed one, only moving or removing **People** hands it back.
+- **Missing items:** an item counts as missing, and changes status, only once every integration that syncs it has reported it
+  missing. It then gets the status the highest of them asked for. Until then the others may replace the values of the one that lost it.
+- **Changing the order** rewrites nothing by itself. Values change as each integration next syncs, and the same goes for
+  the values of an integration that was unlinked.
+- **Without an order,** integrations that already share an item keep syncing it, the first linked first, but no more can join.
+- **Duplicates from before** the order was declared aren't merged: retire the extra item by hand.
+
+Name only integrations you trust with the type: even the lowest can fill empty fields, and keeps an item from
+counting as missing.

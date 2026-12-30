@@ -55,6 +55,14 @@ export function extensionValues(ext: Readonly<Record<string, unknown>>, hidden: 
   return result;
 }
 
+/** The server's limit on sources in an order of precedence. */
+export const precedenceLimit = 10;
+
+/** A source in an order of precedence or on a field, as people read it: "People" or an integration's client id. */
+export function sourceLabel(source: string): string {
+  return source === "people" ? "People" : source.replace(/^client:/, "");
+}
+
 export const identificationLimits = { rules: 5, fieldsPerRule: 3 } as const;
 
 /** Mirrors the server's checks of identification rules, so mistakes show before saving. Null when they're fine. */

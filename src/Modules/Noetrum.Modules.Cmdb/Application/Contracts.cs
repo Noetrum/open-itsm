@@ -6,9 +6,21 @@ namespace Noetrum.Modules.Cmdb.Application;
 
 public sealed record CiGroupDto(Guid Id, string Name);
 
-/// <param name="ExternalSource">The integration (client id) that syncs this item, if any.</param>
+/// <summary>An integration that syncs an item.</summary>
+/// <param name="Source">The integration's client id.</param>
+/// <param name="ExternalId">The item's id in its system.</param>
+/// <param name="MissingSince">When it reported that its system no longer has the item; null while it does.</param>
+public sealed record CiSourceDto(string Source, string ExternalId, DateTimeOffset LinkedAt, DateTimeOffset? LastSeenAt, DateTimeOffset? MissingSince);
+
+/// <param name="ExternalSource">The first integration (client id) linked of those that sync this item, if any.</param>
 /// <param name="ExternalId">The item's id in that integration's system.</param>
-/// <param name="MissingSince">When the integration reported that its system no longer has the item; null while it does.</param>
+/// <param name="LastSeenAt">When any of its integrations last sent it.</param>
+/// <param name="MissingSince">When the last of its integrations reported that its system no longer has the item; null while any still does.</param>
+/// <param name="Sources">Every integration that syncs the item, first linked first.</param>
+/// <param name="FieldSources">
+/// Who set each field that has a value: <c>name</c>, <c>description</c>, <c>status</c>, <c>ownerGroupId</c> or <c>ext.&lt;key&gt;</c> to
+/// <c>people</c> or <c>client:&lt;client id&gt;</c>. Fields the type's rules filled in aren't listed.
+/// </param>
 public sealed record ConfigurationItemDto(
     Guid Id,
     string TypeKey,
@@ -23,7 +35,9 @@ public sealed record ConfigurationItemDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LastSeenAt,
-    DateTimeOffset? MissingSince);
+    DateTimeOffset? MissingSince,
+    IReadOnlyList<CiSourceDto> Sources,
+    IReadOnlyDictionary<string, string> FieldSources);
 
 /// <summary>A configuration item in a list: everything but its extension fields.</summary>
 /// <param name="LastSeenAt">When the owning integration's sync last sent it; null for items no sync manages.</param>
@@ -91,5 +105,5 @@ public enum RelationshipDirection
 public sealed record LinkedWorkItemDto(Guid Id, string Number, string TypeKey, string Title, string Status, string StateCategory);
 
 /// <param name="Created"><c>true</c> when the upsert created the item.</param>
-/// <param name="Matched">An existing unlinked item was recognized by its type's identification rules and linked.</param>
+/// <param name="Matched">An existing unlinked item was recognized by its type's identification rules and linked, or one other integrations sync was joined.</param>
 public sealed record UpsertedConfigurationItem(VersionedConfigurationItem Item, bool Created, bool Matched = false);

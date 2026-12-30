@@ -39,7 +39,7 @@ public enum CiBatchUpsertOutcome
     Updated = 1,
     Failed = 2,
 
-    /// <summary>An existing unlinked item was recognized by its type's identification rules, linked and updated.</summary>
+    /// <summary>An existing item was recognized by its type's identification rules, linked and updated. Other integrations may sync it too.</summary>
     Matched = 3,
 }
 

@@ -307,6 +307,8 @@ several ways and mixed per environment:
 - **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
   and configuration from the device itself, directly or through a collector. They suit laptops that
   are rarely on the corporate network.
+- **Technology (decided):** the collector and agents are .NET single-file, cross-platform builds that
+  share one discovery protocol over the public API.
 - **API connectors:** no agent at all, for fleets already managed elsewhere (Jamf, Configuration
   Manager, AWS, Azure, GCP, VMware). Intune and Entra come earlier, in Phase 4.
 - **Security:** every collector and agent is a registered integration client with its own
@@ -318,8 +320,9 @@ several ways and mixed per environment:
   owns which attribute, and CIs that stop being seen are flagged as stale rather than deleted.
   Built so far: batch upserts by external id, a last-seen time per synced item with a stale filter
   (`seenBefore`) in the API and the CMDB page, and identification rules per type that link unlinked
-  items by their field values (refusing ambiguous matches and other integrations' items). Source
-  precedence per attribute is still to come.
+  items by their field values (refusing ambiguous matches), and an order of precedence per type that lets
+  several integrations share an item and decides whose value wins, field by field. Exceptions to the order for
+  single fields are still to come.
 - Everything is built on the public API and event feed, so customers and partners can write their
   own collectors.
 
@@ -342,9 +345,8 @@ Decisions that are deferred, to be revisited:
 - **Removing inherited fields.** Proposal: derived types can't remove inherited fields, only
   hide them on forms.
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
-- **Discovery agent technology.** Proposal: .NET single-file, cross-platform builds for the collector
-  and agents, sharing one discovery protocol over the public API. To be settled when Phase 5 starts,
-  along with packaging (MSI, pkg, deb/rpm, container) and update channels.
+- **Discovery packaging and updates.** How the collector and agents are packaged (MSI, pkg, deb/rpm,
+  container) and their update channels, to be settled when they're built.
 
 ## Contributing
 
