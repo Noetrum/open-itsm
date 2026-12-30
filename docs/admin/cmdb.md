@@ -168,7 +168,8 @@ read the CMDB, choose an owner or status, or touch anything that isn't hardware.
 - Identification rules compare items of exactly the same type. If you use your own types, such as `laptop`, have the tool report those.
 
 Noetrum's own [discovery collector](collector.md) works this way. For tools of your own, the
-[feature reference](../../README.md) has the requests. Agents for the devices themselves aren't built yet.
+[feature reference](../../README.md) has the requests. Agents that run on the devices themselves each
+[enrol for a key of their own](integrations.md#device-agents), which reports only that device. Noetrum's own agent isn't built yet.
 
 ### Identification rules
 

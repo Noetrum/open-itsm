@@ -60,6 +60,33 @@ public sealed record ApiKeyDto(
 /// <param name="Key">The full key. It is shown only in this response; store it in a secret manager.</param>
 public sealed record CreatedApiKeyDto(ApiKeyDto ApiKey, string Key);
 
+/// <param name="ExternalId">The device's id in the fleet's reports. It must stay the same for as long as the device exists.</param>
+/// <param name="Name">What people know the device by, such as its host name.</param>
+public sealed record EnrolAgentRequest(string? ExternalId, string? Name);
+
+/// <param name="ExternalId">The only device the key can report.</param>
+/// <param name="Key">The full key. It is shown only in this response; store it where only the agent can read it.</param>
+/// <param name="ExpiresAt">Renew the key before this time, or the device has to enrol again.</param>
+public sealed record AgentKeyDto(string ExternalId, string Key, DateTimeOffset ExpiresAt);
+
+public enum AgentStatus
+{
+    /// <summary>Enrolled, but its key hasn't been used yet.</summary>
+    Pending,
+    Active,
+
+    /// <summary>Its key ran out before it was renewed. The device can enrol again.</summary>
+    Expired,
+
+    /// <summary>Its key was stopped, and it can't enrol again until it's released.</summary>
+    Blocked,
+}
+
+public sealed record EnrolledAgentDto(Guid Id, string ExternalId, string Name, AgentStatus Status, DateTimeOffset EnrolledAt, DateTimeOffset? KeyExpiresAt);
+
+/// <param name="Next">Pass as <c>after</c> for the next page; null on the last one.</param>
+public sealed record EnrolledAgentPage(IReadOnlyList<EnrolledAgentDto> Items, Guid? Next);
+
 public sealed record Versioned<T>(T Value, uint Version);
 
 /// <param name="ClientId">The integration client that owns the webhook. It must hold events.read for anything to be sent.</param>

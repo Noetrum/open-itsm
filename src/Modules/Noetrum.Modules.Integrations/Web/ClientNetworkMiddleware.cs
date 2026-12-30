@@ -9,7 +9,8 @@ namespace Noetrum.Modules.Integrations.Web;
 
 /// <summary>
 /// Service principals (client-credentials tokens and API keys) must belong to a registered, enabled integration
-/// client and may only call from the networks allowed for it; otherwise they are rejected. People signing in
+/// client and may only call from the networks allowed for it; otherwise they are rejected. Device agents are also
+/// kept to the endpoints meant for them. People signing in
 /// through the web app are unaffected. Runs right after authentication, before rate limiting, permissions and
 /// idempotency, so a rejected call leaves no trace.
 /// </summary>
@@ -64,6 +65,18 @@ internal sealed class ClientNetworkMiddleware(
                     statusCode: StatusCodes.Status403Forbidden,
                     title: "Integration client not registered",
                     detail: "This integration client isn't registered or is disabled. An Integration Admin can register it.")
+                .ExecuteAsync(context);
+            return;
+        }
+
+        // Checked here rather than per endpoint, so agents are kept out of a new endpoint until someone lets them in.
+        if (AgentPrincipals.GetDevice(user) is { } device && context.GetEndpoint()?.Metadata.GetMetadata<AllowsAgentsMetadata>() is null)
+        {
+            Log.AgentEndpointDenied(logger, device, clientId, context.Request.Path);
+            await TypedResults.Problem(
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Not for agents",
+                    detail: "A device's key can only report that device and renew itself.")
                 .ExecuteAsync(context);
             return;
         }

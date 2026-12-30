@@ -37,6 +37,7 @@ dotnet eng/security/Noetrum.PenTest/bin/Debug/net10.0/Noetrum.PenTest.dll --root
 | `records` | Reach other people's tickets, notes, approvals and exports |
 | `escalation` | Gain roles or access through groups, integration clients, rules and stale accounts |
 | `keys` | Misuse API keys: from other networks, after revocation, beyond their limits |
+| `agents` | Report other devices with a device's key, or take over their enrolment |
 | `ssrf` | Make webhooks call internal addresses |
 | `input` | Break the server with text and parameters it doesn't expect |
 | `http` | Find missing headers, open CORS and error details |

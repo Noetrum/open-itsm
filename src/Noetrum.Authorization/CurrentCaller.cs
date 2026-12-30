@@ -6,7 +6,8 @@ namespace Noetrum.Authorization;
 
 /// <summary>Who is calling, what groups they're in, and what they may do. Used for record-level (row) checks.</summary>
 /// <param name="ClientId">For service principals, the normalized client id of the integration; otherwise null.</param>
-public sealed record Caller(string? Subject, bool IsServicePrincipal, IReadOnlySet<string> Groups, EffectivePermissions Permissions, string? ClientId = null)
+/// <param name="AgentDevice">For device agents, the external id of the only device they may report; otherwise null.</param>
+public sealed record Caller(string? Subject, bool IsServicePrincipal, IReadOnlySet<string> Groups, EffectivePermissions Permissions, string? ClientId = null, string? AgentDevice = null)
 {
     public static Caller Anonymous { get; } = new(null, false, new HashSet<string>(StringComparer.Ordinal), EffectivePermissions.None);
 }
@@ -39,6 +40,7 @@ internal sealed class HttpCurrentCaller(
             isServicePrincipal,
             groups,
             permissions,
-            isServicePrincipal && ServicePrincipals.GetClientId(user, settings) is { } clientId ? ServicePrincipals.NormalizeClientId(clientId) : null);
+            isServicePrincipal && ServicePrincipals.GetClientId(user, settings) is { } clientId ? ServicePrincipals.NormalizeClientId(clientId) : null,
+            AgentPrincipals.GetDevice(user));
     }
 }

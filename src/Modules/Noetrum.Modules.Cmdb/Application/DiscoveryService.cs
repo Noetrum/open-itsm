@@ -41,6 +41,12 @@ public sealed partial class DiscoveryService(
             return CmdbError.Invalid("devices", "Each external id may appear once per report.");
         }
 
+        if ((await currentCaller.GetAsync(cancellationToken)).AgentDevice is { } own && devices.Any(d => d?.ExternalId != own))
+        {
+            LogForeignDevice(logger, own, source);
+            return CmdbError.Forbidden("An agent's key can report only the device it was issued for.");
+        }
+
         var linkedTypes = await LinkedTypesAsync(source, ids, cancellationToken);
         var results = new CiBatchUpsertResult?[devices.Count];
         var entries = new List<(int Index, CiBatchUpsertEntry Entry)>();
@@ -194,4 +200,7 @@ public sealed partial class DiscoveryService(
 
     [LoggerMessage(EventId = 12050, Level = LogLevel.Information, Message = "{Source} reported {Count} devices, {Unusable} of them unusable")]
     private static partial void LogReport(ILogger logger, string source, int count, int unusable);
+
+    [LoggerMessage(EventId = 12055, Level = LogLevel.Warning, Message = "Refused a report from the agent of device {ExternalId} of {Source}: it names another device")]
+    private static partial void LogForeignDevice(ILogger logger, string externalId, string source);
 }

@@ -55,12 +55,26 @@ public sealed class EndpointAuthorizationCoverageTests
         var marked = endpoints.Where(e => e.Metadata.GetMetadata<ReturnsSecretMetadata>() is not null).Select(Name).Order(StringComparer.Ordinal);
         var returning = endpoints
             .Where(e => e.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Any(m =>
-                m.Type is { } type && (type == typeof(CreatedApiKeyDto) || type.GetProperty("Secret") is not null)))
+                m.Type is { } type && (type == typeof(CreatedApiKeyDto) || type == typeof(AgentKeyDto) || type.GetProperty("Secret") is not null)))
             .Select(Name).Order(StringComparer.Ordinal);
 
-        string[] expected = ["CreateApiKey", "CreateWebhook", "RotateWebhookSecret"];
+        string[] expected = ["CreateApiKey", "CreateWebhook", "EnrolAgent", "RenewAgentKey", "RotateWebhookSecret"];
         Assert.Equal(expected, marked);
         Assert.Equal(expected, returning);
+    }
+
+    /// <summary>An agent's key sits on a machine someone else controls. An endpoint added here must keep it to its own device.</summary>
+    [Fact]
+    public void Agents_reach_only_an_explicit_allowlist()
+    {
+        using var factory = new NoetrumFactory();
+
+        var open = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .Where(e => e.Metadata.GetMetadata<AllowsAgentsMetadata>() is not null)
+            .Select(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["RenewAgentKey", "ReportDiscoveredDevices"], open);
     }
 
     [Fact]

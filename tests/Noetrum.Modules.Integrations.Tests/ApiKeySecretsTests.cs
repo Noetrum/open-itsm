@@ -26,6 +26,16 @@ public sealed class ApiKeySecretsTests
         Assert.All(keys, k => Assert.True(ApiKeySecrets.TryParse(k.Key, out _, out var secret) && Convert.FromBase64String(ToBase64(secret)).Length == 32));
     }
 
+    [Fact]
+    public void Agents_have_a_marker_of_their_own()
+    {
+        var (key, prefix, _) = ApiKeySecrets.Generate(ApiKeySecrets.AgentMarker);
+
+        Assert.StartsWith($"na_{prefix}_", key, StringComparison.Ordinal);
+        Assert.True(ApiKeySecrets.TryParse(key, out var parsed, out _));
+        Assert.Equal(prefix, parsed);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

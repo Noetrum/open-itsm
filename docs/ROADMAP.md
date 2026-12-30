@@ -308,14 +308,15 @@ several ways and mixed per environment:
   relaying are still to come.
 - **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
   and configuration from the device itself, directly or through a collector. They suit laptops that
-  are rarely on the corporate network.
+  are rarely on the corporate network. Built so far: enrolment, which gives every device a key that reports only itself.
+  The agents are still to come.
 - **Technology (decided):** the collector and agents are .NET single-file, cross-platform builds that
   share one discovery protocol over the public API. The protocol is built for hardware: devices are reported as
   facts, with a permission that allows nothing else. Installed software is still to come.
 - **API connectors:** no agent at all, for fleets already managed elsewhere (Jamf, Configuration
   Manager, AWS, Azure, GCP, VMware). Intune and Entra come earlier, in Phase 4.
-- **Security:** every collector and agent is a registered integration client with its own
-  credential, network allow list and a narrow discovery permission. Scan credentials stay on
+- **Security:** every collector and every fleet of agents is a registered integration client with a network
+  allow list and a narrow discovery permission, and every device has a credential of its own. Scan credentials stay on
   premises and are never sent to the server. Agent builds and updates are signed, and the
   administrator controls when updates roll out.
 - **Reconciliation:** identification rules (serial number, MAC address, cloud resource id) match

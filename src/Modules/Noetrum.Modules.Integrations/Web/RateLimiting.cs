@@ -14,7 +14,7 @@ namespace Noetrum.Modules.Integrations.Web;
 
 /// <summary>
 /// Fixed one-minute windows per caller on <c>/api</c>: integration clients by client id (their own limit or the
-/// default), people by subject, and unauthenticated callers by address. Runs after authentication and the
+/// default), device agents each on their own, people by subject, and unauthenticated callers by address. Runs after authentication and the
 /// client network check, so it knows who is calling.
 /// </summary>
 internal static class RateLimiting
@@ -36,6 +36,11 @@ internal static class RateLimiting
         // The limit is part of the key, so a changed limit takes effect on the client's next request.
         if (context.Features.Get<IntegrationClientFeature>() is { } feature)
         {
+            if (AgentPrincipals.GetDevice(context.User) is { } device)
+            {
+                return PerMinute($"agent:{feature.Client.ClientId}:{device}:{limits.AgentPerMinute}", limits.AgentPerMinute);
+            }
+
             var limit = feature.Client.RateLimitPerMinute ?? limits.ClientPerMinute;
             return PerMinute($"client:{feature.Client.ClientId}:{limit}", limit);
         }

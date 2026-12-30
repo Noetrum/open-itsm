@@ -6,16 +6,20 @@ import {
   useAddAllowedNetwork,
   useAllowedNetworks,
   useApiKeys,
+  useBlockAgent,
   useClientPermissions,
   useCreateApiKey,
   useDeleteIntegrationClient,
+  useEnrolledAgents,
   useIntegrationClient,
   usePermissionCatalog,
+  useReleaseAgent,
   useRemoveAllowedNetwork,
   useRevokeApiKey,
   useSetClientPermissions,
   useUpdateIntegrationClient,
   type CreatedApiKey,
+  type EnrolledAgent,
   type IntegrationClient,
 } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
@@ -418,7 +422,124 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
   );
 }
 
-/** One integration client: its details, permissions, allowed networks and API keys. */
+const agentStatus: Record<EnrolledAgent["status"], { label: string; tone?: "success" | "danger" }> = {
+  Pending: { label: "Not reported yet" },
+  Active: { label: "Active", tone: "success" },
+  Expired: { label: "Expired" },
+  Blocked: { label: "Blocked", tone: "danger" },
+};
+
+function AgentsCard({ client }: { client: IntegrationClient }) {
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const agents = useEnrolledAgents(client.clientId, search);
+  const block = useBlockAgent(client.clientId);
+  const release = useReleaseAgent(client.clientId);
+  const items = agents.data?.pages.flatMap((p) => p.items) ?? [];
+  const busy = block.isPending || release.isPending;
+
+  // Most clients aren't fleets of agents. One that was still shows its devices.
+  if (!client.permissions.includes("agents.enrol") && items.length === 0 && search === "") return null;
+
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-medium">Enrolled devices</h2>
+      <p className="text-sm text-muted-foreground">
+        Devices whose agents enrolled with a key limited to <code>agents.enrol</code>. Each reports only itself, with a key of its own.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSearch(draft.trim());
+        }}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="agent-search">Name or id</Label>
+          <Input id="agent-search" type="search" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        </div>
+        <Button type="submit" variant="outline">
+          Find devices
+        </Button>
+      </form>
+      {agents.isPending ? (
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+      ) : agents.isError ? (
+        <ErrorText error={agents.error} />
+      ) : items.length === 0 ? (
+        <p className="text-sm">{search ? "No devices match." : "No devices yet."}</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Id</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Enrolled</TableHead>
+              <TableHead>Key expires</TableHead>
+              <TableHead><span className="sr-only">Actions</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((a) => (
+              <TableRow key={a.id}>
+                <TableCell>{a.name}</TableCell>
+                <TableCell>
+                  <code className="text-xs break-all">{a.externalId}</code>
+                </TableCell>
+                <TableCell>
+                  <Badge tone={agentStatus[a.status]?.tone}>{agentStatus[a.status]?.label ?? a.status}</Badge>
+                </TableCell>
+                <TableCell className="text-xs">{dateFormat.format(new Date(a.enrolledAt))}</TableCell>
+                <TableCell className="text-xs">{a.keyExpiresAt ? dateFormat.format(new Date(a.keyExpiresAt)) : "–"}</TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    {a.status !== "Blocked" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        aria-label={`Block ${a.name}`}
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(`Block ${a.name}? Its key stops at once, and it can't enrol again until you release it.`)) block.mutate(a.id);
+                        }}
+                      >
+                        Block
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Release ${a.name}`}
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(`Release ${a.name}? Its key stops at once, and it can enrol again. Its configuration item stays.`)) release.mutate(a.id);
+                      }}
+                    >
+                      Release
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {agents.hasNextPage && (
+        <div>
+          <Button variant="outline" size="sm" disabled={agents.isFetchingNextPage} onClick={() => void agents.fetchNextPage()}>
+            {agents.isFetchingNextPage ? "Loading…" : "Load more"}
+          </Button>
+        </div>
+      )}
+      <ErrorText error={block.error} />
+      <ErrorText error={release.error} />
+    </Card>
+  );
+}
+
+/** One integration client: its details, permissions, allowed networks, API keys and enrolled devices. */
 export function IntegrationClientPage({ clientId }: { clientId: string }) {
   const client = useIntegrationClient(clientId);
 
@@ -445,6 +566,7 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
           <PermissionsCard client={client.data.client} />
           <NetworksCard clientId={clientId} />
           <ApiKeysCard client={client.data.client} />
+          <AgentsCard client={client.data.client} />
         </>
       )}
     </section>
