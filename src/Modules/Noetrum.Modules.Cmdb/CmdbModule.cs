@@ -178,7 +178,9 @@ public static class CmdbModule
         devices.MapPost("/", DiscoveryEndpoints.Report)
             .WithName("ReportDiscoveredDevices")
             .WithSummary("Integrations only: report up to 100 devices as they are now. Each is created, updated, matched (an existing item found by identification rules) or failed "
-                + "(with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored.");
+                + "(with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored. "
+                + "An agent's key can report its own device only.")
+            .AllowAgents();
 
         devices.MapGet("/", DiscoveryEndpoints.List)
             .WithName("ListDiscoveredDevices")

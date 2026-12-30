@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Schemas } from "./client";
 
 export type IntegrationClient = Schemas["IntegrationClientDto"];
 export type ApiKey = Schemas["ApiKeyDto"];
 export type CreatedApiKey = Schemas["CreatedApiKeyDto"];
+export type EnrolledAgent = Schemas["EnrolledAgentDto"];
 export type AllowedNetwork = Schemas["AllowedNetworkDto"];
 export type PermissionInfo = Schemas["PermissionDto"];
 
@@ -118,6 +119,43 @@ export function useRevokeApiKey(clientId: string) {
   return useMutation({
     mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/integrations/clients/{clientId}/api-keys/{id}", { params: { path: { clientId, id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
+  });
+}
+
+/** The devices whose agents enrolled with a client, newest first. */
+export function useEnrolledAgents(clientId: string, search: string) {
+  return useInfiniteQuery({
+    queryKey: [...keys.client(clientId), "agents", { search }],
+    placeholderData: keepPreviousData,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(
+        await api.GET("/api/v1/integrations/clients/{clientId}/agents", {
+          params: { path: { clientId }, query: { search: search || undefined, after: pageParam } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (page) => page.next ?? undefined,
+  });
+}
+
+/** Stops a device's key and keeps the device from enrolling again. */
+export function useBlockAgent(clientId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      ensureOk(await api.POST("/api/v1/integrations/clients/{clientId}/agents/{id}/block", { params: { path: { clientId, id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [...keys.client(clientId), "agents"] }),
+  });
+}
+
+/** Forgets a device, so it can enrol again. */
+export function useReleaseAgent(clientId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      ensureOk(await api.DELETE("/api/v1/integrations/clients/{clientId}/agents/{id}", { params: { path: { clientId, id } } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [...keys.client(clientId), "agents"] }),
   });
 }
 

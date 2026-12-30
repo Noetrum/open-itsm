@@ -18,6 +18,8 @@ public sealed class IntegrationsDbContext(DbContextOptions<IntegrationsDbContext
 
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
+    public DbSet<EnrolledAgent> Agents => Set<EnrolledAgent>();
+
     public DbSet<PublishedEvent> Events => Set<PublishedEvent>();
 
     public DbSet<WebhookSubscription> Webhooks => Set<WebhookSubscription>();
@@ -76,6 +78,24 @@ public sealed class IntegrationsDbContext(DbContextOptions<IntegrationsDbContext
             key.HasIndex(k => k.Prefix).IsUnique();
             key.HasIndex(k => k.IntegrationClientId);
             key.HasOne<IntegrationClient>().WithMany().HasForeignKey(k => k.IntegrationClientId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EnrolledAgent>(agent =>
+        {
+            agent.ToTable("agents");
+            agent.HasKey(a => a.Id);
+            agent.Property(a => a.Id).ValueGeneratedNever();
+            agent.Property(a => a.ExternalId).HasMaxLength(EnrolledAgent.ExternalIdMaxLength);
+            agent.Property(a => a.Name).HasMaxLength(EnrolledAgent.NameMaxLength);
+            agent.Property(a => a.KeyPrefix).HasMaxLength(ApiKeySecrets.PrefixLength);
+            agent.Property(a => a.KeyHash).HasMaxLength(32);
+            agent.Property(a => a.NextKeyPrefix).HasMaxLength(ApiKeySecrets.PrefixLength);
+            agent.Property(a => a.NextKeyHash).HasMaxLength(32);
+            agent.Property(a => a.Version).IsRowVersion();
+            agent.HasIndex(a => new { a.IntegrationClientId, a.ExternalId }).IsUnique();
+            agent.HasIndex(a => a.KeyPrefix).IsUnique();
+            agent.HasIndex(a => a.NextKeyPrefix).IsUnique();
+            agent.HasOne<IntegrationClient>().WithMany().HasForeignKey(a => a.IntegrationClientId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PublishedEvent>(evt =>

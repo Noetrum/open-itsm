@@ -155,6 +155,88 @@ namespace Noetrum.Modules.Integrations.Data.Migrations
                     b.ToTable("api_keys", "integrations");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.EnrolledAgent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("BlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blocked_at");
+
+                    b.Property<DateTimeOffset>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_id");
+
+                    b.Property<Guid>("IntegrationClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integration_client_id");
+
+                    b.Property<DateTimeOffset?>("KeyExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("key_expires_at");
+
+                    b.Property<byte[]>("KeyHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("key_hash");
+
+                    b.Property<string>("KeyPrefix")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("key_prefix");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("NextKeyExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_key_expires_at");
+
+                    b.Property<byte[]>("NextKeyHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea")
+                        .HasColumnName("next_key_hash");
+
+                    b.Property<string>("NextKeyPrefix")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("next_key_prefix");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agents");
+
+                    b.HasIndex("KeyPrefix")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agents_key_prefix");
+
+                    b.HasIndex("NextKeyPrefix")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agents_next_key_prefix");
+
+                    b.HasIndex("IntegrationClientId", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agents_integration_client_id_external_id");
+
+                    b.ToTable("agents", "integrations");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.IntegrationClient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -548,6 +630,16 @@ namespace Noetrum.Modules.Integrations.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_api_keys_clients_integration_client_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.EnrolledAgent", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Integrations.Domain.IntegrationClient", null)
+                        .WithMany()
+                        .HasForeignKey("IntegrationClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agents_clients_integration_client_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.WebhookDelivery", b =>

@@ -60,6 +60,33 @@ internal static partial class Log
     [LoggerMessage(EventId = 7026, Level = LogLevel.Warning, Message = "Denied issuing a privileged API key for integration client {ClientId}")]
     public static partial void ApiKeyDenied(ILogger logger, string clientId);
 
+    [LoggerMessage(EventId = 7040, Level = LogLevel.Information, Message = "Device {ExternalId} enrolled with integration client {ClientId}; its key {KeyPrefix} expires {ExpiresAt}")]
+    public static partial void AgentEnrolled(ILogger logger, string externalId, string clientId, string keyPrefix, DateTimeOffset expiresAt);
+
+    [LoggerMessage(EventId = 7041, Level = LogLevel.Warning, Message = "Refused to enrol device {ExternalId} with integration client {ClientId}: {Reason}")]
+    public static partial void EnrolmentRefused(ILogger logger, string externalId, string clientId, string reason);
+
+    [LoggerMessage(EventId = 7042, Level = LogLevel.Warning, Message = "Refused an enrolment with integration client {ClientId}: its credential holds more than the enrolment permission")]
+    public static partial void EnrolmentKeyTooBroad(ILogger logger, string clientId);
+
+    [LoggerMessage(EventId = 7043, Level = LogLevel.Warning, Message = "Refused an enrolment with integration client {ClientId}: it has {Limit} devices already")]
+    public static partial void TooManyAgents(ILogger logger, string clientId, int limit);
+
+    [LoggerMessage(EventId = 7044, Level = LogLevel.Information, Message = "Device {ExternalId} of integration client {ClientId} renewed its key: {KeyPrefix} expires {ExpiresAt}")]
+    public static partial void AgentKeyRenewed(ILogger logger, string externalId, string clientId, string keyPrefix, DateTimeOffset expiresAt);
+
+    [LoggerMessage(EventId = 7045, Level = LogLevel.Warning, Message = "Device {ExternalId} of integration client {ClientId} was {Change}")]
+    public static partial void AgentChanged(ILogger logger, string externalId, string clientId, string change);
+
+    [LoggerMessage(EventId = 7046, Level = LogLevel.Information, Message = "A device of integration client {ClientId} changed concurrently; rejected a stale write")]
+    public static partial void AgentConflict(ILogger logger, string clientId);
+
+    [LoggerMessage(EventId = 7047, Level = LogLevel.Debug, Message = "Authenticated device {ExternalId} of integration client {ClientId} with key {KeyPrefix}")]
+    public static partial void AgentAccepted(ILogger logger, string externalId, string clientId, string keyPrefix);
+
+    [LoggerMessage(EventId = 7048, Level = LogLevel.Warning, Message = "Rejected device {ExternalId} of integration client {ClientId} on {Path}: agents may not call it")]
+    public static partial void AgentEndpointDenied(ILogger logger, string externalId, string? clientId, PathString path);
+
     [LoggerMessage(EventId = 7030, Level = LogLevel.Information, Message = "Webhook {WebhookId} of integration client {ClientId} {Change}")]
     public static partial void WebhookChanged(ILogger logger, Guid webhookId, string clientId, string change);
 
