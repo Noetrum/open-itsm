@@ -1,23 +1,16 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ApiError } from "./api/client";
 import { AuthProvider } from "./auth/AuthProvider";
 import { initUserManager, silentCallbackPath } from "./auth/userManager";
 import { loadConfig } from "./config";
+import { createQueryClient } from "./api/queryClient";
 import { setDocsBaseUrl } from "./help/helpTopics";
 import "./index.css";
 import { router } from "./routes/router";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Client errors (403, 404, ...) won't fix themselves; only retry transient failures.
-      retry: (failures, error) => failures < 2 && !(error instanceof ApiError && error.status < 500),
-    },
-  },
-});
+const queryClient = createQueryClient();
 
 async function start(root: HTMLElement): Promise<void> {
   const config = await loadConfig();

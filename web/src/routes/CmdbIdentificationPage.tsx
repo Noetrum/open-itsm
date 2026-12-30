@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Select } from "@/components/ui/input";
+import { confirmAction } from "@/components/ui/confirm";
 
 /** Field types the server accepts in rules: values that single out one item. */
 const identifyingFieldTypes = new Set(["Text", "WholeNumber", "Number", "Choice", "Reference"]);
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+const selectClass = "w-fit min-w-40";
 
 interface FieldOption {
   key: string;
@@ -69,7 +72,7 @@ function RulesEditor({ typeKey, effective, etag, fields, canManage }: { typeKey:
             {canManage ? (
               <>
                 {Array.from({ length: identificationLimits.fieldsPerRule }, (_, slot) => (
-                  <select
+                  <Select
                     key={slot}
                     aria-label={`Rule ${index + 1} field ${slot + 1}`}
                     className={selectClass}
@@ -86,7 +89,7 @@ function RulesEditor({ typeKey, effective, etag, fields, canManage }: { typeKey:
                         {f.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 ))}
                 <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move rule ${index + 1} up`}>
                   ↑
@@ -117,8 +120,8 @@ function RulesEditor({ typeKey, effective, etag, fields, canManage }: { typeKey:
               variant="ghost"
               className="ml-auto"
               disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm(`Remove ${typeKey}'s own rules? It then uses its parent types' rules, if any.`)) remove.mutate(etag);
+              onClick={async () => {
+                if (await confirmAction({ title: `Remove ${typeKey}'s own rules?`, description: "It then uses its parent types' rules, if any.", action: "Use inherited rules" })) remove.mutate(etag);
               }}
             >
               Use inherited rules
@@ -157,20 +160,20 @@ export function CmdbIdentificationPage() {
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Identification rules <HelpLink topic="cmdbIdentification" /></h1>
+        <PageTitle>Identification rules <HelpLink topic="cmdbIdentification" /></PageTitle>
         <Link to="/cmdb" className="text-sm underline-offset-4 hover:underline">
           Configuration items
         </Link>
       </div>
       <Card className="grid gap-1.5 sm:max-w-sm">
         <Label htmlFor="identification-type">Type</Label>
-        <select id="identification-type" className={selectClass} value={typeKey} onChange={(e) => setPicked(e.target.value)}>
+        <Select id="identification-type" className={selectClass} value={typeKey} onChange={(e) => setPicked(e.target.value)}>
           {ciTypes.map((t) => (
             <option key={t.key} value={t.key}>
               {t.name}
             </option>
           ))}
-        </select>
+        </Select>
         <p className="text-xs text-muted-foreground">Types derived from this one use its rules until they declare their own.</p>
       </Card>
       {types.isError && <ErrorText error={types.error} />}

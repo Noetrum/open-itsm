@@ -31,6 +31,7 @@ export function useValueList(key: string | null) {
 export function useSaveValueList() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Value list saved." },
     mutationFn: async ({ key, list, existing }: { key: string; list: SaveValueList; existing?: { etag: string | undefined } }) =>
       existing === undefined
         ? unwrap(await api.POST("/api/v1/lists", { body: { key, ...list } }))
@@ -42,6 +43,7 @@ export function useSaveValueList() {
 export function useDeleteValueList() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Value list deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/lists/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -54,6 +56,7 @@ export function useDeleteValueList() {
 export function useCreateType() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Type created." },
     mutationFn: async (request: CreateTypeRequest) => unwrap(await api.POST("/api/v1/types", { body: request })),
     onSuccess: () => refreshConfiguration(queryClient),
   });
@@ -62,6 +65,7 @@ export function useCreateType() {
 export function useAddField(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Field added." },
     mutationFn: async (request: AddFieldRequest) => unwrap(await api.POST("/api/v1/types/{key}/fields", { params: { path: { key: typeKey } }, body: request })),
     onSuccess: () => refreshConfiguration(queryClient),
   });
@@ -86,6 +90,7 @@ export function useTypeDefinition(typeKey: string) {
 export function useUpdateType(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Type saved." },
     mutationFn: async ({ request, etag }: { request: UpdateTypeRequest; etag: string | undefined }) =>
       unwrap(await api.PUT("/api/v1/types/{key}/definition", { params: { path: { key: typeKey }, header: { "If-Match": etag } }, body: request })),
     onSuccess: () => refreshConfiguration(queryClient),
@@ -106,6 +111,7 @@ export function useField(typeKey: string, fieldKey: string) {
 export function useUpdateField(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Field saved." },
     mutationFn: async ({ field, etag }: { field: AddFieldRequest; etag: string | undefined }) =>
       unwrap(
         await api.PUT("/api/v1/types/{key}/fields/{fieldKey}", {
@@ -144,6 +150,7 @@ export function useLifecycle(typeKey: string) {
 export function useSetLifecycle(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Lifecycle saved." },
     mutationFn: async ({ lifecycle, etag }: { lifecycle: SetLifecycle; etag: string | undefined }) =>
       unwrap(await api.PUT("/api/v1/types/{key}/lifecycle", { params: { path: { key: typeKey }, header: { "If-Match": etag } }, body: lifecycle })),
     onSuccess: () => refreshConfiguration(queryClient),
@@ -153,6 +160,7 @@ export function useSetLifecycle(typeKey: string) {
 export function useDeleteLifecycle(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Lifecycle removed." },
     mutationFn: async ({ etag }: { etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/types/{key}/lifecycle", { params: { path: { key: typeKey }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -195,6 +203,7 @@ export function useRule(typeKey: string, ruleKey: string | null) {
 export function useSaveRule(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Rule saved." },
     mutationFn: async ({ rule, existing }: { rule: AddRuleRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) {
         unwrap(await api.POST("/api/v1/types/{key}/rules", { params: { path: { key: typeKey } }, body: rule }));
@@ -221,6 +230,7 @@ export function useSaveRule(typeKey: string) {
 export function useDeleteRule(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Rule deleted." },
     mutationFn: async (ruleKey: string) => {
       const { etag } = await readRule(typeKey, ruleKey);
       const result = await api.DELETE("/api/v1/types/{key}/rules/{ruleKey}", { params: { path: { key: typeKey, ruleKey }, header: { "If-Match": etag } } });

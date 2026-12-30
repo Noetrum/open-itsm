@@ -1,4 +1,7 @@
+import { CirclePlus, Lock, MessageSquare, Pencil, type LucideIcon } from "lucide-react";
 import type { TimelineEntry } from "@/api/queries";
+import { RelativeTime } from "@/lib/RelativeTime";
+import { cn } from "@/lib/utils";
 import { displayItil, type CoreField } from "./itilModel";
 import { displayValue, fieldLabel, isEmptyValue } from "./timelineText";
 
@@ -56,27 +59,40 @@ function ChangeLine({ change, extLabels, coreFields }: { change: Change } & Labe
   );
 }
 
+/** The entry's mark on the line that runs down the timeline. */
+function Marker({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("absolute top-1 left-0 grid size-7 place-items-center rounded-full border bg-background text-muted-foreground", className)}>
+      <Icon className="size-3.5" />
+    </span>
+  );
+}
+
 function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labels) {
-  const when = <time dateTime={entry.occurredAt}>{dateFormat.format(new Date(entry.occurredAt))}</time>;
+  const when = <RelativeTime iso={entry.occurredAt} />;
   const who = <span className="font-medium">{entry.actor.displayName}</span>;
 
   if (entry.kind === "Note" && entry.note) {
     const internal = entry.note.visibility !== "Public";
     return (
-      <li className={internal ? "rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-700/60 dark:bg-amber-950/40" : "rounded-md border border-border bg-background p-3"}>
+      <li className="relative pl-10">
+        <Marker icon={internal ? Lock : MessageSquare} className={internal ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950 dark:text-amber-200" : "border-primary/40 text-primary"} />
+        <div className={internal ? "rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-700/60 dark:bg-amber-950/40" : "rounded-md border border-border bg-background p-3 shadow-xs"}>
         <div className="mb-1 flex flex-wrap items-center gap-2 text-sm">
           {who}
           <span className="text-muted-foreground">{internal ? "added an internal note" : "replied"}</span>
           <span className="ml-auto text-xs text-muted-foreground">{when}</span>
         </div>
         {/* Rendered as text: note bodies are never interpreted as HTML or markdown. */}
-        <p className="whitespace-pre-wrap text-sm">{entry.note.body}</p>
+        <p className="text-sm break-words whitespace-pre-wrap">{entry.note.body}</p>
+        </div>
       </li>
     );
   }
 
   return (
-    <li className="px-3 py-1">
+    <li className="relative py-1.5 pl-10">
+      <Marker icon={entry.kind === "Created" ? CirclePlus : Pencil} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {who}
         <span className="text-muted-foreground">{entry.kind === "Created" ? "created this" : "changed"}</span>
@@ -98,7 +114,7 @@ function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labe
 export function Timeline({ entries, extLabels, coreFields = [] }: { entries: TimelineEntry[]; extLabels: Record<string, string>; coreFields?: readonly CoreField[] }) {
   if (entries.length === 0) return <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>;
   return (
-    <ol aria-label="Timeline" className="grid gap-3">
+    <ol aria-label="Timeline" className="relative grid gap-4 before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-px before:bg-border">
       {entries
         .filter((entry) => entry.kind === "Note" || entry.kind === "Created" || entry.kind === "Changed")
         .map((entry) => (

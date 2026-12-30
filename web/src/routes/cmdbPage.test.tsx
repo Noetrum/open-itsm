@@ -123,8 +123,8 @@ describe("running a command on configuration items", () => {
   it("runs on the ticked items after a check, warns about synced ones and lists the skipped", async () => {
     const user = userEvent.setup();
     await renderWithRouter(<Page />);
-    await user.click(await screen.findByLabelText("Tick every configuration item shown"));
-    await user.click(screen.getByRole("button", { name: "Run a command (2 ticked)" }));
+    await user.click(await screen.findByLabelText("Select every configuration item shown"));
+    await user.click(screen.getByRole("button", { name: "Run a command (2 selected)" }));
     await user.selectOptions(screen.getByLabelText("Command"), "Server: Retire");
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(state.previewed).toHaveBeenCalledWith({ key: "retire", target: ["ci-1", "ci-2"] });
@@ -140,9 +140,9 @@ describe("running a command on configuration items", () => {
   it("runs on everything the list shows, and forgets ticks when the list changes", async () => {
     const user = userEvent.setup();
     await renderWithRouter(<Page initial={{ type: "server", expiring: true }} />);
-    await user.click(await screen.findByLabelText("Tick web-01"));
+    await user.click(await screen.findByLabelText("Select web-01"));
     await user.selectOptions(screen.getByLabelText("Status"), "Active");
-    expect(screen.getByLabelText("Tick web-01")).not.toBeChecked();
+    expect(screen.getByLabelText("Select web-01")).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Run a command" }));
     await user.selectOptions(screen.getByLabelText("Command"), "Server: Retire");
     await user.click(screen.getByRole("button", { name: "Check" }));
@@ -154,7 +154,7 @@ describe("running a command on configuration items", () => {
     await renderWithRouter(<Page />);
     expect(await screen.findByText("web-01")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Run a command/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Tick web-01")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Select web-01")).not.toBeInTheDocument();
   });
 });
 

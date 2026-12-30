@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/input";
 import { canEditValue, commandPatch, incompleteRow, withRowValue, type PatchDialect, type PatchRow } from "./patchRows";
 import { PatchValueInput } from "./PatchValueInput";
+import { ErrorMessage } from "@/components/ui/states";
 
 interface PatchBuilderProps {
   typeKey: string;
@@ -69,9 +70,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
     <fieldset className="grid gap-2 text-sm">
       <legend className="mb-1.5">Fields to set</legend>
       {type.isError && (
-        <p role="alert" className="text-destructive">
-          {type.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void type.refetch()}>{type.error.message}</ErrorMessage>
       )}
       {rows.length === 0 && <p className="text-muted-foreground">{dialect.emptyText}</p>}
       {rows.length > 0 && (

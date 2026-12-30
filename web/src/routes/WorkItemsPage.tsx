@@ -1,3 +1,4 @@
+import { Download, SearchX, SlidersHorizontal, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { exportWorkItems, useDeleteView, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,11 @@ import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
 import { stateCategories } from "./filters";
 import { WorkItemsTable } from "./WorkItemsTable";
+import { confirmAction } from "@/components/ui/confirm";
+import { DisclosureMenu, menuLink } from "@/components/DisclosureMenu";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { cn } from "@/lib/utils";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 
 /** What a saved view of everything holds; the address leaves it out. */
 const everything = filterToSave(emptyCriteria, undefined);
@@ -42,6 +48,7 @@ function ExportButton({ filter, search, sort }: { filter: string | undefined; se
             .finally(() => setBusy(false));
         }}
       >
+        <Download aria-hidden="true" />
         {busy ? "Exporting…" : "Export CSV"}
       </Button>
       {error && (
@@ -77,6 +84,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const advanced = builderOpenAt === builderKey || (parsed === null && !me.isPending);
   const [searchKey, expectSearch] = useResetKey(search);
   const [naming, setNaming] = useState(false);
+  // Only on small screens, where they would push the list out of sight.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [name, setName] = useState("");
 
   useEffect(() => rememberListSearch(address), [address]);
@@ -153,23 +162,47 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
     );
   }
 
+  async function removeView(view: SavedView) {
+    if (await confirmAction({ title: `Delete the view "${view.name}"?`, description: "The work items in it aren't affected.", action: "Delete view" })) {
+      deleteView.mutate(view.id, { onSuccess: () => apply(undefined) });
+    }
+  }
+
+  function clearFilters() {
+    setBuilderOpenAt(null);
+    change({ filter: undefined, q: undefined, view: undefined });
+  }
+
+  const chips = [
+    search !== "" && { label: `Search: ${search}`, remove: () => change({ q: undefined }) },
+    criteria.stateCategory !== "" && { label: `State: ${criteria.stateCategory}`, remove: () => update({ stateCategory: "" }) },
+    criteria.coreType !== "" && { label: `Type: ${coreTypeOptions.find((o) => o.key === criteria.coreType)?.label ?? criteria.coreType}`, remove: () => update({ coreType: "" }) },
+    criteria.priority !== "" && { label: `Priority: P${criteria.priority}`, remove: () => update({ priority: "" }) },
+    criteria.assignee !== "" && { label: criteria.assignee === "me" ? "Assigned to me" : "Unassigned", remove: () => update({ assignee: "" }) },
+    criteria.updated !== "" && { label: `Updated: ${(updatedOptions.find((o) => o.key === criteria.updated)?.label ?? "").toLowerCase()}`, remove: () => update({ updated: "" }) },
+  ].filter((c) => c !== false);
+  const narrowed = search !== "" || filter !== undefined;
+
   return (
     <section className="grid gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Work items</h1>
-        <div className="flex flex-wrap items-end gap-3">
-          <SearchBox key={searchKey} initial={search} onSearch={runSearch} />
-          {canRunCommands && (
-            <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
-              Run a command{ticked.length > 0 && ` (${ticked.length} ticked)`}
-            </Button>
-          )}
-          <ExportButton filter={filter} search={search || undefined} sort={sort} />
-          <NewWorkItemMenu />
-        </div>
-      </div>
+      <PageHeader
+        title="Work items"
+        actions={
+          <>
+            {canRunCommands && (
+              <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+                <Terminal aria-hidden="true" />
+                Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
+              </Button>
+            )}
+            <ExportButton filter={filter} search={search || undefined} sort={sort} />
+            <NewWorkItemMenu />
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/40 p-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-background p-3 shadow-sm">
+        <SearchBox key={searchKey} initial={search} onSearch={runSearch} />
         <div className="grid gap-1.5">
           <Label htmlFor="view">View</Label>
           <Select id="view" value={viewId} onChange={(e) => apply(views.data?.find((v) => v.id === e.target.value))}>
@@ -182,7 +215,13 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
           </Select>
         </div>
         {!advanced && (
-          <>
+          <Button variant="outline" className="sm:hidden" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+            <SlidersHorizontal aria-hidden="true" />
+            Filters
+          </Button>
+        )}
+        {!advanced && (
+          <div className={cn("contents", !filtersOpen && "max-sm:hidden")}>
             <div className="grid gap-1.5">
               <Label htmlFor="state">State</Label>
               <Select id="state" value={criteria.stateCategory} onChange={(e) => update({ stateCategory: e.target.value })}>
@@ -238,7 +277,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
                 ))}
               </Select>
             </div>
-          </>
+          </div>
         )}
 
         <div className="grid gap-1.5">
@@ -277,22 +316,44 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
               </Button>
             </form>
           ) : (
-            <Button variant="outline" onClick={() => setNaming(true)}>
-              Save as view
-            </Button>
+            <DisclosureMenu label="View options" variant="outline">
+              <button type="button" data-menu-item className={menuLink} onClick={() => setNaming(true)}>
+                Save as view
+              </button>
+              {selected && (
+                <button type="button" data-menu-item className={cn(menuLink, "text-destructive")} disabled={deleteView.isPending} onClick={() => void removeView(selected)}>
+                  Delete view
+                </button>
+              )}
+            </DisclosureMenu>
           )}
           {selected && changed && !naming && (
             <Button variant="outline" disabled={saveView.isPending} onClick={() => saveView.mutate({ id: selected.id, body: { name: selected.name, ...layout } })}>
               Update "{selected.name}"
             </Button>
           )}
-          {selected && !naming && (
-            <Button variant="ghost" disabled={deleteView.isPending} onClick={() => deleteView.mutate(selected.id, { onSuccess: () => apply(undefined) })}>
-              Delete view
-            </Button>
-          )}
         </div>
       </div>
+
+      {!advanced && chips.length > 0 && (
+        <div role="group" aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              aria-label={`Remove filter ${chip.label}`}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-accent py-1 pr-2 pl-3 text-xs font-medium text-accent-foreground hover:bg-accent-foreground/15"
+              onClick={chip.remove}
+            >
+              {chip.label}
+              <X aria-hidden="true" className="size-3" />
+            </button>
+          ))}
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            Clear all
+          </Button>
+        </div>
+      )}
 
       {advanced && (
         <div className="grid gap-3 rounded-lg border p-4">
@@ -323,14 +384,25 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       {group ? (
         <GroupedWorkItems by={group} filter={filter} search={search || undefined} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} selection={selection} />
       ) : query.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading rows={8} />
       ) : query.isError ? (
-        <p role="alert" className="text-destructive">
-          {query.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
       ) : (
         <div aria-busy={query.isPlaceholderData} className={query.isPlaceholderData ? "grid gap-4 opacity-60" : "grid gap-4"}>
-          {search && items.length === 0 ? <p className="text-muted-foreground">Nothing matches "{search}".</p> : (
+          {items.length === 0 ? (
+            <EmptyState
+              icon={SearchX}
+              action={
+                narrowed && (
+                  <Button variant="outline" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                )
+              }
+            >
+              {search ? `Nothing matches "${search}".` : narrowed ? "No work items match these filters." : "No work items yet."}
+            </EmptyState>
+          ) : (
             <WorkItemsTable
               items={items}
               sort={sort}

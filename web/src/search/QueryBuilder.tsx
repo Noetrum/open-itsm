@@ -3,6 +3,7 @@ import { useTypes } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { FilterEditor, type FilterResult } from "./FilterEditor";
 import type { SearchFamily } from "./searchFields";
+import { ErrorMessage } from "@/components/ui/states";
 
 interface QueryBuilderProps {
   /** The filter to start from, as JSON Logic text. Re-key the builder to load another. */
@@ -23,9 +24,7 @@ export function QueryBuilder({ initial, onSearch, family }: QueryBuilderProps) {
   if (types.isPending) return <p role="status">Loading fields…</p>;
   if (types.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {types.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void types.refetch()}>{types.error.message}</ErrorMessage>
     );
   }
   return (

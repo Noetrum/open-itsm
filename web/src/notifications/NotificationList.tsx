@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { AppNotification } from "@/api/queries";
+import { EmptyState } from "@/components/ui/states";
+import { BellOff } from "lucide-react";
 
 /** Approvals are decided on their own page: approvers often can't open the item itself. */
 const approvalKinds: readonly string[] = ["ApprovalRequested", "ApprovalReminder"];
@@ -8,7 +10,7 @@ const linkClass = "font-medium underline-offset-4 hover:underline";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function NotificationList({ items, onOpen }: { items: AppNotification[]; onOpen: (notification: AppNotification) => void }) {
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">You're all caught up.</p>;
+  if (items.length === 0) return <EmptyState icon={BellOff}>You're all caught up.</EmptyState>;
   return (
     <ul aria-label="Notifications" className="grid gap-2">
       {items.map((n) => (

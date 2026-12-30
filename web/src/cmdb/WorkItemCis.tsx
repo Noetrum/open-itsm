@@ -4,6 +4,7 @@ import { useLinkConfigurationItem, useWorkItemConfigurationItems } from "@/api/q
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CiPicker } from "./CiPicker";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 /** The configuration items a work item is about. Linking needs edit rights on the work item; the API decides. */
 export function WorkItemCis({ workItemId, canEdit }: { workItemId: string; canEdit: boolean }) {
@@ -22,11 +23,9 @@ export function WorkItemCis({ workItemId, canEdit }: { workItemId: string; canEd
         )}
       </div>
       {items.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {items.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
       ) : items.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : items.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">None linked.</p>
       ) : (
@@ -60,9 +59,7 @@ export function WorkItemCis({ workItemId, canEdit }: { workItemId: string; canEd
         />
       )}
       {link.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {link.error.message}
-        </p>
+        <ErrorMessage>{link.error.message}</ErrorMessage>
       )}
     </Card>
   );

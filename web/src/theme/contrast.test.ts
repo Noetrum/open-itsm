@@ -51,6 +51,7 @@ describe.each(["light", "dark"] as const)("%s theme contrast", (theme) => {
 
   it("keeps button, accent and navigation text at 4.5:1", () => {
     expect(contrast("primary-foreground", "primary", theme)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("destructive-foreground", "destructive", theme)).toBeGreaterThanOrEqual(4.5);
     expect(contrast("accent-foreground", "accent", theme)).toBeGreaterThanOrEqual(4.5);
     expect(contrast("nav-foreground", "nav", theme)).toBeGreaterThanOrEqual(4.5);
   });

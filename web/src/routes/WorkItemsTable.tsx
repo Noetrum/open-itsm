@@ -1,8 +1,10 @@
 import { createContext, useContext } from "react";
 import { Link } from "@tanstack/react-router";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import type { WorkItem } from "@/api/client";
 import { useWorkItemSlas, type ListedSlas } from "@/api/queries";
+import { RelativeTime } from "@/lib/RelativeTime";
 import { SlaBadge } from "@/sla/SlaTimers";
 import { sortableFields, type SortField } from "@/workItems/listSearch";
 import { useTypeName } from "@/workItems/useTypeNames";
@@ -25,25 +27,32 @@ function SlaCell({ id }: { id: string }) {
 }
 
 const column = createColumnHelper<WorkItem>();
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 const columns = [
   column.accessor("number", {
     header: "Number",
     cell: (info) => (
-      <Link to="/work-items/$id" params={{ id: info.row.original.id }} className="font-mono text-primary underline-offset-4 hover:underline">
+      <Link to="/work-items/$id" params={{ id: info.row.original.id }} className="font-mono whitespace-nowrap text-primary underline-offset-4 hover:underline">
         {info.getValue()}
       </Link>
     ),
   }),
-  column.accessor("title", { header: "Title" }),
+  column.accessor("title", {
+    header: "Title",
+    cell: (info) => (
+      // The number is the link people tab to and hear; this one is a bigger target for the mouse.
+      <Link to="/work-items/$id" params={{ id: info.row.original.id }} tabIndex={-1} title={info.getValue()} className="line-clamp-2 min-w-48 font-medium break-words underline-offset-4 hover:underline">
+        {info.getValue()}
+      </Link>
+    ),
+  }),
   column.accessor("typeKey", { header: "Type", cell: (info) => <TypeName typeKey={info.getValue()} /> }),
   column.accessor("statusLabel", { header: "Status", cell: (info) => <StatusBadge label={info.getValue()} stateCategory={info.row.original.stateCategory} /> }),
   column.accessor("priority", { header: "Priority", cell: (info) => <PriorityBadge priority={info.getValue()} /> }),
   column.display({ id: "sla", header: "SLA", cell: (info) => <SlaCell id={info.row.id} /> }),
   column.accessor((item) => item.assignmentGroup?.name ?? "—", { id: "group", header: "Group" }),
   column.accessor((item) => item.assignee?.displayName ?? "—", { id: "assignee", header: "Assignee" }),
-  column.accessor("updatedAt", { header: "Updated", cell: (info) => dateFormat.format(new Date(info.getValue())) }),
+  column.accessor("updatedAt", { header: "Updated", cell: (info) => <RelativeTime iso={info.getValue()} /> }),
 ];
 
 interface SortHeaderProps {
@@ -55,13 +64,12 @@ interface SortHeaderProps {
 
 function SortHeader({ field, label, sort, onSort }: SortHeaderProps) {
   const direction = sort === field ? "ascending" : sort === `-${field}` ? "descending" : undefined;
+  const Icon = direction === "ascending" ? ArrowUp : direction === "descending" ? ArrowDown : ChevronsUpDown;
   return (
     <TableHead aria-sort={direction ?? "none"}>
-      <button type="button" className="inline-flex items-center gap-1 rounded uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={() => onSort(field)}>
+      <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={() => onSort(field)}>
         {label}
-        <span aria-hidden="true" className={direction ? "" : "opacity-40"}>
-          {direction === "ascending" ? "▲" : direction === "descending" ? "▼" : "↕"}
-        </span>
+        <Icon aria-hidden="true" className={direction ? "size-3.5 text-foreground" : "size-3.5 opacity-50"} />
       </button>
     </TableHead>
   );
@@ -78,7 +86,7 @@ interface WorkItemsTableProps {
   tickAllLabel?: string;
 }
 
-export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = "Tick every work item shown" }: WorkItemsTableProps) {
+export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = "Select every work item shown" }: WorkItemsTableProps) {
   // The React Compiler isn't enabled, so this hook's non-memoizable return value is fine here.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({ data: items, columns, getCoreRowModel: getCoreRowModel(), getRowId: (item) => item.id });
@@ -148,7 +156,7 @@ export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = 
               <TableRow key={row.id}>
                 {selection && (
                   <TableCell>
-                    <input type="checkbox" aria-label={`Tick ${row.original.number}`} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
+                    <input type="checkbox" aria-label={`Select ${row.original.number}`} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
                   </TableCell>
                 )}
                 {row.getVisibleCells().map((cell) => (

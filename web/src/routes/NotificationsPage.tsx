@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmailPreferences } from "@/notifications/EmailPreferences";
 import { NotificationList } from "@/notifications/NotificationList";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 export function NotificationsPage() {
   const notifications = useNotifications();
@@ -22,17 +24,15 @@ export function NotificationsPage() {
     <section className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="grid content-start gap-3">
         <div className="flex items-end justify-between gap-4">
-          <h1 className="text-xl font-semibold">Notifications</h1>
+          <PageTitle>Notifications</PageTitle>
           <Button variant="outline" size="sm" disabled={unread === 0 || markAll.isPending} onClick={() => markAll.mutate()}>
             Mark all read
           </Button>
         </div>
         {notifications.isPending ? (
-          <p role="status" className="text-muted-foreground">Loading…</p>
+          <Loading />
         ) : notifications.isError ? (
-          <p role="alert" className="text-destructive">
-            {notifications.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void notifications.refetch()}>{notifications.error.message}</ErrorMessage>
         ) : (
           <>
             <NotificationList

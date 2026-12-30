@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ApiError } from "@/api/client";
 import { useArticle } from "@/api/queries";
 import { ArticleView } from "@/knowledge/ArticleView";
+import { Loading } from "@/components/ui/states";
 
 export function PortalArticlePage({ id }: { id: string }) {
   const article = useArticle(id);
@@ -11,7 +12,7 @@ export function PortalArticlePage({ id }: { id: string }) {
         ← Back to the portal
       </Link>
       {article.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : article.isError ? (
         <p role="alert" className="text-destructive">
           {article.error instanceof ApiError && article.error.status === 404 ? "This article isn't available." : article.error.message}

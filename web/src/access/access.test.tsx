@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,7 +138,7 @@ describe("RoleAssignmentsPage", () => {
   });
 
   it("needs an expiry for privileged roles and revokes with roles.assign", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     state.permissions = ["roles.read", "roles.assign"];
     await renderWithRouter(<RoleAssignmentsPage role="security_admin" />);
     await userEvent.selectOptions(await screen.findByLabelText("To"), "group");

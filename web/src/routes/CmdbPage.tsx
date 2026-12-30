@@ -29,13 +29,18 @@ import { CiTable } from "@/cmdb/CiTable";
 import { canManageCmdb, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useResetKey } from "@/lib/useResetKey";
 import { QueryBuilder } from "@/search/QueryBuilder";
 import { SearchBox } from "@/workItems/SearchBox";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Select } from "@/components/ui/input";
+import { confirmAction } from "@/components/ui/confirm";
+import { Server } from "lucide-react";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 function useCiTypes() {
@@ -106,21 +111,21 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Configuration items</h1>
+        <PageTitle>Configuration items</PageTitle>
         {canManage && (
           <div className="flex flex-wrap gap-2">
             {canRunCommands && (
               <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
-                Run a command{ticked.length > 0 && ` (${ticked.length} ticked)`}
+                Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
               </Button>
             )}
-            <Link to="/cmdb/import" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+            <Link to="/cmdb/import" className={buttonVariants({ variant: "outline" })}>
               Import CSV
             </Link>
-            <Link to="/cmdb/identification" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+            <Link to="/cmdb/identification" className={buttonVariants({ variant: "outline" })}>
               Identification rules
             </Link>
-            <Link to="/cmdb/precedence" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">
+            <Link to="/cmdb/precedence" className={buttonVariants({ variant: "outline" })}>
               Source precedence
             </Link>
             <Link to="/cmdb/new" className={linkButton}>
@@ -142,38 +147,38 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         />
         {!advanced && (
           <>
-            <label className="grid gap-1.5 text-sm">
+            <label className="grid gap-1.5 text-sm font-medium">
               Type
-              <select className="h-9 rounded-md border bg-background px-2" value={type ?? ""} onChange={(e) => change({ type: e.target.value })}>
+              <Select value={type ?? ""} onChange={(e) => change({ type: e.target.value })}>
                 <option value="">Any</option>
                 {types.map((t) => (
                   <option key={t.key} value={t.key}>
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <label className="grid gap-1.5 text-sm">
+            <label className="grid gap-1.5 text-sm font-medium">
               Status
-              <select className="h-9 rounded-md border bg-background px-2" value={status ?? ""} onChange={(e) => change({ status: ciStatuses.find((s) => s === e.target.value) })}>
+              <Select value={status ?? ""} onChange={(e) => change({ status: ciStatuses.find((s) => s === e.target.value) })}>
                 <option value="">Any</option>
                 {ciStatuses.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <label className="grid gap-1.5 text-sm">
+            <label className="grid gap-1.5 text-sm font-medium">
               Last synced
-              <select className="h-9 rounded-md border bg-background px-2" value={notSeen ?? ""} onChange={(e) => change({ notSeen: e.target.value === "" ? undefined : Number(e.target.value) })}>
+              <Select value={notSeen ?? ""} onChange={(e) => change({ notSeen: e.target.value === "" ? undefined : Number(e.target.value) })}>
                 <option value="">Any</option>
                 {staleOptions.map((days) => (
                   <option key={days} value={days}>
                     Not seen for {days} days
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </>
         )}
@@ -201,13 +206,11 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         />
       )}
       {items.isError ? (
-        <p role="alert" className="text-destructive">
-          {items.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
       ) : items.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No configuration items found.</p>
+        <EmptyState icon={Server}>No configuration items found.</EmptyState>
       ) : (
         <>
           <CiTable items={rows} selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
@@ -228,14 +231,14 @@ export function NewCiPage() {
   const create = useCreateConfigurationItem();
   return (
     <section className="mx-auto grid max-w-3xl gap-4">
-      <h1 className="text-xl font-semibold">New configuration item</h1>
+      <PageTitle>New configuration item</PageTitle>
       {generalError(create.error) && (
         <p role="alert" className="text-sm text-destructive">
           {generalError(create.error)}
         </p>
       )}
       {types.length === 0 ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : (
         <Card>
           <CiForm
@@ -274,11 +277,9 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
         )}
       </div>
       {relationships.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {relationships.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void relationships.refetch()}>{relationships.error.message}</ErrorMessage>
       ) : relationships.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : relationships.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No relationships.</p>
       ) : (
@@ -302,15 +303,15 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
       )}
       {adding && (
         <div className="grid gap-2">
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-1.5 text-sm font-medium">
             This item…
-            <select className="h-9 w-fit rounded-md border bg-background px-2" value={kind} onChange={(e) => setKind(e.target.value as RelationshipKind)}>
+            <Select className="w-fit" value={kind} onChange={(e) => setKind(e.target.value as RelationshipKind)}>
               {relationshipKinds.map((k) => (
                 <option key={k} value={k}>
                   {relationshipPhrase(k, "Outgoing")}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <CiPicker
             id="relationship-target"
@@ -335,11 +336,9 @@ function LinkedWorkItems({ id }: { id: string }) {
     <Card className="grid gap-3">
       <h2 className="font-semibold">Work items</h2>
       {workItems.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {workItems.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void workItems.refetch()}>{workItems.error.message}</ErrorMessage>
       ) : workItems.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : workItems.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No work items you can see are linked.</p>
       ) : (
@@ -369,7 +368,7 @@ export function CiPage({ id }: { id: string }) {
   const [editing, setEditing] = useState<{ item: ConfigurationItem; etag: string | undefined } | null>(null);
   const canManage = canManageCmdb(me.data);
 
-  if (item.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (item.isPending) return <Loading />;
   if (item.isError) {
     return (
       <p role="alert" className="text-destructive">
@@ -396,7 +395,7 @@ export function CiPage({ id }: { id: string }) {
             {typeName} · {current.status}
             {current.ownerGroup ? ` · supported by ${current.ownerGroup.name}` : ""}
           </p>
-          <h1 className="text-xl font-semibold">{current.name}</h1>
+          <PageTitle>{current.name}</PageTitle>
           {current.sources.map((source) => (
             <p key={source.source} className="text-sm text-muted-foreground">
               Synced by {source.source} as {source.externalId}
@@ -410,8 +409,8 @@ export function CiPage({ id }: { id: string }) {
                     aria-label={current.sources.length > 1 ? `Unlink ${source.source}` : undefined}
                     className="underline underline-offset-4 disabled:opacity-50"
                     disabled={unlink.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Stop ${source.source} syncing this item? Its next sync of ${source.externalId} creates or links another item.`)) {
+                    onClick={async () => {
+                      if (await confirmAction({ title: `Stop ${source.source} syncing this item?`, description: `Its next sync of ${source.externalId} creates or links another item.`, action: "Unlink" })) {
                         unlink.mutate({ id: current.id, source: source.source, etag });
                       }
                     }}
@@ -433,9 +432,7 @@ export function CiPage({ id }: { id: string }) {
             </p>
           )}
           {unlink.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {unlink.error.message}
-            </p>
+            <ErrorMessage>{unlink.error.message}</ErrorMessage>
           )}
         </div>
         {canManage && !editing && (

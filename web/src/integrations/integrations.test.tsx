@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -164,7 +165,7 @@ describe("IntegrationClientPage", () => {
   });
 
   it("revokes only active keys and needs roles.assign to change permissions", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     const { unmount } = await renderWithRouter(<IntegrationClientPage clientId="erp" />);
     const revoke = await screen.findAllByRole("button", { name: "Revoke" });
     expect(revoke).toHaveLength(1);
@@ -242,7 +243,7 @@ describe("WebhookPage", () => {
   });
 
   it("sends dead-lettered deliveries again and shows a rotated secret", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     await renderWithRouter(<WebhookPage id="w1" />);
     expect(await screen.findByText("HTTP 500")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send again" }));

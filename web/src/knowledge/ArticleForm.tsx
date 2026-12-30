@@ -3,7 +3,7 @@ import { invalidProps } from "@/forms/invalidProps";
 import { useState } from "react";
 import type { Article, ArticleRequest, Choice } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { articleLimits, validateArticle } from "./knowledgeModel";
 import { MarkdownEditor } from "@/markdown/MarkdownEditor";
@@ -57,14 +57,14 @@ export function ArticleForm({
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="article-category">Category</Label>
-        <select id="article-category" {...invalidProps("article-category", shown.category)} className="h-9 rounded-md border bg-background px-2 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <Select id="article-category" {...invalidProps("article-category", shown.category)} value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">None</option>
           {offered.map((c) => (
             <option key={c.key} value={c.key}>
               {c.label}
             </option>
           ))}
-        </select>
+        </Select>
         <FieldError id="article-category" message={shown.category} />
       </div>
       <div className="grid gap-1.5">

@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { ArticleSummary } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { audienceLabel, statusLabel, statusTone } from "./knowledgeModel";
+import { EmptyState } from "@/components/ui/states";
+import { BookOpen } from "lucide-react";
 
 /** Articles as cards with their summaries. In the portal they link to the portal's article page. */
 export function ArticleList({
@@ -16,7 +18,7 @@ export function ArticleList({
   /** Labels of knowledge categories by key; categories show when given. */
   categoryLabels?: ReadonlyMap<string, string>;
 }) {
-  if (articles.length === 0) return <p className="text-sm text-muted-foreground">No articles found.</p>;
+  if (articles.length === 0) return <EmptyState icon={BookOpen}>No articles found.</EmptyState>;
   return (
     <ul className="grid gap-3 md:grid-cols-2">
       {articles.map((a) => (

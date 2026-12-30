@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,7 +50,7 @@ describe("source precedence", () => {
   it("replaces and removes its own order with the ETag", async () => {
     state.precedence = { ...state.precedence, declaredOn: "laptop" };
     state.etag = '"7"';
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     await renderWithRouter(<CmdbPrecedencePage />);
     await userEvent.click(await screen.findByRole("button", { name: "Move typo up" }));
     await userEvent.click(screen.getByRole("button", { name: "Save order" }));

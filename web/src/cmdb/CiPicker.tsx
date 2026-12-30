@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useConfigurationItems, type ConfigurationItemSummary } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { SearchBox } from "@/workItems/SearchBox";
+import { ErrorMessage } from "@/components/ui/states";
 
 /** Finds a configuration item by name. Retired items and `exclude` aren't offered. */
 export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: string; onPick: (item: ConfigurationItemSummary) => void; exclude?: readonly string[]; busy?: boolean }) {
@@ -14,9 +15,7 @@ export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: strin
       <SearchBox id={id} label="Find an item" onSearch={setQ} placeholder="Name or description" />
       {q !== "" &&
         (found.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {found.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
         ) : found.isPending ? (
           <p className="text-sm text-muted-foreground">Searching…</p>
         ) : items.length === 0 ? (

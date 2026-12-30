@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useArticleWorkItems } from "@/api/queries";
 import { Card } from "@/components/ui/card";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 /** The work items an article helped with, among those the caller may read. */
 export function ArticleWorkItems({ articleId }: { articleId: string }) {
@@ -9,11 +10,9 @@ export function ArticleWorkItems({ articleId }: { articleId: string }) {
     <Card className="grid gap-3">
       <h2 className="font-semibold">Linked work items</h2>
       {items.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {items.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
       ) : items.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : items.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No work items you can see are linked.</p>
       ) : (

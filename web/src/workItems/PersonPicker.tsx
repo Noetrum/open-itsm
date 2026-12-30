@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { usePeopleSearch } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ErrorMessage } from "@/components/ui/states";
 
 export interface PickedPerson {
   id: string;
@@ -65,9 +66,7 @@ export function PersonPicker({ id, value, invalid = false, describedBy, onChange
       </div>
       {search !== "" &&
         (found.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {found.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
         ) : found.isPending ? (
           <p className="text-sm text-muted-foreground">Searching…</p>
         ) : people.length === 0 ? (

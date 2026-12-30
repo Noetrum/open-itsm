@@ -4,6 +4,7 @@ import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArticleList } from "@/knowledge/ArticleList";
 import { SearchBox } from "@/workItems/SearchBox";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 /** Search published help articles before raising a request, optionally within one category. */
 export function HelpArticles() {
@@ -12,10 +13,9 @@ export function HelpArticles() {
   const categories = useKnowledgeCategories();
   const articles = useArticles(q || undefined, undefined, { category });
   const narrowed = q !== "" || category !== "";
-  const items = articles.data?.pages.flatMap((p) => p.items).slice(0, narrowed ? undefined : 5) ?? [];
+  const items = articles.data?.pages.flatMap((p) => p.items).slice(0, narrowed ? undefined : 4) ?? [];
   return (
     <div className="grid gap-3">
-      <h2 className="text-lg font-semibold">Help articles</h2>
       <div className="flex flex-wrap items-end gap-3">
         <SearchBox id="help-search" label="Search help" onSearch={setQ} placeholder="What do you need help with?" />
         {categories.active.length > 0 && (
@@ -33,11 +33,9 @@ export function HelpArticles() {
         )}
       </div>
       {articles.isError ? (
-        <p role="alert" className="text-destructive">
-          {articles.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void articles.refetch()}>{articles.error.message}</ErrorMessage>
       ) : articles.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : (
         <ArticleList articles={items} portal categoryLabels={category === "" ? categories.labels : undefined} />
       )}

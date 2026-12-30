@@ -27,6 +27,7 @@ import {
 } from "./filterModel";
 import { FilterValueInput } from "./FilterValueInput";
 import { ciSearchFields, searchFields, type SearchFamily, type SearchField } from "./searchFields";
+import { ErrorMessage } from "@/components/ui/states";
 
 /** Deeper nesting is hard to read on screen; JSON allows more. */
 const maxDepth = 4;
@@ -252,9 +253,7 @@ export function FilterEditor({ initial, types, title, family = "WorkItem", fixed
             </div>
           )}
           {type.isError && (
-            <p role="alert" className="text-destructive">
-              {type.error.message}
-            </p>
+            <ErrorMessage onRetry={() => void type.refetch()}>{type.error.message}</ErrorMessage>
           )}
           <GroupEditor node={model.root} depth={0} position="" title={title} fields={fields} loading={typeKey !== "" && type.isPending} onReplace={replace} />
         </>

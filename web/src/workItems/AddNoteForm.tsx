@@ -1,8 +1,10 @@
+import { Lock, MessageSquare } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Schemas } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { useAddNote } from "@/api/queries";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type Visibility = Schemas["NoteVisibility"];
@@ -13,15 +15,20 @@ const maxLength = 32_000;
  * Adds a note. People who may write internal notes start on Internal, so an accidental send doesn't reach the
  * requester; everyone else can only reply publicly.
  */
-export function AddNoteForm({ workItemId, canWriteInternal }: { workItemId: string; canWriteInternal: boolean }) {
+export function AddNoteForm({ workItemId, canWriteInternal, onDraftChange }: { workItemId: string; canWriteInternal: boolean; onDraftChange?: (hasDraft: boolean) => void }) {
   const addNote = useAddNote(workItemId);
   const [body, setBody] = useState("");
   const [visibility, setVisibility] = useState<Visibility>(canWriteInternal ? "Internal" : "Public");
 
+  const edit = (text: string) => {
+    setBody(text);
+    onDraftChange?.(text.trim() !== "");
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (body.trim() === "") return;
-    addNote.mutate({ body, visibility }, { onSuccess: () => setBody("") });
+    if (body.trim() === "" || addNote.isPending) return;
+    addNote.mutate({ body, visibility }, { onSuccess: () => edit("") });
   };
 
   const errors = fieldErrors(addNote.error);
@@ -29,14 +36,38 @@ export function AddNoteForm({ workItemId, canWriteInternal }: { workItemId: stri
 
   return (
     <form onSubmit={submit} className="grid gap-2" aria-label="Add a note">
-      <Label htmlFor="note-body">{visibility === "Public" ? "Reply to the requester" : "Internal note"}</Label>
-      <textarea
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor="note-body">{visibility === "Public" ? "Reply to the requester" : "Internal note"}</Label>
+        {canWriteInternal && (
+          <fieldset className="flex rounded-md border bg-muted p-0.5 text-sm">
+            <legend className="sr-only">Who can see it</legend>
+            {(["Internal", "Public"] as const).map((option) => {
+              const Icon = option === "Internal" ? Lock : MessageSquare;
+              return (
+                <label
+                  key={option}
+                  className="flex cursor-pointer items-center gap-1.5 rounded px-2.5 py-1 text-muted-foreground has-checked:bg-background has-checked:font-medium has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-primary"
+                >
+                  <input type="radio" name="visibility" value={option} className="sr-only" checked={visibility === option} onChange={() => setVisibility(option)} />
+                  <Icon aria-hidden="true" className="size-3.5" />
+                  {option === "Internal" ? "Internal" : "Public (requester sees it)"}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+      </div>
+      <Textarea
         id="note-body"
         value={body}
         maxLength={maxLength}
         rows={4}
-        onChange={(event) => setBody(event.target.value)}
-        className="rounded-md border border-border bg-background p-2 text-sm"
+        aria-describedby="note-shortcut"
+        className={canWriteInternal && visibility === "Internal" ? "bg-amber-50 dark:bg-amber-950/40" : undefined}
+        onChange={(event) => edit(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit();
+        }}
       />
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -44,17 +75,9 @@ export function AddNoteForm({ workItemId, canWriteInternal }: { workItemId: stri
         </p>
       )}
       <div className="flex items-center gap-4">
-        {canWriteInternal && (
-          <fieldset className="flex gap-3 text-sm">
-            <legend className="sr-only">Who can see it</legend>
-            {(["Internal", "Public"] as const).map((option) => (
-              <label key={option} className="flex items-center gap-1">
-                <input type="radio" name="visibility" value={option} checked={visibility === option} onChange={() => setVisibility(option)} />
-                {option === "Internal" ? "Internal" : "Public (requester sees it)"}
-              </label>
-            ))}
-          </fieldset>
-        )}
+        <p id="note-shortcut" className="text-xs text-muted-foreground">
+          Ctrl+Enter sends it.
+        </p>
         <Button type="submit" className="ml-auto" disabled={addNote.isPending || body.trim() === ""}>
           {addNote.isPending ? "Saving…" : visibility === "Public" ? "Send reply" : "Add note"}
         </Button>

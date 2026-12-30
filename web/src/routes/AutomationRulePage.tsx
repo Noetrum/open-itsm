@@ -17,6 +17,9 @@ import { RuleTester } from "@/automation/RuleTester";
 import { RunsTable } from "@/automation/RunsTable";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 function conflictMessage(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
@@ -39,13 +42,13 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{existing ? existing.rule.name : "New automation rule"}</h1>
+        <PageTitle>{existing ? existing.rule.name : "New automation rule"}</PageTitle>
         {existing && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete rule '${existing.rule.key}'? Its run log is kept.`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete rule '${existing.rule.key}'?`, description: "Its run log is kept.", action: "Delete rule" }))) return;
               remove.mutate({ key: existing.rule.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/automation" }) });
             }}
           >
@@ -110,12 +113,10 @@ export function NewAutomationRulePage() {
 
 export function AutomationRulePage({ ruleKey }: { ruleKey: string }) {
   const rule = useAutomationRule(ruleKey);
-  if (rule.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (rule.isPending) return <Loading />;
   if (rule.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {rule.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void rule.refetch()}>{rule.error.message}</ErrorMessage>
     );
   }
   // Keyed by ETag so a reload after a conflict starts from the saved rule.

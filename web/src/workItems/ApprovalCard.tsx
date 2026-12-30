@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { approvalStatusLabel, approvalTone, decisionError } from "./approvalModel";
+import { confirmAction } from "@/components/ui/confirm";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -66,8 +67,8 @@ export function ApprovalCard({ approval, canWithdraw }: { approval: Approval; ca
             variant="ghost"
             className="ml-auto"
             disabled={change.isPending}
-            onClick={() => {
-              if (window.confirm("Withdraw this approval request?")) change.mutate({ action: "cancel", approvalId: approval.id });
+            onClick={async () => {
+              if (await confirmAction({ title: "Withdraw this approval request?", action: "Withdraw request" })) change.mutate({ action: "cancel", approvalId: approval.id });
             }}
           >
             Withdraw

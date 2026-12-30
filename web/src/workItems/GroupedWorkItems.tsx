@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { WorkItemsTable } from "@/routes/WorkItemsTable";
 import { combineFilters, lastOpenGroups, rememberOpenGroups, type GroupField, type SortField } from "./listSearch";
 import { StatusBadge } from "./WorkItemBadges";
+import { ErrorMessage } from "@/components/ui/states";
 
 type TableProps = Pick<React.ComponentProps<typeof WorkItemsTable>, "sort" | "onSort" | "selection">;
 
@@ -28,15 +29,13 @@ function GroupItems({ filter, search, name, ...table }: TableProps & { filter: s
 
   if (query.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {query.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
     );
   }
 
   return (
     <>
-      <WorkItemsTable items={query.data.pages.flatMap((page) => page.items)} {...table} tickAllLabel={`Tick every work item shown in ${name}`} />
+      <WorkItemsTable items={query.data.pages.flatMap((page) => page.items)} {...table} tickAllLabel={`Select every work item shown in ${name}`} />
       {query.hasNextPage && (
         <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
           {query.isFetchingNextPage ? "Loading…" : `Load more in ${name}`}
@@ -103,9 +102,7 @@ export function GroupedWorkItems({ by, filter, search, ...table }: GroupedWorkIt
 
   if (query.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {query.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
     );
   }
 

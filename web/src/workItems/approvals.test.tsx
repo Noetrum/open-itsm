@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import * as confirms from "@/components/ui/confirm";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Approval, PendingApproval } from "@/api/queries";
 import { ApprovalsPage } from "@/routes/ApprovalsPage";
@@ -80,16 +81,16 @@ describe("WorkItemApprovals", () => {
     expect(mutate).toHaveBeenCalledWith({ action: "request" });
   });
 
-  it("shows stages, approvers and decisions, and lets the requester withdraw a pending request", () => {
+  it("shows stages, approvers and decisions, and lets the requester withdraw a pending request", async () => {
     approvals = [approval()];
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     render(<WorkItemApprovals workItemId="w-1" canRequest />);
     expect(screen.queryByRole("button", { name: "Request approval" })).toBeNull();
     expect(screen.getByText("Approvers: Lee Lead")).toBeInTheDocument();
     expect(screen.getByText("Needed before the audit")).toBeInTheDocument();
     expect(screen.getByText("Not reached")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
-    expect(mutate).toHaveBeenCalledWith({ action: "cancel", approvalId: "a-1" });
+    await waitFor(() => expect(mutate).toHaveBeenCalledWith({ action: "cancel", approvalId: "a-1" }));
   });
 
   it("lets a named approver approve, and asks for a reason before rejecting", () => {

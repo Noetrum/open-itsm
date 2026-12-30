@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Loading } from "@/components/ui/states";
 
 function useCanManageGroups() {
   const me = useMe();
@@ -88,14 +90,14 @@ export function GroupsPage() {
           <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             ← Roles
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">Groups <HelpLink topic="groups" /></h1>
+          <PageTitle className="mt-1">Groups <HelpLink topic="groups" /></PageTitle>
           <p className="text-sm text-muted-foreground">Teams that work items are assigned to. Group scopes in roles cover their members&apos; groups.</p>
         </div>
         {canManage && !adding && <Button onClick={() => setAdding(true)}>New group</Button>}
       </div>
       {adding && <NewGroupForm onClose={() => setAdding(false)} />}
       {groups.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : groups.isError ? (
         <ErrorText error={groups.error} />
       ) : (
@@ -137,7 +139,7 @@ export function GroupPage({ id }: { id: string }) {
         <Link to="/groups" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Groups
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">{group.data?.name ?? "Group"}</h1>
+        <PageTitle className="mt-1">{group.data?.name ?? "Group"}</PageTitle>
         {group.data?.externalId && (
           <p className="text-xs text-muted-foreground">
             Linked to identity provider group <code>{group.data.externalId}</code>
@@ -145,7 +147,7 @@ export function GroupPage({ id }: { id: string }) {
         )}
       </div>
       {group.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : group.isError ? (
         <ErrorText error={group.error} />
       ) : (

@@ -7,7 +7,7 @@ import { useAddField, useCreateType, useField, useTypeDefinition, useUpdateField
 import { fieldErrors } from "@/api/problems";
 import { useType, useTypes } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldForm } from "@/configuration/FieldForm";
 import { FieldsTable } from "@/configuration/FieldsTable";
@@ -16,6 +16,8 @@ import { RulesSection } from "@/configuration/RulesSection";
 import { saveError } from "@/configuration/saveError";
 import { EditTypeForm, TypeForm } from "@/configuration/TypeForm";
 import { useTypeName } from "@/workItems/useTypeNames";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 const link = "underline underline-offset-4";
 
@@ -26,18 +28,16 @@ export function NewTypePage({ parentKey }: { parentKey?: string }) {
   const general = saveError(create.error, "type");
   return (
     <section className="mx-auto grid max-w-3xl gap-4">
-      <h1 className="text-xl font-semibold">New type</h1>
+      <PageTitle>New type</PageTitle>
       {general && (
         <p role="alert" className="text-sm text-destructive">
           {general}
         </p>
       )}
       {types.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : types.isError ? (
-        <p role="alert" className="text-destructive">
-          {types.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void types.refetch()}>{types.error.message}</ErrorMessage>
       ) : (
         <Card>
           <TypeForm
@@ -102,7 +102,7 @@ function EditField({ type, fieldKey, onClose }: { type: ResolvedType; fieldKey: 
   const lists = useValueLists();
   const field = useField(type.key, fieldKey);
   const update = useUpdateField(type.key);
-  if (field.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (field.isPending) return <Loading />;
   if (field.isError) return <Failure message={field.error.message} />;
   return (
     <Card className="grid gap-4">
@@ -150,7 +150,7 @@ function Fields({ type }: { type: ResolvedType }) {
 function EditType({ typeKey, onClose }: { typeKey: string; onClose: () => void }) {
   const type = useTypeDefinition(typeKey);
   const update = useUpdateType(typeKey);
-  if (type.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (type.isPending) return <Loading />;
   if (type.isError) return <Failure message={type.error.message} />;
   return (
     <Card className="grid gap-4">
@@ -173,12 +173,10 @@ export function TypePage({ typeKey }: { typeKey: string }) {
   const typeName = useTypeName();
   const canManage = useCan("metadata.manage");
   const [editing, setEditing] = useState(false);
-  if (type.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (type.isPending) return <Loading />;
   if (type.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {type.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void type.refetch()}>{type.error.message}</ErrorMessage>
     );
   }
   const current = type.data;
@@ -187,11 +185,11 @@ export function TypePage({ typeKey }: { typeKey: string }) {
     <section className="grid gap-6">
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-1">
-          <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
+          <PageTitle>
             {current.name}
             <Badge tone={current.isCore ? "neutral" : "accent"}>{current.isCore ? "Built in" : "Yours"}</Badge>
             {current.isAbstract && <Badge>Groups others</Badge>}
-          </h1>
+          </PageTitle>
           <p className="font-mono text-xs text-muted-foreground">{current.key}</p>
           {current.description && <p className="text-sm">{current.description}</p>}
           {current.parentKey && (
@@ -223,7 +221,7 @@ export function TypePage({ typeKey }: { typeKey: string }) {
                 Edit
               </Button>
             )}
-            <Link to="/types/new" search={{ parent: current.key }} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
+            <Link to="/types/new" search={{ parent: current.key }} className={buttonVariants({ variant: "outline" })}>
               Derive a type
             </Link>
           </div>

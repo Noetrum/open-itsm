@@ -31,7 +31,7 @@ export function SlaTimers({ sla }: { sla: WorkItemSla }) {
   return (
     <div className="grid gap-3">
       {sla.policyName && <p className="text-xs text-muted-foreground">Policy: {sla.policyName}</p>}
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-4">
         {sla.timers.map((timer) => {
           const state = timerState(timer);
           const used = timer.targetMinutes > 0 ? Math.min(100, (timer.elapsedMinutes / timer.targetMinutes) * 100) : 100;

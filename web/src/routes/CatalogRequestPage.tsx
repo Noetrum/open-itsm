@@ -1,12 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useCatalogOffer, useSubmitCatalogRequest, type SubmitCatalogRequest } from "@/api/catalog";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { useMe } from "@/api/queries";
 import { iconFor } from "@/catalog/catalogModel";
 import { CatalogRequestForm } from "@/catalog/CatalogRequestForm";
+import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
 import { Card } from "@/components/ui/card";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 /** Requests one catalog item, then opens the new request. */
 export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
@@ -14,6 +17,8 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
   const me = useMe();
   const submit = useSubmitCatalogRequest(itemKey);
   const navigate = useNavigate();
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
   // One key per logical submission: retrying the same content reuses it, so it can't create twice.
   const pending = useRef<{ body: string; key: string } | null>(null);
 
@@ -25,7 +30,7 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
       {
         onSuccess: (created) => {
           pending.current = null;
-          void navigate({ to: "/portal/requests/$id", params: { id: created.id } });
+          void navigate({ to: "/portal/requests/$id", params: { id: created.id }, ignoreBlocker: true });
         },
         onError: (error) => {
           // A refusal is replayed for its key, but what caused it can be fixed elsewhere (such as a missing manager), so
@@ -36,12 +41,10 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
     );
   };
 
-  if (offer.isPending || me.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (offer.isPending || me.isPending) return <Loading />;
   if (offer.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {offer.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void offer.refetch()}>{offer.error.message}</ErrorMessage>
     );
   }
 
@@ -54,16 +57,16 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
         <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Portal
         </Link>
-        <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold">
+        <PageTitle className="mt-1">
           <span aria-hidden="true">{iconFor(offer.data.icon)}</span>
           {offer.data.name}
-        </h1>
+        </PageTitle>
         {(offer.data.description ?? offer.data.summary) && (
           <p className="whitespace-pre-wrap text-sm text-muted-foreground">{offer.data.description ?? offer.data.summary}</p>
         )}
         {offer.data.needsApproval && <p className="mt-1 text-sm">This needs approval before work starts. You can follow it on your request.</p>}
       </div>
-      <Card>
+      <Card onInput={() => setDirty(true)}>
         {general && (
           <p role="alert" className="mb-4 text-sm text-destructive">
             {general}

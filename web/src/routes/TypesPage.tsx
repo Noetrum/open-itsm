@@ -6,8 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { familyLabels, typeTree } from "@/configuration/typeModel";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { buttonVariants } from "@/components/ui/button";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 const families: readonly TypeSummary["family"][] = ["WorkItem", "ConfigurationItem", "Record"];
 
 export function TypesPage() {
@@ -17,9 +20,9 @@ export function TypesPage() {
     <section className="grid gap-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">
+          <PageTitle>
             Types and fields <HelpLink topic="types" />
-          </h1>
+          </PageTitle>
           <p className="text-sm text-muted-foreground">
             What tickets and configuration items look like. A type has the fields of the type it&apos;s derived from, plus its own.
           </p>
@@ -31,11 +34,9 @@ export function TypesPage() {
         )}
       </div>
       {types.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : types.isError ? (
-        <p role="alert" className="text-destructive">
-          {types.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void types.refetch()}>{types.error.message}</ErrorMessage>
       ) : (
         families.map((family) => {
           const rows = typeTree(types.data, family);

@@ -5,12 +5,15 @@ import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
 import { useAddAllowedOrigin, useAllowedOrigins, useCreateIntegrationClient, useIntegrationClients, useRemoveAllowedOrigin } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Blocks } from "lucide-react";
 
 function NewClientForm({ onClose }: { onClose: () => void }) {
   const create = useCreateIntegrationClient();
@@ -77,11 +80,9 @@ function OriginsCard() {
         Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.
       </p>
       {origins.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : origins.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {origins.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void origins.refetch()}>{origins.error.message}</ErrorMessage>
       ) : origins.data.length === 0 ? (
         <p className="text-sm">None.</p>
       ) : (
@@ -143,13 +144,13 @@ export function IntegrationsPage() {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Integrations <HelpLink topic="integrations" /></h1>
+          <PageTitle>Integrations <HelpLink topic="integrations" /></PageTitle>
           <p className="text-sm text-muted-foreground">
             Systems that call the API. Each starts with no permissions and no allowed networks, so it can do nothing until you grant both.
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to="/integrations/webhooks" className="inline-flex h-9 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
+          <Link to="/integrations/webhooks" className={buttonVariants({ variant: "outline" })}>
             Webhooks
           </Link>
           {!adding && <Button onClick={() => setAdding(true)}>Register a client</Button>}
@@ -159,13 +160,11 @@ export function IntegrationsPage() {
       {adding && <NewClientForm onClose={() => setAdding(false)} />}
 
       {clients.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : clients.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {clients.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void clients.refetch()}>{clients.error.message}</ErrorMessage>
       ) : clients.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No clients are registered.</p>
+        <EmptyState icon={Blocks}>No clients are registered.</EmptyState>
       ) : (
         <Table>
           <TableHeader>

@@ -1,3 +1,5 @@
+import { stateCategories } from "@/routes/filters";
+
 /** "45 min", "5.2 h" or "3.1 days", for a mean time to resolve. */
 export function formatHours(hours: number | null | undefined): string {
   if (hours === null || hours === undefined) return "—";
@@ -42,4 +44,24 @@ export function countLabel(dimension: "state" | "priority" | "type" | "age", key
   if (dimension === "age") return ageLabels[key] ?? key;
   if (dimension === "priority") return `P${key}`;
   return typeNames.get(key) ?? key;
+}
+
+export interface OpenFilter {
+  state?: string;
+  priority?: string;
+  coreType?: string;
+}
+
+/** The work item list's filter for the open items a number on the dashboard counts; undefined for a key it can't filter by. */
+export function openItemsFilter({ state, priority, coreType }: OpenFilter): string | undefined {
+  if (state !== undefined && !(stateCategories as readonly string[]).includes(state)) return undefined;
+  const conditions: unknown[] = [state === undefined ? { in: [{ var: "stateCategory" }, ["New", "Active", "Pending"]] } : { "==": [{ var: "stateCategory" }, state] }];
+  if (priority !== undefined) conditions.push({ "==": [{ var: "priority" }, Number(priority)] });
+  if (coreType) conditions.push({ "==": [{ var: "coreTypeKey" }, coreType] });
+  return JSON.stringify(conditions.length === 1 ? conditions[0] : { and: conditions });
+}
+
+/** The report counts what reports.read reaches and the list shows what workitems.read does; only "All" of both is sure to be the same. */
+export function listMatchesReport(me: { permissions: readonly { permission: string; scopes: readonly string[] }[] } | undefined): boolean {
+  return ["reports.read", "workitems.read"].every((needed) => me?.permissions.some((p) => p.permission === needed && p.scopes.includes("All")) ?? false);
 }

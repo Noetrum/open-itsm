@@ -39,6 +39,7 @@ export function useIntegrationClient(clientId: string) {
 export function useCreateIntegrationClient() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Client registered." },
     mutationFn: async (request: Schemas["CreateIntegrationClientRequest"]) => unwrap(await api.POST("/api/v1/integrations/clients", { body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
   });
@@ -47,6 +48,7 @@ export function useCreateIntegrationClient() {
 export function useUpdateIntegrationClient(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Client saved." },
     mutationFn: async ({ etag, request }: { etag: string | undefined; request: Schemas["UpdateIntegrationClientRequest"] }) =>
       unwrap(await api.PUT("/api/v1/integrations/clients/{clientId}", { params: { path: { clientId }, header: { "If-Match": etag } }, body: request })),
     // Not after a failure: reloading would restart the form and drop the person's edits and the error.
@@ -57,6 +59,7 @@ export function useUpdateIntegrationClient(clientId: string) {
 export function useDeleteIntegrationClient(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Client deleted." },
     mutationFn: async (etag: string | undefined) =>
       ensureOk(await api.DELETE("/api/v1/integrations/clients/{clientId}", { params: { path: { clientId }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
@@ -87,6 +90,7 @@ export function useClientPermissions(clientId: string, enabled: boolean) {
 export function useSetClientPermissions(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Permissions saved." },
     mutationFn: async ({ etag, permissions }: { etag: string | undefined; permissions: string[] }) =>
       unwrap(
         await api.PUT("/api/v1/integrations/clients/{clientId}/permissions", { params: { path: { clientId }, header: { "If-Match": etag } }, body: { permissions } }),
@@ -117,6 +121,7 @@ export function useCreateApiKey(clientId: string) {
 export function useRevokeApiKey(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Key revoked." },
     mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/integrations/clients/{clientId}/api-keys/{id}", { params: { path: { clientId, id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.clients }),
   });
@@ -169,6 +174,7 @@ export function useAllowedNetworks(clientId: string) {
 export function useAddAllowedNetwork(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Network added." },
     mutationFn: async ({ network, description }: { network: string; description: string }) =>
       unwrap(await api.POST("/api/v1/integrations/allowed-networks", { body: { clientId, network, description } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...keys.client(clientId), "networks"] }),
@@ -178,6 +184,7 @@ export function useAddAllowedNetwork(clientId: string) {
 export function useRemoveAllowedNetwork(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Network removed." },
     mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/integrations/allowed-networks/{id}", { params: { path: { id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...keys.client(clientId), "networks"] }),
   });
@@ -221,6 +228,7 @@ export function useCreateWebhook() {
 export function useUpdateWebhook(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Webhook saved." },
     mutationFn: async ({ etag, request }: { etag: string | undefined; request: Schemas["UpdateWebhookRequest"] }) =>
       unwrap(await api.PUT("/api/v1/integrations/webhooks/{id}", { params: { path: { id }, header: { "If-Match": etag } }, body: request })),
     // Not after a failure: reloading would restart the form and drop the person's edits and the error.
@@ -231,6 +239,7 @@ export function useUpdateWebhook(id: string) {
 export function useDeleteWebhook(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Webhook deleted." },
     mutationFn: async (etag: string | undefined) =>
       ensureOk(await api.DELETE("/api/v1/integrations/webhooks/{id}", { params: { path: { id }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: webhookKeys.all }),
@@ -259,6 +268,7 @@ export function useWebhookDeliveries(id: string, status: WebhookDelivery["status
 export function useRedeliver(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Delivery queued again." },
     mutationFn: async (deliveryId: string) =>
       unwrap(await api.POST("/api/v1/integrations/webhooks/{id}/deliveries/{deliveryId}/redeliver", { params: { path: { id, deliveryId } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...webhookKeys.one(id), "deliveries"] }),
@@ -275,6 +285,7 @@ export function useAllowedOrigins() {
 export function useAddAllowedOrigin() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Origin added." },
     mutationFn: async ({ origin, description }: { origin: string; description: string }) =>
       unwrap(await api.POST("/api/v1/integrations/allowed-origins", { body: { origin, description } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["integrations", "origins"] }),
@@ -284,6 +295,7 @@ export function useAddAllowedOrigin() {
 export function useRemoveAllowedOrigin() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Origin removed." },
     mutationFn: async (id: string) => ensureOk(await api.DELETE("/api/v1/integrations/allowed-origins/{id}", { params: { path: { id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["integrations", "origins"] }),
   });

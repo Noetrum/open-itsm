@@ -13,7 +13,8 @@ ASP.NET Core (.NET 10) modular monolith on PostgreSQL, with a React web app in `
 - `src/Noetrum.Authorization/`: `CorePermissions.cs`, `BuiltInRoles.cs`.
 - `src/Connectors/`: separate programs that use only `Noetrum.Client`, never the modules. Chat is the pattern to copy.
 - `web/src/`: one folder per feature, pages in `routes/`, every API hook in `api/queries.ts`, basic controls in
-  `components/ui/`. Tests sit beside the code.
+  `components/ui/` (use its `confirmAction`, not `window.confirm`), navigation in `layout/`. A mutation
+  hook's `meta.success` is its toast. Tests sit beside the code.
 - `tests/Noetrum.IntegrationTests/` covers the API against real Postgres. The other test projects need no database.
 - `eng/security/` is the penetration test and scanners (`run.sh`, needs Postgres); past assessments are in `docs/security/`.
 - `docs/admin/` is the admin guide, `docs/ROADMAP.md` the plan. `spec/` holds cases shared by C# and TypeScript.
