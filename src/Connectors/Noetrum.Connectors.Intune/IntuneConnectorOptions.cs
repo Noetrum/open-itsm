@@ -1,4 +1,4 @@
-using Noetrum.Connectors.Graph;
+using Noetrum.Connectors.Core;
 
 namespace Noetrum.Connectors.Intune;
 

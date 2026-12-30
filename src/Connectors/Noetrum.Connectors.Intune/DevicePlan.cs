@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Noetrum.Client.Models;
+using Noetrum.Connectors.Core;
 using ItemFields = System.Text.Json.Nodes.JsonObject;
 
 namespace Noetrum.Connectors.Intune;
@@ -13,12 +14,6 @@ internal sealed record DevicePlan(IReadOnlyList<CiBatchUpsertEntry> Items, IRead
 {
     private const string UsedBy = "used_by";
     private const int NameMaxLength = 200;
-
-    /// <summary>What makers leave in the serial number when they don't set one, in lower case without spaces and punctuation.</summary>
-    private static readonly HashSet<string> Placeholders = new(StringComparer.Ordinal)
-    {
-        "defaultstring", "tobefilledbyoem", "systemserialnumber", "notspecified", "notapplicable", "notavailable", "none", "unknown", "invalid", "na", "oem", "123456789", "0123456789",
-    };
 
     /// <param name="known">External ids of the items this connector synced earlier that aren't recorded as missing.</param>
     public static DevicePlan Create(IReadOnlyList<IntuneDevice> devices, IntuneOptions options, IReadOnlyCollection<string> known)
@@ -51,12 +46,7 @@ internal sealed record DevicePlan(IReadOnlyList<CiBatchUpsertEntry> Items, IRead
     private static string ExternalId(IntuneDevice device, HashSet<string> shared) =>
         Serial(device) is { } serial && !shared.Contains(serial) ? $"serial:{Uri.EscapeDataString(serial)}" : $"device:{device.Id}";
 
-    private static string? Serial(IntuneDevice device)
-    {
-        var serial = Clean(device.SerialNumber, 50)?.ToUpperInvariant();
-        var letters = new string([.. (serial ?? string.Empty).Where(char.IsLetterOrDigit)]).ToLowerInvariant();
-        return letters.Length < 4 || letters.Distinct().Count() == 1 || Placeholders.Contains(letters) ? null : serial;
-    }
+    private static string? Serial(IntuneDevice device) => SerialNumbers.Usable(Clean(device.SerialNumber, 50));
 
     private static CiBatchUpsertEntry ToEntry(string externalId, IntuneDevice device, string type, bool isMobile)
     {

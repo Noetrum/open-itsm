@@ -1,4 +1,4 @@
-namespace Noetrum.Connectors.Graph;
+namespace Noetrum.Connectors.Core;
 
 /// <summary>When a connector runs. Each connector adds its own settings to the section.</summary>
 internal abstract class ScheduleOptions

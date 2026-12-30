@@ -167,8 +167,8 @@ read the CMDB, choose an owner or status, or touch anything that isn't hardware.
 - A device's type counts the first time only. After that the item keeps its type, whatever a report says.
 - Identification rules compare items of exactly the same type. If you use your own types, such as `laptop`, have the tool report those.
 
-The collector and agents that come with Noetrum aren't built yet; until then this API is for tools of your own. The
-[feature reference](../../README.md) has the requests.
+Noetrum's own [discovery collector](collector.md) works this way. For tools of your own, the
+[feature reference](../../README.md) has the requests. Agents for the devices themselves aren't built yet.
 
 ### Identification rules
 
