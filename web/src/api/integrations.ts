@@ -148,6 +148,7 @@ export function useEnrolledAgents(clientId: string, search: string) {
 export function useBlockAgent(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Device blocked." },
     mutationFn: async (id: string) =>
       ensureOk(await api.POST("/api/v1/integrations/clients/{clientId}/agents/{id}/block", { params: { path: { clientId, id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...keys.client(clientId), "agents"] }),
@@ -158,6 +159,7 @@ export function useBlockAgent(clientId: string) {
 export function useReleaseAgent(clientId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Device released." },
     mutationFn: async (id: string) =>
       ensureOk(await api.DELETE("/api/v1/integrations/clients/{clientId}/agents/{id}", { params: { path: { clientId, id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...keys.client(clientId), "agents"] }),
