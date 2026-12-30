@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { WorkItem } from "@/api/client";
 import { StatusBadge } from "@/workItems/WorkItemBadges";
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+import { EmptyState } from "@/components/ui/states";
+import { Inbox } from "lucide-react";
+import { RelativeTime } from "@/lib/RelativeTime";
 
 /** The requester's items, newest first, with their status in words. Titles render as text, never HTML. */
 export function MyRequests({ items }: { items: readonly WorkItem[] }) {
-  if (items.length === 0) return <p className="text-muted-foreground">You haven&apos;t raised any requests yet.</p>;
+  if (items.length === 0) return <EmptyState icon={Inbox}>You haven&apos;t raised any requests yet.</EmptyState>;
   return (
     <ul className="divide-y divide-border rounded-md border border-border bg-background shadow-sm">
       {items.map((item) => (
@@ -18,7 +19,7 @@ export function MyRequests({ items }: { items: readonly WorkItem[] }) {
           <span className="ml-auto">
             <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
           </span>
-          <span className="text-xs text-muted-foreground">Updated {dateFormat.format(new Date(item.updatedAt))}</span>
+          <span className="text-xs text-muted-foreground">Updated <RelativeTime iso={item.updatedAt} /></span>
         </li>
       ))}
     </ul>

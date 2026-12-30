@@ -13,6 +13,8 @@ import { useTypeName } from "@/workItems/useTypeNames";
 import { describeRule, ruleKindLabel, switchOff, type Rule } from "./ruleModel";
 import { saveError } from "./saveError";
 import { TypeRuleForm } from "./TypeRuleForm";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 /** What's open: a new rule, one of the type's own, or an override of an inherited one. */
 type Editing = { mode: "new" } | { mode: "own"; rule: Rule } | { mode: "override"; rule: Rule };
@@ -22,12 +24,10 @@ function Editor({ type, editing, onClose }: { type: ResolvedType; editing: Editi
   const existing = useRule(type.key, editing.mode === "own" ? editing.rule.ruleKey : null);
   const general = saveError(save.error, "rule");
   const loading = editing.mode === "own" && existing.isPending;
-  if (loading) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (loading) return <Loading />;
   if (existing.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {existing.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void existing.refetch()}>{existing.error.message}</ErrorMessage>
     );
   }
   const title = editing.mode === "new" ? "New rule" : editing.mode === "own" ? "Edit rule" : `Override for ${type.name}`;
@@ -141,9 +141,9 @@ export function RulesSection({ type }: { type: ResolvedType }) {
                           variant="ghost"
                           disabled={busy || editing !== undefined}
                           aria-label={`Delete ${rule.ruleKey}`}
-                          onClick={() => {
+                          onClick={async () => {
                             save.reset();
-                            if (window.confirm(`Delete the rule '${rule.ruleKey}'? If it replaced an inherited rule, that one applies again.`)) remove.mutate(rule.ruleKey);
+                            if (await confirmAction({ title: `Delete the rule '${rule.ruleKey}'?`, description: "If it replaced an inherited rule, that one applies again.", action: "Delete rule" })) remove.mutate(rule.ruleKey);
                           }}
                         >
                           Delete

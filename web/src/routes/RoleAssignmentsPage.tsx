@@ -12,6 +12,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { expiryFrom } from "@/access/accessModel";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
+import { ShieldCheck } from "lucide-react";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -146,7 +150,7 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
         <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Roles
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">Role assignments <HelpLink topic="roleAssignments" /></h1>
+        <PageTitle className="mt-1">Role assignments <HelpLink topic="roleAssignments" /></PageTitle>
         <p className="text-sm text-muted-foreground">Roles held directly by people and groups. Roles that come from sign-in groups are mapped by configuration.</p>
       </div>
       {canAssign && <AssignForm initialRole={role} />}
@@ -168,11 +172,11 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
         </label>
       </div>
       {assignments.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : assignments.isError ? (
         <ErrorText error={assignments.error} />
       ) : assignments.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No assignments.</p>
+        <EmptyState icon={ShieldCheck}>No assignments.</EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -214,8 +218,8 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
                       variant="ghost"
                       className="text-destructive"
                       disabled={revoke.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Revoke ${a.roleName} from ${a.person?.name ?? a.group?.name ?? "this holder"}?`)) revoke.mutate(a.id);
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Revoke ${a.roleName} from ${a.person?.name ?? a.group?.name ?? "this holder"}?`, action: "Revoke" })) revoke.mutate(a.id);
                       }}
                     >
                       Revoke

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Select } from "@/components/ui/input";
 import { applyTheme, readTheme, saveTheme, themes, themeStorageKey, type Theme } from "./theme";
 
 const labels: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
@@ -20,9 +21,9 @@ export function ThemeSelect() {
   }, []);
 
   return (
-    <select
+    <Select
       aria-label="Theme"
-      className="h-8 rounded-md border border-nav-foreground/60 bg-transparent px-2 text-sm text-nav-foreground [&>option]:bg-background [&>option]:text-foreground"
+      className="h-8 w-auto py-1"
       value={theme}
       onChange={(e) => {
         const next = e.target.value as Theme;
@@ -35,6 +36,6 @@ export function ThemeSelect() {
           {labels[t]}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }

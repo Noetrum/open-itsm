@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { groupOffers, iconFor } from "./catalogModel";
+import { EmptyState } from "@/components/ui/states";
+import { SearchX } from "lucide-react";
 
 /** The service catalog as cards, searchable and grouped by category. */
 export function CatalogCards({ offers }: { offers: readonly CatalogOffer[] }) {
@@ -34,7 +36,7 @@ export function CatalogCards({ offers }: { offers: readonly CatalogOffer[] }) {
           </div>
         )}
       </div>
-      {groups.length === 0 && <p className="text-muted-foreground">Nothing in the catalog matches.</p>}
+      {groups.length === 0 && <EmptyState icon={SearchX}>Nothing in the catalog matches.</EmptyState>}
       {groups.map((group) => (
         <section key={group.category ?? ""} className="grid gap-2" aria-label={group.label}>
           <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>

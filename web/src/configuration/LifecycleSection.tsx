@@ -12,6 +12,8 @@ import { useTypeName } from "@/workItems/useTypeNames";
 import { LifecycleForm } from "./LifecycleForm";
 import { saveError } from "./saveError";
 import { TransitionsTable } from "./TransitionsTable";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 const link = "underline underline-offset-4";
 
@@ -25,12 +27,10 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
   const save = useSetLifecycle(type.key);
   const remove = useDeleteLifecycle(type.key);
 
-  if (lifecycle.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (lifecycle.isPending) return <Loading />;
   if (lifecycle.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {lifecycle.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void lifecycle.refetch()}>{lifecycle.error.message}</ErrorMessage>
     );
   }
   const { lifecycle: current, etag } = lifecycle.data;
@@ -52,10 +52,10 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
             {isOwn && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="destructive-outline"
                 disabled={remove.isPending}
-                onClick={() => {
-                  if (window.confirm(`Remove ${type.name}'s own lifecycle? It then follows the type it's derived from. Records in a status that lifecycle doesn't have can be moved to any of its statuses.`)) {
+                onClick={async () => {
+                  if (await confirmAction({ title: `Remove ${type.name}'s own lifecycle?`, description: "It then follows the type it's derived from. Records in a status that lifecycle doesn't have can be moved to any of its statuses.", action: "Remove lifecycle" })) {
                     remove.mutate({ etag });
                   }
                 }}

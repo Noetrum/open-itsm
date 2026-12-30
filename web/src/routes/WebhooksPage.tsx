@@ -22,6 +22,10 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { parseCondition, webhookEvents } from "@/integrations/integrationModel";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
+import { Send, Webhook as WebhookIcon } from "lucide-react";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -177,18 +181,18 @@ export function WebhooksPage() {
           <Link to="/integrations" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             ← Integrations
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">Webhooks <HelpLink topic="webhooks" /></h1>
+          <PageTitle className="mt-1">Webhooks <HelpLink topic="webhooks" /></PageTitle>
           <p className="text-sm text-muted-foreground">Each webhook sends one client&apos;s chosen events, signed with its own secret.</p>
         </div>
         {!adding && <Button onClick={() => setAdding(true)}>New webhook</Button>}
       </div>
       {adding && <NewWebhookForm onClose={() => setAdding(false)} />}
       {webhooks.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : webhooks.isError ? (
         <ErrorText error={webhooks.error} />
       ) : webhooks.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No webhooks.</p>
+        <EmptyState icon={WebhookIcon}>No webhooks.</EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -271,8 +275,8 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
             type="button"
             variant="outline"
             disabled={rotate.isPending}
-            onClick={() => {
-              if (window.confirm("Replace the signing secret? The old one stops working at once.")) rotate.mutate(etag, { onSuccess: (r) => onSecret(r.secret) });
+            onClick={async () => {
+              if (await confirmAction({ title: "Replace the signing secret?", description: "The old one stops working at once.", action: "Rotate secret" })) rotate.mutate(etag, { onSuccess: (r) => onSecret(r.secret) });
             }}
           >
             Rotate secret
@@ -282,8 +286,8 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
             variant="ghost"
             className="ml-auto text-destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Delete ${webhook.name} and its delivery log?`)) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations/webhooks" }) });
+            onClick={async () => {
+              if (await confirmAction({ title: `Delete ${webhook.name} and its delivery log?`, action: "Delete webhook" })) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations/webhooks" }) });
             }}
           >
             Delete
@@ -324,11 +328,11 @@ function Deliveries({ id }: { id: string }) {
         </div>
       </div>
       {deliveries.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : deliveries.isError ? (
         <ErrorText error={deliveries.error} />
       ) : deliveries.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No deliveries.</p>
+        <EmptyState icon={Send}>No deliveries.</EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -383,10 +387,10 @@ export function WebhookPage({ id }: { id: string }) {
         <Link to="/integrations/webhooks" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Webhooks
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">{webhook.data?.webhook.name ?? "Webhook"}</h1>
+        <PageTitle className="mt-1">{webhook.data?.webhook.name ?? "Webhook"}</PageTitle>
       </div>
       {webhook.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : webhook.isError ? (
         <ErrorText error={webhook.error} />
       ) : (

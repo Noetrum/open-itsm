@@ -4,8 +4,12 @@ import { formatMinutes } from "@/sla/slaModel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
 import { useTypeName } from "@/workItems/useTypeNames";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { buttonVariants } from "@/components/ui/button";
+import { CalendarDays, Gauge } from "lucide-react";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 
 export function SlaPage() {
   const calendars = useSlaCalendars();
@@ -16,7 +20,7 @@ export function SlaPage() {
   return (
     <section className="grid gap-8">
       <div>
-        <h1 className="text-xl font-semibold">Service levels <HelpLink topic="serviceLevels" /></h1>
+        <PageTitle>Service levels <HelpLink topic="serviceLevels" /></PageTitle>
         <p className="text-sm text-muted-foreground">
           When a work item is created, the first enabled policy that applies starts its response and resolution timers, measured in business time.
         </p>
@@ -30,13 +34,11 @@ export function SlaPage() {
           </Link>
         </div>
         {policies.isPending ? (
-          <p role="status" className="text-muted-foreground">Loading…</p>
+          <Loading />
         ) : policies.isError ? (
-          <p role="alert" className="text-destructive">
-            {policies.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void policies.refetch()}>{policies.error.message}</ErrorMessage>
         ) : policies.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No SLA policies yet.</p>
+          <EmptyState icon={Gauge}>No SLA policies yet.</EmptyState>
         ) : (
           <Table>
             <TableHeader>
@@ -80,13 +82,11 @@ export function SlaPage() {
           </Link>
         </div>
         {calendars.isPending ? (
-          <p role="status" className="text-muted-foreground">Loading…</p>
+          <Loading />
         ) : calendars.isError ? (
-          <p role="alert" className="text-destructive">
-            {calendars.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void calendars.refetch()}>{calendars.error.message}</ErrorMessage>
         ) : calendars.data.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No calendars yet. Create one before adding policies.</p>
+          <EmptyState icon={CalendarDays}>No calendars yet. Create one before adding policies.</EmptyState>
         ) : (
           <Table>
             <TableHeader>

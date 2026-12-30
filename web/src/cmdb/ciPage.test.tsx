@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -62,7 +63,7 @@ describe("CiPage", () => {
   });
 
   it("lets CMDB managers unlink a synced item with its ETag", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     await renderWithRouter(<CiPage id="ci-1" />);
     expect(await screen.findByText(/Synced by discovery as host-1/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Unlink" }));
@@ -81,7 +82,7 @@ describe("CiPage", () => {
 
   it("lists every integration that syncs the item, and unlinks the one chosen", async () => {
     state.unlink.mockReset();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     item.sources.push({ source: "intune", externalId: "dev-9", linkedAt: "2026-12-02T00:00:00Z", lastSeenAt: null as unknown as string, missingSince: null });
     await renderWithRouter(<CiPage id="ci-1" />);
     expect(await screen.findByText(/Synced by intune as dev-9/)).toBeInTheDocument();

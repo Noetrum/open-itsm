@@ -69,10 +69,10 @@ describe("GroupedWorkItems", () => {
     await renderWithRouter(<List />);
     await user.click(await screen.findByRole("button", { name: /Unassigned/ }));
     await user.click(screen.getByRole("button", { name: /Ann/ }));
-    await user.click(screen.getByLabelText("Tick every work item shown in Unassigned"));
-    await user.click(screen.getByLabelText("Tick every work item shown in Ann"));
+    await user.click(screen.getByLabelText("Select every work item shown in Unassigned"));
+    await user.click(screen.getByLabelText("Select every work item shown in Ann"));
     expect(screen.getByRole("status")).toHaveTextContent("w1,w2,w3");
-    await user.click(screen.getByLabelText("Tick every work item shown in Unassigned"));
+    await user.click(screen.getByLabelText("Select every work item shown in Unassigned"));
     expect(screen.getByRole("status")).toHaveTextContent("w3");
   });
 

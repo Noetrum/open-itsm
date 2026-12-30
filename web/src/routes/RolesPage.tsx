@@ -7,15 +7,18 @@ import { useCreateRole, useDeleteRole, useRole, useRoles, useUpdateRole, type Ro
 import { describeGrants, roleKeyError, toGrantSet, toGrants, type GrantSet } from "@/access/accessModel";
 import { GrantsEditor } from "@/access/GrantsEditor";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
-const outlineLink = "inline-flex h-9 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted";
+const linkButton = buttonVariants();
+const outlineLink = buttonVariants({ variant: "outline" });
 
 function useHas(permission: string) {
   const me = useMe();
@@ -50,7 +53,7 @@ export function RolesPage() {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Roles <HelpLink topic="roles" /></h1>
+          <PageTitle>Roles <HelpLink topic="roles" /></PageTitle>
           <p className="text-sm text-muted-foreground">
             What each role allows. Built-in roles can&apos;t change; copy one into a custom role to adjust it. Privileged roles are only assigned with an expiry.
           </p>
@@ -73,7 +76,7 @@ export function RolesPage() {
         </div>
       </div>
       {roles.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : roles.isError ? (
         <ErrorText error={roles.error} />
       ) : (
@@ -127,7 +130,7 @@ export function NewRolePage() {
         <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Roles
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">New role <HelpLink topic="customRoles" /></h1>
+        <PageTitle className="mt-1">New role <HelpLink topic="customRoles" /></PageTitle>
       </div>
       <Card>
         <form
@@ -225,7 +228,7 @@ function EditRole({ role, etag }: { role: Role; etag: string | undefined }) {
         </div>
         <div className="sm:col-span-2">
           {catalog.isPending ? (
-            <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+            <Loading />
           ) : catalog.isError ? (
             <ErrorText error={catalog.error} />
           ) : (
@@ -245,8 +248,8 @@ function EditRole({ role, etag }: { role: Role; etag: string | undefined }) {
             variant="ghost"
             className="ml-auto text-destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Delete ${role.name}? Only roles nobody holds can be deleted.`)) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/roles" }) });
+            onClick={async () => {
+              if (await confirmAction({ title: `Delete ${role.name}?`, description: "Only roles nobody holds can be deleted.", action: "Delete role" })) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/roles" }) });
             }}
           >
             Delete role
@@ -267,14 +270,14 @@ export function RolePage({ roleKey }: { roleKey: string }) {
         <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Roles
         </Link>
-        <h1 className="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold">
+        <PageTitle className="mt-1">
           {role.data?.role.name ?? roleKey}
           {role.data && <RoleBadges role={role.data.role} />}
-        </h1>
+        </PageTitle>
         <code className="text-xs text-muted-foreground">{roleKey}</code>
       </div>
       {role.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : role.isError ? (
         <ErrorText error={role.error} />
       ) : role.data.role.isBuiltIn || !canManage ? (

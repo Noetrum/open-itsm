@@ -1000,6 +1000,8 @@ the items resolved in it, and SLA results.
   scope: their groups' items for Team Leads, everything for Service Desk Managers.
 - The web **Dashboard** shows them as headline numbers (open, overdue, mean age, resolved, mean time to
   resolve), SLA attainment, a created-and-resolved chart (with a table view) and breakdowns.
+- Open counts link to the items behind them for people whose `reports.read` and `workitems.read` both cover everything; for
+  others the list could show a different set, so the counts are plain text.
 
 ## Notifications
 

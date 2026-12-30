@@ -12,9 +12,9 @@ import { evaluateRecord, toUpdatePatch, type FormRecord } from "@/forms/formRule
 import { AssignmentInput, type Assignment } from "./AssignmentInput";
 import { ItilFieldsInput } from "./ItilFieldsInput";
 import { itilPatch, itilValuesOf, missingToResolve, orderErrors, statusOptions, type ItilValues } from "./itilModel";
+import { priorityChoices } from "./priority";
 import type { PickedPerson } from "./PersonPicker";
 
-const priorities = [1, 2, 3, 4, 5];
 
 function updateError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
@@ -154,9 +154,9 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
         <div className="grid gap-1.5">
           <Label htmlFor="edit-priority">Priority</Label>
           <Select id="edit-priority" value={priority} {...invalidProps("edit-priority", errors.priority)} onChange={(e) => setPriority(Number(e.target.value))}>
-            {priorities.map((p) => (
-              <option key={p} value={p}>
-                {p}
+            {priorityChoices.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
               </option>
             ))}
           </Select>

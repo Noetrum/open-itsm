@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,7 +66,7 @@ describe("LifecycleSection", () => {
 
   it("changes and removes the type's own lifecycle with its ETag", async () => {
     state.lifecycle = { lifecycle: { ...lifecycle, declaredOn: "outage" }, etag: '"7"' };
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     const user = userEvent.setup();
     renderWithRouter(<LifecycleSection type={type} />);
     await user.click(await screen.findByRole("button", { name: "Remove" }));

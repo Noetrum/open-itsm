@@ -7,6 +7,10 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Select } from "@/components/ui/input";
+import { Mail } from "lucide-react";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -24,7 +28,7 @@ export function EmailIntakePage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Email intake log <HelpLink topic="emailIntake" /></h1>
+          <PageTitle>Email intake log <HelpLink topic="emailIntake" /></PageTitle>
           <p className="text-sm text-muted-foreground">Messages read from the intake mailboxes and what each became, newest first. Kept for the retention period.</p>
         </div>
         <Link to="/audit" className="text-sm underline-offset-4 hover:underline">
@@ -33,23 +37,21 @@ export function EmailIntakePage() {
       </div>
       <Card className="grid gap-1.5 sm:max-w-xs">
         <Label htmlFor="intake-outcome">Outcome</Label>
-        <select id="intake-outcome" className="h-9 rounded-md border bg-background px-2 text-sm" value={outcome} onChange={(e) => setOutcome(e.target.value as IntakeOutcome | "")}>
+        <Select id="intake-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as IntakeOutcome | "")}>
           <option value="">Any</option>
           {outcomes.map((o) => (
             <option key={o} value={o}>
               {o}
             </option>
           ))}
-        </select>
+        </Select>
       </Card>
       {log.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {log.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void log.refetch()}>{log.error.message}</ErrorMessage>
       ) : log.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : messages.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No messages.</p>
+        <EmptyState icon={Mail}>No messages.</EmptyState>
       ) : (
         <>
           <Table>

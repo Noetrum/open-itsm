@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SearchBox } from "@/workItems/SearchBox";
 import { statusLabel } from "./knowledgeModel";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 /** Finds an article by its words. Retired articles and `exclude` aren't offered. */
 function ArticlePicker({ id, onPick, exclude, busy }: { id: string; onPick: (article: ArticleSummary) => void; exclude: readonly string[]; busy: boolean }) {
@@ -17,9 +18,7 @@ function ArticlePicker({ id, onPick, exclude, busy }: { id: string; onPick: (art
       <SearchBox id={id} label="Find an article" onSearch={setQ} placeholder="Words from the title or text" />
       {q !== "" &&
         (found.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {found.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
         ) : found.isPending ? (
           <p className="text-sm text-muted-foreground">Searching…</p>
         ) : articles.length === 0 ? (
@@ -66,11 +65,9 @@ export function WorkItemArticles({ workItemId, canEdit, portal = false }: { work
         )}
       </div>
       {articles.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {articles.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void articles.refetch()}>{articles.error.message}</ErrorMessage>
       ) : articles.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : articles.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No articles linked.</p>
       ) : (
@@ -104,9 +101,7 @@ export function WorkItemArticles({ workItemId, canEdit, portal = false }: { work
         />
       )}
       {link.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {link.error.message}
-        </p>
+        <ErrorMessage>{link.error.message}</ErrorMessage>
       )}
     </Card>
   );

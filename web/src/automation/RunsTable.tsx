@@ -1,5 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState } from "@/components/ui/states";
+import { History } from "lucide-react";
 
 type Run = Schemas["AutomationRunDto"];
 
@@ -11,7 +13,7 @@ const statusClass: Readonly<Record<string, string>> = {
 };
 
 export function RunsTable({ runs, showRule = true }: { runs: readonly Run[]; showRule?: boolean }) {
-  if (runs.length === 0) return <p className="text-sm text-muted-foreground">No runs yet.</p>;
+  if (runs.length === 0) return <EmptyState icon={History}>No runs yet.</EmptyState>;
   return (
     <Table>
       <TableHeader>

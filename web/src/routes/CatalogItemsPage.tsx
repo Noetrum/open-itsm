@@ -6,13 +6,16 @@ import { useGroups, useMe, useTypes } from "@/api/queries";
 import { iconFor } from "@/catalog/catalogModel";
 import { ItemForm } from "@/catalog/ItemForm";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
 import { requestTypes } from "@/portal/portalModel";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 
 /** Every catalog item, for the people who maintain the catalog. */
 export function CatalogItemsPage() {
@@ -25,9 +28,9 @@ export function CatalogItemsPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">
+          <PageTitle>
             Service catalog <HelpLink topic="catalog" />
-          </h1>
+          </PageTitle>
           <p className="text-sm text-muted-foreground">What people can request from the portal, what they&apos;re asked, who approves it and which team handles it.</p>
         </div>
         <Link to="/catalog-items/new" className={linkButton}>
@@ -35,11 +38,9 @@ export function CatalogItemsPage() {
         </Link>
       </div>
       {items.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : items.isError ? (
-        <p role="alert" className="text-destructive">
-          {items.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
       ) : items.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">The catalog is empty. People can still raise plain service requests.</p>
       ) : (
@@ -107,7 +108,7 @@ function Editor({ existing }: { existing?: { item: CatalogItem; etag: string | u
       </p>
     );
   }
-  if (me.isPending || !types.data || !policies.data) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (me.isPending || !types.data || !policies.data) return <Loading />;
 
   // The item's own group stays choosable when the directory can't be read.
   const current = existing?.item.assignmentGroup;
@@ -121,14 +122,14 @@ function Editor({ existing }: { existing?: { item: CatalogItem; etag: string | u
           <Link to="/catalog-items" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             ← Service catalog
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">{existing ? existing.item.name : "New catalog item"}</h1>
+          <PageTitle className="mt-1">{existing ? existing.item.name : "New catalog item"}</PageTitle>
         </div>
         {existing && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete '${existing.item.name}'? Requests already made keep their answers and still need their approval.`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete '${existing.item.name}'?`, description: "Requests already made keep their answers and still need their approval.", action: "Delete item" }))) return;
               remove.mutate({ key: existing.item.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/catalog-items" }) });
             }}
           >
@@ -167,12 +168,10 @@ export function NewCatalogItemPage() {
 
 export function CatalogItemPage({ itemKey }: { itemKey: string }) {
   const item = useCatalogItem(itemKey);
-  if (item.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (item.isPending) return <Loading />;
   if (item.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {item.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void item.refetch()}>{item.error.message}</ErrorMessage>
     );
   }
   // Keyed by ETag so a reload after a conflict starts from the saved item.

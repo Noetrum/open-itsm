@@ -3,9 +3,13 @@ import { useEffect, useState } from "react";
 import { useMe, useWorkItems } from "@/api/queries";
 import type { WorkItem } from "@/api/client";
 import { addDays, calendarFilter, changesOn, daysFrom, overlapCounts, riskLabels, spans, startOfWeek, type CalendarChange } from "@/changes/changeCalendar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { canCreate } from "@/workItems/creatableTypes";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Select } from "@/components/ui/input";
+import { CalendarDays } from "lucide-react";
 
 /** Pages of 50 fetched for one view; more than this many changes in a range is reported rather than loaded. */
 const maxPages = 4;
@@ -55,14 +59,14 @@ export function ChangeCalendarPage() {
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Change calendar</h1>
+        <PageTitle>Change calendar</PageTitle>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-1.5 text-sm font-medium">
             Show
-            <select className="h-9 rounded-md border bg-background px-2" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+            <Select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
               <option value={1}>1 week</option>
               <option value={4}>4 weeks</option>
-            </select>
+            </Select>
           </label>
           <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, -7 * weeks))}>
             Previous
@@ -74,7 +78,7 @@ export function ChangeCalendarPage() {
             Next
           </Button>
           {canCreate(me.data) && (
-            <Link to="/work-items/new" search={{ type: "change" }} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+            <Link to="/work-items/new" search={{ type: "change" }} className={buttonVariants()}>
               New change
             </Link>
           )}
@@ -84,11 +88,9 @@ export function ChangeCalendarPage() {
         Changes with a planned start and end between {dayFormat.format(weekStart)} and {dayFormat.format(addDays(end, -1))}, as far as you can see them.
       </p>
       {changes.isError ? (
-        <p role="alert" className="text-destructive">
-          {changes.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void changes.refetch()}>{changes.error.message}</ErrorMessage>
       ) : changes.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : (
         <>
           {isFetchNextPageError && (
@@ -101,7 +103,7 @@ export function ChangeCalendarPage() {
               Showing the first {entries.length} changes in this range. Choose a shorter range to see them all.
             </p>
           )}
-          {entries.length === 0 && <p className="text-sm text-muted-foreground">No changes are planned in this range.</p>}
+          {entries.length === 0 && <EmptyState icon={CalendarDays}>No changes are planned in this range.</EmptyState>}
           <ol className="grid gap-3">
             {daysFrom(weekStart, weeks * 7).map((day) => {
               const today = changesOn(entries, day);

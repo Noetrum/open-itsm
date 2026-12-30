@@ -33,6 +33,7 @@ export function useCatalogOffer(key: string) {
 export function useSubmitCatalogRequest(key: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Request submitted." },
     mutationFn: async ({ request, idempotencyKey }: { request: SubmitCatalogRequest; idempotencyKey: string }) =>
       unwrap(await api.POST("/api/v1/catalog/{key}/requests", { params: { path: { key }, header: { "Idempotency-Key": idempotencyKey } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
@@ -96,6 +97,7 @@ export function useCatalogCategories() {
 export function useSaveCatalogItem() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Catalog item saved." },
     mutationFn: async ({ key, item, existing }: { key: string; item: SaveCatalogItem; existing?: { etag: string | undefined } }) =>
       existing === undefined
         ? unwrap(await api.POST("/api/v1/catalog-items", { body: { key, item } }))
@@ -110,6 +112,7 @@ export function useSaveCatalogItem() {
 export function useDeleteCatalogItem() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Catalog item deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/catalog-items/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);

@@ -3,7 +3,7 @@ import { invalidProps } from "@/forms/invalidProps";
 import { useMemo, useState } from "react";
 import { useType, type CiStatus, type ConfigurationItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExtensionFields } from "@/forms/ExtensionFields";
 import { evaluateRecord, type Field, type Rule } from "@/forms/formRules";
@@ -96,8 +96,8 @@ export function CiForm({
       {!initial && (
         <label className="grid gap-1.5 text-sm font-medium">
           Type
-          <select
-            className="h-9 rounded-md border bg-background px-2 font-normal"
+          <Select
+
             value={typeKey}
             onChange={(e) => {
               setTypeKey(e.target.value);
@@ -110,7 +110,7 @@ export function CiForm({
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
           {errors.typeKey && <span className="text-destructive">{errors.typeKey}</span>}
         </label>
       )}
@@ -145,13 +145,13 @@ export function CiForm({
       </div>
       <label className="grid gap-1.5 text-sm font-medium">
         Status
-        <select className="h-9 rounded-md border bg-background px-2 font-normal" value={status} onChange={(e) => setStatus(e.target.value as CiStatus)}>
+        <Select value={status} onChange={(e) => setStatus(e.target.value as CiStatus)}>
           {statuses.map((s) => (
             <option key={s} value={s}>
               {s}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
 
       {type.isPending && typeKey !== "" ? (

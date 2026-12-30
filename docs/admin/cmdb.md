@@ -77,7 +77,7 @@ the **Commands** page (see [Commands](configuration.md#commands)) for a type and
 limit them to roles. CMDB Managers run them from an item's page, or on many items from the list:
 
 1. Search for the items, and tick some if you don't want all of them.
-2. Select **Run a command**, choose the command, and whether to run it on the ticked items or on everything the search
+2. Select **Run a command**, choose the command, and whether to run it on the selected items or on everything the search
    matches.
 3. **Check** lists the items it would change, how many are left out and how many an integration syncs. The next sync
    of those can replace the change. Nothing changes until you confirm.

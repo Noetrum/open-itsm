@@ -57,6 +57,7 @@ import {
   WorkItemPage,
   WorkItemsPage,
 } from "./pages";
+import { ErrorPage, NotFoundPage } from "./ErrorPage";
 import { HomeRedirect } from "./HomeRedirect";
 import { PagePending } from "./PagePending";
 import { RootLayout } from "./RootLayout";
@@ -438,6 +439,8 @@ const valueListRoute = createRoute({
 
 export const router = createRouter({
   defaultPendingComponent: PagePending,
+  defaultErrorComponent: ErrorPage,
+  defaultNotFoundComponent: NotFoundPage,
   routeTree: rootRoute.addChildren([
     indexRoute,
     workItemsRoute,

@@ -1,20 +1,20 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { RootLayout } from "./RootLayout";
 
-const state = vi.hoisted(() => ({ permissions: [] as string[] }));
+const state = vi.hoisted(() => ({ permissions: [] as string[], scope: "All", approvals: 0 }));
 vi.mock("@/auth/authContext", () => ({ useAuth: () => ({ state: { status: "signedIn", user: { profile: { name: "Ada" } } }, signIn: vi.fn(), signOut: vi.fn() }) }));
 vi.mock("@/theme/ThemeSelect", () => ({ ThemeSelect: () => null }));
 vi.mock("@/api/queries", () => ({
-  useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: [] })) } }),
-  useMyApprovals: () => ({ data: [] }),
+  useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: [state.scope] })) } }),
+  useMyApprovals: () => ({ data: Array.from({ length: state.approvals }, () => ({})) }),
   useUnreadNotificationCount: () => ({ data: 0 }),
 }));
 
 describe("the admin menu", () => {
-  it("lists only the pages someone may use, grouped, and closes once one is chosen", async () => {
+  it("lists only the pages someone may use, grouped, and folds away", async () => {
     state.permissions = ["automation.manage", "roles.read"];
     const user = userEvent.setup();
     renderWithRouter(<RootLayout />);
@@ -23,7 +23,7 @@ describe("the admin menu", () => {
     await user.click(button);
     expect(within(screen.getByRole("list", { name: "Process" })).getAllByRole("link").map((l) => l.textContent)).toEqual(["Automation"]);
     expect(within(screen.getByRole("list", { name: "System" })).getAllByRole("link").map((l) => l.textContent)).toEqual(["Roles"]);
-    await user.click(screen.getByRole("link", { name: "Automation" }));
+    await user.click(button);
     expect(screen.queryByRole("link", { name: "Automation" })).not.toBeInTheDocument();
   });
 
@@ -38,7 +38,44 @@ describe("the admin menu", () => {
   it("isn't there for people without admin pages", async () => {
     state.permissions = ["workitems.read"];
     renderWithRouter(<RootLayout />);
-    expect(await screen.findByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Work items" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Admin" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the layout", () => {
+  beforeEach(() => {
+    state.scope = "All";
+    state.approvals = 0;
+    localStorage.clear();
+  });
+
+  it("gives people with only the portal its few links and no sidebar", async () => {
+    state.permissions = ["workitems.read"];
+    state.scope = "Own";
+    state.approvals = 2;
+    renderWithRouter(<RootLayout />);
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/portal", "/approvals"]);
+    expect(within(nav).getByLabelText("2 waiting")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Collapse the sidebar" })).not.toBeInTheDocument();
+  });
+
+  it("remembers a collapsed sidebar, whose links keep their names", async () => {
+    state.permissions = ["workitems.read", "cmdb.read"];
+    const user = userEvent.setup();
+    const { unmount } = renderWithRouter(<RootLayout />);
+    await user.click(await screen.findByRole("button", { name: "Collapse the sidebar" }));
+    unmount();
+    renderWithRouter(<RootLayout />);
+    expect(await screen.findByRole("button", { name: "Expand the sidebar" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "CMDB" })).toBeInTheDocument();
+  });
+
+  it("keeps signing out in the account menu", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<RootLayout />);
+    await user.click(await screen.findByRole("button", { name: "Account: Ada" }));
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 });

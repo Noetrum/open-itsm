@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorMessage } from "@/components/ui/states";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const titleMaxLength = 200;
@@ -54,9 +55,7 @@ export function WorkItemEscalations({ item, canEscalate }: WorkItemEscalationsPr
         )}
       </div>
       {escalations.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {escalations.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void escalations.refetch()}>{escalations.error.message}</ErrorMessage>
       ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">Not sent to another team.</p>
       ) : (
@@ -91,9 +90,7 @@ export function WorkItemEscalations({ item, canEscalate }: WorkItemEscalationsPr
         </ul>
       )}
       {cancel.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {cancel.error.message}
-        </p>
+        <ErrorMessage>{cancel.error.message}</ErrorMessage>
       )}
       {sending && <EscalateForm item={item} destinations={destinations.data ?? []} onDone={() => setSending(false)} />}
     </Card>
@@ -136,9 +133,7 @@ function EscalateForm({ item, destinations, onDone }: { item: WorkItemEscalation
         <Textarea id="escalate-description" maxLength={descriptionMaxLength} aria-describedby="escalate-hint" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       {escalate.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {escalate.error.message}
-        </p>
+        <ErrorMessage>{escalate.error.message}</ErrorMessage>
       )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={escalate.isPending}>

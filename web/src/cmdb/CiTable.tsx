@@ -27,7 +27,7 @@ export function CiTable({ items, selection }: CiTableProps) {
             <TableHead className="w-8">
               <input
                 type="checkbox"
-                aria-label="Tick every configuration item shown"
+                aria-label="Select every configuration item shown"
                 checked={ticked === items.length}
                 ref={(box) => {
                   if (box) box.indeterminate = ticked > 0 && ticked < items.length;
@@ -48,7 +48,7 @@ export function CiTable({ items, selection }: CiTableProps) {
           <TableRow key={item.id}>
             {selection && (
               <TableCell>
-                <input type="checkbox" aria-label={`Tick ${item.name}`} checked={selection.ids.has(item.id)} onChange={() => toggle(item.id)} />
+                <input type="checkbox" aria-label={`Select ${item.name}`} checked={selection.ids.has(item.id)} onChange={() => toggle(item.id)} />
               </TableCell>
             )}
             <TableCell>

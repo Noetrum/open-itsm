@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as confirms from "@/components/ui/confirm";
 import { WorkItemsPage } from "@/routes/WorkItemsPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { lastListSearch, type ListSearch } from "@/workItems/listSearch";
@@ -12,6 +13,7 @@ const custom = JSON.stringify({ "==": [{ var: "title" }, "Printer"] });
 
 const state = vi.hoisted(() => ({
   listed: [] as [string | undefined, string | undefined][],
+  items: [] as object[],
   sorts: [] as (string | undefined)[],
   save: vi.fn(),
   remove: vi.fn(),
@@ -43,7 +45,7 @@ vi.mock("@/api/queries", () => ({
   useWorkItems: (filter: string | undefined, q: string | undefined, options?: { sort?: string }) => {
     state.sorts.push(options?.sort);
     state.listed.push([filter, q]);
-    return { isPending: false, isError: false, data: { pages: [{ items: [] }] }, hasNextPage: false };
+    return { isPending: false, isError: false, data: { pages: [{ items: state.items }] }, hasNextPage: false };
   },
 }));
 
@@ -65,6 +67,7 @@ const lastListed = () => state.listed.at(-1);
 describe("WorkItemsPage views", () => {
   beforeEach(() => {
     state.listed.length = 0;
+    state.items = [];
     state.save.mockReset();
     state.remove.mockReset();
   });
@@ -121,6 +124,7 @@ describe("WorkItemsPage views", () => {
 
     const ran = JSON.stringify({ and: [{ "==": [{ var: "coreTypeKey" }, "incident"] }, { "==": [{ var: "priority" }, 1] }, { contains: [{ var: "title" }, "vpn"] }] });
     expect(lastListed()).toEqual([ran, undefined]);
+    await user.click(screen.getByRole("button", { name: "View options" }));
     await user.click(screen.getByRole("button", { name: "Save as view" }));
     await user.type(screen.getByLabelText("View name"), "Urgent VPN");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -131,6 +135,7 @@ describe("WorkItemsPage views", () => {
     const user = userEvent.setup();
     await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("Assigned to"), "unassigned");
+    await user.click(screen.getByRole("button", { name: "View options" }));
     await user.click(screen.getByRole("button", { name: "Save as view" }));
     await user.type(screen.getByLabelText("View name"), "  Unassigned  ");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -162,8 +167,26 @@ describe("WorkItemsPage views", () => {
     const user = userEvent.setup();
     await renderWithRouter(<Page />);
     await user.selectOptions(await screen.findByLabelText("View"), "v1");
-    await user.click(screen.getByRole("button", { name: "Delete view" }));
+    const ask = vi.spyOn(confirms, "confirmAction").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    for (let i = 0; i < 2; i++) {
+      expect(state.remove).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "View options" }));
+      await user.click(screen.getByRole("button", { name: "Delete view" }));
+    }
+    expect(ask).toHaveBeenCalledTimes(2);
     expect(state.remove).toHaveBeenCalledWith("v1", expect.anything());
+  });
+
+  it("shows what narrows the list, to take off one by one or together", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page initial={{ filter: mine, q: "vpn" }} />);
+    await user.click(await screen.findByRole("button", { name: "Remove filter State: Active" }));
+    expect(screen.getByLabelText("State")).toHaveValue("");
+    expect(lastListed()).toEqual([JSON.stringify({ "==": [{ var: "assigneeId" }, me] }), "vpn"]);
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(address()).toEqual({});
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.queryByRole("group", { name: "Active filters" })).not.toBeInTheDocument();
   });
 
   it("exports the list as filtered now, and says why an export was refused", async () => {
@@ -205,6 +228,7 @@ describe("WorkItemsPage views", () => {
   });
 
   it("sorts by a column, then the other way round", async () => {
+    state.items = [{ id: "w1", number: "INC-1", typeKey: "incident", title: "Printer", statusLabel: "New", stateCategory: "New", priority: 3, updatedAt: "2026-12-01T00:00:00Z" }];
     const user = userEvent.setup();
     await renderWithRouter(<Page />);
     const updated = await screen.findByRole("button", { name: "Updated" });

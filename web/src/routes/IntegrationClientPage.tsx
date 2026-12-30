@@ -25,6 +25,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dateInputValue, defaultKeyLifetimeDays, detailsKey, keyExpiry, maxKeyLifetimeDays, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -94,8 +97,8 @@ function DetailsCard({ client, etag }: { client: IntegrationClient; etag: string
             variant="ghost"
             className="ml-auto text-destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Delete ${client.name} with its API keys, webhooks and allowed networks? Its audit history is kept.`)) {
+            onClick={async () => {
+              if (await confirmAction({ title: `Delete ${client.name} with its API keys, webhooks and allowed networks?`, description: "Its audit history is kept.", action: "Delete client" })) {
                 remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations" }) });
               }
             }}
@@ -135,7 +138,7 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
           <span className="text-muted-foreground">Changing them needs roles.assign.</span>
         </p>
       ) : catalog.isPending || current.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : catalog.isError ? (
         // Listing permissions needs roles.read.
         <ErrorText error={catalog.error} />
@@ -195,7 +198,7 @@ function NetworksCard({ clientId }: { clientId: string }) {
       <h2 className="font-medium">Allowed networks</h2>
       <p className="text-sm text-muted-foreground">Addresses the client may call from. A client with none is rejected.</p>
       {networks.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : networks.isError ? (
         <ErrorText error={networks.error} />
       ) : networks.data.length === 0 ? (
@@ -300,7 +303,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
         />
       )}
       {keys.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : keys.isError ? (
         <ErrorText error={keys.error} />
       ) : keys.data.length === 0 ? (
@@ -334,8 +337,8 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
                       variant="ghost"
                       className="text-destructive"
                       disabled={revoke.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Revoke ${k.name}? Calls with it fail at once.`)) revoke.mutate(k.id);
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Revoke ${k.name}?`, description: "Calls with it fail at once.", action: "Revoke key" })) revoke.mutate(k.id);
                       }}
                     >
                       Revoke
@@ -428,11 +431,11 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
         <Link to="/integrations" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Integrations
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">{client.data?.client.name ?? clientId}</h1>
+        <PageTitle className="mt-1">{client.data?.client.name ?? clientId}</PageTitle>
         <code className="text-xs text-muted-foreground">{clientId}</code>
       </div>
       {client.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : !client.data ? (
         <ErrorText error={client.error} />
       ) : (

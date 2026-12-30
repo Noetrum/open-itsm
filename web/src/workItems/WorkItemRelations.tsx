@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { kindsFrom, relationPhrase } from "./relationModel";
 import { SearchBox } from "./SearchBox";
 import { StatusBadge } from "./WorkItemBadges";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 interface WorkItemRelationsProps {
   workItemId: string;
@@ -40,22 +41,20 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
         )}
       </div>
       {relations.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {relations.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void relations.refetch()}>{relations.error.message}</ErrorMessage>
       ) : relations.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : relations.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">None.</p>
       ) : (
-        <ul className="grid gap-1.5">
+        <ul className="grid gap-3">
           {relations.data.map((relation) => (
             <li key={relation.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="w-28 text-xs font-medium text-muted-foreground">{relationPhrase(relation)}</span>
+              <span className="basis-full text-xs font-medium text-muted-foreground">{relationPhrase(relation)}</span>
               <Link to="/work-items/$id" params={{ id: relation.other.id }} className="font-mono text-primary underline-offset-4 hover:underline">
                 {relation.other.number}
               </Link>
-              <span>{relation.other.title}</span>
+              <span className="min-w-0 break-words">{relation.other.title}</span>
               <StatusBadge label={relation.other.statusLabel} stateCategory={relation.other.stateCategory} />
               {relation.other.knownError && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">Known error</span>}
               {canEdit && (
@@ -64,7 +63,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
                 </Button>
               )}
               {relation.other.workaround && (
-                <p className="basis-full whitespace-pre-wrap pl-30 text-xs text-muted-foreground">
+                <p className="basis-full whitespace-pre-wrap text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">Workaround:</span> {relation.other.workaround}
                 </p>
               )}
@@ -87,9 +86,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
           <SearchBox id={`relation-search-${workItemId}`} label="Find a work item" placeholder="Number or words" onSearch={setQ} />
           {q !== "" &&
             (found.isError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {found.error.message}
-              </p>
+              <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
             ) : found.isPending ? (
               <p className="text-sm text-muted-foreground">Searching…</p>
             ) : candidates.length === 0 ? (
@@ -122,9 +119,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
         </div>
       )}
       {change.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {change.error.message}
-        </p>
+        <ErrorMessage>{change.error.message}</ErrorMessage>
       )}
     </Card>
   );
