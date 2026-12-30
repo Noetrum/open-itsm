@@ -2,13 +2,13 @@ using System.Security.Cryptography;
 using System.Text;
 using Noetrum.Connectors.Core;
 
-namespace Noetrum.Connectors.Collector;
+namespace Noetrum.Connectors.Devices;
 
 /// <summary>What identifies a device, best first. An IP address isn't among them: tomorrow it can be another device's.</summary>
 internal sealed record DeviceKeys(string? Serial, string? Machine, string? Mac)
 {
-    /// <summary>MAC addresses that routers and load balancers share or take over (VRRP, HSRP, GLBP).</summary>
-    private static readonly string[] SharedMacs = ["00005E", "00000C07AC", "00000C9FF", "0007B4"];
+    /// <summary>MAC addresses that routers and load balancers share or take over (VRRP, HSRP, GLBP), and those VMware gives its own adapters on every host.</summary>
+    private static readonly string[] SharedMacs = ["00005E", "00000C07AC", "00000C9FF", "0007B4", "005056C0"];
 
     public IReadOnlyList<string?> Ranked => [Serial, Machine, Mac];
 

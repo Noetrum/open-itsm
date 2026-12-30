@@ -308,8 +308,9 @@ several ways and mixed per environment:
   relaying are still to come.
 - **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
   and configuration from the device itself, directly or through a collector. They suit laptops that
-  are rarely on the corporate network. Built so far: enrolment, which gives every device a key that reports only itself.
-  The agents are still to come.
+  are rarely on the corporate network. Built so far: enrolment, which gives every device a key that reports only itself,
+  and an agent for hardware that the system's scheduler runs. Installed software, configuration, reporting through a collector,
+  installers and signed updates are still to come.
 - **Technology (decided):** the collector and agents are .NET single-file, cross-platform builds that
   share one discovery protocol over the public API. The protocol is built for hardware: devices are reported as
   facts, with a permission that allows nothing else. Installed software is still to come.

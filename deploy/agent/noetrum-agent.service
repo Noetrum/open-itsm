@@ -1,0 +1,22 @@
+# Reports this computer to Noetrum once. noetrum-agent.timer starts it.
+[Unit]
+Description=Noetrum device agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/noetrum-agent
+# Root, to read the serial number. Everything else is taken away.
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+StateDirectory=noetrum-agent
+StateDirectoryMode=0700
+TimeoutStartSec=30min

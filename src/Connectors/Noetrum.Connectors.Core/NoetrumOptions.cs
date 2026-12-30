@@ -14,7 +14,10 @@ internal sealed class NoetrumOptions
     public bool AllowInsecureHttp { get; set; }
 
     internal bool IsValid() =>
-        !string.IsNullOrWhiteSpace(ApiKey)
-        && Url is { IsAbsoluteUri: true } url
-        && (url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && (AllowInsecureHttp || url.IsLoopback)));
+        !string.IsNullOrWhiteSpace(ApiKey) && IsUsable(Url, AllowInsecureHttp);
+
+    /// <summary>Keys go to this address, so it has to be https, but for a server on the same machine.</summary>
+    internal static bool IsUsable(Uri? address, bool allowInsecureHttp) =>
+        address is { IsAbsoluteUri: true } url
+        && (url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && (allowInsecureHttp || url.IsLoopback)));
 }

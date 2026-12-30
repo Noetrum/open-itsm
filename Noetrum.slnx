@@ -15,8 +15,10 @@
   </Folder>
   <Folder Name="/src/Connectors/">
     <Project Path="src/Connectors/Noetrum.Connectors.Chat/Noetrum.Connectors.Chat.csproj" />
+    <Project Path="src/Connectors/Noetrum.Connectors.Agent/Noetrum.Connectors.Agent.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Collector/Noetrum.Connectors.Collector.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Core/Noetrum.Connectors.Core.csproj" />
+    <Project Path="src/Connectors/Noetrum.Connectors.Devices/Noetrum.Connectors.Devices.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Entra/Noetrum.Connectors.Entra.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Graph/Noetrum.Connectors.Graph.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Intune/Noetrum.Connectors.Intune.csproj" />
@@ -49,6 +51,7 @@
     <Project Path="tests/Noetrum.Authorization.Tests/Noetrum.Authorization.Tests.csproj" />
     <Project Path="tests/Noetrum.Client.Tests/Noetrum.Client.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Chat.Tests/Noetrum.Connectors.Chat.Tests.csproj" />
+    <Project Path="tests/Noetrum.Connectors.Agent.Tests/Noetrum.Connectors.Agent.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Collector.Tests/Noetrum.Connectors.Collector.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Entra.Tests/Noetrum.Connectors.Entra.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Intune.Tests/Noetrum.Connectors.Intune.Tests.csproj" />

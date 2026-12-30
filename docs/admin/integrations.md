@@ -34,8 +34,8 @@ refused, the API logs the address it came from ("Rejected service principal ... 
 ### Device agents
 
 Agents that run on the devices themselves share one integration client, their fleet, but each gets a key of its own that can
-report only that device. Noetrum's own agent isn't built yet; the [feature reference](../../README.md) has the requests for
-tools of your own. To set up a fleet:
+report only that device. Noetrum has [its own agent](device-agent.md); the [feature reference](../../README.md) has the requests
+for tools of your own. To set up a fleet:
 
 1. Register a client and grant it `agents.enrol` and `cmdb.discover`. Allow the networks the devices call from. For laptops
    away from the office that can mean any address (`0.0.0.0/0` and `::/0`).

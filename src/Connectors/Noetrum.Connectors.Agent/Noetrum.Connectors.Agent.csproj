@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>noetrum-agent</AssemblyName>
+    <!-- It installs on computers in any language, and formats nothing for people. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Noetrum.Connectors.Core/Noetrum.Connectors.Core.csproj" />
+    <ProjectReference Include="../Noetrum.Connectors.Devices/Noetrum.Connectors.Devices.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Noetrum.Connectors.Devices" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noetrum.Connectors.Agent.Tests" />
+    <InternalsVisibleTo Include="Noetrum.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

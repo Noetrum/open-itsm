@@ -11,6 +11,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../Noetrum.Connectors.Core/Noetrum.Connectors.Core.csproj" />
+    <ProjectReference Include="../Noetrum.Connectors.Devices/Noetrum.Connectors.Devices.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Noetrum.Connectors.Devices" />
   </ItemGroup>
 
   <ItemGroup>

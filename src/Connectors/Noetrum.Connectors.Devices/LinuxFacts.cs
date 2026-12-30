@@ -1,16 +1,16 @@
 using System.Globalization;
 using System.Net;
 
-namespace Noetrum.Connectors.Collector.Ssh;
+namespace Noetrum.Connectors.Devices;
 
 /// <summary>What a Linux host is asked, and how its answer is read.</summary>
 internal static class LinuxFacts
 {
     /// <summary>
     /// Only reads, and prints one <c>key=value</c> per line. Nothing from the configuration or the host goes into it. Everything but the
-    /// serial number can be read by any user.
+    /// serial number can be read by any user. For a POSIX shell.
     /// </summary>
-    private const string Script = """
+    public const string Script = """
         LC_ALL=C; PATH=/usr/sbin:/usr/bin:/sbin:/bin; export LC_ALL PATH
         first() { if [ -r "$2" ]; then echo "$1=$(tr -d "\000" < "$2" | head -n 1)"; fi; }
         echo "kernel=$(uname -s)"
