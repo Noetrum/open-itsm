@@ -100,12 +100,13 @@ command are skipped and listed with the reason. A run changes at most 200 items
 
 To set fields on many items once, without defining a command, search for them and select **Bulk update**. Choose the type,
 which decides the fields on offer, add the fields and their values (or tick **Clear this field**), and select **Check** to see what
-would change before confirming. CMDB Managers can use it; the limit and the handling of refused and synced items are those of commands.
+would change before confirming. It needs `cmdb.bulk_update` besides `cmdb.manage`; CMDB Managers have both. The limit and the handling of refused and synced items are those of commands.
 
 ## History
 
 Each item's page ends with its history: who changed which fields, from what to what, and when, including changes made by a
-sync. Anyone who can read the item sees it. Relationships, linked tickets and "last seen" times aren't in it; Auditors find
+sync. CMDB Managers and Auditors see it; to show it to others, add `cmdb.read_history` to a
+[custom role](access.md). Relationships, linked tickets and "last seen" times aren't in it; Auditors find
 relationship and link changes in the audit log. A ticket's page shows its history on the timeline, where **Notes** and
 **History** show only one or the other.
 

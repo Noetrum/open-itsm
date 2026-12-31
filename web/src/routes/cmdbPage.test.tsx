@@ -139,7 +139,7 @@ describe("running a command on configuration items", () => {
   beforeEach(() => {
     state.previewed.mockClear();
     state.ran.mockClear();
-    state.permissions = ["cmdb.read", "cmdb.manage"];
+    state.permissions = ["cmdb.read", "cmdb.manage", "cmdb.bulk_update"];
   });
 
   it("runs on the ticked items after a check, warns about synced ones and lists the skipped", async () => {
@@ -184,6 +184,13 @@ describe("running a command on configuration items", () => {
     await user.selectOptions(screen.getByLabelText("Command"), "Server: Retire");
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(state.previewed).toHaveBeenCalledWith({ key: "retire", target: expect.objectContaining({ type: "server", status: "Active", expiring: true }) });
+  });
+
+  it("leaves commands to people who can't bulk update", async () => {
+    state.permissions = ["cmdb.read", "cmdb.manage"];
+    await renderWithRouter(<Page />);
+    expect(await screen.findByRole("button", { name: "Run a command" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bulk update/ })).not.toBeInTheDocument();
   });
 
   it("isn't offered to people who can only read", async () => {

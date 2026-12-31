@@ -8,7 +8,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 import type { ListSearch } from "@/workItems/listSearch";
 
 const state = vi.hoisted(() => ({
-  permissions: ["workitems.update"],
+  permissions: ["workitems.update", "workitems.bulk_update"],
   commands: [] as unknown[],
   previewed: vi.fn(),
   ran: vi.fn(),
@@ -65,8 +65,15 @@ describe("running a command on the list", () => {
   beforeEach(() => {
     state.previewed.mockClear();
     state.ran.mockClear();
-    state.permissions = ["workitems.update"];
+    state.permissions = ["workitems.update", "workitems.bulk_update"];
     state.commands = [command];
+  });
+
+  it("offers a bulk update only to people who may make one", async () => {
+    state.permissions = ["workitems.update"];
+    await renderWithRouter(<Page />);
+    expect(await screen.findByRole("button", { name: "Run a command" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bulk update/ })).not.toBeInTheDocument();
   });
 
   it("runs on the ticked items after showing which ones it can change, and reports the skipped", async () => {

@@ -300,6 +300,9 @@ public sealed class WorkItemCommandRunsTests : IClassFixture<PostgresFixture>, I
         Assert.Equal(HttpStatusCode.Forbidden, (await Requester.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = ids, patch })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Requester.PostAsync($"{BulkUpdate}/preview", new { typeKey = type, workItemIds = ids })).StatusCode);
 
+        // Being allowed to edit isn't enough.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = ids, patch })).StatusCode);
+
         foreach (var bad in new object[]
         {
             new { typeKey = "server", workItemIds = ids, patch },

@@ -702,7 +702,7 @@ the items they're about.
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
 - **History.** `GET /api/v1/cmdb/items/{id}/history` lists who changed which fields and when, newest first, paged with `before`,
-  for anyone who can read items (`cmdb.read`). The item's page shows it. Relationships and links to tickets aren't part of it.
+  for holders of `cmdb.read` and `cmdb.read_history` (CMDB Managers and Auditors). The item's page shows it to them. Relationships and links to tickets aren't part of it.
 - **Import.** `POST /api/v1/cmdb/items/import` with `{"rows": [...], "dryRun": true}` creates up to 500
   items, each as for a single create. Any invalid row refuses the whole import, with errors by row
   (`rows[3].name`). Rows naming an existing item of the same type and name (ignoring case) are left
@@ -721,6 +721,8 @@ the items they're about.
 - **Access.**
   - `cmdb.read`: Agents, Team Leads, Service Desk Managers and Auditors.
   - `cmdb.manage`: the CMDB Manager role, which has no access to ticket data.
+  - `cmdb.bulk_update`: a [bulk update](#bulk-update), together with `cmdb.manage`. CMDB Managers have it.
+  - `cmdb.read_history`: the history of items, together with `cmdb.read`. CMDB Managers and Auditors have it.
   - Self-service users can't see the CMDB.
   - Grant `cmdb.manage` to an integration client to load items from another system.
 - **Sync by external id.** Integrations (not people) address items by their own ids:
@@ -1048,9 +1050,10 @@ on everything the search matches, without defining a command first.
 
 - `POST /api/v1/work-items/bulk-update/preview` takes a `typeKey` and either `workItemIds` or the list's `filter` and `q`, and
   says which items would change. `POST /api/v1/work-items/bulk-update` takes the `typeKey`, `workItemIds`, a JSON Merge
-  Patch and an optional `note` with its `noteVisibility`. It needs `workitems.update`.
+  Patch and an optional `note` with its `noteVisibility`. It needs `workitems.update` and
+  `workitems.bulk_update`, which Team Leads and Service Desk Managers have.
 - `POST /api/v1/cmdb/items/bulk-update/preview` and `POST /api/v1/cmdb/items/bulk-update` do the same for configuration items, with
-  `cmdb.manage`. The preview's `target` holds `itemIds` or the list's own conditions.
+  `cmdb.manage` and `cmdb.bulk_update` (CMDB Managers). The preview's `target` holds `itemIds` or the list's own conditions.
 - It works like a command run on many items: each item is changed by itself, as an edit by you with your access, its rules
   and its lifecycle, and is audited as one. Items that refuse are skipped with the reason. The same limits apply (200 items,
   [system settings](#system-settings)).

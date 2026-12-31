@@ -26,11 +26,11 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | --- | --- | --- | --- |
 | Self-Service User | `self_service` | Everyone: raise requests, follow and comment on their own tickets, read knowledge | |
 | Agent | `agent` | Work tickets assigned to them or their groups, and [escalate them](jira-connector.md); draft knowledge; read the CMDB | |
-| Team Lead | `team_lead` | Agent, plus assigning within their groups, group reports, approving | |
-| Service Desk Manager | `service_desk_manager` | All tickets, queues and SLAs, reports | |
+| Team Lead | `team_lead` | Agent, plus assigning within their groups, group reports, approving, [bulk updates](configuration.md#commands) | |
+| Service Desk Manager | `service_desk_manager` | All tickets, queues and SLAs, reports, bulk updates | |
 | Change Approver | `change_approver` | Decide approvals they're named on (such as CAB members); no other ticket access | |
 | Knowledge Manager | `knowledge_manager` | Review, publish and retire articles | |
-| CMDB Manager | `cmdb_manager` | Maintain configuration items and relationships, look up people (owners); no ticket access | |
+| CMDB Manager | `cmdb_manager` | Maintain configuration items and relationships, one by one or in bulk, and see their history; look up people (owners); no ticket access | |
 | Catalog Manager | `catalog_manager` | [Service catalog](service-catalog.md) items; look up people; no ticket access | |
 | Configuration Admin | `configuration_admin` | Types, fields, rules, SLAs, queues, commands, the service catalog; no ticket access | |
 | Approval Policy Admin | `approval_admin` | Approval policies | Yes |
@@ -38,7 +38,7 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Automation Admin | `automation_admin` | Automation rules and their run log | Yes |
 | Security Admin | `security_admin` | Roles, assignments, groups, who reports to whom; the audit log and email intake log | Yes |
 | Settings Admin | `settings_admin` | [Limits changed in the app](installation.md#settings-changed-in-the-app) | Yes |
-| Auditor | `auditor` | Read-only: all tickets (with internal notes), reports, roles, the audit log | |
+| Auditor | `auditor` | Read-only: all tickets (with internal notes), configuration items and their history, reports, roles, the audit log | |
 | System Administrator | `system_administrator` | Break-glass: everything | Yes |
 
 The full permission list, with a description of each, is at `GET /api/v1/permissions` and on the **Roles** page.

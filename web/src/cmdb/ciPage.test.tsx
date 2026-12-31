@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CiPage } from "@/routes/CmdbPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ unlink: vi.fn(), run: vi.fn(), runError: null as Error | null, commands: [{ key: "retire", name: "Retire" }], permissions: ["cmdb.read", "cmdb.manage"] }));
+const state = vi.hoisted(() => ({ unlink: vi.fn(), run: vi.fn(), runError: null as Error | null, commands: [{ key: "retire", name: "Retire" }], permissions: ["cmdb.read", "cmdb.manage", "cmdb.read_history"] }));
 
 const item = {
   id: "ci-1",
@@ -73,7 +73,8 @@ describe("CiPage", () => {
     await renderWithRouter(<CiPage id="ci-1" />);
     expect(await screen.findByRole("heading", { name: "web-01" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retire" })).not.toBeInTheDocument();
-    state.permissions = ["cmdb.read", "cmdb.manage"];
+    expect(screen.queryByRole("heading", { name: "History" })).not.toBeInTheDocument();
+    state.permissions = ["cmdb.read", "cmdb.manage", "cmdb.read_history"];
   });
 
   it("lets CMDB managers unlink a synced item with its ETag", async () => {

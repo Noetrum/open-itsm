@@ -39,8 +39,8 @@ public sealed record CiHistoryEntryDto(Guid Id, CiHistoryEntryKind Kind, DateTim
 public sealed record CiHistoryPage(IReadOnlyList<CiHistoryEntryDto> Items, Guid? NextBefore);
 
 /// <summary>
-/// An item's changes from the audit log, for whoever can read the item. They see all its fields already; the log's technical
-/// details (subjects, trace ids) stay with <c>audit.read</c>.
+/// An item's changes from the audit log, for holders of <c>cmdb.read_history</c>. The log's technical details (subjects,
+/// trace ids) stay with <c>audit.read</c>.
 /// </summary>
 public sealed partial class CmdbService
 {

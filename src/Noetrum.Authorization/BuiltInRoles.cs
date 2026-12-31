@@ -45,9 +45,9 @@ public static class BuiltInRoles
     public static readonly RoleDefinition TeamLead = Role(
         "team_lead",
         "Team Lead",
-        "Agent permissions plus assignment and reporting within their groups.",
+        "Agent permissions plus assignment, reporting and bulk updates within their groups.",
         isPrivileged: false,
-        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group), new PermissionGrant(WorkItemsApprove)]);
+        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group), new PermissionGrant(WorkItemsApprove), new PermissionGrant(WorkItemsBulkUpdate)]);
 
     public static readonly RoleDefinition ServiceDeskManager = Role(
         "service_desk_manager",
@@ -56,6 +56,7 @@ public static class BuiltInRoles
         isPrivileged: false,
         new(WorkItemsRead, Scope.All),
         new(WorkItemsUpdate, Scope.All),
+        new(WorkItemsBulkUpdate),
         new(WorkItemsComment, Scope.All),
         new(WorkItemsReadInternal, Scope.All),
         new(WorkItemsAssign, Scope.All),
@@ -99,6 +100,8 @@ public static class BuiltInRoles
         isPrivileged: false,
         new(CmdbRead),
         new(CmdbManage),
+        new(CmdbBulkUpdate),
+        new(CmdbReadHistory),
         new(PeopleRead));
 
     public static readonly RoleDefinition ConfigurationAdmin = Role(
@@ -160,7 +163,7 @@ public static class BuiltInRoles
     public static readonly RoleDefinition Auditor = Role(
         "auditor",
         "Auditor",
-        "Read-only access to all tickets (with internal notes), reports, roles and the audit log.",
+        "Read-only access to all tickets (with internal notes), configuration items and their history, reports, roles and the audit log.",
         isPrivileged: false,
         new(WorkItemsRead, Scope.All),
         new(WorkItemsReadInternal, Scope.All),
@@ -168,6 +171,7 @@ public static class BuiltInRoles
         new(RolesRead),
         new(PeopleRead),
         new(CmdbRead),
+        new(CmdbReadHistory),
         new(AuditRead));
 
     /// <summary>Break-glass role holding every core permission. Keep assignments rare, time-bound and monitored.</summary>

@@ -100,6 +100,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const account = useMe();
   const canUpdate = account.data?.permissions.some((p) => p.permission === "workitems.update") ?? false;
+  const canBulkUpdate = canUpdate && (account.data?.permissions.some((p) => p.permission === "workitems.bulk_update") ?? false);
   const commands = useMyWorkItemCommands({ enabled: canUpdate });
   const canRunCommands = canUpdate && (commands.data?.length ?? 0) > 0;
   // Ticks and an open command belong to the search they were made on: another one must not inherit them.
@@ -108,9 +109,9 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
   // Groups load their own items, so there the ticks themselves are all there is to go by.
   const ticked = group ? [...tickedIds] : items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
-  const selection = canUpdate ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
+  const selection = canBulkUpdate || canRunCommands ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
   const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
-  const openBulk = canUpdate && bulkOpen?.on === listKey && (bulkOpen.what === "update" || canRunCommands) ? bulkOpen.what : null;
+  const openBulk = bulkOpen?.on === listKey && (bulkOpen.what === "update" ? canBulkUpdate : canRunCommands) ? bulkOpen.what : null;
   const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
   const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
   const selected = views.data?.find((v) => v.id === viewId);
@@ -206,7 +207,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         title="Work items"
         actions={
           <>
-            {canUpdate && (
+            {canBulkUpdate && (
               <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
                 <PencilLine aria-hidden="true" />
                 Bulk update{selectedCount}

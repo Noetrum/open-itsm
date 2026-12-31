@@ -30,7 +30,7 @@ import { CiPicker } from "@/cmdb/CiPicker";
 import { CiTable } from "@/cmdb/CiTable";
 import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
-import { canManageCmdb, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
+import { canBulkUpdateCmdb, canManageCmdb, canReadCmdbHistory, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -109,6 +109,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
 
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
   const canManage = canManageCmdb(me.data);
+  const canBulkUpdate = canBulkUpdateCmdb(me.data);
   const commands = useMyCiCommands({ enabled: canManage });
   const canRunCommands = canManage && (commands.data?.length ?? 0) > 0;
   // Ticks and an open command belong to the search they were made on: another one must not inherit them.
@@ -117,7 +118,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
   const ticked = rows.filter((row) => tickedIds.has(row.id)).map((row) => row.id);
   const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
-  const openBulk = canManage && bulkOpen?.on === listKey && (bulkOpen.what === "update" || canRunCommands) ? bulkOpen.what : null;
+  const openBulk = bulkOpen?.on === listKey && (bulkOpen.what === "update" ? canBulkUpdate : canRunCommands) ? bulkOpen.what : null;
   const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
   const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
 
@@ -131,9 +132,11 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           </Link>
           {canManage && (
             <>
-              <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
-                Bulk update{selectedCount}
-              </Button>
+              {canBulkUpdate && (
+                <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
+                  Bulk update{selectedCount}
+                </Button>
+              )}
               {canRunCommands && (
                 <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
                   Run a command{selectedCount}
@@ -243,7 +246,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         <EmptyState icon={Server}>{q ? nothingMatches(q) : "No configuration items found."}</EmptyState>
       ) : (
         <>
-          <CiTable items={rows} columns={columns} selection={canManage ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
+          <CiTable items={rows} columns={columns} selection={canBulkUpdate || canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
           {items.hasNextPage && (
             <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
               {items.isFetchingNextPage ? "Loading…" : "Load more"}
@@ -522,7 +525,7 @@ export function CiPage({ id }: { id: string }) {
       <Relationships item={current} canManage={canManage} />
       <InstalledSoftware id={id} />
       <LinkedWorkItems id={id} />
-      <ItemHistory id={id} fields={type.data?.fields ?? []} />
+      {canReadCmdbHistory(me.data) && <ItemHistory id={id} fields={type.data?.fields ?? []} />}
     </section>
   );
 }

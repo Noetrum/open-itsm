@@ -10,6 +10,11 @@ export const canReadCmdb = (me: Me) => has(me, "cmdb.read");
 
 export const canManageCmdb = (me: Me) => has(me, "cmdb.manage");
 
+/** Setting fields on many items at once. */
+export const canBulkUpdateCmdb = (me: Me) => canManageCmdb(me) && has(me, "cmdb.bulk_update");
+
+export const canReadCmdbHistory = (me: Me) => has(me, "cmdb.read_history");
+
 export const relationshipKinds: readonly RelationshipKind[] = ["DependsOn", "RunsOn", "HostedOn", "ConnectedTo", "Contains", "Uses"];
 
 const outgoing: Record<string, string> = {

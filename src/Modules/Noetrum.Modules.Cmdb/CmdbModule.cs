@@ -59,7 +59,8 @@ public static class CmdbModule
         cmdb.MapGet("/items/{id:guid}/history", CmdbEndpoints.History)
             .WithName("GetConfigurationItemHistory")
             .WithSummary("Who changed which fields of a configuration item and when, newest first. Page with 'before'.")
-            .RequirePermission(CorePermissions.CmdbRead);
+            .RequirePermission(CorePermissions.CmdbRead)
+            .RequirePermission(CorePermissions.CmdbReadHistory);
 
         cmdb.MapPost("/items", CmdbEndpoints.Create)
             .WithName("CreateConfigurationItem")
@@ -266,13 +267,15 @@ public static class CmdbModule
         cmdb.MapPost("/items/bulk-update/preview", CiCommandEndpoints.PreviewBulkUpdate)
             .WithName("PreviewConfigurationItemBulkUpdate")
             .WithSummary("Which of the chosen items, or of those the list's conditions match, a bulk update of this type can change. Changes nothing.")
-            .RequirePermission(CorePermissions.CmdbManage);
+            .RequirePermission(CorePermissions.CmdbManage)
+            .RequirePermission(CorePermissions.CmdbBulkUpdate);
 
         cmdb.MapPost("/items/bulk-update", CiCommandEndpoints.BulkUpdate)
             .WithName("BulkUpdateConfigurationItems")
             .WithSummary("Set the same fields on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. "
                 + "Items that refuse it are skipped and say why; the others still change.")
-            .RequirePermission(CorePermissions.CmdbManage);
+            .RequirePermission(CorePermissions.CmdbManage)
+            .RequirePermission(CorePermissions.CmdbBulkUpdate);
 
         cmdb.MapPost("/items/{id:guid}/commands/{key}", CiCommandEndpoints.Run)
             .WithName("RunConfigurationItemCommand")
