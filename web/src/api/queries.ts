@@ -695,6 +695,29 @@ export async function downloadWorkItemAttachment(id: string, attachmentId: strin
   return unwrap(result as { data?: Blob; error?: unknown; response: Response });
 }
 
+export function useWorkItemWatchers(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "watchers", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/watchers", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Starts or stops following a work item: yourself or, with a person's id, someone else. */
+export function useChangeWatcher(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ watch, personId }: { watch: boolean; personId?: string }) => {
+      if (personId === undefined) {
+        const own = { params: { path: { id } } };
+        return unwrap(await (watch ? api.PUT("/api/v1/work-items/{id}/watching", own) : api.DELETE("/api/v1/work-items/{id}/watching", own)));
+      }
+      const other = { params: { path: { id, personId } } };
+      return unwrap(await (watch ? api.PUT("/api/v1/work-items/{id}/watchers/{personId}", other) : api.DELETE("/api/v1/work-items/{id}/watchers/{personId}", other)));
+    },
+    onSuccess: (watchers) => queryClient.setQueryData(["work-items", "watchers", id], watchers),
+  });
+}
+
 export type AppNotification = Schemas["NotificationDto"];
 export type NotificationKind = Schemas["NotificationKind"];
 

@@ -6,6 +6,8 @@ export const kindLabels: Record<NotificationKind, string> = {
   AssignedToGroup: "Something is waiting in my group's queue",
   Replied: "Someone replied on my request",
   NoteAdded: "Someone added a note to an item assigned to me",
+  FileAdded: "Someone added files to my request, or to an item assigned to me",
+  Watching: "Something happened on a ticket I watch",
   Resolved: "My request was resolved",
   SlaWarning: "An item assigned to me (or my group) is close to its SLA target",
   SlaBreached: "An item assigned to me (or my group) missed its SLA target",

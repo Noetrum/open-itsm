@@ -6,6 +6,7 @@ const examples: Readonly<Record<SearchFamily, readonly (readonly [string, string
     ["type:incident,problem state:open", "Either type, and not resolved or closed"],
     ["priority<=2 -status:pending", "P1 and P2 that aren't pending"],
     ["assignee:me group:network", "Yours, in a group with “network” in its name"],
+    ["watcher:me", "Tickets you watch"],
     ["assignee:none", "Assigned to nobody (* is anybody)"],
     ["updated>7d created:2026-12-01", "Unchanged for a week, created that day"],
     ['title:"vpn down" printer', "Text in one field, and a word anywhere"],

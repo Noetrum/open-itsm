@@ -18,6 +18,7 @@ import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemAttachments } from "@/workItems/WorkItemAttachments";
+import { WorkItemWatchers } from "@/workItems/WorkItemWatchers";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
@@ -262,6 +263,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
               <SlaTimers sla={sla.data} />
             </Card>
           )}
+          <WorkItemWatchers workItemId={id} portal={portal} />
           {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
           {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
           {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
