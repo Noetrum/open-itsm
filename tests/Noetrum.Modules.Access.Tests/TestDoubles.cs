@@ -68,6 +68,12 @@ internal sealed class FakeDirectory : IDirectory
     public Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, GroupInfo>>(ids.Where(Groups.ContainsKey).Distinct().ToDictionary(id => id, id => Groups[id]));
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindPeopleByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindGroupsByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult(Groups.Values.FirstOrDefault(g => g.Key == key));
 

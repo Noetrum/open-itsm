@@ -70,6 +70,10 @@ its fields, such as *Memory is at least 64* or *Warranty expires is in the next 
 nested and/or groups, or edit the search as JSON. It starts from the simple filters you had. The page's address holds
 the search, so you can bookmark it or send the link to a colleague.
 
+The search box also takes conditions on any field, including your own: `manufacturer:apple`, `type:server -status:retired` or
+`warranty_expires_on:+30d`. **Search tips** on the page has examples, and the README's
+[Searching by field](../../README.md#searching-by-field) lists everything.
+
 ## Changing many items at once
 
 **Commands** are one-click edits, such as *Retire* or *Hand to the server team*. A Configuration Admin defines them on

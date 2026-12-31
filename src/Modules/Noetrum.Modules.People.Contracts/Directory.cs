@@ -32,6 +32,17 @@ public interface IDirectory
 
     Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Ids of the people whose display name contains each name, whatever its case, for narrowing a list the caller may read. At most
+    /// <see cref="MaxNameMatches"/> per name. Not a way to look people up: names alone don't say who may see whom.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindPeopleByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken);
+
+    /// <summary>The same for groups, by name or key.</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindGroupsByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken);
+
+    const int MaxNameMatches = 1000;
+
     /// <summary>The group with this key, or null.</summary>
     Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken);
 

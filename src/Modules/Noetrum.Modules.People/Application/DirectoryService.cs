@@ -23,6 +23,25 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
             .ToDictionaryAsync(p => p.Id, cancellationToken);
     }
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindPeopleByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken) =>
+        ByNameAsync(names, name => db.Persons.AsNoTracking().WhereContainsIgnoringCase(db.Database, name, p => p.DisplayName).OrderBy(p => p.Id).Select(p => p.Id), cancellationToken);
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindGroupsByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken) =>
+        ByNameAsync(names, name => db.Groups.AsNoTracking().WhereContainsIgnoringCase(db.Database, name, g => g.Name, g => g.Key).OrderBy(g => g.Id).Select(g => g.Id), cancellationToken);
+
+    private static async Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> ByNameAsync(
+        IReadOnlyCollection<string> names, Func<string, IQueryable<Guid>> find, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var found = new Dictionary<string, IReadOnlyList<Guid>>(StringComparer.Ordinal);
+        foreach (var name in names.Distinct(StringComparer.Ordinal))
+        {
+            found[name] = await find(name).Take(IDirectory.MaxNameMatches).ToListAsync(cancellationToken);
+        }
+
+        return found;
+    }
+
     public async Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
         await db.Groups.AsNoTracking().Where(g => g.Key == key).Select(g => new GroupInfo(g.Id, g.Key, g.Name)).SingleOrDefaultAsync(cancellationToken);
 

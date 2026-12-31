@@ -838,11 +838,40 @@ way (newest first).
 - Web-search syntax: words must all match, `"a phrase"` matches in order, `-word` excludes and `or`
   gives alternatives. Matching ignores case. It doesn't stem words, so `printer` doesn't find
   `printers`; it behaves the same in every language.
+- `field:value` searches one field, as in `type:incident priority<=2 -status:closed printer`; see [below](#searching-by-field).
 - An item number (`INC000123`, `INC-123`, `#123` or `123`) also finds that item.
 - Public notes count for anyone who can read the item. Internal notes count only where you have
   `workitems.read_internal`, so a search never reveals what an internal note says.
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database), or on SQL Server's, which [differ a little](docs/admin/installation.md#sql-server).
+
+### Searching by field
+
+The search text of work items and configuration items (`GET /api/v1/cmdb/items?q=…`) can hold conditions, mixed with ordinary
+words. They work wherever the list's search does: exports, groups, saved views, commands and bulk updates.
+
+| Example | Finds |
+| --- | --- |
+| `type:incident` | The type, by key or name, and types derived from it |
+| `manufacturer:Apple` | Text anywhere in a text field, in any case |
+| `manufacturer="Apple Inc."` | The whole value, exactly |
+| `type:incident,problem` | Any of several values |
+| `-status:closed`, `status!=closed` | Anything else, including items without a value |
+| `priority<=2`, `priority:1..3` | Numbers compared, or in a range |
+| `state:open` | New, active and pending work items |
+| `assignee:me`, `assignee:ada`, `group:network` | People and groups by part of their name |
+| `assignee:none`, `assignee:*` | Without a value, or with any |
+| `updated:7d`, `updated>7d` | In the last 7 days, or longer ago (`h`, `d`, `w`) |
+| `warranty_expires_on:+30d` | In the next 30 days |
+| `created:2026-12-01`, `created>=yesterday`, `created:2026-12-01..2026-12-07` | Whole days, in UTC |
+
+- Every field works, by its key or label, built in or added by an administrator. Case, spaces, hyphens and underscores don't
+  matter (`operatingsystem:linux`). When an added field has a built-in one's name, write `ext.<key>:value`.
+- There are no spaces around the operator. Quote values with spaces.
+- A value that doesn't fit its field is refused with the reason (400). Text before a colon that names no field, such as `ORA:1234` or a
+  web address, is searched for as words, and quotes make anything plain text: `"type:incident"`.
+- `or` works between words only; use commas for values.
+- Conditions become a [filter](#filters), so they can't find anything a filter couldn't.
 
 ## Sorting and paging
 

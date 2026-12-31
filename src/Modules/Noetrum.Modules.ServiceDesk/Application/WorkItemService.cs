@@ -28,6 +28,7 @@ public sealed partial class WorkItemService(
     ITypeSchemaService schemas,
     ApprovalStarter approvals,
     IValueListReader valueLists,
+    ISearchFieldCatalog searchFields,
     ISystemSettings settings,
     TimeProvider timeProvider,
     ILogger<WorkItemService> logger)
@@ -274,7 +275,7 @@ public sealed partial class WorkItemService(
     /// <summary>How many items the list would return over all its pages.</summary>
     internal async Task<WorkItemResult<int>> CountAsync(WorkItemQuery query, CancellationToken cancellationToken)
     {
-        var (items, invalid) = Query(await GetActorAsync(cancellationToken), query);
+        var (items, invalid) = await QueryAsync(await GetActorAsync(cancellationToken), query, cancellationToken);
         return items is null ? invalid! : await items.CountAsync(cancellationToken);
     }
 
@@ -283,7 +284,7 @@ public sealed partial class WorkItemService(
     internal async Task<WorkItemResult<WorkItemPage>> ReadPageAsync(WorkItemQuery query, int limit, int skip, CancellationToken cancellationToken)
     {
         var actor = await GetActorAsync(cancellationToken);
-        var (items, invalid) = Query(actor, query);
+        var (items, invalid) = await QueryAsync(actor, query, cancellationToken);
         if (items is null)
         {
             return invalid!;
@@ -338,7 +339,7 @@ public sealed partial class WorkItemService(
     {
         ArgumentNullException.ThrowIfNull(query);
         var actor = await GetActorAsync(cancellationToken);
-        var (items, invalid) = Query(actor, query);
+        var (items, invalid) = await QueryAsync(actor, query, cancellationToken);
         if (items is null)
         {
             return invalid!;
@@ -361,7 +362,7 @@ public sealed partial class WorkItemService(
     }
 
     /// <summary>The caller's readable items narrowed by the list filters, or why the filters are invalid.</summary>
-    private (IQueryable<WorkItem>? Items, WorkItemError? Error) Query(Actor actor, WorkItemQuery query)
+    private async Task<(IQueryable<WorkItem>? Items, WorkItemError? Error)> QueryAsync(Actor actor, WorkItemQuery query, CancellationToken cancellationToken)
     {
         var items = db.WorkItems.AsNoTracking().Where(WorkItemAccess.Filter(actor, CorePermissions.WorkItemsRead));
 
@@ -403,7 +404,7 @@ public sealed partial class WorkItemService(
                 return (null, WorkItemError.Invalid("q", "Search text can't contain control characters."));
             }
 
-            items = ApplySearch(items, actor, search);
+            return await ApplySearchTextAsync(items, actor, search, cancellationToken);
         }
 
         return (items, null);

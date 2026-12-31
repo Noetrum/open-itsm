@@ -25,8 +25,10 @@ public sealed partial class CmdbService(
     CmdbDbContext db,
     ITypeSchemaService schemas,
     ITypeCatalog catalog,
+    ISearchFieldCatalog searchFields,
     IDirectory directory,
     ICurrentCaller currentCaller,
+    ICurrentPerson currentPerson,
     ISystemSettings settings,
     IOptionsMonitor<SecurityOptions> security,
     TimeProvider timeProvider,
@@ -45,13 +47,13 @@ public sealed partial class CmdbService(
             return CmdbError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
         }
 
-        var (items, invalid) = await QueryAsync(query, cancellationToken);
+        var (items, words, invalid) = await QueryAsync(query, cancellationToken);
         if (items is null)
         {
             return invalid!;
         }
 
-        if (query.Q?.Trim() is { Length: > 0 } text)
+        if (words is { Length: > 0 } text)
         {
             var hits = await items
                 .OrderByRelevance(db.Database, text, i => i.Name)
@@ -71,13 +73,13 @@ public sealed partial class CmdbService(
         return new ConfigurationItemPage([.. page.Take(take)], page.Count > take ? page[take - 1].Id : null);
     }
 
-    /// <summary>The items a list's conditions match, in no order; <c>Before</c> and <c>Limit</c> are left to the caller.</summary>
-    private async Task<(IQueryable<ConfigurationItem>? Items, CmdbError? Error)> QueryAsync(ConfigurationItemQuery query, CancellationToken cancellationToken)
+    /// <summary>The items a list's conditions match, in no order, and the words searched for; <c>Before</c> and <c>Limit</c> are left to the caller.</summary>
+    private async Task<(IQueryable<ConfigurationItem>? Items, string? Words, CmdbError? Error)> QueryAsync(ConfigurationItemQuery query, CancellationToken cancellationToken)
     {
         var text = query.Q?.Trim();
         if (text is { Length: > SearchMaxLength } || (text is not null && text.Any(char.IsControl)))
         {
-            return (null, CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters."));
+            return (null, null, CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters."));
         }
 
         var items = db.Items.AsNoTracking();
@@ -85,7 +87,7 @@ public sealed partial class CmdbService(
         {
             if (!JsonLogicFilter.TryParse(query.Filter, timeProvider.GetUtcNow(), ConfigurationItemFilter.Fields, out var predicate, out var filterError))
             {
-                return (null, CmdbError.Invalid("filter", filterError!));
+                return (null, null, CmdbError.Invalid("filter", filterError!));
             }
 
             items = items.Where(predicate!);
@@ -119,10 +121,10 @@ public sealed partial class CmdbService(
 
         if (!string.IsNullOrEmpty(text))
         {
-            items = items.WhereMatches(db.Database, text);
+            return await ApplySearchTextAsync(items, text, cancellationToken);
         }
 
-        return (items, null);
+        return (items, null, null);
     }
 
     public async Task<VersionedConfigurationItem?> GetAsync(Guid id, CancellationToken cancellationToken) =>

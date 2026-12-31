@@ -80,7 +80,7 @@ public sealed partial class CmdbService
         var ids = request.ItemIds?.Distinct().ToList();
         if (ids is null)
         {
-            (chosen, var invalid) = await QueryAsync(
+            (chosen, _, var invalid) = await QueryAsync(
                 new ConfigurationItemQuery(request.Type, request.Status, request.Q, null, null, request.SeenBefore, request.Expiring, request.Filter), cancellationToken);
             if (chosen is null)
             {

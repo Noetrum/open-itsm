@@ -55,9 +55,9 @@ public sealed class SearchTests : IClassFixture<PostgresFixture>, IDisposable
         return ((await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!["id"]!.GetValue<Guid>(), $"idp-{key}");
     }
 
-    private async Task<WorkItemDto> CreateAsync(string title, string? description = null, Guid? groupId = null)
+    private async Task<WorkItemDto> CreateAsync(string title, string? description = null, Guid? groupId = null, int? priority = null)
     {
-        var response = await DeskManager.PostAsync(WorkItems, new { typeKey = "incident", title, description, requesterId = await Alice.PersonIdAsync(), assignmentGroupId = groupId });
+        var response = await DeskManager.PostAsync(WorkItems, new { typeKey = "incident", title, description, requesterId = await Alice.PersonIdAsync(), assignmentGroupId = groupId, priority });
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
     }
@@ -141,5 +141,44 @@ public sealed class SearchTests : IClassFixture<PostgresFixture>, IDisposable
         // Blank search is no search; punctuation alone matches nothing rather than failing.
         Assert.Contains(item.Id, await SearchAsync(DeskManager, "   "));
         Assert.Empty(await SearchAsync(DeskManager, "&|!():*"));
+    }
+
+    [Fact]
+    public async Task Search_text_can_hold_conditions_on_fields()
+    {
+        _postgres.SkipIfUnavailable();
+        var word = Word();
+        var (groupId, externalId) = await CreateLinkedGroupAsync();
+        var urgent = await CreateAsync($"Printer {word}", groupId: groupId, priority: 1);
+        var normal = await CreateAsync($"Scanner {word}");
+        var response = await DeskManager.PostAsync(WorkItems, new { typeKey = "problem", title = $"Cause {word}" });
+        var problem = (await response.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
+
+        Assert.Equal(Sorted(urgent.Id, normal.Id), await SearchAsync(DeskManager, $"type:incident {word}"));
+        Assert.Equal(Sorted(urgent.Id, normal.Id, problem.Id), await SearchAsync(DeskManager, $"type:incident,problem {word} state:open"));
+        Assert.Equal([problem.Id], await SearchAsync(DeskManager, $"{word} -type:incident"));
+        Assert.Equal([urgent.Id], await SearchAsync(DeskManager, $"title:{word.ToUpperInvariant()} priority:P1"));
+        Assert.Equal(Sorted(normal.Id, problem.Id), await SearchAsync(DeskManager, $"title:{word} priority>1 updated:1d"));
+        Assert.Equal([urgent.Id], await SearchAsync(DeskManager, $"{word} group:\"search DESK\""));
+        Assert.Equal(Sorted(normal.Id, problem.Id), await SearchAsync(DeskManager, $"{word} group:none"));
+        Assert.Empty(await SearchAsync(DeskManager, $"{word} assignee:me"));
+        Assert.Empty(await SearchAsync(DeskManager, $"{word} requester:\"nobody has this name\""));
+        Assert.Empty(await SearchAsync(DeskManager, $"{word} status:closed"));
+        Assert.Equal([problem.Id], await SearchAsync(DeskManager, $"title:{word} requester:me"));
+
+        // Conditions only narrow what the caller may read.
+        Assert.Equal([urgent.Id], await SearchAsync(Agent("search-field-agent", externalId), $"title:{word}"));
+        Assert.Empty(await SearchAsync(Bob, $"title:{word}"));
+
+        // Everything that takes the list's search understands them too.
+        var groups = await DeskManager.GetJsonAsync<JsonObject>($"{WorkItems}/groups?by=priority&q={Uri.EscapeDataString($"type:incident {word}")}");
+        Assert.Equal(2, (int)groups["total"]!);
+
+        foreach (var bad in new[] { "type:nonsense", "priority:high", "type:incident or type:problem", "created:none" })
+        {
+            var refused = await DeskManager.GetAsync($"{WorkItems}?q={Uri.EscapeDataString(bad)}");
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.True((await refused.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!["errors"]!.AsObject().ContainsKey("q"));
+        }
     }
 }

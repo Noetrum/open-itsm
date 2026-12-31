@@ -35,6 +35,7 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
             .AddSingleton<ICurrentPerson>(_identity)
             .AddSingleton<IDirectory>(new FakeDirectory())
             .AddSingleton<ITypeSchemaService>(_schemas)
+            .AddSingleton<ISearchFieldCatalog, FakeSearchFieldCatalog>()
             .AddSingleton<IValueListReader>(new FakeValueListReader())
             .AddSingleton<ISystemSettings>(_settings)
             .AddOptions()

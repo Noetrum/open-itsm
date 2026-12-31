@@ -41,7 +41,7 @@ public sealed partial class WorkItemService
         IReadOnlyList<string> typeKeys, PreviewWorkItemCommandRequest request, CancellationToken cancellationToken)
     {
         var actor = await GetActorAsync(cancellationToken);
-        var (chosen, invalid) = Query(actor, new WorkItemQuery(null, null, null, null, null, request.Filter, request.Q));
+        var (chosen, invalid) = await QueryAsync(actor, new WorkItemQuery(null, null, null, null, null, request.Filter, request.Q), cancellationToken);
         if (chosen is null)
         {
             return invalid!;

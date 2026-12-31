@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
 import { QueryBuilder } from "@/search/QueryBuilder";
+import { listError, nothingMatches } from "@/search/searchText";
+import { SearchTips } from "@/search/SearchTips";
 import { useResetKey } from "@/lib/useResetKey";
 import { BulkCommands } from "@/workItems/BulkCommands";
 import { GroupedWorkItems } from "@/workItems/GroupedWorkItems";
@@ -210,7 +212,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       />
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-background p-3 shadow-sm">
-        <SearchBox key={searchKey} initial={search} onSearch={runSearch} />
+        <SearchBox key={searchKey} initial={search} onSearch={runSearch} placeholder="Words, INC000123 or type:incident" />
         <div className="grid gap-1.5">
           <Label htmlFor="view">View</Label>
           <Select id="view" value={viewId} onChange={(e) => apply(views.data?.find((v) => v.id === e.target.value))}>
@@ -343,6 +345,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </div>
       </div>
 
+      <SearchTips family="WorkItem" />
+
       {!advanced && chips.length > 0 && (
         <div role="group" aria-label="Active filters" className="flex flex-wrap items-center gap-2">
           {chips.map((chip) => (
@@ -395,7 +399,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       ) : query.isPending ? (
         <Loading rows={8} />
       ) : query.isError ? (
-        <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
+        <ErrorMessage onRetry={() => void query.refetch()}>{listError(query.error)}</ErrorMessage>
       ) : (
         <div aria-busy={query.isPlaceholderData} className={query.isPlaceholderData ? "grid gap-4 opacity-60" : "grid gap-4"}>
           {items.length === 0 ? (
@@ -409,7 +413,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
                 )
               }
             >
-              {search ? `Nothing matches "${search}".` : narrowed ? "No work items match these filters." : "No work items yet."}
+              {search ? nothingMatches(search) : narrowed ? "No work items match these filters." : "No work items yet."}
             </EmptyState>
           ) : (
             <WorkItemsTable

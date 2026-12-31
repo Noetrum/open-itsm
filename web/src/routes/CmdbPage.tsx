@@ -34,6 +34,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useResetKey } from "@/lib/useResetKey";
 import { QueryBuilder } from "@/search/QueryBuilder";
+import { listError, nothingMatches } from "@/search/searchText";
+import { SearchTips } from "@/search/SearchTips";
 import { SearchBox } from "@/workItems/SearchBox";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
@@ -154,7 +156,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
             expectSearch(text);
             change({ q: text });
           }}
-          placeholder="Name or description"
+          placeholder="Words or manufacturer:apple"
         />
         {!advanced && (
           <>
@@ -201,6 +203,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           {advanced ? "Simple filters" : "Advanced search"}
         </Button>
       </div>
+      <SearchTips family="ConfigurationItem" />
       {advanced && (
         <div className="grid gap-3 rounded-lg border p-4">
           <QueryBuilder key={builderKey} family="ConfigurationItem" initial={filter ?? "true"} onSearch={runFilter} />
@@ -218,11 +221,11 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         />
       )}
       {items.isError ? (
-        <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
+        <ErrorMessage onRetry={() => void items.refetch()}>{listError(items.error)}</ErrorMessage>
       ) : items.isPending ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState icon={Server}>No configuration items found.</EmptyState>
+        <EmptyState icon={Server}>{q ? nothingMatches(q) : "No configuration items found."}</EmptyState>
       ) : (
         <>
           <CiTable items={rows} selection={canManage ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
