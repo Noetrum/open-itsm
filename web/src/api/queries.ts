@@ -643,6 +643,58 @@ export function useAddNote(id: string) {
   });
 }
 
+export type WorkItemAttachment = Schemas["AttachmentDto"];
+
+export function useWorkItemAttachments(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "attachments", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/attachments", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Adds files one after the other. The first that's refused stops the rest; those before it are kept. */
+export function useAddWorkItemAttachments(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Files added." },
+    mutationFn: async ({ files, visibility }: { files: File[]; visibility: Schemas["NoteVisibility"] }) => {
+      for (const file of files) {
+        const result = await api.POST("/api/v1/work-items/{id}/attachments", {
+          params: { path: { id }, query: { fileName: file.name, visibility } },
+          // The document describes the raw request body as text; the file is sent as it is.
+          body: file as unknown as string,
+          bodySerializer: (body: unknown) => body as BodyInit,
+          headers: { "Content-Type": "application/octet-stream" },
+        });
+        if (!result.response.ok) {
+          const problem = result.error as Problem | undefined;
+          const reason = Object.values(problem?.errors ?? {})[0]?.[0] ?? problem?.detail ?? problem?.title;
+          throw new ApiError(result.response.status, { ...problem, detail: `${file.name}: ${reason ?? "couldn't be added."}` });
+        }
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items", "attachments", id] }),
+  });
+}
+
+export function useRemoveWorkItemAttachment(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "File removed." },
+    mutationFn: async (attachmentId: string) => {
+      const result = await api.DELETE("/api/v1/work-items/{id}/attachments/{attachmentId}", { params: { path: { id, attachmentId } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items", "attachments", id] }),
+  });
+}
+
+/** Fetched rather than linked to, as a plain link wouldn't carry the access token. */
+export async function downloadWorkItemAttachment(id: string, attachmentId: string): Promise<Blob> {
+  const result = await api.GET("/api/v1/work-items/{id}/attachments/{attachmentId}", { params: { path: { id, attachmentId } }, parseAs: "blob" });
+  return unwrap(result as { data?: Blob; error?: unknown; response: Response });
+}
+
 export type AppNotification = Schemas["NotificationDto"];
 export type NotificationKind = Schemas["NotificationKind"];
 

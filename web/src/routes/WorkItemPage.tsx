@@ -17,6 +17,7 @@ import { PriorityBadge, SeverityBadge, StatusBadge } from "@/workItems/WorkItemB
 import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
+import { WorkItemAttachments } from "@/workItems/WorkItemAttachments";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
@@ -212,6 +213,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
           {workItem.catalogRequest && <WorkItemApprovals workItemId={id} canRequest={!portal && canUpdate} hideWhenNone />}
           {(workItem.catalogRequest || workItem.coreTypeKey === "task") && <WorkItemFulfilment workItemId={id} portal={portal} />}
+
+          <WorkItemAttachments workItemId={id} canAttach={capabilities.data?.canAttach ?? false} canAttachInternal={canWriteInternal && !portal} />
 
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
