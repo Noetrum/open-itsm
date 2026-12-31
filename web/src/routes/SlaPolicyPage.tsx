@@ -6,6 +6,9 @@ import { useDeleteSlaPolicy, useSaveSlaPolicy, useSlaCalendars, useSlaPolicy, us
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PolicyForm } from "@/sla/PolicyForm";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
@@ -22,25 +25,23 @@ function Editor({ existing }: { existing?: { policy: SlaPolicy; etag: string | u
   const remove = useDeleteSlaPolicy();
   const general = generalError(save.error) ?? generalError(remove.error);
 
-  if (calendars.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (calendars.isPending) return <Loading />;
   if (calendars.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {calendars.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void calendars.refetch()}>{calendars.error.message}</ErrorMessage>
     );
   }
 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{existing ? existing.policy.name : "New SLA policy"}</h1>
+        <PageTitle>{existing ? existing.policy.name : "New SLA policy"}</PageTitle>
         {existing && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete policy '${existing.policy.key}'? Items it already applies to keep their timers.`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete policy '${existing.policy.key}'?`, description: "Items it already applies to keep their timers.", action: "Delete policy" }))) return;
               remove.mutate({ key: existing.policy.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/sla" }) });
             }}
           >
@@ -85,12 +86,10 @@ export function NewSlaPolicyPage() {
 
 export function SlaPolicyPage({ policyKey }: { policyKey: string }) {
   const policy = useSlaPolicy(policyKey);
-  if (policy.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (policy.isPending) return <Loading />;
   if (policy.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {policy.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void policy.refetch()}>{policy.error.message}</ErrorMessage>
     );
   }
   // Keyed by ETag so a reload after a conflict starts from the saved policy.

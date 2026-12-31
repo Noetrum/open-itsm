@@ -48,6 +48,7 @@ export function useType(key: string) {
 export function useCreateWorkItem() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Created." },
     mutationFn: async ({ request, idempotencyKey }: { request: Schemas["CreateWorkItemRequest"]; idempotencyKey: string }) =>
       unwrap(await api.POST("/api/v1/work-items", { body: request, params: { header: { "Idempotency-Key": idempotencyKey } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
@@ -124,6 +125,7 @@ export function useAutomationWebhookTargets() {
 export function useSaveAutomationRule() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Rule saved." },
     mutationFn: async ({ request, existing }: { request: AutomationRuleRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/automation/rules", { body: request }));
       const { key, ...update } = request;
@@ -138,6 +140,7 @@ export function useSaveAutomationRule() {
 export function useDeleteAutomationRule() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Rule deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/automation/rules/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -177,6 +180,7 @@ export function useWorkItemCapabilities(id: string) {
 export function useUpdateWorkItem(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Changes saved." },
     mutationFn: async ({ etag, patch }: { etag: string | undefined; patch: Record<string, unknown> }) =>
       unwrap(
         await api.PATCH("/api/v1/work-items/{id}", {
@@ -208,6 +212,7 @@ export function useWorkItemRelations(id: string) {
 export function useChangeWorkItemRelation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Related items updated." },
     mutationFn: async (change: { kind: WorkItemRelationKind; targetId: string } | { relationId: string }) => {
       if ("relationId" in change) {
         const result = await api.DELETE("/api/v1/work-items/{id}/relations/{relationId}", { params: { path: { id, relationId: change.relationId } } });
@@ -244,6 +249,7 @@ export function useEscalations(id: string) {
 export function useEscalate(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Escalated." },
     mutationFn: async (request: { destinationId: string; title: string; description: string }) =>
       unwrap(await api.POST("/api/v1/work-items/{id}/escalations", { params: { path: { id } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "escalations", id] }),
@@ -254,6 +260,7 @@ export function useEscalate(id: string) {
 export function useCancelEscalation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Escalation canceled." },
     mutationFn: async (escalationId: string) =>
       unwrap(await api.POST("/api/v1/work-items/{id}/escalations/{escalationId}/cancel", { params: { path: { id, escalationId } } })),
     // Also after a refusal: it was probably delivered just now.
@@ -291,6 +298,7 @@ export type ApprovalChange =
 export function useChangeApproval(workItemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Approval updated." },
     mutationFn: async (change: ApprovalChange) => {
       const path = { id: workItemId };
       switch (change.action) {
@@ -342,6 +350,7 @@ export function useApprovalPolicy(key: string) {
 export function useSaveApprovalPolicy() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Policy saved." },
     mutationFn: async ({ request, existing }: { request: ApprovalPolicyRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/approval-policies", { body: request }));
       const { key, name, description, changeType, isActive, stages } = request;
@@ -359,6 +368,7 @@ export function useSaveApprovalPolicy() {
 export function useDeleteApprovalPolicy() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Policy deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/approval-policies/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -403,6 +413,7 @@ export function useWorkItemCommandRoles() {
 export function useRunWorkItemCommand(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Command applied." },
     mutationFn: async ({ key, etag, note }: { key: string; etag: string | undefined; note: string | null }) =>
       unwrap(await api.POST("/api/v1/work-items/{id}/commands/{key}", { params: { path: { id, key }, header: { "If-Match": etag } }, body: { note } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
@@ -452,6 +463,7 @@ export function useWorkItemCommand(key: string) {
 export function useSaveWorkItemCommand() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Command saved." },
     mutationFn: async ({ request, existing }: { request: WorkItemCommandRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/commands", { body: request }));
       const { key, typeKey, name, patch, order, isActive, noteTemplate, noteVisibility, roles } = request;
@@ -469,6 +481,7 @@ export function useSaveWorkItemCommand() {
 export function useDeleteWorkItemCommand() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Command deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/commands/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -542,6 +555,7 @@ export function useTimeline(id: string) {
 export function useAddNote(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Added to the timeline." },
     mutationFn: async (request: Schemas["AddNoteRequest"]) =>
       unwrap(await api.POST("/api/v1/work-items/{id}/notes", { params: { path: { id } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["work-items", "timeline", id] }),
@@ -603,6 +617,7 @@ export function useNotificationPreferences() {
 export function useSaveNotificationPreferences() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Preferences saved." },
     mutationFn: async (emailMuted: NotificationKind[]) =>
       unwrap(await api.PUT("/api/v1/me/notification-preferences", { body: { emailMuted } })),
     onSuccess: (data) => queryClient.setQueryData(["notifications", "preferences"], data),
@@ -680,6 +695,7 @@ export function useSlaCalendar(key: string) {
 export function useSaveSlaCalendar() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Calendar saved." },
     mutationFn: async ({ request, existing }: { request: SlaCalendarRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/sla/calendars", { body: request }));
       const { key, ...update } = request;
@@ -692,6 +708,7 @@ export function useSaveSlaCalendar() {
 export function useDeleteSlaCalendar() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Calendar deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/sla/calendars/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -721,6 +738,7 @@ export function useSlaPolicy(key: string) {
 export function useSaveSlaPolicy() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Policy saved." },
     mutationFn: async ({ request, existing }: { request: SlaPolicyRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/sla/policies", { body: request }));
       const { key, ...update } = request;
@@ -733,6 +751,7 @@ export function useSaveSlaPolicy() {
 export function useDeleteSlaPolicy() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Policy deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/sla/policies/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -754,6 +773,7 @@ export function useSystemSettings() {
 export function useSaveSystemSetting() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Setting saved." },
     mutationFn: async ({ key, etag, value }: { key: string; etag: string; value: number }) =>
       unwrap(await api.PUT("/api/v1/settings/{key}", { params: { path: { key }, header: { "If-Match": etag } }, body: { value } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
@@ -764,6 +784,7 @@ export function useSaveSystemSetting() {
 export function useResetSystemSetting() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Setting reset to its default." },
     mutationFn: async ({ key, etag }: { key: string; etag: string }) =>
       unwrap(await api.DELETE("/api/v1/settings/{key}", { params: { path: { key }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
@@ -826,6 +847,7 @@ export function useArticle(id: string) {
 export function useSaveArticle() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Article saved." },
     mutationFn: async ({ request, existing }: { request: ArticleRequest; existing?: { id: string; etag: string | undefined } }) =>
       existing === undefined
         ? unwrap(await api.POST("/api/v1/knowledge/articles", { body: request }))
@@ -843,6 +865,7 @@ export function useSaveArticle() {
 export function useArticleTransition() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Article updated." },
     mutationFn: async ({ id, etag, to }: { id: string; etag: string | undefined; to: "publish" | "retire" | "submit" | "return" }) => {
       const options = { params: { path: { id }, header: { "If-Match": etag } } };
       switch (to) {
@@ -863,6 +886,7 @@ export function useArticleTransition() {
 export function useDeleteArticle() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Draft deleted." },
     mutationFn: async ({ id, etag }: { id: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/knowledge/articles/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -907,6 +931,7 @@ type RevisionChange =
 export function useChangeRevision(articleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Revision updated." },
     mutationFn: async (change: RevisionChange): Promise<unknown> => {
       if (change.action === "start") {
         return unwrap(await api.POST("/api/v1/knowledge/articles/{id}/revisions", { params: { path: { id: articleId } } }));
@@ -999,6 +1024,7 @@ export function useMyCiCommands(options?: { typeKey?: string; enabled?: boolean 
 export function useRunCiCommand(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Command applied." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) =>
       unwrap(await api.POST("/api/v1/cmdb/items/{id}/commands/{key}", { params: { path: { id, key }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
@@ -1053,6 +1079,7 @@ export function useCiCommand(key: string) {
 export function useSaveCiCommand() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Command saved." },
     mutationFn: async ({ request, existing }: { request: CiCommandRequest; existing?: { etag: string | undefined } }) => {
       if (existing === undefined) return unwrap(await api.POST("/api/v1/cmdb/commands", { body: request }));
       const { key, ...body } = request;
@@ -1065,6 +1092,7 @@ export function useSaveCiCommand() {
 export function useDeleteCiCommand() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Command deleted." },
     mutationFn: async ({ key, etag }: { key: string; etag: string | undefined }) => {
       const result = await api.DELETE("/api/v1/cmdb/commands/{key}", { params: { path: { key }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -1087,6 +1115,7 @@ export function useConfigurationItem(id: string) {
 export function useCreateConfigurationItem() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Configuration item created." },
     mutationFn: async (request: Schemas["CreateConfigurationItemRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items", { body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });
@@ -1108,6 +1137,7 @@ export function useImportConfigurationItems() {
 export function useUpdateConfigurationItem() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Configuration item saved." },
     mutationFn: async ({ id, etag, request }: { id: string; etag: string | undefined; request: Schemas["UpdateConfigurationItemRequest"] }) =>
       unwrap(await api.PUT("/api/v1/cmdb/items/{id}", { params: { path: { id }, header: { "If-Match": etag } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
@@ -1118,6 +1148,7 @@ export function useUpdateConfigurationItem() {
 export function useUnlinkConfigurationItem() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Source unlinked." },
     mutationFn: async ({ id, source, etag }: { id: string; source: string; etag: string | undefined }) =>
       unwrap(await api.DELETE("/api/v1/cmdb/items/{id}/external", { params: { path: { id }, query: { source }, header: { "If-Match": etag } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
@@ -1134,6 +1165,7 @@ export function useRelationships(id: string) {
 export function useAddRelationship(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Relationship added." },
     mutationFn: async (request: { kind: RelationshipKind; targetId: string }) =>
       unwrap(await api.POST("/api/v1/cmdb/items/{id}/relationships", { params: { path: { id } }, body: request })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "relationships"] }),
@@ -1143,6 +1175,7 @@ export function useAddRelationship(id: string) {
 export function useRemoveRelationship() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Relationship removed." },
     mutationFn: async (relationshipId: string) => {
       const result = await api.DELETE("/api/v1/cmdb/relationships/{relationshipId}", { params: { path: { relationshipId } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -1155,6 +1188,46 @@ export function useItemWorkItems(id: string) {
   return useQuery({
     queryKey: ["cmdb", "work-items", id],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/work-items", { params: { path: { id } }, signal })),
+  });
+}
+
+export type ItemSoftware = Schemas["ItemSoftwareDto"];
+
+/** What's installed on a configuration item, as last reported. */
+export function useItemSoftware(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "item-software", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/software", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Software installed anywhere, by name. */
+export function useSoftwareList(q: string) {
+  return useInfiniteQuery({
+    queryKey: ["cmdb", "software", "list", q],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/cmdb/software", { params: { query: { q: q || undefined, after: pageParam } }, signal })),
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+}
+
+/** A program with its versions. */
+export function useSoftware(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "software", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/software/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+/** The configuration items that have a program; an empty version means those whose version is unknown. */
+export function useSoftwareItems(id: string, version: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: ["cmdb", "software", id, "items", version ?? null],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/cmdb/software/{id}/items", { params: { path: { id }, query: { version, after: pageParam } }, signal })),
+    getNextPageParam: (last) => last.next ?? undefined,
   });
 }
 
@@ -1181,6 +1254,7 @@ export function useArticleWorkItems(articleId: string) {
 export function useLinkArticle(workItemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Linked articles updated." },
     mutationFn: async ({ articleId, link }: { articleId: string; link: boolean }) => {
       const options = { params: { path: { id: workItemId, articleId } } };
       const result = link ? await api.PUT("/api/v1/work-items/{id}/articles/{articleId}", options) : await api.DELETE("/api/v1/work-items/{id}/articles/{articleId}", options);
@@ -1202,6 +1276,7 @@ export function useWorkItemConfigurationItems(workItemId: string, options?: { en
 export function useLinkConfigurationItem(workItemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Linked configuration items updated." },
     mutationFn: async ({ itemId, link }: { itemId: string; link: boolean }) => {
       const options = { params: { path: { id: workItemId, itemId } } };
       const result = link
@@ -1227,6 +1302,7 @@ export function useSavedViews() {
 export function useSaveView() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "View saved." },
     mutationFn: async ({ id, body }: { id?: string; body: Schemas["SaveViewRequest"] }) =>
       id
         ? unwrap(await api.PUT("/api/v1/me/work-item-views/{id}", { params: { path: { id } }, body }))
@@ -1238,6 +1314,7 @@ export function useSaveView() {
 export function useDeleteView() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "View deleted." },
     mutationFn: async (id: string) => {
       const result = await api.DELETE("/api/v1/me/work-item-views/{id}", { params: { path: { id } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -1313,6 +1390,7 @@ export function useIdentificationRules(typeKey: string) {
 export function useSetIdentificationRules(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Identification rules saved." },
     mutationFn: async ({ etag, rules }: { etag: string | undefined; rules: string[][] }) =>
       unwrap(
         await api.PUT("/api/v1/cmdb/identification-rules/{typeKey}", {
@@ -1329,6 +1407,7 @@ export function useSetIdentificationRules(typeKey: string) {
 export function useDeleteIdentificationRules(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Now using the inherited rules." },
     mutationFn: async (etag: string | undefined) => {
       const result = await api.DELETE("/api/v1/cmdb/identification-rules/{typeKey}", { params: { path: { typeKey }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
@@ -1355,6 +1434,7 @@ export function useSourcePrecedence(typeKey: string) {
 export function useSetSourcePrecedence(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Source order saved." },
     mutationFn: async ({ etag, sources }: { etag: string | undefined; sources: string[] }) =>
       unwrap(
         await api.PUT("/api/v1/cmdb/source-precedence/{typeKey}", {
@@ -1371,6 +1451,7 @@ export function useSetSourcePrecedence(typeKey: string) {
 export function useDeleteSourcePrecedence(typeKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success: "Now using the inherited order." },
     mutationFn: async (etag: string | undefined) => {
       const result = await api.DELETE("/api/v1/cmdb/source-precedence/{typeKey}", { params: { path: { typeKey }, header: { "If-Match": etag } } });
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);

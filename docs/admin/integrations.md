@@ -31,6 +31,31 @@ none is rejected. An integration can't change its own list. Behind a reverse pro
 [trusted proxies](installation.md#reverse-proxies), or every call appears to come from the proxy. When a call is
 refused, the API logs the address it came from ("Rejected service principal ... calling from ...").
 
+### Device agents
+
+Agents that run on the devices themselves share one integration client, their fleet, but each gets a key of its own that can
+report only that device. Noetrum has [its own agent](device-agent.md); the [feature reference](../../README.md) has the requests
+for tools of your own. To set up a fleet:
+
+1. Register a client and grant it `agents.enrol` and `cmdb.discover`. Allow the networks the devices call from. For laptops
+   away from the office that can mean any address (`0.0.0.0/0` and `::/0`).
+2. Issue an **enrolment key**: an API key limited to `agents.enrol`. Noetrum refuses to enrol devices with a key that can do more.
+3. Give the key to the agents with your device management tool. An agent uses it once, to get its own key.
+
+Expect the enrolment key to leak, since it's on every device. Whoever has it can enrol devices that aren't enrolled yet, and
+report made-up facts for those, but can't touch an enrolled device or read anything. Keep its expiry short, and revoke it
+when a rollout is done. Devices that already enrolled keep working.
+
+**Enrolled devices** on the client's page lists them:
+
+- **Block** stops a device's key at once and keeps the device from enrolling again, for example when it was stolen.
+- **Release** forgets the device, so it can enrol again. Do this after reinstalling one, or to undo a block. Its configuration
+  item stays.
+
+Devices renew their keys themselves. One that stays off until its key expires (90 days by default) can enrol again without
+being released. If a device that was working is suddenly refused with `401` and can't enrol, its key may have been copied and
+renewed by someone else. Look for it in the audit log, where a device's changes are recorded as `agent:<id>`, before releasing it.
+
 ### Client libraries
 
 Two typed clients are generated from the API's OpenAPI document. Both send the API key or token, wait and retry when

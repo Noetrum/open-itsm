@@ -1,12 +1,14 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { countLabel, formatHours, formatPercent, niceMax, timerLabel } from "@/reports/reportModel";
+import { countLabel, formatHours, formatPercent, niceMax, openItemsFilter, timerLabel } from "@/reports/reportModel";
+import { renderWithRouter } from "@/test/renderWithRouter";
 import { DashboardPage } from "@/routes/DashboardPage";
 
-const state = vi.hoisted(() => ({ calls: [] as { coreType: string; days: number }[] }));
+const state = vi.hoisted(() => ({ calls: [] as { coreType: string; days: number }[], readScope: "All" }));
 
 vi.mock("@/api/queries", () => ({
+  useMe: () => ({ data: { permissions: [{ permission: "reports.read", scopes: ["All"] }, { permission: "workitems.read", scopes: [state.readScope] }] } }),
   useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }),
   useWorkItemReport: (coreType: string, days: number) => {
     state.calls.push({ coreType, days });
@@ -64,7 +66,8 @@ describe("DashboardPage", () => {
 
   it("shows headline numbers, breakdowns and a table of the daily counts", async () => {
     const user = userEvent.setup();
-    render(<DashboardPage />);
+    await renderWithRouter(<DashboardPage />);
+    await screen.findByRole("heading", { name: "Dashboard" });
     expect(screen.getByText("30.5 h")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /created and resolved per day/i })).toBeInTheDocument();
     expect(screen.getByText("P1")).toBeInTheDocument();
@@ -83,5 +86,20 @@ describe("DashboardPage", () => {
     await user.selectOptions(screen.getByLabelText("Period"), "Last 90 days");
     await user.selectOptions(screen.getByLabelText("Type"), "Changes");
     expect(state.calls.at(-1)).toEqual({ coreType: "change", days: 90 });
+  });
+
+  it("links counts to the items behind them only when the list would show the same ones", async () => {
+    state.readScope = "All";
+    const { unmount } = renderWithRouter(<DashboardPage />);
+    const p1 = await screen.findByRole("link", { name: "P1" });
+    // The router writes text that looks like JSON as a JSON string.
+    expect(JSON.parse(new URL(p1.getAttribute("href") ?? "", "http://x").searchParams.get("filter") ?? "")).toBe(openItemsFilter({ priority: "1" }));
+    expect(screen.getByRole("link", { name: "Open: 5, show them" })).toBeInTheDocument();
+    unmount();
+
+    state.readScope = "Group";
+    renderWithRouter(<DashboardPage />);
+    expect(await screen.findByText("P1")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

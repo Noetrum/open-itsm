@@ -86,7 +86,7 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
   }
 
   return (
-    <section aria-label="Run a command" className="grid gap-3 rounded-lg border p-4 text-sm">
+    <section aria-label="Run a command" className="grid gap-3 rounded-lg border bg-background p-4 text-sm shadow-sm">
       {run.data && checked ? (
         <>
           <p role="status">
@@ -183,7 +183,7 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
           <div className="grid gap-1.5">
             <Label htmlFor="bulkTarget">Run on</Label>
             <Select id="bulkTarget" value={target} onChange={(e) => setTarget(e.target.value as "selected" | "all")}>
-              <option value="selected">The ticked ones ({selected.length})</option>
+              <option value="selected">The selected ones ({selected.length})</option>
               <option value="all">Everything this search matches</option>
             </Select>
           </div>

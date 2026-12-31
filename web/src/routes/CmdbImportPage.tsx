@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Select } from "@/components/ui/input";
 
 const maxFileBytes = 2 * 1024 * 1024;
 
@@ -89,7 +91,7 @@ export function CmdbImportPage() {
         <Link to="/cmdb" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Configuration items
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">Import configuration items <HelpLink topic="cmdbImport" /></h1>
+        <PageTitle className="mt-1">Import configuration items <HelpLink topic="cmdbImport" /></PageTitle>
         <p className="text-sm text-muted-foreground">
           A CSV file with a header row: <code>name</code> (required), <code>description</code>, <code>status</code> (Active, Inactive or Retired), and the type&apos;s
           fields by key or label. Separate several choices with semicolons. Up to {maxImportRows} items; items whose type and name already exist are left alone, so
@@ -100,9 +102,9 @@ export function CmdbImportPage() {
       <Card className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="import-type">Type</Label>
-          <select
+          <Select
             id="import-type"
-            className="h-9 rounded-md border bg-background px-2 text-sm"
+
             value={chosen}
             onChange={(e) => {
               setTypeKey(e.target.value);
@@ -115,7 +117,7 @@ export function CmdbImportPage() {
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="import-file">CSV file</Label>

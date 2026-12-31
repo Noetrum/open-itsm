@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Noetrum.Client;
 using Noetrum.Connectors.Collector;
+using Noetrum.Connectors.Devices;
 using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Testing;
@@ -30,14 +31,13 @@ public sealed class CollectorTests : IClassFixture<PostgresFixture>, IDisposable
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
         Directory.Delete(_directory, recursive: true);
     }
 
@@ -69,7 +69,7 @@ public sealed class CollectorTests : IClassFixture<PostgresFixture>, IDisposable
         {
             var scan = Options.Create(new ScanOptions { Targets = { "10.0.0.0/28" }, Exclude = { "10.0.0.9" }, StatePath = _directory, DryRun = dryRun });
             return new CollectorSync(
-                new NetworkScanner([_network], scan, NullLogger<NetworkScanner>.Instance), NoetrumClientFactory.Create(clientOptions, api), new DeviceIdStore(scan),
+                new NetworkScanner([_network], scan, NullLogger<NetworkScanner>.Instance), new DeviceReporter(NoetrumClientFactory.Create(clientOptions, api), NullLogger<DeviceReporter>.Instance), new DeviceIdStore(scan),
                 scan, Options.Create(new TypeOptions()), _time, NullLogger<CollectorSync>.Instance);
         }
 
@@ -84,13 +84,14 @@ public sealed class CollectorTests : IClassFixture<PostgresFixture>, IDisposable
 
         // Tomorrow the serial number can't be read, and the address is another one.
         _network.Devices.Remove("10.0.0.3");
-        _network.Devices["10.0.0.5"] = new Finding { Kind = DeviceKind.Server, MacAddress = "B0:7B:25:00:00:01", HostName = "db1", OsVersion = "26.04", OperatingSystem = "Ubuntu" };
+        _network.Devices["10.0.0.5"] = new Finding { Kind = DeviceKind.Server, MacAddress = "B0:7B:25:00:00:01", HostName = "db1", OsVersion = "26.04", OperatingSystem = "Ubuntu", Software = [new SoftwareEntry("nginx", "1.24", "Ubuntu")] };
         Assert.Equal((2, 0, 0), await RunAsync());
 
         var items = (await Manager.GetJsonAsync<CiPage>("/api/v1/cmdb/items?limit=50")).Items.ToDictionary(i => i.Name);
         Assert.Equal(["db1", "sw1"], items.Keys.Order());
         var server = await Manager.GetJsonAsync<ConfigurationItemDto>($"/api/v1/cmdb/items/{items["db1"].Id}");
         Assert.Equal(("server", "SRV1234", "10.0.0.5", "26.04"), (server.TypeKey, Ext(server, "serial_number"), Ext(server, "ip_address"), Ext(server, "os_version")));
+        Assert.Equal("nginx", Assert.Single((await Manager.GetJsonAsync<ItemSoftwareDto>($"/api/v1/cmdb/items/{server.Id}/software")).Items).Name);
         Assert.Equal("switch", Ext(await Manager.GetJsonAsync<ConfigurationItemDto>($"/api/v1/cmdb/items/{items["sw1"].Id}"), "network_role"));
 
         // Unseen for a while is not gone; for a month is, but not when the whole network is silent.

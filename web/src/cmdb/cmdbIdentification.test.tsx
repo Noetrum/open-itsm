@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +60,7 @@ describe("identification rules", () => {
   it("replaces its own rules with the ETag and refuses a bad rule before saving", async () => {
     state.rules = { ...state.rules, declaredOn: "laptop" };
     state.etag = '"7"';
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     await renderWithRouter(<CmdbIdentificationPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Add rule" }));
     await userEvent.click(screen.getByRole("button", { name: "Save rules" }));

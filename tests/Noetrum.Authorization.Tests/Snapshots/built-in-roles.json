@@ -179,6 +179,7 @@
     "Key": "system_administrator",
     "IsPrivileged": true,
     "Grants": [
+      "agents.enrol:All",
       "approvals.manage:All",
       "audit.read:All",
       "automation.manage:All",

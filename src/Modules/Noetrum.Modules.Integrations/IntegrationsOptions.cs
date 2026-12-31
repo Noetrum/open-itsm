@@ -21,13 +21,15 @@ public sealed class IntegrationsOptions
     /// <summary>Requests per minute to <c>/api</c>, per caller. Rejected requests get 429 with Retry-After.</summary>
     public RateLimitOptions RateLimits { get; set; } = new();
 
+    public AgentOptions Agents { get; set; } = new();
+
     public WebhookOptions Webhooks { get; set; } = new();
 
     public EventFeedOptions Events { get; set; } = new();
 
     internal bool IsValid() =>
         AllowListRefreshInterval >= TimeSpan.FromSeconds(1) && AllowListRefreshInterval <= TimeSpan.FromMinutes(10)
-        && Webhooks.IsValid() && Events.IsValid();
+        && Webhooks.IsValid() && Events.IsValid() && Agents.IsValid();
 }
 
 public sealed class RateLimitOptions
@@ -40,6 +42,10 @@ public sealed class RateLimitOptions
     [Range(1, MaxPerMinute)]
     public int ClientPerMinute { get; set; } = 600;
 
+    /// <summary>Per device agent. Each has a limit of its own, so one device can't use up its fleet's.</summary>
+    [Range(1, MaxPerMinute)]
+    public int AgentPerMinute { get; set; } = 60;
+
     /// <summary>Per signed-in person.</summary>
     [Range(1, MaxPerMinute)]
     public int UserPerMinute { get; set; } = 1200;
@@ -47,6 +53,18 @@ public sealed class RateLimitOptions
     /// <summary>Per address for calls that aren't authenticated (including failed API keys), which limits key guessing.</summary>
     [Range(1, MaxPerMinute)]
     public int AnonymousPerMinute { get; set; } = 120;
+}
+
+public sealed class AgentOptions
+{
+    /// <summary>How long a device's key works. Agents renew theirs well before; a device that stays off for longer has to enrol again.</summary>
+    public TimeSpan KeyLifetime { get; set; } = TimeSpan.FromDays(90);
+
+    /// <summary>How many devices one integration client can have enrolled.</summary>
+    public int MaxPerClient { get; set; } = 25_000;
+
+    internal bool IsValid() =>
+        KeyLifetime >= TimeSpan.FromDays(1) && KeyLifetime <= Application.IntegrationClientService.MaxKeyLifetime && MaxPerClient is >= 1 and <= 1_000_000;
 }
 
 public sealed class WebhookOptions

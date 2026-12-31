@@ -28,7 +28,10 @@ internal static class SqlServerModel
     /// </summary>
     public const string SortedCollation = "Latin1_General_100_CS_AS_KS_WS_SC";
 
-    public static readonly IReadOnlySet<string> SortedProperties = new HashSet<string>(["Name", "Title", "DisplayName"], StringComparer.Ordinal);
+    public static readonly IReadOnlySet<string> SortedProperties = new HashSet<string>(["Name", "Title", "DisplayName", SortName], StringComparer.Ordinal);
+
+    /// <summary>A copy of <c>Name</c> to sort by. Where there is one, <c>Name</c> compares by code point, so no two names are mistaken for one.</summary>
+    public const string SortName = "SortName";
 
     public static void Configure(ModelConfigurationBuilder builder)
     {
@@ -64,7 +67,8 @@ internal sealed partial class SqlServerModelConvention : IModelFinalizingConvent
         {
             foreach (var property in entity.GetDeclaredProperties())
             {
-                if (property.ClrType == typeof(string) && SqlServerModel.SortedProperties.Contains(property.Name))
+                if (property.ClrType == typeof(string) && SqlServerModel.SortedProperties.Contains(property.Name)
+                    && !(property.Name == "Name" && entity.FindProperty(SqlServerModel.SortName) is not null))
                 {
                     property.SetCollation(SqlServerModel.SortedCollation);
                 }

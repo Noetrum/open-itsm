@@ -35,16 +35,15 @@ public sealed class DeviceSyncTests : IClassFixture<PostgresFixture>, IDisposabl
         }
 
         // Entra identifies people by "oid", so this host reads that claim, as the installation guide says.
-        _factory = IntegrationFactory.Create(postgres.ConnectionString)
+        _factory = postgres.HostWith(f => f
             .WithSetting("Security:SubjectClaimType", "oid")
-            .WithSetting("Security:BootstrapAdmins:0", "root-oid");
+            .WithSetting("Security:BootstrapAdmins:0", "root-oid"));
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

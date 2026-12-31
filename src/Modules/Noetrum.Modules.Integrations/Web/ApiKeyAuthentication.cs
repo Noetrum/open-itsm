@@ -28,12 +28,12 @@ public static class ApiKeyAuthentication
     private const string BearerPrefix = "Bearer ";
     private const string BasicPrefix = "Basic ";
 
-    /// <summary>True when the request presents a Noetrum API key (<c>Authorization: Bearer nk_…</c>) rather than a token.</summary>
+    /// <summary>True when the request presents a Noetrum API key (<c>Authorization: Bearer nk_…</c>, or <c>na_…</c> from an agent) rather than a token.</summary>
     public static bool IsApiKeyRequest(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         return context.Request.Headers.Authorization is [{ } value]
-            && (value.StartsWith(BearerPrefix + ApiKeySecrets.Marker, StringComparison.Ordinal) || (TakesBasic(context.Request) && IsBasic(value)));
+            && ((value.StartsWith(BearerPrefix, StringComparison.Ordinal) && ApiKeySecrets.HasMarker(value[BearerPrefix.Length..])) || (TakesBasic(context.Request) && IsBasic(value)));
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ internal sealed class ApiKeyAuthenticationHandler(
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var presented = ApiKeyAuthentication.PresentedKey(Request);
-        if (presented is null || !presented.StartsWith(ApiKeySecrets.Marker, StringComparison.Ordinal))
+        if (presented is null || !ApiKeySecrets.HasMarker(presented))
         {
             return AuthenticateResult.NoResult();
         }
@@ -103,6 +103,11 @@ internal sealed class ApiKeyAuthenticationHandler(
         {
             Log.ApiKeyRejected(Logger, "(malformed)", "the key is malformed");
             return AuthenticateResult.Fail(Invalid);
+        }
+
+        if (presented.StartsWith(ApiKeySecrets.AgentMarker, StringComparison.Ordinal))
+        {
+            return await AuthenticateAgentAsync(prefix, secret);
         }
 
         var key = await db.ApiKeys.AsNoTracking()
@@ -132,25 +137,78 @@ internal sealed class ApiKeyAuthenticationHandler(
             return AuthenticateResult.Fail(Invalid);
         }
 
+        // A key with its own permissions narrows the client's, exactly like a down-scoped token.
+        var scope = key.Permissions.Count > 0 ? new[] { new Claim("scope", string.Join(' ', key.Permissions)) } : [];
+        Log.ApiKeyAccepted(Logger, key.ClientId, prefix);
+        return Accept($"client:{key.ClientId}", key.ClientId, key.Name, prefix, scope);
+    }
+
+    /// <summary>
+    /// An agent is its fleet's client, narrowed to reporting one device. Its subject is its own, so the audit log and stored
+    /// idempotent answers tell devices apart.
+    /// </summary>
+    private async Task<AuthenticateResult> AuthenticateAgentAsync(string prefix, string secret)
+    {
+        var found = await db.Agents.AsNoTracking()
+            .Where(a => a.KeyPrefix == prefix || a.NextKeyPrefix == prefix)
+            .Join(db.Clients, a => a.IntegrationClientId, c => c.Id, (agent, c) => new { agent, c.ClientId, c.Name, c.IsEnabled })
+            .FirstOrDefaultAsync(Context.RequestAborted);
+
+        var isNext = found is not null && found.agent.NextKeyPrefix == prefix;
+        var hash = isNext ? found?.agent.NextKeyHash : found?.agent.KeyHash;
+        var expiresAt = isNext ? found?.agent.NextKeyExpiresAt : found?.agent.KeyExpiresAt;
+        var reason = found is null || hash is null || expiresAt is null ? "no device has a key with this prefix"
+            : !ApiKeySecrets.Matches(secret, hash) ? "the secret doesn't match"
+            : expiresAt <= timeProvider.GetUtcNow() ? "the device's key has expired"
+            : !found.IsEnabled ? "the client is disabled"
+            : null;
+        if (reason is not null || found is null)
+        {
+            Log.ApiKeyRejected(Logger, prefix, reason ?? "no device has a key with this prefix");
+            return AuthenticateResult.Fail(Invalid);
+        }
+
+        if (isNext)
+        {
+            await StartUsingNextKeyAsync(found.agent.Id, prefix);
+        }
+
+        Log.AgentAccepted(Logger, found.agent.ExternalId, found.ClientId, prefix);
+        return Accept(
+            $"agent:{found.agent.Id:D}", found.ClientId, found.Name, prefix,
+            [new Claim("scope", CorePermissions.CmdbDiscover), new Claim(AgentPrincipals.DeviceClaimType, found.agent.ExternalId)]);
+    }
+
+    /// <summary>
+    /// Whoever presents the new key has received it, so the old one can go. Set-based: of two first calls at once, the second
+    /// changes nothing. The key's issue is what gets audited.
+    /// </summary>
+    private Task<int> StartUsingNextKeyAsync(Guid agentId, string prefix) =>
+        db.Agents.Where(a => a.Id == agentId && a.NextKeyPrefix == prefix)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(a => a.KeyPrefix, a => a.NextKeyPrefix)
+                    .SetProperty(a => a.KeyHash, a => a.NextKeyHash)
+                    .SetProperty(a => a.KeyExpiresAt, a => a.NextKeyExpiresAt)
+                    .SetProperty(a => a.NextKeyPrefix, (string?)null)
+                    .SetProperty(a => a.NextKeyHash, (byte[]?)null)
+                    .SetProperty(a => a.NextKeyExpiresAt, (DateTimeOffset?)null),
+                Context.RequestAborted);
+
+    private AuthenticateResult Accept(string subject, string clientId, string name, string prefix, IEnumerable<Claim> extra)
+    {
         var settings = securityOptions.CurrentValue;
         var claims = new List<Claim>
         {
-            new(settings.SubjectClaimType, $"client:{key.ClientId}"),
+            new(settings.SubjectClaimType, subject),
             new("idtyp", "app"),
-            new("name", key.Name),
+            new("name", name),
             new(ApiKeyAuthentication.KeyPrefixClaimType, prefix),
         };
 
         // Under every configured client id claim, so the network check and resolver find it however they're set up.
-        claims.AddRange(settings.ClientIdClaimTypes.Distinct(StringComparer.Ordinal).Select(type => new Claim(type, key.ClientId)));
-
-        // A key with its own permissions narrows the client's, exactly like a down-scoped token.
-        if (key.Permissions.Count > 0)
-        {
-            claims.Add(new Claim("scope", string.Join(' ', key.Permissions)));
-        }
-
-        Log.ApiKeyAccepted(Logger, key.ClientId, prefix);
+        claims.AddRange(settings.ClientIdClaimTypes.Distinct(StringComparer.Ordinal).Select(type => new Claim(type, clientId)));
+        claims.AddRange(extra);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, ApiKeyAuthentication.SchemeName, "name", "roles"));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, ApiKeyAuthentication.SchemeName));
     }

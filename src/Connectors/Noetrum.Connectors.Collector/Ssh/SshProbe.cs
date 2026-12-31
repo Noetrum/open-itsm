@@ -15,6 +15,9 @@ internal sealed partial class SshProbe(
     /// <summary>Far more than the answer takes; a host could otherwise fill the collector's memory.</summary>
     private const int MaxOutput = 256 * 1024;
 
+    /// <summary>Some 100 bytes for each of <see cref="SoftwareFacts.MaxEntries"/> packages, and room to spare.</summary>
+    private const int MaxSoftwareOutput = 2 * 1024 * 1024;
+
     public int Rank => 2;
 
     public async Task<Finding?> ReadAsync(IPAddress address, CancellationToken cancellationToken)
@@ -29,10 +32,10 @@ internal sealed partial class SshProbe(
         {
             try
             {
-                var output = credential.Password.Length > 0
+                var answer = credential.Password.Length > 0
                     ? await guard.TryAsync($"SSH credential {credential.Name}", () => RunAsync(address, credential, cancellationToken), cancellationToken)
                     : await RunAsync(address, credential, cancellationToken);
-                if (output is null)
+                if (answer is not var (output, software))
                 {
                     continue;
                 }
@@ -43,7 +46,7 @@ internal sealed partial class SshProbe(
                     LogNotLinux(logger, address);
                 }
 
-                return finding;
+                return software is null ? finding : finding is null ? null : finding with { Software = SoftwareFacts.Read(software) };
             }
             catch (CredentialRefusedException)
             {
@@ -59,7 +62,7 @@ internal sealed partial class SshProbe(
         return null;
     }
 
-    private async Task<string?> RunAsync(IPAddress address, SshCredential credential, CancellationToken cancellationToken)
+    private async Task<Answers?> RunAsync(IPAddress address, SshCredential credential, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(scan.Value.DeviceTimeout);
@@ -96,9 +99,31 @@ internal sealed partial class SshProbe(
             throw refused;
         }
 
-        using var command = client.CreateCommand(LinuxFacts.Command(options.Value.UseSudo));
+        var facts = await ExecuteAsync(client, LinuxFacts.Command(options.Value.UseSudo), MaxOutput, address, limit.Token);
+        if (facts is null || !options.Value.ReadSoftware)
+        {
+            return new Answers(facts ?? string.Empty, null);
+        }
+
+        try
+        {
+            return new Answers(facts, await ExecuteAsync(client, SoftwareFacts.LinuxCommand, MaxSoftwareOutput, address, limit.Token));
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is SshException or OperationCanceledException or SocketException)
+        {
+            // A slow package manager is no reason to lose the device itself.
+            LogSoftwareFailed(logger, address, ex);
+            return new Answers(facts, null);
+        }
+    }
+
+    /// <returns>What the command printed; null when that was more than allowed.</returns>
+    private async Task<string?> ExecuteAsync(SshClient client, string text, int maxOutput, IPAddress address, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var command = client.CreateCommand(text);
         var running = command.ExecuteAsync(limit.Token);
-        var output = await ReadAsync(command.OutputStream, limit.Token);
+        var output = await ReadAsync(command.OutputStream, maxOutput, limit.Token);
         if (output is null)
         {
             LogTooMuch(logger, address);
@@ -106,12 +131,12 @@ internal sealed partial class SshProbe(
         }
 
         await running.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return output ?? string.Empty;
+        return output;
     }
 
-    private static async Task<string?> ReadAsync(Stream stream, CancellationToken cancellationToken)
+    private static async Task<string?> ReadAsync(Stream stream, int maxOutput, CancellationToken cancellationToken)
     {
-        var buffer = new byte[MaxOutput];
+        var buffer = new byte[maxOutput];
         var length = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken);
         return length == buffer.Length ? null : Encoding.UTF8.GetString(buffer, 0, length);
     }
@@ -134,6 +159,9 @@ internal sealed partial class SshProbe(
         return length is > 0 and <= 64 && length <= key.Length - 4 ? Encoding.ASCII.GetString(key, 4, length) : throw new SocketException((int)SocketError.ProtocolNotSupported);
     }
 
+    /// <param name="Software">Null when it wasn't asked for or couldn't be read.</param>
+    private sealed record Answers(string Facts, string? Software);
+
     private sealed class HostKeyRefusedException(HostKeyVerdict verdict, string fingerprint) : Exception($"The host key is {verdict}.")
     {
         public HostKeyVerdict Verdict => verdict;
@@ -152,4 +180,7 @@ internal sealed partial class SshProbe(
 
     [LoggerMessage(EventId = 354, Level = LogLevel.Warning, Message = "{Address} sent more over SSH than it was asked for")]
     private static partial void LogTooMuch(ILogger logger, IPAddress address);
+
+    [LoggerMessage(EventId = 355, Level = LogLevel.Warning, Message = "Couldn't read the software on {Address}")]
+    private static partial void LogSoftwareFailed(ILogger logger, IPAddress address, Exception exception);
 }

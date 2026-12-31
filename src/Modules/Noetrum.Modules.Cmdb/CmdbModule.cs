@@ -33,6 +33,7 @@ public static class CmdbModule
         services.TryAddScoped<CmdbService>();
         services.TryAddScoped<CiCommandService>();
         services.TryAddScoped<DiscoveryService>();
+        services.TryAddScoped<SoftwareService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleCommands>());
@@ -173,12 +174,40 @@ public static class CmdbModule
             .WithSummary("The client ids of the integrations that sync at least one item.")
             .RequirePermission(CorePermissions.CmdbRead);
 
+        cmdb.MapGet("/items/{id:guid}/software", SoftwareEndpoints.ForItem)
+            .WithName("ListConfigurationItemSoftware")
+            .WithSummary("The software installed on the item, by name, as last reported. reportedAt is null when it never was.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/software", SoftwareEndpoints.List)
+            .WithName("ListSoftware")
+            .WithSummary("Software installed on at least one configuration item that isn't retired, by name, with how many have it. q searches names and publishers.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/software/{id:guid}", SoftwareEndpoints.Get)
+            .WithName("GetSoftware")
+            .WithSummary("A program with its installed versions and how many configuration items have each.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/software/{id:guid}/items", SoftwareEndpoints.ListDevices)
+            .WithName("ListSoftwareConfigurationItems")
+            .WithSummary("The configuration items that have a program, each once. version limits them to one version; empty means those whose version is unknown.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
         var devices = api.MapGroup("/discovery/devices").WithTags("Discovery").RequirePermission(CorePermissions.CmdbDiscover);
 
         devices.MapPost("/", DiscoveryEndpoints.Report)
             .WithName("ReportDiscoveredDevices")
             .WithSummary("Integrations only: report up to 100 devices as they are now. Each is created, updated, matched (an existing item found by identification rules) or failed "
-                + "(with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored.");
+                + "(with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored. "
+                + "An agent's key can report its own device only.")
+            .AllowAgents();
+
+        devices.MapPost("/software", SoftwareEndpoints.Report)
+            .WithName("ReportDeviceSoftware")
+            .WithSummary("Integrations only: replace the list of software installed on one device the calling integration reported before, up to 10,000 entries. "
+                + "An agent's key can report its own device only.")
+            .AllowAgents();
 
         devices.MapGet("/", DiscoveryEndpoints.List)
             .WithName("ListDiscoveredDevices")

@@ -24,8 +24,11 @@ import { PatchBuilder } from "@/workItemCommands/PatchBuilder";
 import { ciCommandPatch, commandPatch } from "@/workItemCommands/patchRows";
 import { PatchSummary } from "@/workItemCommands/PatchSummary";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Input, Select } from "@/components/ui/input";
+import { Terminal } from "lucide-react";
 
-const input = "h-9 rounded-md border bg-background px-2";
 
 /** Commands for work items and for configuration items are kept apart, so a key alone doesn't tell which one is meant. */
 type Family = "WorkItem" | "ConfigurationItem";
@@ -46,8 +49,8 @@ function RolesField({ value, onChange }: { value: string[]; onChange: (roles: st
         {value.length === 0 ? "Everyone who can edit the item can run it. Tick roles to limit it to them." : "Only people with a ticked role see it and can run it."} Roles limit the command, not the
         edit: someone who can change an item can still make the same change by hand.
       </p>
-      {roles.isPending && <p role="status" className="text-muted-foreground">Loading…</p>}
-      {roles.isError && <p role="alert" className="text-destructive">{roles.error.message}</p>}
+      {roles.isPending && <Loading />}
+      {roles.isError && <ErrorMessage onRetry={() => void roles.refetch()}>{roles.error.message}</ErrorMessage>}
       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
         {choices.map((r) => (
           <label key={r.key} className="flex items-center gap-2">
@@ -108,18 +111,18 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
     <form onSubmit={submit} className="grid gap-3" aria-label={initial ? `Edit ${initial.name}` : "New command"}>
       <div className="flex flex-wrap gap-3">
         {!initial && (
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-1.5 text-sm font-medium">
             Key
-            <input className={input} value={key} onChange={(e) => setKey(e.target.value)} maxLength={63} />
+            <Input value={key} onChange={(e) => setKey(e.target.value)} maxLength={63} />
           </label>
         )}
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-1.5 text-sm font-medium">
           Name
-          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={workItemCommandLimits.name} />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={workItemCommandLimits.name} />
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-1.5 text-sm font-medium">
           Type
-          <select className={input} value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+          <Select value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
             {families
               .filter((f) => fixedFamily === undefined || f === fixedFamily)
               .map((f) => (
@@ -133,11 +136,11 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
                     ))}
                 </optgroup>
               ))}
-          </select>
+          </Select>
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-1.5 text-sm font-medium">
           Order
-          <input className={`${input} w-24`} type="number" min={0} max={10000} value={order} onChange={(e) => setOrder(Number(e.target.value))} />
+          <Input className="w-24" type="number" min={0} max={10000} value={order} onChange={(e) => setOrder(Number(e.target.value))} />
         </label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
@@ -171,10 +174,10 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
           </label>
           <label className="grid h-fit gap-1.5 text-sm">
             Note visibility
-            <select className={input} value={noteVisibility} onChange={(e) => setNoteVisibility(e.target.value as NoteVisibility)}>
+            <Select value={noteVisibility} onChange={(e) => setNoteVisibility(e.target.value as NoteVisibility)}>
               <option value="Internal">Internal</option>
               <option value="Public">Public (the requester sees it)</option>
-            </select>
+            </Select>
           </label>
         </div>
       )}
@@ -217,7 +220,7 @@ type EditCommandProps = EditProps & {
 };
 
 function EditCommand({ actionKey, onDone, family, action, remove }: EditCommandProps) {
-  if (action.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (action.isPending) return <Loading />;
   if (action.isError) return <p role="alert">{action.error.message}</p>;
   return (
     <div className="grid gap-3">
@@ -255,7 +258,7 @@ export function CommandsPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Commands <HelpLink topic="commands" /></h1>
+          <PageTitle>Commands <HelpLink topic="commands" /></PageTitle>
           <p className="text-sm text-muted-foreground">
             One-click edits on work items or configuration items of a type and the types derived from it. They&apos;re applied as the person clicking, so they never let anyone
             change more than they could by editing.
@@ -280,13 +283,11 @@ export function CommandsPage() {
             {familyLabels[family]}
           </h2>
           {query.isPending ? (
-            <p role="status" className="text-muted-foreground">Loading…</p>
+            <Loading />
           ) : query.isError ? (
-            <p role="alert" className="text-destructive">
-              {query.error.message}
-            </p>
+            <ErrorMessage>{query.error.message}</ErrorMessage>
           ) : query.data.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No commands yet.</p>
+            <EmptyState icon={Terminal}>No commands yet.</EmptyState>
           ) : (
             <Table>
               <TableHeader>

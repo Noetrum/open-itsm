@@ -3,14 +3,17 @@ import { fieldErrors } from "@/api/problems";
 import { useValueLists } from "@/api/catalog";
 import { useDeleteValueList, useSaveValueList, useValueList, type ValueList } from "@/api/configuration";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { saveError } from "@/configuration/saveError";
 import { ValueListForm } from "@/configuration/ValueListForm";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 
 export function ValueListsPage() {
   const lists = useValueLists();
@@ -18,9 +21,9 @@ export function ValueListsPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">
+          <PageTitle>
             Value lists <HelpLink topic="valueLists" />
-          </h1>
+          </PageTitle>
           <p className="text-sm text-muted-foreground">The choices behind categories, resolution codes, statuses and your own choice fields.</p>
         </div>
         <Link to="/lists/new" className={linkButton}>
@@ -28,11 +31,9 @@ export function ValueListsPage() {
         </Link>
       </div>
       {lists.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : lists.isError ? (
-        <p role="alert" className="text-destructive">
-          {lists.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void lists.refetch()}>{lists.error.message}</ErrorMessage>
       ) : (
         <Table>
           <TableHeader>
@@ -97,16 +98,16 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
+        <PageTitle>
           {list ? list.name : "New value list"}
           {list?.isCore && <Badge>Built in</Badge>}
-        </h1>
+        </PageTitle>
         {list && !list.isCore && list.usedBy.length === 0 && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete the list '${list.name}' and its values?`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete the list '${list.name}' and its values?`, action: "Delete list" }))) return;
               remove.mutate({ key: list.key, etag: existing?.etag }, { onSuccess: () => void navigate({ to: "/lists" }) });
             }}
           >
@@ -119,7 +120,6 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
           {general}
         </p>
       )}
-      {save.isSuccess && <p role="status" className="text-sm text-muted-foreground">Saved.</p>}
       {list && list.usedBy.length > 0 && <p className="text-sm text-muted-foreground">Used by: {list.usedBy.join(", ")}. A list in use can&apos;t be deleted.</p>}
       {list?.isCore ? (
         <>
@@ -164,6 +164,6 @@ export function ValueListPage({ listKey }: { listKey: string }) {
       </p>
     );
   }
-  if (list.data === undefined || (parentKey !== null && parent.data === undefined)) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (list.data === undefined || (parentKey !== null && parent.data === undefined)) return <Loading />;
   return <Editor existing={list.data} parent={parent.data?.list} />;
 }

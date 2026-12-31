@@ -63,9 +63,9 @@ describe("running a command on the list", () => {
     state.result = { applied: 0, skipped: 1, items: [{ id: "w1", number: "INC-1", outcome: "Skipped", reason: "It's closed." }] };
     const user = userEvent.setup();
     await renderWithRouter(<Page />);
-    await user.click(await screen.findByLabelText("Tick INC-1"));
-    await user.click(screen.getByLabelText("Tick INC-3"));
-    await user.click(screen.getByRole("button", { name: "Run a command (2 ticked)" }));
+    await user.click(await screen.findByLabelText("Select INC-1"));
+    await user.click(screen.getByLabelText("Select INC-3"));
+    await user.click(screen.getByRole("button", { name: "Run a command (2 selected)" }));
     await user.selectOptions(screen.getByLabelText("Command"), "Incident: Escalate");
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(state.previewed).toHaveBeenCalledWith({ key: "escalate", request: { workItemIds: ["w1", "w3"] } });
@@ -80,18 +80,18 @@ describe("running a command on the list", () => {
     const skipped = await screen.findByRole("list", { name: "Skipped" });
     expect(within(skipped).getByRole("link", { name: "INC-1" })).toBeInTheDocument();
     expect(skipped).toHaveTextContent("It's closed.");
-    expect(screen.getByLabelText("Tick INC-1")).not.toBeChecked();
+    expect(screen.getByLabelText("Select INC-1")).not.toBeChecked();
   });
 
   it("runs on everything the search matches, and a new search drops the ticks and the open command", async () => {
     state.preview = { total: 0, items: [], otherType: 0, notAllowed: 0 };
     const user = userEvent.setup();
     await renderWithRouter(<Page />);
-    await user.click(await screen.findByLabelText("Tick every work item shown"));
-    await user.click(screen.getByRole("button", { name: "Run a command (3 ticked)" }));
+    await user.click(await screen.findByLabelText("Select every work item shown"));
+    await user.click(screen.getByRole("button", { name: "Run a command (3 selected)" }));
     await user.click(screen.getByRole("button", { name: "Search vpn" }));
     expect(screen.queryByLabelText("Command")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Tick INC-2")).not.toBeChecked();
+    expect(screen.getByLabelText("Select INC-2")).not.toBeChecked();
 
     await user.click(screen.getByRole("button", { name: "Run a command" }));
     await user.selectOptions(screen.getByLabelText("Command"), "Incident: Escalate");

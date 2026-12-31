@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useWorkItemSla } from "@/api/queries";
 import type { ResolvedType, WorkItem } from "@/api/client";
@@ -24,24 +25,26 @@ import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { canReadArticles } from "@/knowledge/knowledgeModel";
 import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
+import { formatDateTime } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function Detail({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className={className}>
+    <div className={cn("grid min-w-0 content-start gap-0.5", className)}>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
+      <dd className="min-w-0 text-sm break-words">{children}</dd>
     </div>
   );
 }
 
-const formatDate = (iso: string) => dateFormat.format(new Date(iso));
-
 function ItilValueText({ item, field, value }: { item: WorkItem; field: CoreField; value: ItilValue }) {
   if (field.path === "severity" && typeof value === "number") return <SeverityBadge severity={value} label={displayItil(field, value) ?? ""} />;
   if (field.kind === "Person") return <>{item.itil.requestedFor?.displayName ?? "—"}</>;
-  const text = displayItil(field, value, formatDate) ?? "—";
+  const text = displayItil(field, value, formatDateTime) ?? "—";
   return field.kind === "LongText" ? <span className="whitespace-pre-wrap">{text}</span> : <>{text}</>;
 }
 
@@ -62,13 +65,13 @@ function ItilDetails({ item, fields, className }: { item: WorkItem; fields: read
 /** What a requester needs to follow their request; routing details stay in the console. */
 function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
       <Detail label="Status">
         <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
       </Detail>
       <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
-      <Detail label="Raised">{formatDate(item.createdAt)}</Detail>
-      <Detail label="Updated">{formatDate(item.updatedAt)}</Detail>
+      <Detail label="Raised">{formatDateTime(item.createdAt)}</Detail>
+      <Detail label="Updated">{formatDateTime(item.updatedAt)}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => portalPaths.includes(f.path))} />
     </dl>
   );
@@ -76,7 +79,7 @@ function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | un
 
 function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
       <Detail label="Status">
         <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
       </Detail>
@@ -84,11 +87,11 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
         <PriorityBadge priority={item.priority} />
       </Detail>
       <Detail label="Requester">{item.requester.displayName}</Detail>
-      <Detail label="Created">{dateFormat.format(new Date(item.createdAt))}</Detail>
+      <Detail label="Created">{formatDateTime(item.createdAt)}</Detail>
       <Detail label="Assignment group">{item.assignmentGroup?.name ?? "—"}</Detail>
       <Detail label="Assignee">{item.assignee?.displayName ?? "—"}</Detail>
       <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
-      <Detail label="Updated">{dateFormat.format(new Date(item.updatedAt))}</Detail>
+      <Detail label="Updated">{formatDateTime(item.updatedAt)}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
       {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
         <Detail key={`ext-${v.key}`} label={v.label}>
@@ -97,7 +100,6 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
           </span>
         </Detail>
       ))}
-      <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind === "LongText")} className="col-span-2 sm:col-span-4" />
     </dl>
   );
 }
@@ -106,18 +108,19 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
 export function WorkItemPage({ id, portal = false }: { id: string; portal?: boolean }) {
   const item = useWorkItem(id);
   const [editing, setEditing] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(false);
+  useUnsavedWarning(edited || noteDraft);
   const timeline = useTimeline(id);
   const sla = useWorkItemSla(id, { enabled: !portal });
   const type = useType(item.data?.item.typeKey ?? "");
   const me = useMe();
   const capabilities = useWorkItemCapabilities(id);
 
-  if (item.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (item.isPending) return <Loading />;
   if (item.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {item.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void item.refetch()}>{item.error.message}</ErrorMessage>
     );
   }
 
@@ -131,97 +134,119 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const { item: workItem, etag } = item.data;
   const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
 
+  const longFields = portal ? [] : (type.data?.coreFields ?? []).filter((f) => f.kind === "LongText");
+  const mayEdit = !portal && canUpdate && type.data !== undefined;
+  const stopEditing = () => {
+    setEditing(false);
+    setEdited(false);
+  };
+
   return (
     <section className="grid gap-6">
-      <div>
-        {portal ? (
-          <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← My requests
-          </Link>
-        ) : (
-          <Link to="/work-items" search={lastListSearch()} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Work items
-          </Link>
-        )}
-        <h1 className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold">
-          <span className="font-mono text-primary">{workItem.number}</span>
-          <span>{workItem.title}</span>
-          <StatusBadge label={workItem.statusLabel} stateCategory={workItem.stateCategory} />
-          {workItem.itil.majorIncident && <Badge tone="danger">Major incident</Badge>}
-        </h1>
+      <div className="grid gap-3">
+        <PageHeader
+          back={
+            portal ? (
+              <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+                ← My requests
+              </Link>
+            ) : (
+              <Link to="/work-items" search={lastListSearch()} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+                ← Work items
+              </Link>
+            )
+          }
+          title={
+            <>
+              <span className="font-mono text-xl text-primary">{workItem.number}</span>
+              <span className="min-w-0 break-words">{workItem.title}</span>
+              <StatusBadge label={workItem.statusLabel} stateCategory={workItem.stateCategory} />
+              {!portal && <PriorityBadge priority={workItem.priority} />}
+              {workItem.itil.majorIncident && <Badge tone="danger">Major incident</Badge>}
+            </>
+          }
+          actions={
+            mayEdit &&
+            !editing && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" />
+                Edit
+              </Button>
+            )
+          }
+        />
+        {mayEdit && !editing && <WorkItemCommands workItemId={id} typeKey={workItem.typeKey} etag={etag} />}
       </div>
 
-      <Card className="grid gap-4">
-        {!portal && editing && type.data ? (
-          <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={() => setEditing(false)} />
-        ) : (
-          <>
-            {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
-            {workItem.description && <p className="whitespace-pre-wrap text-sm">{workItem.description}</p>}
-            {!portal && canUpdate && type.data && (
-              <div className="grid gap-3">
-                <div>
-                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                    Edit
-                  </Button>
-                </div>
-                <WorkItemCommands workItemId={id} typeKey={workItem.typeKey} etag={etag} />
-              </div>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid min-w-0 gap-6">
+          {editing && mayEdit && type.data && (
+            <Card onInput={() => setEdited(true)}>
+              <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={stopEditing} />
+            </Card>
+          )}
+
+          <Card className="grid gap-4">
+            <h2 className="font-semibold">Description</h2>
+            {workItem.description ? <p className="text-sm break-words whitespace-pre-wrap">{workItem.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
+            {longFields.length > 0 && (
+              <dl className="grid gap-4 border-t pt-4">
+                <ItilDetails item={workItem} fields={longFields} />
+              </dl>
             )}
-          </>
-        )}
-      </Card>
-
-      {workItem.catalogRequest && workItem.catalogRequest.answers.length > 0 && (
-        <Card className="grid gap-3">
-          <h2 className="font-semibold">Request details</h2>
-          <CatalogAnswers request={workItem.catalogRequest} />
-        </Card>
-      )}
-
-      {!portal && sla.data && sla.data.timers.length > 0 && (
-        <Card className="grid gap-3">
-          <h2 className="font-semibold">SLA</h2>
-          <SlaTimers sla={sla.data} />
-        </Card>
-      )}
-
-      {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
-      {workItem.catalogRequest && <WorkItemApprovals workItemId={id} canRequest={!portal && canUpdate} hideWhenNone />}
-
-      {(workItem.catalogRequest || workItem.coreTypeKey === "task") && <WorkItemFulfilment workItemId={id} portal={portal} />}
-
-      {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
-
-      {!portal && permissions.includes("workitems.read_internal") && <WorkItemEscalations item={workItem} canEscalate={capabilities.data?.canEscalate ?? false} />}
-
-      {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
-
-      {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
-
-      <div className="grid gap-3">
-        <h2 className="font-semibold">Timeline</h2>
-        {canComment && (
-          <Card>
-            <AddNoteForm workItemId={id} canWriteInternal={canWriteInternal && !portal} />
           </Card>
-        )}
-        {timeline.isError ? (
-          <p role="alert" className="text-destructive">
-            {timeline.error.message}
-          </p>
-        ) : timeline.isPending ? (
-          <p role="status" className="text-muted-foreground">Loading…</p>
-        ) : (
-          <>
-            <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} coreFields={type.data?.coreFields} />
-            {timeline.hasNextPage && (
-              <Button variant="outline" onClick={() => void timeline.fetchNextPage()} disabled={timeline.isFetchingNextPage}>
-                {timeline.isFetchingNextPage ? "Loading…" : "Load older"}
-              </Button>
+
+          {workItem.catalogRequest && workItem.catalogRequest.answers.length > 0 && (
+            <Card className="grid gap-3">
+              <h2 className="font-semibold">Request details</h2>
+              <CatalogAnswers request={workItem.catalogRequest} />
+            </Card>
+          )}
+
+          {!portal && workItem.coreTypeKey === "change" && <WorkItemApprovals workItemId={id} canRequest={canUpdate} />}
+          {workItem.catalogRequest && <WorkItemApprovals workItemId={id} canRequest={!portal && canUpdate} hideWhenNone />}
+          {(workItem.catalogRequest || workItem.coreTypeKey === "task") && <WorkItemFulfilment workItemId={id} portal={portal} />}
+
+          <div className="grid gap-4">
+            <h2 className="font-semibold">Timeline</h2>
+            {canComment && (
+              <Card className="p-4">
+                <AddNoteForm workItemId={id} canWriteInternal={canWriteInternal && !portal} onDraftChange={setNoteDraft} />
+              </Card>
             )}
-          </>
-        )}
+            {timeline.isError ? (
+              <ErrorMessage onRetry={() => void timeline.refetch()}>{timeline.error.message}</ErrorMessage>
+            ) : timeline.isPending ? (
+              <Loading />
+            ) : (
+              <>
+                <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} coreFields={type.data?.coreFields} />
+                {timeline.hasNextPage && (
+                  <Button variant="outline" onClick={() => void timeline.fetchNextPage()} disabled={timeline.isFetchingNextPage}>
+                    {timeline.isFetchingNextPage ? "Loading…" : "Load older"}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="grid min-w-0 gap-6">
+          <Card className="grid gap-4">
+            <h2 className="font-semibold">Details</h2>
+            {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
+          </Card>
+          {!portal && sla.data && sla.data.timers.length > 0 && (
+            <Card className="grid gap-3">
+              <h2 className="font-semibold">SLA</h2>
+              <SlaTimers sla={sla.data} />
+            </Card>
+          )}
+          {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
+          {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
+          {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
+          {!portal && permissions.includes("workitems.read_internal") && <WorkItemEscalations item={workItem} canEscalate={capabilities.data?.canEscalate ?? false} />}
+        </div>
       </div>
     </section>
   );

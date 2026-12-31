@@ -11,12 +11,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="noetrum-agent" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Azure" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Jamf" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.VMware" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Azure.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Jamf.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.VMware.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Chat" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Collector" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Devices" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Entra" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Graph" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Intune" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Jira" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Agent.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Chat.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Collector.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Entra.Tests" />

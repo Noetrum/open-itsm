@@ -1,3 +1,4 @@
+import * as confirms from "@/components/ui/confirm";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +13,8 @@ type Call = { mutate: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>;
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
   calls: {} as Record<string, Call>,
+  agents: [] as { id: string; externalId: string; name: string; status: string; enrolledAt: string; keyExpiresAt: string | null }[],
+  agentSearch: "",
 }));
 
 function call(name: string): Call {
@@ -82,6 +85,12 @@ vi.mock("@/api/integrations", () => ({
   useApiKeys: () => ({ isPending: false, isError: false, data: [key("a", "Revoked", "2026-12-02"), key("b", "Active", "2026-12-01")] }),
   useCreateApiKey: () => call("createKey"),
   useRevokeApiKey: () => call("revokeKey"),
+  useEnrolledAgents: (_: string, search: string) => {
+    state.agentSearch = search;
+    return { isPending: false, isError: false, hasNextPage: false, data: { pages: [{ items: state.agents, next: null }] } };
+  },
+  useBlockAgent: () => call("blockAgent"),
+  useReleaseAgent: () => call("releaseAgent"),
   useWebhook: () => ({ isPending: false, isError: false, data: { webhook, etag: '"9"' } }),
   useUpdateWebhook: () => call("updateWebhook"),
   useDeleteWebhook: () => call("deleteWebhook"),
@@ -138,6 +147,7 @@ describe("IntegrationClientPage", () => {
   beforeEach(() => {
     state.calls = {};
     state.permissions = ["integrations.manage"];
+    state.agents = [];
   });
 
   it("shows a new API key once and only until it is dismissed", async () => {
@@ -155,7 +165,7 @@ describe("IntegrationClientPage", () => {
   });
 
   it("revokes only active keys and needs roles.assign to change permissions", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     const { unmount } = await renderWithRouter(<IntegrationClientPage clientId="erp" />);
     const revoke = await screen.findAllByRole("button", { name: "Revoke" });
     expect(revoke).toHaveLength(1);
@@ -185,13 +195,55 @@ describe("IntegrationClientPage", () => {
   });
 });
 
+describe("Enrolled devices", () => {
+  const agent = (id: string, status: string) => ({
+    id,
+    externalId: `serial-${id}`,
+    name: `PC ${id}`,
+    status,
+    enrolledAt: "2026-12-01T00:00:00Z",
+    keyExpiresAt: status === "Blocked" ? null : "2027-03-01T00:00:00Z",
+  });
+
+  beforeEach(() => {
+    state.calls = {};
+    state.permissions = ["integrations.manage"];
+    state.agents = [];
+  });
+
+  it("stay out of the way for clients without any", async () => {
+    await renderWithRouter(<IntegrationClientPage clientId="erp" />);
+    expect(await screen.findByText("API keys")).toBeInTheDocument();
+    expect(screen.queryByText("Enrolled devices")).not.toBeInTheDocument();
+  });
+
+  it("can be found, blocked and released, after confirming", async () => {
+    const confirm = vi.spyOn(confirms, "confirmAction").mockResolvedValue(false);
+    state.agents = [agent("a", "Active"), agent("b", "Blocked")];
+    await renderWithRouter(<IntegrationClientPage clientId="erp" />);
+
+    await userEvent.type(await screen.findByLabelText("Name or id"), " PC ");
+    await userEvent.click(screen.getByRole("button", { name: "Find devices" }));
+    expect(state.agentSearch).toBe("PC");
+
+    expect(screen.queryByRole("button", { name: "Block PC b" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Block PC a" }));
+    expect(call("blockAgent").mutate).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    await userEvent.click(screen.getByRole("button", { name: "Block PC a" }));
+    expect(call("blockAgent").mutate).toHaveBeenCalledWith("a");
+    await userEvent.click(screen.getByRole("button", { name: "Release PC b" }));
+    expect(call("releaseAgent").mutate).toHaveBeenCalledWith("b");
+  });
+});
+
 describe("WebhookPage", () => {
   beforeEach(() => {
     state.calls = {};
   });
 
   it("sends dead-lettered deliveries again and shows a rotated secret", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(confirms, "confirmAction").mockResolvedValue(true);
     await renderWithRouter(<WebhookPage id="w1" />);
     expect(await screen.findByText("HTTP 500")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send again" }));

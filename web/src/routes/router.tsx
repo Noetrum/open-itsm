@@ -33,6 +33,8 @@ import {
   CmdbImportPage,
   CiPage,
   CmdbPage,
+  SoftwareListPage,
+  SoftwarePage,
   NewCiPage,
   ArticlePage,
   KnowledgePage,
@@ -57,6 +59,7 @@ import {
   WorkItemPage,
   WorkItemsPage,
 } from "./pages";
+import { ErrorPage, NotFoundPage } from "./ErrorPage";
 import { HomeRedirect } from "./HomeRedirect";
 import { PagePending } from "./PagePending";
 import { RootLayout } from "./RootLayout";
@@ -206,6 +209,30 @@ const newCiRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/n
 const cmdbImportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/import", component: CmdbImportPage });
 const cmdbIdentificationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/identification", component: CmdbIdentificationPage });
 const cmdbPrecedenceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/precedence", component: CmdbPrecedencePage });
+
+const softwareListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/software",
+  validateSearch: (search: Record<string, unknown>): { q?: string } => (typeof search.q === "string" && search.q !== "" ? { q: search.q.slice(0, 200) } : {}),
+  loader: () => SoftwareListPage.preload?.(),
+  component: function SoftwareListRoute() {
+    const navigate = softwareListRoute.useNavigate();
+    return <SoftwareListPage q={softwareListRoute.useSearch().q ?? ""} onSearch={(q) => void navigate({ search: q ? { q } : {}, replace: true, resetScroll: false })} />;
+  },
+});
+
+const softwareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/software/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb/software" });
+  },
+  loader: () => SoftwarePage.preload?.(),
+  component: function SoftwareRoute() {
+    const { id } = softwareRoute.useParams();
+    return <SoftwarePage key={id} id={id} />;
+  },
+});
 
 const ciRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -438,6 +465,8 @@ const valueListRoute = createRoute({
 
 export const router = createRouter({
   defaultPendingComponent: PagePending,
+  defaultErrorComponent: ErrorPage,
+  defaultNotFoundComponent: NotFoundPage,
   routeTree: rootRoute.addChildren([
     indexRoute,
     workItemsRoute,
@@ -456,6 +485,8 @@ export const router = createRouter({
     cmdbImportRoute,
     cmdbIdentificationRoute,
     cmdbPrecedenceRoute,
+    softwareListRoute,
+    softwareRoute,
     ciRoute,
     notificationsRoute,
     approvalsRoute,

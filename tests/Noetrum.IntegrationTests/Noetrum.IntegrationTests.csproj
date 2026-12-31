@@ -17,8 +17,10 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Chat/Noetrum.Connectors.Chat.csproj" />
+    <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Agent/Noetrum.Connectors.Agent.csproj" />
     <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Collector/Noetrum.Connectors.Collector.csproj" />
     <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Entra/Noetrum.Connectors.Entra.csproj" />
+    <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Azure/Noetrum.Connectors.Azure.csproj" />
     <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Intune/Noetrum.Connectors.Intune.csproj" />
     <ProjectReference Include="../../src/Connectors/Noetrum.Connectors.Jira/Noetrum.Connectors.Jira.csproj" />
     <ProjectReference Include="../../src/Noetrum.Client/Noetrum.Client.csproj" />

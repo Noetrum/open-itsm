@@ -77,7 +77,7 @@ the **Commands** page (see [Commands](configuration.md#commands)) for a type and
 limit them to roles. CMDB Managers run them from an item's page, or on many items from the list:
 
 1. Search for the items, and tick some if you don't want all of them.
-2. Select **Run a command**, choose the command, and whether to run it on the ticked items or on everything the search
+2. Select **Run a command**, choose the command, and whether to run it on the selected items or on everything the search
    matches.
 3. **Check** lists the items it would change, how many are left out and how many an integration syncs. The next sync
    of those can replace the change. Nothing changes until you confirm.
@@ -167,8 +167,22 @@ read the CMDB, choose an owner or status, or touch anything that isn't hardware.
 - A device's type counts the first time only. After that the item keeps its type, whatever a report says.
 - Identification rules compare items of exactly the same type. If you use your own types, such as `laptop`, have the tool report those.
 
-Noetrum's own [discovery collector](collector.md) works this way. For tools of your own, the
-[feature reference](../../README.md) has the requests. Agents for the devices themselves aren't built yet.
+Noetrum's own [discovery collector](collector.md) and its connectors for [Azure](azure-connector.md), [Jamf Pro](jamf-connector.md) and
+[VMware](vmware-connector.md) work this way. For tools of your own, the [feature reference](../../README.md) has the requests. Agents that
+run on the devices themselves each [enrol for a key of their own](integrations.md#device-agents), which reports only that device. Noetrum's
+own is the [device agent](device-agent.md).
+
+### Installed software
+
+A tool that reports a device can also report what's installed on it, with the same `cmdb.discover` permission. The device's page
+then lists it under **Installed software**, with the version, publisher and since when it was seen. **Configuration items → Software**
+lists every program with the number of devices that have it, and a program's page shows which devices have which version. Anyone who
+can read the CMDB can see this.
+
+- A device has one list. Each report replaces it, whichever integration sends it; source precedence doesn't apply.
+- Programs are told apart by name and publisher exactly as reported, so one that puts its version in its name appears once per version.
+- Retired items don't count. Items that are missing or inactive do, with what they last reported.
+- Changes to the list aren't in the audit log and don't send events.
 
 ### Identification rules
 

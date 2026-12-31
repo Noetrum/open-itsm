@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { SearchX } from "lucide-react";
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 
@@ -46,17 +49,15 @@ function Changes({ entry }: { entry: AuditEntry }) {
 
 function Results({ filter }: { filter: AuditFilter }) {
   const log = useAuditLog(filter);
-  if (log.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading…</p>;
+  if (log.isPending) return <Loading />;
   if (log.isError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {log.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void log.refetch()}>{log.error.message}</ErrorMessage>
     );
   }
 
   const entries = log.data.pages.flatMap((p) => p.items);
-  if (entries.length === 0) return <p className="text-sm text-muted-foreground">No entries match.</p>;
+  if (entries.length === 0) return <EmptyState icon={SearchX}>No entries match.</EmptyState>;
   return (
     <>
       <Table>
@@ -117,7 +118,7 @@ export function AuditLogPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Audit log <HelpLink topic="auditLog" /></h1>
+          <PageTitle>Audit log <HelpLink topic="auditLog" /></PageTitle>
           <p className="text-sm text-muted-foreground">Every change to audited records, with who made it and how. Times are in your time zone.</p>
         </div>
         <Link to="/email-intake" className="text-sm underline-offset-4 hover:underline">

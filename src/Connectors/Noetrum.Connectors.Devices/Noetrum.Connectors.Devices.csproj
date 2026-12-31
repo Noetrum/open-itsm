@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the collector and the device agent both know about hardware. -->
+  <ItemGroup>
+    <ProjectReference Include="../Noetrum.Connectors.Core/Noetrum.Connectors.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="noetrum-agent" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Azure" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Jamf" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.VMware" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Azure.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Jamf.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.VMware.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Agent.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Collector" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Collector.Tests" />
+    <InternalsVisibleTo Include="Noetrum.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

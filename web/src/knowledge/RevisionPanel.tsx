@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card";
 import { ArticleForm } from "./ArticleForm";
 import { canChangeRevision, canPublishArticles, statusLabel } from "./knowledgeModel";
 import { MarkdownBody } from "@/markdown/MarkdownBody";
+import { ErrorMessage } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -52,9 +54,7 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
   if (open.isPending) return <p className="text-sm text-muted-foreground">Loading changes…</p>;
   if (open.isError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {open.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void open.refetch()}>{open.error.message}</ErrorMessage>
     );
   }
 
@@ -96,8 +96,8 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
             size="sm"
             variant="ghost"
             disabled={change.isPending}
-            onClick={() => {
-              if (window.confirm(`Discard revision ${revision.number}?`)) act("discard");
+            onClick={async () => {
+              if (await confirmAction({ title: `Discard revision ${revision.number}?`, action: "Discard revision" })) act("discard");
             }}
           >
             Discard

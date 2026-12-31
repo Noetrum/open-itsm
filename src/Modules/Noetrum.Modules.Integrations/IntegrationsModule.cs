@@ -31,10 +31,10 @@ public static class IntegrationsModule
         services.AddModuleDbContext<IntegrationsDbContext>(configuration, IntegrationsDbContext.SchemaName, migrationOrder: 40);
         services.AddOptions<IntegrationsOptions>()
             .BindConfiguration(IntegrationsOptions.SectionName)
-            .Validate(o => o.IsValid(), "Integrations settings are out of range: AllowListRefreshInterval 1s-10m; Webhooks (poll interval, batch 1-200, attempts 1-50, delays, timeout up to 1 minute, CIDR networks); Events (source, retention at least 1 day, settle delay up to 1 minute).")
+            .Validate(o => o.IsValid(), "Integrations settings are out of range: AllowListRefreshInterval 1s-10m; Webhooks (poll interval, batch 1-200, attempts 1-50, delays, timeout up to 1 minute, CIDR networks); Events (source, retention at least 1 day, settle delay up to 1 minute); Agents (key lifetime 1-365 days, 1-1000000 devices per client).")
             .Validate(o => o.Webhooks.HasValidKeys(), "Integrations:Webhooks:SecretKey is required. It and any PreviousSecretKeys must each be 32 random bytes in base64, for example from 'openssl rand -base64 32'.")
             .Validate(
-                o => o.RateLimits is { ClientPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, UserPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, AnonymousPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute },
+                o => o.RateLimits is { ClientPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, AgentPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, UserPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute, AnonymousPerMinute: >= 1 and <= RateLimitOptions.MaxPerMinute },
                 "Integrations:RateLimits limits must be between 1 and 1000000 requests per minute.")
             .ValidateOnStart();
 
@@ -43,6 +43,7 @@ public static class IntegrationsModule
         services.TryAddScoped<IAllowListStore, DatabaseAllowListStore>();
         services.TryAddScoped<AllowListService>();
         services.TryAddScoped<IntegrationClientService>();
+        services.TryAddScoped<AgentService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IServiceClientSource, DatabaseServiceClientSource>());
 
         services.TryAddSingleton(_ => JsonLogicEvaluator.CreateDefault());
@@ -149,6 +150,37 @@ public static class IntegrationsModule
             .WithName("RevokeApiKey")
             .WithSummary("Revoke an API key immediately. Revoked keys stay listed for the record.")
             .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapGet("/{clientId}/agents", AgentEndpoints.List)
+            .WithName("ListEnrolledAgents")
+            .WithSummary("The devices whose agents enrolled with a client, newest first, up to 200 a page. 'search' looks in names and external ids.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapPost("/{clientId}/agents/{id:guid}/block", AgentEndpoints.Block)
+            .WithName("BlockEnrolledAgent")
+            .WithSummary("Stop a device's key at once and keep it from enrolling again, for example when it was stolen. Releasing it undoes this.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        clients.MapDelete("/{clientId}/agents/{id:guid}", AgentEndpoints.Release)
+            .WithName("ReleaseEnrolledAgent")
+            .WithSummary("Forget a device: its key stops at once and it can enrol again, for example after it was reinstalled. Its configuration item stays.")
+            .RequirePermission(CorePermissions.IntegrationsManage);
+
+        var agents = api.MapGroup("/discovery/agents").WithTags("Discovery");
+
+        agents.MapPost("/", AgentEndpoints.Enrol)
+            .WithName("EnrolAgent")
+            .WithSummary("Integrations only: enrol a device with a key that holds agents.enrol and nothing else. The answer holds the device's own key, shown once. "
+                + "Until that key is used, enrolling again replaces it; after that the device is refused (409) unless its key expired or it was released.")
+            .RequirePermission(CorePermissions.AgentsEnrol)
+            .ReturnsSecret();
+
+        agents.MapPost("/renew", AgentEndpoints.Renew)
+            .WithName("RenewAgentKey")
+            .WithSummary("Agents only: get the device's next key, shown once. The current key works until the next one is first used.")
+            .RequirePermission(CorePermissions.CmdbDiscover)
+            .AllowAgents()
+            .ReturnsSecret();
 
         var webhooks = integrations.MapGroup("/webhooks");
 

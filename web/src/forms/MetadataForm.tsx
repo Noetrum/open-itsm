@@ -5,6 +5,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
 import { ExtensionFields } from "./ExtensionFields";
 import { FormRow } from "./FormRow";
+import { priorityChoices } from "@/workItems/priority";
 import { ItilFieldsInput } from "@/workItems/ItilFieldsInput";
 import { orderErrors, type CoreField, type ItilValues } from "@/workItems/itilModel";
 import type { PickedPerson } from "@/workItems/PersonPicker";
@@ -19,10 +20,11 @@ interface MetadataFormProps {
   /** Built-in ITIL fields to offer (already narrowed to what this form shows), and all of them for dependants. */
   coreFields?: readonly CoreField[];
   allCoreFields?: readonly CoreField[];
+  /** Helps people who don't set priorities every day. */
+  priorityHint?: string;
   onSubmit: (record: FormRecord, itil: ItilValues) => void;
 }
 
-const priorities = [1, 2, 3, 4, 5];
 const noCoreFields: readonly CoreField[] = [];
 
 /**
@@ -38,6 +40,7 @@ export function MetadataForm({
   serverErrors = {},
   coreFields = noCoreFields,
   allCoreFields = coreFields,
+  priorityHint,
   onSubmit,
 }: MetadataFormProps) {
   const [record, setRecord] = useState<FormRecord>({ typeKey, title: "", description: "", priority: 3, ext: {} });
@@ -94,11 +97,11 @@ export function MetadataForm({
         <Textarea id="description" {...invalidProps("description", messageFor("description"))} value={record.description} onChange={(e) => update("description", { description: e.target.value })} />
       </FormRow>
 
-      <FormRow id="priority" label="Priority" message={messageFor("priority")}>
+      <FormRow id="priority" label="Priority" hint={priorityHint} message={messageFor("priority")}>
         <Select id="priority" {...invalidProps("priority", messageFor("priority"))} value={record.priority ?? ""} onChange={(e) => update("priority", { priority: Number(e.target.value) })}>
-          {priorities.map((p) => (
-            <option key={p} value={p}>
-              {p}
+          {priorityChoices.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
             </option>
           ))}
         </Select>

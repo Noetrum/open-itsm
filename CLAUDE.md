@@ -13,7 +13,8 @@ ASP.NET Core (.NET 10) modular monolith on PostgreSQL or SQL Server, with a Reac
 - `src/Noetrum.Authorization/`: `CorePermissions.cs`, `BuiltInRoles.cs`.
 - `src/Connectors/`: separate programs that use only `Noetrum.Client`, never the modules. Chat is the pattern to copy.
 - `web/src/`: one folder per feature, pages in `routes/`, every API hook in `api/queries.ts`, basic controls in
-  `components/ui/`. Tests sit beside the code.
+  `components/ui/` (use its `confirmAction`, not `window.confirm`), navigation in `layout/`. A mutation
+  hook's `meta.success` is its toast. Tests sit beside the code.
 - `tests/Noetrum.IntegrationTests/` covers the API against real Postgres. The other test projects need no database.
 - `eng/security/` is the penetration test and scanners (`run.sh`, needs Postgres); past assessments are in `docs/security/`.
 - `docs/admin/` is the admin guide, `docs/ROADMAP.md` the plan. `spec/` holds cases shared by C# and TypeScript.
@@ -40,6 +41,8 @@ dotnet test --project tests/<Project> --no-build --filter-class "*.<Class>"   # 
 
 - Integration tests need Docker, or a server named in `NOETRUM_TEST_POSTGRES`, for example
   `Host=127.0.0.1;Port=5433;Username=postgres`. Check that they ran and weren't skipped.
+- In an integration test class, use `postgres.Host` or `HostWith`, shared by its tests. `IntegrationFactory.Create` starts a server per
+  test (seconds each): only for a clock or services of its own.
 - The full .NET set is slow. Build once, then run independent projects at the same time with `--no-build`, and split the
   integration classes in two. Never run two builds of the same tree at once.
 - Run the full web tests with nothing else going: under load some form tests time out.

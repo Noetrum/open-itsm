@@ -22,14 +22,13 @@ public sealed class MetadataAndAuditTests : IClassFixture<PostgresFixture>, IDis
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static readonly string[] SeverityOptions = ["sev1", "sev2"];

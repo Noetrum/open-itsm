@@ -11,10 +11,10 @@ namespace Noetrum.Modules.Cmdb.Application;
 /// <summary>
 /// The protocol that collectors and device agents speak. They say what a device is, never which fields to write, so they keep working
 /// when the CMDB's schema changes, and <c>cmdb.discover</c> lets them do nothing else: only hardware, only the caller's own items, and
-/// only facts about the device. What happens then is an ordinary sync, with its identification rules and order of precedence.
+/// only facts about the device and what's installed on it. What happens then is an ordinary sync, with its identification rules and order of precedence.
 /// </summary>
 public sealed partial class DiscoveryService(
-    CmdbDbContext db, CmdbService cmdb, ITypeSchemaService schemas, ITypeCatalog catalog, ICurrentCaller currentCaller, ILogger<DiscoveryService> logger)
+    CmdbDbContext db, CmdbService cmdb, ITypeSchemaService schemas, ITypeCatalog catalog, ICurrentCaller currentCaller, TimeProvider timeProvider, ILogger<DiscoveryService> logger)
 {
     /// <summary>The built-in type that every discoverable type derives from.</summary>
     private const string HardwareType = "hardware";
@@ -39,6 +39,12 @@ public sealed partial class DiscoveryService(
         if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Count)
         {
             return CmdbError.Invalid("devices", "Each external id may appear once per report.");
+        }
+
+        if ((await currentCaller.GetAsync(cancellationToken)).AgentDevice is { } own && devices.Any(d => d?.ExternalId != own))
+        {
+            LogForeignDevice(logger, own, source);
+            return CmdbError.Forbidden("An agent's key can report only the device it was issued for.");
         }
 
         var linkedTypes = await LinkedTypesAsync(source, ids, cancellationToken);
@@ -194,4 +200,7 @@ public sealed partial class DiscoveryService(
 
     [LoggerMessage(EventId = 12050, Level = LogLevel.Information, Message = "{Source} reported {Count} devices, {Unusable} of them unusable")]
     private static partial void LogReport(ILogger logger, string source, int count, int unusable);
+
+    [LoggerMessage(EventId = 12055, Level = LogLevel.Warning, Message = "Refused a report from the agent of device {ExternalId} of {Source}: it names another device")]
+    private static partial void LogForeignDevice(ILogger logger, string externalId, string source);
 }

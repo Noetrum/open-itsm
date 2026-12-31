@@ -1,0 +1,118 @@
+# Device agent
+
+The agent runs on Windows, macOS and Linux computers and keeps them current in the CMDB, wherever they are. It suits laptops
+that are rarely on the office network, which the [discovery collector](collector.md) can't reach.
+
+It's one program without a service of its own: the system's scheduler starts it every four hours, it reports the computer and
+stops. It only makes outbound connections to Noetrum, reads and never changes the computer's settings, and takes no commands
+from the server.
+
+## What it reports
+
+Name, serial number, maker, model, network address, MAC address, operating system and version, disk, cores, memory and whether
+it's virtual, and which software is installed. It doesn't report who uses the computer, or any files.
+
+[Installed software](cmdb.md#installed-software) is what's there for everyone who uses the computer. What people installed only for
+themselves isn't reported. To leave software out altogether, set `Agent:ReportSoftware` to `false`.
+
+| System | Software |
+| --- | --- |
+| Windows | Programs under **Installed apps**, without parts and updates of other programs, or apps from the Microsoft Store |
+| macOS | Applications in the shared Applications folder, by name and version; their publisher isn't known |
+| Linux | Packages of `dpkg`, `rpm`, `apk` or `pacman`; not snaps, Flatpaks or containers |
+
+Workstations, laptops and Macs become **Computers**, servers and virtual machines **Servers**. A computer is recognised by its serial
+number, or else a hash of its machine id, or else a MAC address. To see what a computer would report, without sending anything,
+run this as an administrator:
+
+```bash
+noetrum-agent --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
+```
+
+## Before the rollout
+
+1. **Avoid duplicates.** If the CMDB already has these computers, set [identification rules](cmdb.md#identification-rules) on *Hardware*
+   first: serial number, then MAC address. If the collector or the [Intune connector](intune-connector.md) reports them too, set a
+   [source precedence](cmdb.md#source-precedence) that names both, or the devices are refused.
+2. **Create the fleet** and an enrolment key, as described under [Device agents](integrations.md#device-agents).
+3. **Build the program** for each system: `win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64` or `linux-arm64`. It's about
+   50 MB and needs no .NET on the computer.
+
+   ```bash
+   dotnet publish src/Connectors/Noetrum.Connectors.Agent -c Release -r win-x64 --self-contained \
+     -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
+   ```
+
+There are no installers or automatic updates yet, and the program isn't signed. Sign it with your organisation's certificate
+if your computers only run signed programs; macOS needs at least that to run it on other Macs.
+
+## Install
+
+The files are in [`deploy/agent`](../../deploy/agent). The enrolment key is given on standard input, since anyone on the computer can
+read a command line.
+
+**Windows**, in PowerShell as an administrator, with `noetrum-agent.exe` beside the script. It adds a scheduled task that runs as SYSTEM:
+
+```powershell
+.\install.ps1 -Url https://itsm.example.com -EnrolmentKeyFile .\enrolment-key.txt
+```
+
+**Linux** with systemd, as root:
+
+```bash
+install -m 755 noetrum-agent /usr/local/bin/
+install -m 644 noetrum-agent.service noetrum-agent.timer /etc/systemd/system/
+noetrum-agent configure --Noetrum:Url=https://itsm.example.com < enrolment-key.txt
+systemctl daemon-reload && systemctl enable --now noetrum-agent.timer
+```
+
+**macOS**, as root:
+
+```bash
+install -m 755 noetrum-agent /usr/local/bin/
+install -m 644 -o root -g wheel com.noetrum.agent.plist /Library/LaunchDaemons/
+noetrum-agent configure --Noetrum:Url=https://itsm.example.com < enrolment-key.txt
+launchctl bootstrap system /Library/LaunchDaemons/com.noetrum.agent.plist
+```
+
+Delete your copy of the enrolment key from the computer afterwards. The agent deletes its own once the computer is enrolled.
+
+To update, replace the program. On Windows, run the script again without `-EnrolmentKeyFile`.
+
+## Keys and settings
+
+They're in a directory that only administrators can read: `C:\ProgramData\Noetrum Agent`, `/Library/Application Support/Noetrum Agent` or
+`/var/lib/noetrum-agent`. The agent refuses to use one that others can read or write.
+
+The agent renews the computer's key halfway through its life, after 45 days by default. A computer that stays off until its key
+expires has to enrol again, so give it an enrolment key again with `configure`.
+
+**Don't put an enrolled agent in a disk image.** Configure it on each computer, or in the image without ever running it. The agent does
+notice a different serial number or machine id and enrols again, but needs an enrolment key for that.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Noetrum:Url` | (required) | Noetrum's address, https only. `configure` saves it |
+| `Agent:RandomDelay` | `00:00:00` | Waits up to this long before it starts, so computers don't all call at once |
+| `Agent:DryRun` | `false` | Logs what would be reported and sends nothing |
+| `Agent:ReportSoftware` | `true` | Reports installed software too |
+| `Agent:StatePath` | see above | Another directory for keys and settings |
+| `Types:Computer`, `Types:Server` | `computer`, `server` | The types to create, such as your own `laptop` |
+
+Give them as `--Name=value`, or as environment variables with `__` for the colon.
+
+## When it doesn't work
+
+Look at the log: `journalctl -u noetrum-agent`, `/var/log/noetrum-agent.log` on macOS, or on Windows the Application event log, source
+**.NET Runtime**. The program exits with 0 when it worked, 1 when it failed and 2 when it isn't set up right.
+
+| Message | Meaning |
+| --- | --- |
+| This device can't enrol | It already did, or was blocked. After a reinstall, **Release** it on the client's page |
+| Doesn't accept the enrolment key | The key expired or was revoked, or the client is disabled |
+| No longer accepts a key | The device was released or blocked, its key expired, or [someone else renewed it](integrations.md#device-agents) |
+| Network not allowed | The computer's address isn't in the client's allowed networks |
+| Refused the installed software | The computer itself was reported. With status 404, the server is older than the agent |
+| Refused the report | Often another integration has the item: set a source precedence |
+
+A computer that stops reporting isn't marked as gone. Find those with the CMDB page's filter for items not seen lately.

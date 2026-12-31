@@ -21,5 +21,5 @@ it.each([
   state.navigate.mockClear();
   await renderWithRouter(<NewWorkItemPage typeKey="change" portal={portal} />);
   await userEvent.setup().click(await screen.findByRole("button", { name: "Create" }));
-  expect(state.navigate).toHaveBeenCalledWith({ to, params: { id: "c1" } });
+  expect(state.navigate).toHaveBeenCalledWith({ to, params: { id: "c1" }, ignoreBlocker: true });
 });

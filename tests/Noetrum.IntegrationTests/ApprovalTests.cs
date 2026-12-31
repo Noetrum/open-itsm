@@ -18,7 +18,6 @@ namespace Noetrum.IntegrationTests;
 /// Change approval end to end: the seeded ITIL policies, stage by stage approval, separation of duties, the gate
 /// on starting work, and what approvers without other access can see.
 /// </summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string WorkItems = "/api/v1/work-items";
@@ -34,14 +33,13 @@ public sealed class ApprovalTests : IClassFixture<PostgresFixture>, IDisposable
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

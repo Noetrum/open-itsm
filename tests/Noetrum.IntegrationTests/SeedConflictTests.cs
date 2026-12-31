@@ -13,7 +13,7 @@ namespace Noetrum.IntegrationTests;
 /// An administrator's value list that takes a key a later release seeds for a built-in list: the upgrade stops
 /// before changing anything and names the clash; after the list gets another key, the upgrade goes through.
 /// </summary>
-public sealed class SeedConflictTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+public sealed class SeedConflictTests(EmptyPostgresFixture postgres) : IClassFixture<EmptyPostgresFixture>
 {
     /// <summary>The last Metadata migration before the ITIL starter lists were seeded.</summary>
     private const string BeforeStarterLists = "20261225191949_ValueListsAndLifecycles";

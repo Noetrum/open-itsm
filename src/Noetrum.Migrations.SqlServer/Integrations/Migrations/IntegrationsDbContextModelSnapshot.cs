@@ -162,6 +162,96 @@ namespace Noetrum.Migrations.SqlServer.Integrations.Migrations
                     b.ToTable("api_keys", "integrations");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.EnrolledAgent", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("BlockedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("blocked_at");
+
+                    b.Property<DateTimeOffset>("EnrolledAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("enrolled_at");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("external_id")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte[]>("IntegrationClientId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("integration_client_id");
+
+                    b.Property<DateTimeOffset?>("KeyExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("key_expires_at");
+
+                    b.Property<byte[]>("KeyHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)")
+                        .HasColumnName("key_hash");
+
+                    b.Property<string>("KeyPrefix")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("key_prefix")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<DateTimeOffset?>("NextKeyExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("next_key_expires_at");
+
+                    b.Property<byte[]>("NextKeyHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)")
+                        .HasColumnName("next_key_hash");
+
+                    b.Property<string>("NextKeyPrefix")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("next_key_prefix")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agents");
+
+                    b.HasIndex("KeyPrefix")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agents_key_prefix")
+                        .HasFilter("[key_prefix] IS NOT NULL");
+
+                    b.HasIndex("NextKeyPrefix")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agents_next_key_prefix")
+                        .HasFilter("[next_key_prefix] IS NOT NULL");
+
+                    b.HasIndex("IntegrationClientId", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agents_integration_client_id_external_id");
+
+                    b.ToTable("agents", "integrations");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.IntegrationClient", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -580,6 +670,16 @@ namespace Noetrum.Migrations.SqlServer.Integrations.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_api_keys_clients_integration_client_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.EnrolledAgent", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Integrations.Domain.IntegrationClient", null)
+                        .WithMany()
+                        .HasForeignKey("IntegrationClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agents_clients_integration_client_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Integrations.Domain.WebhookDelivery", b =>

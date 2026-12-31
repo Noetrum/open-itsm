@@ -49,7 +49,9 @@ Set `Database__Provider=SqlServer` and give `ConnectionStrings__noetrum` a SQL S
 
 What differs from PostgreSQL:
 
-- New and changed text can be searched a moment after it's saved, because SQL Server indexes it in the background.
+- New and changed text can be searched a few seconds after it's saved, because SQL Server indexes it in the background.
+  On a server with many full-text indexes, SQL Server can [pause that for up to 30 minutes](https://learn.microsoft.com/troubleshoot/sql/database-engine/search/full-text-indexes-populate-slowly).
+  To resume it, run `ALTER FULLTEXT CATALOG servicedesk_search REORGANIZE`, and the same for `knowledge_search` and `cmdb_search`.
 - A search that only excludes words (`-printer`) finds nothing.
 - Knowledge and CMDB searches list matches in the title or name first, rather than weighing every match.
 - Ids are stored as `binary(16)`, so that newer ones sort last. In your own queries they read as `0x01A2...`.
@@ -223,8 +225,11 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `Integrations__RateLimits__ClientPerMinute` | `600` | Default per integration client (a client can have its own) |
+| `Integrations__RateLimits__AgentPerMinute` | `60` | Per enrolled device |
 | `Integrations__RateLimits__UserPerMinute` | `1200` | Per signed-in person |
 | `Integrations__RateLimits__AnonymousPerMinute` | `120` | Per address (per /64 network for IPv6) for unauthenticated calls (limits key guessing) |
+| `Integrations__Agents__KeyLifetime` | `90.00:00:00` | How long a [device agent's key](integrations.md#device-agents) works, 1 to 365 days. A device that stays off for longer has to enrol again |
+| `Integrations__Agents__MaxPerClient` | `25000` | Devices one integration client can have enrolled |
 | `Integrations__AllowListRefreshInterval` | `00:00:30` | How long each instance caches allow lists |
 | `Integrations__AllowInsecureLoopbackOrigins` | `false` | Allow `http://localhost` browser origins (development) |
 | `Integrations__Webhooks__SecretKey` | (required) | Encrypts [webhook secrets](operations.md#webhook-secrets) in the database: 32 random bytes in base64. Supply it as a secret |

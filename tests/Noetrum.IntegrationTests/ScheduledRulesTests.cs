@@ -14,7 +14,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>Scheduled automation rules against real Postgres: due rules find items in SQL and act on each once per change.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private static readonly string[] OnSchedule = ["schedule"];
@@ -34,14 +33,13 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

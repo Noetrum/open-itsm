@@ -5,6 +5,9 @@ import { useDeleteSlaCalendar, useSaveSlaCalendar, useSlaCalendar, type SlaCalen
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CalendarForm } from "@/sla/CalendarForm";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
@@ -21,13 +24,13 @@ function Editor({ existing }: { existing?: { calendar: SlaCalendar; etag: string
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{existing ? existing.calendar.name : "New calendar"}</h1>
+        <PageTitle>{existing ? existing.calendar.name : "New calendar"}</PageTitle>
         {existing && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete calendar '${existing.calendar.key}'? Calendars used by policies or timers can't be deleted.`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete calendar '${existing.calendar.key}'?`, description: "Calendars used by policies or timers can't be deleted.", action: "Delete calendar" }))) return;
               remove.mutate({ key: existing.calendar.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/sla" }) });
             }}
           >
@@ -63,12 +66,10 @@ export function NewSlaCalendarPage() {
 
 export function SlaCalendarPage({ calendarKey }: { calendarKey: string }) {
   const calendar = useSlaCalendar(calendarKey);
-  if (calendar.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (calendar.isPending) return <Loading />;
   if (calendar.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {calendar.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void calendar.refetch()}>{calendar.error.message}</ErrorMessage>
     );
   }
   // Keyed by ETag so a reload after a conflict starts from the saved calendar.

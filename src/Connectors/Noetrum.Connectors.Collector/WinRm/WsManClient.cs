@@ -5,14 +5,6 @@ using System.Xml.Linq;
 
 namespace Noetrum.Connectors.Collector.WinRm;
 
-/// <summary>An instance of a WMI class: its properties, each with one value or, for arrays, several.</summary>
-internal sealed class WmiObject(ILookup<string, string> properties)
-{
-    public string? this[string property] => properties[property].FirstOrDefault();
-
-    public IEnumerable<string> All(string property) => properties[property];
-}
-
 /// <summary>The computer answered with an error, such as access denied to a class.</summary>
 internal sealed class WsManException(string message) : Exception(message);
 

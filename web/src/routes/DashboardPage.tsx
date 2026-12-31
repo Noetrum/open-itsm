@@ -1,24 +1,37 @@
 import { useMemo, useState } from "react";
-import { useTypes, useWorkItemReport, type WorkItemReport } from "@/api/queries";
+import { useMe, useTypes, useWorkItemReport, type WorkItemReport } from "@/api/queries";
 import { Card } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
-import { countLabel, formatHours, formatPercent, timerLabel } from "@/reports/reportModel";
+import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, timerLabel, type OpenFilter } from "@/reports/reportModel";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { Select } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { Link } from "@tanstack/react-router";
 
 type Count = WorkItemReport["openByState"][number];
 type SlaCounts = NonNullable<WorkItemReport["sla"]>[number];
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Tile({ label, value, hint, filter }: { label: string; value: string; hint?: string; filter?: string }) {
   return (
-    <Card className="grid gap-1">
+    <Card className={cn("relative grid content-start gap-1", filter && "transition-colors focus-within:border-primary hover:border-primary")}>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-3xl font-semibold tabular-nums">{value}</p>
+      <p className="text-3xl font-semibold tabular-nums">
+        {filter ? (
+          <Link to="/work-items" search={{ filter }} aria-label={`${label}: ${value}, show them`} className="after:absolute after:inset-0">
+            {value}
+          </Link>
+        ) : (
+          value
+        )}
+      </p>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </Card>
   );
 }
 
 /** One measure per row: a thin bar from a shared zero, with its value as text beside it. */
-function Breakdown({ title, counts, label }: { title: string; counts: readonly Count[]; label: (key: string) => string }) {
+function Breakdown({ title, counts, label, filterFor }: { title: string; counts: readonly Count[]; label: (key: string) => string; filterFor?: (key: string) => string | undefined }) {
   const max = Math.max(1, ...counts.map((c) => c.count));
   return (
     <Card className="grid content-start gap-3">
@@ -27,15 +40,24 @@ function Breakdown({ title, counts, label }: { title: string; counts: readonly C
         <p className="text-sm text-muted-foreground">Nothing open.</p>
       ) : (
         <ul className="grid gap-2">
-          {counts.map((c) => (
-            <li key={c.key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
-              <span className="truncate">{label(c.key)}</span>
-              <span className="h-2.5 rounded-r bg-muted">
-                <span className="block h-full rounded-r bg-series-1" style={{ width: `${(c.count / max) * 100}%` }} />
-              </span>
-              <span className="text-right tabular-nums">{c.count}</span>
-            </li>
-          ))}
+          {counts.map((c) => {
+            const filter = filterFor?.(c.key);
+            return (
+              <li key={c.key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
+                {filter ? (
+                  <Link to="/work-items" search={{ filter }} className="truncate text-primary underline-offset-4 hover:underline">
+                    {label(c.key)}
+                  </Link>
+                ) : (
+                  <span className="truncate">{label(c.key)}</span>
+                )}
+                <span className="h-2.5 rounded-r bg-muted">
+                  <span className="block h-full rounded-r bg-series-1" style={{ width: `${(c.count / max) * 100}%` }} />
+                </span>
+                <span className="text-right tabular-nums">{c.count}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Card>
@@ -92,46 +114,47 @@ export function DashboardPage() {
   const [days, setDays] = useState(30);
   const report = useWorkItemReport(coreType, days);
   const types = useTypes();
+  const me = useMe();
+  // Undefined where the list could show a different set of items than the ones counted.
+  const filterFor = (narrow: OpenFilter = {}) => (listMatchesReport(me.data) ? openItemsFilter({ coreType, ...narrow }) : undefined);
   const typeNames = useMemo(() => new Map((types.data ?? []).map((t) => [t.key, t.name])), [types.data]);
 
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Dashboard</h1>
+          <PageTitle>Dashboard</PageTitle>
           <p className="text-sm text-muted-foreground">Work items you can report on: your groups&apos; for team leads, everything for desk managers.</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-1.5 text-sm font-medium">
             Type
-            <select className="h-9 rounded-md border bg-background px-2" value={coreType} onChange={(e) => setCoreType(e.target.value)}>
+            <Select value={coreType} onChange={(e) => setCoreType(e.target.value)}>
               {coreTypes.map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-1.5 text-sm font-medium">
             Period
-            <select className="h-9 rounded-md border bg-background px-2" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={7}>Last 7 days</option>
               <option value={30}>Last 30 days</option>
               <option value={90}>Last 90 days</option>
-            </select>
+            </Select>
           </label>
         </div>
       </div>
       {report.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : report.isError ? (
-        <p role="alert" className="text-destructive">
-          {report.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void report.refetch()}>{report.error.message}</ErrorMessage>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <Tile label="Open" value={String(report.data.open)} hint="Not yet resolved or closed" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <Tile label="Open" value={String(report.data.open)} hint="Not yet resolved or closed" filter={filterFor()} />
             <Tile
               label="Overdue"
               value={String(overdue(report.data.openSla, "Resolution") ?? "—")}
@@ -150,9 +173,9 @@ export function DashboardPage() {
             <Breakdown title="Open by age" counts={report.data.openByAge} label={(k) => countLabel("age", k, typeNames)} />
           </div>
           <div className="grid gap-4 md:grid-cols-3">
-            <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} />
-            <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} />
-            <Breakdown title="Open by type" counts={report.data.openByCoreType} label={(k) => countLabel("type", k, typeNames)} />
+            <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} filterFor={(k) => filterFor({ state: k })} />
+            <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} filterFor={(k) => filterFor({ priority: k })} />
+            <Breakdown title="Open by type" counts={report.data.openByCoreType} label={(k) => countLabel("type", k, typeNames)} filterFor={(k) => filterFor({ coreType: k })} />
           </div>
         </>
       )}

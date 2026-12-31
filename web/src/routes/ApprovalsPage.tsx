@@ -4,6 +4,9 @@ import { useMe, useMyApprovals, type PendingApproval } from "@/api/queries";
 import { Card } from "@/components/ui/card";
 import { isStaff } from "@/portal/portalModel";
 import { ApprovalCard } from "@/workItems/ApprovalCard";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { CircleCheck } from "lucide-react";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -87,15 +90,13 @@ export function ApprovalsPage() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="text-2xl font-semibold">Approvals</h1>
+      <PageTitle>Approvals</PageTitle>
       {pending.isError ? (
-        <p role="alert" className="text-destructive">
-          {pending.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void pending.refetch()}>{pending.error.message}</ErrorMessage>
       ) : pending.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : pending.data.length === 0 ? (
-        <p className="text-muted-foreground">Nothing is waiting for your decision.</p>
+        <EmptyState icon={CircleCheck}>Nothing is waiting for your decision.</EmptyState>
       ) : (
         pending.data.map((p) => <PendingItem key={p.approval.id} pending={p} canOpen={isStaff(me.data)} />)
       )}

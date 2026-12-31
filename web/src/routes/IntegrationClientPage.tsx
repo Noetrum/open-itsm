@@ -6,16 +6,20 @@ import {
   useAddAllowedNetwork,
   useAllowedNetworks,
   useApiKeys,
+  useBlockAgent,
   useClientPermissions,
   useCreateApiKey,
   useDeleteIntegrationClient,
+  useEnrolledAgents,
   useIntegrationClient,
   usePermissionCatalog,
+  useReleaseAgent,
   useRemoveAllowedNetwork,
   useRevokeApiKey,
   useSetClientPermissions,
   useUpdateIntegrationClient,
   type CreatedApiKey,
+  type EnrolledAgent,
   type IntegrationClient,
 } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +29,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dateInputValue, defaultKeyLifetimeDays, detailsKey, keyExpiry, maxKeyLifetimeDays, parseRateLimit, sortKeys } from "@/integrations/integrationModel";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -94,8 +101,8 @@ function DetailsCard({ client, etag }: { client: IntegrationClient; etag: string
             variant="ghost"
             className="ml-auto text-destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Delete ${client.name} with its API keys, webhooks and allowed networks? Its audit history is kept.`)) {
+            onClick={async () => {
+              if (await confirmAction({ title: `Delete ${client.name} with its API keys, webhooks and allowed networks?`, description: "Its audit history is kept.", action: "Delete client" })) {
                 remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations" }) });
               }
             }}
@@ -135,7 +142,7 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
           <span className="text-muted-foreground">Changing them needs roles.assign.</span>
         </p>
       ) : catalog.isPending || current.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : catalog.isError ? (
         // Listing permissions needs roles.read.
         <ErrorText error={catalog.error} />
@@ -195,7 +202,7 @@ function NetworksCard({ clientId }: { clientId: string }) {
       <h2 className="font-medium">Allowed networks</h2>
       <p className="text-sm text-muted-foreground">Addresses the client may call from. A client with none is rejected.</p>
       {networks.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : networks.isError ? (
         <ErrorText error={networks.error} />
       ) : networks.data.length === 0 ? (
@@ -300,7 +307,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
         />
       )}
       {keys.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : keys.isError ? (
         <ErrorText error={keys.error} />
       ) : keys.data.length === 0 ? (
@@ -334,8 +341,8 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
                       variant="ghost"
                       className="text-destructive"
                       disabled={revoke.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Revoke ${k.name}? Calls with it fail at once.`)) revoke.mutate(k.id);
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Revoke ${k.name}?`, description: "Calls with it fail at once.", action: "Revoke key" })) revoke.mutate(k.id);
                       }}
                     >
                       Revoke
@@ -418,7 +425,124 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
   );
 }
 
-/** One integration client: its details, permissions, allowed networks and API keys. */
+const agentStatus: Record<EnrolledAgent["status"], { label: string; tone?: "success" | "danger" }> = {
+  Pending: { label: "Not reported yet" },
+  Active: { label: "Active", tone: "success" },
+  Expired: { label: "Expired" },
+  Blocked: { label: "Blocked", tone: "danger" },
+};
+
+function AgentsCard({ client }: { client: IntegrationClient }) {
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const agents = useEnrolledAgents(client.clientId, search);
+  const block = useBlockAgent(client.clientId);
+  const release = useReleaseAgent(client.clientId);
+  const items = agents.data?.pages.flatMap((p) => p.items) ?? [];
+  const busy = block.isPending || release.isPending;
+
+  // Most clients aren't fleets of agents. One that was still shows its devices.
+  if (!client.permissions.includes("agents.enrol") && items.length === 0 && search === "") return null;
+
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-medium">Enrolled devices</h2>
+      <p className="text-sm text-muted-foreground">
+        Devices whose agents enrolled with a key limited to <code>agents.enrol</code>. Each reports only itself, with a key of its own.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSearch(draft.trim());
+        }}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="agent-search">Name or id</Label>
+          <Input id="agent-search" type="search" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        </div>
+        <Button type="submit" variant="outline">
+          Find devices
+        </Button>
+      </form>
+      {agents.isPending ? (
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+      ) : agents.isError ? (
+        <ErrorText error={agents.error} />
+      ) : items.length === 0 ? (
+        <p className="text-sm">{search ? "No devices match." : "No devices yet."}</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Id</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Enrolled</TableHead>
+              <TableHead>Key expires</TableHead>
+              <TableHead><span className="sr-only">Actions</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((a) => (
+              <TableRow key={a.id}>
+                <TableCell>{a.name}</TableCell>
+                <TableCell>
+                  <code className="text-xs break-all">{a.externalId}</code>
+                </TableCell>
+                <TableCell>
+                  <Badge tone={agentStatus[a.status]?.tone}>{agentStatus[a.status]?.label ?? a.status}</Badge>
+                </TableCell>
+                <TableCell className="text-xs">{dateFormat.format(new Date(a.enrolledAt))}</TableCell>
+                <TableCell className="text-xs">{a.keyExpiresAt ? dateFormat.format(new Date(a.keyExpiresAt)) : "–"}</TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    {a.status !== "Blocked" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        aria-label={`Block ${a.name}`}
+                        disabled={busy}
+                        onClick={async () => {
+                          if (await confirmAction({ title: `Block ${a.name}?`, description: "Its key stops at once, and it can't enrol again until you release it.", action: "Block device" })) block.mutate(a.id);
+                        }}
+                      >
+                        Block
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Release ${a.name}`}
+                      disabled={busy}
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Release ${a.name}?`, description: "Its key stops at once, and it can enrol again. Its configuration item stays.", action: "Release device" })) release.mutate(a.id);
+                      }}
+                    >
+                      Release
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {agents.hasNextPage && (
+        <div>
+          <Button variant="outline" size="sm" disabled={agents.isFetchingNextPage} onClick={() => void agents.fetchNextPage()}>
+            {agents.isFetchingNextPage ? "Loading…" : "Load more"}
+          </Button>
+        </div>
+      )}
+      <ErrorText error={block.error} />
+      <ErrorText error={release.error} />
+    </Card>
+  );
+}
+
+/** One integration client: its details, permissions, allowed networks, API keys and enrolled devices. */
 export function IntegrationClientPage({ clientId }: { clientId: string }) {
   const client = useIntegrationClient(clientId);
 
@@ -428,11 +552,11 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
         <Link to="/integrations" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← Integrations
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">{client.data?.client.name ?? clientId}</h1>
+        <PageTitle className="mt-1">{client.data?.client.name ?? clientId}</PageTitle>
         <code className="text-xs text-muted-foreground">{clientId}</code>
       </div>
       {client.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : !client.data ? (
         <ErrorText error={client.error} />
       ) : (
@@ -445,6 +569,7 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
           <PermissionsCard client={client.data.client} />
           <NetworksCard clientId={clientId} />
           <ApiKeysCard client={client.data.client} />
+          <AgentsCard client={client.data.client} />
         </>
       )}
     </section>

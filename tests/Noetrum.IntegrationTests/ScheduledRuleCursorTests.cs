@@ -15,7 +15,6 @@ namespace Noetrum.IntegrationTests;
 /// Scheduled rules page through their matches across turns, so items a rule already handled (and that it didn't
 /// change, so they stay first in line) can't keep later matches waiting.
 /// </summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class ScheduledRuleCursorTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private static readonly string[] OnSchedule = ["schedule"];

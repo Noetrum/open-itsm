@@ -5,12 +5,16 @@ import { useApprovalPolicies, useApprovalPolicy, useDeleteApprovalPolicy, useGro
 import { PolicyForm } from "@/approvals/PolicyForm";
 import { describeStage } from "@/approvals/policyModel";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { confirmAction } from "@/components/ui/confirm";
+import { Stamp } from "lucide-react";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 
 /** Groups by key for showing and choosing approvers; null when the caller can't read the directory. */
 function useGroupChoices() {
@@ -38,7 +42,7 @@ export function ApprovalPoliciesPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Approval policies <HelpLink topic="approvalPolicies" /></h1>
+          <PageTitle>Approval policies <HelpLink topic="approvalPolicies" /></PageTitle>
           <p className="text-sm text-muted-foreground">
             Which change types and catalog requests need approval before work starts, and who gives it. Change types without an active policy, such as standard changes, need none.
           </p>
@@ -48,13 +52,11 @@ export function ApprovalPoliciesPage() {
         </Link>
       </div>
       {policies.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : policies.isError ? (
-        <p role="alert" className="text-destructive">
-          {policies.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void policies.refetch()}>{policies.error.message}</ErrorMessage>
       ) : policies.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No approval policies. Every change and request can start without approval.</p>
+        <EmptyState icon={Stamp}>No approval policies. Every change and request can start without approval.</EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -117,25 +119,23 @@ function Editor({ existing }: { existing?: { policy: ApprovalPolicy; etag: strin
   const remove = useDeleteApprovalPolicy();
   const general = generalError(save.error) ?? generalError(remove.error);
 
-  if (changeTypes.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (changeTypes.isPending) return <Loading />;
   if (changeTypes.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {changeTypes.error.message}
-      </p>
+      <ErrorMessage>{changeTypes.error.message}</ErrorMessage>
     );
   }
 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{existing ? existing.policy.name : "New approval policy"}</h1>
+        <PageTitle>{existing ? existing.policy.name : "New approval policy"}</PageTitle>
         {existing && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete policy '${existing.policy.key}'?${existing.policy.coreTypeKey === "change" ? " Changes of its type will no longer need approval." : ""}`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete policy '${existing.policy.key}'?`, description: existing.policy.coreTypeKey === "change" ? "Changes of its type will no longer need approval." : undefined, action: "Delete policy" }))) return;
               remove.mutate({ key: existing.policy.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/approval-policies" }) });
             }}
           >
@@ -178,12 +178,10 @@ export function NewApprovalPolicyPage() {
 
 export function ApprovalPolicyPage({ policyKey }: { policyKey: string }) {
   const policy = useApprovalPolicy(policyKey);
-  if (policy.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (policy.isPending) return <Loading />;
   if (policy.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {policy.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void policy.refetch()}>{policy.error.message}</ErrorMessage>
     );
   }
   // Keyed by ETag so a reload after a conflict starts from the saved policy.

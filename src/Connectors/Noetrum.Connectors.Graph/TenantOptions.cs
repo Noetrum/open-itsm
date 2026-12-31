@@ -19,6 +19,8 @@ internal class TenantOptions
 
     internal string Issuer => new Uri(Authority, $"{Guid.Parse(TenantId):D}/v2.0").ToString();
 
+    internal Uri TokenUrl => new(Authority, $"{Uri.EscapeDataString(TenantId)}/oauth2/v2.0/token");
+
     internal virtual bool IsValid() =>
         Guid.TryParse(TenantId, out _) && !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret)
         && IsBase(Authority) && IsBase(GraphBaseUrl);

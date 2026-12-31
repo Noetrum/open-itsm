@@ -18,7 +18,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>SLA calendars, policies, timers, warnings and breaches against real Postgres, on a fake clock.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class SlaTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string Calendars = "/api/v1/sla/calendars";

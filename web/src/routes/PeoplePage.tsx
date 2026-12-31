@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { HelpLink } from "@/help/HelpLink";
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { SearchBox } from "@/workItems/SearchBox";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 const back = "text-sm text-muted-foreground underline-offset-4 hover:underline";
 
@@ -23,9 +25,9 @@ export function PeoplePage() {
         <Link to="/roles" className={back}>
           ← Roles
         </Link>
-        <h1 className="mt-1 text-xl font-semibold">
+        <PageTitle className="mt-1">
           People <HelpLink topic="people" />
-        </h1>
+        </PageTitle>
         <p className="text-sm text-muted-foreground">People appear when they first sign in, or earlier if they&apos;re synced from a directory. Open someone to see their groups and set their manager.</p>
       </div>
       <SearchBox id="people-search" label="Find a person" onSearch={setSearch} placeholder="Name" />
@@ -33,9 +35,7 @@ export function PeoplePage() {
         (found.isPending ? (
           <p className="text-sm text-muted-foreground">Searching…</p>
         ) : found.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {found.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
         ) : found.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">No matching people.</p>
         ) : (
@@ -86,12 +86,10 @@ export function PersonPage({ id }: { id: string }) {
   const me = useMe();
   const canManage = me.data?.permissions.some((p) => p.permission === "people.manage") ?? false;
 
-  if (person.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (person.isPending) return <Loading />;
   if (person.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        {person.error.message}
-      </p>
+      <ErrorMessage onRetry={() => void person.refetch()}>{person.error.message}</ErrorMessage>
     );
   }
 
@@ -102,10 +100,10 @@ export function PersonPage({ id }: { id: string }) {
         <Link to="/people" className={back}>
           ← People
         </Link>
-        <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold">
+        <PageTitle className="mt-1">
           {displayName}
           {!isActive && <Badge>Inactive</Badge>}
-        </h1>
+        </PageTitle>
         {email && <p className="text-sm text-muted-foreground">{email}</p>}
       </div>
       {kind === "Person" && (

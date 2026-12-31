@@ -27,6 +27,12 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<CiCommand> Commands => Set<CiCommand>();
 
+    public DbSet<SoftwareTitle> SoftwareTitles => Set<SoftwareTitle>();
+
+    public DbSet<InstalledSoftware> InstalledSoftware => Set<InstalledSoftware>();
+
+    public DbSet<SoftwareInventory> SoftwareInventories => Set<SoftwareInventory>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -142,6 +148,37 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             r.Property(x => x.TypeKey).HasMaxLength(63);
             r.Property(x => x.Version).IsRowVersion();
             r.HasIndex(x => x.TypeKey).IsUnique();
+        });
+
+        modelBuilder.Entity<SoftwareTitle>(t =>
+        {
+            t.ToTable("software_titles");
+            t.HasKey(x => x.Id);
+            t.Property(x => x.Id).ValueGeneratedNever();
+            t.Property(x => x.Name).HasMaxLength(SoftwareTitle.NameMaxLength);
+            t.Property(x => x.Publisher).HasMaxLength(SoftwareTitle.PublisherMaxLength);
+            t.Property(x => x.SortName).HasComputedColumnSql("lower(name)", stored: true);
+            t.HasIndex(x => new { x.Name, x.Publisher }).IsUnique();
+            t.HasIndex(x => new { x.SortName, x.Id });
+        });
+
+        modelBuilder.Entity<InstalledSoftware>(s =>
+        {
+            s.ToTable("installed_software");
+            s.HasKey(x => new { x.ItemId, x.TitleId, x.Version });
+            s.Property(x => x.Version).HasMaxLength(Domain.InstalledSoftware.VersionMaxLength);
+            s.HasIndex(x => new { x.TitleId, x.Version });
+            s.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+            s.HasOne<SoftwareTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SoftwareInventory>(i =>
+        {
+            i.ToTable("software_inventories");
+            i.HasKey(x => x.ItemId);
+            i.Property(x => x.ItemId).ValueGeneratedNever();
+            i.Property(x => x.Source).HasMaxLength(ConfigurationItem.ExternalSourceMaxLength);
+            i.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.

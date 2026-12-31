@@ -3,6 +3,7 @@ import { useChangeApproval, useWorkItemApprovals } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApprovalCard } from "./ApprovalCard";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 
 interface WorkItemApprovalsProps {
   workItemId: string;
@@ -39,11 +40,9 @@ export function WorkItemApprovals({ workItemId, canRequest, hideWhenNone = false
         </p>
       )}
       {approvals.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {approvals.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void approvals.refetch()}>{approvals.error.message}</ErrorMessage>
       ) : approvals.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <Loading />
       ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">Not requested. Normal and emergency changes need approval before work starts, and editing the plan, window, risk, type or team afterwards needs it again.</p>
       ) : (

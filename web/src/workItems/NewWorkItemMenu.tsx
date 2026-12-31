@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useMe, useTypes } from "@/api/queries";
 import { DisclosureMenu, menuLink } from "@/components/DisclosureMenu";
 import { canCreate, creatableTypes } from "./creatableTypes";
@@ -10,7 +11,7 @@ export function NewWorkItemMenu() {
 
   if (!canCreate(me.data)) return null;
   return (
-    <DisclosureMenu label="New" panelClassName="right-0">
+    <DisclosureMenu label={<><Plus aria-hidden="true" /> New</>} panelClassName="right-0">
       {types.isError ? (
         <p role="alert" className="px-3 py-2 text-sm text-destructive">
           {types.error.message}

@@ -14,7 +14,7 @@ import {
   type Article,
   type ArticleStatus,
 } from "@/api/queries";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArticleForm } from "@/knowledge/ArticleForm";
 import { ArticleList } from "@/knowledge/ArticleList";
@@ -23,8 +23,12 @@ import { ArticleWorkItems } from "@/knowledge/ArticleWorkItems";
 import { RevisionHistory, RevisionPanel } from "@/knowledge/RevisionPanel";
 import { audienceLabel, canEdit, canPublishArticles, canWriteArticles, statusLabel } from "@/knowledge/knowledgeModel";
 import { SearchBox } from "@/workItems/SearchBox";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { ErrorMessage, Loading } from "@/components/ui/states";
+import { Select } from "@/components/ui/input";
+import { confirmAction } from "@/components/ui/confirm";
 
-const linkButton = "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground";
+const linkButton = buttonVariants();
 const statuses: (ArticleStatus | "")[] = ["", "Draft", "InReview", "Published", "Retired"];
 
 function generalError(error: unknown): string | undefined {
@@ -47,7 +51,7 @@ export function KnowledgePage() {
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Knowledge</h1>
+        <PageTitle>Knowledge</PageTitle>
         {writer && (
           <Link to="/knowledge/new" className={linkButton}>
             New article
@@ -56,36 +60,34 @@ export function KnowledgePage() {
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <SearchBox id="kb-search" onSearch={setQ} placeholder='Words, "a phrase" or -exclude' />
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-1.5 text-sm font-medium">
           Category
-          <select className="h-9 rounded-md border bg-background px-2" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <Select value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">Any</option>
             {categories.active.map((c) => (
               <option key={c.key} value={c.key}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {writer && (
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-1.5 text-sm font-medium">
             Status
-            <select className="h-9 rounded-md border bg-background px-2" value={status} onChange={(e) => setStatus(e.target.value as ArticleStatus | "")}>
+            <Select value={status} onChange={(e) => setStatus(e.target.value as ArticleStatus | "")}>
               {statuses.map((s) => (
                 <option key={s} value={s}>
                   {s === "" ? "Any" : statusLabel(s)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
       </div>
       {articles.isError ? (
-        <p role="alert" className="text-destructive">
-          {articles.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void articles.refetch()}>{articles.error.message}</ErrorMessage>
       ) : articles.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : (
         <>
           <ArticleList articles={items} showState={writer} categoryLabels={categories.labels} />
@@ -106,7 +108,7 @@ export function NewArticlePage() {
   const categories = useKnowledgeCategories();
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
-      <h1 className="text-xl font-semibold">New article</h1>
+      <PageTitle>New article</PageTitle>
       {generalError(save.error) && (
         <p role="alert" className="text-sm text-destructive">
           {generalError(save.error)}
@@ -164,10 +166,10 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
         )}
         {article.publishedAt == null && editable && (
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={remove.isPending}
-            onClick={() => {
-              if (!window.confirm(`Delete draft ${article.number}?`)) return;
+            onClick={async () => {
+              if (!(await confirmAction({ title: `Delete draft ${article.number}?`, action: "Delete draft" }))) return;
               remove.mutate({ id: article.id, etag }, { onSuccess: () => void navigate({ to: "/knowledge" }) });
             }}
           >
@@ -192,7 +194,7 @@ export function ArticlePage({ id }: { id: string }) {
   const categories = useKnowledgeCategories();
   const [editing, setEditing] = useState(false);
 
-  if (article.isPending) return <p role="status" className="text-muted-foreground">Loading…</p>;
+  if (article.isPending) return <Loading />;
   if (article.isError) {
     return (
       <p role="alert" className="text-destructive">

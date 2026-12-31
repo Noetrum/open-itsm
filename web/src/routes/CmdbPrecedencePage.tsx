@@ -5,11 +5,13 @@ import { canManageCmdb, precedenceLimit, sourceLabel } from "@/cmdb/cmdbModel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HelpLink } from "@/help/HelpLink";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { confirmAction } from "@/components/ui/confirm";
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+const selectClass = "w-fit min-w-40";
 
 function ErrorText({ error }: { error: Error | null }) {
   return error ? (
@@ -111,8 +113,8 @@ function OrderEditor({ typeKey, effective, etag, known, canManage }: { typeKey: 
                 variant="ghost"
                 className="ml-auto"
                 disabled={remove.isPending}
-                onClick={() => {
-                  if (window.confirm(`Remove ${typeKey}'s own order? It then uses its parent types' order, if any.`)) remove.mutate(etag);
+                onClick={async () => {
+                  if (await confirmAction({ title: `Remove ${typeKey}'s own order?`, description: "It then uses its parent types' order, if any.", action: "Use inherited order" })) remove.mutate(etag);
                 }}
               >
                 Use inherited order
@@ -140,20 +142,20 @@ export function CmdbPrecedencePage() {
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Source precedence <HelpLink topic="cmdbPrecedence" /></h1>
+        <PageTitle>Source precedence <HelpLink topic="cmdbPrecedence" /></PageTitle>
         <Link to="/cmdb" className="text-sm underline-offset-4 hover:underline">
           Configuration items
         </Link>
       </div>
       <Card className="grid gap-1.5 sm:max-w-sm">
         <Label htmlFor="precedence-type">Type</Label>
-        <select id="precedence-type" className={selectClass} value={typeKey} onChange={(e) => setPicked(e.target.value)}>
+        <Select id="precedence-type" className={selectClass} value={typeKey} onChange={(e) => setPicked(e.target.value)}>
           {ciTypes.map((t) => (
             <option key={t.key} value={t.key}>
               {t.name}
             </option>
           ))}
-        </select>
+        </Select>
         <p className="text-xs text-muted-foreground">Types derived from this one use its order until they declare their own.</p>
       </Card>
       {types.isError && <ErrorText error={types.error} />}

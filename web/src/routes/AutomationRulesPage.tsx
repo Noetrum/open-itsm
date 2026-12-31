@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useAutomationRules, useAutomationRuns } from "@/api/queries";
 import { RunsTable } from "@/automation/RunsTable";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
 import { useTypeName } from "@/workItems/useTypeNames";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Workflow } from "lucide-react";
 
 export function AutomationRulesPage() {
   const rules = useAutomationRules();
@@ -15,22 +18,20 @@ export function AutomationRulesPage() {
     <section className="grid gap-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Automation <HelpLink topic="automation" /></h1>
+          <PageTitle>Automation <HelpLink topic="automation" /></PageTitle>
           <p className="text-sm text-muted-foreground">Rules run after a work item is saved and act as the rule, not as the person who saved it.</p>
         </div>
-        <Link to="/automation/new" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+        <Link to="/automation/new" className={buttonVariants()}>
           New rule
         </Link>
       </div>
 
       {rules.isPending ? (
-        <p role="status" className="text-muted-foreground">Loading…</p>
+        <Loading />
       ) : rules.isError ? (
-        <p role="alert" className="text-destructive">
-          {rules.error.message}
-        </p>
+        <ErrorMessage onRetry={() => void rules.refetch()}>{rules.error.message}</ErrorMessage>
       ) : rules.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No automation rules yet.</p>
+        <EmptyState icon={Workflow}>No automation rules yet.</EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -64,9 +65,7 @@ export function AutomationRulesPage() {
       <div className="grid gap-3">
         <h2 className="font-semibold">Recent runs</h2>
         {runs.isError ? (
-          <p role="alert" className="text-destructive">
-            {runs.error.message}
-          </p>
+          <ErrorMessage onRetry={() => void runs.refetch()}>{runs.error.message}</ErrorMessage>
         ) : (
           <>
             <RunsTable runs={runs.data?.pages.flatMap((p) => p.items) ?? []} />
