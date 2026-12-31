@@ -28,14 +28,13 @@ public sealed class CmdbCommandsTests : IClassFixture<PostgresFixture>, IDisposa
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

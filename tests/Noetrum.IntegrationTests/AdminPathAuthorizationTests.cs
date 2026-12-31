@@ -19,14 +19,13 @@ public sealed class AdminPathAuthorizationTests : IClassFixture<PostgresFixture>
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private ApiClient Root => new(_http!, IntegrationFactory.RootSubject);

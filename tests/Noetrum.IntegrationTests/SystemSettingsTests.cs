@@ -27,14 +27,13 @@ public sealed class SystemSettingsTests : IClassFixture<PostgresFixture>, IDispo
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString).WithSetting("Cmdb:MaxLinksPerWorkItem", "2");
+        _factory = postgres.HostWith(f => f.WithSetting("Cmdb:MaxLinksPerWorkItem", "2"));
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

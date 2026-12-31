@@ -7,7 +7,7 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>Startup seeds when migrations are applied by a deploy step rather than at startup.</summary>
-public sealed class StartupSeedTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+public sealed class StartupSeedTests(EmptyPostgresFixture postgres) : IClassFixture<EmptyPostgresFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

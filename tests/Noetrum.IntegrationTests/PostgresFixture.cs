@@ -1,62 +1,59 @@
-using DotNet.Testcontainers.Builders;
-using Npgsql;
-using Testcontainers.PostgreSql;
+using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
 
 /// <summary>
-/// Provides a fresh, isolated Postgres database for a test class. Uses <c>NOETRUM_TEST_POSTGRES</c>
-/// (a connection string whose user may create databases) when set; otherwise starts a Testcontainers
-/// PostgreSQL container. When neither is available, tests are skipped rather than failed.
+/// A database for one test class, already migrated and seeded. Without a Postgres server, tests are skipped rather than failed.
 /// </summary>
-public sealed class PostgresFixture : IAsyncLifetime
+public class PostgresFixture(PostgresServer server) : IAsyncLifetime
 {
-    public const string ServerEnvironmentVariable = "NOETRUM_TEST_POSTGRES";
-
-    private PostgreSqlContainer? _container;
-    private string? _adminConnectionString;
+    private readonly Lock _hostLock = new();
     private string? _databaseName;
+    private NoetrumFactory? _host;
 
     public string? ConnectionString { get; private set; }
 
-    public string? UnavailableReason { get; private set; }
+    public string? UnavailableReason => server.UnavailableReason;
+
+    /// <summary>
+    /// The host with the usual settings, shared by the tests of the class since starting one takes longer than most tests. Don't dispose it.
+    /// Tests that need services or a clock of their own use <see cref="IntegrationFactory"/>.
+    /// </summary>
+    public NoetrumFactory Host => HostWith(factory => factory);
+
+    /// <summary>Like <see cref="Host"/>, with other settings. A class has one shared host, so only its first call configures it.</summary>
+    public NoetrumFactory HostWith(Func<NoetrumFactory, NoetrumFactory> configure)
+    {
+        lock (_hostLock)
+        {
+            return _host ??= configure(IntegrationFactory.Create(ConnectionString ?? throw new InvalidOperationException("There's no database.")));
+        }
+    }
+
+    protected virtual bool IsEmpty => false;
 
     public async ValueTask InitializeAsync()
     {
-        _adminConnectionString = Environment.GetEnvironmentVariable(ServerEnvironmentVariable);
-
-        if (string.IsNullOrWhiteSpace(_adminConnectionString))
+        if (UnavailableReason is null)
         {
-            try
-            {
-                _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
-                await _container.StartAsync();
-                _adminConnectionString = _container.GetConnectionString();
-            }
-            catch (DockerUnavailableException ex)
-            {
-                UnavailableReason = $"No Postgres available: set {ServerEnvironmentVariable} or run Docker. ({ex.Message})";
-                return;
-            }
+            _databaseName = await server.CreateDatabaseAsync(IsEmpty);
+            ConnectionString = server.ConnectionStringFor(_databaseName);
         }
-
-        _databaseName = $"noetrum_it_{Guid.NewGuid():N}";
-        await ExecuteAsync($"CREATE DATABASE {_databaseName}");
-        ConnectionString = new NpgsqlConnectionStringBuilder(_adminConnectionString) { Database = _databaseName }.ConnectionString;
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_databaseName is not null)
+        if (_host is not null)
         {
-            NpgsqlConnection.ClearAllPools();
-            await ExecuteAsync($"DROP DATABASE IF EXISTS {_databaseName} WITH (FORCE)");
+            await _host.DisposeAsync();
         }
 
-        if (_container is not null)
+        if (_databaseName is not null)
         {
-            await _container.DisposeAsync();
+            await server.DropDatabaseAsync(_databaseName);
         }
+
+        GC.SuppressFinalize(this);
     }
 
     public void SkipIfUnavailable()
@@ -66,13 +63,10 @@ public sealed class PostgresFixture : IAsyncLifetime
             Assert.Skip(UnavailableReason);
         }
     }
+}
 
-    private async Task ExecuteAsync(string sql)
-    {
-        await using var connection = new NpgsqlConnection(_adminConnectionString);
-        await connection.OpenAsync();
-        // CREATE and DROP DATABASE wait on checkpoints, which can pass the 30 s default while the whole suite runs.
-        await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 180 };
-        await command.ExecuteNonQueryAsync();
-    }
+/// <summary>A database without any schema, for tests of migrating and seeding it.</summary>
+public sealed class EmptyPostgresFixture(PostgresServer server) : PostgresFixture(server)
+{
+    protected override bool IsEmpty => true;
 }

@@ -13,7 +13,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>Reminders that certificates, warranties and support run out: who gets them, when, and only once each.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class ExpiryRemindersTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string Items = "/api/v1/cmdb/items";
