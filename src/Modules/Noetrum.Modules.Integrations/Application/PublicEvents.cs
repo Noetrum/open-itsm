@@ -24,6 +24,8 @@ public static class PublicEvents
         [WorkItemEvents.StateChanged] = new(["id", "typeKey", "fromStatus", "toStatus", "stateCategory"], WorkItems),
         [WorkItemEvents.NoteAdded] = new(["id", "typeKey", "noteId", "visibility"], WorkItems),
 
+        [WorkItemEvents.AttachmentAdded] = new(["id", "typeKey", "attachmentId", "visibility"], WorkItems),
+
         // Approver and requester ids stay private; receivers read them through the approvals API with their own permissions.
         [WorkItemEvents.ApprovalRequested] = new(["id", "typeKey", "approvalId", "status", "stage"], WorkItems),
         [WorkItemEvents.ApprovalDecided] = new(["id", "typeKey", "approvalId", "status", "stage"], WorkItems),

@@ -39,6 +39,8 @@ public sealed class WorkItemServiceTests : IAsyncDisposable
             .AddSingleton<IValueListReader>(new FakeValueListReader())
             .AddSingleton<ISystemSettings>(_settings)
             .AddOptions()
+            .AddScoped<IAttachmentStore, DatabaseAttachmentStore>()
+            .AddOptions()
             .AddDbContext<ServiceDeskDbContext>(o => o.UseInMemoryDatabase(database))
             .AddSingleton<IContactDirectory>(new FakeContactDirectory())
             .AddScoped<ApprovalStarter>()

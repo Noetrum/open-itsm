@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
@@ -30,6 +31,8 @@ public sealed partial class WorkItemService(
     IValueListReader valueLists,
     ISearchFieldCatalog searchFields,
     ISystemSettings settings,
+    IAttachmentStore attachmentStore,
+    IOptionsMonitor<AttachmentOptions> attachmentOptions,
     TimeProvider timeProvider,
     ILogger<WorkItemService> logger)
 {
@@ -228,7 +231,8 @@ public sealed partial class WorkItemService(
             WorkItemAccess.MayChangeAssignment(actor, item),
             comment,
             comment && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item),
-            actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsEscalate, item));
+            actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsEscalate, item),
+            actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsAttach, item));
     }
 
     /// <summary>Whether the caller may edit the item (see <see cref="IWorkItemVisibility"/>).</summary>

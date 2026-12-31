@@ -4,6 +4,7 @@
     "IsPrivileged": false,
     "Grants": [
       "kb.read:All",
+      "workitems.attach:Own",
       "workitems.comment:Own",
       "workitems.create:All",
       "workitems.read:Own"
@@ -18,6 +19,8 @@
       "kb.draft:All",
       "people.read:All",
       "workitems.assign:Assigned",
+      "workitems.attach:Assigned",
+      "workitems.attach:Group",
       "workitems.comment:Assigned",
       "workitems.comment:Group",
       "workitems.create_on_behalf:All",
@@ -43,6 +46,8 @@
       "workitems.approve:All",
       "workitems.assign:Assigned",
       "workitems.assign:Group",
+      "workitems.attach:Assigned",
+      "workitems.attach:Group",
       "workitems.bulk_update:All",
       "workitems.comment:Assigned",
       "workitems.comment:Group",
@@ -53,6 +58,7 @@
       "workitems.read:Group",
       "workitems.read_internal:Assigned",
       "workitems.read_internal:Group",
+      "workitems.remove_attachments:Group",
       "workitems.update:Assigned",
       "workitems.update:Group"
     ]
@@ -70,12 +76,14 @@
       "sla.manage:All",
       "workitems.approve:All",
       "workitems.assign:All",
+      "workitems.attach:All",
       "workitems.bulk_update:All",
       "workitems.comment:All",
       "workitems.create_on_behalf:All",
       "workitems.escalate:All",
       "workitems.read:All",
       "workitems.read_internal:All",
+      "workitems.remove_attachments:All",
       "workitems.update:All"
     ]
   },
@@ -218,6 +226,7 @@
       "system.manage:All",
       "workitems.approve:All",
       "workitems.assign:All",
+      "workitems.attach:All",
       "workitems.bulk_update:All",
       "workitems.comment:All",
       "workitems.create:All",
@@ -226,6 +235,7 @@
       "workitems.escalate:All",
       "workitems.read:All",
       "workitems.read_internal:All",
+      "workitems.remove_attachments:All",
       "workitems.update:All"
     ]
   }

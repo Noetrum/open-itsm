@@ -70,6 +70,15 @@ internal sealed class ApiClient(HttpClient http, string subject, string? groups 
         return http.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Sends a file as the request body.</summary>
+    public Task<HttpResponseMessage> UploadAsync(string url, byte[] content)
+    {
+        var request = TestRequests.Get(url, subject, groups, claims);
+        request.Method = HttpMethod.Post;
+        request.Content = new ByteArrayContent(content) { Headers = { ContentType = new("application/octet-stream") } };
+        return http.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     public async Task<T> GetJsonAsync<T>(string url)
     {
         var response = await GetAsync(url);

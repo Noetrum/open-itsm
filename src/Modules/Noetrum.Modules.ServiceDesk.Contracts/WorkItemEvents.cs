@@ -12,6 +12,7 @@ public static class WorkItemEvents
     public const string Updated = "workitem.updated";
     public const string StateChanged = "workitem.state_changed";
     public const string NoteAdded = "workitem.note_added";
+    public const string AttachmentAdded = "workitem.attachment_added";
     public const string ApprovalRequested = "workitem.approval_requested";
     public const string ApprovalDecided = "workitem.approval_decided";
     public const string ApprovalCompleted = "workitem.approval_completed";
@@ -33,6 +34,11 @@ public static class WorkItemEvents
     /// <param name="Visibility"><c>Public</c> or <c>Internal</c>.</param>
     /// <param name="AuthorId">The person who wrote it; null when automation did.</param>
     public sealed record NoteAddedPayload(Guid Id, Guid NoteId, string TypeKey, string Visibility, Guid? AuthorId, EventCause? Cause = null);
+
+    /// <param name="Id">The work item.</param>
+    /// <param name="Visibility"><c>Public</c> or <c>Internal</c>.</param>
+    /// <param name="ActorId">The person (or integration's person record) who added the file.</param>
+    public sealed record AttachmentAddedPayload(Guid Id, Guid AttachmentId, string TypeKey, string Visibility, Guid ActorId);
 
     /// <param name="TypeKey">Null only in events recorded before it was added.</param>
     /// <param name="ActorId">The person (or integration's person record) who made the change; null for automation and older events.</param>

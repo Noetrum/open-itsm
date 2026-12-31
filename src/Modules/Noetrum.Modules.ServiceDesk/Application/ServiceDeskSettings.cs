@@ -28,6 +28,27 @@ internal static class ServiceDeskSettings
         Maximum: 500,
         Default: () => 200);
 
+    public const string MaxAttachmentMegabytes = "attachments.max_megabytes";
+
+    /// <summary>A file is held in memory while it's saved or sent, and the server refuses requests of 30 MB, so the limit stays below that.</summary>
+    public static SystemSettingDefinition AttachmentMegabytes { get; } = new(
+        MaxAttachmentMegabytes,
+        "Megabytes per attachment",
+        "The largest file people can attach to a work item, in MB. Files are kept in the database, so high limits make it and its backups grow faster.",
+        Minimum: 1,
+        Maximum: 25,
+        Default: () => 10);
+
+    public const string MaxAttachmentsPerItem = "attachments.max_per_item";
+
+    public static SystemSettingDefinition AttachmentsPerItem { get; } = new(
+        MaxAttachmentsPerItem,
+        "Attachments per work item",
+        "The most files one work item can have. 0 turns adding files off; those already there stay available.",
+        Minimum: 0,
+        Maximum: 200,
+        Default: () => 20);
+
     public const string MaxAlertIncidentsPerHour = "alerts.max_incidents_per_hour";
 
     public static SystemSettingDefinition AlertIncidentsPerHour(IOptionsMonitor<AlertOptions> options) => new(

@@ -120,7 +120,7 @@ is audited.
 ### Webhooks and the event feed
 
 Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
-`workitem.note_added`, and `workitem.approval_requested`, `workitem.approval_decided` and
+`workitem.note_added`, `workitem.attachment_added`, and `workitem.approval_requested`, `workitem.approval_decided` and
 `workitem.approval_completed` with the approval id, status and stage but not who approves) and automation calls (`automation.webhook`, sent only to the webhook a rule
 names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
@@ -599,6 +599,26 @@ history from the audit log, newest first.
   notes only. With it (agents on their items, desk managers and auditors on all) you see internal
   notes and every field change, with people, groups and statuses resolved to names.
 - Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
+
+### Files
+
+Work items hold files, on the ticket page and in the portal. Each is `Public` or `Internal`, by the same rules as notes.
+
+- `POST /api/v1/work-items/{id}/attachments?fileName=log.txt&visibility=Public` with the file as the request body and
+  `Content-Type: application/octet-stream`. With an `Idempotency-Key` the body is limited to
+  1 MB. Names lose any folders, and characters that would hide what the file is.
+- Adding needs `workitems.attach` on the item, which every built-in role that can add notes has; internal files also
+  need `workitems.read_internal`. People can remove files they added. Removing others' needs
+  `workitems.remove_attachments` (Team Leads for their groups, Service Desk Managers for all). A removed file is gone for
+  good; the audit log keeps its name, size and SHA-256 hash (`servicedesk.attachment`).
+- Files are at most 10 MB, and 20 per item, both [system settings](docs/admin/installation.md#settings-changed-in-the-app).
+  Those that run something when opened, such as `.exe`, are refused; `Attachments:BlockedExtensions` replaces the list.
+- `GET /api/v1/work-items/{id}/attachments/{attachmentId}` always answers with a download of no particular type, so an
+  HTML page or SVG someone attached never runs as part of the app. **Files aren't scanned for malware**; rely on the
+  antivirus of the computers that open them.
+- They're kept in the database, so its backup covers them. `IAttachmentStore` is the one place that reads and writes
+  their contents, for keeping them elsewhere later.
+- Each file emits `workitem.attachment_added` with the item, attachment id and visibility, never the name.
 
 ## Self-service portal
 
