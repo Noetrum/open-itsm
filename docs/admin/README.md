@@ -21,6 +21,7 @@ in each admin page's header).
 | [Microsoft Entra connector](entra-connector.md) | Syncing people, managers and leavers from Microsoft Entra ID |
 | [Microsoft Intune connector](intune-connector.md) | Syncing computers, phones and tablets from Microsoft Intune into the CMDB |
 | [Device agent](device-agent.md) | Keeping Windows, macOS and Linux computers current, wherever they are |
+| [AWS connector](aws-connector.md) | Keeping EC2 instances in AWS current in the CMDB |
 | [Azure connector](azure-connector.md) | Keeping Azure virtual machines current in the CMDB |
 | [Jamf connector](jamf-connector.md) | Keeping Macs, iPhones and iPads managed in Jamf Pro current in the CMDB |
 | [VMware connector](vmware-connector.md) | Keeping the virtual machines and hosts in vCenter current in the CMDB |

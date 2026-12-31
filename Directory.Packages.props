@@ -23,6 +23,10 @@
     <PackageVersion Include="Lextm.SharpSnmpLib" Version="13.0.0" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />
   </ItemGroup>
+  <ItemGroup Label="Amazon Web Services (AWS connector only)">
+    <PackageVersion Include="AWSSDK.EC2" Version="4.1.103" />
+    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.100.1" />
+  </ItemGroup>
   <ItemGroup Label="Observability">
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />

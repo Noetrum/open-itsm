@@ -148,6 +148,7 @@ jobs:
       - name: Lint Dockerfiles
         run: |
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/aws-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/azure-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/chat-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/collector.Dockerfile
@@ -158,6 +159,8 @@ jobs:
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/jira-connector.Dockerfile
       - name: Build image
         run: docker build -f deploy/Dockerfile -t noetrum-api:ci .
+      - name: Build AWS connector image
+        run: docker build -f deploy/aws-connector.Dockerfile -t noetrum-aws-connector:ci .
       - name: Build Azure connector image
         run: docker build -f deploy/azure-connector.Dockerfile -t noetrum-azure-connector:ci .
       - name: Build Jamf connector image
