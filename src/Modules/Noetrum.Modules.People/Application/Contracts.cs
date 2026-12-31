@@ -6,6 +6,8 @@ namespace Noetrum.Modules.People.Application;
 /// <param name="Email">Only returned to the person themselves and to holders of <c>people.manage</c>.</param>
 public sealed record PersonDto(Guid Id, string DisplayName, string? Email, PersonKind Kind, bool IsActive);
 
+public sealed record PersonNameDto(Guid Id, string DisplayName);
+
 /// <param name="Manager">Who they report to, or null when none is recorded.</param>
 /// <param name="ManagerFromDirectory">A directory sync set the manager and may change it. One set by an administrator stays until they clear it.</param>
 public sealed record PersonDetailDto(

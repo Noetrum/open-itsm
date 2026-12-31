@@ -43,6 +43,7 @@ public static class NoetrumHostExtensions
         services.AddSingleton<IAuditActorAccessor, HttpAuditActorAccessor>();
         services.AddApiConventions();
         services.AddExceptionHandler<UnusableTextExceptionHandler>();
+        services.AddExceptionHandler<DuplicatePropertyExceptionHandler>();
         services.Configure<KestrelServerOptions>(kestrel => kestrel.AddServerHeader = false);
         services.AddIdempotency(configuration);
         services.AddOpenApi(options =>

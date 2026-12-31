@@ -48,6 +48,9 @@ public sealed partial class WorkItemCommandService(
     /// <summary>Fields a bulk update may set: any that an edit can, since the person sees what they're replacing it on.</summary>
     public static readonly IReadOnlySet<string> BulkUpdateFields = new HashSet<string>(["title", "description", .. AllowedFields], StringComparer.Ordinal);
 
+    /// <summary>Room for the longest description and the other fields. Unlike a saved command's patch, it isn't stored.</summary>
+    public const int BulkUpdatePatchMaxLength = 64_000;
+
     public async Task<IReadOnlyList<WorkItemCommandDto>> ListAsync(CancellationToken cancellationToken) =>
         [.. (await db.WorkItemCommands.AsNoTracking().OrderBy(a => a.TypeKey).ThenBy(a => a.Order).ThenBy(a => a.Name).ToListAsync(cancellationToken)).Select(ToDto)];
 
@@ -284,7 +287,8 @@ public sealed partial class WorkItemCommandService(
 
     /// <summary>What's wrong with the fields a patch sets, if anything. Their values are checked against each item.</summary>
     /// <param name="what">What the patch belongs to, to start the message with.</param>
-    internal static string? CheckPatch(JsonObject patch, IReadOnlySet<string> allowed, string what)
+    /// <param name="maxLength">The most characters of JSON.</param>
+    internal static string? CheckPatch(JsonObject patch, IReadOnlySet<string> allowed, string what, int maxLength = WorkItemCommand.PatchMaxLength)
     {
         var unknown = patch.Select(p => p.Key).Where(k => !allowed.Contains(k)).ToList();
         if (unknown.Count > 0)
@@ -297,8 +301,8 @@ public sealed partial class WorkItemCommandService(
             return "'ext' must be an object of extension fields.";
         }
 
-        return patch.ToJsonString(CompactJson).Length > WorkItemCommand.PatchMaxLength
-            ? $"The patch can be at most {WorkItemCommand.PatchMaxLength} characters of JSON."
+        return patch.ToJsonString(CompactJson).Length > maxLength
+            ? $"The patch can be at most {maxLength} characters of JSON."
             : null;
     }
 

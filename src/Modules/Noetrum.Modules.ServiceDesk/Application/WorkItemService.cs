@@ -397,17 +397,6 @@ public sealed partial class WorkItemService(
 
         if (query.Search?.Trim() is { Length: > 0 } search)
         {
-            if (search.Length > SearchMaxLength)
-            {
-                return (null, WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters."));
-            }
-
-            // Postgres rejects NUL in text, and other control characters never belong in a search.
-            if (search.Any(char.IsControl))
-            {
-                return (null, WorkItemError.Invalid("q", "Search text can't contain control characters."));
-            }
-
             return await ApplySearchTextAsync(items, actor, search, cancellationToken);
         }
 

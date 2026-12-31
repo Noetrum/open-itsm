@@ -39,7 +39,7 @@ const entries: TimelineEntry[] = [
   { id: "1", kind: "Created", occurredAt: "2026-12-01T10:00:00Z", actor: agent, changes: [], note: null },
 ];
 
-vi.mock("@/api/queries", () => ({ usePerson: () => ({ data: { displayName: "Priya Patel" } }) }));
+vi.mock("@/api/queries", () => ({ usePersonName: () => "Priya Patel" }));
 
 describe("Timeline", () => {
   it("shows notes as text and changes with labels and resolved names", () => {

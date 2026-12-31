@@ -1,8 +1,8 @@
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 
-/** Server limits (WorkItemCommand.*). */
-export const workItemCommandLimits = { name: 100, patch: 4096, note: 4000 } as const;
+/** Server limits (WorkItemCommand.*, and WorkItemCommandService.BulkUpdatePatchMaxLength for `bulkPatch`). */
+export const workItemCommandLimits = { name: 100, patch: 4096, bulkPatch: 64_000, note: 4000 } as const;
 
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
@@ -13,9 +13,10 @@ const forbidden = new Set(["title", "description"]);
 
 /**
  * Parses the patch text an admin typed: a JSON object without title or description, non-empty unless the command
- * has a note (a note-only command such as "Chased the vendor"). `withText` allows the title and description too.
+ * has a note (a note-only command such as "Chased the vendor"). `withText` allows the title and description too,
+ * which need a higher `maxLength`.
  */
-export function parsePatch(text: string, { hasNote = false, withText = false }: { hasNote?: boolean; withText?: boolean } = {}): { patch: Record<string, unknown> } | { error: string } {
+export function parsePatch(text: string, { hasNote = false, withText = false, maxLength = workItemCommandLimits.patch }: { hasNote?: boolean; withText?: boolean; maxLength?: number } = {}): { patch: Record<string, unknown> } | { error: string } {
   if (hasNote && text.trim() === "") return { patch: {} };
   let value: unknown;
   try {
@@ -29,7 +30,7 @@ export function parsePatch(text: string, { hasNote = false, withText = false }: 
   const blocked = withText ? [] : keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
-  if (JSON.stringify(value).length > workItemCommandLimits.patch) return { error: `At most ${workItemCommandLimits.patch} characters of JSON.` };
+  if (JSON.stringify(value).length > maxLength) return { error: `That's too much text: at most ${maxLength.toLocaleString()} characters of JSON.` };
   return { patch: value as Record<string, unknown> };
 }
 

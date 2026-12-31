@@ -214,6 +214,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           {advanced ? "Simple filters" : "Advanced search"}
         </Button>
         <ColumnsMenu
+          saved={chosenColumns}
           set={ciColumns}
           columns={columns}
           typeKeys={[...(type ? [type] : []), ...rows.map((row) => row.typeKey)]}

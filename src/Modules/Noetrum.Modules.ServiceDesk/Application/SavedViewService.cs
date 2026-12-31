@@ -23,7 +23,7 @@ public sealed record SaveViewRequest(string Name, string Filter, string? Search 
 /// else, including administrators, so they hold no access of their own: a view's filter runs within the reader's
 /// row-level security like any other list request. Like other personal settings, saves are last-write-wins.
 /// </summary>
-public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPerson currentPerson, TimeProvider timeProvider, ILogger<SavedViewService> logger)
+public sealed partial class SavedViewService(ServiceDeskDbContext db, WorkItemService items, ICurrentPerson currentPerson, TimeProvider timeProvider, ILogger<SavedViewService> logger)
 {
     private static readonly WorkItemError NoPerson = WorkItemError.Forbidden("Saved views belong to a person; this caller has no person record.");
     private static readonly WorkItemError ViewNotFound = WorkItemError.Missing("Saved view not found.");
@@ -50,7 +50,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
             return NoPerson;
         }
 
-        if (Validate(request) is { } invalid)
+        if (await ValidateAsync(request, cancellationToken) is { } invalid)
         {
             return invalid;
         }
@@ -88,7 +88,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
             return ViewNotFound;
         }
 
-        if (Validate(request) is { } invalid)
+        if (await ValidateAsync(request, cancellationToken) is { } invalid)
         {
             return invalid;
         }
@@ -120,7 +120,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
         return null;
     }
 
-    private WorkItemError? Validate(SaveViewRequest request)
+    private async Task<WorkItemError?> ValidateAsync(SaveViewRequest request, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > SavedView.NameMaxLength)
@@ -138,9 +138,9 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
             errors["filter"] = [filterError ?? "Invalid filter."];
         }
 
-        if (request.Search is { } search && search.Trim().Length > WorkItemService.SearchMaxLength)
+        if (Normalize(request.Search) is { } search && await items.CheckSearchAsync(search, cancellationToken) is { } searchError)
         {
-            errors["search"] = [$"Search text must be at most {WorkItemService.SearchMaxLength} characters."];
+            errors["search"] = [.. searchError.Errors.Values.SelectMany(m => m)];
         }
 
         if (!WorkItemSort.TryParse(Normalize(request.Sort), out _))

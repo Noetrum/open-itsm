@@ -1,5 +1,7 @@
+using System.Data.Common;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -99,9 +101,21 @@ public sealed partial class WorkItemService
         {
             // Nothing of the last item may be saved with this one.
             db.ChangeTracker.Clear();
-            var item = await FindReadableAsync(actor, id, cancellationToken);
-            var number = item is null ? null : WorkItem.FormatNumber(item.CoreTypeKey, item.Number);
-            var error = item is null ? WorkItemError.NotFound : (await ApplyCommandAsync(item, command, typeKeys, note, actor, cancellationToken)).Error;
+            string? number = null;
+            WorkItemError? error;
+            try
+            {
+                var item = await FindReadableAsync(actor, id, cancellationToken);
+                number = item is null ? null : WorkItem.FormatNumber(item.CoreTypeKey, item.Number);
+                error = item is null ? WorkItemError.NotFound : (await ApplyCommandAsync(item, command, typeKeys, note, actor, cancellationToken)).Error;
+            }
+            catch (Exception ex) when (ex is DbUpdateException or DbException)
+            {
+                // Earlier items are already saved, so report this one rather than hiding which ones changed.
+                LogCommandItemFailed(logger, command.Key, id, ex);
+                error = WorkItemError.Conflict("It couldn't be saved; try again.");
+            }
+
             results.Add(new WorkItemCommandItemResult(
                 id, number, error is null ? WorkItemCommandOutcome.Applied : WorkItemCommandOutcome.Skipped, error is null ? null : string.Join(" ", error.Errors.Values.SelectMany(m => m))));
         }
@@ -194,4 +208,7 @@ public sealed partial class WorkItemService
 
         return result;
     }
+
+    [LoggerMessage(EventId = 4008, Level = LogLevel.Warning, Message = "Command {Key} couldn't save work item {WorkItemId}")]
+    private static partial void LogCommandItemFailed(ILogger logger, string key, Guid workItemId, Exception exception);
 }

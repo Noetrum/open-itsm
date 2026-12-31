@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/client";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { kindsFrom, relationPhrase } from "./relationModel";
 import { WorkItemRelations } from "./WorkItemRelations";
@@ -19,6 +20,7 @@ vi.mock("@/api/queries", () => ({
   useChangeWorkItemRelation: () => ({ mutate, isPending: false, isError: false, error: null }),
   useWorkItems: (filter: string | undefined, q: string) => {
     searched.push(filter);
+    if (q === "status:printer") return { isPending: false, isError: true, error: new ApiError(400, { title: "Invalid.", errors: { q: ["'status' has no value 'printer'."] } }), refetch: vi.fn() };
     return { isPending: false, isError: false, data: q ? { pages: [{ items: [other("p-1", "PRB000001"), other("p-2", "PRB000002")] }] } : undefined };
   },
 }));
@@ -42,6 +44,14 @@ describe("WorkItemRelations", () => {
   beforeEach(() => {
     mutate.mockReset();
     searched.length = 0;
+  });
+
+  it("says why a search can't be read", async () => {
+    renderWithRouter(<WorkItemRelations workItemId="i-1" coreTypeKey="incident" canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    fireEvent.change(screen.getByLabelText("Find a work item"), { target: { value: "status:printer" } });
+    fireEvent.submit(screen.getByRole("search"));
+    expect(await screen.findByText("'status' has no value 'printer'.")).toBeInTheDocument();
   });
 
   it("lists relations as text and adds one to a problem found by search", async () => {

@@ -1,7 +1,9 @@
+using Noetrum.Authorization;
 using Noetrum.Expressions;
 using Noetrum.Expressions.Queries;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.People.Contracts;
 using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -29,21 +31,18 @@ public sealed partial class CmdbService
     {
         try
         {
-            var common = CommonSearchFields.SelectMany(f => f.Names).Select(SearchText.Normalize).ToHashSet(StringComparer.Ordinal);
-
-            // An administrator's field can't take over a built-in name, but its "ext." name always works.
-            var typed = (await searchFields.ListAsync(BaseFamily.ConfigurationItem, cancellationToken))
-                .Select(f => f with { Names = [.. f.Names.Where(n => !common.Contains(SearchText.Normalize(n)))] });
-            var parsed = SearchText.Parse(text, [.. CommonSearchFields, .. typed]);
+            var caller = await currentCaller.GetAsync(cancellationToken);
+            var fields = CommonSearchFields.With(await searchFields.ListAsync(BaseFamily.ConfigurationItem, cancellationToken), caller.Permissions.Has(CorePermissions.PeopleRead));
+            var parsed = SearchText.Parse(text, fields);
             if (parsed.HasConditions)
             {
                 var names = new SearchNames(
                     (await currentPerson.GetAsync(cancellationToken))?.Id,
                     await directory.FindPeopleByNameAsync(parsed.People, cancellationToken),
-                    await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken));
-                var zone = (await currentCaller.GetAsync(cancellationToken)).TimeZone;
+                    await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken),
+                    IDirectory.MaxNameMatches);
                 var now = timeProvider.GetUtcNow();
-                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, zone), ConfigurationItemFilter.Fields, now));
+                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, caller.TimeZone), ConfigurationItemFilter.Fields, now));
             }
 
             return (parsed.Words.Length == 0 ? items : items.WhereMatches(db.Database, parsed.Words), parsed.Words, null);

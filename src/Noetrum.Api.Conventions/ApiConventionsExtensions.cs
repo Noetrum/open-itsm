@@ -15,6 +15,7 @@ public static class ApiConventionsExtensions
     /// RFC 9457 Problem Details for every error response (with a trace id for support), enums
     /// serialized as strings so the public contract doesn't depend on numeric values, and numbers
     /// accepted only as JSON numbers (the web defaults also accept "3"), which keeps the contract exact.
+    /// A property may be named once: which of two values was meant can't be known.
     /// </summary>
     public static IServiceCollection AddApiConventions(this IServiceCollection services)
     {
@@ -22,6 +23,7 @@ public static class ApiConventionsExtensions
         {
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            options.SerializerOptions.AllowDuplicateProperties = false;
         });
         return services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {

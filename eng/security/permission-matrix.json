@@ -164,6 +164,7 @@
   "GET /api/v1/people/directory": "",
   "POST /api/v1/people/directory": "",
   "GET /api/v1/people/me": "everyone",
+  "GET /api/v1/people/names": "agent approval_admin auditor automation_admin catalog_manager cmdb_manager configuration_admin security_admin service_desk_manager system_administrator team_lead",
   "GET /api/v1/people/{id}": "agent approval_admin auditor automation_admin catalog_manager cmdb_manager configuration_admin security_admin service_desk_manager system_administrator team_lead",
   "PUT /api/v1/people/{id}/manager": "security_admin system_administrator",
   "GET /api/v1/permissions": "auditor security_admin system_administrator",

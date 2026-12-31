@@ -36,7 +36,7 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
         var found = new Dictionary<string, IReadOnlyList<Guid>>(StringComparer.Ordinal);
         foreach (var name in names.Distinct(StringComparer.Ordinal))
         {
-            found[name] = await find(name).Take(IDirectory.MaxNameMatches).ToListAsync(cancellationToken);
+            found[name] = await find(name).Take(IDirectory.MaxNameMatches + 1).ToListAsync(cancellationToken);
         }
 
         return found;

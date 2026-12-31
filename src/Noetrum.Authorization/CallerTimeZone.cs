@@ -15,8 +15,11 @@ internal static partial class CallerTimeZone
 
     private const int MaxLength = 64;
 
-    // Holds only zones that exist, so requests can't make it grow.
-    private static readonly ConcurrentDictionary<string, TimeZoneInfo> Known = new(StringComparer.Ordinal);
+    // Holds each zone that exists at most once, so requests can't make it grow. .NET finds a zone it has loaded in any casing,
+    // so with a case-sensitive key every spelling of a name would be kept.
+    private static readonly ConcurrentDictionary<string, TimeZoneInfo> Known = new(StringComparer.OrdinalIgnoreCase);
+
+    internal static int KnownCount => Known.Count;
 
     public static TimeZoneInfo Of(HttpRequest request) => TryFind(request.Headers[HeaderName].ToString(), out var zone) ? zone : TimeZoneInfo.Utc;
 

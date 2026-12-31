@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useConfigurationItems, type ConfigurationItemSummary } from "@/api/queries";
 import { Button } from "@/components/ui/button";
+import { listError } from "@/search/searchText";
 import { SearchBox } from "@/workItems/SearchBox";
 import { ErrorMessage } from "@/components/ui/states";
 
@@ -15,7 +16,7 @@ export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: strin
       <SearchBox id={id} label="Find an item" onSearch={setQ} placeholder="Name or description" />
       {q !== "" &&
         (found.isError ? (
-          <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
+          <ErrorMessage onRetry={() => void found.refetch()}>{listError(found.error)}</ErrorMessage>
         ) : found.isPending ? (
           <p className="text-sm text-muted-foreground">Searching…</p>
         ) : items.length === 0 ? (

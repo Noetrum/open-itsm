@@ -112,7 +112,7 @@ public sealed partial class WorkItemCommandRunner(
             return WorkItemError.Invalid("patch", "Set at least one field, or write a note.");
         }
 
-        if (WorkItemCommandService.CheckPatch(patch, WorkItemCommandService.BulkUpdateFields, "A bulk update") is { } problem)
+        if (WorkItemCommandService.CheckPatch(patch, WorkItemCommandService.BulkUpdateFields, "A bulk update", WorkItemCommandService.BulkUpdatePatchMaxLength) is { } problem)
         {
             return WorkItemError.Invalid("patch", problem);
         }

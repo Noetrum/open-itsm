@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,6 +141,8 @@ describe("running a command on the list", () => {
 
     expect(await screen.findByText("The update will be made on 2 work items of 3.")).toBeInTheDocument();
     expect(screen.getByText("Priority: P1, Title: Mail outage")).toBeInTheDocument();
+    expect(screen.getByText("Adds an internal note:")).toBeInTheDocument();
+    expect(screen.getByLabelText("Note to add")).toHaveTextContent("Merged.");
     expect(state.ran).not.toHaveBeenCalled();
     // Going back finds it as it was.
     await user.click(screen.getByRole("button", { name: "Back" }));
@@ -149,6 +151,38 @@ describe("running a command on the list", () => {
     await user.click(await screen.findByRole("button", { name: "Update 2 work items" }));
     expect(state.ran).toHaveBeenCalledWith({ typeKey: "incident", workItemIds: ["w1", "w2"], patch: { priority: 1, title: "Mail outage" }, note: "Merged.", noteVisibility: "Internal" });
     expect(await screen.findByText("The update was applied to 2 work items.")).toBeInTheDocument();
+  });
+
+  it("says before a bulk update that the requester will see the note", async () => {
+    state.preview = { total: 1, items: [{ id: "w1", number: "INC-1", title: "Ticket 1" }], otherType: 0, notAllowed: 0 };
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByRole("button", { name: "Bulk update" }));
+    await user.type(screen.getByLabelText(/^Note to add/), "Vendor is late.");
+    await user.selectOptions(screen.getByLabelText("Who sees the note"), "Public");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByText("Adds a public note, which the requester sees:")).toBeInTheDocument();
+    expect(screen.getByLabelText("Note to add")).toHaveTextContent("Vendor is late.");
+  });
+
+  it("doesn't wait for the value of a field that went with the type, and says when there's too much text", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByRole("button", { name: "Bulk update" }));
+    await user.type(screen.getByLabelText(/^Note to add/), "Merged.");
+    await user.selectOptions(screen.getByLabelText("Of type"), "Incident");
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Priority");
+    expect(screen.getByText("Choose a value for Priority.")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Of type"), "Work item");
+    expect(screen.queryByText(/Choose a value for/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Description");
+    fireEvent.change(screen.getByLabelText("Description value"), { target: { value: "d".repeat(32_000) } });
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("Description value"), { target: { value: "d".repeat(64_001) } });
+    expect(screen.getByRole("alert")).toHaveTextContent("too much text");
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
   });
 
   it("isn't offered to people who can't change work items", async () => {

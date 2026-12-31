@@ -21,6 +21,7 @@ public sealed partial class PeopleService(
 {
     public const int DefaultSearchLimit = 20;
     public const int MaxSearchLimit = 50;
+    public const int MaxNames = 100;
 
     public async Task<PeopleResult<PersonDetailDto>> GetMeAsync(CancellationToken cancellationToken)
     {
@@ -54,6 +55,22 @@ public sealed partial class PeopleService(
             .OrderBy(p => p.DisplayName).ThenBy(p => p.Id)
             .Take(take)
             .Select(p => new PersonDto(p.Id, p.DisplayName, includeEmail ? p.Email : null, p.Kind, p.IsActive))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The names of these people, for showing many at once. Ids nobody has are left out.</summary>
+    public async Task<PeopleResult<IReadOnlyList<PersonNameDto>>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count is 0 or > MaxNames)
+        {
+            return PeopleError.Invalid("id", $"Send between 1 and {MaxNames} ids.");
+        }
+
+        return await db.Persons.AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .OrderBy(p => p.Id)
+            .Select(p => new PersonNameDto(p.Id, p.DisplayName))
             .ToListAsync(cancellationToken);
     }
 

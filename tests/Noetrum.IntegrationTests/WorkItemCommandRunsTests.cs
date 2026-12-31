@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -320,6 +324,56 @@ public sealed class WorkItemCommandRunsTests : IClassFixture<PostgresFixture>, I
             await DeskManager.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = ids, patch = new { title = "", priority = 1 }, note = "Not posted." }));
         Assert.Equal((0, 1), (run.Applied, run.Skipped));
         Assert.Equal(0, await NoteCountAsync(DeskManager, item.Id));
+        Assert.Equal(item.Priority, (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Priority);
+    }
+
+    [Fact]
+    public async Task A_bulk_update_takes_a_description_as_long_as_an_edit_does()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var item = await CreateItemAsync(type);
+        var description = new string('d', 32_000);
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = new[] { item.Id }, patch = new { description } }));
+        Assert.Equal(1, run.Applied);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = new[] { item.Id }, patch = new { description = new string('d', 64_001) } })).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_item_the_database_refuses_doesnt_hide_what_happened_to_the_others()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var first = await CreateItemAsync(type, "First");
+        var refused = await CreateItemAsync(type, "Refused by the database");
+        var last = await CreateItemAsync(type, "Last");
+        using (var scope = _factory!.Services.CreateScope())
+        {
+            // No update of this one item gets past the database.
+            var db = scope.ServiceProvider.GetRequiredService<ServiceDeskDbContext>();
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE servicedesk.work_items ADD CONSTRAINT ck_test_refused CHECK (title <> 'Refused by the database' OR priority <> 1)", Ct);
+        }
+
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(
+            BulkUpdate, new { typeKey = type, workItemIds = new[] { first.Id, refused.Id, last.Id }, patch = new { priority = 1 }, note = "Once." }));
+        Assert.Equal((2, 1), (run.Applied, run.Skipped));
+        var skipped = Assert.Single(run.Items, i => i.Outcome == WorkItemCommandOutcome.Skipped);
+        Assert.Equal((refused.Id, refused.Number), (skipped.Id, skipped.Number));
+        Assert.Contains("try again", skipped.Reason, StringComparison.Ordinal);
+        Assert.Equal((1, 0, 1), (await NoteCountAsync(DeskManager, first.Id), await NoteCountAsync(DeskManager, refused.Id), await NoteCountAsync(DeskManager, last.Id)));
+    }
+
+    [Fact]
+    public async Task A_patch_that_names_a_field_twice_changes_nothing()
+    {
+        _postgres.SkipIfUnavailable();
+        var item = await CreateItemAsync("incident");
+        const string patch = """{"priority":1,"priority":2}""";
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PatchAsync($"/api/v1/work-items/{item.Id}", patch, "\"1\"")).StatusCode);
+
+        // An element is sent as it was written.
+        using var body = JsonDocument.Parse($$"""{"typeKey":"incident","workItemIds":["{{item.Id}}"],"patch":{{patch}}}""");
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PostAsync(BulkUpdate, body.RootElement)).StatusCode);
         Assert.Equal(item.Priority, (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Priority);
     }
 }

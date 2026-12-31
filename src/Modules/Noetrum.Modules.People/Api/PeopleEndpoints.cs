@@ -14,6 +14,10 @@ internal static class PeopleEndpoints
         string? search, int? limit, PeopleService service, CancellationToken cancellationToken) =>
         ToResult(await service.SearchAsync(search, limit, cancellationToken));
 
+    public static async Task<Results<Ok<IReadOnlyList<PersonNameDto>>, ValidationProblem, ProblemHttpResult>> GetNames(
+        Guid[] id, PeopleService service, CancellationToken cancellationToken) =>
+        ToResult(await service.GetNamesAsync(id, cancellationToken));
+
     public static async Task<Results<Ok<PersonDetailDto>, ValidationProblem, ProblemHttpResult>> GetPerson(Guid id, PeopleService service, CancellationToken cancellationToken) =>
         ToResult(await service.GetPersonAsync(id, cancellationToken));
 

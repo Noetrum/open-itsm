@@ -181,4 +181,52 @@ public sealed class SearchTests : IClassFixture<PostgresFixture>, IDisposable
             Assert.True((await refused.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!["errors"]!.AsObject().ContainsKey("q"));
         }
     }
+
+    [Fact]
+    public async Task An_excluded_word_counts_wherever_it_is_in_the_item()
+    {
+        _postgres.SkipIfUnavailable();
+        var word = Word();
+        var unwanted = Word();
+        var inTitle = await CreateAsync($"{word} {unwanted}");
+        var inNote = await CreateAsync($"{word} in the title");
+        var inInternalNote = await CreateAsync($"{word} again");
+        var without = await CreateAsync($"{word} only");
+        Assert.Equal(HttpStatusCode.Created, (await DeskManager.PostAsync($"{WorkItems}/{inTitle.Id}/notes", new { body = $"{word} restarted", visibility = "Public" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await DeskManager.PostAsync($"{WorkItems}/{inNote.Id}/notes", new { body = $"The {unwanted}", visibility = "Public" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await DeskManager.PostAsync($"{WorkItems}/{inInternalNote.Id}/notes", new { body = $"The {unwanted}", visibility = "Internal" })).StatusCode);
+
+        Assert.Equal([without.Id], await SearchAsync(DeskManager, $"{word} -{unwanted}"));
+        Assert.Equal([without.Id], await SearchAsync(DeskManager, $"title:{word} -{unwanted}"));
+        Assert.Equal(Sorted(inTitle.Id, without.Id), await SearchAsync(DeskManager, $"{word} -{unwanted} or \"{word} {unwanted}\""));
+
+        // Leaving an item out would tell the requester what an internal note says.
+        Assert.Equal(Sorted(inInternalNote.Id, without.Id), await SearchAsync(Alice, $"{word} -{unwanted}"));
+    }
+
+    [Fact]
+    public async Task A_custom_person_field_doesnt_give_away_names_to_people_who_cant_look_them_up()
+    {
+        _postgres.SkipIfUnavailable();
+        var configAdmin = new ApiClient(_http!, "search-config", "itsm-config-admins");
+        var type = $"srch_{Guid.NewGuid():N}"[..20];
+        Assert.Equal(HttpStatusCode.Created, (await configAdmin.PostAsync("/api/v1/types", new { key = type, name = "Searched", parentKey = "incident" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await configAdmin.PostAsync($"/api/v1/types/{type}/fields", new { key = "signer", label = "Signer", type = "Person" })).StatusCode);
+        var bob = await Bob.PersonIdAsync();
+        var name = (await DeskManager.GetJsonAsync<JsonObject>($"/api/v1/people/{bob}"))["displayName"]!.GetValue<string>();
+        var response = await DeskManager.PostAsync(WorkItems, new { typeKey = type, title = "Signed", requesterId = await Alice.PersonIdAsync(), ext = new { signer = bob } });
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var item = (await response.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
+
+        Assert.Equal([item.Id], await SearchAsync(DeskManager, $"signer:\"{name}\""));
+        Assert.Equal([item.Id], await SearchAsync(Alice, $"signer:{bob}"));
+        Assert.Empty(await SearchAsync(Alice, "signer:me"));
+        foreach (var guess in new[] { $"signer:\"{name}\"", "ext.signer:zzz" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Alice.GetAsync($"{WorkItems}?q={Uri.EscapeDataString(guess)}")).StatusCode);
+        }
+
+        var tooMany = "assignee:" + string.Join(',', "abcdefghijk".AsEnumerable());
+        Assert.Equal(HttpStatusCode.BadRequest, (await Alice.GetAsync($"{WorkItems}?q={tooMany}")).StatusCode);
+    }
 }

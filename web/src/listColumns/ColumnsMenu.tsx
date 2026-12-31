@@ -5,6 +5,7 @@ import { DisclosureMenu } from "@/components/DisclosureMenu";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorMessage, Loading } from "@/components/ui/states";
 import { columnLabel, fieldColumns, maxColumns, type ListColumnSet } from "./listColumns";
 
 interface ColumnsMenuProps {
@@ -23,8 +24,17 @@ interface ColumnsMenuProps {
   resetLabel?: string;
 }
 
-/** Chooses which columns a list shows and in which order. */
-export function ColumnsMenu(props: ColumnsMenuProps) {
+interface SavedColumns {
+  data: unknown;
+  error: Error | null;
+  refetch: () => unknown;
+}
+
+/**
+ * Chooses which columns a list shows and in which order. Until the `saved` ones are there nothing can be changed, because a change
+ * starts from the columns shown and would replace them.
+ */
+export function ColumnsMenu({ saved, ...props }: ColumnsMenuProps & { saved: SavedColumns }) {
   return (
     <DisclosureMenu
       label={
@@ -36,7 +46,7 @@ export function ColumnsMenu(props: ColumnsMenuProps) {
       variant="outline"
       panelClassName="w-80 max-w-[calc(100vw-2rem)] p-3"
     >
-      <ColumnsPanel {...props} />
+      {saved.data ? <ColumnsPanel {...props} /> : saved.error ? <ErrorMessage onRetry={() => void saved.refetch()}>{saved.error.message}</ErrorMessage> : <Loading />}
     </DisclosureMenu>
   );
 }

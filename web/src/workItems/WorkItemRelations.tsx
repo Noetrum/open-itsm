@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { kindsFrom, relationPhrase } from "./relationModel";
+import { listError } from "@/search/searchText";
 import { SearchBox } from "./SearchBox";
 import { StatusBadge } from "./WorkItemBadges";
 import { ErrorMessage, Loading } from "@/components/ui/states";
@@ -86,7 +87,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
           <SearchBox id={`relation-search-${workItemId}`} label="Find a work item" placeholder="Number or words" onSearch={setQ} />
           {q !== "" &&
             (found.isError ? (
-              <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
+              <ErrorMessage onRetry={() => void found.refetch()}>{listError(found.error)}</ErrorMessage>
             ) : found.isPending ? (
               <p className="text-sm text-muted-foreground">Searching…</p>
             ) : candidates.length === 0 ? (

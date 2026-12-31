@@ -26,9 +26,9 @@ public sealed partial class ListColumnService(PeopleDbContext db, ICurrentPerson
     public async Task<PeopleResult<ListColumnsDto>> ChooseDefaultAsync(ListKind list, ChooseListColumnsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (ListColumns.Problem(request.Columns) is { } problem)
+        if (Check(list, request) is { } invalid)
         {
-            return PeopleError.Invalid("columns", problem);
+            return invalid;
         }
 
         var columns = ListColumns.Join(request.Columns);
@@ -75,9 +75,9 @@ public sealed partial class ListColumnService(PeopleDbContext db, ICurrentPerson
             return PeopleError.Forbidden("Columns belong to a person; this caller has no person record.");
         }
 
-        if (ListColumns.Problem(request.Columns) is { } problem)
+        if (Check(list, request) is { } invalid)
         {
-            return PeopleError.Invalid("columns", problem);
+            return invalid;
         }
 
         var mine = db.ListColumnChoices.Where(c => c.PersonId == me.Id && c.List == list);
@@ -92,6 +92,17 @@ public sealed partial class ListColumnService(PeopleDbContext db, ICurrentPerson
 
         LogChosen(logger, me.Id, request.Columns?.Count ?? 0, list);
         return await ReadAsync(me.Id, cancellationToken);
+    }
+
+    /// <summary>The address can hold any number as the list, and each one would be saved as a row of its own.</summary>
+    private static PeopleError? Check(ListKind list, ChooseListColumnsRequest request)
+    {
+        if (!Enum.IsDefined(list))
+        {
+            return PeopleError.Invalid("list", $"Choose one of {string.Join(", ", Enum.GetNames<ListKind>())}.");
+        }
+
+        return ListColumns.Problem(request.Columns) is { } problem ? PeopleError.Invalid("columns", problem) : null;
     }
 
     private async Task AddAsync(ListColumnChoice choice, IQueryable<ListColumnChoice> mine, CancellationToken cancellationToken)

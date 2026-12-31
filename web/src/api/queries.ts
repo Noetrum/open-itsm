@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { createBatchLoader } from "./batchLoader";
 import { api, ApiError, unwrap, type Problem, type Schemas, type ResolvedType } from "./client";
 
 export const queryKeys = {
@@ -73,19 +74,17 @@ export function useListColumns() {
 export function useChooseListColumns() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: listColumnsKey,
     scope: { id: "list-columns" },
     mutationFn: async ({ list, columns }: { list: ListKind; columns: readonly string[] | null }) =>
       unwrap(await api.PUT("/api/v1/me/list-columns/{list}", { params: { path: { list } }, body: { columns: columns && [...columns] } })),
     onMutate: async ({ list, columns }) => {
       await queryClient.cancelQueries({ queryKey: listColumnsKey });
-      queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => ({
-        workItems: old?.workItems ?? null,
-        configurationItems: old?.configurationItems ?? null,
-        defaults: old?.defaults ?? { workItems: null, configurationItems: null },
-        [list === "WorkItems" ? "workItems" : "configurationItems"]: columns,
-      }));
+      // Without the saved ones there's nothing to change yet: made-up ones would hide the other list's columns and the defaults.
+      queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => old && { ...old, [list === "WorkItems" ? "workItems" : "configurationItems"]: columns });
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: listColumnsKey }),
+    // Only after the last of several quick changes, or the list would jump back to an earlier one.
+    onSettled: () => (queryClient.isMutating({ mutationKey: listColumnsKey }) === 1 ? queryClient.invalidateQueries({ queryKey: listColumnsKey }) : undefined),
   });
 }
 
@@ -582,6 +581,13 @@ export function useWorkItemReport(coreType: string, days: number, options?: { en
   });
 }
 
+/** Fewer than the server's limit of 100, to keep the address short. */
+const loadPersonName = createBatchLoader(50, async (ids: readonly string[]) => {
+  const people = unwrap(await api.GET("/api/v1/people/names", { params: { query: { id: [...ids] } } }));
+  // Null rather than undefined, which a query can't hold.
+  return new Map<string, string | null>(people.map((p) => [p.id, p.displayName]));
+});
+
 /** One person (needs people.read). */
 export function usePerson(id: string | null, options?: { enabled?: boolean }) {
   return useQuery({
@@ -590,6 +596,14 @@ export function usePerson(id: string | null, options?: { enabled?: boolean }) {
     enabled: id !== null && (options?.enabled ?? true),
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * A person's name, or undefined while it loads and when it can't be read (that needs people.read). Names asked for at the same time,
+ * by the cells of a list say, share requests.
+ */
+export function usePersonName(id: string) {
+  return useQuery({ queryKey: ["people", "name", id], queryFn: () => loadPersonName(id), staleTime: 5 * 60_000 }).data;
 }
 
 /** All groups (needs people.read). */

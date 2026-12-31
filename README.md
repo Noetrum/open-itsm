@@ -880,7 +880,7 @@ description and notes of the items you can read, combined with any other filters
 way (newest first).
 
 - Web-search syntax: words must all match, `"a phrase"` matches in order, `-word` excludes and `or`
-  gives alternatives. Matching ignores case. It doesn't stem words, so `printer` doesn't find
+  gives alternatives. An excluded word counts anywhere in the item's text and the notes you can read. Matching ignores case. It doesn't stem words, so `printer` doesn't find
   `printers`; it behaves the same in every language.
 - `field:value` searches one field, as in `type:incident priority<=2 -status:closed printer`; see [below](#searching-by-field).
 - An item number (`INC000123`, `INC-123`, `#123` or `123`) also finds that item.
@@ -892,7 +892,7 @@ way (newest first).
 ### Searching by field
 
 The search text of work items and configuration items (`GET /api/v1/cmdb/items?q=…`) can hold conditions, mixed with ordinary
-words. They work wherever the list's search does: exports, groups, saved views, commands and bulk updates.
+words. They work wherever the list's search does: exports, groups, saved views (which are checked when they're saved), commands and bulk updates.
 
 | Example | Finds |
 | --- | --- |
@@ -912,6 +912,10 @@ words. They work wherever the list's search does: exports, groups, saved views, 
 
 - Every field works, by its key or label, built in or added by an administrator. Case, spaces, hyphens and underscores don't
   matter (`operatingsystem:linux`). When an added field has a built-in one's name, write `ext.<key>:value`.
+- A choice is compared exactly first, so `language:C#` doesn't find C++.
+- `none` finds items for which every field of that name is empty.
+- A search can name up to 10 people and groups, and a name that more than 1,000 match is refused. Without `people.read`, person fields
+  an administrator added can be searched for `me` or a person's id only.
 - There are no spaces around the operator. Quote values with spaces.
 - A value that doesn't fit its field is refused with the reason (400). Text before a colon that names no field, such as `ORA:1234` or a
   web address, is searched for as words, and quotes make anything plain text: `"type:incident"`.
@@ -1110,7 +1114,7 @@ on everything the search matches, without defining a command first.
 - It works like a command run on many items: each item is changed by itself, as an edit by you with your access, its rules
   and its lifecycle, and is audited as one. Items that refuse are skipped with the reason. The same limits apply (200 items,
   [system settings](#system-settings)).
-- Unlike a command, it can also set the title or name and the description.
+- Unlike a command, it can also set the title or name and the description. A work item patch can be up to 64,000 characters of JSON.
 
 ## Reports
 

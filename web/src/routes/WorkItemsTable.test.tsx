@@ -8,7 +8,7 @@ const slas = vi.hoisted(() => ({ current: { byItem: new Map<string, unknown>(), 
 
 const types = vi.hoisted(() => ({ current: [] as unknown[] }));
 
-vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }), useWorkItemSlas: () => slas.current, useTypesByKey: () => types.current, usePerson: () => ({ data: { displayName: "Priya Patel" } }) }));
+vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }), useWorkItemSlas: () => slas.current, useTypesByKey: () => types.current, usePersonName: () => "Priya Patel" }));
 
 const item: WorkItem = {
   id: "0190f0a0-0000-7000-8000-000000000001",
