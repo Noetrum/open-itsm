@@ -18,7 +18,8 @@ If you're contributing as part of your job, make sure your employer allows it.
 
 ## Before you open a pull request
 
-Run these from the repository root. CI runs the same checks:
+Run these from the repository root. CI runs the same checks, with the tests in two parts at the same time
+([`eng/run-tests.sh`](eng/run-tests.sh)):
 
 ```bash
 dotnet build
