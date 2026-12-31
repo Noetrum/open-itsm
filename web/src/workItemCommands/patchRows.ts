@@ -1,6 +1,6 @@
 import type { ResolvedType } from "@/api/client";
 import { editableFields, textFields, type WorkItemField } from "@/workItems/fieldCatalog";
-import { parseCiPatch, parsePatch } from "./workItemCommandModel";
+import { parseCiPatch, parsePatch, workItemCommandLimits } from "./workItemCommandModel";
 
 /** One field a command sets. `undefined` means no value was chosen yet; `null` clears the field. */
 export interface PatchRow {
@@ -120,7 +120,7 @@ export const ciCommandPatch: PatchDialect = {
 export const bulkUpdatePatch: PatchDialect = {
   ...commandPatch,
   fields: (type) => [...textFields(type), ...editableFields(type)],
-  parse: (text) => parsePatch(text, { hasNote: true, withText: true }),
+  parse: (text) => parsePatch(text, { hasNote: true, withText: true, maxLength: workItemCommandLimits.bulkPatch }),
   jsonHint: "Any field an edit can change, with the type's own fields under ext. Use null to clear a field. Values are checked against each item.",
   hint: "Every item gets the same values. Each one is checked as if you edited it yourself.",
   emptyText: "No fields yet. Add the ones to change.",

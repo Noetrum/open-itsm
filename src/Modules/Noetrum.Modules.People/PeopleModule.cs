@@ -67,6 +67,11 @@ public static class PeopleModule
                 + "Send managers before the people who report to them. A manager set by an administrator is kept.")
             .RequirePermission(CorePermissions.PeopleManage);
 
+        people.MapGet("/names", PeopleEndpoints.GetNames)
+            .WithName("GetPeopleNames")
+            .WithSummary("The names of up to 100 people, by id (repeat the id parameter). Ids nobody has are left out.")
+            .RequirePermission(CorePermissions.PeopleRead);
+
         people.MapGet("/{id:guid}", PeopleEndpoints.GetPerson)
             .WithName("GetPerson")
             .WithSummary("A person and their groups.")

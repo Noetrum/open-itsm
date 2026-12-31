@@ -18,4 +18,22 @@ public sealed class TextSearchTests
     [InlineData("or or", null)]
     public void Web_search_becomes_a_contains_condition(string text, string? expected) =>
         Assert.Equal(expected, TextSearch.ToContains(text));
+
+    [Theory]
+    [InlineData("-jammed", "(\"jammed\")")]
+    [InlineData("-jammed -\"paper tray\"", "(\"jammed\" OR \"paper tray\")")]
+    [InlineData("printer or -jammed", "(\"jammed\")")]
+    [InlineData("-jammed or -toner", "(\"jammed\") AND (\"toner\")")]
+    [InlineData("printer -jammed", null)]
+    [InlineData("-&", null)]
+    public void Excluding_words_without_wanting_any_becomes_a_condition_to_negate(string text, string? expected) =>
+        Assert.Equal(expected, TextSearch.ToContainsUnwanted(text));
+
+    [Fact]
+    public void Alternatives_tell_wanted_and_excluded_words_apart()
+    {
+        Assert.Equal([("vpn \"paper jam\"", "\"ink\" or \"red toner\"")], TextSearch.Alternatives("vpn -ink \"paper jam\" -\"red toner\""));
+        Assert.Equal([("vpn", null), (null, "\"ink\"")], TextSearch.Alternatives("vpn or -ink"));
+        Assert.Empty(TextSearch.Alternatives("&|!():* or -!"));
+    }
 }

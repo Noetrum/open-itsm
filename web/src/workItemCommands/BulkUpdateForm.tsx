@@ -49,7 +49,11 @@ export function BulkUpdateForm({ types, initialType, withNote, plural, checking,
         {target}
         <div className="grid gap-1.5">
           <Label htmlFor="bulkType">Of type</Label>
-          <Select id="bulkType" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+          <Select id="bulkType" value={typeKey} onChange={(e) => {
+              setTypeKey(e.target.value);
+              // The fields start again from the patch, which has no rows without a value.
+              setPatch({ ...patch, incomplete: null });
+            }}>
             {types.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.name}
@@ -79,6 +83,11 @@ export function BulkUpdateForm({ types, initialType, withNote, plural, checking,
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
+        {"error" in parsed && (
+          <span role="alert" className="text-xs text-destructive">
+            {parsed.error}
+          </span>
+        )}
         {patch.incomplete && <span className="text-xs text-muted-foreground">Choose a value for {patch.incomplete}.</span>}
       </div>
       <p className="text-xs text-muted-foreground">Nothing changes until you&apos;ve seen which {plural} would be changed.</p>

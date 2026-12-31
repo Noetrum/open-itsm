@@ -146,6 +146,16 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
                 Sets <PatchSummary typeKey={checked.command.typeKey} patch={checked.command.patch} />
               </p>
             )}
+            {update && checked.note.trim() !== "" && preview.data.items.length > 0 && (
+              <div className="grid gap-1">
+                <p className={checked.command.noteVisibility === "Public" ? "font-medium" : undefined}>
+                  {checked.command.noteVisibility === "Public" ? "Adds a public note, which the requester sees:" : "Adds an internal note:"}
+                </p>
+                <blockquote tabIndex={0} aria-label="Note to add" className="max-h-40 overflow-y-auto border-l-2 pl-3 break-words whitespace-pre-wrap">
+                  {checked.note.trim()}
+                </blockquote>
+              </div>
+            )}
             {preview.data.otherType > 0 && <p className="text-muted-foreground">Left out: {items(preview.data.otherType)} of {update ? "another type" : <>a type this command isn&apos;t for</>}.</p>}
             {preview.data.notAllowed > 0 && <p className="text-muted-foreground">Left out: {items(preview.data.notAllowed)} you can&apos;t change.</p>}
             {preview.data.warning && <p>{preview.data.warning}</p>}

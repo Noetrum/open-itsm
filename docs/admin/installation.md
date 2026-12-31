@@ -52,7 +52,6 @@ What differs from PostgreSQL:
 - New and changed text can be searched a few seconds after it's saved, because SQL Server indexes it in the background.
   On a server with many full-text indexes, SQL Server can [pause that for up to 30 minutes](https://learn.microsoft.com/troubleshoot/sql/database-engine/search/full-text-indexes-populate-slowly).
   To resume it, run `ALTER FULLTEXT CATALOG servicedesk_search REORGANIZE`, and the same for `knowledge_search` and `cmdb_search`.
-- A search that only excludes words (`-printer`) finds nothing.
 - Knowledge and CMDB searches list matches in the title or name first, rather than weighing every match.
 - Ids are stored as `binary(16)`, so that newer ones sort last. In your own queries they read as `0x01A2...`.
 

@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Expressions;
 using Noetrum.Expressions.Queries;
 using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
@@ -39,18 +40,30 @@ public sealed partial class WorkItemService
         new("closedAt", SearchFieldKind.DateTime, "closed", "closedAt"),
     ];
 
+    /// <summary>Why the list would refuse this search text; null when it wouldn't. Searches nothing.</summary>
+    internal async Task<WorkItemError?> CheckSearchAsync(string search, CancellationToken cancellationToken) =>
+        (await ApplySearchTextAsync(db.WorkItems, await GetActorAsync(cancellationToken), search, cancellationToken)).Error;
+
     /// <summary>Applies search text: its conditions on fields (<c>priority:1</c>) as a filter, and its words as <see cref="ApplySearch"/>.</summary>
     private async Task<(IQueryable<WorkItem>? Items, WorkItemError? Error)> ApplySearchTextAsync(
         IQueryable<WorkItem> items, Actor actor, string search, CancellationToken cancellationToken)
     {
+        if (search.Length > SearchMaxLength)
+        {
+            return (null, WorkItemError.Invalid("q", $"Search text must be at most {SearchMaxLength} characters."));
+        }
+
+        // Postgres rejects NUL in text, and other control characters never belong in a search.
+        if (search.Any(char.IsControl))
+        {
+            return (null, WorkItemError.Invalid("q", "Search text can't contain control characters."));
+        }
+
         try
         {
-            var common = CommonSearchFields.SelectMany(f => f.Names).Select(SearchText.Normalize).ToHashSet(StringComparer.Ordinal);
-
-            // An administrator's field can't take over a built-in name, but its "ext." name always works.
-            var typed = (await searchFields.ListAsync(BaseFamily.WorkItem, cancellationToken))
-                .Select(f => f with { Names = [.. f.Names.Where(n => !common.Contains(SearchText.Normalize(n)))] });
-            var parsed = SearchText.Parse(search, [.. CommonSearchFields, .. typed]);
+            var caller = await currentCaller.GetAsync(cancellationToken);
+            var fields = CommonSearchFields.With(await searchFields.ListAsync(BaseFamily.WorkItem, cancellationToken), caller.Permissions.Has(CorePermissions.PeopleRead));
+            var parsed = SearchText.Parse(search, fields);
             foreach (var isWatching in parsed.TakeMine(WatcherField))
             {
                 var me = actor.PersonId;
@@ -60,10 +73,12 @@ public sealed partial class WorkItemService
             if (parsed.HasConditions)
             {
                 var names = new SearchNames(
-                    actor.PersonId, await directory.FindPeopleByNameAsync(parsed.People, cancellationToken), await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken));
-                var zone = (await currentCaller.GetAsync(cancellationToken)).TimeZone;
+                    actor.PersonId,
+                    await directory.FindPeopleByNameAsync(parsed.People, cancellationToken),
+                    await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken),
+                    IDirectory.MaxNameMatches);
                 var now = timeProvider.GetUtcNow();
-                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, zone), WorkItemFilter.Fields, now));
+                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, caller.TimeZone), WorkItemFilter.Fields, now));
             }
 
             return (parsed.Words.Length == 0 ? items : ApplySearch(items, actor, parsed.Words), null);
@@ -80,6 +95,32 @@ public sealed partial class WorkItemService
     /// on items where the caller may read internal notes, so a search can't reveal what they say.
     /// </summary>
     private IQueryable<WorkItem> ApplySearch(IQueryable<WorkItem> items, Actor actor, string text)
+    {
+        var alternatives = TextSearch.Alternatives(text);
+        if (alternatives.All(a => a.Unwanted is null))
+        {
+            var matches = SearchHits(actor, text);
+            return items.Where(w => matches.Contains(w.Id));
+        }
+
+        // The item's own text and each note are searched by themselves. An excluded word may be in any of them, not just in the one
+        // with the wanted words, so those items are taken out afterwards.
+        IQueryable<Guid>? hits = null;
+        foreach (var (wanted, unwanted) in alternatives)
+        {
+            var found = wanted is null ? db.WorkItems.Select(w => w.Id) : SearchHits(actor, wanted);
+            if (unwanted is not null)
+            {
+                found = found.Except(SearchHits(actor, unwanted));
+            }
+
+            hits = hits is null ? found : hits.Union(found);
+        }
+
+        return items.Where(w => hits!.Contains(w.Id));
+    }
+
+    private IQueryable<Guid> SearchHits(Actor actor, string text)
     {
         var internalAccess = WorkItemAccess.Filter(actor, CorePermissions.WorkItemsReadInternal);
 
@@ -101,7 +142,7 @@ public sealed partial class WorkItemService
             hits = hits.Union(db.WorkItems.Where(w => w.Number == number).Select(w => w.Id));
         }
 
-        return items.Where(w => hits.Contains(w.Id));
+        return hits;
     }
 
     /// <summary>Reads "123", "#123", "INC000123" or "INC-123" as a work item number.</summary>

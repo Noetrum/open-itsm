@@ -39,9 +39,29 @@ public static class TextSearch
             return rows.Where(r => EF.Property<NpgsqlTsVector>(r, Column).Matches(EF.Functions.WebSearchToTsQuery(Postgres, text)));
         }
 
-        return ToContains(text) is { } condition
-            ? rows.Where(r => EF.Functions.Contains(EF.Property<string>(r, Column), condition, Neutral))
-            : rows.Where(_ => false);
+        // CONTAINS can't say "without these words" by itself, but the query around it can.
+        return (ToContains(text), ToContainsUnwanted(text)) switch
+        {
+            ({ } condition, null) => rows.Where(r => EF.Functions.Contains(EF.Property<string>(r, Column), condition, Neutral)),
+            (null, { } unwanted) => rows.Where(r => !EF.Functions.Contains(EF.Property<string>(r, Column), unwanted, Neutral)),
+            ({ } condition, { } unwanted) => rows.Where(r =>
+                EF.Functions.Contains(EF.Property<string>(r, Column), condition, Neutral) || !EF.Functions.Contains(EF.Property<string>(r, Column), unwanted, Neutral)),
+            _ => rows.Where(_ => false),
+        };
+    }
+
+    /// <summary>
+    /// The search's alternatives (what <c>or</c> separates), each as search text for the words it wants and search text that matches
+    /// any of the words it excludes; null for none. For searching records whose text is in several rows, where a row without an
+    /// excluded word doesn't mean the record is without it.
+    /// </summary>
+    public static IReadOnlyList<(string? Wanted, string? Unwanted)> Alternatives(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return [.. Parse(text).Select(a => (Join(a.Wanted, " "), Join(a.Unwanted, " or ")))];
+
+        static string? Join(List<Term> terms, string separator) =>
+            terms.Count == 0 ? null : string.Join(separator, terms.Select(t => t.IsQuoted || separator != " " ? $"\"{t.Text}\"" : t.Text));
     }
 
     /// <summary>
@@ -71,46 +91,54 @@ public static class TextSearch
     }
 
     /// <summary>
-    /// The search as a condition for SQL Server's <c>CONTAINS</c>, or null when it matches nothing. A search that only says
-    /// what to leave out matches nothing: <c>CONTAINS</c> can't express it.
+    /// The alternatives that want words, as a condition for SQL Server's <c>CONTAINS</c>; null when there are none. For those that
+    /// only say what to leave out, which <c>CONTAINS</c> can't express, see <see cref="ToContainsUnwanted"/>.
     /// </summary>
     internal static string? ToContains(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var alternatives = new List<string>();
-        var wanted = new List<string>();
-        var unwanted = new List<string>();
-        foreach (var (term, isQuoted, isNegated) in Terms(text))
-        {
-            if (!isQuoted && !isNegated && term.Equals("or", StringComparison.OrdinalIgnoreCase))
-            {
-                EndAlternative();
-                continue;
-            }
-
-            // Only letters and digits get into the condition, so nothing in the text acts as an operator.
-            if (Words(term) is { Length: > 0 } words)
-            {
-                (isNegated ? unwanted : wanted).Add($"\"{words}\"");
-            }
-        }
-
-        EndAlternative();
+        var alternatives = Parse(text).Where(a => a.Wanted.Count > 0)
+            .Select(a => $"({string.Join(" AND ", a.Wanted.Select(Quoted))}{string.Concat(a.Unwanted.Select(u => $" AND NOT {Quoted(u)}"))})")
+            .ToList();
         return alternatives.Count == 0 ? null : string.Join(" OR ", alternatives);
-
-        void EndAlternative()
-        {
-            if (wanted.Count > 0)
-            {
-                alternatives.Add($"({string.Join(" AND ", wanted)}{string.Concat(unwanted.Select(u => $" AND NOT {u}"))})");
-            }
-
-            wanted.Clear();
-            unwanted.Clear();
-        }
     }
 
-    private static IEnumerable<(string Term, bool IsQuoted, bool IsNegated)> Terms(string text)
+    /// <summary>
+    /// What a row must not match to be found by an alternative that only excludes words; null when there is no such alternative.
+    /// With several of them, one is enough, so only a row that has words excluded by each is left out.
+    /// </summary>
+    internal static string? ToContainsUnwanted(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var alternatives = Parse(text).Where(a => a.Wanted.Count == 0).Select(a => $"({string.Join(" OR ", a.Unwanted.Select(Quoted))})").ToList();
+        return alternatives.Count == 0 ? null : string.Join(" AND ", alternatives);
+    }
+
+    private sealed record Term(string Text, bool IsQuoted, bool IsNegated);
+
+    /// <summary>Only letters and digits get into the condition, so nothing in the text acts as an operator.</summary>
+    private static string Quoted(Term term) => $"\"{Words(term.Text)}\"";
+
+    /// <summary>The words of each alternative. Terms without a letter or digit are left out, and so are alternatives without terms.</summary>
+    private static List<(List<Term> Wanted, List<Term> Unwanted)> Parse(string text)
+    {
+        var alternatives = new List<(List<Term> Wanted, List<Term> Unwanted)> { ([], []) };
+        foreach (var term in Terms(text))
+        {
+            if (!term.IsQuoted && !term.IsNegated && term.Text.Equals("or", StringComparison.OrdinalIgnoreCase))
+            {
+                alternatives.Add(([], []));
+            }
+            else if (Words(term.Text).Length > 0)
+            {
+                (term.IsNegated ? alternatives[^1].Unwanted : alternatives[^1].Wanted).Add(term);
+            }
+        }
+
+        return [.. alternatives.Where(a => a.Wanted.Count + a.Unwanted.Count > 0)];
+    }
+
+    private static IEnumerable<Term> Terms(string text)
     {
         var i = 0;
         while (i < text.Length)
@@ -131,7 +159,7 @@ public static class TextSearch
                 i++;
             }
 
-            yield return (text[start..i], isQuoted, isNegated);
+            yield return new Term(text[start..i], isQuoted, isNegated);
             i += isQuoted ? 1 : 0;
         }
     }

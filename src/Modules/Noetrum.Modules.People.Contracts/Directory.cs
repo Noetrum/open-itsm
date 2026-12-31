@@ -33,8 +33,9 @@ public interface IDirectory
     Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Ids of the people whose display name contains each name, whatever its case, for narrowing a list the caller may read. At most
-    /// <see cref="MaxNameMatches"/> per name. Not a way to look people up: names alone don't say who may see whom.
+    /// Ids of the people whose display name contains each name, whatever its case, for narrowing a list the caller may read. When more than
+    /// <see cref="MaxNameMatches"/> match, one more than that is returned, so the caller can tell the list is cut short and refuse it.
+    /// Each name is a query of its own, so limit how many there can be. Not a way to look people up: names alone don't say who may see whom.
     /// </summary>
     Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindPeopleByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken);
 

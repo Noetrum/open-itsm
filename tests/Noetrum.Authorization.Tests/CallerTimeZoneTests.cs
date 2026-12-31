@@ -34,4 +34,17 @@ public sealed class CallerTimeZoneTests
     [InlineData("Europe/London\n")]
     [InlineData("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     public void Anything_else_means_utc(string? id) => Assert.Same(TimeZoneInfo.Utc, ZoneOf(id));
+
+    [Fact]
+    public void Other_spellings_of_a_zone_arent_kept()
+    {
+        Assert.Equal("Europe/Lisbon", ZoneOf("Europe/Lisbon").Id);
+        var known = CallerTimeZone.KnownCount;
+        foreach (var spelling in new[] { "europe/lisbon", "EUROPE/LISBON", "eUrOpE/lIsBoN" })
+        {
+            Assert.Equal("Europe/Lisbon", ZoneOf(spelling).Id);
+        }
+
+        Assert.Equal(known, CallerTimeZone.KnownCount);
+    }
 }

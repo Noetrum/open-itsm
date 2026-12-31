@@ -316,6 +316,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
 
         <div className="flex flex-wrap items-end gap-2">
           <ColumnsMenu
+            saved={chosenColumns}
             set={workItemColumns}
             columns={columns}
             // A grouped list loads its items group by group, so there the usual types stand in for them.

@@ -47,10 +47,17 @@ public sealed record SearchField(string Path, SearchFieldKind Kind, IReadOnlyLis
         : this(path, kind, names, [])
     {
     }
+
+    /// <summary>
+    /// For a person field whose names the caller may not see: only <c>me</c> and ids can be searched for. Otherwise trying one letter
+    /// after another would spell out the name.
+    /// </summary>
+    public bool HidesNames { get; init; }
 }
 
 /// <summary>Whom the names in a search stand for. Names are looked up as they were written.</summary>
-public sealed record SearchNames(Guid? Me, IReadOnlyDictionary<string, IReadOnlyList<Guid>> People, IReadOnlyDictionary<string, IReadOnlyList<Guid>> Groups)
+/// <param name="MaxMatches">A name that stands for more than this many is refused, since a list cut short would find the wrong records.</param>
+public sealed record SearchNames(Guid? Me, IReadOnlyDictionary<string, IReadOnlyList<Guid>> People, IReadOnlyDictionary<string, IReadOnlyList<Guid>> Groups, int MaxMatches)
 {
-    public static SearchNames None { get; } = new(null, new Dictionary<string, IReadOnlyList<Guid>>(), new Dictionary<string, IReadOnlyList<Guid>>());
+    public static SearchNames None { get; } = new(null, new Dictionary<string, IReadOnlyList<Guid>>(), new Dictionary<string, IReadOnlyList<Guid>>(), 0);
 }

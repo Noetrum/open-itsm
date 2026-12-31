@@ -25,12 +25,18 @@ public sealed class SearchTextTests
         // One name, two kinds: administrators may do this on unrelated types.
         new("ext.size", SearchFieldKind.Number, "size"),
         new("ext.size", SearchFieldKind.Choice, ["size"], [new("large", "Large")]),
+
+        // One name for the fields of two types.
+        new("ext.laptop_site", SearchFieldKind.Text, "site"),
+        new("ext.server_site", SearchFieldKind.Text, "site"),
+        new("ext.language", SearchFieldKind.Choice, ["language"], [new("c", "C"), new("cpp", "C++"), new("csharp", "C#")]),
+        new("ext.approver", SearchFieldKind.Person, "approver") { HidesNames = true },
     ];
 
     private static string Filter(string text, string zone = "UTC")
     {
         var parsed = SearchText.Parse(text, Fields);
-        var names = new SearchNames(Me, new Dictionary<string, IReadOnlyList<Guid>> { ["ada"] = [Ada], ["nobody"] = [] }, new Dictionary<string, IReadOnlyList<Guid>>());
+        var names = new SearchNames(Me, new Dictionary<string, IReadOnlyList<Guid>> { ["ada"] = [Ada], ["nobody"] = [], ["an"] = [Ada, Me, Guid.Empty] }, new Dictionary<string, IReadOnlyList<Guid>>(), MaxMatches: 2);
         return parsed.ToFilter(names, Now, TimeZoneInfo.FindSystemTimeZoneById(zone)).ToJsonString().Replace("\\u003C", "<", StringComparison.Ordinal).Replace("\\u003E", ">", StringComparison.Ordinal);
     }
 
@@ -46,7 +52,7 @@ public sealed class SearchTextTests
         Assert.Equal([expected], parsed.TakeMine(watcher));
         Assert.Empty(parsed.TakeMine(watcher));
         Assert.Equal(("printer", true), (parsed.Words, parsed.HasConditions));
-        Assert.Equal("""{"and":[{"==":[{"var":"priority"},1]}]}""", parsed.ToFilter(new SearchNames(Me, new Dictionary<string, IReadOnlyList<Guid>>(), new Dictionary<string, IReadOnlyList<Guid>>()), Now, TimeZoneInfo.Utc).ToJsonString());
+        Assert.Equal("""{"and":[{"==":[{"var":"priority"},1]}]}""", parsed.ToFilter(new SearchNames(Me, new Dictionary<string, IReadOnlyList<Guid>>(), new Dictionary<string, IReadOnlyList<Guid>>(), MaxMatches: 2), Now, TimeZoneInfo.Utc).ToJsonString());
     }
 
     [Theory]
@@ -92,6 +98,14 @@ public sealed class SearchTextTests
     [InlineData("expires>2w", """{"<":[{"var":"ext.expires_on"},"2026-12-16"]}""")]
     [InlineData("expires<2027-01-01", """{"<":[{"var":"ext.expires_on"},"2027-01-01"]}""")]
     [InlineData("size:large", """{"in":[{"var":"ext.size"},["large"]]}""")]
+    [InlineData("size:4,large", """{"or":[{"==":[{"var":"ext.size"},4]},{"in":[{"var":"ext.size"},["large"]]}]}""")]
+    [InlineData("size:none", """{"==":[{"var":"ext.size"},null]}""")]
+    [InlineData("site:none", """{"and":[{"==":[{"var":"ext.laptop_site"},null]},{"==":[{"var":"ext.server_site"},null]}]}""")]
+    [InlineData("site:*", """{"or":[{"!=":[{"var":"ext.laptop_site"},null]},{"!=":[{"var":"ext.server_site"},null]}]}""")]
+    [InlineData("language:C", """{"in":[{"var":"ext.language"},["c"]]}""")]
+    [InlineData("language:c++", """{"in":[{"var":"ext.language"},["cpp"]]}""")]
+    [InlineData("approver:me", """{"in":[{"var":"ext.approver"},["11111111-1111-1111-1111-111111111111"]]}""")]
+    [InlineData("approver:22222222-2222-2222-2222-222222222222", """{"in":[{"var":"ext.approver"},["22222222-2222-2222-2222-222222222222"]]}""")]
     [InlineData("size:4", """{"==":[{"var":"ext.size"},4]}""")]
     public void A_condition_becomes_a_filter(string text, string expected)
     {
@@ -151,6 +165,10 @@ public sealed class SearchTextTests
     [InlineData("expires:+99999999d", "too long")]
     [InlineData("manufacturer>Apple", "can't be compared")]
     [InlineData("size:huge", "is a number")]
+    [InlineData("assignee:an", "matches more than 2 names")]
+    [InlineData("-assignee:an", "matches more than 2 names")]
+    [InlineData("approver:ada", "can't look people up")]
+    [InlineData("approver:\"me\"", "can't look people up")]
     public void A_value_that_doesnt_fit_is_explained(string text, string message) =>
         Assert.Contains(message, Assert.Throws<JsonLogicException>(() => Filter(text)).Message, StringComparison.Ordinal);
 
@@ -160,4 +178,17 @@ public sealed class SearchTextTests
     [InlineData("type:problem OR printer")]
     public void Or_between_conditions_is_refused_rather_than_misread(string text) =>
         Assert.Contains("commas", Assert.Throws<JsonLogicException>(() => SearchText.Parse(text, Fields)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void Names_the_caller_may_not_see_arent_looked_up() => Assert.Empty(SearchText.Parse("approver:ada,me", Fields).People);
+
+    [Fact]
+    public void Only_so_many_people_and_groups_can_be_named()
+    {
+        Assert.Equal(9, SearchText.Parse("assignee:a,b,c,d,e,f,g,h,i,me,none group:x", Fields).People.Count);
+        foreach (var tooMany in new[] { "assignee:a,b,c,d,e,f,g,h,i,j group:x", string.Concat(Enumerable.Repeat("assignee:a ", 11)) })
+        {
+            Assert.Contains("at most 10", Assert.Throws<JsonLogicException>(() => SearchText.Parse(tooMany, Fields)).Message, StringComparison.Ordinal);
+        }
+    }
 }

@@ -100,6 +100,13 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Contains("\"name\"", body, StringComparison.Ordinal);
         Assert.Contains("\"search\"", body, StringComparison.Ordinal);
 
+        // A search the list would refuse can't be saved either.
+        var badSearch = await owner.PostAsync(Views, new { name = "Search", filter = OpenFilter, search = "priority:high" });
+        Assert.Equal(HttpStatusCode.BadRequest, badSearch.StatusCode);
+        Assert.Contains("\"search\"", await badSearch.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        await CreateAsync(owner, "Search", search: "priority:1 assignee:me watcher:me printer");
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsync(Views, new { name = "Watched", filter = OpenFilter, search = "watcher:ada" })).StatusCode);
+
         // Relative dates are resolved when the view runs.
         var stale = await CreateAsync(owner, "Stale", """{"<":[{"var":"updatedAt"},{"ago":[3,"days"]}]}""");
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/v1/work-items?filter={Uri.EscapeDataString(stale.Filter)}")).StatusCode);
@@ -167,7 +174,11 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
             Assert.Equal(HttpStatusCode.BadRequest, (await one.PutAsync($"{columns}/WorkItems", new { columns = bad })).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await one.PutAsync($"{columns}/Everything", new { columns = Keys("title") })).StatusCode);
+        // A list is a name or a number in the address, and neither may be made up.
+        foreach (var list in new[] { "Everything", "7", "-5", "2147483647" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await one.PutAsync($"{columns}/{list}", new { columns = Keys("title") })).StatusCode);
+        }
     }
 
     private static (IReadOnlyList<string>?, IReadOnlyList<string>?) Own(MyListColumnsDto columns) => (columns.WorkItems, columns.ConfigurationItems);
@@ -197,6 +208,7 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Contains("number,ext.site", audit, StringComparison.Ordinal);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = Keys("title", "title") })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync($"{defaults}/7", new { columns = Keys("title") })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = (string[]?)null })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = (string[]?)null })).StatusCode);
         Assert.Null((await person.GetJsonAsync<MyListColumnsDto>(mine)).Defaults.WorkItems);

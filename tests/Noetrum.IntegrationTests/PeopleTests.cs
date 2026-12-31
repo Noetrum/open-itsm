@@ -143,4 +143,22 @@ public sealed class PeopleTests : IClassFixture<PostgresFixture>, IDisposable
 
         Assert.Equal(HttpStatusCode.Conflict, (await Root.PostAsync("/api/v1/groups", new { key, name = "again" })).StatusCode);
     }
+
+    [Fact]
+    public async Task Names_of_many_people_are_read_at_once()
+    {
+        _postgres.SkipIfUnavailable();
+        const string names = "/api/v1/people/names";
+        var one = await User("names-one").PersonIdAsync();
+        var two = await User("names-two").PersonIdAsync();
+        var agent = User("agent-1", "itsm-agents");
+
+        var found = await agent.GetJsonAsync<JsonArray>($"{names}?id={one}&id={two}&id={one}&id={Guid.NewGuid()}");
+        Assert.Equal(new[] { one, two }.Order(), found.Select(p => p!["id"]!.GetValue<Guid>()).Order());
+        Assert.All(found, p => Assert.Equal(["displayName", "id"], p!.AsObject().Select(f => f.Key).Order(StringComparer.Ordinal)));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await User("names-one").GetAsync($"{names}?id={two}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await agent.GetAsync(names)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await agent.GetAsync($"{names}?{string.Join('&', Enumerable.Range(0, 101).Select(_ => $"id={Guid.NewGuid()}"))}")).StatusCode);
+    }
 }

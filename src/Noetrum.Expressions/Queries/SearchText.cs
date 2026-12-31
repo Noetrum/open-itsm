@@ -19,6 +19,9 @@ public sealed partial class SearchText
     /// <summary>The longest time from today, in days or weeks. It stays far inside the calendar.</summary>
     private const int MaxDays = 36_500;
 
+    /// <summary>The most people and groups a search can name. Each is looked up by itself and can stand for many records.</summary>
+    public const int MaxNames = 10;
+
     private readonly List<Term> _terms;
 
     private SearchText(List<Term> terms, string words) => (_terms, Words) = (terms, words);
@@ -35,10 +38,10 @@ public sealed partial class SearchText
     public bool HasConditions => _terms.Count > 0;
 
     /// <summary>Names of people the conditions mention, to look up before <see cref="ToFilter"/>.</summary>
-    public IReadOnlyList<string> People => NamesOf(SearchFieldKind.Person);
+    public IReadOnlyList<string> People => [.. NamesOf(SearchFieldKind.Person).Distinct(StringComparer.Ordinal)];
 
     /// <summary>Names of groups the conditions mention, to look up before <see cref="ToFilter"/>.</summary>
-    public IReadOnlyList<string> Groups => NamesOf(SearchFieldKind.Group);
+    public IReadOnlyList<string> Groups => [.. NamesOf(SearchFieldKind.Group).Distinct(StringComparer.Ordinal)];
 
     /// <summary>A name as it's compared: "Operating system", <c>operating_system</c> and <c>operatingSystem</c> are the same.</summary>
     public static string Normalize(string name)
@@ -92,7 +95,12 @@ public sealed partial class SearchText
         }
 
         // Without conditions the text is passed on untouched.
-        return new SearchText(terms, terms.Count == 0 ? text.Trim() : string.Join(' ', words));
+        var parsed = new SearchText(terms, terms.Count == 0 ? text.Trim() : string.Join(' ', words));
+
+        // Repeats count too: each one adds everybody it stands for to the query again.
+        return parsed.NamesOf(SearchFieldKind.Person).Count() + parsed.NamesOf(SearchFieldKind.Group).Count() <= MaxNames
+            ? parsed
+            : throw new JsonLogicException($"A search can name at most {MaxNames} people and groups.");
     }
 
     /// <summary>
@@ -136,8 +144,10 @@ public sealed partial class SearchText
     private static JsonLogicException OrNotSupported() =>
         new("'or' only works between words. For several values of one field, separate them with commas: type:incident,problem.");
 
-    private List<string> NamesOf(SearchFieldKind kind) =>
-        [.. _terms.Where(t => t.Fields.Any(f => f.Kind == kind)).SelectMany(t => t.Values).Where(v => !IsNone(v) && !IsAny(v) && !IsMe(v)).Select(v => v.Text).Distinct(StringComparer.Ordinal)];
+    private IEnumerable<string> NamesOf(SearchFieldKind kind) =>
+        _terms.Where(t => t.Fields.Any(f => f.Kind == kind && !f.HidesNames)).SelectMany(t => t.Values).Where(v => !IsNone(v) && !IsAny(v) && !IsMe(v) && !IsId(v)).Select(v => v.Text);
+
+    private static bool IsId(Value value) => Guid.TryParseExact(value.Text, "D", out _);
 
     private static bool IsNone(Value value) => !value.IsQuoted && (Is(value, "none") || Is(value, "empty"));
 
@@ -149,6 +159,19 @@ public sealed partial class SearchText
 
     private static JsonNode Write(Term term, SearchNames names, Days days)
     {
+        var test = Any(term.Values.Select(v => Write(term, v, names, days)));
+        return term.IsNegated != (term.Operator == "!=") ? Op("!", test) : test;
+    }
+
+    private static JsonNode Write(Term term, Value value, SearchNames names, Days days)
+    {
+        // An item only has its own type's field, so it's without a value when every field with this name is empty.
+        if (IsNone(value) && !IsOrder(term))
+        {
+            var empty = term.Fields.DistinctBy(f => f.Path).Select(f => (JsonNode)Op("==", Var(f), null)).ToArray();
+            return empty is [var only] ? only : Op("and", [.. empty]);
+        }
+
         // Types can use one name for different fields, a text here and a choice there: whichever understands the value counts.
         var tests = new List<JsonNode>();
         JsonLogicException? problem = null;
@@ -156,7 +179,7 @@ public sealed partial class SearchText
         {
             try
             {
-                tests.Add(Any(term.Values.Select(v => Test(term, field, v, names, days))));
+                tests.Add(Test(term, field, value, names, days));
             }
             catch (JsonLogicException ex)
             {
@@ -164,23 +187,14 @@ public sealed partial class SearchText
             }
         }
 
-        if (tests.Count == 0)
-        {
-            throw problem!;
-        }
-
-        var test = Any(tests);
-        return term.IsNegated != (term.Operator == "!=") ? Op("!", test) : test;
+        return tests.Count == 0 ? throw problem! : Any(tests);
     }
+
+    private static bool IsOrder(Term term) => term.Operator is "<" or "<=" or ">" or ">=";
 
     private static JsonNode Test(Term term, SearchField field, Value value, SearchNames names, Days days)
     {
-        var isOrder = term.Operator is "<" or "<=" or ">" or ">=";
-        if (IsNone(value) && !isOrder)
-        {
-            return Op("==", Var(field), null);
-        }
-
+        var isOrder = IsOrder(term);
         if (IsAny(value) && !isOrder)
         {
             return Op("!=", Var(field), null);
@@ -198,16 +212,18 @@ public sealed partial class SearchText
             SearchFieldKind.MultiChoice => Any(Choice(term, field, value).Select(v => Op("in", v, Var(field)))),
             SearchFieldKind.Number => Number(term, field, value),
             SearchFieldKind.Boolean => Op("==", Var(field), Boolean(term, value)),
-            SearchFieldKind.Person => Op("in", Var(field), List(IsMe(value) ? [Me(term, names)] : Ids(names.People, value))),
-            SearchFieldKind.Group => Op("in", Var(field), List(Ids(names.Groups, value))),
+            SearchFieldKind.Person => Op("in", Var(field), List(IsMe(value) ? [Me(term, names)] : PersonIds(term, field, value, names))),
+            SearchFieldKind.Group => Op("in", Var(field), List(Ids(term, names.Groups, value, names.MaxMatches))),
             _ => Time(term, field, value, days),
         };
     }
 
     private static List<string> Choice(Term term, SearchField field, Value value)
     {
+        // "C#" and "C++" are the same once normalized, so a choice written exactly comes first.
         var wanted = Normalize(value.Text);
-        var found = field.Choices.Where(c => Normalize(c.Key) == wanted || Normalize(c.Label) == wanted).SelectMany(c => c.Values).Distinct(StringComparer.Ordinal).ToList();
+        var exact = field.Choices.Where(c => Is(value, c.Key) || Is(value, c.Label)).ToList();
+        var found = (exact.Count > 0 ? exact : field.Choices.Where(c => Normalize(c.Key) == wanted || Normalize(c.Label) == wanted)).SelectMany(c => c.Values).Distinct(StringComparer.Ordinal).ToList();
         if (found.Count > 0)
         {
             return found;
@@ -224,8 +240,24 @@ public sealed partial class SearchText
         names.Me?.ToString() ?? throw new JsonLogicException($"'{term.Name}:me' only works for people who are signed in.");
 
     /// <summary>A name nobody has matches nothing, which an empty list does too.</summary>
-    private static IReadOnlyList<string> Ids(IReadOnlyDictionary<string, IReadOnlyList<Guid>> known, Value value) =>
-        Guid.TryParseExact(value.Text, "D", out var id) ? [id.ToString()] : [.. known.GetValueOrDefault(value.Text, []).Select(i => i.ToString())];
+    /// <exception cref="JsonLogicException">The name stands for too many to list them all.</exception>
+    private static IReadOnlyList<string> Ids(Term term, IReadOnlyDictionary<string, IReadOnlyList<Guid>> known, Value value, int max)
+    {
+        if (Guid.TryParseExact(value.Text, "D", out var id))
+        {
+            return [id.ToString()];
+        }
+
+        var found = known.GetValueOrDefault(value.Text, []);
+        return found.Count <= max
+            ? [.. found.Select(i => i.ToString())]
+            : throw new JsonLogicException(string.Create(CultureInfo.InvariantCulture, $"'{term.Name}:{value.Text}' matches more than {max:N0} names. Write more of the name."));
+    }
+
+    private static IReadOnlyList<string> PersonIds(Term term, SearchField field, Value value, SearchNames names) =>
+        field.HidesNames && !IsId(value)
+            ? throw new JsonLogicException($"'{term.Name}' can only be searched for 'me' or a person's id, because you can't look people up.")
+            : Ids(term, names.People, value, names.MaxMatches);
 
     private static bool Boolean(Term term, Value value) => value.Text.ToUpperInvariant() switch
     {
@@ -246,7 +278,8 @@ public sealed partial class SearchText
         JsonNode Parse(string text)
         {
             var wanted = Normalize(text);
-            var number = field.Choices.FirstOrDefault(c => Normalize(c.Label) == wanted)?.Key ?? text;
+            var level = field.Choices.FirstOrDefault(c => c.Label.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? field.Choices.FirstOrDefault(c => Normalize(c.Label) == wanted);
+            var number = level?.Key ?? text;
 
             // Whole numbers are written as such: a column of them refuses "3.0".
             return long.TryParse(number, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var whole) ? JsonValue.Create(whole)
