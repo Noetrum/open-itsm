@@ -1,0 +1,23 @@
+# Security updates only: a limit of 0 turns off the routine version updates, and doesn't count for security updates.
+# These also have to be switched on in the repository's settings, under Advanced Security.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      web-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      dotnet-security:
+        applies-to: security-updates
+        patterns: ["*"]

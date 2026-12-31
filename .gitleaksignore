@@ -1,0 +1,4 @@
+# Reviewed findings that aren't secrets, as Gitleaks prints them. The scan covers every commit, so changing the line doesn't clear one.
+# A made-up enrolment key in a test. The second line is for scans of the files alone (gitleaks dir).
+910484a54eabbc5ae3dd196dc7ee5e6458e5c274:tests/Noetrum.Connectors.Agent.Tests/AgentStateTests.cs:generic-api-key:11
+tests/Noetrum.Connectors.Agent.Tests/AgentStateTests.cs:generic-api-key:11
