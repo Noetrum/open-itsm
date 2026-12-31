@@ -58,7 +58,7 @@ dotnet test --project tests/<Project> --no-build --filter-class "*.<Class>"   # 
 - **An endpoint's permission, or a new endpoint**: run the `matrix` attack with `--update-matrix` (`eng/security/README.md`) and review the diff.
 - **An EF model**: `dotnet tool run dotnet-ef migrations add <Name> --project <module> --context <Context> --output-dir
   Data/Migrations`, then the same for SQL Server with `--project` and `--startup-project src/Noetrum.Migrations.SqlServer
-  --output-dir <Context>/Migrations`. Add new migrations; never edit or regenerate one that's committed.
+  --output-dir <Module>/Migrations`. Add new migrations; never edit or regenerate one that's committed.
 - **SQL, or anything only one database has**: put both variants in `src/Noetrum.Persistence/` (`DatabaseLocks`, `LockedRows`,
   `TextSearch`, `SqlServerModel`...), not in a module, and run the tests on both (`NOETRUM_TEST_SQLSERVER`).
 - **Expressions or rules**: update the shared cases in `spec/`.

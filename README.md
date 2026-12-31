@@ -120,7 +120,7 @@ is audited.
 ### Webhooks and the event feed
 
 Work item events (`workitem.created`, `workitem.updated`, `workitem.state_changed`,
-`workitem.note_added`, and `workitem.approval_requested`, `workitem.approval_decided` and
+`workitem.note_added`, `workitem.attachment_added`, and `workitem.approval_requested`, `workitem.approval_decided` and
 `workitem.approval_completed` with the approval id, status and stage but not who approves) and automation calls (`automation.webhook`, sent only to the webhook a rule
 names and left out of the event feed) are published as [CloudEvents 1.0](https://cloudevents.io/) JSON. They're thin: ids, types, statuses and the
 names of changed fields, never field values, so receivers fetch what they need through the API
@@ -600,6 +600,45 @@ history from the audit log, newest first.
   notes and every field change, with people, groups and statuses resolved to names.
 - Each note emits `workitem.note_added` with the item, note id and visibility, never the text.
 
+### Files
+
+Work items hold files, on the ticket page and in the portal. Each is `Public` or `Internal`, by the same rules as notes.
+
+- `POST /api/v1/work-items/{id}/attachments?fileName=log.txt&visibility=Public` with the file as the request body and
+  `Content-Type: application/octet-stream`. With an `Idempotency-Key` the body is limited to
+  1 MB. Names lose any folders, and characters that would hide what the file is.
+- Adding needs `workitems.attach` on the item, which every built-in role that can add notes has; internal files also
+  need `workitems.read_internal`. People can remove files they added. Removing others' needs
+  `workitems.remove_attachments` (Team Leads for their groups, Service Desk Managers for all). A removed file is gone for
+  good; the audit log keeps its name, size and SHA-256 hash (`servicedesk.attachment`).
+- Files are at most 10 MB, and 20 per item, both [system settings](docs/admin/installation.md#settings-changed-in-the-app).
+  Those that run something when opened, such as `.exe`, are refused; `Attachments:BlockedExtensions` replaces the list.
+- `GET /api/v1/work-items/{id}/attachments/{attachmentId}` always answers with a download of no particular type, so an
+  HTML page or SVG someone attached never runs as part of the app. **Files aren't scanned for malware**; rely on the
+  antivirus of the computers that open them.
+- They're kept in the database, so its backup covers them. `IAttachmentStore` is the one place that reads and writes
+  their contents, for keeping them elsewhere later.
+- Each file emits `workitem.attachment_added` with the item, attachment id and visibility, never the name.
+
+### Watchers
+
+People can follow a work item and hear about it (see [Notifications](#notifications)) without being its requester or assignee.
+
+- `PUT` and `DELETE /api/v1/work-items/{id}/watching` start and stop following an item you can read.
+- `GET …/{id}/watchers` says whether you follow it and, with `workitems.read_internal` on the item, who else does.
+- `PUT` and `DELETE …/{id}/watchers/{personId}` add and remove others. They need `workitems.manage_watchers`: Agents for
+  their own and their groups' items, Service Desk Managers for all. At most 50 people can follow an item.
+- **Following gives no access.** Only people who can open the item can be added, and each is checked again whenever
+  there's something to tell: someone who has lost access hears nothing until they have it back.
+- With the `watchers.allow_without_access` [setting](#system-settings) on, those who may add others can add people who can't open
+  the item. They're told about status changes and public notes and files, and can stop with `DELETE …/watching`. People who
+  chose to follow an item themselves still hear nothing once they lose access to it.
+- Search for `watcher:me` to list the items you follow. It works for yourself only.
+
+People aren't signed in when they're notified, so each sign-in records which of their identity provider groups give them roles
+(`Security:GroupRoleMappings`). Until someone next signs in, those are taken to be unchanged, as their group memberships are.
+Someone who gets all their access from such a group and hasn't signed in since upgrading can't be added until they do.
+
 ## Self-service portal
 
 The web app has a portal at `/portal` for people raising requests. People whose only role is
@@ -865,6 +904,7 @@ words. They work wherever the list's search does: exports, groups, saved views, 
 | `priority<=2`, `priority:1..3` | Numbers compared, or in a range |
 | `state:open` | New, active and pending work items |
 | `assignee:me`, `assignee:ada`, `group:network` | People and groups by part of their name |
+| `watcher:me` | Work items you [watch](#watchers) |
 | `assignee:none`, `assignee:*` | Without a value, or with any |
 | `updated:7d`, `updated>7d` | In the last 7 days, or longer ago (`h`, `d`, `w`) |
 | `warranty_expires_on:+30d` | In the next 30 days |
@@ -876,7 +916,7 @@ words. They work wherever the list's search does: exports, groups, saved views, 
 - A value that doesn't fit its field is refused with the reason (400). Text before a colon that names no field, such as `ORA:1234` or a
   web address, is searched for as words, and quotes make anything plain text: `"type:incident"`.
 - `or` works between words only; use commas for values.
-- Conditions become a [filter](#filters), so they can't find anything a filter couldn't.
+- Conditions, except `watcher:me`, become a [filter](#filters), so they can't find anything a filter couldn't.
 
 ## Time zones
 
@@ -905,7 +945,7 @@ are returned, and `groupCount` says how many there are. **Group by** on the Work
 
 ## System settings
 
-`GET /api/v1/settings` (`system.manage`) lists the limits that can change while the app runs, with their values,
+`GET /api/v1/settings` (`system.manage`) lists the limits and switches (`isSwitch`, 1 is on) that can change while the app runs, with their values,
 defaults and allowed ranges. `PUT /api/v1/settings/{key}` with `{ "value": 200 }` saves a value and `DELETE` resets it to
 the default; both need the setting's ETag in `If-Match`. A saved value wins over server configuration. It's read from
 the database whenever it's needed, so a change applies at once on every instance. Changes are audited as `settings.setting`.
@@ -1106,6 +1146,8 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `AssignedToGroup` | Group members | An unassigned item is routed to their group |
 | `Replied` | Requester | Someone else adds a public note |
 | `NoteAdded` | Assignee (or the group, for a requester's note on an unassigned item) | Someone else adds a note |
+| `FileAdded` | Requester (public files), and the assignee or the group as for `NoteAdded` | Someone else adds files. Several within 10 minutes are announced once, until it's read; files sent by email aren't, as the email itself is |
+| `Watching` | The item's watchers | Its status changes, or someone else adds a note or file they may see; or someone makes them a watcher |
 | `Resolved` | Requester | Their item reaches a Resolved status |
 | `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
 | `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |
@@ -1233,7 +1275,10 @@ audit log, to see why a message did or didn't become a ticket.
 **Failures.**
 
 - Text is cleaned before it's stored: no control characters, and cut between whole characters.
-- Messages with over 4 MiB of text aren't read; they're refused. Attachments don't count, and aren't kept.
+- Messages with over 4 MiB of text aren't read; they're refused. Attachments don't count.
+- Files sent along become public [files](#files) of the item, within the same limits as in the app, and at most 20 per message.
+  They're downloaded only once the sender is accepted. The log's reason names any that weren't kept. Left out without
+  a word: files the item already has, and pictures of up to 16 KB shown in the text, which are mostly logos.
 - A message that fails in three polls running is recorded as `Failed` and marked read, so it can't
   block the mailbox. If the database is unavailable, the poll stops instead.
 - One mailbox failing doesn't stop the others.

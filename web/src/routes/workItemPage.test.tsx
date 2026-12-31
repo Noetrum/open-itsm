@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkItemPage } from "@/routes/WorkItemPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ shown: [] as string[], capabilities: undefined as undefined | { canUpdate: boolean; canAssign: boolean; canComment: boolean; canWriteInternal: boolean; canEscalate: boolean } }));
+const state = vi.hoisted(() => ({ shown: [] as string[], capabilities: undefined as undefined | { canUpdate: boolean; canAssign: boolean; canComment: boolean; canWriteInternal: boolean; canEscalate: boolean; canAttach: boolean } }));
 
 const item = {
   id: "0190f000-0000-7000-8000-000000000001",
@@ -41,6 +41,8 @@ vi.mock("@/api/queries", () => ({
 vi.mock("@/workItems/WorkItemCommands", () => ({ WorkItemCommands: () => <p>commands</p> }));
 vi.mock("@/workItems/WorkItemRelations", () => ({ WorkItemRelations: ({ canEdit }: { canEdit: boolean }) => <p>relations {canEdit ? "editable" : "read-only"}</p> }));
 vi.mock("@/workItems/WorkItemEscalations", () => ({ WorkItemEscalations: ({ canEscalate }: { canEscalate: boolean }) => <p>escalations {canEscalate ? "allowed" : "read-only"}</p> }));
+vi.mock("@/workItems/WorkItemAttachments", () => ({ WorkItemAttachments: ({ canAttach, canAttachInternal }: { canAttach: boolean; canAttachInternal: boolean }) => <p>files {canAttach ? (canAttachInternal ? "internal" : "public") : "read-only"}</p> }));
+vi.mock("@/workItems/WorkItemWatchers", () => ({ WorkItemWatchers: () => null }));
 vi.mock("@/workItems/Timeline", () => ({ Timeline: () => null }));
 vi.mock("@/workItems/AddNoteForm", () => ({ AddNoteForm: ({ canWriteInternal }: { canWriteInternal: boolean }) => <p>note form {canWriteInternal ? "internal" : "public"}</p> }));
 
@@ -55,21 +57,24 @@ describe("WorkItemPage", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByText("commands")).not.toBeInTheDocument();
     expect(screen.queryByText(/note form/)).not.toBeInTheDocument();
+    expect(screen.getByText("files read-only")).toBeInTheDocument();
   });
 
   it("follows the item's capabilities, not just the caller's permissions", async () => {
-    state.capabilities = { canUpdate: false, canAssign: false, canComment: true, canWriteInternal: false, canEscalate: false };
+    state.capabilities = { canUpdate: false, canAssign: false, canComment: true, canWriteInternal: false, canEscalate: false, canAttach: true };
     const { unmount } = await renderWithRouter(<WorkItemPage id={item.id} />);
     expect(await screen.findByText("note form public")).toBeInTheDocument();
+    expect(screen.getByText("files public")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     unmount();
 
-    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true, canEscalate: true };
+    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true, canEscalate: true, canAttach: true };
     await renderWithRouter(<WorkItemPage id={item.id} />);
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByText("commands")).toBeInTheDocument();
     expect(screen.getByText("relations editable")).toBeInTheDocument();
     expect(screen.getByText("note form internal")).toBeInTheDocument();
+    expect(screen.getByText("files internal")).toBeInTheDocument();
     expect(screen.getByText("escalations allowed")).toBeInTheDocument();
   });
 
@@ -87,7 +92,7 @@ describe("WorkItemPage", () => {
   });
 
   it("keeps escalations out of the portal", async () => {
-    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true, canEscalate: true };
+    state.capabilities = { canUpdate: true, canAssign: true, canComment: true, canWriteInternal: true, canEscalate: true, canAttach: true };
     await renderWithRouter(<WorkItemPage id={item.id} portal />);
     expect(await screen.findByText("note form public")).toBeInTheDocument();
     expect(screen.queryByText(/escalations/)).not.toBeInTheDocument();

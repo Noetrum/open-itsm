@@ -66,6 +66,12 @@ public sealed class Person
     [AuditIgnore]
     public DateTimeOffset? ClaimsSyncedAt { get; private set; }
 
+    /// <summary>
+    /// The identity provider groups that gave them roles (<c>Security:GroupRoleMappings</c>) when they last signed in, so
+    /// their permissions are known while they're away, such as before telling them about a work item.
+    /// </summary>
+    public List<string> RoleGroups { get; private set; } = [];
+
     public static Person Create(Guid id, string issuer, string subject, PersonKind kind, string displayName, string? email, DateTimeOffset now, bool emailVerified = false) =>
         new(id, issuer, subject, kind, displayName, email, now) { EmailVerified = email is not null && emailVerified };
 
@@ -83,6 +89,15 @@ public sealed class Person
     }
 
     public void ManageFromDirectory(string source) => DirectorySource = source;
+
+    public void SetRoleGroups(IEnumerable<string> groups)
+    {
+        var sorted = groups.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (!sorted.SequenceEqual(RoleGroups, StringComparer.Ordinal))
+        {
+            RoleGroups = sorted;
+        }
+    }
 
     public void SetActive(bool isActive) => IsActive = isActive;
 

@@ -35,6 +35,33 @@ public sealed class SearchTextTests
     }
 
     [Theory]
+    [InlineData("watcher:me", true)]
+    [InlineData("-watcher:me", false)]
+    [InlineData("watched_by!=ME", false)]
+    [InlineData("-watched_by!=me", true)]
+    public void Conditions_about_the_searcher_alone_are_taken_out(string text, bool expected)
+    {
+        var watcher = new SearchField("watcher", SearchFieldKind.Person, "watcher", "watched by");
+        var parsed = SearchText.Parse($"{text} priority:1 printer", [.. Fields, watcher]);
+        Assert.Equal([expected], parsed.TakeMine(watcher));
+        Assert.Empty(parsed.TakeMine(watcher));
+        Assert.Equal(("printer", true), (parsed.Words, parsed.HasConditions));
+        Assert.Equal("""{"and":[{"==":[{"var":"priority"},1]}]}""", parsed.ToFilter(new SearchNames(Me, new Dictionary<string, IReadOnlyList<Guid>>(), new Dictionary<string, IReadOnlyList<Guid>>()), Now, TimeZoneInfo.Utc).ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("watcher:ada")]
+    [InlineData("watcher:me,ada")]
+    [InlineData("watcher:none")]
+    [InlineData("watcher:\"me\"")]
+    [InlineData("watcher>me")]
+    public void They_answer_for_nobody_else(string text)
+    {
+        var watcher = new SearchField("watcher", SearchFieldKind.Person, "watcher");
+        Assert.Throws<JsonLogicException>(() => SearchText.Parse(text, [.. Fields, watcher]).TakeMine(watcher));
+    }
+
+    [Theory]
     [InlineData("type:incident", """{"in":[{"var":"typeKey"},["incident","security_incident"]]}""")]
     [InlineData("TYPE:Problem", """{"in":[{"var":"typeKey"},["problem"]]}""")]
     [InlineData("-status:closed", """{"!":[{"in":[{"var":"status"},["closed"]]}]}""")]

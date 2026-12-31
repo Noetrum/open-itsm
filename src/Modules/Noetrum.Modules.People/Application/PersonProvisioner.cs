@@ -18,6 +18,7 @@ public sealed partial class PersonProvisioner(
     PeopleDbContext db,
     TimeProvider timeProvider,
     IOptionsMonitor<PeopleOptions> options,
+    IOptionsMonitor<SecurityOptions> security,
     IEnumerable<IServiceClientSource> clients,
     ILogger<PersonProvisioner> logger)
 {
@@ -101,6 +102,8 @@ public sealed partial class PersonProvisioner(
             LogGroupOverage(logger, person.Id);
             return;
         }
+
+        person.SetRoleGroups(profile.Kind == PersonKind.Person ? profile.Groups.Where(security.CurrentValue.GroupRoleMappings.ContainsKey) : []);
 
         var synced = await GetDirectoryGroupsAsync(cancellationToken);
         var claimed = profile.Groups.ToList();

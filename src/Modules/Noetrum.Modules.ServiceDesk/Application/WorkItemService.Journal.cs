@@ -340,11 +340,13 @@ public sealed partial class WorkItemService
     private static TimelineActorDto NoteAuthor(Note note, JournalActors actors) => note switch
     {
         { AuthorRule: { } rule } => AutomationActor(rule),
-        { AuthorId: { } id } when actors.ById.TryGetValue(id, out var person) =>
-            new TimelineActorDto(person.Kind == PersonKind.Service ? TimelineActorKind.Integration : TimelineActorKind.Person, id, person.DisplayName, null),
-        { AuthorId: { } id } => new TimelineActorDto(TimelineActorKind.Person, id, "Unknown person", null),
+        { AuthorId: { } id } => PersonActor(id, actors),
         _ => new TimelineActorDto(TimelineActorKind.System, null, "System", null),
     };
+
+    private static TimelineActorDto PersonActor(Guid id, JournalActors actors) => actors.ById.TryGetValue(id, out var person)
+        ? new TimelineActorDto(person.Kind == PersonKind.Service ? TimelineActorKind.Integration : TimelineActorKind.Person, id, person.DisplayName, null)
+        : new TimelineActorDto(TimelineActorKind.Person, id, "Unknown person", null);
 
     private static NoteDto ToNoteDto(Note note, JournalActors actors) =>
         new(note.Id, note.WorkItemId, note.Body, note.Visibility, NoteAuthor(note, actors), note.CreatedAt);

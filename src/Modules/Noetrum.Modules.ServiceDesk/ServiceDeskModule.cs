@@ -29,6 +29,14 @@ public static class ServiceDeskModule
         services.AddModuleDbContext<ServiceDeskDbContext>(configuration, ServiceDeskDbContext.SchemaName, migrationOrder: 20);
         services.AddSingleton(ServiceDeskSettings.ExportRows);
         services.AddSingleton(ServiceDeskSettings.CommandItems);
+        services.AddSingleton(ServiceDeskSettings.AttachmentMegabytes);
+        services.AddSingleton(ServiceDeskSettings.AttachmentsPerItem);
+        services.AddSingleton(ServiceDeskSettings.AllowWatchersWithoutAccess);
+        services.TryAddScoped<IAttachmentStore, DatabaseAttachmentStore>();
+        services.AddOptions<AttachmentOptions>()
+            .BindConfiguration(AttachmentOptions.SectionName)
+            .Validate(o => o.IsValid(), "Attachments:BlockedExtensions must be file name endings separated by commas, such as .exe,.bat.")
+            .ValidateOnStart();
         services.AddSingleton(sp => ServiceDeskSettings.AlertIncidentsPerHour(sp.GetRequiredService<IOptionsMonitor<AlertOptions>>()));
         services.TryAddScoped<WorkItemService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStartupSeed, ApprovalPolicyUpgrades>());
@@ -41,6 +49,8 @@ public static class ServiceDeskModule
         services.TryAddScoped<CatalogRequestService>();
         services.TryAddScoped<FulfilmentService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, FulfilmentOutboxHandler>());
+        services.TryAddScoped<WatcherService>();
+        services.TryAddScoped<IWorkItemWatchers>(sp => sp.GetRequiredService<WatcherService>());
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
@@ -127,6 +137,54 @@ public static class ServiceDeskModule
             .WithName("GetWorkItemTimeline")
             .WithSummary("Creation, changes and notes, newest first; 'show' narrows it to notes or changes. Without workitems.read_internal only status changes and public notes are shown.")
             .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapGet("/{id:guid}/attachments", AttachmentEndpoints.List)
+            .WithName("ListWorkItemAttachments")
+            .WithSummary("Files on a work item, newest first. Internal files are included only with workitems.read_internal.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPost("/{id:guid}/attachments", AttachmentEndpoints.Add)
+            .WithName("AddWorkItemAttachment")
+            .WithSummary("Add a file, sent as the request body, with its 'fileName' and a 'visibility' of Public or Internal. Internal files need workitems.read_internal on the item. "
+                + "Administrators limit the size and number, and files that run something (such as .exe) are refused.")
+            .Accepts<Stream>(AttachmentEndpoints.ContentType)
+            .RequirePermission(CorePermissions.WorkItemsAttach);
+
+        items.MapGet("/{id:guid}/attachments/{attachmentId:guid}", AttachmentEndpoints.Download)
+            .WithName("DownloadWorkItemAttachment")
+            .WithSummary("Download a file. It's always sent as a download of no particular type, so browsers never open it as part of the app.")
+            .Produces<Stream>(StatusCodes.Status200OK, AttachmentEndpoints.ContentType)
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapDelete("/{id:guid}/attachments/{attachmentId:guid}", AttachmentEndpoints.Remove)
+            .WithName("RemoveWorkItemAttachment")
+            .WithSummary("Remove a file for good: one you added, or any with workitems.remove_attachments. The audit log keeps its name and hash.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapGet("/{id:guid}/watchers", WatcherEndpoints.Get)
+            .WithName("ListWorkItemWatchers")
+            .WithSummary("Whether you follow the item and, with workitems.read_internal, everyone who does.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPut("/{id:guid}/watching", WatcherEndpoints.Watch)
+            .WithName("WatchWorkItem")
+            .WithSummary("Follow an item: you're notified of new notes and files you may see, and of status changes.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapDelete("/{id:guid}/watching", WatcherEndpoints.StopWatching)
+            .WithName("StopWatchingWorkItem")
+            .WithSummary("Stop following an item, including one you can't open but were made to follow.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPut("/{id:guid}/watchers/{personId:guid}", WatcherEndpoints.Add)
+            .WithName("AddWorkItemWatcher")
+            .WithSummary("Make someone else follow an item. They must be able to open it, unless the system settings allow others: following gives no access.")
+            .RequirePermission(CorePermissions.WorkItemsManageWatchers);
+
+        items.MapDelete("/{id:guid}/watchers/{personId:guid}", WatcherEndpoints.Remove)
+            .WithName("RemoveWorkItemWatcher")
+            .WithSummary("Stop someone from following an item.")
+            .RequirePermission(CorePermissions.WorkItemsManageWatchers);
 
         items.MapGet("/{id:guid}/external-refs", TypeItemEndpoints.ListExternalRefs)
             .WithName("ListWorkItemExternalRefs")

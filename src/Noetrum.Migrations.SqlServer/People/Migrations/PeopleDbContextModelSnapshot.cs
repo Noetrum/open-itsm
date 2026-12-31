@@ -229,6 +229,13 @@ namespace Noetrum.Migrations.SqlServer.People.Migrations
                         .HasColumnType("binary(16)")
                         .HasColumnName("manager_id");
 
+                    b.PrimitiveCollection<string>("RoleGroups")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("role_groups");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasMaxLength(255)

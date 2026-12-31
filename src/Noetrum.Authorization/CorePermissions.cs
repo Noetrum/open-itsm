@@ -13,6 +13,9 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsUpdate = "workitems.update";
     public const string WorkItemsBulkUpdate = "workitems.bulk_update";
     public const string WorkItemsComment = "workitems.comment";
+    public const string WorkItemsAttach = "workitems.attach";
+    public const string WorkItemsRemoveAttachments = "workitems.remove_attachments";
+    public const string WorkItemsManageWatchers = "workitems.manage_watchers";
     public const string WorkItemsReadInternal = "workitems.read_internal";
     public const string WorkItemsAssign = "workitems.assign";
     public const string WorkItemsDelete = "workitems.delete";
@@ -65,6 +68,9 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsUpdate, "Edit work items.", IsScoped: true),
         new(WorkItemsBulkUpdate, "Set fields on many work items at once, without a command. Changes only items that workitems.update covers.", IsScoped: false),
         new(WorkItemsComment, "Add notes to work items. Internal notes also need workitems.read_internal.", IsScoped: true),
+        new(WorkItemsAttach, "Add files to work items, and remove your own. Internal files also need workitems.read_internal.", IsScoped: true),
+        new(WorkItemsRemoveAttachments, "Remove files other people added to work items.", IsScoped: true),
+        new(WorkItemsManageWatchers, "Choose who else follows a work item and hears about it. Only people who can open it themselves can be added.", IsScoped: true),
         new(WorkItemsReadInternal, "See internal notes and the full change history of work items. Requesters see only public notes and status changes.", IsScoped: true),
         new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
         new(WorkItemsDelete, "Delete work items.", IsScoped: true),

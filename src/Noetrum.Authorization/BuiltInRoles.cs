@@ -19,6 +19,7 @@ public static class BuiltInRoles
         new(WorkItemsCreate),
         new(WorkItemsRead, Scope.Own),
         new(WorkItemsComment, Scope.Own),
+        new(WorkItemsAttach, Scope.Own),
         new(KnowledgeRead));
 
     public static readonly RoleDefinition Agent = Role(
@@ -31,7 +32,11 @@ public static class BuiltInRoles
         new(WorkItemsUpdate, Scope.Assigned),
         new(WorkItemsUpdate, Scope.Group),
         new(WorkItemsComment, Scope.Assigned),
+        new(WorkItemsAttach, Scope.Assigned),
         new(WorkItemsComment, Scope.Group),
+        new(WorkItemsAttach, Scope.Group),
+        new(WorkItemsManageWatchers, Scope.Assigned),
+        new(WorkItemsManageWatchers, Scope.Group),
         new(WorkItemsReadInternal, Scope.Assigned),
         new(WorkItemsReadInternal, Scope.Group),
         new(WorkItemsAssign, Scope.Assigned),
@@ -48,7 +53,7 @@ public static class BuiltInRoles
         "Team Lead",
         "Agent permissions plus assignment, reporting and bulk updates within their groups.",
         isPrivileged: false,
-        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group), new PermissionGrant(WorkItemsApprove), new PermissionGrant(WorkItemsBulkUpdate)]);
+        [.. Agent.Grants, new PermissionGrant(WorkItemsAssign, Scope.Group), new PermissionGrant(ReportsRead, Scope.Group), new PermissionGrant(WorkItemsApprove), new PermissionGrant(WorkItemsBulkUpdate), new PermissionGrant(WorkItemsRemoveAttachments, Scope.Group)]);
 
     public static readonly RoleDefinition ServiceDeskManager = Role(
         "service_desk_manager",
@@ -59,6 +64,9 @@ public static class BuiltInRoles
         new(WorkItemsUpdate, Scope.All),
         new(WorkItemsBulkUpdate),
         new(WorkItemsComment, Scope.All),
+        new(WorkItemsAttach, Scope.All),
+        new(WorkItemsRemoveAttachments, Scope.All),
+        new(WorkItemsManageWatchers, Scope.All),
         new(WorkItemsReadInternal, Scope.All),
         new(WorkItemsAssign, Scope.All),
         new(WorkItemsEscalate, Scope.All),

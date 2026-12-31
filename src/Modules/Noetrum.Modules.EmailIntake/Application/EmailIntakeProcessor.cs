@@ -20,12 +20,14 @@ internal sealed partial class EmailIntakeProcessor(
     EmailIntakeDbContext db,
     IContactDirectory contacts,
     IWorkItemIntake workItems,
+    IMailboxClient mailboxes,
     IOptionsMonitor<EmailIntakeOptions> options,
     TimeProvider timeProvider,
     ILogger<EmailIntakeProcessor> logger)
 {
     private const int TitleMaxLength = 200;
     private const int BodyMaxLength = 32_000;
+    private const int MaxFilesPerMessage = 20;
 
     /// <summary>Processes a message unless it already was. Returns its outcome.</summary>
     public async Task<IntakeOutcome> ProcessAsync(MailboxOptions mailbox, MailboxMessage message, CancellationToken cancellationToken)
@@ -152,7 +154,7 @@ internal sealed partial class EmailIntakeProcessor(
             var text = IntakeRules.Clean(IntakeRules.NewText(IntakeRules.Clean(message.Body, 2 * BodyMaxLength, multiline: true)), BodyMaxLength, multiline: true);
             var reply = await workItems.AddReplyAsync(item.Id, person, text, IntakeRules.StableId(message.ReceivedAt, key), cancellationToken);
             return reply.Succeeded
-                ? (IntakeOutcome.Replied, null, item.Id, person.PersonId)
+                ? (IntakeOutcome.Replied, await AddFilesAsync(mailbox, message, key, item.Id, person, cancellationToken), item.Id, person.PersonId)
                 : (IntakeOutcome.Rejected, $"Reply to {item.Number} refused: {string.Join(" ", reply.Errors)}", item.Id, person.PersonId);
         }
 
@@ -161,8 +163,45 @@ internal sealed partial class EmailIntakeProcessor(
         var created = await workItems.CreateAsync(person, mailbox.DefaultTypeKey, title.Length == 0 ? "(no subject)" : title, body.Length == 0 ? null : body,
             $"email:{mailbox.Key}", key, cancellationToken);
         return created.Succeeded
-            ? (IntakeOutcome.Created, null, created.WorkItemId, person.PersonId)
+            ? (IntakeOutcome.Created, await AddFilesAsync(mailbox, message, key, created.WorkItemId!.Value, person, cancellationToken), created.WorkItemId, person.PersonId)
             : (IntakeOutcome.Rejected, $"The item couldn't be raised: {string.Join(" ", created.Errors)}", null, person.PersonId);
+    }
+
+    /// <summary>
+    /// Keeps the message's files with the item. Returns which weren't kept and why, for the processing log; the message
+    /// itself still counts. A mailbox that fails halfway throws, and the next poll adds what's missing.
+    /// </summary>
+    private async Task<string?> AddFilesAsync(
+        MailboxOptions mailbox, MailboxMessage message, string key, Guid itemId, IntakeSender sender, CancellationToken cancellationToken)
+    {
+        var maxBytes = await workItems.GetMaxFileBytesAsync(cancellationToken);
+        if (maxBytes == 0)
+        {
+            return null;
+        }
+
+        var refused = new List<string>();
+        var number = 0;
+        await foreach (var file in mailboxes.ReadFilesAsync(mailbox, message.ProviderId, maxBytes, cancellationToken))
+        {
+            if (++number > MaxFilesPerMessage)
+            {
+                refused.Add($"any after the first {MaxFilesPerMessage}");
+                break;
+            }
+
+            var id = IntakeRules.StableId(message.ReceivedAt, IntakeRules.FileKey(key, number));
+            if (file.Content is null)
+            {
+                refused.Add($"{file.Name} (too large)");
+            }
+            else if (await workItems.AddFileAsync(itemId, sender, file.Name, file.Content, id, cancellationToken) is { Succeeded: false } result)
+            {
+                refused.Add($"{file.Name} ({string.Join(" ", result.Errors)})");
+            }
+        }
+
+        return refused.Count == 0 ? null : $"Files not kept: {string.Join(", ", refused)}";
     }
 
     [LoggerMessage(EventId = 11010, Level = LogLevel.Information, Message = "Mailbox {MailboxKey}: message {Outcome} (work item {WorkItemId}) {Reason}")]

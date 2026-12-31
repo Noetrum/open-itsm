@@ -57,32 +57,10 @@ internal sealed class ClaimsPermissionResolver(
             }
         }
 
-        var roles = new List<RoleDefinition> { BuiltInRoles.SelfService };
-
-        foreach (var group in principal.FindAll(settings.GroupClaimType).Select(c => c.Value))
+        var roles = ConfiguredRoles.For(settings, subject, principal.FindAll(settings.GroupClaimType).Select(c => c.Value)).ToList();
+        if (ConfiguredRoles.IsBootstrapAdmin(settings, subject) && bootstrapTracker.FirstUse(subject))
         {
-            if (!settings.GroupRoleMappings.TryGetValue(group, out var roleKeys))
-            {
-                continue;
-            }
-
-            foreach (var key in roleKeys)
-            {
-                // Options are validated at startup; re-check here so a bad reload fails closed.
-                if (BuiltInRoles.TryGet(key, out var role) && (!role.IsPrivileged || settings.AllowPrivilegedGroupMappings))
-                {
-                    roles.Add(role);
-                }
-            }
-        }
-
-        if (settings.BootstrapAdmins.Contains(subject, StringComparer.Ordinal))
-        {
-            roles.Add(BuiltInRoles.SystemAdministrator);
-            if (bootstrapTracker.FirstUse(subject))
-            {
-                Log.BootstrapAdminUsed(logger, subject);
-            }
+            Log.BootstrapAdminUsed(logger, subject);
         }
 
         foreach (var source in assignmentSources)

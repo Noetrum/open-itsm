@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
@@ -173,6 +174,17 @@ internal static partial class IntakeRules
 
         return string.Concat(builder.ToString(0, cut), "…");
     }
+
+    /// <summary>Largest picture taken for part of a signature. Screenshots pasted into the text are bigger.</summary>
+    public const int MaxDecorationBytes = 16 * 1024;
+
+    /// <summary>Whether a file is a small picture shown in the text of a message, rather than something the sender attached.</summary>
+    public static bool IsDecoration(bool inline, string? contentType, long bytes) =>
+        inline && bytes <= MaxDecorationBytes && contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>The key for the numbered file of a message, for <see cref="StableId"/>.</summary>
+    public static string FileKey(string messageKey, int number) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{messageKey}/{number}"))));
 
     /// <summary>
     /// A UUIDv7 for things made from the message (such as a reply's note): time-ordered by when it arrived, and the

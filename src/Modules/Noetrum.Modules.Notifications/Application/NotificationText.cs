@@ -1,13 +1,18 @@
 using System.Text;
 using Noetrum.Modules.Notifications.Domain;
+using Noetrum.Modules.ServiceDesk.Contracts;
 
 namespace Noetrum.Modules.Notifications.Application;
+
+/// <summary>What happened to an item someone watches.</summary>
+/// <param name="StatusLabel">The new status, for status changes.</param>
+internal sealed record WatchedChange(string EventType, string? StatusLabel);
 
 /// <summary>The words of notifications and emails. Everything is plain text; nothing is ever rendered as HTML.</summary>
 internal static class NotificationText
 {
     public static string Summary(
-        NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null, string? approvalStatus = null) => kind switch
+        NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null, string? approvalStatus = null, WatchedChange? watched = null) => kind switch
         {
             NotificationKind.ApprovalRequested => $"{item.Number} needs your approval",
             NotificationKind.ApprovalReminder => $"{item.Number} is still waiting for your approval",
@@ -24,11 +29,23 @@ internal static class NotificationText
             NotificationKind.AssignedToGroup => $"{item.Number} is waiting in the {groupName ?? "group"} queue",
             NotificationKind.Replied => $"{actorName} replied on {item.Number}",
             NotificationKind.NoteAdded => publicNote ? $"{actorName} added a note to {item.Number}" : $"{actorName} added an internal note to {item.Number}",
+            NotificationKind.FileAdded => FileAdded(item, actorName, publicNote),
+            NotificationKind.Watching when watched is { } change => change.EventType switch
+            {
+                WorkItemEvents.WatcherAdded => $"{actorName} made you a watcher of {item.Number}",
+                WorkItemEvents.AttachmentAdded => FileAdded(item, actorName, publicNote),
+                WorkItemEvents.NoteAdded => Summary(NotificationKind.NoteAdded, item, actorName, groupName, publicNote),
+                _ when change.StatusLabel is { } label => Truncate(OneLine($"{item.Number} is now {label}"), Notification.SummaryMaxLength),
+                _ => $"The status of {item.Number} changed",
+            },
             NotificationKind.Resolved => $"{item.Number} was resolved",
             NotificationKind.SlaWarning => $"{item.Number} is close to its {TargetName(slaTimer)} target",
             NotificationKind.SlaBreached => $"{item.Number} missed its {TargetName(slaTimer)} target",
             _ => $"{item.Number} was updated",
         };
+
+    private static string FileAdded(ItemFacts item, string actorName, bool isPublic) =>
+        isPublic ? $"{actorName} added files to {item.Number}" : $"{actorName} added internal files to {item.Number}";
 
     /// <summary>The start of a public note, cut at a word where possible.</summary>
     public static string Excerpt(string body)
@@ -70,7 +87,13 @@ internal static class NotificationText
 
         body.AppendLine()
             .Append("Open it: ").AppendLine(link.ToString())
-            .AppendLine()
+            .AppendLine();
+        if (notification.Kind == NotificationKind.Watching)
+        {
+            body.AppendLine("You get this because you watch this ticket. You can stop on its page.").AppendLine();
+        }
+
+        body
             .AppendLine("-- ")
             .AppendLine("This is an automatic message from Noetrum. Choose which emails you get in your notification settings.");
         return Truncate(body.ToString(), Domain.EmailMessage.BodyMaxLength);

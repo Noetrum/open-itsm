@@ -162,6 +162,12 @@ public sealed record WorkItemPage(IReadOnlyList<WorkItemDto> Items, Guid? NextBe
 public sealed record WorkItemQuery(
     string? TypeKey, string? CoreType, string? Status, Guid? Before, int? Limit, string? Filter = null, string? Search = null, string? Sort = null, string? Cursor = null);
 
+/// <param name="Watching">Whether the caller follows the item.</param>
+/// <param name="People">Everyone who follows it; null without <c>workitems.read_internal</c> on the item.</param>
+/// <param name="CanManage">May add and remove others.</param>
+/// <param name="CanAddWithoutAccess">Those others may be people who can't open the item.</param>
+public sealed record WatchersDto(bool Watching, IReadOnlyList<PersonRefDto>? People, bool CanManage, bool CanAddWithoutAccess);
+
 /// <param name="By">The field the items are grouped by.</param>
 /// <param name="Total">Every matching item, including those in groups left out.</param>
 /// <param name="GroupCount">How many groups there are. Only the 100 largest are returned.</param>
@@ -197,6 +203,16 @@ public enum TimelineActorKind
 public sealed record TimelineActorDto(TimelineActorKind Kind, Guid? PersonId, string DisplayName, string? AutomationRule);
 
 public sealed record NoteDto(Guid Id, Guid WorkItemId, string Body, NoteVisibility Visibility, TimelineActorDto Author, DateTimeOffset CreatedAt);
+
+/// <summary>A file on a work item. Download it from <c>/work-items/{id}/attachments/{attachmentId}</c>.</summary>
+/// <param name="Size">In bytes.</param>
+/// <param name="Sha256">Of the contents, in lowercase hex.</param>
+/// <param name="CanRemove">Whether the caller may remove it. A hint for showing controls; checked again when made.</param>
+public sealed record AttachmentDto(
+    Guid Id, Guid WorkItemId, string FileName, long Size, string Sha256, NoteVisibility Visibility, TimelineActorDto UploadedBy, DateTimeOffset CreatedAt, bool CanRemove);
+
+/// <summary>A file to download.</summary>
+public sealed record AttachmentFile(string FileName, byte[] Content);
 
 /// <param name="NextBefore">Pass as <c>before</c> to fetch older notes; <c>null</c> on the last page.</param>
 public sealed record NotePage(IReadOnlyList<NoteDto> Items, Guid? NextBefore);
@@ -309,4 +325,5 @@ public sealed record RelatedWorkItemDto(
 /// <summary>What the caller may do with a work item, within their permissions' scopes. A hint for showing controls; actions are checked when made.</summary>
 /// <param name="CanWriteInternal">May add internal notes (comment and read internal notes on this item).</param>
 /// <param name="CanEscalate">May send this item to another team's tracker.</param>
-public sealed record WorkItemCapabilities(bool CanUpdate, bool CanAssign, bool CanComment, bool CanWriteInternal, bool CanEscalate);
+/// <param name="CanAttach">May add files; internal ones also need <c>workitems.read_internal</c>.</param>
+public sealed record WorkItemCapabilities(bool CanUpdate, bool CanAssign, bool CanComment, bool CanWriteInternal, bool CanEscalate, bool CanAttach);

@@ -6,7 +6,7 @@ using Noetrum.Persistence;
 
 namespace Noetrum.Modules.People.Application;
 
-internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<PeopleOptions> options) : IDirectory, IContactDirectory
+internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<PeopleOptions> options) : IDirectory, IContactDirectory, ISignInDirectory
 {
     public async Task<IReadOnlyDictionary<Guid, PersonInfo>> GetPeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
@@ -91,6 +91,21 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
         return await db.Persons.AsNoTracking()
             .Where(p => p.Issuer == issuer && p.Kind == PersonKind.Person && wanted.Contains(p.Subject))
             .ToDictionaryAsync(p => p.Subject, p => p.Id, StringComparer.Ordinal, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PersonSignIn>> GetActivePeopleAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var wanted = ids.Distinct().ToList();
+        var people = await db.Persons.AsNoTracking()
+            .Where(p => wanted.Contains(p.Id) && p.IsActive && p.Kind == PersonKind.Person)
+            .Select(p => new { p.Id, p.Subject, p.RoleGroups })
+            .ToListAsync(cancellationToken);
+        var memberships = (await db.Memberships.AsNoTracking()
+            .Where(m => wanted.Contains(m.PersonId))
+            .Select(m => new { m.PersonId, m.GroupId })
+            .ToListAsync(cancellationToken)).ToLookup(m => m.PersonId, m => m.GroupId);
+        return [.. people.Select(p => new PersonSignIn(p.Id, p.Subject, memberships[p.Id].ToHashSet(), p.RoleGroups))];
     }
 
     public Task<PersonInfo?> GetManagerAsync(Guid personId, CancellationToken cancellationToken) =>

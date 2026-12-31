@@ -15,11 +15,14 @@ internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string 
 /// <param name="SlaTimer">For SLA events: <c>Response</c> or <c>Resolution</c>.</param>
 /// <param name="Automation">For an automation rule's Notify action: who to tell and what to say.</param>
 internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null,
-    AutomationNotice? Automation = null, ApprovalFacts? Approval = null);
+    AutomationNotice? Automation = null, ApprovalFacts? Approval = null, FileFacts? File = null, Guid? NewWatcherId = null);
 
 /// <param name="Status">The approval's status after the event.</param>
 /// <param name="ApproverIds">Who can decide the stage now open.</param>
 internal sealed record ApprovalFacts(string Status, IReadOnlyList<Guid> ApproverIds, Guid? RequestedById);
+
+/// <param name="WithMessage">It came with an email, whose note is announced already.</param>
+internal sealed record FileFacts(bool IsPublic, bool WithMessage);
 
 internal sealed record AutomationNotice(IReadOnlyList<NotifyRecipient> Recipients, string Message, string RuleName);
 
@@ -39,12 +42,14 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>SLA warning or breach: the assignee, or (when unassigned) the group. Requesters aren't told.</item>
 /// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
 /// <item>Approval: a stage's approvers when it opens; whoever asked, and the assignee, when it's approved, rejected, superseded or expired.</item>
+/// <item>Files: as for notes, except those that came with an email.</item>
+/// <item>Watchers: status changes, and notes and files they may see. Someone made a watcher by another person hears that too.</item>
 /// </list>
 /// Nobody is notified of their own action, and each person gets at most one notification per event.
 /// </summary>
 internal static class NotificationPlanner
 {
-    public static NotificationPlan Plan(EventFacts evt, ItemFacts item)
+    public static NotificationPlan Plan(EventFacts evt, ItemFacts item, IReadOnlyList<WatcherSnapshot>? watchers = null)
     {
         ArgumentNullException.ThrowIfNull(evt);
         ArgumentNullException.ThrowIfNull(item);
@@ -89,6 +94,20 @@ internal static class NotificationPlanner
                 if (item.AssigneeId is null && item.GroupId is not null && note.AuthorId == item.RequesterId)
                 {
                     groupKind = NotificationKind.NoteAdded;
+                }
+
+                break;
+
+            case WorkItemEvents.AttachmentAdded when evt.File is { WithMessage: false } file:
+                if (file.IsPublic)
+                {
+                    Add(item.RequesterId, NotificationKind.FileAdded);
+                }
+
+                Add(item.AssigneeId, NotificationKind.FileAdded);
+                if (item.AssigneeId is null && item.GroupId is not null && evt.ActorId == item.RequesterId)
+                {
+                    groupKind = NotificationKind.FileAdded;
                 }
 
                 break;
@@ -141,7 +160,22 @@ internal static class NotificationPlanner
                 break;
         }
 
+        // Last, so someone who hears about it for another reason is told that one.
+        foreach (var watcher in (watchers ?? []).Where(IsForWatcher))
+        {
+            Add(watcher.PersonId, NotificationKind.Watching);
+        }
+
         return new NotificationPlan(people, groupKind);
+
+        bool IsForWatcher(WatcherSnapshot watcher) => evt.Type switch
+        {
+            WorkItemEvents.StateChanged => true,
+            WorkItemEvents.NoteAdded => evt.Note is { } note && (note.IsPublic || watcher.ReadsInternal),
+            WorkItemEvents.AttachmentAdded => evt.File is { WithMessage: false } file && (file.IsPublic || watcher.ReadsInternal),
+            WorkItemEvents.WatcherAdded => watcher.PersonId == evt.NewWatcherId,
+            _ => false,
+        };
 
         void Escalate(NotificationKind kind)
         {

@@ -3,7 +3,7 @@ using Noetrum.Modules.Settings.Contracts;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
-/// <summary>Service desk limits administrators can change while the app runs.</summary>
+/// <summary>Service desk settings administrators can change while the app runs.</summary>
 internal static class ServiceDeskSettings
 {
     public const string MaxExportRows = "workitems.max_export_rows";
@@ -27,6 +27,39 @@ internal static class ServiceDeskSettings
         Minimum: 1,
         Maximum: 500,
         Default: () => 200);
+
+    public const string MaxAttachmentMegabytes = "attachments.max_megabytes";
+
+    /// <summary>A file is held in memory while it's saved or sent, and the server refuses requests of 30 MB, so the limit stays below that.</summary>
+    public static SystemSettingDefinition AttachmentMegabytes { get; } = new(
+        MaxAttachmentMegabytes,
+        "Megabytes per attachment",
+        "The largest file people can attach to a work item, in MB. Files are kept in the database, so high limits make it and its backups grow faster.",
+        Minimum: 1,
+        Maximum: 25,
+        Default: () => 10);
+
+    public const string MaxAttachmentsPerItem = "attachments.max_per_item";
+
+    public static SystemSettingDefinition AttachmentsPerItem { get; } = new(
+        MaxAttachmentsPerItem,
+        "Attachments per work item",
+        "The most files one work item can have. 0 turns adding files off; those already there stay available.",
+        Minimum: 0,
+        Maximum: 200,
+        Default: () => 20);
+
+    public const string WatchersWithoutAccess = "watchers.allow_without_access";
+
+    /// <summary>Off unless an administrator decides otherwise, since it sends ticket content to people who can't open the ticket.</summary>
+    public static SystemSettingDefinition AllowWatchersWithoutAccess { get; } = new(
+        WatchersWithoutAccess,
+        "Watchers who can't open the ticket",
+        "Lets staff who choose a ticket's watchers add people who can't open it, such as a requester's colleague. Those people are sent its title, status changes and public notes, never internal ones, and still can't open it. Turning this off stops that at once.",
+        Minimum: 0,
+        Maximum: 1,
+        Default: () => 0,
+        IsSwitch: true);
 
     public const string MaxAlertIncidentsPerHour = "alerts.max_incidents_per_hour";
 

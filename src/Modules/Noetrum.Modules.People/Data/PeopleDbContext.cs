@@ -37,6 +37,7 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
             person.Property(p => p.DisplayName).HasMaxLength(Person.DisplayNameMaxLength);
             person.Property(p => p.Email).HasMaxLength(Person.EmailMaxLength);
             person.Property(p => p.DirectorySource).HasMaxLength(Person.DirectorySourceMaxLength);
+            person.PrimitiveCollection(p => p.RoleGroups).HasDefaultValue(new List<string>());
             person.HasIndex(p => new { p.Issuer, p.Subject }).IsUnique();
             person.HasIndex(p => new { p.DirectorySource, p.Id });
 

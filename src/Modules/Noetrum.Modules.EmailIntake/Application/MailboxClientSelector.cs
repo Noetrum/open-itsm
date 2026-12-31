@@ -6,6 +6,9 @@ internal sealed class MailboxClientSelector(GraphMailboxClient graph, ImapMailbo
     public Task<IReadOnlyList<MailboxMessage>> FetchUnreadAsync(MailboxOptions mailbox, int max, CancellationToken cancellationToken) =>
         For(mailbox).FetchUnreadAsync(mailbox, max, cancellationToken);
 
+    public IAsyncEnumerable<MailboxFile> ReadFilesAsync(MailboxOptions mailbox, string providerId, int maxBytes, CancellationToken cancellationToken) =>
+        For(mailbox).ReadFilesAsync(mailbox, providerId, maxBytes, cancellationToken);
+
     public Task MarkReadAsync(MailboxOptions mailbox, string providerId, CancellationToken cancellationToken) =>
         For(mailbox).MarkReadAsync(mailbox, providerId, cancellationToken);
 

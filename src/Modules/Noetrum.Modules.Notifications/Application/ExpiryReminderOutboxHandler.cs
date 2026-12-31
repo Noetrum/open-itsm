@@ -41,6 +41,7 @@ internal sealed partial class ExpiryReminderOutboxHandler(NotificationDelivery d
                 reminder.Count == 1 ? null : NotificationText.Excerpt(string.Join("; ", lines)),
                 message.Id, now),
             reminder.Count == 1 ? null : string.Join(Environment.NewLine, lines),
+            mergeRepeats: false,
             cancellationToken);
     }
 

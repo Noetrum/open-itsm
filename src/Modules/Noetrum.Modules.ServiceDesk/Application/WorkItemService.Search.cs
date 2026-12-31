@@ -16,6 +16,9 @@ public sealed partial class WorkItemService
 {
     public const int SearchMaxLength = 200;
 
+    /// <summary>Only the caller's own (<c>watcher:me</c>): who else follows an item isn't for everyone who can read it.</summary>
+    private static readonly SearchField WatcherField = new("watcher", SearchFieldKind.Person, "watcher", "watched by");
+
     /// <summary>What every work item can be searched by, whatever its type. Metadata adds the type, status and each type's own fields.</summary>
     private static readonly SearchField[] CommonSearchFields =
     [
@@ -29,6 +32,7 @@ public sealed partial class WorkItemService
         new("assigneeId", SearchFieldKind.Person, "assignee", "assigned to", "assigneeId"),
         new("requesterId", SearchFieldKind.Person, "requester", "requesterId"),
         new("createdById", SearchFieldKind.Person, "created by", "createdById"),
+        WatcherField,
         new("createdAt", SearchFieldKind.DateTime, "created", "createdAt"),
         new("updatedAt", SearchFieldKind.DateTime, "updated", "updatedAt"),
         new("resolvedAt", SearchFieldKind.DateTime, "resolved", "resolvedAt"),
@@ -47,6 +51,12 @@ public sealed partial class WorkItemService
             var typed = (await searchFields.ListAsync(BaseFamily.WorkItem, cancellationToken))
                 .Select(f => f with { Names = [.. f.Names.Where(n => !common.Contains(SearchText.Normalize(n)))] });
             var parsed = SearchText.Parse(search, [.. CommonSearchFields, .. typed]);
+            foreach (var isWatching in parsed.TakeMine(WatcherField))
+            {
+                var me = actor.PersonId;
+                items = items.Where(w => db.Watchers.Any(x => x.WorkItemId == w.Id && x.PersonId == me) == isWatching);
+            }
+
             if (parsed.HasConditions)
             {
                 var names = new SearchNames(

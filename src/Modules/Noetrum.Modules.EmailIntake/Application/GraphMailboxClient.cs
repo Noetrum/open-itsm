@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -62,6 +63,32 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
 
         LogFetched(logger, mailbox.Key, messages.Count);
         return messages;
+    }
+
+    public async IAsyncEnumerable<MailboxFile> ReadFilesAsync(
+        MailboxOptions mailbox, string providerId, int maxBytes, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mailbox);
+        var path = $"{MailboxPath(mailbox)}/messages/{Uri.EscapeDataString(providerId)}/attachments";
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Settings(mailbox).BaseUrl, $"{path}?$select=id,name,contentType,size,isInline"));
+        using var response = await SendAsync(mailbox, request, cancellationToken);
+        var page = await ReadLimitedAsync<AttachmentPage>(response, MaxMessageBytes, cancellationToken)
+            ?? throw new HttpRequestException($"Microsoft Graph returned an oversized attachment list for mailbox '{mailbox.Key}'.");
+
+        foreach (var listed in (page.Value ?? []).Where(a => !string.IsNullOrEmpty(a.Id)))
+        {
+            // Links to files in OneDrive have no contents here. Attached messages do: the message as an .eml file.
+            var isMessage = listed.Type == "#microsoft.graph.itemAttachment";
+            if ((!isMessage && listed.Type != "#microsoft.graph.fileAttachment") || IntakeRules.IsDecoration(listed.IsInline, listed.ContentType, listed.Size))
+            {
+                continue;
+            }
+
+            var name = isMessage ? $"{listed.Name}.eml" : listed.Name ?? string.Empty;
+            using var fileRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(Settings(mailbox).BaseUrl, $"{path}/{Uri.EscapeDataString(listed.Id!)}/$value"));
+            using var fileResponse = await SendAsync(mailbox, fileRequest, cancellationToken);
+            yield return new MailboxFile(name, await ReadBytesAsync(fileResponse, maxBytes, cancellationToken));
+        }
     }
 
     public async Task MarkReadAsync(MailboxOptions mailbox, string providerId, CancellationToken cancellationToken)
@@ -139,7 +166,11 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
 
     /// <summary>Reads a JSON response of at most <paramref name="maxBytes"/>; null when it's bigger.</summary>
     private static async Task<T?> ReadLimitedAsync<T>(HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
-        where T : class
+        where T : class =>
+        await ReadBytesAsync(response, maxBytes, cancellationToken) is { } json ? JsonSerializer.Deserialize<T>(json, Json) : null;
+
+    /// <summary>Reads a response of at most <paramref name="maxBytes"/>; null when it's bigger.</summary>
+    private static async Task<byte[]?> ReadBytesAsync(HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
     {
         if (response.Content.Headers.ContentLength > maxBytes)
         {
@@ -160,8 +191,7 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
             buffer.Write(chunk, 0, read);
         }
 
-        buffer.Position = 0;
-        return await JsonSerializer.DeserializeAsync<T>(buffer, Json, cancellationToken);
+        return buffer.ToArray();
     }
 
     private static string TokenKey(MailboxOptions mailbox)
@@ -187,6 +217,11 @@ internal sealed partial class GraphMailboxClient(IHttpClientFactory httpClientFa
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
 
     private sealed record MessagePage(List<GraphMessage>? Value);
+
+    private sealed record AttachmentPage(List<GraphAttachment>? Value);
+
+    private sealed record GraphAttachment(
+        [property: JsonPropertyName("@odata.type")] string? Type, string? Id, string? Name, string? ContentType, long Size, bool IsInline);
 
     private sealed record GraphMessage(
         string? Id, string? InternetMessageId, string? Subject, GraphRecipient? From, GraphBody? Body, List<GraphHeader>? InternetMessageHeaders, DateTimeOffset? ReceivedDateTime);

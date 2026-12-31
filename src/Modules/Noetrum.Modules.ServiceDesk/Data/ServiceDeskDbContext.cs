@@ -32,6 +32,12 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Note> Notes => Set<Note>();
 
+    public DbSet<Attachment> Attachments => Set<Attachment>();
+
+    public DbSet<Watcher> Watchers => Set<Watcher>();
+
+    public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
+
     public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
 
     public DbSet<Approval> Approvals => Set<Approval>();
@@ -160,6 +166,36 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             // Ids are UUIDv7, so (work item, id) serves the journal newest first.
             note.HasIndex(n => new { n.WorkItemId, n.Id });
             note.HasOne<WorkItem>().WithMany().HasForeignKey(n => n.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Attachment>(file =>
+        {
+            file.ToTable("attachments");
+            file.HasKey(a => a.Id);
+            file.Property(a => a.Id).ValueGeneratedNever();
+            file.Property(a => a.FileName).HasMaxLength(Attachment.FileNameMaxLength);
+            file.Property(a => a.Sha256).HasMaxLength(64);
+            file.Property(a => a.Visibility).HasConversion<string>().HasMaxLength(32);
+            file.HasIndex(a => new { a.WorkItemId, a.Id });
+            file.HasOne<WorkItem>().WithMany().HasForeignKey(a => a.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Watcher>(watcher =>
+        {
+            watcher.ToTable("watchers");
+            watcher.HasKey(w => w.Id);
+            watcher.Property(w => w.Id).ValueGeneratedNever();
+            watcher.HasIndex(w => new { w.WorkItemId, w.PersonId }).IsUnique();
+            watcher.HasIndex(w => new { w.PersonId, w.WorkItemId });
+            watcher.HasOne<WorkItem>().WithMany().HasForeignKey(w => w.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AttachmentContent>(content =>
+        {
+            content.ToTable("attachment_contents");
+            content.HasKey(c => c.Id);
+            content.Property(c => c.Id).ValueGeneratedNever();
+            content.HasOne<Attachment>().WithOne().HasForeignKey<AttachmentContent>(c => c.Id).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Search text lives in stored generated columns so the domain model stays free of it. Only Postgres

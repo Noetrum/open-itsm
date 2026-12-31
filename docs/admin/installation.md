@@ -130,7 +130,7 @@ the setting.
 
 ### Settings changed in the app
 
-People with `system.manage` can change some limits under **Admin → Settings**, or through the API
+People with `system.manage` can change some limits and choices under **Admin → Settings**, or through the API
 (`/api/v1/settings`), without a restart:
 
 | Setting | Key | Default | Range |
@@ -141,11 +141,17 @@ People with `system.manage` can change some limits under **Admin → Settings**,
 | Days before expiry to send a reminder | `cmdb.expiry_reminder_days` | 30 | 0 (off) to 365 |
 | Work items per CSV export | `workitems.max_export_rows` | 5,000 | 1 to 25,000 |
 | Work items per bulk command | `workitems.max_command_items` | 200 | 1 to 500 |
+| Megabytes per attachment | `attachments.max_megabytes` | 10 | 1 to 25 |
+| Attachments per work item | `attachments.max_per_item` | 20 | 0 (off) to 200 |
+| [Watchers who can't open the ticket](email-and-alerts.md#outgoing-email) | `watchers.allow_without_access` | Off (0) | Off (0) or on (1) |
 | Incidents per alert per hour | `alerts.max_incidents_per_hour` | `Alerts__MaxIncidentsPerHour`, or 3 | 0 (off) to 1,000 |
 
 A value saved in the app wins over server configuration, and applies at once on every instance. **Reset to default**
 removes it, so server configuration applies again. Changes are in the audit log as `settings.setting`. Lowering a
-limit never removes anything: a ticket over the new limit keeps its links, but can't gain more.
+limit never removes anything: a ticket over the new limit keeps its links and files, but can't gain more.
+
+Attachments are kept in the database. Plan its disk space and backups for them, and check that a reverse proxy in front
+lets requests of the largest file size through.
 
 This needs `system.manage`, which is privileged; the built-in **Settings Admin** role holds just that.
 
@@ -197,6 +203,7 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | `Approvals__MaxReminders` | `3` | Reminders per stage; `0` turns them off |
 | `Approvals__ExpireAfter` | off | Expire a stage still waiting after this long |
 | `Alerts__MaxIncidentsPerHour` | `3` | Incidents one monitoring alert may open per hour; `0` turns the limit off. Can be [changed in the app](#settings-changed-in-the-app) |
+| `Attachments__BlockedExtensions` | programs and scripts, such as `.exe` | File name endings that can't be attached, separated by commas. Replaces the built-in list; empty refuses none |
 | `Cmdb__MaxRelationshipsPerItem` | `500` | Relationships per configuration item, unless [changed in the app](#settings-changed-in-the-app) |
 | `Cmdb__MaxLinksPerWorkItem` | `100` | Configuration items per work item, unless [changed in the app](#settings-changed-in-the-app) |
 | `Cmdb__RunExpiryReminders` | `true` | Send [expiry reminders](cmdb.md#expiry-reminders) from this process |

@@ -38,7 +38,7 @@ public sealed class BuiltInRoleTests
             role.Grants.Where(g => Catalog.TryGet(g.Permission, out var p) && p.IsScoped),
             g => Assert.Equal(PermissionScope.Own, g.Scope));
         Assert.Equal(
-            [KnowledgeRead, WorkItemsComment, WorkItemsCreate, WorkItemsRead],
+            [KnowledgeRead, WorkItemsAttach, WorkItemsComment, WorkItemsCreate, WorkItemsRead],
             role.Grants.Select(g => g.Permission).Distinct().Order(StringComparer.Ordinal));
     }
 

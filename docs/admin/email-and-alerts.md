@@ -18,6 +18,17 @@ Emails are queued and retried (`Notifications__Email__MaxAttempts`, default 6). 
 they get by email in their notification preferences. Sent and failed emails are deleted after
 `Notifications__Email__Retention` (default 14 days), since they hold addresses.
 
+People also hear about tickets they **watch**. They choose that on the ticket's page, where staff who may
+(`workitems.manage_watchers`) can add others. Watching never gives access: people who can't open a ticket can't be added, and those who
+lose access stop hearing about it. If someone who gets their role from a sign-in group can't be added after an upgrade, they need to
+sign in once first.
+
+To let staff add people who **can't open** a ticket, such as a requester's colleague, turn on **Watchers who can't open the ticket**
+under **Admin → Settings**. It's off by default, because it sends the ticket's title, status changes and public notes to people
+without access to it. They never get internal notes and still can't open the ticket; its link lets them stop watching.
+People who chose to watch a ticket themselves still stop hearing about it when they lose access. Turning the setting off stops
+these messages at once.
+
 ## Email intake
 
 Email intake turns mail sent to a service desk mailbox into tickets, and replies into notes on them. It reads unread
@@ -32,6 +43,11 @@ whose subject names one of the sender's open items becomes a public note on it (
 dropped); anything else raises a new item of the mailbox's default type, within the per-sender hourly limit
 (`EmailIntake__MaxMessagesPerSenderPerHour`, default 20). Senders are never told why mail was refused, so intake
 can't be used to bounce mail at third parties or to probe which addresses are known.
+
+Files sent along are kept with the ticket, where the requester sees them too, within the
+[limits on attachments](installation.md#settings-changed-in-the-app). The **Email intake log** names files that were left
+out, such as programs or ones that are too large. Small pictures in the text (up to 16 KB, mostly logos in
+signatures) are skipped. **Files aren't scanned for malware**, so keep that protection on in your mail system.
 
 ### Sender verification
 

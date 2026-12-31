@@ -11,7 +11,7 @@ export function SettingsPage() {
     <section className="mx-auto grid max-w-3xl gap-4">
       <div>
         <PageTitle>Settings <HelpLink topic="settings" /></PageTitle>
-        <p className="text-sm text-muted-foreground">Limits that apply to everyone, as soon as they&apos;re saved. Changes are recorded in the audit log.</p>
+        <p className="text-sm text-muted-foreground">Limits and choices that apply to everyone, as soon as they&apos;re saved. Changes are recorded in the audit log.</p>
       </div>
       <p role="status" className="text-muted-foreground empty:hidden">{settings.isPending ? "Loading…" : ""}</p>
       {settings.isError && (

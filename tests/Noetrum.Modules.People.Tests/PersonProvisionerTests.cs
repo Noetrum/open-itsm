@@ -46,13 +46,36 @@ public sealed class PersonProvisionerTests
     {
         await using var db = new PeopleDbContext(_options);
         var options = new StaticOptionsMonitor<PeopleOptions>(new PeopleOptions { ClaimSyncInterval = interval ?? TimeSpan.FromMinutes(5) });
-        return await new PersonProvisioner(db, _time, options, [new FakeClients(enabledClients)], NullLogger<PersonProvisioner>.Instance).EnsureAsync(profile, Ct);
+        var security = new StaticOptionsMonitor<SecurityOptions>(new SecurityOptions { GroupRoleMappings = { ["idp-agents"] = ["agent"], ["idp-desk"] = ["service_desk_manager"] } });
+        return await new PersonProvisioner(db, _time, options, security, [new FakeClients(enabledClients)], NullLogger<PersonProvisioner>.Instance).EnsureAsync(profile, Ct);
     }
 
     private sealed class FakeClients(string[] enabled) : IServiceClientSource
     {
         public ValueTask<ServiceClient?> FindAsync(string clientId, CancellationToken cancellationToken) =>
             ValueTask.FromResult(enabled.Contains(clientId) ? new ServiceClient(clientId, clientId, [], null) : null);
+    }
+
+    [Fact]
+    public async Task Sign_ins_remember_only_the_groups_that_give_roles()
+    {
+        async Task<List<string>> RoleGroups()
+        {
+            await using var db = new PeopleDbContext(_options);
+            return (await db.Persons.SingleAsync(Ct)).RoleGroups;
+        }
+
+        await SignIn(Profile(groups: ["idp-network", "idp-desk", "idp-agents"]), TimeSpan.Zero);
+        Assert.Equal(["idp-agents", "idp-desk"], await RoleGroups());
+
+        // An incomplete groups claim says nothing about what they lost.
+        await SignIn(Profile(complete: false), TimeSpan.Zero);
+        Assert.Equal(["idp-agents", "idp-desk"], await RoleGroups());
+
+        await SignIn(Profile(groups: ["idp-agents"]), TimeSpan.Zero);
+        Assert.Equal(["idp-agents"], await RoleGroups());
+        await SignIn(Profile(), TimeSpan.Zero);
+        Assert.Empty(await RoleGroups());
     }
 
     [Fact]

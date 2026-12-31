@@ -23,6 +23,7 @@ import { confirmAction } from "@/components/ui/confirm";
 import { DisclosureMenu, menuLink } from "@/components/DisclosureMenu";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/utils";
+import { saveBlob } from "@/lib/saveBlob";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 
 /** What a saved view of everything holds; the address leaves it out. */
@@ -42,12 +43,7 @@ function ExportButton({ filter, search, sort }: { filter: string | undefined; se
           setError(null);
           exportWorkItems(filter, search, sort)
             .then((blob) => {
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = `work-items-${toLocalInput(new Date().toISOString()).slice(0, 10)}.csv`;
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(url), 60_000);
+              saveBlob(blob, `work-items-${toLocalInput(new Date().toISOString()).slice(0, 10)}.csv`);
             })
             .catch((e: unknown) => setError(e instanceof Error ? e.message : "The export failed."))
             .finally(() => setBusy(false));
