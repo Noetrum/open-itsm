@@ -22,6 +22,7 @@ in each admin page's header).
 | [Microsoft Intune connector](intune-connector.md) | Syncing computers, phones and tablets from Microsoft Intune into the CMDB |
 | [Device agent](device-agent.md) | Keeping Windows, macOS and Linux computers current, wherever they are |
 | [Azure connector](azure-connector.md) | Keeping Azure virtual machines current in the CMDB |
+| [Jamf connector](jamf-connector.md) | Keeping Macs, iPhones and iPads managed in Jamf Pro current in the CMDB |
 | [Discovery collector](collector.md) | Finding network devices, Linux and Windows computers on your own network |
 | [Teams and Slack connector](chat-connector.md) | Posting ticket news to Microsoft Teams and Slack channels |
 | [Jira connector](jira-connector.md) | Sending tickets to other teams' Jira projects and following the issues |
