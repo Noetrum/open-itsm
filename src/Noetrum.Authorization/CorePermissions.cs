@@ -76,7 +76,7 @@ public sealed class CorePermissions : IPermissionSource
 
         new(CmdbRead, "View configuration items, their relationships and the work items they're linked to.", IsScoped: false),
         new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
-        new(CmdbDiscover, "Integrations only: report discovered devices, and which of them are gone. Gives no access to other configuration items.", IsScoped: false),
+        new(CmdbDiscover, "Integrations only: report discovered devices, the software on them, and which of them are gone. Gives no access to other configuration items.", IsScoped: false),
         new(AgentsEnrol, "Integrations only: enrol device agents, each with a key that reports only its own device. For enrolment keys, which must hold nothing else.", IsScoped: false),
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),

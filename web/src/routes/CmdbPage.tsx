@@ -26,6 +26,7 @@ import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { CiTable } from "@/cmdb/CiTable";
+import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
 import { canManageCmdb, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
@@ -112,27 +113,32 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <PageTitle>Configuration items</PageTitle>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            {canRunCommands && (
-              <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
-                Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
-              </Button>
-            )}
-            <Link to="/cmdb/import" className={buttonVariants({ variant: "outline" })}>
-              Import CSV
-            </Link>
-            <Link to="/cmdb/identification" className={buttonVariants({ variant: "outline" })}>
-              Identification rules
-            </Link>
-            <Link to="/cmdb/precedence" className={buttonVariants({ variant: "outline" })}>
-              Source precedence
-            </Link>
-            <Link to="/cmdb/new" className={linkButton}>
-              New item
-            </Link>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link to="/cmdb/software" className={buttonVariants({ variant: "outline" })}>
+            Software
+          </Link>
+          {canManage && (
+            <>
+              {canRunCommands && (
+                <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+                  Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
+                </Button>
+              )}
+              <Link to="/cmdb/import" className={buttonVariants({ variant: "outline" })}>
+                Import CSV
+              </Link>
+              <Link to="/cmdb/identification" className={buttonVariants({ variant: "outline" })}>
+                Identification rules
+              </Link>
+              <Link to="/cmdb/precedence" className={buttonVariants({ variant: "outline" })}>
+                Source precedence
+              </Link>
+              <Link to="/cmdb/new" className={linkButton}>
+                New item
+              </Link>
+            </>
+          )}
+        </div>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <SearchBox
@@ -490,6 +496,7 @@ export function CiPage({ id }: { id: string }) {
         </Card>
       )}
       <Relationships item={current} canManage={canManage} />
+      <InstalledSoftware id={id} />
       <LinkedWorkItems id={id} />
     </section>
   );

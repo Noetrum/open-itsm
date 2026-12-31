@@ -218,7 +218,7 @@ describe("Enrolled devices", () => {
   });
 
   it("can be found, blocked and released, after confirming", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(confirms, "confirmAction").mockResolvedValue(false);
     state.agents = [agent("a", "Active"), agent("b", "Blocked")];
     await renderWithRouter(<IntegrationClientPage clientId="erp" />);
 
@@ -229,7 +229,7 @@ describe("Enrolled devices", () => {
     expect(screen.queryByRole("button", { name: "Block PC b" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Block PC a" }));
     expect(call("blockAgent").mutate).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await userEvent.click(screen.getByRole("button", { name: "Block PC a" }));
     expect(call("blockAgent").mutate).toHaveBeenCalledWith("a");
     await userEvent.click(screen.getByRole("button", { name: "Release PC b" }));

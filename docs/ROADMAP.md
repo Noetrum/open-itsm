@@ -313,7 +313,7 @@ several ways and mixed per environment:
   installers and signed updates are still to come.
 - **Technology (decided):** the collector and agents are .NET single-file, cross-platform builds that
   share one discovery protocol over the public API. The protocol is built for hardware: devices are reported as
-  facts, with a permission that allows nothing else. Installed software is still to come.
+  facts, with a permission that allows nothing else, and so is the software installed on them.
 - **API connectors:** no agent at all, for fleets already managed elsewhere (Jamf, Configuration
   Manager, AWS, Azure, GCP, VMware). Intune and Entra come earlier, in Phase 4.
 - **Security:** every collector and every fleet of agents is a registered integration client with a network

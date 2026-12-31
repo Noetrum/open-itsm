@@ -758,6 +758,9 @@ the items they're about.
   - Send the current state, not a backlog: reports are applied as they arrive.
   - `GET /api/v1/discovery/devices` lists the caller's own devices, and `POST /api/v1/discovery/devices/missing` with
     `externalIds` records those that are gone. `"makeInactive": true` also makes them Inactive until they're reported again.
+  - `POST /api/v1/discovery/devices/software` with `{"externalId", "software": [{"name", "version", "publisher"}]}` replaces the list of
+    what's installed on one device the caller reported before, up to 10,000 entries. Send all of it each time. People read it at
+    `/api/v1/cmdb/items/{id}/software`, and by program at `/api/v1/cmdb/software`, with `cmdb.read`.
 - **Device agents.** Agents share their fleet's integration client, which holds `agents.enrol` and `cmdb.discover`:
   - `POST /api/v1/discovery/agents` with `{"externalId", "name"}` enrols a device. The caller's key must hold `agents.enrol` and
     nothing else. The answer has the device's own key once (`na_<prefix>_<secret>`) and its expiry.

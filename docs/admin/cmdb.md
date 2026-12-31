@@ -171,6 +171,18 @@ Noetrum's own [discovery collector](collector.md) works this way. For tools of y
 [feature reference](../../README.md) has the requests. Agents that run on the devices themselves each
 [enrol for a key of their own](integrations.md#device-agents), which reports only that device. Noetrum's own is the [device agent](device-agent.md).
 
+### Installed software
+
+A tool that reports a device can also report what's installed on it, with the same `cmdb.discover` permission. The device's page
+then lists it under **Installed software**, with the version, publisher and since when it was seen. **Configuration items → Software**
+lists every program with the number of devices that have it, and a program's page shows which devices have which version. Anyone who
+can read the CMDB can see this.
+
+- A device has one list. Each report replaces it, whichever integration sends it; source precedence doesn't apply.
+- Programs are told apart by name and publisher exactly as reported, so one that puts its version in its name appears once per version.
+- Retired items don't count. Items that are missing or inactive do, with what they last reported.
+- Changes to the list aren't in the audit log and don't send events.
+
 ### Identification rules
 
 When a sync sends an id it hasn't linked yet, **identification rules** (**Configuration items → Identification

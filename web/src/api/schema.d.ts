@@ -717,6 +717,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/{id}/software": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The software installed on the item, by name, as last reported. reportedAt is null when it never was. */
+        get: operations["ListConfigurationItemSoftware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/software": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Software installed on at least one configuration item that isn't retired, by name, with how many have it. q searches names and publishers. */
+        get: operations["ListSoftware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/software/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A program with its installed versions and how many configuration items have each. */
+        get: operations["GetSoftware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/software/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The configuration items that have a program, each once. version limits them to one version; empty means those whose version is unknown. */
+        get: operations["ListSoftwareConfigurationItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/items/{id}/commands/{key}": {
         parameters: {
             query?: never;
@@ -817,6 +885,23 @@ export interface paths {
         put?: never;
         /** Integrations only: report up to 100 devices as they are now. Each is created, updated, matched (an existing item found by identification rules) or failed (with errors), independently. What a report leaves out is kept, and facts the item's type has no field for are ignored. An agent's key can report its own device only. */
         post: operations["ReportDiscoveredDevices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discovery/devices/software": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrations only: replace the list of software installed on one device the calling integration reported before, up to 10,000 entries. An agent's key can report its own device only. */
+        post: operations["ReportDeviceSoftware"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3762,6 +3847,11 @@ export interface components {
             networkRole?: null | string;
             firmwareVersion?: null | string;
         };
+        DiscoveredSoftware: {
+            name: string;
+            version?: null | string;
+            publisher?: null | string;
+        };
         EnrolAgentRequest: {
             externalId: null | string;
             name: null | string;
@@ -4028,6 +4118,21 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        ItemSoftwareDto: {
+            /** Format: date-time */
+            reportedAt: null | string;
+            source: null | string;
+            items: components["schemas"]["ItemSoftwareEntry"][];
+        };
+        ItemSoftwareEntry: {
+            /** Format: uuid */
+            softwareId: string;
+            name: string;
+            publisher: null | string;
+            version: null | string;
+            /** Format: date-time */
+            firstSeenAt: string;
         };
         /** @description A JSON object with arbitrary properties. */
         JsonObject: {
@@ -4426,6 +4531,20 @@ export interface components {
             /** Format: double */
             attainmentPercent: null | number;
         };
+        ReportSoftwareRequest: {
+            externalId: string;
+            software: components["schemas"]["DiscoveredSoftware"][];
+        };
+        ReportSoftwareResponse: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: int32 */
+            installed: number;
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            removed: number;
+        };
         RequestApprovalRequest: {
             comment?: null | string;
         };
@@ -4639,6 +4758,48 @@ export interface components {
         SlaTimerKind: "Response" | "Resolution";
         /** @enum {unknown} */
         SlaTimerStatus: "Running" | "Paused" | "Met";
+        SoftwareDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            publisher: null | string;
+            /** Format: int32 */
+            devices: number;
+            versions: components["schemas"]["SoftwareVersionCount"][];
+        };
+        SoftwareDevice: {
+            /** Format: uuid */
+            itemId: string;
+            name: string;
+            typeKey: string;
+            status: components["schemas"]["CiStatus"];
+            version: null | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+        };
+        SoftwareDevicePage: {
+            items: components["schemas"]["SoftwareDevice"][];
+            /** Format: uuid */
+            next: null | string;
+        };
+        SoftwarePage: {
+            items: components["schemas"]["SoftwareSummary"][];
+            /** Format: uuid */
+            next: null | string;
+        };
+        SoftwareSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            publisher: null | string;
+            /** Format: int32 */
+            devices: number;
+        };
+        SoftwareVersionCount: {
+            version: null | string;
+            /** Format: int32 */
+            devices: number;
+        };
         SourcePrecedenceDto: {
             typeKey: string;
             declaredOn: null | string;
@@ -7420,6 +7581,172 @@ export interface operations {
             };
         };
     };
+    ListConfigurationItemSoftware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSoftwareDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSoftware: {
+        parameters: {
+            query?: {
+                q?: string;
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwarePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSoftware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwareDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSoftwareConfigurationItems: {
+        parameters: {
+            query?: {
+                version?: string;
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwareDevicePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RunConfigurationItemCommand: {
         parameters: {
             query?: never;
@@ -7814,6 +8141,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiBatchUpsertResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportDeviceSoftware: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSoftwareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSoftwareResponse"];
                 };
             };
             /** @description Bad Request */

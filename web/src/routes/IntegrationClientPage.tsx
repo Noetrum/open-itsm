@@ -504,8 +504,8 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
                         className="text-destructive"
                         aria-label={`Block ${a.name}`}
                         disabled={busy}
-                        onClick={() => {
-                          if (window.confirm(`Block ${a.name}? Its key stops at once, and it can't enrol again until you release it.`)) block.mutate(a.id);
+                        onClick={async () => {
+                          if (await confirmAction({ title: `Block ${a.name}?`, description: "Its key stops at once, and it can't enrol again until you release it.", action: "Block device" })) block.mutate(a.id);
                         }}
                       >
                         Block
@@ -516,8 +516,8 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
                       variant="ghost"
                       aria-label={`Release ${a.name}`}
                       disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(`Release ${a.name}? Its key stops at once, and it can enrol again. Its configuration item stays.`)) release.mutate(a.id);
+                      onClick={async () => {
+                        if (await confirmAction({ title: `Release ${a.name}?`, description: "Its key stops at once, and it can enrol again. Its configuration item stays.", action: "Release device" })) release.mutate(a.id);
                       }}
                     >
                       Release
