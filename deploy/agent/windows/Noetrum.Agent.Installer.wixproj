@@ -1,0 +1,18 @@
+<!-- The device agent's Windows installer. Build it with build-msi.ps1, on Windows: an MSI can't be written elsewhere. -->
+<Project Sdk="WixToolset.Sdk/7.0.1">
+
+  <PropertyGroup>
+    <OutputName>noetrum-agent</OutputName>
+    <InstallerPlatform Condition="'$(InstallerPlatform)' == ''">x64</InstallerPlatform>
+    <!-- Accepts WiX's Open Source Maintenance Fee terms: https://docs.firegiant.com/wix/osmf/ -->
+    <AcceptEula>wix7</AcceptEula>
+    <DefineConstants>$(DefineConstants);PackageVersion=$(PackageVersion)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- build-msi.ps1 puts the program and its licences here. -->
+    <BindPath Include="$(PayloadDirectory)" BindName="payload" />
+    <PackageReference Include="WixToolset.Util.wixext" />
+  </ItemGroup>
+
+</Project>
