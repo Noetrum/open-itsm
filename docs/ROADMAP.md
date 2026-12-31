@@ -315,7 +315,7 @@ several ways and mixed per environment:
   share one discovery protocol over the public API. The protocol is built for hardware: devices are reported as
   facts, with a permission that allows nothing else, and so is the software installed on them.
 - **API connectors:** no agent at all, for fleets already managed elsewhere (Jamf, Configuration
-  Manager, AWS, Azure, GCP, VMware). Built so far: Azure virtual machines, Jamf Pro and VMware vCenter. Intune and Entra come earlier, in Phase 4.
+  Manager, AWS, Azure, GCP, VMware). Built so far: AWS, Azure and Google Cloud virtual machines, Jamf Pro and VMware vCenter. Intune and Entra come earlier, in Phase 4.
 - **Security:** every collector and every fleet of agents is a registered integration client with a network
   allow list and a narrow discovery permission, and every device has a credential of its own. Scan credentials stay on
   premises and are never sent to the server. Agent builds and updates are signed, and the
