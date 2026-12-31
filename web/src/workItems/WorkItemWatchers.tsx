@@ -56,11 +56,35 @@ export function WorkItemWatchers({ workItemId, portal }: { workItemId: string; p
               <Label htmlFor={`watcher-${workItemId}`}>Add someone</Label>
               {/* Starts over once someone was added. */}
               <PersonPicker key={people?.length} id={`watcher-${workItemId}`} value={null} onChange={(person) => person && change.mutate({ watch: true, personId: person.id })} />
+              {watchers.data.canAddWithoutAccess && (
+                <p className="text-xs text-muted-foreground">
+                  You can also add people who can&apos;t open this ticket. They&apos;re sent its title, status changes and public notes.
+                </p>
+              )}
             </div>
           )}
         </>
       )}
       {change.error && <ErrorMessage>{Object.values(fieldErrors(change.error))[0] ?? change.error.message}</ErrorMessage>}
+    </Card>
+  );
+}
+
+/** For a ticket that can't be opened: lets someone who was made a watcher of it stop. Shows nothing to anyone else. */
+export function WatchingWithoutAccess({ workItemId }: { workItemId: string }) {
+  const watchers = useWorkItemWatchers(workItemId);
+  const change = useChangeWatcher(workItemId);
+  if (change.isSuccess) return <p role="status">You no longer watch this ticket.</p>;
+  if (!watchers.data?.watching) return null;
+
+  return (
+    <Card className="grid justify-items-start gap-3">
+      <p>You watch this ticket but can&apos;t open it. You may be sent its status changes and public notes.</p>
+      <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ watch: false })}>
+        <EyeOff aria-hidden="true" />
+        Stop watching
+      </Button>
+      {change.error && <ErrorMessage>{change.error.message}</ErrorMessage>}
     </Card>
   );
 }

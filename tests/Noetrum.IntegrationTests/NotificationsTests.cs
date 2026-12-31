@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Modules.Notifications.Application;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.Settings.Application;
 using Noetrum.Persistence.Outbox;
 using Noetrum.Testing;
 
@@ -200,6 +201,71 @@ public sealed class NotificationsTests : IClassFixture<PostgresFixture>, IDispos
         Assert.Equal(before, (await InboxAsync(formerAgent)).Items.Count);
         Assert.Equal(managerBefore, (await InboxAsync(formerManager)).Items.Count);
         Assert.Equal(NotificationKind.Replied, (await InboxAsync(requester)).Items[0].Kind);
+    }
+
+    [Fact]
+    public async Task People_without_access_hear_public_news_only_when_someone_added_them_and_the_setting_is_on()
+    {
+        _postgres.SkipIfUnavailable();
+        const string setting = "/api/v1/settings/watchers.allow_without_access";
+        async Task AllowAsync(int value)
+        {
+            var current = await Root.GetJsonAsync<SystemSettingDto>(setting);
+            Assert.Equal(HttpStatusCode.OK, (await Root.SendIfMatchAsync(HttpMethod.Put, setting, new { value }, current.Etag)).StatusCode);
+        }
+
+        async Task NoteAsync(string url, string body, string visibility)
+        {
+            Assert.Equal(HttpStatusCode.Created, (await DeskManager.PostAsync($"{url}/notes", new { body, visibility })).StatusCode);
+            await DrainAsync();
+        }
+
+        var requester = Person(Unique("req"));
+        var colleagueSubject = Unique("col");
+        var colleague = Person(colleagueSubject);
+        var colleagueId = await colleague.PersonIdAsync();
+        var formerSubject = Unique("mgr");
+        var created = await requester.PostAsync(WorkItems, new { typeKey = "incident", title = "Shared printer is down" });
+        var item = (await created.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!;
+        var url = $"{WorkItems}/{item.Id}";
+
+        // This manager follows the ticket by their own choice, then loses the role that let them open it.
+        Assert.Equal(HttpStatusCode.OK, (await Person(formerSubject, "itsm-desk-managers").PutAsync($"{url}/watching")).StatusCode);
+        var former = Person(formerSubject);
+        Assert.Equal(HttpStatusCode.NotFound, (await former.GetAsync(url)).StatusCode);
+
+        await AllowAsync(1);
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await DeskManager.PutAsync($"{url}/watchers/{colleagueId}")).StatusCode);
+            await DrainAsync();
+            Assert.Equal((NotificationKind.Watching, $"mia made you a watcher of {item.Number}"), Latest(await InboxAsync(colleague)));
+
+            await NoteAsync(url, "The toner supplier is unreliable", "Internal");
+            Assert.Single((await InboxAsync(colleague)).Items);
+
+            await NoteAsync(url, "A technician comes at noon", "Public");
+            Assert.Equal(2, (await InboxAsync(colleague)).Items.Count);
+            Assert.Empty((await InboxAsync(former)).Items);
+            await SendEmailsAsync();
+            Assert.Contains(_mail.Sent, m => m.To == $"{colleagueSubject}@example.test" && m.Body.Contains("A technician comes at noon", StringComparison.Ordinal));
+            Assert.DoesNotContain(_mail.Sent, m => m.To == $"{colleagueSubject}@example.test" && m.Body.Contains("toner", StringComparison.Ordinal));
+
+            // Once someone else chooses the former manager, they hear about it too.
+            var formerId = await former.PersonIdAsync();
+            Assert.Equal(HttpStatusCode.OK, (await DeskManager.PutAsync($"{url}/watchers/{formerId}")).StatusCode);
+            await NoteAsync(url, "He is running late", "Public");
+            Assert.Single((await InboxAsync(former)).Items);
+            Assert.Equal(3, (await InboxAsync(colleague)).Items.Count);
+        }
+        finally
+        {
+            await AllowAsync(0);
+        }
+
+        await NoteAsync(url, "Fixed", "Public");
+        Assert.Equal(3, (await InboxAsync(colleague)).Items.Count);
+        Assert.Single((await InboxAsync(former)).Items);
     }
 
     [Fact]

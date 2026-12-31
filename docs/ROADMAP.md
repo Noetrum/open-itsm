@@ -350,7 +350,7 @@ What people expect of a service desk from the first day, in the order planned.
 - **Attachments** on tickets (built), from the web app, the portal, the API and email. Kept in the database, behind an
   interface for other storage later. Malware scanning isn't included.
 - **Watchers** (built): people who follow a ticket and hear about it without being its requester or assignee. Only people
-  who can open the ticket. New files notify people too.
+  who can open the ticket, unless an administrator allows others. New files notify people too.
 - **Satisfaction surveys** when a ticket is resolved, with the results on the dashboard.
 - **Service announcements** in the portal and console, such as outages and planned maintenance.
 - **Automatic assignment** within a team, in turn or by open work.

@@ -23,6 +23,12 @@ People also hear about tickets they **watch**. They choose that on the ticket's 
 lose access stop hearing about it. If someone who gets their role from a sign-in group can't be added after an upgrade, they need to
 sign in once first.
 
+To let staff add people who **can't open** a ticket, such as a requester's colleague, turn on **Watchers who can't open the ticket**
+under **Admin → Settings**. It's off by default, because it sends the ticket's title, status changes and public notes to people
+without access to it. They never get internal notes and still can't open the ticket; its link lets them stop watching.
+People who chose to watch a ticket themselves still stop hearing about it when they lose access. Turning the setting off stops
+these messages at once.
+
 ## Email intake
 
 Email intake turns mail sent to a service desk mailbox into tickets, and replies into notes on them. It reads unread

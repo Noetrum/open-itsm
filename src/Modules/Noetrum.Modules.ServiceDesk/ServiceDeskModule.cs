@@ -31,6 +31,7 @@ public static class ServiceDeskModule
         services.AddSingleton(ServiceDeskSettings.CommandItems);
         services.AddSingleton(ServiceDeskSettings.AttachmentMegabytes);
         services.AddSingleton(ServiceDeskSettings.AttachmentsPerItem);
+        services.AddSingleton(ServiceDeskSettings.AllowWatchersWithoutAccess);
         services.TryAddScoped<IAttachmentStore, DatabaseAttachmentStore>();
         services.AddOptions<AttachmentOptions>()
             .BindConfiguration(AttachmentOptions.SectionName)
@@ -172,12 +173,12 @@ public static class ServiceDeskModule
 
         items.MapDelete("/{id:guid}/watching", WatcherEndpoints.StopWatching)
             .WithName("StopWatchingWorkItem")
-            .WithSummary("Stop following an item.")
+            .WithSummary("Stop following an item, including one you can't open but were made to follow.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapPut("/{id:guid}/watchers/{personId:guid}", WatcherEndpoints.Add)
             .WithName("AddWorkItemWatcher")
-            .WithSummary("Make someone else follow an item. They must be able to open it: following gives no access.")
+            .WithSummary("Make someone else follow an item. They must be able to open it, unless the system settings allow others: following gives no access.")
             .RequirePermission(CorePermissions.WorkItemsManageWatchers);
 
         items.MapDelete("/{id:guid}/watchers/{personId:guid}", WatcherEndpoints.Remove)

@@ -3,7 +3,7 @@ using Noetrum.Modules.Settings.Contracts;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
-/// <summary>Service desk limits administrators can change while the app runs.</summary>
+/// <summary>Service desk settings administrators can change while the app runs.</summary>
 internal static class ServiceDeskSettings
 {
     public const string MaxExportRows = "workitems.max_export_rows";
@@ -48,6 +48,18 @@ internal static class ServiceDeskSettings
         Minimum: 0,
         Maximum: 200,
         Default: () => 20);
+
+    public const string WatchersWithoutAccess = "watchers.allow_without_access";
+
+    /// <summary>Off unless an administrator decides otherwise, since it sends ticket content to people who can't open the ticket.</summary>
+    public static SystemSettingDefinition AllowWatchersWithoutAccess { get; } = new(
+        WatchersWithoutAccess,
+        "Watchers who can't open the ticket",
+        "Lets staff who choose a ticket's watchers add people who can't open it, such as a requester's colleague. Those people are sent its title, status changes and public notes, never internal ones, and still can't open it. Turning this off stops that at once.",
+        Minimum: 0,
+        Maximum: 1,
+        Default: () => 0,
+        IsSwitch: true);
 
     public const string MaxAlertIncidentsPerHour = "alerts.max_incidents_per_hour";
 

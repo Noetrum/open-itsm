@@ -2283,7 +2283,7 @@ export interface paths {
         /** Follow an item: you're notified of new notes and files you may see, and of status changes. */
         put: operations["WatchWorkItem"];
         post?: never;
-        /** Stop following an item. */
+        /** Stop following an item, including one you can't open but were made to follow. */
         delete: operations["StopWatchingWorkItem"];
         options?: never;
         head?: never;
@@ -2298,7 +2298,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Make someone else follow an item. They must be able to open it: following gives no access. */
+        /** Make someone else follow an item. They must be able to open it, unless the system settings allow others: following gives no access. */
         put: operations["AddWorkItemWatcher"];
         post?: never;
         /** Stop someone from following an item. */
@@ -5169,6 +5169,7 @@ export interface components {
             /** Format: int32 */
             maximum: number;
             isCustomized: boolean;
+            isSwitch: boolean;
             etag: string;
         };
         TimelineActorDto: {
@@ -5451,6 +5452,7 @@ export interface components {
             watching: boolean;
             people: null | components["schemas"]["PersonRefDto"][];
             canManage: boolean;
+            canAddWithoutAccess: boolean;
         };
         WebhookDeliveryDto: {
             /** Format: uuid */

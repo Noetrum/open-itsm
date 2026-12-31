@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
@@ -16,13 +16,15 @@ const links: SystemSetting = {
   minimum: 1,
   maximum: 1000,
   isCustomized: false,
+  isSwitch: false,
   etag: '"0"',
 };
 const rows: SystemSetting = { ...links, key: "workitems.max_export_rows", name: "Work items per CSV export", value: 9000, defaultValue: 5000, maximum: 25000, isCustomized: true, etag: '"7"' };
+const outsiders: SystemSetting = { ...links, key: "watchers.allow_without_access", name: "Watchers who can't open the ticket", value: 0, defaultValue: 0, minimum: 0, maximum: 1, isSwitch: true, etag: '"3"' };
 
 const state = vi.hoisted(() => ({ save: vi.fn(), reset: vi.fn(), saveError: null as Error | null }));
 vi.mock("@/api/queries", () => ({
-  useSystemSettings: () => ({ isPending: false, isError: false, data: [links, rows] }),
+  useSystemSettings: () => ({ isPending: false, isError: false, data: [links, rows, outsiders] }),
   useSaveSystemSetting: () => ({ mutate: state.save, reset: vi.fn(), isPending: false, error: state.saveError }),
   useResetSystemSetting: () => ({ mutate: state.reset, reset: vi.fn(), isPending: false, error: null }),
 }));
@@ -58,6 +60,17 @@ describe("SettingsPage", () => {
     expect(state.save).not.toHaveBeenCalled();
     expect(input).toBeInvalid();
     expect(input).toHaveAccessibleDescription(/Enter a whole number from 1 to 1000/);
+  });
+
+  it("offers on and off for a switch", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<SettingsPage />);
+    const choice = await screen.findByRole("combobox", { name: outsiders.name });
+    expect(choice).toHaveDisplayValue("Off");
+    expect(choice).toHaveAccessibleDescription(/The default is off\.$/);
+    await user.selectOptions(choice, "On");
+    await user.click(within(screen.getByRole("form", { name: outsiders.name })).getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledExactlyOnceWith({ key: outsiders.key, etag: '"3"', value: 1 });
   });
 
   it("offers a reset only for settings changed from their default", async () => {

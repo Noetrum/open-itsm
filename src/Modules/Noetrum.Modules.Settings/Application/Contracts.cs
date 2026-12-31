@@ -3,6 +3,7 @@ namespace Noetrum.Modules.Settings.Application;
 /// <param name="Value">The value in effect.</param>
 /// <param name="DefaultValue">What applies while no value is saved, from server configuration or built in.</param>
 /// <param name="IsCustomized">An administrator saved a value, which wins over the default.</param>
+/// <param name="IsSwitch">The setting is either on (1) or off (0).</param>
 /// <param name="Etag">Send it in If-Match to change or reset the setting.</param>
 public sealed record SystemSettingDto(
     string Key,
@@ -13,6 +14,7 @@ public sealed record SystemSettingDto(
     int Minimum,
     int Maximum,
     bool IsCustomized,
+    bool IsSwitch,
     string Etag);
 
 public sealed record UpdateSystemSettingRequest(int Value);

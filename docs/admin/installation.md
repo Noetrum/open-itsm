@@ -130,7 +130,7 @@ the setting.
 
 ### Settings changed in the app
 
-People with `system.manage` can change some limits under **Admin → Settings**, or through the API
+People with `system.manage` can change some limits and choices under **Admin → Settings**, or through the API
 (`/api/v1/settings`), without a restart:
 
 | Setting | Key | Default | Range |
@@ -143,6 +143,7 @@ People with `system.manage` can change some limits under **Admin → Settings**,
 | Work items per bulk command | `workitems.max_command_items` | 200 | 1 to 500 |
 | Megabytes per attachment | `attachments.max_megabytes` | 10 | 1 to 25 |
 | Attachments per work item | `attachments.max_per_item` | 20 | 0 (off) to 200 |
+| [Watchers who can't open the ticket](email-and-alerts.md#outgoing-email) | `watchers.allow_without_access` | Off (0) | Off (0) or on (1) |
 | Incidents per alert per hour | `alerts.max_incidents_per_hour` | `Alerts__MaxIncidentsPerHour`, or 3 | 0 (off) to 1,000 |
 
 A value saved in the app wins over server configuration, and applies at once on every instance. **Reset to default**

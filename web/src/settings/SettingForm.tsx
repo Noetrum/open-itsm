@@ -5,7 +5,7 @@ import { useResetSystemSetting, useSaveSystemSetting, type SystemSetting } from 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { parseSetting } from "./settingModel";
@@ -42,17 +42,27 @@ export function SettingForm({ setting }: { setting: SystemSetting }) {
         }}
       >
         <FormRow id={id} label={setting.name} message={message}>
-          <Input
-            id={id}
-            className="max-w-40"
-            inputMode="numeric"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            {...invalidProps(id, message, `${id}-hint`)}
-          />
+          {setting.isSwitch ? (
+            <Select id={id} className="max-w-40" value={text} onChange={(event) => setText(event.target.value)} {...invalidProps(id, message, `${id}-hint`)}>
+              <option value="0">Off</option>
+              <option value="1">On</option>
+            </Select>
+          ) : (
+            <Input
+              id={id}
+              className="max-w-40"
+              inputMode="numeric"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              {...invalidProps(id, message, `${id}-hint`)}
+            />
+          )}
         </FormRow>
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {setting.description} From {setting.minimum} to {setting.maximum}; the default is {setting.defaultValue}.
+          {setting.description}{" "}
+          {setting.isSwitch
+            ? `The default is ${setting.defaultValue === 0 ? "off" : "on"}.`
+            : `From ${setting.minimum} to ${setting.maximum}; the default is ${setting.defaultValue}.`}
         </p>
         {general && (
           <p role="alert" className="text-sm text-destructive">

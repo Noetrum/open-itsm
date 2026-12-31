@@ -2,16 +2,16 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
-import { WorkItemWatchers } from "./WorkItemWatchers";
+import { WatchingWithoutAccess, WorkItemWatchers } from "./WorkItemWatchers";
 
 const { change, state } = vi.hoisted(() => ({
   change: vi.fn(),
-  state: { watchers: { watching: false, people: null as null | { id: string; displayName: string }[], canManage: false }, error: null as null | Error },
+  state: { watchers: { watching: false, people: null as null | { id: string; displayName: string }[], canManage: false, canAddWithoutAccess: false }, stopped: false, error: null as null | Error },
 }));
 
 vi.mock("@/api/queries", () => ({
   useWorkItemWatchers: () => ({ isPending: false, isError: false, data: state.watchers }),
-  useChangeWatcher: () => ({ mutate: change, isPending: false, error: state.error }),
+  useChangeWatcher: () => ({ mutate: change, isPending: false, isSuccess: state.stopped, error: state.error }),
   usePeopleSearch: (text: string) => ({ isPending: false, isError: false, data: text ? [{ id: "p-2", displayName: "Bo", isActive: true }] : [] }),
   useMe: () => ({ data: { permissions: [{ permission: "people.read" }] } }),
 }));
@@ -19,7 +19,8 @@ vi.mock("@/api/queries", () => ({
 describe("WorkItemWatchers", () => {
   beforeEach(() => {
     change.mockReset();
-    state.watchers = { watching: false, people: null, canManage: false };
+    state.watchers = { watching: false, people: null, canManage: false, canAddWithoutAccess: false };
+    state.stopped = false;
     state.error = null;
   });
 
@@ -36,7 +37,7 @@ describe("WorkItemWatchers", () => {
   });
 
   it("lets those who may choose who else watches", async () => {
-    state.watchers = { watching: false, people: [{ id: "p-1", displayName: "Ann" }], canManage: true };
+    state.watchers = { watching: false, people: [{ id: "p-1", displayName: "Ann" }], canManage: true, canAddWithoutAccess: false };
     render(<WorkItemWatchers workItemId="i-1" portal={false} />);
     await userEvent.click(screen.getByRole("button", { name: "Remove Ann as a watcher" }));
     expect(change).toHaveBeenLastCalledWith({ watch: false, personId: "p-1" });
@@ -47,7 +48,7 @@ describe("WorkItemWatchers", () => {
   });
 
   it("starts over after adding someone, and says why someone can't be added", async () => {
-    state.watchers = { watching: false, people: [], canManage: true };
+    state.watchers = { watching: false, people: [], canManage: true, canAddWithoutAccess: false };
     const { rerender } = render(<WorkItemWatchers workItemId="i-1" portal={false} />);
     await userEvent.type(screen.getByLabelText("Add someone"), "bo{Enter}");
     expect(await screen.findByText("Bo")).toBeInTheDocument();
@@ -65,12 +66,35 @@ describe("WorkItemWatchers", () => {
   });
 
   it("shows only your own choice in the portal, and why a change was refused", () => {
-    state.watchers = { watching: true, people: [{ id: "p-1", displayName: "Ann" }], canManage: true };
+    state.watchers = { watching: true, people: [{ id: "p-1", displayName: "Ann" }], canManage: true, canAddWithoutAccess: false };
     state.error = new Error("At most 50 people can follow a work item.");
     render(<WorkItemWatchers workItemId="i-1" portal />);
     expect(screen.getByRole("button", { name: "Stop watching" })).toBeInTheDocument();
     expect(screen.queryByText("Ann")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Add someone")).not.toBeInTheDocument();
     expect(screen.getByText("At most 50 people can follow a work item.")).toBeInTheDocument();
+  });
+
+  it("says when people who can't open the ticket may be added", () => {
+    state.watchers = { watching: false, people: [], canManage: true, canAddWithoutAccess: false };
+    const { rerender } = render(<WorkItemWatchers workItemId="i-1" portal={false} />);
+    expect(screen.queryByText(/people who can't open this ticket/)).not.toBeInTheDocument();
+    state.watchers = { ...state.watchers, canAddWithoutAccess: true };
+    rerender(<WorkItemWatchers workItemId="i-1" portal={false} />);
+    expect(screen.getByText(/people who can't open this ticket/)).toBeInTheDocument();
+  });
+
+  it("lets a watcher who can't open the ticket stop, and shows others nothing", async () => {
+    const { container, rerender } = render(<WatchingWithoutAccess workItemId="i-1" />);
+    expect(container).toBeEmptyDOMElement();
+
+    state.watchers = { ...state.watchers, watching: true };
+    rerender(<WatchingWithoutAccess workItemId="i-1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Stop watching" }));
+    expect(change).toHaveBeenLastCalledWith({ watch: false });
+
+    state.stopped = true;
+    rerender(<WatchingWithoutAccess workItemId="i-1" />);
+    expect(screen.getByRole("status")).toHaveTextContent("You no longer watch this ticket.");
   });
 });

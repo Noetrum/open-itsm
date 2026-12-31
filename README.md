@@ -630,6 +630,9 @@ People can follow a work item and hear about it (see [Notifications](#notificati
   their own and their groups' items, Service Desk Managers for all. At most 50 people can follow an item.
 - **Following gives no access.** Only people who can open the item can be added, and each is checked again whenever
   there's something to tell: someone who has lost access hears nothing until they have it back.
+- With the `watchers.allow_without_access` [setting](#system-settings) on, those who may add others can add people who can't open
+  the item. They're told about status changes and public notes and files, and can stop with `DELETE …/watching`. People who
+  chose to follow an item themselves still hear nothing once they lose access to it.
 - Search for `watcher:me` to list the items you follow. It works for yourself only.
 
 People aren't signed in when they're notified, so each sign-in records which of their identity provider groups give them roles
@@ -942,7 +945,7 @@ are returned, and `groupCount` says how many there are. **Group by** on the Work
 
 ## System settings
 
-`GET /api/v1/settings` (`system.manage`) lists the limits that can change while the app runs, with their values,
+`GET /api/v1/settings` (`system.manage`) lists the limits and switches (`isSwitch`, 1 is on) that can change while the app runs, with their values,
 defaults and allowed ranges. `PUT /api/v1/settings/{key}` with `{ "value": 200 }` saves a value and `DELETE` resets it to
 the default; both need the setting's ETag in `If-Match`. A saved value wins over server configuration. It's read from
 the database whenever it's needed, so a change applies at once on every instance. Changes are audited as `settings.setting`.

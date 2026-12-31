@@ -66,7 +66,7 @@ internal sealed partial class NotificationOutboxHandler(
         }
 
         var item = Facts(snapshot);
-        var plan = NotificationPlanner.Plan(evt, item, Watched.Contains(evt.Type) ? await watchers.GetReadersAsync(item.Id, cancellationToken) : []);
+        var plan = NotificationPlanner.Plan(evt, item, Watched.Contains(evt.Type) ? await watchers.GetRecipientsAsync(item.Id, cancellationToken) : []);
         var planned = plan.People.ToList();
         string? groupName = null;
         if (item.GroupId is { } groupId)

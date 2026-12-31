@@ -15,7 +15,16 @@ public sealed class Watcher(Guid id, Guid workItemId, Guid personId, Guid addedB
     public Guid PersonId { get; private init; } = personId;
 
     /// <summary>The watcher, or whoever added them.</summary>
-    public Guid AddedById { get; private init; } = addedById;
+    public Guid AddedById { get; private set; } = addedById;
+
+    /// <summary>
+    /// Someone else chose them. Only then may they hear about an item they can't open: choosing to follow it yourself
+    /// ends with your access.
+    /// </summary>
+    public bool WasAddedByOthers => AddedById != PersonId;
 
     public DateTimeOffset CreatedAt { get; private init; } = createdAt;
+
+    /// <summary>Records that someone else now chose a person who followed the item by themselves.</summary>
+    public void ChosenBy(Guid personId) => AddedById = personId;
 }

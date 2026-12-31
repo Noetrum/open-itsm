@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Modules.Settings.Application;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -90,5 +91,44 @@ public sealed class WatcherTests : IClassFixture<PostgresFixture>, IDisposable
         var added = await ReadAsync<WatchersDto>(await DeskManager.PutAsync($"{url}/watchers/{await OtherManager.PersonIdAsync()}"));
         Assert.Equal((false, true, 1), (added.Watching, added.CanManage, added.People!.Count));
         Assert.Empty((await ReadAsync<WatchersDto>(await DeskManager.DeleteAsync($"{url}/watchers/{await OtherManager.PersonIdAsync()}"))).People!);
+    }
+
+    [Fact]
+    public async Task People_without_access_can_be_added_only_while_the_setting_is_on()
+    {
+        _postgres.SkipIfUnavailable();
+        const string setting = "/api/v1/settings/watchers.allow_without_access";
+        var root = new ApiClient(_http!, IntegrationFactory.RootSubject);
+        var bobId = await Bob.PersonIdAsync();
+        var url = $"{WorkItems}/{(await AlicesTicketAsync()).Id}";
+        Assert.False((await DeskManager.GetJsonAsync<WatchersDto>($"{url}/watchers")).CanAddWithoutAccess);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PutAsync($"{url}/watchers/{bobId}")).StatusCode);
+
+        var off = await root.GetJsonAsync<SystemSettingDto>(setting);
+        Assert.Equal((true, 0), (off.IsSwitch, off.Value));
+        Assert.Equal(HttpStatusCode.OK, (await root.SendIfMatchAsync(HttpMethod.Put, setting, new { value = 1 }, off.Etag)).StatusCode);
+        try
+        {
+            Assert.True((await DeskManager.GetJsonAsync<WatchersDto>($"{url}/watchers")).CanAddWithoutAccess);
+            Assert.False((await Alice.GetJsonAsync<WatchersDto>($"{url}/watchers")).CanAddWithoutAccess);
+
+            // It lets staff add them, not people add themselves, and still only people who exist.
+            Assert.Equal(HttpStatusCode.NotFound, (await Bob.PutAsync($"{url}/watching")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PutAsync($"{url}/watchers/{Guid.NewGuid()}")).StatusCode);
+            Assert.Equal(bobId, Assert.Single((await ReadAsync<WatchersDto>(await DeskManager.PutAsync($"{url}/watchers/{bobId}"))).People!).Id);
+        }
+        finally
+        {
+            var on = await root.GetJsonAsync<SystemSettingDto>(setting);
+            await root.SendIfMatchAsync(HttpMethod.Delete, setting, null, on.Etag);
+        }
+
+        // They see that they follow it and can stop, whatever the setting says now, and nothing else.
+        Assert.Equal(new WatchersDto(true, null, false, false), await Bob.GetJsonAsync<WatchersDto>($"{url}/watchers"));
+        Assert.Equal(HttpStatusCode.NotFound, (await Bob.GetAsync(url)).StatusCode);
+        Assert.Empty((await Bob.GetJsonAsync<WorkItemPage>($"{WorkItems}?q=watcher:me")).Items);
+        Assert.Equal(new WatchersDto(false, null, false, false), await ReadAsync<WatchersDto>(await Bob.DeleteAsync($"{url}/watching")));
+        Assert.Equal(HttpStatusCode.NotFound, (await Bob.DeleteAsync($"{url}/watching")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Bob.GetAsync($"{url}/watchers")).StatusCode);
     }
 }

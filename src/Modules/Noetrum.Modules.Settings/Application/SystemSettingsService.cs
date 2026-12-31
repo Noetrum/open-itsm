@@ -138,6 +138,7 @@ public sealed partial class SystemSettingsService(SettingsDbContext db, SystemSe
         definition.Minimum,
         definition.Maximum,
         saved is not null,
+        definition.IsSwitch,
         EntityTag.Format(saved?.Version ?? NotSaved));
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Setting {SettingKey} changed from {OldValue} to {NewValue}")]

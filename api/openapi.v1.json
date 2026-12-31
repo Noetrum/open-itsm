@@ -10828,7 +10828,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Stop following an item.",
+        "summary": "Stop following an item, including one you can\u0027t open but were made to follow.",
         "operationId": "StopWatchingWorkItem",
         "parameters": [
           {
@@ -10880,7 +10880,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Make someone else follow an item. They must be able to open it: following gives no access.",
+        "summary": "Make someone else follow an item. They must be able to open it, unless the system settings allow others: following gives no access.",
         "operationId": "AddWorkItemWatcher",
         "parameters": [
           {
@@ -23710,6 +23710,7 @@
           "minimum",
           "maximum",
           "isCustomized",
+          "isSwitch",
           "etag"
         ],
         "type": "object",
@@ -23740,6 +23741,9 @@
             "format": "int32"
           },
           "isCustomized": {
+            "type": "boolean"
+          },
+          "isSwitch": {
             "type": "boolean"
           },
           "etag": {
@@ -24910,7 +24914,8 @@
         "required": [
           "watching",
           "people",
-          "canManage"
+          "canManage",
+          "canAddWithoutAccess"
         ],
         "type": "object",
         "properties": {
@@ -24927,6 +24932,9 @@
             }
           },
           "canManage": {
+            "type": "boolean"
+          },
+          "canAddWithoutAccess": {
             "type": "boolean"
           }
         }

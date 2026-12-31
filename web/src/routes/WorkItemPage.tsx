@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useWorkItemSla, type TimelineFilter } from "@/api/queries";
-import type { ResolvedType, WorkItem } from "@/api/client";
+import { ApiError, type ResolvedType, type WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CatalogAnswers } from "@/catalog/CatalogAnswers";
@@ -18,7 +18,7 @@ import { WorkItemEditor } from "@/workItems/WorkItemEditor";
 import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemAttachments } from "@/workItems/WorkItemAttachments";
-import { WorkItemWatchers } from "@/workItems/WorkItemWatchers";
+import { WatchingWithoutAccess, WorkItemWatchers } from "@/workItems/WorkItemWatchers";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
@@ -129,7 +129,10 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   if (item.isPending) return <Loading />;
   if (item.isError) {
     return (
-      <ErrorMessage onRetry={() => void item.refetch()}>{item.error.message}</ErrorMessage>
+      <div className="grid gap-4">
+        <ErrorMessage onRetry={() => void item.refetch()}>{item.error.message}</ErrorMessage>
+        {item.error instanceof ApiError && item.error.status === 404 && <WatchingWithoutAccess workItemId={id} />}
+      </div>
     );
   }
 

@@ -165,7 +165,8 @@ public sealed record WorkItemQuery(
 /// <param name="Watching">Whether the caller follows the item.</param>
 /// <param name="People">Everyone who follows it; null without <c>workitems.read_internal</c> on the item.</param>
 /// <param name="CanManage">May add and remove others.</param>
-public sealed record WatchersDto(bool Watching, IReadOnlyList<PersonRefDto>? People, bool CanManage);
+/// <param name="CanAddWithoutAccess">Those others may be people who can't open the item.</param>
+public sealed record WatchersDto(bool Watching, IReadOnlyList<PersonRefDto>? People, bool CanManage, bool CanAddWithoutAccess);
 
 /// <param name="By">The field the items are grouped by.</param>
 /// <param name="Total">Every matching item, including those in groups left out.</param>

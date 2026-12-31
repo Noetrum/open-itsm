@@ -5,6 +5,7 @@ using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Modules.Settings.Contracts;
 using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
@@ -16,7 +17,9 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// <list type="bullet">
 /// <item>Anyone who can read an item may follow it, and stop.</item>
 /// <item><c>workitems.read_internal</c> on the item shows who else follows it.</item>
-/// <item><c>workitems.manage_watchers</c> on the item adds and removes others, but only people who can read it themselves.</item>
+/// <item><c>workitems.manage_watchers</c> on the item adds and removes others, but only people who can read it themselves,
+/// unless the <see cref="ServiceDeskSettings.WatchersWithoutAccess"/> setting is on.</item>
+/// <item>Someone who follows an item they can't read may see that they do, and stop.</item>
 /// </list>
 /// </summary>
 public sealed partial class WatcherService(
@@ -24,13 +27,19 @@ public sealed partial class WatcherService(
     WorkItemService workItems,
     IDirectory directory,
     IPersonPermissions permissions,
+    ISystemSettings settings,
     TimeProvider timeProvider,
     ILogger<WatcherService> logger) : IWorkItemWatchers
 {
     public async Task<WorkItemResult<WatchersDto>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var (actor, item) = await ReadAsync(id, cancellationToken);
-        return item is null ? WorkItemError.NotFound : await ToDtoAsync(actor, item, cancellationToken);
+        if (item is not null)
+        {
+            return await ToDtoAsync(actor, item, cancellationToken);
+        }
+
+        return await FollowsAsync(actor, id, cancellationToken) ? WithoutAccess(watching: true) : WorkItemError.NotFound;
     }
 
     public async Task<WorkItemResult<WatchersDto>> WatchAsync(Guid id, CancellationToken cancellationToken)
@@ -52,7 +61,7 @@ public sealed partial class WatcherService(
     public async Task<WorkItemResult<WatchersDto>> StopWatchingAsync(Guid id, CancellationToken cancellationToken)
     {
         var (actor, item) = await ReadAsync(id, cancellationToken);
-        if (item is null)
+        if (item is null && !await FollowsAsync(actor, id, cancellationToken))
         {
             return WorkItemError.NotFound;
         }
@@ -62,7 +71,7 @@ public sealed partial class WatcherService(
             await RemoveCoreAsync(id, me, cancellationToken);
         }
 
-        return await ToDtoAsync(actor, item, cancellationToken);
+        return item is null ? WithoutAccess(watching: false) : await ToDtoAsync(actor, item, cancellationToken);
     }
 
     public async Task<WorkItemResult<WatchersDto>> AddAsync(Guid id, Guid personId, CancellationToken cancellationToken)
@@ -84,7 +93,7 @@ public sealed partial class WatcherService(
             return WorkItemError.Invalid("personId", "Choose an active person.");
         }
 
-        if (!(await ReadersAsync(item, [personId], cancellationToken)).Any())
+        if ((await ReadersAsync(item, [personId], cancellationToken)).Count == 0 && !await AllowsWithoutAccessAsync(cancellationToken))
         {
             return WorkItemError.Invalid("personId", "This person can't open the work item, so they can't follow it. Someone who never signed in may need to do that once first.");
         }
@@ -110,13 +119,34 @@ public sealed partial class WatcherService(
         return await ToDtoAsync(actor, item, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<WatcherSnapshot>> GetReadersAsync(Guid workItemId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WatcherSnapshot>> GetRecipientsAsync(Guid workItemId, CancellationToken cancellationToken)
     {
-        var people = await db.Watchers.AsNoTracking().Where(w => w.WorkItemId == workItemId).OrderBy(w => w.Id).Select(w => w.PersonId).ToListAsync(cancellationToken);
-        return people.Count > 0 && await db.WorkItems.AsNoTracking().SingleOrDefaultAsync(w => w.Id == workItemId, cancellationToken) is { } item
-            ? await ReadersAsync(item, people, cancellationToken)
-            : [];
+        var watchers = await db.Watchers.AsNoTracking().Where(w => w.WorkItemId == workItemId).OrderBy(w => w.Id).ToListAsync(cancellationToken);
+        if (watchers.Count == 0 || await db.WorkItems.AsNoTracking().SingleOrDefaultAsync(w => w.Id == workItemId, cancellationToken) is not { } item)
+        {
+            return [];
+        }
+
+        var readers = await ReadersAsync(item, [.. watchers.Select(w => w.PersonId)], cancellationToken);
+        var reading = readers.Select(r => r.PersonId).ToHashSet();
+        var others = watchers.Where(w => w.WasAddedByOthers && !reading.Contains(w.PersonId)).Select(w => w.PersonId).ToList();
+        if (others.Count == 0 || !await AllowsWithoutAccessAsync(cancellationToken))
+        {
+            return readers;
+        }
+
+        var people = await directory.GetPeopleAsync(others, cancellationToken);
+        return [.. readers, .. others.Where(id => IsActivePerson(people.GetValueOrDefault(id))).Select(id => new WatcherSnapshot(id, ReadsInternal: false))];
     }
+
+    private async Task<bool> AllowsWithoutAccessAsync(CancellationToken cancellationToken) =>
+        await settings.GetAsync(ServiceDeskSettings.WatchersWithoutAccess, cancellationToken) != 0;
+
+    private async Task<bool> FollowsAsync(Actor actor, Guid id, CancellationToken cancellationToken) =>
+        actor.PersonId is { } me && await db.Watchers.AnyAsync(w => w.WorkItemId == id && w.PersonId == me, cancellationToken);
+
+    /// <summary>All that someone who can't read the item gets to know: whether they follow it themselves.</summary>
+    private static WatchersDto WithoutAccess(bool watching) => new(watching, null, CanManage: false, CanAddWithoutAccess: false);
 
     private async Task<IReadOnlyList<WatcherSnapshot>> ReadersAsync(WorkItem item, IReadOnlyCollection<Guid> people, CancellationToken cancellationToken)
     {
@@ -141,13 +171,21 @@ public sealed partial class WatcherService(
     }
 
     private async Task<bool> IsActivePersonAsync(Guid id, CancellationToken cancellationToken) =>
-        (await directory.GetPeopleAsync([id], cancellationToken)).GetValueOrDefault(id) is { IsActive: true, Kind: PersonKind.Person };
+        IsActivePerson((await directory.GetPeopleAsync([id], cancellationToken)).GetValueOrDefault(id));
 
-    /// <summary>Adds someone, or does nothing when they already follow the item.</summary>
+    private static bool IsActivePerson(PersonInfo? person) => person is { IsActive: true, Kind: PersonKind.Person };
+
+    /// <summary>Adds someone. When they already follow the item, that only records that someone else chose them.</summary>
     private async Task<WorkItemError?> AddCoreAsync(WorkItem item, Guid personId, Guid addedBy, CancellationToken cancellationToken)
     {
-        if (await db.Watchers.AnyAsync(w => w.WorkItemId == item.Id && w.PersonId == personId, cancellationToken))
+        if (await db.Watchers.SingleOrDefaultAsync(w => w.WorkItemId == item.Id && w.PersonId == personId, cancellationToken) is { } existing)
         {
+            if (!existing.WasAddedByOthers && personId != addedBy)
+            {
+                existing.ChosenBy(addedBy);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             return null;
         }
 
@@ -195,16 +233,18 @@ public sealed partial class WatcherService(
         var ids = await db.Watchers.AsNoTracking().Where(w => w.WorkItemId == item.Id).Select(w => w.PersonId).ToListAsync(cancellationToken);
         var watching = actor.PersonId is { } me && ids.Contains(me);
         var canManage = actor.PersonId is not null && WorkItemAccess.Allows(actor, CorePermissions.WorkItemsManageWatchers, item);
+        var canAddWithoutAccess = canManage && await AllowsWithoutAccessAsync(cancellationToken);
         if (!WorkItemAccess.Allows(actor, CorePermissions.WorkItemsReadInternal, item))
         {
-            return new WatchersDto(watching, null, canManage);
+            return new WatchersDto(watching, null, canManage, canAddWithoutAccess);
         }
 
         var people = await directory.GetPeopleAsync(ids, cancellationToken);
         return new WatchersDto(
             watching,
             [.. ids.Select(id => new PersonRefDto(id, people.TryGetValue(id, out var p) ? p.DisplayName : "Unknown person")).OrderBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase)],
-            canManage);
+            canManage,
+            canAddWithoutAccess);
     }
 
     [LoggerMessage(EventId = 4210, Level = LogLevel.Information, Message = "Person {PersonId} now watches work item {WorkItemId}")]
