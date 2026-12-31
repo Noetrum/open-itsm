@@ -13,9 +13,9 @@ const forbidden = new Set(["title", "description"]);
 
 /**
  * Parses the patch text an admin typed: a JSON object without title or description, non-empty unless the command
- * has a note (a note-only command such as "Chased the vendor").
+ * has a note (a note-only command such as "Chased the vendor"). `withText` allows the title and description too.
  */
-export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolean } = {}): { patch: Record<string, unknown> } | { error: string } {
+export function parsePatch(text: string, { hasNote = false, withText = false }: { hasNote?: boolean; withText?: boolean } = {}): { patch: Record<string, unknown> } | { error: string } {
   if (hasNote && text.trim() === "") return { patch: {} };
   let value: unknown;
   try {
@@ -26,7 +26,7 @@ export function parsePatch(text: string, { hasNote = false }: { hasNote?: boolea
   if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: "Enter a JSON object of fields to set." };
   const keys = Object.keys(value);
   if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the command a note." };
-  const blocked = keys.filter((k) => forbidden.has(k));
+  const blocked = withText ? [] : keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
   if (JSON.stringify(value).length > workItemCommandLimits.patch) return { error: `At most ${workItemCommandLimits.patch} characters of JSON.` };

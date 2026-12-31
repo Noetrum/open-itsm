@@ -86,6 +86,12 @@ Every item is edited as you, with its type's rules, and shows in the audit log l
 command are skipped and listed with the reason. A run changes at most 200 items
 ([a setting](installation.md#settings-changed-in-the-app)).
 
+## Bulk update
+
+To set fields on many items once, without defining a command, search for them and select **Bulk update**. Choose the type,
+which decides the fields on offer, add the fields and their values (or tick **Clear this field**), and select **Check** to see what
+would change before confirming. CMDB Managers can use it; the limit and the handling of refused and synced items are those of commands.
+
 ## Relationships
 
 Relationships read "source *kind* target": an application **runs on** a server, a service **depends on** a

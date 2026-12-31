@@ -146,6 +146,9 @@ A command belongs to a type and is offered on that type and its derived types. I
 title and description. It runs as the agent clicking it, with their permissions, rules and lifecycle, so a command
 never grants anything: if the agent couldn't make the change by hand, the command fails the same way.
 
+For a one-off change, nobody needs to define a command: agents select **Bulk update** on the Work items page and choose the
+fields there.
+
 Under **Roles**, tick the roles that may see and run a command, for example Team Lead and Service Desk Manager for
 *Declare a major incident*. With none ticked, everyone who can edit the ticket can run it. Roles limit the command,
 not the edit: someone who can change a ticket can still make the same change by hand. If every ticked role is later

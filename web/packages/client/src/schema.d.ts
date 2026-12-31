@@ -785,6 +785,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/bulk-update/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of the chosen items, or of those the list's conditions match, a bulk update of this type can change. Changes nothing. */
+        post: operations["PreviewConfigurationItemBulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the same fields on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. Items that refuse it are skipped and say why; the others still change. */
+        post: operations["BulkUpdateConfigurationItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/items/{id}/commands/{key}": {
         parameters: {
             query?: never;
@@ -2238,6 +2272,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/bulk-update/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of the chosen work items, or of those a filter and search match, a bulk update of this type can change. Changes nothing. */
+        post: operations["PreviewWorkItemBulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the same fields on many work items (up to 200 unless the system settings say otherwise), each as an edit by you, with a note if you send one. Items that refuse it are skipped and say why; the others still change. */
+        post: operations["BulkUpdateWorkItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/relations/{relationId}": {
         parameters: {
             query?: never;
@@ -3389,6 +3457,11 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        CiBulkUpdateRequest: {
+            typeKey: string;
+            itemIds: string[];
+            patch: components["schemas"]["JsonObject"];
+        };
         CiCommandDto: {
             /** Format: uuid */
             id: string;
@@ -4419,6 +4492,10 @@ export interface components {
             kind: components["schemas"]["ActionKind"];
             effect: components["schemas"]["JsonObject"];
         };
+        PreviewCiBulkUpdateRequest: {
+            typeKey: string;
+            target: components["schemas"]["PreviewCiCommandRequest"];
+        };
         PreviewCiCommandRequest: {
             itemIds?: null | string[];
             type?: null | string;
@@ -4429,6 +4506,12 @@ export interface components {
             /** @default false */
             expiring: boolean;
             filter?: null | string;
+        };
+        PreviewWorkItemBulkUpdateRequest: {
+            typeKey: string;
+            workItemIds?: null | string[];
+            filter?: null | string;
+            q?: null | string;
         };
         PreviewWorkItemCommandRequest: {
             workItemIds?: null | string[];
@@ -5170,6 +5253,13 @@ export interface components {
             day: components["schemas"]["DayOfWeek"];
             start: string;
             end: string;
+        };
+        WorkItemBulkUpdateRequest: {
+            typeKey: string;
+            workItemIds: string[];
+            patch?: null | components["schemas"]["JsonObject"];
+            note?: null | string;
+            noteVisibility?: components["schemas"]["NoteVisibility"];
         };
         WorkItemCapabilities: {
             canUpdate: boolean;
@@ -7725,6 +7815,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoftwareDevicePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewConfigurationItemBulkUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewCiBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BulkUpdateConfigurationItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandRunResult"];
                 };
             };
             /** @description Bad Request */
@@ -12932,6 +13112,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewWorkItemBulkUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewWorkItemBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BulkUpdateWorkItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandRunResult"];
                 };
             };
             /** @description Bad Request */

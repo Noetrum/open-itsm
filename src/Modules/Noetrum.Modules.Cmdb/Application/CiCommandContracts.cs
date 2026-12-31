@@ -43,6 +43,16 @@ public sealed record CiCommandTarget(Guid Id, string Name, string TypeKey, bool 
 /// <param name="ItemIds">The items to run on, usually those of a preview.</param>
 public sealed record RunCiCommandRequest(IReadOnlyList<Guid> ItemIds);
 
+/// <summary>Which items a bulk update would change: these ids, or everything the list's own conditions match.</summary>
+/// <param name="TypeKey">Only items of this type and the types derived from it.</param>
+/// <param name="Target">The items to consider, as for a command.</param>
+public sealed record PreviewCiBulkUpdateRequest(string TypeKey, PreviewCiCommandRequest Target);
+
+/// <param name="TypeKey">Only items of this type and the types derived from it are changed.</param>
+/// <param name="ItemIds">The items to change, usually those of a preview.</param>
+/// <param name="Patch">What to set: <c>name</c>, <c>description</c>, <c>status</c>, <c>ownerGroupId</c> and extension fields under <c>ext</c>. Null clears a field.</param>
+public sealed record CiBulkUpdateRequest(string TypeKey, IReadOnlyList<Guid> ItemIds, JsonObject Patch);
+
 [JsonConverter(typeof(JsonStringEnumConverter<CiCommandOutcome>))]
 public enum CiCommandOutcome
 {

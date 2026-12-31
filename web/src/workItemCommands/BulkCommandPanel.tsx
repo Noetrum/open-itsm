@@ -3,6 +3,7 @@ import type { NoteVisibility } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BulkUpdateForm, type BulkUpdateOptions } from "@/workItemCommands/BulkUpdateForm";
 import { CommandNoteField } from "@/workItemCommands/CommandNoteField";
 import { PatchSummary } from "@/workItemCommands/PatchSummary";
 import { workItemCommandError } from "@/workItemCommands/workItemCommandModel";
@@ -41,10 +42,12 @@ export interface BulkResult {
 }
 
 export interface BulkCommandPanelProps {
-  commands: readonly BulkCommand[] | undefined;
+  commands?: readonly BulkCommand[] | undefined;
+  /** Sets fields chosen here and now, instead of running one of the commands. */
+  update?: BulkUpdateOptions;
   /** Asks what a command would be run on: these ids, or everything the list shows when null. */
-  preview: Step<BulkPreview> & { start: (key: string, ids: readonly string[] | null, onSuccess: () => void) => void };
-  run: Step<BulkResult> & { start: (key: string, ids: string[], note: string | null, onSuccess: () => void) => void };
+  preview: Step<BulkPreview> & { start: (command: BulkCommand, ids: readonly string[] | null, onSuccess: () => void) => void };
+  run: Step<BulkResult> & { start: (command: BulkCommand, ids: string[], note: string | null, onSuccess: () => void) => void };
   noun: string;
   plural: string;
   /** The ticked items. */
@@ -54,10 +57,10 @@ export interface BulkCommandPanelProps {
 }
 
 /**
- * Runs a command on the ticked items, or on everything the search matches. The server first says which items that
+ * Runs a command, or a one-off update, on the ticked items or on everything the search matches. The server first says which items that
  * is; only those are then changed, so what's confirmed is what's run even if the search matches more by then.
  */
-export function BulkCommandPanel({ commands, preview, run, noun, plural, selected, onClearSelection, onClose }: BulkCommandPanelProps) {
+export function BulkCommandPanel({ commands, update, preview, run, noun, plural, selected, onClearSelection, onClose }: BulkCommandPanelProps) {
   const typeName = useTypeName();
   const items = (count: number) => (count === 1 ? `1 ${noun}` : `${count} ${plural}`);
   const [key, setKey] = useState("");
@@ -67,16 +70,16 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
   const command = commands?.find((c) => c.key === key);
   const error = preview.error ?? run.error;
 
-  function check() {
+  function check(command: BulkCommand | undefined) {
     if (!command) return;
     run.reset();
-    preview.start(command.key, target === "selected" ? selected : null, () => setChecked({ command, note: command.noteTemplate ?? "" }));
+    preview.start(command, target === "selected" ? selected : null, () => setChecked({ command, note: command.noteTemplate ?? "" }));
   }
 
   function confirm() {
     if (!checked || !preview.data) return;
     const note = checked.note.trim();
-    run.start(checked.command.key, preview.data.items.map((i) => i.id), note === "" ? null : note, onClearSelection);
+    run.start(checked.command, preview.data.items.map((i) => i.id), note === "" ? null : note, onClearSelection);
   }
 
   function back() {
@@ -85,12 +88,23 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
     run.reset();
   }
 
+  const targetInput = (
+    <div className="grid gap-1.5">
+      <Label htmlFor="bulkTarget">{update ? "Change" : "Run on"}</Label>
+      <Select id="bulkTarget" value={target} onChange={(e) => setTarget(e.target.value as "selected" | "all")}>
+        <option value="selected">The selected ones ({selected.length})</option>
+        <option value="all">Everything this search matches</option>
+      </Select>
+    </div>
+  );
+  const chosen = checked && update ? "The update" : `“${checked?.command.name}”`;
+
   return (
-    <section aria-label="Run a command" className="grid gap-3 rounded-lg border bg-background p-4 text-sm shadow-sm">
+    <section aria-label={update ? "Bulk update" : "Run a command"} className="grid gap-3 rounded-lg border bg-background p-4 text-sm shadow-sm">
       {run.data && checked ? (
         <>
           <p role="status">
-            “{checked.command.name}” was applied to {items(run.data.applied)}.{run.data.skipped > 0 && ` ${items(run.data.skipped)} ${run.data.skipped === 1 ? "was" : "were"} skipped:`}
+            {chosen} was applied to {items(run.data.applied)}.{run.data.skipped > 0 && ` ${items(run.data.skipped)} ${run.data.skipped === 1 ? "was" : "were"} skipped:`}
           </p>
           {run.data.skipped > 0 && (
             <ul aria-label="Skipped" className="grid max-h-60 gap-1 overflow-y-auto" tabIndex={0}>
@@ -108,7 +122,7 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
               Done
             </Button>
             <Button size="sm" variant="outline" onClick={back}>
-              Run another
+              {update ? "Update again" : "Run another"}
             </Button>
           </div>
         </>
@@ -124,15 +138,15 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
           <div className="grid gap-1">
             <p role="status" className="font-medium">
               {preview.data.items.length === 0
-                ? `“${checked.command.name}” can't be run on any of the ${items(preview.data.total)}.`
-                : `“${checked.command.name}” will be run on ${items(preview.data.items.length)}${preview.data.items.length < preview.data.total ? ` of ${preview.data.total}` : ""}.`}
+                ? `${chosen} can't be ${update ? "made" : "run"} on any of the ${items(preview.data.total)}.`
+                : `${chosen} will be ${update ? "made" : "run"} on ${items(preview.data.items.length)}${preview.data.items.length < preview.data.total ? ` of ${preview.data.total}` : ""}.`}
             </p>
             {Object.keys(checked.command.patch).length > 0 && (
               <p>
                 Sets <PatchSummary typeKey={checked.command.typeKey} patch={checked.command.patch} />
               </p>
             )}
-            {preview.data.otherType > 0 && <p className="text-muted-foreground">Left out: {items(preview.data.otherType)} of a type this command isn&apos;t for.</p>}
+            {preview.data.otherType > 0 && <p className="text-muted-foreground">Left out: {items(preview.data.otherType)} of {update ? "another type" : <>a type this command isn&apos;t for</>}.</p>}
             {preview.data.notAllowed > 0 && <p className="text-muted-foreground">Left out: {items(preview.data.notAllowed)} you can&apos;t change.</p>}
             {preview.data.warning && <p>{preview.data.warning}</p>}
           </div>
@@ -146,13 +160,13 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
                   </li>
                 ))}
               </ul>
-              {checked.command.noteTemplate && <CommandNoteField command={checked.command} value={checked.note} onChange={(note) => setChecked({ ...checked, note })} />}
+              {!update && checked.command.noteTemplate && <CommandNoteField command={checked.command} value={checked.note} onChange={(note) => setChecked({ ...checked, note })} />}
             </>
           )}
           <div className="flex gap-2">
             {preview.data.items.length > 0 && (
               <Button type="submit" size="sm" disabled={run.isPending}>
-                {run.isPending ? "Running…" : `Run on ${items(preview.data.items.length)}`}
+                {run.isPending ? (update ? "Updating…" : "Running…") : `${update ? "Update" : "Run on"} ${items(preview.data.items.length)}`}
               </Button>
             )}
             <Button type="button" size="sm" variant="outline" disabled={run.isPending} onClick={back}>
@@ -160,13 +174,13 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
             </Button>
           </div>
         </form>
-      ) : (
+      ) : update ? null : (
         <form
           aria-label="Choose a command"
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            check();
+            check(command);
           }}
         >
           <div className="grid gap-1.5">
@@ -180,13 +194,7 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
               ))}
             </Select>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="bulkTarget">Run on</Label>
-            <Select id="bulkTarget" value={target} onChange={(e) => setTarget(e.target.value as "selected" | "all")}>
-              <option value="selected">The selected ones ({selected.length})</option>
-              <option value="all">Everything this search matches</option>
-            </Select>
-          </div>
+          {targetInput}
           <Button type="submit" disabled={preview.isPending || !command || (target === "selected" && selected.length === 0)}>
             {preview.isPending ? "Checking…" : "Check"}
           </Button>
@@ -195,6 +203,12 @@ export function BulkCommandPanel({ commands, preview, run, noun, plural, selecte
           </Button>
           <p className="basis-full text-xs text-muted-foreground">Nothing changes until you&apos;ve seen which {plural} it would be run on.</p>
         </form>
+      )}
+      {update && (
+        // Kept while the check is shown, so going back finds what was filled in.
+        <div className={checked ? "hidden" : undefined}>
+          <BulkUpdateForm {...update} plural={plural} checking={preview.isPending} disabled={target === "selected" && selected.length === 0} target={targetInput} onCheck={check} onCancel={onClose} />
+        </div>
       )}
       {error && (
         <p role="alert" className="text-destructive">

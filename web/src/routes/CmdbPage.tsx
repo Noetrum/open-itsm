@@ -106,8 +106,10 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const [ticks, setTicks] = useState<{ on: string; ids: ReadonlySet<string> }>({ on: "", ids: new Set() });
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
   const ticked = rows.filter((row) => tickedIds.has(row.id)).map((row) => row.id);
-  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
-  const commandOpen = canRunCommands && commandOpenOn === listKey;
+  const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
+  const openBulk = canManage && bulkOpen?.on === listKey && (bulkOpen.what === "update" || canRunCommands) ? bulkOpen.what : null;
+  const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
+  const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
 
   return (
     <section className="grid gap-4">
@@ -119,9 +121,12 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           </Link>
           {canManage && (
             <>
+              <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
+                Bulk update{selectedCount}
+              </Button>
               {canRunCommands && (
-                <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
-                  Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
+                <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
+                  Run a command{selectedCount}
                 </Button>
               )}
               <Link to="/cmdb/import" className={buttonVariants({ variant: "outline" })}>
@@ -202,13 +207,14 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           <p className="text-xs text-muted-foreground">Going back to the simple filters clears these conditions.</p>
         </div>
       )}
-      {commandOpen && (
+      {openBulk && (
         <CiBulkCommands
-          key={listKey}
+          key={`${openBulk} ${listKey}`}
+          updateType={openBulk === "update" ? (type ?? "configuration_item") : undefined}
           selected={ticked}
           query={query}
           onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
-          onClose={() => setCommandOpenOn(null)}
+          onClose={() => setBulkOpen(null)}
         />
       )}
       {items.isError ? (
@@ -219,7 +225,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         <EmptyState icon={Server}>No configuration items found.</EmptyState>
       ) : (
         <>
-          <CiTable items={rows} selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
+          <CiTable items={rows} selection={canManage ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
           {items.hasNextPage && (
             <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
               {items.isFetchingNextPage ? "Loading…" : "Load more"}

@@ -45,6 +45,9 @@ public sealed partial class WorkItemCommandService(
     public static readonly IReadOnlySet<string> AllowedFields = new HashSet<string>(
         ["priority", "status", "assignmentGroupId", "assigneeId", "ext", .. ItilFields.Paths], StringComparer.Ordinal);
 
+    /// <summary>Fields a bulk update may set: any that an edit can, since the person sees what they're replacing it on.</summary>
+    public static readonly IReadOnlySet<string> BulkUpdateFields = new HashSet<string>(["title", "description", .. AllowedFields], StringComparer.Ordinal);
+
     public async Task<IReadOnlyList<WorkItemCommandDto>> ListAsync(CancellationToken cancellationToken) =>
         [.. (await db.WorkItemCommands.AsNoTracking().OrderBy(a => a.TypeKey).ThenBy(a => a.Order).ThenBy(a => a.Name).ToListAsync(cancellationToken)).Select(ToDto)];
 
@@ -273,19 +276,30 @@ public sealed partial class WorkItemCommandService(
             return;
         }
 
-        var unknown = patch.Select(p => p.Key).Where(k => !AllowedFields.Contains(k)).ToList();
+        if (CheckPatch(patch, AllowedFields, "A command") is { } problem)
+        {
+            errors["patch"] = [problem];
+        }
+    }
+
+    /// <summary>What's wrong with the fields a patch sets, if anything. Their values are checked against each item.</summary>
+    /// <param name="what">What the patch belongs to, to start the message with.</param>
+    internal static string? CheckPatch(JsonObject patch, IReadOnlySet<string> allowed, string what)
+    {
+        var unknown = patch.Select(p => p.Key).Where(k => !allowed.Contains(k)).ToList();
         if (unknown.Count > 0)
         {
-            errors["patch"] = [$"A command can't set {string.Join(", ", unknown.Take(5).Select(k => $"'{k}'"))}. It may set: {string.Join(", ", AllowedFields.Order(StringComparer.Ordinal))}."];
+            return $"{what} can't set {string.Join(", ", unknown.Take(5).Select(k => $"'{k}'"))}. It may set: {string.Join(", ", allowed.Order(StringComparer.Ordinal))}.";
         }
-        else if (patch["ext"] is { } ext && ext is not JsonObject)
+
+        if (patch["ext"] is { } ext && ext is not JsonObject)
         {
-            errors["patch"] = ["'ext' must be an object of extension fields."];
+            return "'ext' must be an object of extension fields.";
         }
-        else if (patch.ToJsonString(CompactJson).Length > WorkItemCommand.PatchMaxLength)
-        {
-            errors["patch"] = [$"The patch can be at most {WorkItemCommand.PatchMaxLength} characters of JSON."];
-        }
+
+        return patch.ToJsonString(CompactJson).Length > WorkItemCommand.PatchMaxLength
+            ? $"The patch can be at most {WorkItemCommand.PatchMaxLength} characters of JSON."
+            : null;
     }
 
     // Measures what an admin wrote, as the web app does: non-ASCII text isn't inflated to \uXXXX escapes. Only used for length.

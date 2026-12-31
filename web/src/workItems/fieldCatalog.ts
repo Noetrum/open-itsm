@@ -48,6 +48,14 @@ export const ciFields: readonly WorkItemField[] = [
   { path: "ownerGroupId", label: "Support group", kind: "group", choices: [], clearable: true },
 ];
 
+/** What people wrote on an item, which a bulk update can replace but a saved command can't. */
+export const textFields = (type: { family?: ResolvedType["family"] }): WorkItemField[] => [
+  type.family === "ConfigurationItem"
+    ? { path: "name", label: "Name", kind: "text", choices: [], clearable: false }
+    : { path: "title", label: "Title", kind: "text", choices: [], clearable: false },
+  { path: "description", label: "Description", kind: "longText", choices: [], clearable: true },
+];
+
 interface FieldOptions {
   /** Also offers retired statuses and choices, which older items may still hold. */
   includeRetired?: boolean;

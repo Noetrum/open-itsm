@@ -43,6 +43,20 @@ internal static class WorkItemCommandEndpoints
         return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<WorkItemCommandRunResult>>(result.Error ?? WorkItemError.NotFound);
     }
 
+    public static async Task<Results<Ok<WorkItemCommandPreview>, ValidationProblem, ProblemHttpResult>> PreviewBulkUpdate(
+        PreviewWorkItemBulkUpdateRequest request, WorkItemCommandRunner runner, CancellationToken cancellationToken)
+    {
+        var result = await runner.PreviewBulkUpdateAsync(request, cancellationToken);
+        return result.Value is { } preview ? TypedResults.Ok(preview) : ToProblem<Ok<WorkItemCommandPreview>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Results<Ok<WorkItemCommandRunResult>, ValidationProblem, ProblemHttpResult>> BulkUpdate(
+        WorkItemBulkUpdateRequest request, WorkItemCommandRunner runner, CancellationToken cancellationToken)
+    {
+        var result = await runner.BulkUpdateAsync(request, cancellationToken);
+        return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<WorkItemCommandRunResult>>(result.Error ?? WorkItemError.NotFound);
+    }
+
     public static async Task<Results<Ok<WorkItemCommandDto>, ProblemHttpResult>> Get(string key, WorkItemCommandService service, HttpResponse response, CancellationToken cancellationToken)
     {
         if (await service.GetAsync(key, cancellationToken) is not { } action)

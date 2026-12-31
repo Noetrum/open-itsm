@@ -997,6 +997,21 @@ type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-
 - In the web app, commands appear as buttons on the work item page and under **Run a command** on the list, and Configuration Admins edit them
   under **Commands**.
 
+## Bulk update
+
+**Bulk update** on the Work items and Configuration items pages sets any fields to the same values on the ticked items, or
+on everything the search matches, without defining a command first.
+
+- `POST /api/v1/work-items/bulk-update/preview` takes a `typeKey` and either `workItemIds` or the list's `filter` and `q`, and
+  says which items would change. `POST /api/v1/work-items/bulk-update` takes the `typeKey`, `workItemIds`, a JSON Merge
+  Patch and an optional `note` with its `noteVisibility`. It needs `workitems.update`.
+- `POST /api/v1/cmdb/items/bulk-update/preview` and `POST /api/v1/cmdb/items/bulk-update` do the same for configuration items, with
+  `cmdb.manage`. The preview's `target` holds `itemIds` or the list's own conditions.
+- It works like a command run on many items: each item is changed by itself, as an edit by you with your access, its rules
+  and its lifecycle, and is audited as one. Items that refuse are skipped with the reason. The same limits apply (200 items,
+  [system settings](#system-settings)).
+- Unlike a command, it can also set the title or name and the description.
+
 ## Reports
 
 `GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:

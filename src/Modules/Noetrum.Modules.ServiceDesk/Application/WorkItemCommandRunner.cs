@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,17 @@ public sealed record WorkItemCommandTarget(Guid Id, string Number, string Title)
 /// <param name="Note">Posted on each item, for commands that offer a note.</param>
 public sealed record RunWorkItemCommandOnManyRequest(IReadOnlyList<Guid> WorkItemIds, string? Note = null);
 
+/// <summary>Which items a bulk update would change: these ids, or everything the list's <c>filter</c> and <c>q</c> match.</summary>
+/// <param name="TypeKey">Only items of this type and the types derived from it.</param>
+public sealed record PreviewWorkItemBulkUpdateRequest(string TypeKey, IReadOnlyList<Guid>? WorkItemIds = null, string? Filter = null, string? Q = null);
+
+/// <param name="TypeKey">Only items of this type and the types derived from it are changed.</param>
+/// <param name="WorkItemIds">The items to change, usually those of a preview.</param>
+/// <param name="Patch">A JSON Merge Patch, as for editing one item. It may be empty when there's a note.</param>
+/// <param name="Note">Posted on each item, as a note by you.</param>
+public sealed record WorkItemBulkUpdateRequest(
+    string TypeKey, IReadOnlyList<Guid> WorkItemIds, JsonObject? Patch = null, string? Note = null, NoteVisibility NoteVisibility = NoteVisibility.Internal);
+
 [JsonConverter(typeof(JsonStringEnumConverter<WorkItemCommandOutcome>))]
 public enum WorkItemCommandOutcome
 {
@@ -46,7 +58,8 @@ public sealed record WorkItemCommandRunResult(int Applied, int Skipped, IReadOnl
 /// as missing.
 /// </summary>
 public sealed partial class WorkItemCommandRunner(
-    ServiceDeskDbContext db, WorkItemService items, ITypeCatalog catalog, ICurrentCaller currentCaller, ISystemSettings settings, ILogger<WorkItemCommandRunner> logger)
+    ServiceDeskDbContext db, WorkItemService items, ITypeCatalog catalog, ICurrentCaller currentCaller, ISystemSettings settings, TimeProvider timeProvider,
+    ILogger<WorkItemCommandRunner> logger)
 {
     public async Task<WorkItemResult<VersionedWorkItem>> RunAsync(Guid id, string key, RunWorkItemCommandRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
@@ -69,6 +82,65 @@ public sealed partial class WorkItemCommandRunner(
             return Missing(key);
         }
 
+        return await PreviewAsync(found.TypeKeys, request, cancellationToken);
+    }
+
+    /// <summary>What a bulk update of this type could change among the chosen items, without changing anything.</summary>
+    public async Task<WorkItemResult<WorkItemCommandPreview>> PreviewBulkUpdateAsync(PreviewWorkItemBulkUpdateRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var typeKeys = await TypeKeysAsync(request.TypeKey, cancellationToken);
+        return typeKeys.Count == 0
+            ? UnknownType()
+            : await PreviewAsync(typeKeys, new PreviewWorkItemCommandRequest(request.WorkItemIds, request.Filter, request.Q), cancellationToken);
+    }
+
+    /// <summary>Sets the same fields on many items: a command nobody saved, so everything that holds for commands holds here.</summary>
+    public async Task<WorkItemResult<WorkItemCommandRunResult>> BulkUpdateAsync(WorkItemBulkUpdateRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var typeKeys = await TypeKeysAsync(request.TypeKey, cancellationToken);
+        if (typeKeys.Count == 0)
+        {
+            return UnknownType();
+        }
+
+        var patch = request.Patch ?? [];
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (patch.Count == 0 && note is null)
+        {
+            return WorkItemError.Invalid("patch", "Set at least one field, or write a note.");
+        }
+
+        if (WorkItemCommandService.CheckPatch(patch, WorkItemCommandService.BulkUpdateFields, "A bulk update") is { } problem)
+        {
+            return WorkItemError.Invalid("patch", problem);
+        }
+
+        if (!Enum.IsDefined(request.NoteVisibility))
+        {
+            return WorkItemError.Invalid("noteVisibility", "Choose Public (the requester sees it) or Internal.");
+        }
+
+        if (await CheckIdsAsync(request.WorkItemIds, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var update = new WorkItemCommand(Guid.Empty, "bulk_update", request.TypeKey, "Bulk update", patch, order: 0, timeProvider.GetUtcNow());
+        update.SetNote(note, request.NoteVisibility);
+        var result = await items.RunCommandOnManyAsync(update, typeKeys, [.. request.WorkItemIds.Distinct()], note, cancellationToken);
+        if (result.Value is { } run)
+        {
+            LogBulkUpdate(logger, request.TypeKey, patch.Count, run.Applied, run.Skipped);
+        }
+
+        return result;
+    }
+
+    private async Task<WorkItemResult<WorkItemCommandPreview>> PreviewAsync(
+        IReadOnlyList<string> typeKeys, PreviewWorkItemCommandRequest request, CancellationToken cancellationToken)
+    {
         if (request.WorkItemIds is { } ids)
         {
             if (request.Filter is not null || request.Q is not null)
@@ -82,7 +154,7 @@ public sealed partial class WorkItemCommandRunner(
             }
         }
 
-        return await items.PreviewCommandAsync(found.TypeKeys, request, cancellationToken);
+        return await items.PreviewCommandAsync(typeKeys, request, cancellationToken);
     }
 
     public async Task<WorkItemResult<WorkItemCommandRunResult>> RunOnManyAsync(string key, RunWorkItemCommandOnManyRequest request, CancellationToken cancellationToken)
@@ -125,10 +197,20 @@ public sealed partial class WorkItemCommandRunner(
             return null;
         }
 
-        var types = await catalog.ListTypesAsync(cancellationToken);
-        return (command, [.. types.Where(t => t.Family == BaseFamily.WorkItem && t.Lineage.Contains(command.TypeKey)).Select(t => t.Key)]);
+        return (command, await TypeKeysAsync(command.TypeKey, cancellationToken));
     }
+
+    private static WorkItemError UnknownType() => WorkItemError.Invalid("typeKey", "Choose a work item type (GET /api/v1/types).");
+
+    /// <summary>The type and those derived from it; empty when there's no such work item type.</summary>
+    private async Task<IReadOnlyList<string>> TypeKeysAsync(string? typeKey, CancellationToken cancellationToken) =>
+        typeKey is null
+            ? []
+            : [.. (await catalog.ListTypesAsync(cancellationToken)).Where(t => t.Family == BaseFamily.WorkItem && t.Lineage.Contains(typeKey)).Select(t => t.Key)];
 
     [LoggerMessage(EventId = 4310, Level = LogLevel.Information, Message = "Ran command {Key}: {Applied} applied, {Skipped} skipped")]
     private static partial void LogRun(ILogger logger, string key, int applied, int skipped);
+
+    [LoggerMessage(EventId = 4311, Level = LogLevel.Information, Message = "Bulk update of {TypeKey} work items set {FieldCount} fields: {Applied} applied, {Skipped} skipped")]
+    private static partial void LogBulkUpdate(ILogger logger, string typeKey, int fieldCount, int applied, int skipped);
 }

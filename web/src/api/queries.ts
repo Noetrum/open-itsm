@@ -442,6 +442,23 @@ export function useRunWorkItemCommandOnMany() {
   });
 }
 
+/** Which of the chosen items a bulk update can change; changes nothing. */
+export function usePreviewWorkItemBulkUpdate() {
+  return useMutation({
+    mutationFn: async (body: Schemas["PreviewWorkItemBulkUpdateRequest"]) => unwrap(await api.POST("/api/v1/work-items/bulk-update/preview", { body })),
+  });
+}
+
+/** Sets the same fields on many work items (needs workitems.update). */
+export function useBulkUpdateWorkItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["WorkItemBulkUpdateRequest"]) => unwrap(await api.POST("/api/v1/work-items/bulk-update", { body })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
 /** Every command, for configuring them (needs metadata.manage). */
 export function useWorkItemCommands() {
   return useQuery({
@@ -1035,6 +1052,28 @@ export function useRunCiCommand(id: string) {
   });
 }
 
+/** Chosen items, or everything a list shows, as a command or bulk update takes them. */
+const ciTarget = (target: readonly string[] | CiListQuery) =>
+  "length" in target ? { itemIds: [...target], expiring: false } : { ...ciListParams(target), expiring: target.expiring ?? false };
+
+/** Which of these items, or of those a list shows, a bulk update can change; changes nothing. */
+export function usePreviewCiBulkUpdate() {
+  return useMutation({
+    mutationFn: async ({ typeKey, target }: { typeKey: string; target: readonly string[] | CiListQuery }) =>
+      unwrap(await api.POST("/api/v1/cmdb/items/bulk-update/preview", { body: { typeKey, target: ciTarget(target) } })),
+  });
+}
+
+/** Sets the same fields on many configuration items (needs cmdb.manage). */
+export function useBulkUpdateCis() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["CiBulkUpdateRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items/bulk-update", { body })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
 /** Which of these items, or of those a list shows, a command can be run on; changes nothing. */
 export function usePreviewCiCommand() {
   return useMutation({
@@ -1042,7 +1081,7 @@ export function usePreviewCiCommand() {
       unwrap(
         await api.POST("/api/v1/cmdb/commands/{key}/preview", {
           params: { path: { key } },
-          body: "length" in target ? { itemIds: [...target], expiring: false } : { ...ciListParams(target), expiring: target.expiring ?? false },
+          body: ciTarget(target),
         }),
       ),
   });

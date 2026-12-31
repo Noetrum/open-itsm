@@ -25,6 +25,8 @@ vi.mock("@/api/queries", async () => {
   return {
     useMyCiCommands: () => ({ data: [{ key: "retire", typeKey: "server", name: "Retire", patch: { status: "Retired" }, roles: [] }] }),
     usePreviewCiCommand: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(preview)) }),
+    usePreviewCiBulkUpdate: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(preview)) }),
+    useBulkUpdateCis: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useRunCiCommandOnMany: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
     useMyPerson: () => ({ data: undefined }),
@@ -135,6 +137,21 @@ describe("running a command on configuration items", () => {
     expect(state.ran).toHaveBeenCalledWith({ key: "retire", itemIds: ["ci-1"] });
     expect(await screen.findByRole("list", { name: "Skipped" })).toHaveTextContent("web-01: Rack is unknown.");
     expect(within(screen.getByRole("list", { name: "Skipped" })).getByRole("link", { name: "web-01" })).toBeInTheDocument();
+  });
+
+  it("sets fields chosen on the spot on everything the list shows", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page initial={{ type: "server" }} />);
+    await user.click(await screen.findByRole("button", { name: "Bulk update" }));
+    expect(screen.getByLabelText("Of type")).toHaveValue("server");
+    expect(screen.queryByLabelText(/^Note to add/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Memory (GB)");
+    await user.type(screen.getByLabelText("Memory (GB) value"), "64");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(state.previewed).toHaveBeenCalledWith({ typeKey: "server", target: expect.objectContaining({ type: "server" }) });
+    expect(await screen.findByText(/1 of them is synced by an integration/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Update 1 configuration item" }));
+    expect(state.ran).toHaveBeenCalledWith({ typeKey: "server", itemIds: ["ci-1"], patch: { ext: { ram_gb: 64 } } });
   });
 
   it("runs on everything the list shows, and forgets ticks when the list changes", async () => {

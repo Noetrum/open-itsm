@@ -1,4 +1,4 @@
-import { Download, SearchX, SlidersHorizontal, Terminal, X } from "lucide-react";
+import { Download, PencilLine, SearchX, SlidersHorizontal, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { exportWorkItems, useDeleteView, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
@@ -102,9 +102,11 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
   // Groups load their own items, so there the ticks themselves are all there is to go by.
   const ticked = group ? [...tickedIds] : items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
-  const selection = canRunCommands ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
-  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
-  const commandOpen = canRunCommands && commandOpenOn === listKey;
+  const selection = canUpdate ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
+  const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
+  const openBulk = canUpdate && bulkOpen?.on === listKey && (bulkOpen.what === "update" || canRunCommands) ? bulkOpen.what : null;
+  const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
+  const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
   const selected = views.data?.find((v) => v.id === viewId);
   const savedFilter = filter ?? everything;
   const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null));
@@ -189,10 +191,16 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         title="Work items"
         actions={
           <>
+            {canUpdate && (
+              <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
+                <PencilLine aria-hidden="true" />
+                Bulk update{selectedCount}
+              </Button>
+            )}
             {canRunCommands && (
-              <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+              <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
                 <Terminal aria-hidden="true" />
-                Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
+                Run a command{selectedCount}
               </Button>
             )}
             <ExportButton filter={filter} search={search || undefined} sort={sort} />
@@ -370,14 +378,15 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </p>
       )}
 
-      {commandOpen && (
+      {openBulk && (
         <BulkCommands
-          key={listKey}
+          key={`${openBulk} ${listKey}`}
+          updateType={openBulk === "update" ? criteria.coreType || "work_item" : undefined}
           selected={ticked}
           filter={filter}
           search={search || undefined}
           onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
-          onClose={() => setCommandOpenOn(null)}
+          onClose={() => setBulkOpen(null)}
         />
       )}
 

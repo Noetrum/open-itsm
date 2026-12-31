@@ -276,6 +276,17 @@ public static class ServiceDeskModule
             .WithSummary("Run a command on up to 200 work items, each as an edit by you. Items that refuse it are skipped and say why; the others still change.")
             .RequirePermission(CorePermissions.WorkItemsUpdate);
 
+        items.MapPost("/bulk-update/preview", WorkItemCommandEndpoints.PreviewBulkUpdate)
+            .WithName("PreviewWorkItemBulkUpdate")
+            .WithSummary("Which of the chosen work items, or of those a filter and search match, a bulk update of this type can change. Changes nothing.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
+        items.MapPost("/bulk-update", WorkItemCommandEndpoints.BulkUpdate)
+            .WithName("BulkUpdateWorkItems")
+            .WithSummary("Set the same fields on many work items (up to 200 unless the system settings say otherwise), each as an edit by you, with a note if you send one. "
+                + "Items that refuse it are skipped and say why; the others still change.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate);
+
         var catalog = api.MapGroup("/catalog").WithTags("Service catalog");
 
         catalog.MapGet("/", CatalogEndpoints.ListOffers)

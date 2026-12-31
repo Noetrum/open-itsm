@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { useMyWorkItemCommands, usePreviewWorkItemCommand, useRunWorkItemCommandOnMany } from "@/api/queries";
+import { useBulkUpdateWorkItems, useMyWorkItemCommands, usePreviewWorkItemBulkUpdate, usePreviewWorkItemCommand, useRunWorkItemCommandOnMany, useTypes } from "@/api/queries";
 import { BulkCommandPanel } from "@/workItemCommands/BulkCommandPanel";
 
 interface BulkCommandsProps {
+  /** Sets fields chosen now on items of this type to begin with, instead of running a command. */
+  updateType?: string;
   /** The ticked items. */
   selected: readonly string[];
   /** The list's own search, for running on everything it matches. */
@@ -12,17 +14,24 @@ interface BulkCommandsProps {
   onClose: () => void;
 }
 
-/** Runs a command on many work items. */
-export function BulkCommands({ filter, search, ...panel }: BulkCommandsProps) {
-  const commands = useMyWorkItemCommands();
-  const preview = usePreviewWorkItemCommand();
-  const run = useRunWorkItemCommandOnMany();
+/** Runs a command, or a one-off update, on many work items. */
+export function BulkCommands({ updateType, filter, search, ...panel }: BulkCommandsProps) {
+  const updating = updateType !== undefined;
+  const commands = useMyWorkItemCommands({ enabled: !updating });
+  const types = useTypes();
+  const previewCommand = usePreviewWorkItemCommand();
+  const runCommand = useRunWorkItemCommandOnMany();
+  const previewUpdate = usePreviewWorkItemBulkUpdate();
+  const runUpdate = useBulkUpdateWorkItems();
+  const preview = updating ? previewUpdate : previewCommand;
+  const run = updating ? runUpdate : runCommand;
   return (
     <BulkCommandPanel
       {...panel}
       noun="work item"
       plural="work items"
       commands={commands.data}
+      update={updating ? { types: (types.data ?? []).filter((t) => t.family === "WorkItem"), initialType: updateType, withNote: true } : undefined}
       preview={{
         ...preview,
         data: preview.data && {
@@ -36,7 +45,11 @@ export function BulkCommands({ filter, search, ...panel }: BulkCommandsProps) {
             ),
           })),
         },
-        start: (key, ids, onSuccess) => preview.mutate({ key, request: ids ? { workItemIds: [...ids] } : { filter: filter ?? null, q: search ?? null } }, { onSuccess }),
+        start: ({ key, typeKey }, ids, onSuccess) => {
+          const request = ids ? { workItemIds: [...ids] } : { filter: filter ?? null, q: search ?? null };
+          if (updating) previewUpdate.mutate({ typeKey, ...request }, { onSuccess });
+          else previewCommand.mutate({ key, request }, { onSuccess });
+        },
       }}
       run={{
         ...run,
@@ -53,7 +66,10 @@ export function BulkCommands({ filter, search, ...panel }: BulkCommandsProps) {
             ),
           })),
         },
-        start: (key, workItemIds, note, onSuccess) => run.mutate({ key, request: { workItemIds, note } }, { onSuccess }),
+        start: ({ key, typeKey, patch, noteVisibility = "Internal" }, workItemIds, note, onSuccess) => {
+          if (updating) runUpdate.mutate({ typeKey, workItemIds, patch, note, noteVisibility }, { onSuccess });
+          else runCommand.mutate({ key, request: { workItemIds, note } }, { onSuccess });
+        },
       }}
     />
   );

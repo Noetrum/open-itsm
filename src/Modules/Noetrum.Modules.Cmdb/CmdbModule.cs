@@ -258,6 +258,17 @@ public static class CmdbModule
                 + "Items that refuse it are skipped and say why; the others still change.")
             .RequirePermission(CorePermissions.CmdbManage);
 
+        cmdb.MapPost("/items/bulk-update/preview", CiCommandEndpoints.PreviewBulkUpdate)
+            .WithName("PreviewConfigurationItemBulkUpdate")
+            .WithSummary("Which of the chosen items, or of those the list's conditions match, a bulk update of this type can change. Changes nothing.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
+        cmdb.MapPost("/items/bulk-update", CiCommandEndpoints.BulkUpdate)
+            .WithName("BulkUpdateConfigurationItems")
+            .WithSummary("Set the same fields on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. "
+                + "Items that refuse it are skipped and say why; the others still change.")
+            .RequirePermission(CorePermissions.CmdbManage);
+
         cmdb.MapPost("/items/{id:guid}/commands/{key}", CiCommandEndpoints.Run)
             .WithName("RunConfigurationItemCommand")
             .WithSummary("Run a command on a configuration item, as an edit by you. Requires If-Match.")

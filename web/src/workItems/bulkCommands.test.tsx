@@ -9,6 +9,7 @@ import type { ListSearch } from "@/workItems/listSearch";
 
 const state = vi.hoisted(() => ({
   permissions: ["workitems.update"],
+  commands: [] as unknown[],
   previewed: vi.fn(),
   ran: vi.fn(),
   preview: { total: 0, items: [] as { id: string; number: string; title: string }[], otherType: 0, notAllowed: 0 },
@@ -24,7 +25,11 @@ vi.mock("@/api/queries", async () => {
     exportWorkItems: vi.fn(),
     useWorkItemSlas: () => ({ byItem: new Map(), isPending: false, isError: false }),
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
-    useTypes: () => ({ data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
+    useTypes: () => ({ data: [
+      { key: "work_item", name: "Work item", family: "WorkItem", parentKey: null, isAbstract: true, isCore: true },
+      { key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true },
+      { key: "server", name: "Server", family: "ConfigurationItem", parentKey: null, isAbstract: false, isCore: true },
+    ] }),
     useType: () => ({ data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
     useGroups: () => ({ isPending: true }),
     usePerson: () => ({ data: undefined }),
@@ -34,8 +39,10 @@ vi.mock("@/api/queries", async () => {
     useSaveView: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
     useDeleteView: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
     useWorkItems: () => ({ isPending: false, isError: false, data: { pages: [{ items: [row(1), row(2), row(3)] }] }, hasNextPage: false }),
-    useMyWorkItemCommands: () => ({ data: [command] }),
+    useMyWorkItemCommands: () => ({ data: state.commands }),
     usePreviewWorkItemCommand: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(state.preview)) }),
+    usePreviewWorkItemBulkUpdate: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(state.preview)) }),
+    useBulkUpdateWorkItems: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(state.result)) }),
     useRunWorkItemCommandOnMany: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(state.result)) }),
   };
 });
@@ -56,6 +63,7 @@ describe("running a command on the list", () => {
     state.previewed.mockClear();
     state.ran.mockClear();
     state.permissions = ["workitems.update"];
+    state.commands = [command];
   });
 
   it("runs on the ticked items after showing which ones it can change, and reports the skipped", async () => {
@@ -101,11 +109,44 @@ describe("running a command on the list", () => {
     expect(screen.queryByRole("button", { name: /^Run on/ })).not.toBeInTheDocument();
   });
 
+  it("sets fields chosen on the spot, with a note, when there are no commands at all", async () => {
+    state.commands = [];
+    state.preview = { total: 3, items: [{ id: "w1", number: "INC-1", title: "Ticket 1" }, { id: "w2", number: "INC-2", title: "Ticket 2" }], otherType: 1, notAllowed: 0 };
+    state.result = { applied: 2, skipped: 0, items: [] };
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByRole("button", { name: "Bulk update" }));
+    expect(screen.queryByRole("button", { name: /Run a command/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Server" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("Of type"), "Incident");
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Priority");
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("Priority value"), "P1");
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Title");
+    await user.type(screen.getByLabelText("Title value"), "Mail outage");
+    await user.type(screen.getByLabelText(/^Note to add/), "Merged.");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(state.previewed).toHaveBeenCalledWith({ typeKey: "incident", filter: null, q: null });
+
+    expect(await screen.findByText("The update will be made on 2 work items of 3.")).toBeInTheDocument();
+    expect(screen.getByText("Priority: P1, Title: Mail outage")).toBeInTheDocument();
+    expect(state.ran).not.toHaveBeenCalled();
+    // Going back finds it as it was.
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("Title value")).toHaveValue("Mail outage");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(await screen.findByRole("button", { name: "Update 2 work items" }));
+    expect(state.ran).toHaveBeenCalledWith({ typeKey: "incident", workItemIds: ["w1", "w2"], patch: { priority: 1, title: "Mail outage" }, note: "Merged.", noteVisibility: "Internal" });
+    expect(await screen.findByText("The update was applied to 2 work items.")).toBeInTheDocument();
+  });
+
   it("isn't offered to people who can't change work items", async () => {
     state.permissions = [];
     await renderWithRouter(<Page />);
     expect(await screen.findByText("INC-1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Run a command/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bulk update/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });
