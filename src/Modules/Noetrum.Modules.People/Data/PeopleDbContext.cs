@@ -18,6 +18,8 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
 
     public DbSet<ListColumnChoice> ListColumnChoices => Set<ListColumnChoice>();
 
+    public DbSet<ListColumnDefault> ListColumnDefaults => Set<ListColumnDefault>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -66,6 +68,14 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
             choice.Property(c => c.List).HasConversion<string>().HasMaxLength(32);
             choice.Property(c => c.Columns).HasMaxLength(ListColumns.StoredMaxLength);
             choice.HasOne<Person>().WithMany().HasForeignKey(c => c.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListColumnDefault>(columns =>
+        {
+            columns.ToTable("list_column_defaults");
+            columns.HasKey(c => c.List);
+            columns.Property(c => c.List).HasConversion<string>().HasMaxLength(32);
+            columns.Property(c => c.Columns).HasMaxLength(ListColumns.StoredMaxLength);
         });
 
         modelBuilder.Entity<GroupMembership>(membership =>

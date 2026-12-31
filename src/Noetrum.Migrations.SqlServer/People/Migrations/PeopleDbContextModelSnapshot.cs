@@ -143,6 +143,26 @@ namespace Noetrum.Migrations.SqlServer.People.Migrations
                     b.ToTable("list_columns", "people");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.People.Domain.ListColumnDefault", b =>
+                {
+                    b.Property<string>("List")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("list");
+
+                    b.Property<string>("Columns")
+                        .IsRequired()
+                        .HasMaxLength(3030)
+                        .HasColumnType("nvarchar(3030)")
+                        .HasColumnName("columns")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("List")
+                        .HasName("pk_list_column_defaults");
+
+                    b.ToTable("list_column_defaults", "people");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.People.Domain.Person", b =>
                 {
                     b.Property<byte[]>("Id")

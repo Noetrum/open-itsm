@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   exported: vi.fn(),
   columns: null as string[] | null,
+  defaultColumns: null as string[] | null,
   chose: vi.fn(),
 }));
 
@@ -30,7 +31,7 @@ vi.mock("@/api/queries", () => ({
   useTypes: () => ({ isPending: false, isError: false, data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
   useType: () => ({ isPending: false, isError: false, data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
   useTypesByKey: () => [{ key: "incident", coreFields: [], fields: [{ key: "site", label: "Site", type: "Text", choices: [] }] }],
-  useListColumns: () => ({ data: { workItems: state.columns, configurationItems: null } }),
+  useListColumns: () => ({ data: { workItems: state.columns, configurationItems: null, defaults: { workItems: state.defaultColumns, configurationItems: null } } }),
   useChooseListColumns: () => ({ mutate: state.chose, error: null }),
   useGroups: () => ({ isPending: true }),
   usePerson: () => ({ data: undefined }),

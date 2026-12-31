@@ -55,12 +55,12 @@ export function useTypesByKey(keys: readonly string[]) {
   });
 }
 
-export type ListColumns = Schemas["ListColumnsDto"];
+export type ListColumns = Schemas["MyListColumnsDto"];
 export type ListKind = Schemas["ListKind"];
 
 const listColumnsKey = ["list-columns"];
 
-/** The columns the person chose for each list. */
+/** The columns the person chose for each list, and the default ones. */
 export function useListColumns() {
   return useQuery({
     queryKey: listColumnsKey,
@@ -81,10 +81,25 @@ export function useChooseListColumns() {
       queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => ({
         workItems: old?.workItems ?? null,
         configurationItems: old?.configurationItems ?? null,
+        defaults: old?.defaults ?? { workItems: null, configurationItems: null },
         [list === "WorkItems" ? "workItems" : "configurationItems"]: columns,
       }));
     },
     onError: () => queryClient.invalidateQueries({ queryKey: listColumnsKey }),
+  });
+}
+
+/** Changes a list's columns for everyone who hasn't chosen their own. */
+export function useChooseDefaultListColumns() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Columns saved for everyone." },
+    mutationFn: async ({ list, columns }: { list: ListKind; columns: readonly string[] | null }) =>
+      unwrap(await api.PUT("/api/v1/list-columns/{list}", { params: { path: { list } }, body: { columns: columns && [...columns] } })),
+    onSuccess: (defaults) => {
+      queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => old && { ...old, defaults });
+      return queryClient.invalidateQueries({ queryKey: listColumnsKey });
+    },
   });
 }
 

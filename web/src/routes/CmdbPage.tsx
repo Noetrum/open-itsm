@@ -81,7 +81,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const items = useConfigurationItems(query);
   const chosenColumns = useListColumns();
   const chooseColumns = useChooseListColumns();
-  const columns = shownColumns(ciColumns, chosenColumns.data?.configurationItems);
+  const columns = shownColumns(ciColumns, chosenColumns.data?.configurationItems, chosenColumns.data?.defaults.configurationItems);
 
   function change(patch: Partial<CiListSearch>) {
     // Absent rather than empty, so the address stays short.

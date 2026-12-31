@@ -11,6 +11,7 @@ export interface ListColumn {
 /** The columns one list has whatever is in it. */
 export interface ListColumnSet {
   builtIn: readonly ListColumn[];
+  /** The standard ones, unless an administrator chose others. */
   defaults: readonly string[];
   /** Links to the item, so it can be moved but not removed. */
   locked: string;
@@ -73,9 +74,12 @@ export function fieldColumns(types: readonly Pick<ResolvedType, "coreFields" | "
   return [...columns.values()];
 }
 
-/** The columns to show: those chosen, or the default ones, always with the one that links to the item. */
-export function shownColumns(set: ListColumnSet, chosen: readonly string[] | null | undefined): readonly string[] {
-  if (!chosen || chosen.length === 0) return set.defaults;
+type Chosen = readonly string[] | null | undefined;
+
+/** The columns to show: the first choice there is (a view's, the person's own, an administrator's), or the standard ones, always with the one that links to the item. */
+export function shownColumns(set: ListColumnSet, ...choices: Chosen[]): readonly string[] {
+  const chosen = choices.find((c) => c && c.length > 0);
+  if (!chosen) return set.defaults;
   const columns = [...new Set(chosen)].slice(0, maxColumns);
   return columns.includes(set.locked) ? columns : [set.locked, ...columns];
 }

@@ -363,6 +363,67 @@
         }
       }
     },
+    "/api/v1/list-columns/{list}": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Choose a list\u0027s columns for everyone who hasn\u0027t chosen their own, or go back to the ones that come with the web app.",
+        "operationId": "ChooseDefaultListColumns",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ListKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseListColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListColumnsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/approvals/mine": {
       "get": {
         "tags": [
@@ -9598,7 +9659,7 @@
         "tags": [
           "People"
         ],
-        "summary": "The columns the caller chose for each list; null for the default ones.",
+        "summary": "The columns the caller chose for each list; null for the default ones, which are included.",
         "operationId": "GetMyListColumns",
         "responses": {
           "200": {
@@ -9606,7 +9667,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListColumnsDto"
+                  "$ref": "#/components/schemas/MyListColumnsDto"
                 }
               }
             }
@@ -9657,7 +9718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListColumnsDto"
+                  "$ref": "#/components/schemas/MyListColumnsDto"
                 }
               }
             }
@@ -20305,6 +20366,37 @@
           }
         }
       },
+      "MyListColumnsDto": {
+        "required": [
+          "workItems",
+          "configurationItems",
+          "defaults"
+        ],
+        "type": "object",
+        "properties": {
+          "workItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "configurationItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ListColumnsDto"
+          }
+        }
+      },
       "NamedRefDto": {
         "required": [
           "id",
@@ -25247,6 +25339,9 @@
       "name": "Events"
     },
     {
+      "name": "People"
+    },
+    {
       "name": "Work items"
     },
     {
@@ -25284,9 +25379,6 @@
     },
     {
       "name": "Notifications"
-    },
-    {
-      "name": "People"
     },
     {
       "name": "Approval policies"

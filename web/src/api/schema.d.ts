@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/list-columns/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose a list's columns for everyone who hasn't chosen their own, or go back to the ones that come with the web app. */
+        put: operations["ChooseDefaultListColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/mine": {
         parameters: {
             query?: never;
@@ -2053,7 +2070,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The columns the caller chose for each list; null for the default ones. */
+        /** The columns the caller chose for each list; null for the default ones, which are included. */
         get: operations["GetMyListColumns"];
         put?: never;
         post?: never;
@@ -4371,6 +4388,11 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        MyListColumnsDto: {
+            workItems: null | string[];
+            configurationItems: null | string[];
+            defaults: components["schemas"]["ListColumnsDto"];
+        };
         NamedRefDto: {
             /** Format: uuid */
             id: string;
@@ -5768,6 +5790,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChooseDefaultListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list: components["schemas"]["ListKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseListColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListColumnsDto"];
                 };
             };
             /** @description Bad Request */
@@ -12471,7 +12537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListColumnsDto"];
+                    "application/json": components["schemas"]["MyListColumnsDto"];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
@@ -12506,7 +12572,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListColumnsDto"];
+                    "application/json": components["schemas"]["MyListColumnsDto"];
                 };
             };
             /** @description Bad Request */

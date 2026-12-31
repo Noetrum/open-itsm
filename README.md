@@ -998,11 +998,14 @@ Datadog webhook payload:
 **Columns** on the Work items and CMDB pages chooses which fields the list shows and in which order, including built-in ITIL
 fields and custom fields. The choice is the person's own and follows their account.
 
-- `GET /api/v1/me/list-columns` returns the caller's columns per list, null for the default ones.
+- `GET /api/v1/me/list-columns` returns the caller's columns per list, null for the default ones, and the `defaults` themselves.
   `PUT /api/v1/me/list-columns/{WorkItems|ConfigurationItems}` with `{ "columns": ["number", "title", "ext.site"] }` sets them, at
   most 30; null or empty goes back to the default ones. Paths of fields that don't exist are kept and shown empty.
 - A [saved view](#saved-views) can have columns of its own. Changing columns while a view is selected changes that view once it's
   updated, and leaves the person's own alone.
+- Everyone who hasn't chosen their own sees the default columns. These are the standard ones (number, title, type, status, priority, SLA,
+  group, assignee and updated; for configuration items name, type, status, updated and last synced) until a Configuration Admin
+  chooses others under **List columns**, or with `PUT /api/v1/list-columns/{WorkItems|ConfigurationItems}` (`metadata.manage`).
 - Columns only shape the page. They give no access, and the CSV export has the same columns for everyone.
 
 ## Saved views

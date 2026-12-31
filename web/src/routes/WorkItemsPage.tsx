@@ -117,7 +117,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
   const selected = views.data?.find((v) => v.id === viewId);
   const ownColumns = chosenColumns.data?.workItems;
-  const columns = useMemo(() => shownColumns(workItemColumns, address.columns?.split(",") ?? ownColumns), [address.columns, ownColumns]);
+  const defaultColumns = chosenColumns.data?.defaults.workItems;
+  const columns = useMemo(() => shownColumns(workItemColumns, address.columns?.split(","), ownColumns, defaultColumns), [address.columns, ownColumns, defaultColumns]);
   const columnTypes = [...(criteria.coreType ? [criteria.coreType] : []), ...items.map((item) => item.typeKey)];
   const savedFilter = filter ?? everything;
   const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null) || (address.columns ?? null) !== (selected.columns?.join(",") ?? null));

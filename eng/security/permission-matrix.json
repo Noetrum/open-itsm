@@ -136,6 +136,7 @@
   "POST /api/v1/knowledge/articles/{id}/revisions/{revisionId}/submit": "agent knowledge_manager service_desk_manager system_administrator team_lead",
   "POST /api/v1/knowledge/articles/{id}/submit": "agent knowledge_manager service_desk_manager system_administrator team_lead",
   "GET /api/v1/knowledge/articles/{id}/work-items": "everyone",
+  "PUT /api/v1/list-columns/{list}": "configuration_admin system_administrator",
   "GET /api/v1/lists": "everyone",
   "POST /api/v1/lists": "configuration_admin system_administrator",
   "DELETE /api/v1/lists/{key}": "configuration_admin system_administrator",

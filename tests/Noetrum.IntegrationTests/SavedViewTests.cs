@@ -146,19 +146,19 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         var one = Person($"columns-{Guid.NewGuid():N}");
         var other = Person($"columns-{Guid.NewGuid():N}");
 
-        Assert.Equal(new ListColumnsDto(null, null), await one.GetJsonAsync<ListColumnsDto>(columns));
+        Assert.Equal((null, null), Own(await one.GetJsonAsync<MyListColumnsDto>(columns)));
         Assert.Equal(HttpStatusCode.OK, (await one.PutAsync($"{columns}/WorkItems", new { columns = Keys("number", "title") })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await one.PutAsync($"{columns}/WorkItems", new { columns = Keys("number", "ext.site", "title") })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await one.PutAsync($"{columns}/ConfigurationItems", new { columns = Keys("name") })).StatusCode);
 
-        var mine = await one.GetJsonAsync<ListColumnsDto>(columns);
+        var mine = await one.GetJsonAsync<MyListColumnsDto>(columns);
         Assert.Equal(["number", "ext.site", "title"], mine.WorkItems!);
         Assert.Equal(["name"], mine.ConfigurationItems!);
-        Assert.Equal(new ListColumnsDto(null, null), await other.GetJsonAsync<ListColumnsDto>(columns));
+        Assert.Equal((null, null), Own(await other.GetJsonAsync<MyListColumnsDto>(columns)));
 
         // None goes back to the default ones, for that list only.
         Assert.Equal(HttpStatusCode.OK, (await one.PutAsync($"{columns}/WorkItems", new { columns = Array.Empty<string>() })).StatusCode);
-        var reset = await one.GetJsonAsync<ListColumnsDto>(columns);
+        var reset = await one.GetJsonAsync<MyListColumnsDto>(columns);
         Assert.Null(reset.WorkItems);
         Assert.NotNull(reset.ConfigurationItems);
 
@@ -168,5 +168,37 @@ public sealed class SavedViewTests : IClassFixture<PostgresFixture>, IDisposable
         }
 
         Assert.Equal(HttpStatusCode.BadRequest, (await one.PutAsync($"{columns}/Everything", new { columns = Keys("title") })).StatusCode);
+    }
+
+    private static (IReadOnlyList<string>?, IReadOnlyList<string>?) Own(MyListColumnsDto columns) => (columns.WorkItems, columns.ConfigurationItems);
+
+    [Fact]
+    public async Task Administrators_choose_the_columns_of_people_who_chose_none()
+    {
+        _postgres.SkipIfUnavailable();
+        const string mine = "/api/v1/me/list-columns";
+        const string defaults = "/api/v1/list-columns";
+        var admin = new ApiClient(_http!, "columns-admin", "itsm-config-admins");
+        var person = Person($"columns-{Guid.NewGuid():N}");
+        Assert.Equal(HttpStatusCode.OK, (await person.PutAsync($"{mine}/ConfigurationItems", new { columns = Keys("name") })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await person.PutAsync($"{defaults}/WorkItems", new { columns = Keys("title") })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = Keys("number", "title") })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = Keys("number", "ext.site") })).StatusCode);
+
+        // Told apart from the person's own, which keep winning.
+        var seen = await person.GetJsonAsync<MyListColumnsDto>(mine);
+        Assert.Null(seen.WorkItems);
+        Assert.Equal(["name"], seen.ConfigurationItems!);
+        Assert.Equal(["number", "ext.site"], seen.Defaults.WorkItems!);
+        Assert.Null(seen.Defaults.ConfigurationItems);
+
+        var audit = await (await new ApiClient(_http!, IntegrationFactory.RootSubject).GetAsync("/api/v1/audit?entityType=people.list_columns")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("number,ext.site", audit, StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = Keys("title", "title") })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = (string[]?)null })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsync($"{defaults}/WorkItems", new { columns = (string[]?)null })).StatusCode);
+        Assert.Null((await person.GetJsonAsync<MyListColumnsDto>(mine)).Defaults.WorkItems);
     }
 }

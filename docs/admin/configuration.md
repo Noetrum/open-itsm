@@ -75,6 +75,16 @@ Noetrum seeds lists for the built-in fields (incident and request categories and
 resolution codes, ...). Edit their values to match your organisation; the lists themselves can't be deleted while
 fields use them.
 
+## List columns
+
+**List columns** sets which columns the Work items and Configuration items lists show, and in which order, for everyone who
+hasn't chosen their own. Any field can be one, including those you added. **Save for everyone** applies it the next time a list
+is opened, and **Use the standard columns** followed by saving goes back to those that come with Noetrum.
+
+People can still pick their own columns with **Columns** above a list. **Reset columns** there returns to yours. Columns only change
+what a list shows, not who may see what. Changes are in the audit log, but [packages](#moving-configuration-between-environments)
+don't carry them.
+
 ## Lifecycles
 
 A **lifecycle** is a type's statuses, its initial status and the transitions allowed between them. Types without

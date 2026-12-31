@@ -112,13 +112,18 @@ public static class PeopleModule
 
         columns.MapGet("/", PeopleEndpoints.GetListColumns)
             .WithName("GetMyListColumns")
-            .WithSummary("The columns the caller chose for each list; null for the default ones.")
+            .WithSummary("The columns the caller chose for each list; null for the default ones, which are included.")
             .AllowAnyAuthenticatedUser();
 
         columns.MapPut("/{list}", PeopleEndpoints.ChooseListColumns)
             .WithName("ChooseMyListColumns")
             .WithSummary("Choose the caller's columns for a list, or go back to the default ones.")
             .AllowAnyAuthenticatedUser();
+
+        api.MapPut("/list-columns/{list}", PeopleEndpoints.ChooseDefaultListColumns).WithTags("People")
+            .WithName("ChooseDefaultListColumns")
+            .WithSummary("Choose a list's columns for everyone who hasn't chosen their own, or go back to the ones that come with the web app.")
+            .RequirePermission(CorePermissions.MetadataManage);
 
         return api;
     }

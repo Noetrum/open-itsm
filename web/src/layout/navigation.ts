@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardCheck,
+  Columns3,
   FileClock,
   Gauge,
   LayoutDashboard,
@@ -45,6 +46,7 @@ const adminSections = [
     links: [
       { to: "/types", label: "Types and fields", icon: Shapes, permissions: ["metadata.manage", "rules.manage"] },
       { to: "/lists", label: "Value lists", icon: List, permissions: ["metadata.manage"] },
+      { to: "/list-columns", label: "List columns", icon: Columns3, permissions: ["metadata.manage"] },
     ],
   },
   {

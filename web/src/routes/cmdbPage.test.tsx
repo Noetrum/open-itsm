@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   previewed: vi.fn(),
   ran: vi.fn(),
   columns: null as string[] | null,
+  defaultColumns: null as string[] | null,
   chose: vi.fn(),
 }));
 
@@ -33,7 +34,7 @@ vi.mock("@/api/queries", async () => {
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
     useMyPerson: () => ({ data: undefined }),
     useTypesByKey: (keys: string[]) => (keys.length > 0 ? [{ key: "server", coreFields: [], fields: [{ key: "rack", label: "Rack", type: "Text", choices: [] }] }] : []),
-    useListColumns: () => ({ data: { workItems: null, configurationItems: state.columns } }),
+    useListColumns: () => ({ data: { workItems: null, configurationItems: state.columns, defaults: { workItems: null, configurationItems: state.defaultColumns } } }),
     useChooseListColumns: () => ({ mutate: state.chose, error: null }),
     useGroups: () => ({ isPending: true }),
     useTypes: () => ({ isPending: false, isError: false, data: types }),
@@ -71,6 +72,18 @@ const lastFilter = () => JSON.parse(state.queries.at(-1)?.filter ?? "null") as u
 const servers = { "==": [{ var: "typeKey" }, "server"] };
 
 describe("CmdbPage columns", () => {
+  it("shows an administrator's columns until the person chooses their own", async () => {
+    state.defaultColumns = ["name", "ownerGroupId"];
+    const { unmount } = await renderWithRouter(<Page />);
+    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["Name", "Support group"]);
+    unmount();
+    state.columns = ["name", "status"];
+    await renderWithRouter(<Page />);
+    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["Name", "Status"]);
+    state.columns = null;
+    state.defaultColumns = null;
+  });
+
   it("shows the person's own columns, and saves a change", async () => {
     state.columns = ["name", "ownerGroupId", "ext.rack"];
     await renderWithRouter(<Page />);

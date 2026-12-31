@@ -18,6 +18,9 @@ interface ColumnsMenuProps {
   /** Where the choice is kept, when that's not the person's own settings. */
   note?: string;
   error?: string;
+  /** Which fields are offered; by default, those of the types in the list. */
+  hint?: string;
+  resetLabel?: string;
 }
 
 /** Chooses which columns a list shows and in which order. */
@@ -38,7 +41,16 @@ export function ColumnsMenu(props: ColumnsMenuProps) {
   );
 }
 
-function ColumnsPanel({ set, columns, typeKeys, onChange, note, error }: ColumnsMenuProps) {
+export function ColumnsPanel({
+  set,
+  columns,
+  typeKeys,
+  onChange,
+  note,
+  error,
+  hint = "Offers the fields of the types in the list. Filter by a type to see its own.",
+  resetLabel = "Reset columns",
+}: ColumnsMenuProps) {
   const id = useId();
   const offered = [...set.builtIn, ...fieldColumns(useTypesByKey(typeKeys))];
   const toAdd = offered.filter((c) => !columns.includes(c.key));
@@ -103,7 +115,7 @@ function ColumnsPanel({ set, columns, typeKeys, onChange, note, error }: Columns
             </optgroup>
           ))}
         </Select>
-        <p className="text-xs text-muted-foreground">Offers the fields of the types in the list. Filter by a type to see its own.</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
       {error && (
@@ -112,7 +124,7 @@ function ColumnsPanel({ set, columns, typeKeys, onChange, note, error }: Columns
         </p>
       )}
       <Button variant="outline" size="sm" className="justify-self-start" onClick={() => onChange(null)}>
-        Reset columns
+        {resetLabel}
       </Button>
     </div>
   );

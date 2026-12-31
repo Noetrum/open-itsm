@@ -78,7 +78,7 @@ The search box also takes conditions on any field, including your own: `manufact
 
 **Columns** above the list adds, removes and reorders what it shows: support group, description, any custom field and more. Fields
 come from the types in the list, so filter by a type to see its own. Everyone sets their own columns, and **Reset columns** goes
-back to the default ones. The Work items page works the same way, and a saved view there can keep its own columns.
+back to the default ones, which a Configuration Admin can [change for everyone](configuration.md#list-columns). The Work items page works the same way, and a saved view there can keep its own columns.
 
 ## Changing many items at once
 
