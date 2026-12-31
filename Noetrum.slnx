@@ -14,6 +14,7 @@
     <Project Path="src/Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Connectors/">
+    <Project Path="src/Connectors/Noetrum.Connectors.Azure/Noetrum.Connectors.Azure.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Chat/Noetrum.Connectors.Chat.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Agent/Noetrum.Connectors.Agent.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Collector/Noetrum.Connectors.Collector.csproj" />
@@ -50,6 +51,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Noetrum.Authorization.Tests/Noetrum.Authorization.Tests.csproj" />
     <Project Path="tests/Noetrum.Client.Tests/Noetrum.Client.Tests.csproj" />
+    <Project Path="tests/Noetrum.Connectors.Azure.Tests/Noetrum.Connectors.Azure.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Chat.Tests/Noetrum.Connectors.Chat.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Agent.Tests/Noetrum.Connectors.Agent.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Collector.Tests/Noetrum.Connectors.Collector.Tests.csproj" />

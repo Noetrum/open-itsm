@@ -35,6 +35,7 @@ internal static class CollectorExtensions
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IDeviceProbe, WinRmProbe>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IDeviceProbe, SshProbe>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IDeviceProbe, SnmpProbe>());
+        services.TryAddScoped<DeviceReporter>();
         services.TryAddScoped<NetworkScanner>();
         services.TryAddScoped<CollectorSync>();
         services.TryAddScoped<IConnectorSync>(sp => sp.GetRequiredService<CollectorSync>());

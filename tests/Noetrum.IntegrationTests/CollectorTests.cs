@@ -70,7 +70,7 @@ public sealed class CollectorTests : IClassFixture<PostgresFixture>, IDisposable
         {
             var scan = Options.Create(new ScanOptions { Targets = { "10.0.0.0/28" }, Exclude = { "10.0.0.9" }, StatePath = _directory, DryRun = dryRun });
             return new CollectorSync(
-                new NetworkScanner([_network], scan, NullLogger<NetworkScanner>.Instance), NoetrumClientFactory.Create(clientOptions, api), new DeviceIdStore(scan),
+                new NetworkScanner([_network], scan, NullLogger<NetworkScanner>.Instance), new DeviceReporter(NoetrumClientFactory.Create(clientOptions, api), NullLogger<DeviceReporter>.Instance), new DeviceIdStore(scan),
                 scan, Options.Create(new TypeOptions()), _time, NullLogger<CollectorSync>.Instance);
         }
 
