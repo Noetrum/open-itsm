@@ -10,7 +10,7 @@ namespace Noetrum.IntegrationTests;
 /// </summary>
 internal sealed class SearchIndexWait(string connectionString) : IStartupFilter
 {
-    private static readonly TimeSpan Longest = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan Longest = TimeSpan.FromMinutes(3);
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
     {
