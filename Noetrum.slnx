@@ -24,6 +24,7 @@
     <Project Path="src/Connectors/Noetrum.Connectors.Core/Noetrum.Connectors.Core.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Devices/Noetrum.Connectors.Devices.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Entra/Noetrum.Connectors.Entra.csproj" />
+    <Project Path="src/Connectors/Noetrum.Connectors.Gcp/Noetrum.Connectors.Gcp.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Graph/Noetrum.Connectors.Graph.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Intune/Noetrum.Connectors.Intune.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Jira/Noetrum.Connectors.Jira.csproj" />
@@ -62,6 +63,7 @@
     <Project Path="tests/Noetrum.Connectors.Agent.Tests/Noetrum.Connectors.Agent.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Collector.Tests/Noetrum.Connectors.Collector.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Entra.Tests/Noetrum.Connectors.Entra.Tests.csproj" />
+    <Project Path="tests/Noetrum.Connectors.Gcp.Tests/Noetrum.Connectors.Gcp.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Intune.Tests/Noetrum.Connectors.Intune.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Jira.Tests/Noetrum.Connectors.Jira.Tests.csproj" />
     <Project Path="tests/Noetrum.Expressions.Tests/Noetrum.Expressions.Tests.csproj" />

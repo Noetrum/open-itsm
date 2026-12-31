@@ -13,10 +13,12 @@
   <ItemGroup>
     <InternalsVisibleTo Include="noetrum-agent" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Aws" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Gcp" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Azure" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Jamf" />
     <InternalsVisibleTo Include="Noetrum.Connectors.VMware" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Aws.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.Gcp.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Azure.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Jamf.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.VMware.Tests" />
