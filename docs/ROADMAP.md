@@ -4,9 +4,10 @@ This document describes where Noetrum is going, what has been built so far, and 
 decisions that shape the work. It is a living document: phases are updated as they land, and
 the order of work inside a phase can change.
 
-**Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete. The features of
-Phase 3 (service catalog, problems and changes) are built; its remaining accessibility checks come before the first
-release. Parts of the later phases are already built, and Phase 4 (reporting and connectors) is next.
+**Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete, and the features of
+Phases 3 (service catalog, problems and changes) and 4 (reporting and connectors) are built. Phase 3's remaining
+accessibility checks come before the first release. Most of Phase 5 (discovery) and Phase 6 (SQL Server) is built; each
+lists what's still to come. Phase 7 (everyday service desk features) is next.
 
 ## Principles
 
@@ -278,14 +279,14 @@ Built in milestones:
 - Light and dark themes (built): follows the operating system, or a choice kept in the browser. Keeping the choice
   with the person, so it follows them between devices, comes with other personal preferences if there's demand.
 
-### Phase 4: Reporting and connectors
+### Phase 4: Reporting and connectors (built)
 
-- Read-only OData feed (Power BI, Excel) and dashboards. Built so far: an OData feed of work items; a work item
+- Read-only OData feed (Power BI, Excel) and dashboards (built): an OData feed of work items; a work item
   summary API and Dashboard page (open work by age, SLA attainment and overdue items, MTTR), scoped by
   `reports.read`.
 - Teams, Slack, Jira, Intune and Entra connectors, built on the public API and event feed only. Intune and
   Entra also keep the CMDB current, through batch upserts and identification rules, without waiting for
-  discovery in Phase 5. Built so far: the Entra connector for people, managers, leavers and group memberships. It runs as its own process
+  discovery in Phase 5. The Entra connector (built) reads people, managers, leavers and group memberships. It runs as its own process
   on a directory sync API that other directories can use too. The Intune connector (built) syncs computers, phones and
   tablets with their users, and notices devices that are gone. The Teams and Slack connector (built) posts ticket news to
   channels. The Jira connector (built) sends tickets to other teams' projects and shows the issue's status on the ticket.
@@ -342,7 +343,33 @@ SQL Server 2022 or later as an alternative to PostgreSQL, chosen with `Database_
 - Still to come: telemetry for its queries, and a measured look at its performance with many records (JSON filters
   have no index there).
 
-### Phase 7: Importers from other ITSM tools
+### Phase 7: Everyday service desk features
+
+What people expect of a service desk from the first day, in the order planned. None of it is built yet.
+
+- **Attachments** on tickets, from the web app, the portal and the API, and from email, which drops them today.
+- **Watchers:** people who follow a ticket and hear about it without being its requester or assignee.
+- **Satisfaction surveys** when a ticket is resolved, with the results on the dashboard.
+- **Service announcements** in the portal and console, such as outages and planned maintenance.
+- **Automatic assignment** within a team, in turn or by open work.
+- **Recurring tickets** on a schedule, such as monthly checks.
+- **Time tracking** on tickets, with totals for reporting.
+
+### Phase 8: Larger features
+
+Each needs a design of its own before work starts, and the order isn't settled. The report builder is the likely first.
+
+- **Report and dashboard builder:** reports people put together, save and share, beyond the fixed dashboard.
+- **Visual workflow designer** for approvals, tasks and automation that don't fit a simple list of steps.
+- **CMDB impact map:** relationships drawn as a map, showing what an outage or a change affects.
+- **Release management:** releases that group changes, with their plan and state.
+- **Software licences:** entitlements compared with the software that discovery finds installed.
+- **Contracts and purchasing:** suppliers, contracts and orders, linked to configuration items.
+- **Translations** of the web app, the portal and notifications.
+- **Mobile app** for agents, approvers and requesters.
+- **Live chat** between requesters and agents, kept on the ticket.
+
+### Phase 9: Importers from other ITSM tools
 
 Importers move an organisation's records from its current tool into Noetrum. They come last, so they
 can target a settled data model instead of being reworked as each phase adds to it. Which tools come first, and
@@ -357,8 +384,8 @@ Decisions that are deferred, to be revisited:
 - **Removing inherited fields.** Proposal: derived types can't remove inherited fields, only
   hide them on forms.
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
-- **Discovery packaging and updates.** How the collector and agents are packaged (MSI, pkg, deb/rpm,
-  container) and their update channels, to be settled when they're built.
+- **Agent updates.** The agent's packages are settled (deb, rpm and MSI, with a macOS pkg to come). How updates
+  reach devices is still open.
 
 ## Contributing
 
