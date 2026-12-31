@@ -9,6 +9,9 @@ namespace Noetrum.Authorization;
 /// <param name="AgentDevice">For device agents, the external id of the only device they may report; otherwise null.</param>
 public sealed record Caller(string? Subject, bool IsServicePrincipal, IReadOnlySet<string> Groups, EffectivePermissions Permissions, string? ClientId = null, string? AgentDevice = null)
 {
+    /// <summary>The zone the caller's days are in, for dates in searches and reports.</summary>
+    public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Utc;
+
     public static Caller Anonymous { get; } = new(null, false, new HashSet<string>(StringComparer.Ordinal), EffectivePermissions.None);
 }
 
@@ -41,6 +44,9 @@ internal sealed class HttpCurrentCaller(
             groups,
             permissions,
             isServicePrincipal && ServicePrincipals.GetClientId(user, settings) is { } clientId ? ServicePrincipals.NormalizeClientId(clientId) : null,
-            AgentPrincipals.GetDevice(user));
+            AgentPrincipals.GetDevice(user))
+        {
+            TimeZone = CallerTimeZone.Of(httpContextAccessor.HttpContext!.Request),
+        };
     }
 }

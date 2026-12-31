@@ -7,6 +7,7 @@ import { Input, Select } from "@/components/ui/input";
 import { QueryBuilder } from "@/search/QueryBuilder";
 import { listError, nothingMatches } from "@/search/searchText";
 import { SearchTips } from "@/search/SearchTips";
+import { toLocalInput } from "@/forms/localDateTime";
 import { useResetKey } from "@/lib/useResetKey";
 import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
 import { shownColumns, workItemColumns } from "@/listColumns/listColumns";
@@ -44,7 +45,7 @@ function ExportButton({ filter, search, sort }: { filter: string | undefined; se
               const url = URL.createObjectURL(blob);
               const link = document.createElement("a");
               link.href = url;
-              link.download = `work-items-${new Date().toISOString().slice(0, 10)}.csv`;
+              link.download = `work-items-${toLocalInput(new Date().toISOString()).slice(0, 10)}.csv`;
               link.click();
               setTimeout(() => URL.revokeObjectURL(url), 60_000);
             })

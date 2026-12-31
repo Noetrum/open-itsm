@@ -14,7 +14,7 @@ namespace Noetrum.Modules.Integrations.Web;
 internal sealed class AllowListCorsPolicyProvider(AllowListCache cache, ILogger<AllowListCorsPolicyProvider> logger) : ICorsPolicyProvider
 {
     internal static readonly string[] AllowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-    internal static readonly string[] AllowedHeaders = ["Authorization", "Content-Type", "Accept", "If-Match", "If-None-Match", "Idempotency-Key"];
+    internal static readonly string[] AllowedHeaders = ["Authorization", "Content-Type", "Accept", "If-Match", "If-None-Match", "Idempotency-Key", "X-Time-Zone"];
     internal static readonly string[] ExposedHeaders = ["ETag", "Location", "Idempotent-Replayed", "Retry-After"];
 
     public async Task<CorsPolicy?> GetPolicyAsync(HttpContext context, string? policyName)

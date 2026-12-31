@@ -34,9 +34,18 @@ const auth: Middleware = {
   },
 };
 
+/** Tells the API which days "today" and the dates in a search are. Read each time, as people travel. */
+const timeZone: Middleware = {
+  onRequest({ request }) {
+    const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) request.headers.set("X-Time-Zone", zone);
+    return request;
+  },
+};
+
 // Same origin: the API serves this app (and the dev server proxies /api).
 export const api = createClient<paths>({ baseUrl: "" });
-api.use(auth);
+api.use(auth, timeZone);
 
 /** Unwraps an openapi-fetch result, throwing {@link ApiError} for any error response. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {

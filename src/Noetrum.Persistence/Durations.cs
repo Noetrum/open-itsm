@@ -4,11 +4,23 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Noetrum.Persistence;
 
+/// <param name="From">When the quarter of an hour starts.</param>
+public sealed record MomentCount(DateTimeOffset From, int Count);
+
 public static class Durations
 {
-    /// <summary>The UTC day of each moment. Moments are always saved in UTC, so on SQL Server their own date is that day.</summary>
-    public static IQueryable<DateTime> SelectUtcDay(this IQueryable<DateTimeOffset> moments, DatabaseFacade database) =>
-        database.IsSqlServer() ? moments.Select(m => m.Date) : moments.Select(m => m.UtcDateTime.Date);
+    /// <summary>
+    /// How many of the moments fall in each quarter of an hour that has any. Every time zone's days start on one, so these add up to
+    /// days in any zone without the database knowing about zones. Moments are always saved in UTC, so on SQL Server their own parts are UTC.
+    /// </summary>
+    public static async Task<IReadOnlyList<MomentCount>> CountByQuarterHourAsync(this IQueryable<DateTimeOffset> moments, DatabaseFacade database, CancellationToken cancellationToken)
+    {
+        var parts = database.IsSqlServer()
+            ? moments.Select(m => new { m.Year, m.Month, m.Day, m.Hour, Quarter = m.Minute / 15 })
+            : moments.Select(m => new { m.UtcDateTime.Year, m.UtcDateTime.Month, m.UtcDateTime.Day, m.UtcDateTime.Hour, Quarter = m.UtcDateTime.Minute / 15 });
+        var counts = await parts.GroupBy(p => p).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        return [.. counts.Select(c => new MomentCount(new DateTimeOffset(c.Key.Year, c.Key.Month, c.Key.Day, c.Key.Hour, c.Key.Quarter * 15, 0, TimeSpan.Zero), c.Count))];
+    }
 
     /// <summary>The mean time between two moments of each row, in hours; null without rows. SQL Server counts whole seconds.</summary>
     public static Task<double?> AverageHoursAsync<T>(

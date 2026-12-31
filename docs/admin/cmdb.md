@@ -144,7 +144,7 @@ A date field you add to your own type under one of these keys (such as `expires_
   neither can't be reminded about, so keep one of them filled in. Someone named as an owner sees the item's name and
   date in the reminder, but needs `cmdb.read` (such as the Agent role) to open it.
 - **When:** 30 days before the date, again a week before, and once after it has passed. Change the 30 days, or turn
-  reminders off with 0, under **Admin → Settings**. Dates are compared in UTC. A renewed item, with a new date, starts
+  reminders off with 0, under **Admin → Settings**. Reminders go by the date in UTC; the list's **Expiring soon** goes by your own. A renewed item, with a new date, starts
   again.
 - **How:** everything due for the same person or group on the same check arrives as one notification, in the app and
   by email if they haven't muted it.

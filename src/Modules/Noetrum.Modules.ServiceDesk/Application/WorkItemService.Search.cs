@@ -51,8 +51,9 @@ public sealed partial class WorkItemService
             {
                 var names = new SearchNames(
                     actor.PersonId, await directory.FindPeopleByNameAsync(parsed.People, cancellationToken), await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken));
+                var zone = (await currentCaller.GetAsync(cancellationToken)).TimeZone;
                 var now = timeProvider.GetUtcNow();
-                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now), WorkItemFilter.Fields, now));
+                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, zone), WorkItemFilter.Fields, now));
             }
 
             return (parsed.Words.Length == 0 ? items : ApplySearch(items, actor, parsed.Words), null);

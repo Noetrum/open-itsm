@@ -42,7 +42,7 @@ export function SearchTips({ family }: { family: SearchFamily }) {
         </dl>
         <p className="text-muted-foreground">
           Leave no spaces around the operator, and write a name with spaces without them, as in <code className="font-mono">operatingsystem:linux</code>. Quote values with spaces. Numbers and dates also take{" "}
-          <code className="font-mono">&lt;</code>, <code className="font-mono">&gt;</code> and ranges such as <code className="font-mono">1..3</code>; days are in UTC.
+          <code className="font-mono">&lt;</code>, <code className="font-mono">&gt;</code> and ranges such as <code className="font-mono">1..3</code>; days are yours, in your time zone.
         </p>
       </div>
     </details>

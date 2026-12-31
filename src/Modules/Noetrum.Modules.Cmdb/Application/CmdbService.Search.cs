@@ -41,8 +41,9 @@ public sealed partial class CmdbService
                     (await currentPerson.GetAsync(cancellationToken))?.Id,
                     await directory.FindPeopleByNameAsync(parsed.People, cancellationToken),
                     await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken));
+                var zone = (await currentCaller.GetAsync(cancellationToken)).TimeZone;
                 var now = timeProvider.GetUtcNow();
-                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now), ConfigurationItemFilter.Fields, now));
+                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, zone), ConfigurationItemFilter.Fields, now));
             }
 
             return (parsed.Words.Length == 0 ? items : items.WhereMatches(db.Database, parsed.Words), parsed.Words, null);

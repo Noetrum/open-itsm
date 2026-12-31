@@ -16,9 +16,14 @@ namespace Noetrum.Expressions.Queries;
 /// </remarks>
 public sealed partial class SearchText
 {
+    /// <summary>The longest time from today, in days or weeks. It stays far inside the calendar.</summary>
+    private const int MaxDays = 36_500;
+
     private readonly List<Term> _terms;
 
     private SearchText(List<Term> terms, string words) => (_terms, Words) = (terms, words);
+
+    private sealed record Days(DateOnly Today, TimeZoneInfo Zone);
 
     private sealed record Value(string Text, bool IsQuoted);
 
@@ -92,12 +97,14 @@ public sealed partial class SearchText
 
     /// <summary>The conditions as a JSON Logic filter; <c>true</c> when there are none.</summary>
     /// <param name="now">What <c>today</c> is.</param>
+    /// <param name="zone">Where the days in the text begin and end.</param>
     /// <exception cref="JsonLogicException">A value doesn't fit its field.</exception>
-    public JsonNode ToFilter(SearchNames names, DateTimeOffset now)
+    public JsonNode ToFilter(SearchNames names, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(names);
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
-        return _terms.Count == 0 ? JsonValue.Create(true) : Op("and", [.. _terms.Select(t => Write(t, names, today))]);
+        ArgumentNullException.ThrowIfNull(zone);
+        var days = new Days(LocalDays.DayOf(now, zone), zone);
+        return _terms.Count == 0 ? JsonValue.Create(true) : Op("and", [.. _terms.Select(t => Write(t, names, days))]);
     }
 
     private enum Token
@@ -122,7 +129,7 @@ public sealed partial class SearchText
 
     private static bool Is(Value value, string text) => value.Text.Equals(text, StringComparison.OrdinalIgnoreCase);
 
-    private static JsonNode Write(Term term, SearchNames names, DateOnly today)
+    private static JsonNode Write(Term term, SearchNames names, Days days)
     {
         // Types can use one name for different fields, a text here and a choice there: whichever understands the value counts.
         var tests = new List<JsonNode>();
@@ -131,7 +138,7 @@ public sealed partial class SearchText
         {
             try
             {
-                tests.Add(Any(term.Values.Select(v => Test(term, field, v, names, today))));
+                tests.Add(Any(term.Values.Select(v => Test(term, field, v, names, days))));
             }
             catch (JsonLogicException ex)
             {
@@ -148,7 +155,7 @@ public sealed partial class SearchText
         return term.IsNegated != (term.Operator == "!=") ? Op("!", test) : test;
     }
 
-    private static JsonNode Test(Term term, SearchField field, Value value, SearchNames names, DateOnly today)
+    private static JsonNode Test(Term term, SearchField field, Value value, SearchNames names, Days days)
     {
         var isOrder = term.Operator is "<" or "<=" or ">" or ">=";
         if (IsNone(value) && !isOrder)
@@ -175,7 +182,7 @@ public sealed partial class SearchText
             SearchFieldKind.Boolean => Op("==", Var(field), Boolean(term, value)),
             SearchFieldKind.Person => Op("in", Var(field), List(IsMe(value) ? [Me(term, names)] : Ids(names.People, value))),
             SearchFieldKind.Group => Op("in", Var(field), List(Ids(names.Groups, value))),
-            _ => Time(term, field, value, today),
+            _ => Time(term, field, value, days),
         };
     }
 
@@ -230,11 +237,11 @@ public sealed partial class SearchText
         }
     }
 
-    private static JsonObject Time(Term term, SearchField field, Value value, DateOnly today)
+    private static JsonObject Time(Term term, SearchField field, Value value, Days days)
     {
         if (Span().Match(value.Text) is { Success: true } span && !value.IsQuoted)
         {
-            return Relative(term, field, span);
+            return Relative(term, field, span, days);
         }
 
         if (term.Operator is ":" or "=" or "!=")
@@ -253,15 +260,17 @@ public sealed partial class SearchText
         };
 
         string Start(DateOnly date) =>
-            date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + (field.Kind == SearchFieldKind.DateTime ? "T00:00:00Z" : "");
+            field.Kind == SearchFieldKind.DateTime
+                ? LocalDays.StartOf(date, days.Zone).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+                : Text(date);
 
         DateOnly Next(DateOnly date) => date < DateOnly.MaxValue ? date.AddDays(1) : date;
 
         DateOnly Day(string text) => text.ToUpperInvariant() switch
         {
-            "TODAY" => today,
-            "YESTERDAY" => today.AddDays(-1),
-            "TOMORROW" => today.AddDays(1),
+            "TODAY" => days.Today,
+            "YESTERDAY" => days.Today.AddDays(-1),
+            "TOMORROW" => days.Today.AddDays(1),
             _ when DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) => date,
             _ => throw new JsonLogicException(
                 $"'{term.Name}' is a date: write it as 2026-12-31, today, 7d (the last 7 days) or +7d (the next 7 days), not '{text}'. {PlainTextHint(term)}"),
@@ -269,7 +278,7 @@ public sealed partial class SearchText
     }
 
     /// <summary><c>7d</c> is within the last 7 days, <c>&gt;7d</c> longer ago; <c>+7d</c> within the next 7 days, <c>&gt;+7d</c> later than that.</summary>
-    private static JsonObject Relative(Term term, SearchField field, Match span)
+    private static JsonObject Relative(Term term, SearchField field, Match span, Days days)
     {
         var isNext = span.Groups["next"].Length > 0;
         if (!int.TryParse(span.Groups["amount"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var amount))
@@ -283,7 +292,11 @@ public sealed partial class SearchText
             "W" => "weeks",
             _ => "days",
         };
-        JsonNode Moment(int n, string of) => Op(isNext ? "fromNow" : "ago", n, of);
+        if (field.Kind == SearchFieldKind.Date && unit != "hours" && amount > MaxDays)
+        {
+            throw new JsonLogicException($"'{span.Value}' is too long a time.");
+        }
+
         if (term.Operator is ">" or ">=")
         {
             return Op(isNext ? term.Operator : term.Operator.Replace('>', '<'), Var(field), Moment(amount, unit));
@@ -293,7 +306,14 @@ public sealed partial class SearchText
         return isNext
             ? Op("and", Op(">=", Var(field), now), Op("<=", Var(field), Moment(amount, unit)))
             : Op("and", Op(">=", Var(field), Moment(amount, unit)), Op("<=", Var(field), now));
+
+        // A calendar date is counted from the searcher's own day; a moment, from now.
+        JsonNode Moment(int n, string of) => field.Kind == SearchFieldKind.Date && of != "hours"
+            ? JsonValue.Create(Text(days.Today.AddDays((isNext ? n : -n) * (of == "weeks" ? 7 : 1))))
+            : Op(isNext ? "fromNow" : "ago", n, of);
     }
+
+    private static string Text(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static (string From, string To)? Range(Value value)
     {

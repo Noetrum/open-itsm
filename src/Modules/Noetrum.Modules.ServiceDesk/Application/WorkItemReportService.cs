@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
+using Noetrum.Expressions;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -27,7 +28,7 @@ public sealed record ReportSla(string Timer, int MetInTime, int Missed, int InPr
 /// <summary>Counts over the work items the caller may report on (their <c>reports.read</c> scope).</summary>
 /// <param name="Open">Items not resolved or closed.</param>
 /// <param name="OpenByState">Open items by state category (New, Open, Pending).</param>
-/// <param name="Daily">Items created and resolved on each UTC day of the window, oldest first.</param>
+/// <param name="Daily">Items created and resolved on each day of the window, in the caller's time zone, oldest first.</param>
 /// <param name="MeanHoursToResolve">Average hours from creation to resolution of the items resolved in the window; null if none.</param>
 /// <param name="OpenByAge">Open items by age since creation: <c>lt1d</c>, <c>1to3d</c>, <c>3to7d</c>, <c>7to30d</c>, <c>gt30d</c>.</param>
 /// <param name="MeanOpenAgeHours">Average age in hours of the open items; null if none.</param>
@@ -80,23 +81,20 @@ public sealed partial class WorkItemReportService(
             items = items.Where(w => w.CoreTypeKey == coreType);
         }
 
-        // Whole UTC days, ending with today.
+        // Whole days where the caller is, ending with today.
         var now = timeProvider.GetUtcNow();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = LocalDays.DayOf(now, caller.TimeZone);
         var from = today.AddDays(1 - window);
-        var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var start = LocalDays.StartOf(from, caller.TimeZone);
 
         var open = items.Where(w => w.StateCategory != StateCategory.Resolved && w.StateCategory != StateCategory.Closed);
         var byState = await open.GroupBy(w => w.StateCategory).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
         var byPriority = await open.GroupBy(w => w.Priority).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
         var byType = await open.GroupBy(w => w.CoreTypeKey).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
 
-        // Grouped by UTC calendar day; the key is read back as numbers because a date-typed key doesn't materialize.
-        var created = await items.Where(w => w.CreatedAt >= start).Select(w => w.CreatedAt)
-            .SelectUtcDay(db.Database).GroupBy(day => day).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
+        var created = await items.Where(w => w.CreatedAt >= start).Select(w => w.CreatedAt).CountByQuarterHourAsync(db.Database, cancellationToken);
         var resolvedInWindow = items.Where(w => w.ResolvedAt != null && w.ResolvedAt >= start);
-        var resolved = await resolvedInWindow.Select(w => w.ResolvedAt!.Value)
-            .SelectUtcDay(db.Database).GroupBy(day => day).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
+        var resolved = await resolvedInWindow.Select(w => w.ResolvedAt!.Value).CountByQuarterHourAsync(db.Database, cancellationToken);
         var meanHours = await resolvedInWindow.AverageHoursAsync(db.Database, w => w.CreatedAt, w => w.ResolvedAt!.Value, cancellationToken);
 
         var ages = new List<ReportCount>(AgeBuckets.Length);
@@ -122,8 +120,8 @@ public sealed partial class WorkItemReportService(
         var sla = await SlaAsync(items.Where(w => w.CreatedAt >= start), cancellationToken);
         var openSla = await SlaAsync(open, cancellationToken);
 
-        var createdByDay = created.ToDictionary(c => new DateOnly(c.Year, c.Month, c.Day), c => c.Count);
-        var resolvedByDay = resolved.ToDictionary(c => new DateOnly(c.Year, c.Month, c.Day), c => c.Count);
+        var createdByDay = ByDay(created, caller.TimeZone);
+        var resolvedByDay = ByDay(resolved, caller.TimeZone);
         var daily = Enumerable.Range(0, window)
             .Select(i => from.AddDays(i))
             .Select(d => new ReportDay(d, createdByDay.GetValueOrDefault(d), resolvedByDay.GetValueOrDefault(d)))
@@ -146,6 +144,9 @@ public sealed partial class WorkItemReportService(
         LogReport(logger, coreType ?? "(all)", window, report.Open);
         return report;
     }
+
+    private static Dictionary<DateOnly, int> ByDay(IEnumerable<MomentCount> counts, TimeZoneInfo zone) =>
+        counts.GroupBy(c => LocalDays.DayOf(c.From, zone)).ToDictionary(g => g.Key, g => g.Sum(c => c.Count));
 
     // Key, then the age range (newer than, at least): the first bucket has no lower age limit, the last no upper.
     // An item can even be from slightly later than now, when servers' clocks differ or a clock is set back.
@@ -181,7 +182,6 @@ public sealed partial class WorkItemReportService(
         }
     }
 
-    private sealed record DayCount(int Year, int Month, int Day, int Count);
 
     [LoggerMessage(EventId = 4310, Level = LogLevel.Debug, Message = "Work item report for {CoreType} over {Days} days: {Open} open")]
     private static partial void LogReport(ILogger logger, string coreType, int days, int open);

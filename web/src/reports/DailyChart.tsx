@@ -7,9 +7,10 @@ type Day = WorkItemReport["daily"][number];
 const height = 160;
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const fullFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+// The server sends calendar days, so they're shown as they are, whatever the time zone.
 const asDate = (d: Day) => new Date(`${d.date}T00:00:00Z`);
 
-/** Items created and resolved per UTC day: paired thin bars, a legend, a hover tooltip per day, and a table view. */
+/** Items created and resolved per day where the viewer is: paired thin bars, a legend, a hover tooltip per day, and a table view. */
 export function DailyChart({ daily }: { daily: readonly Day[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);

@@ -9,9 +9,11 @@ public static class WorkItemCsv
     private static readonly string[] Header =
         ["Number", "Type", "Title", "Status", "State", "Priority", "Requester", "Assignment group", "Assignee", "Created", "Updated", "Resolved", "Closed"];
 
-    public static string Write(IEnumerable<WorkItemDto> items)
+    /// <param name="zone">The zone to write the times in. Each says how far from UTC it is, so none loses its meaning.</param>
+    public static string Write(IEnumerable<WorkItemDto> items, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(zone);
         var csv = new StringBuilder();
         AppendRow(csv, Header);
         foreach (var w in items)
@@ -27,17 +29,19 @@ public static class WorkItemCsv
                 w.Requester.DisplayName,
                 w.AssignmentGroup?.Name ?? string.Empty,
                 w.Assignee?.DisplayName ?? string.Empty,
-                Time(w.CreatedAt),
-                Time(w.UpdatedAt),
-                Time(w.ResolvedAt),
-                Time(w.ClosedAt),
+                Time(w.CreatedAt, zone),
+                Time(w.UpdatedAt, zone),
+                Time(w.ResolvedAt, zone),
+                Time(w.ClosedAt, zone),
             ]);
         }
 
         return csv.ToString();
     }
 
-    private static string Time(DateTimeOffset? at) => at?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) ?? string.Empty;
+    private static string Time(DateTimeOffset? at, TimeZoneInfo zone) => at is not { } moment
+        ? string.Empty
+        : TimeZoneInfo.ConvertTime(moment, zone).ToString(ReferenceEquals(zone, TimeZoneInfo.Utc) ? "yyyy-MM-dd'T'HH:mm:ss'Z'" : "yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
 
     private static void AppendRow(StringBuilder csv, IEnumerable<string> fields)
     {

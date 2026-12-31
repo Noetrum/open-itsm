@@ -19,7 +19,7 @@ public enum SearchFieldKind
     /// <summary>A calendar date.</summary>
     Date,
 
-    /// <summary>A moment. Dates in a search are whole days in UTC.</summary>
+    /// <summary>A moment. Dates in a search are whole days where the searcher is.</summary>
     DateTime,
 
     /// <summary>A person, by (part of) their name, or <c>me</c>.</summary>

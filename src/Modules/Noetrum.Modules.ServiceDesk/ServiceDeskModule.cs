@@ -80,7 +80,8 @@ public static class ServiceDeskModule
 
         items.MapGet("/", WorkItemEndpoints.List)
             .WithName("ListWorkItems")
-            .WithSummary("Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'.")
+            .WithSummary("Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. "
+                + "Days in 'q' are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapGet("/groups", WorkItemEndpoints.Groups)
@@ -91,7 +92,7 @@ public static class ServiceDeskModule
 
         items.MapGet("/export", WorkItemEndpoints.Export)
             .WithName("ExportWorkItems")
-            .WithSummary("Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more).")
+            .WithSummary("Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). Times are in the time zone the X-Time-Zone header names, else UTC.")
             .Produces<string>(StatusCodes.Status200OK, "text/csv")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
@@ -211,7 +212,7 @@ public static class ServiceDeskModule
             .WithTags("Reports")
             .WithName("GetWorkItemReport")
             .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
-                + "items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
+                + "items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
             .RequirePermission(CorePermissions.ReportsRead);
 
         var commands = api.MapGroup("/commands").WithTags("Commands");

@@ -27,11 +27,11 @@ public sealed class SearchTextTests
         new("ext.size", SearchFieldKind.Choice, ["size"], [new("large", "Large")]),
     ];
 
-    private static string Filter(string text)
+    private static string Filter(string text, string zone = "UTC")
     {
         var parsed = SearchText.Parse(text, Fields);
         var names = new SearchNames(Me, new Dictionary<string, IReadOnlyList<Guid>> { ["ada"] = [Ada], ["nobody"] = [] }, new Dictionary<string, IReadOnlyList<Guid>>());
-        return parsed.ToFilter(names, Now).ToJsonString().Replace("\\u003C", "<", StringComparison.Ordinal).Replace("\\u003E", ">", StringComparison.Ordinal);
+        return parsed.ToFilter(names, Now, TimeZoneInfo.FindSystemTimeZoneById(zone)).ToJsonString().Replace("\\u003C", "<", StringComparison.Ordinal).Replace("\\u003E", ">", StringComparison.Ordinal);
     }
 
     [Theory]
@@ -61,7 +61,8 @@ public sealed class SearchTextTests
     [InlineData("updated<=2026-12-01", """{"<":[{"var":"updatedAt"},"2026-12-02T00:00:00Z"]}""")]
     [InlineData("updated:7d", """{"and":[{">=":[{"var":"updatedAt"},{"ago":[7,"days"]}]},{"<=":[{"var":"updatedAt"},{"ago":[0,"days"]}]}]}""")]
     [InlineData("updated>7d", """{"<":[{"var":"updatedAt"},{"ago":[7,"days"]}]}""")]
-    [InlineData("expires:+30d", """{"and":[{">=":[{"var":"ext.expires_on"},{"fromNow":[0,"days"]}]},{"<=":[{"var":"ext.expires_on"},{"fromNow":[30,"days"]}]}]}""")]
+    [InlineData("expires:+30d", """{"and":[{">=":[{"var":"ext.expires_on"},"2026-12-30"]},{"<=":[{"var":"ext.expires_on"},"2027-01-29"]}]}""")]
+    [InlineData("expires>2w", """{"<":[{"var":"ext.expires_on"},"2026-12-16"]}""")]
     [InlineData("expires<2027-01-01", """{"<":[{"var":"ext.expires_on"},"2027-01-01"]}""")]
     [InlineData("size:large", """{"in":[{"var":"ext.size"},["large"]]}""")]
     [InlineData("size:4", """{"==":[{"var":"ext.size"},4]}""")]
@@ -70,6 +71,16 @@ public sealed class SearchTextTests
         Assert.Equal($$"""{"and":[{{expected}}]}""", Filter(text));
         Assert.Equal("", SearchText.Parse(text, Fields).Words);
     }
+
+    // At 09:00 UTC on the 30th it's still the 29th in Pago Pago (UTC-11).
+    [Theory]
+    [InlineData("updated:2026-07-01", "America/New_York", """{"and":[{">=":[{"var":"updatedAt"},"2026-07-01T04:00:00Z"]},{"<":[{"var":"updatedAt"},"2026-07-02T04:00:00Z"]}]}""")]
+    [InlineData("updated:today", "Pacific/Pago_Pago", """{"and":[{">=":[{"var":"updatedAt"},"2026-12-29T11:00:00Z"]},{"<":[{"var":"updatedAt"},"2026-12-30T11:00:00Z"]}]}""")]
+    [InlineData("updated>=today", "Asia/Kolkata", """{">=":[{"var":"updatedAt"},"2026-12-29T18:30:00Z"]}""")]
+    [InlineData("expires:today", "Pacific/Pago_Pago", """{"and":[{">=":[{"var":"ext.expires_on"},"2026-12-29"]},{"<":[{"var":"ext.expires_on"},"2026-12-30"]}]}""")]
+    [InlineData("expires<=+1d", "Pacific/Pago_Pago", """{"and":[{">=":[{"var":"ext.expires_on"},"2026-12-29"]},{"<=":[{"var":"ext.expires_on"},"2026-12-30"]}]}""")]
+    [InlineData("updated:7d", "Asia/Kolkata", """{"and":[{">=":[{"var":"updatedAt"},{"ago":[7,"days"]}]},{"<=":[{"var":"updatedAt"},{"ago":[0,"days"]}]}]}""")]
+    public void Days_are_those_of_the_searcher(string text, string zone, string expected) => Assert.Equal($$"""{"and":[{{expected}}]}""", Filter(text, zone));
 
     [Theory]
     [InlineData("vpn down")]
@@ -110,6 +121,7 @@ public sealed class SearchTextTests
     [InlineData("vip:maybe", "yes or no")]
     [InlineData("updated:soon", "is a date")]
     [InlineData("updated:99999999999d", "too long")]
+    [InlineData("expires:+99999999d", "too long")]
     [InlineData("manufacturer>Apple", "can't be compared")]
     [InlineData("size:huge", "is a number")]
     public void A_value_that_doesnt_fit_is_explained(string text, string message) =>

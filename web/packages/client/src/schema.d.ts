@@ -147,7 +147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type. */
+        /** Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type. */
         get: operations["GetWorkItemReport"];
         put?: never;
         post?: never;
@@ -460,7 +460,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.<key>. */
+        /** Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.<key>. Days in q are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC. */
         get: operations["ListConfigurationItems"];
         put?: never;
         /** Create a configuration item of a concrete configuration item type. The type's rules run and its fields are validated. */
@@ -2087,7 +2087,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. */
+        /** Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. Days in 'q' are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC. */
         get: operations["ListWorkItems"];
         put?: never;
         /** Create a work item of any concrete work item type, including admin-derived types. */
@@ -2122,7 +2122,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). */
+        /** Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). Times are in the time zone the X-Time-Zone header names, else UTC. */
         get: operations["ExportWorkItems"];
         put?: never;
         post?: never;

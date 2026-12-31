@@ -487,7 +487,7 @@
         "tags": [
           "Reports"
         ],
-        "summary": "Dashboard counts over the work items within the caller\u0027s reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last \u0060days\u0060 (1-90, default 30), and the mean time to resolve. Optionally one core type.",
+        "summary": "Dashboard counts over the work items within the caller\u0027s reports.read scope: open items by state, priority and type, items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last \u0060days\u0060 (1-90, default 30), and the mean time to resolve. Optionally one core type.",
         "operationId": "GetWorkItemReport",
         "parameters": [
           {
@@ -1717,7 +1717,7 @@
         "tags": [
           "CMDB"
         ],
-        "summary": "Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.\u003Ckey\u003E.",
+        "summary": "Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.\u003Ckey\u003E. Days in q are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC.",
         "operationId": "ListConfigurationItems",
         "parameters": [
           {
@@ -9751,7 +9751,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Work items visible to the caller, newest first unless \u0027sort\u0027 says otherwise. Page with \u0027cursor\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027.",
+        "summary": "Work items visible to the caller, newest first unless \u0027sort\u0027 says otherwise. Page with \u0027cursor\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027. Days in \u0027q\u0027 are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC.",
         "operationId": "ListWorkItems",
         "parameters": [
           {
@@ -9944,7 +9944,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more).",
+        "summary": "Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). Times are in the time zone the X-Time-Zone header names, else UTC.",
         "operationId": "ExportWorkItems",
         "parameters": [
           {

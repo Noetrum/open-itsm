@@ -868,7 +868,7 @@ words. They work wherever the list's search does: exports, groups, saved views, 
 | `assignee:none`, `assignee:*` | Without a value, or with any |
 | `updated:7d`, `updated>7d` | In the last 7 days, or longer ago (`h`, `d`, `w`) |
 | `warranty_expires_on:+30d` | In the next 30 days |
-| `created:2026-12-01`, `created>=yesterday`, `created:2026-12-01..2026-12-07` | Whole days, in UTC |
+| `created:2026-12-01`, `created>=yesterday`, `created:2026-12-01..2026-12-07` | Whole days, in [your time zone](#time-zones) |
 
 - Every field works, by its key or label, built in or added by an administrator. Case, spaces, hyphens and underscores don't
   matter (`operatingsystem:linux`). When an added field has a built-in one's name, write `ext.<key>:value`.
@@ -877,6 +877,16 @@ words. They work wherever the list's search does: exports, groups, saved views, 
   web address, is searched for as words, and quotes make anything plain text: `"type:incident"`.
 - `or` works between words only; use commas for values.
 - Conditions become a [filter](#filters), so they can't find anything a filter couldn't.
+
+## Time zones
+
+Moments are stored, and returned by the API, in UTC. The web app shows them in the time zone of the person's browser, and the
+days people name are days there too: `created:today` and other dates in a search, "Expiring soon", the days on the dashboard and
+the times in a CSV export (`2026-12-26T12:30:00-05:00`).
+
+The web app tells the API with an `X-Time-Zone` header holding an IANA name, such as `Europe/London`. Scripts can send it as well.
+Without it, or with a name the server doesn't know, days are in UTC. Rules, schedules and reminders run without anybody's browser,
+so theirs are in UTC, except for [business hours](#service-levels-sla), which have a time zone of their own.
 
 ## Sorting and paging
 
@@ -1063,7 +1073,7 @@ on everything the search matches, without defining a command first.
 
 `GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:
 open items by state, priority, core type and age (under 1 day, 1-3, 3-7, 7-30 and over 30 days) with their
-mean age, items created and resolved on each UTC day of the window (1-90 days), the mean time to resolve
+mean age, items created and resolved on each day of the window in [the caller's time zone](#time-zones) (1-90 days), the mean time to resolve
 the items resolved in it, and SLA results.
 
 - `sla` counts, per timer (response, resolution), the items created in the window that were met in time,

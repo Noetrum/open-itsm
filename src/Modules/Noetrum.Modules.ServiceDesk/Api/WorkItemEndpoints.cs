@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
+using Noetrum.Authorization;
+using Noetrum.Expressions;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.SharedKernel.Concurrency;
 
@@ -52,7 +54,7 @@ internal static class WorkItemEndpoints
 
     /// <summary>The matching items as a CSV attachment.</summary>
     public static async Task<Results<FileContentHttpResult, ValidationProblem, ProblemHttpResult>> Export(
-        string? typeKey, string? coreType, string? status, string? filter, string? q, string? sort, WorkItemService service, TimeProvider timeProvider, CancellationToken cancellationToken)
+        string? typeKey, string? coreType, string? status, string? filter, string? q, string? sort, WorkItemService service, ICurrentCaller currentCaller, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var result = await service.ExportAsync(new WorkItemQuery(typeKey, coreType, status, Before: null, Limit: null, filter, q, sort), cancellationToken);
         if (result.Error is { } error)
@@ -60,10 +62,11 @@ internal static class WorkItemEndpoints
             return ToProblem<FileContentHttpResult>(error);
         }
 
-        var name = $"work-items-{timeProvider.GetUtcNow():yyyy-MM-dd}.csv";
+        var zone = (await currentCaller.GetAsync(cancellationToken)).TimeZone;
+        var name = $"work-items-{LocalDays.DayOf(timeProvider.GetUtcNow(), zone):yyyy-MM-dd}.csv";
 
         // A byte-order mark tells spreadsheets the file is UTF-8.
-        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(WorkItemCsv.Write(result.Value!))).ToArray();
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(WorkItemCsv.Write(result.Value!, zone))).ToArray();
         return TypedResults.File(bytes, "text/csv; charset=utf-8", name);
     }
 

@@ -82,6 +82,42 @@ public sealed class ReportsTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task Days_are_those_of_the_caller()
+    {
+        _postgres.SkipIfUnavailable();
+
+        // It's the 1st in UTC and still the evening of April 30 in New York.
+        var time = new FakeTimeProvider(new DateTimeOffset(2027, 5, 1, 2, 0, 0, TimeSpan.Zero));
+        using var factory = IntegrationFactory.Create(_postgres.ConnectionString!).WithServices(services => services.AddSingleton<TimeProvider>(time));
+        using var http = factory.CreateClient();
+        var desk = new ApiClient(http, "report-desk", "itsm-desk-managers");
+        Assert.Equal(HttpStatusCode.Created, (await desk.PostAsync("/api/v1/work-items", new { typeKey = "incident", title = "Late shift" })).StatusCode);
+
+        async Task<HttpResponseMessage> GetAsync(string url, string? zone)
+        {
+            var response = await desk.SendHeadersAsync(HttpMethod.Get, url, null, zone is null ? [] : [("X-Time-Zone", zone)]);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            return response;
+        }
+
+        foreach (var (zone, day, start) in new[] { ("America/New_York", new DateOnly(2027, 4, 30), "2027-04-30T22:00:00-04:00"), (null, new DateOnly(2027, 5, 1), "2027-05-01T02:00:00Z"), ("No/Such_Zone", new DateOnly(2027, 5, 1), "2027-05-01T02:00:00Z") })
+        {
+            var report = (await (await GetAsync($"{Report}?days=2", zone)).Content.ReadFromJsonAsync<WorkItemReport>(ApiClient.Json, Ct))!;
+            Assert.Equal((day, new ReportDay(day, 1, 0)), (report.To, report.Daily[^1]));
+
+            foreach (var (search, found) in new[] { ("created:today", 1), ($"created:{day:yyyy-MM-dd}", 1), ("created:yesterday", 0), ($"created>{day:yyyy-MM-dd}", 0) })
+            {
+                var page = (await (await GetAsync($"/api/v1/work-items?q={Uri.EscapeDataString($"{search} title:\"Late shift\"")}", zone)).Content.ReadFromJsonAsync<WorkItemPage>(ApiClient.Json, Ct))!;
+                Assert.Equal((search, found), (search, page.Items.Count));
+            }
+
+            var export = await GetAsync($"/api/v1/work-items/export?q={Uri.EscapeDataString("title:\"Late shift\"")}", zone);
+            Assert.Equal($"work-items-{day:yyyy-MM-dd}.csv", export.Content.Headers.ContentDisposition!.FileName);
+            Assert.Contains(start, await export.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task An_item_created_by_a_server_whose_clock_is_ahead_is_still_counted_by_age()
     {
         _postgres.SkipIfUnavailable();

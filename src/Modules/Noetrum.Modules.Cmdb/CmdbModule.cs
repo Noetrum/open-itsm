@@ -48,7 +48,8 @@ public static class CmdbModule
         cmdb.MapGet("/items", CmdbEndpoints.List)
             .WithName("ListConfigurationItems")
             .WithSummary("Configuration items, newest first; with q, the best matches by name and description (not paged). "
-                + "filter is a JSON Logic expression over their fields, with extension fields as ext.<key>.")
+                + "filter is a JSON Logic expression over their fields, with extension fields as ext.<key>. "
+                + "Days in q are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC.")
             .RequirePermission(CorePermissions.CmdbRead);
 
         cmdb.MapGet("/items/{id:guid}", CmdbEndpoints.Get)

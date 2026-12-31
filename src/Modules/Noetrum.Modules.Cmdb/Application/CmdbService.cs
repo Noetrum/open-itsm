@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.Expressions;
 using Noetrum.Expressions.Queries;
 using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Data;
@@ -116,7 +117,8 @@ public sealed partial class CmdbService(
         if (query.Expiring)
         {
             var period = await settings.GetAsync(CmdbSettings.ExpiryReminderDays, cancellationToken);
-            items = items.Expiring(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime), period == 0 ? CiExpiry.DefaultPeriodDays : period);
+            var today = LocalDays.DayOf(timeProvider.GetUtcNow(), (await currentCaller.GetAsync(cancellationToken)).TimeZone);
+            items = items.Expiring(today, period == 0 ? CiExpiry.DefaultPeriodDays : period);
         }
 
         if (!string.IsNullOrEmpty(text))
