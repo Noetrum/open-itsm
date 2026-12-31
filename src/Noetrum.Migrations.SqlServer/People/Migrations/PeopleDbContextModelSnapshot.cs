@@ -119,6 +119,30 @@ namespace Noetrum.Migrations.SqlServer.People.Migrations
                     b.ToTable("memberships", "people");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.People.Domain.ListColumnChoice", b =>
+                {
+                    b.Property<byte[]>("PersonId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("person_id");
+
+                    b.Property<string>("List")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("list");
+
+                    b.Property<string>("Columns")
+                        .IsRequired()
+                        .HasMaxLength(3030)
+                        .HasColumnType("nvarchar(3030)")
+                        .HasColumnName("columns")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("PersonId", "List")
+                        .HasName("pk_list_columns");
+
+                    b.ToTable("list_columns", "people");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.People.Domain.Person", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -367,6 +391,16 @@ namespace Noetrum.Migrations.SqlServer.People.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_memberships_persons_person_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.People.Domain.ListColumnChoice", b =>
+                {
+                    b.HasOne("Noetrum.Modules.People.Domain.Person", null)
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_list_columns_persons_person_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.People.Domain.Person", b =>

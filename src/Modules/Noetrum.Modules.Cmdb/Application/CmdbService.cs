@@ -59,9 +59,9 @@ public sealed partial class CmdbService(
                 .OrderByRelevance(db.Database, text, i => i.Name)
                 .ThenByDescending(i => i.Id)
                 .Take(take)
-                .Select(Summary)
+                .Select(ListRow)
                 .ToListAsync(cancellationToken);
-            return new ConfigurationItemPage(hits, null);
+            return new ConfigurationItemPage(await ToListItemsAsync(hits, cancellationToken), null);
         }
 
         if (query.Before is { } before)
@@ -69,8 +69,8 @@ public sealed partial class CmdbService(
             items = items.Where(i => i.Id < before);
         }
 
-        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(Summary).ToListAsync(cancellationToken);
-        return new ConfigurationItemPage([.. page.Take(take)], page.Count > take ? page[take - 1].Id : null);
+        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(ListRow).ToListAsync(cancellationToken);
+        return new ConfigurationItemPage(await ToListItemsAsync([.. page.Take(take)], cancellationToken), page.Count > take ? page[take - 1].Item.Id : null);
     }
 
     /// <summary>The items a list's conditions match, in no order, and the words searched for; <c>Before</c> and <c>Limit</c> are left to the caller.</summary>
@@ -536,8 +536,24 @@ public sealed partial class CmdbService(
     internal static List<string> ChangedFields(JsonObject before, JsonObject after) =>
         [.. after.Select(p => p.Key).Where(key => key != "typeKey" && !JsonNode.DeepEquals(before[key], after[key]))];
 
-    private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ConfigurationItemSummaryDto>> Summary = i =>
-        new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt);
+    private sealed record ItemRow(ConfigurationItemListItemDto Item, Guid? OwnerGroupId);
+
+    private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ItemRow>> ListRow = i => new ItemRow(
+        new ConfigurationItemListItemDto(
+            i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt, i.Description, null, i.Ext, i.ExternalSource, i.ExternalId, i.CreatedAt, i.MissingSince),
+        i.OwnerGroupId);
+
+    private async Task<IReadOnlyList<ConfigurationItemListItemDto>> ToListItemsAsync(List<ItemRow> rows, CancellationToken cancellationToken)
+    {
+        var ids = rows.Select(r => r.OwnerGroupId).OfType<Guid>().Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [.. rows.Select(r => r.Item)];
+        }
+
+        var groups = await directory.GetGroupsAsync(ids, cancellationToken);
+        return [.. rows.Select(r => r.OwnerGroupId is { } id ? r.Item with { OwnerGroup = new CiGroupDto(id, groups.GetValueOrDefault(id)?.Name ?? "Unknown group") } : r.Item)];
+    }
 
     private async Task<VersionedConfigurationItem> ToVersionedAsync(ConfigurationItem item, CancellationToken cancellationToken)
     {

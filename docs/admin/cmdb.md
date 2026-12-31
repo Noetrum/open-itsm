@@ -74,6 +74,12 @@ The search box also takes conditions on any field, including your own: `manufact
 `warranty_expires_on:+30d`. **Search tips** on the page has examples, and the README's
 [Searching by field](../../README.md#searching-by-field) lists everything.
 
+## Choosing columns
+
+**Columns** above the list adds, removes and reorders what it shows: support group, description, any custom field and more. Fields
+come from the types in the list, so filter by a type to see its own. Everyone sets their own columns, and **Reset columns** goes
+back to the default ones. The Work items page works the same way, and a saved view there can keep its own columns.
+
 ## Changing many items at once
 
 **Commands** are one-click edits, such as *Retire* or *Hand to the server team*. A Configuration Admin defines them on

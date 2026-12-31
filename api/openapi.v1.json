@@ -9593,6 +9593,98 @@
         }
       }
     },
+    "/api/v1/me/list-columns": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "The columns the caller chose for each list; null for the default ones.",
+        "operationId": "GetMyListColumns",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListColumnsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/list-columns/{list}": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Choose the caller\u0027s columns for a list, or go back to the default ones.",
+        "operationId": "ChooseMyListColumns",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ListKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseListColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListColumnsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items": {
       "post": {
         "tags": [
@@ -16393,6 +16485,23 @@
           }
         }
       },
+      "ChooseListColumnsRequest": {
+        "required": [
+          "columns"
+        ],
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CiBatchUpsertEntry": {
         "required": [
           "externalId",
@@ -17109,6 +17218,92 @@
           }
         }
       },
+      "ConfigurationItemListItemDto": {
+        "required": [
+          "id",
+          "typeKey",
+          "name",
+          "status",
+          "updatedAt",
+          "lastSeenAt",
+          "description",
+          "ownerGroup",
+          "ext",
+          "externalSource",
+          "externalId",
+          "createdAt",
+          "missingSince"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CiStatus"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerGroup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CiGroupDto"
+              }
+            ]
+          },
+          "ext": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "externalSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "missingSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ConfigurationItemPage": {
         "required": [
           "items",
@@ -17119,7 +17314,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ConfigurationItemSummaryDto"
+              "$ref": "#/components/schemas/ConfigurationItemListItemDto"
             }
           },
           "nextBefore": {
@@ -19949,6 +20144,39 @@
           }
         }
       },
+      "ListColumnsDto": {
+        "required": [
+          "workItems",
+          "configurationItems"
+        ],
+        "type": "object",
+        "properties": {
+          "workItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "configurationItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ListKind": {
+        "enum": [
+          "WorkItems",
+          "ConfigurationItems"
+        ]
+      },
       "ListValueDto": {
         "required": [
           "key",
@@ -22171,6 +22399,15 @@
               "null",
               "string"
             ]
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -22204,6 +22441,15 @@
               "null",
               "string"
             ]
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

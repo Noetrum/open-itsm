@@ -6,7 +6,9 @@ import { WorkItemsTable } from "./WorkItemsTable";
 
 const slas = vi.hoisted(() => ({ current: { byItem: new Map<string, unknown>(), isPending: false, isError: false } }));
 
-vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }), useWorkItemSlas: () => slas.current }));
+const types = vi.hoisted(() => ({ current: [] as unknown[] }));
+
+vi.mock("@/api/queries", () => ({ useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }), useWorkItemSlas: () => slas.current, useTypesByKey: () => types.current, usePerson: () => ({ data: { displayName: "Priya Patel" } }) }));
 
 const item: WorkItem = {
   id: "0190f0a0-0000-7000-8000-000000000001",
@@ -95,6 +97,26 @@ describe("WorkItemsTable", () => {
     expect(cells.getByText("In progress")).toHaveAttribute("data-tone", "accent");
     expect(cells.getByText("P2")).toHaveAttribute("data-tone", "caution");
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows the columns asked for, in order, reading as on the item's page", async () => {
+    types.current = [
+      {
+        key: "incident",
+        coreFields: [{ path: "impact", label: "Impact", kind: "Level", choices: [], levels: [{ value: 1, label: "High" }] }],
+        fields: [
+          { key: "site", label: "Site", type: "Choice", choices: [{ key: "hq", label: "Head office" }] },
+          { key: "owner", label: "Owner", type: "Person", choices: [] },
+        ],
+      },
+    ];
+    const filled = { ...item, itil: { ...item.itil, impact: 1 }, ext: { site: "hq", owner: "p1", old_field: "kept" } };
+    renderWithRouter(<WorkItemsTable items={[filled]} columns={["requesterId", "number", "impact", "ext.site", "ext.owner", "ext.old_field", "constructor"]} />);
+
+    await screen.findByText("INC-000042");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Requester", "Number", "Impact", "Site", "Owner", "old field", "constructor"]);
+    expect(screen.getAllByRole("cell").map((c) => c.textContent)).toEqual(["Uma User", "INC-000042", "1 – High", "Head office", "Priya Patel", "kept", "—"]);
+    types.current = [];
   });
 
   it("says so when there is nothing to show", async () => {

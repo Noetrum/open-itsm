@@ -1,6 +1,6 @@
 import { Download, PencilLine, SearchX, SlidersHorizontal, Terminal, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { exportWorkItems, useDeleteView, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
+import { useEffect, useMemo, useState } from "react";
+import { exportWorkItems, useChooseListColumns, useDeleteView, useListColumns, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { QueryBuilder } from "@/search/QueryBuilder";
 import { listError, nothingMatches } from "@/search/searchText";
 import { SearchTips } from "@/search/SearchTips";
 import { useResetKey } from "@/lib/useResetKey";
+import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
+import { shownColumns, workItemColumns } from "@/listColumns/listColumns";
 import { BulkCommands } from "@/workItems/BulkCommands";
 import { GroupedWorkItems } from "@/workItems/GroupedWorkItems";
 import { groupOptions, nextSort, readListSearch, rememberListSearch, type GroupField, type ListSearch } from "@/workItems/listSearch";
@@ -73,6 +75,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const meId = me.data?.id;
   const views = useSavedViews();
   const saveView = useSaveView();
+  const chosenColumns = useListColumns();
+  const chooseColumns = useChooseListColumns();
   const deleteView = useDeleteView();
 
   const { filter, q: search = "", view: viewId = "", sort, group } = address;
@@ -110,16 +114,25 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
   const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
   const selected = views.data?.find((v) => v.id === viewId);
+  const ownColumns = chosenColumns.data?.workItems;
+  const columns = useMemo(() => shownColumns(workItemColumns, address.columns?.split(",") ?? ownColumns), [address.columns, ownColumns]);
+  const columnTypes = [...(criteria.coreType ? [criteria.coreType] : []), ...items.map((item) => item.typeKey)];
   const savedFilter = filter ?? everything;
-  const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null));
+  const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null) || (address.columns ?? null) !== (selected.columns?.join(",") ?? null));
   /** The list as it is now, for saving. */
-  const layout = { filter: savedFilter, search: search || null, sort: sort ?? null, groupBy: group ?? null };
+  const layout = { filter: savedFilter, search: search || null, sort: sort ?? null, groupBy: group ?? null, columns: address.columns?.split(",") ?? null };
   const mutationError = saveView.error ?? deleteView.error;
 
   function change(patch: Partial<ListSearch>) {
     const next = { ...address, ...patch };
     // Absent rather than empty, so the address stays short.
     onSearchChange(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined && value !== "")));
+  }
+
+  /** A view's columns change with the view, and are kept by updating it; without one they're the person's own. */
+  function changeColumns(next: readonly string[] | null) {
+    if (selected || address.columns) change({ columns: next?.join(",") });
+    else chooseColumns.mutate({ list: "WorkItems", columns: next });
   }
 
   function update(patch: Partial<ViewCriteria>) {
@@ -144,8 +157,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
     setBuilderOpenAt(null);
     const wanted = view?.filter === everything ? undefined : view?.filter;
     // Read like an address, so a value this version doesn't know is left out.
-    const { sort, group } = readListSearch({ sort: view?.sort, group: view?.groupBy });
-    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined, sort, group });
+    const { sort, group, columns } = readListSearch({ sort: view?.sort, group: view?.groupBy, columns: view?.columns?.join(",") });
+    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined, sort, group, columns });
   }
 
   function showSimple() {
@@ -174,7 +187,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
 
   function clearFilters() {
     setBuilderOpenAt(null);
-    change({ filter: undefined, q: undefined, view: undefined });
+    change({ filter: undefined, q: undefined, view: undefined, columns: undefined });
   }
 
   const chips = [
@@ -303,6 +316,15 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
+          <ColumnsMenu
+            set={workItemColumns}
+            columns={columns}
+            // A grouped list loads its items group by group, so there the usual types stand in for them.
+            typeKeys={columnTypes.length > 0 ? columnTypes : coreTypeOptions.map((o) => o.key)}
+            onChange={changeColumns}
+            note={selected ? `These are the columns of “${selected.name}”. Update the view to keep changes.` : address.columns ? "These columns came with the link. Reset them to see your own." : undefined}
+            error={chooseColumns.error?.message}
+          />
           <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setBuilderOpenAt(builderKey)}>
             {advanced ? "Simple filters" : "Advanced search"}
           </Button>
@@ -395,7 +417,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       )}
 
       {group ? (
-        <GroupedWorkItems by={group} filter={filter} search={search || undefined} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} selection={selection} />
+        <GroupedWorkItems by={group} columns={columns} filter={filter} search={search || undefined} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} selection={selection} />
       ) : query.isPending ? (
         <Loading rows={8} />
       ) : query.isError ? (
@@ -418,6 +440,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
           ) : (
             <WorkItemsTable
               items={items}
+              columns={columns}
               sort={sort}
               onSort={(field) => change({ sort: nextSort(sort, field) })}
               selection={selection}

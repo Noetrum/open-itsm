@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
+import { api, ApiError, unwrap, type Problem, type Schemas, type ResolvedType } from "./client";
 
 export const queryKeys = {
   workItems: (filter: string | undefined, q: string | undefined, sort?: string) => ["work-items", { filter, q, sort }] as const,
@@ -38,6 +38,53 @@ export function useType(key: string) {
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
     enabled: key !== "",
     staleTime: 5 * 60_000,
+  });
+}
+
+const loadedTypes = (results: UseQueryResult<ResolvedType>[]) => results.flatMap((r) => r.data ?? []);
+
+/** Several types with their fields, for lists that show items of more than one; those still loading are left out. */
+export function useTypesByKey(keys: readonly string[]) {
+  return useQueries({
+    queries: [...new Set(keys)].map((key) => ({
+      queryKey: queryKeys.type(key),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
+      staleTime: 5 * 60_000,
+    })),
+    combine: loadedTypes,
+  });
+}
+
+export type ListColumns = Schemas["ListColumnsDto"];
+export type ListKind = Schemas["ListKind"];
+
+const listColumnsKey = ["list-columns"];
+
+/** The columns the person chose for each list. */
+export function useListColumns() {
+  return useQuery({
+    queryKey: listColumnsKey,
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/list-columns", { signal })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Shows the choice at once and saves it behind the scenes, one after the other so the last one wins. */
+export function useChooseListColumns() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: "list-columns" },
+    mutationFn: async ({ list, columns }: { list: ListKind; columns: readonly string[] | null }) =>
+      unwrap(await api.PUT("/api/v1/me/list-columns/{list}", { params: { path: { list } }, body: { columns: columns && [...columns] } })),
+    onMutate: async ({ list, columns }) => {
+      await queryClient.cancelQueries({ queryKey: listColumnsKey });
+      queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => ({
+        workItems: old?.workItems ?? null,
+        configurationItems: old?.configurationItems ?? null,
+        [list === "WorkItems" ? "workItems" : "configurationItems"]: columns,
+      }));
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: listColumnsKey }),
   });
 }
 
@@ -979,6 +1026,7 @@ export function useChangeRevision(articleId: string) {
 
 export type ConfigurationItem = Schemas["ConfigurationItemDto"];
 export type ConfigurationItemSummary = Schemas["ConfigurationItemSummaryDto"];
+export type ConfigurationItemListItem = Schemas["ConfigurationItemListItemDto"];
 export type CiStatus = ConfigurationItem["status"];
 export type Relationship = Schemas["RelationshipDto"];
 export type RelationshipKind = Relationship["kind"];

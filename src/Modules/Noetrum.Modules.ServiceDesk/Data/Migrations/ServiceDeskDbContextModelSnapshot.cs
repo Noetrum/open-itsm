@@ -809,6 +809,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Columns")
+                        .HasMaxLength(3030)
+                        .HasColumnType("character varying(3030)")
+                        .HasColumnName("columns");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

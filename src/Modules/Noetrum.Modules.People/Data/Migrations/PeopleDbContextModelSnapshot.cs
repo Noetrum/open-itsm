@@ -111,6 +111,29 @@ namespace Noetrum.Modules.People.Data.Migrations
                     b.ToTable("memberships", "people");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.People.Domain.ListColumnChoice", b =>
+                {
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<string>("List")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("list");
+
+                    b.Property<string>("Columns")
+                        .IsRequired()
+                        .HasMaxLength(3030)
+                        .HasColumnType("character varying(3030)")
+                        .HasColumnName("columns");
+
+                    b.HasKey("PersonId", "List")
+                        .HasName("pk_list_columns");
+
+                    b.ToTable("list_columns", "people");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.People.Domain.Person", b =>
                 {
                     b.Property<Guid>("Id")
@@ -345,6 +368,16 @@ namespace Noetrum.Modules.People.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_memberships_persons_person_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.People.Domain.ListColumnChoice", b =>
+                {
+                    b.HasOne("Noetrum.Modules.People.Domain.Person", null)
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_list_columns_persons_person_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.People.Domain.Person", b =>

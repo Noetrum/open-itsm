@@ -145,6 +145,8 @@
   "GET /api/v1/me": "everyone",
   "GET /api/v1/me/cmdb-commands": "cmdb_manager system_administrator",
   "GET /api/v1/me/commands": "agent service_desk_manager system_administrator team_lead",
+  "GET /api/v1/me/list-columns": "everyone",
+  "PUT /api/v1/me/list-columns/{list}": "everyone",
   "GET /api/v1/me/notification-preferences": "everyone",
   "PUT /api/v1/me/notification-preferences": "everyone",
   "GET /api/v1/me/notifications": "everyone",

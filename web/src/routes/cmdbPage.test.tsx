@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   permissions: ["cmdb.read"],
   previewed: vi.fn(),
   ran: vi.fn(),
+  columns: null as string[] | null,
+  chose: vi.fn(),
 }));
 
 const ciType = (key: string, name: string, parentKey: string | null) => ({ key, name, description: null, family: "ConfigurationItem" as const, parentKey, isAbstract: false, isCore: true });
@@ -30,14 +32,17 @@ vi.mock("@/api/queries", async () => {
     useRunCiCommandOnMany: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
     useMyPerson: () => ({ data: undefined }),
+    useTypesByKey: (keys: string[]) => (keys.length > 0 ? [{ key: "server", coreFields: [], fields: [{ key: "rack", label: "Rack", type: "Text", choices: [] }] }] : []),
+    useListColumns: () => ({ data: { workItems: null, configurationItems: state.columns } }),
+    useChooseListColumns: () => ({ mutate: state.chose, error: null }),
     useGroups: () => ({ isPending: true }),
     useTypes: () => ({ isPending: false, isError: false, data: types }),
     useType: () => ({ isPending: false, isError: false, data: { family: "ConfigurationItem", lifecycle: null, coreFields: [], fields: [{ key: "ram_gb", label: "Memory (GB)", type: "WholeNumber", options: [], choices: [], maxLength: null }] } }),
     useConfigurationItems: (query: CiListQuery) => {
       state.queries.push(query);
       const items = [
-        { id: "ci-1", typeKey: "server", name: "web-01", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: "2026-12-20T00:00:00Z" },
-        { id: "ci-2", typeKey: "server", name: "hand-made", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: null },
+        { id: "ci-1", typeKey: "server", name: "web-01", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: "2026-12-20T00:00:00Z", ownerGroup: { id: "g1", name: "Network" }, ext: { rack: "B4" } },
+        { id: "ci-2", typeKey: "server", name: "hand-made", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: null, ownerGroup: null, ext: {} },
       ];
       return { isPending: false, isError: false, data: { pages: [{ items }] }, hasNextPage: false };
     },
@@ -64,6 +69,21 @@ function Page({ initial = {} }: { initial?: CiListSearch }) {
 
 const lastFilter = () => JSON.parse(state.queries.at(-1)?.filter ?? "null") as unknown;
 const servers = { "==": [{ var: "typeKey" }, "server"] };
+
+describe("CmdbPage columns", () => {
+  it("shows the person's own columns, and saves a change", async () => {
+    state.columns = ["name", "ownerGroupId", "ext.rack"];
+    await renderWithRouter(<Page />);
+    const row = (await screen.findByRole("link", { name: "web-01" })).closest("tr") as HTMLElement;
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Support group", "Rack"]);
+    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["web-01", "Network", "B4"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Columns" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Support group" }));
+    expect(state.chose).toHaveBeenCalledWith({ list: "ConfigurationItems", columns: ["name", "ext.rack"] });
+    state.columns = null;
+  });
+});
 
 describe("CmdbPage", () => {
   beforeEach(() => {

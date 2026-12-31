@@ -4,10 +4,12 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import {
   useAddRelationship,
+  useChooseListColumns,
   useConfigurationItem,
   useConfigurationItems,
   useCreateConfigurationItem,
   useItemWorkItems,
+  useListColumns,
   useMe,
   useMyCiCommands,
   useRelationships,
@@ -33,6 +35,8 @@ import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
+import { ciColumns, shownColumns } from "@/listColumns/listColumns";
 import { useResetKey } from "@/lib/useResetKey";
 import { QueryBuilder } from "@/search/QueryBuilder";
 import { listError, nothingMatches } from "@/search/searchText";
@@ -75,6 +79,9 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const advanced = builderOpen || filter !== undefined;
   const query: CiListQuery = { q, type, status, notSeenForDays: notSeen, expiring, filter };
   const items = useConfigurationItems(query);
+  const chosenColumns = useListColumns();
+  const chooseColumns = useChooseListColumns();
+  const columns = shownColumns(ciColumns, chosenColumns.data?.configurationItems);
 
   function change(patch: Partial<CiListSearch>) {
     // Absent rather than empty, so the address stays short.
@@ -203,6 +210,13 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         <Button variant="outline" aria-expanded={advanced} disabled={!advanced && allTypes.data === undefined} onClick={toggleAdvanced}>
           {advanced ? "Simple filters" : "Advanced search"}
         </Button>
+        <ColumnsMenu
+          set={ciColumns}
+          columns={columns}
+          typeKeys={[...(type ? [type] : []), ...rows.map((row) => row.typeKey)]}
+          onChange={(next) => chooseColumns.mutate({ list: "ConfigurationItems", columns: next })}
+          error={chooseColumns.error?.message}
+        />
       </div>
       <SearchTips family="ConfigurationItem" />
       {advanced && (
@@ -229,7 +243,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         <EmptyState icon={Server}>{q ? nothingMatches(q) : "No configuration items found."}</EmptyState>
       ) : (
         <>
-          <CiTable items={rows} selection={canManage ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
+          <CiTable items={rows} columns={columns} selection={canManage ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
           {items.hasNextPage && (
             <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
               {items.isFetchingNextPage ? "Loading…" : "Load more"}

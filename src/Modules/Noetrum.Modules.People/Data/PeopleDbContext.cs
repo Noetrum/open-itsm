@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Domain;
 using Noetrum.Persistence;
 
@@ -14,6 +15,8 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
     public DbSet<Group> Groups => Set<Group>();
 
     public DbSet<GroupMembership> Memberships => Set<GroupMembership>();
+
+    public DbSet<ListColumnChoice> ListColumnChoices => Set<ListColumnChoice>();
 
     protected override string Schema => SchemaName;
 
@@ -54,6 +57,15 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options) :
             group.Property(g => g.DirectorySource).HasMaxLength(Person.DirectorySourceMaxLength);
             group.HasIndex(g => g.Key).IsUnique();
             group.HasIndex(g => g.ExternalId).IsUnique();
+        });
+
+        modelBuilder.Entity<ListColumnChoice>(choice =>
+        {
+            choice.ToTable("list_columns");
+            choice.HasKey(c => new { c.PersonId, c.List });
+            choice.Property(c => c.List).HasConversion<string>().HasMaxLength(32);
+            choice.Property(c => c.Columns).HasMaxLength(ListColumns.StoredMaxLength);
+            choice.HasOne<Person>().WithMany().HasForeignKey(c => c.PersonId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<GroupMembership>(membership =>

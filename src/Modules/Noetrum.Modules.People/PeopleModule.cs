@@ -36,6 +36,7 @@ public static class PeopleModule
         services.TryAddScoped<IContactDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<PeopleService>();
         services.TryAddScoped<DirectorySyncService>();
+        services.TryAddScoped<ListColumnService>();
         return services;
     }
 
@@ -106,6 +107,18 @@ public static class PeopleModule
             .WithName("RemoveGroupMember")
             .WithSummary("Remove a manually added member.")
             .RequirePermission(CorePermissions.GroupsManage);
+
+        var columns = api.MapGroup("/me/list-columns").WithTags("People");
+
+        columns.MapGet("/", PeopleEndpoints.GetListColumns)
+            .WithName("GetMyListColumns")
+            .WithSummary("The columns the caller chose for each list; null for the default ones.")
+            .AllowAnyAuthenticatedUser();
+
+        columns.MapPut("/{list}", PeopleEndpoints.ChooseListColumns)
+            .WithName("ChooseMyListColumns")
+            .WithSummary("Choose the caller's columns for a list, or go back to the default ones.")
+            .AllowAnyAuthenticatedUser();
 
         return api;
     }

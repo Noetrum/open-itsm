@@ -226,6 +226,8 @@ Built in milestones:
 - Saved views and scheduled rules (built), on the SQL translator: personal named filters of the work item list,
   with a filter bar on the Work items page, and automation rules that run every few minutes to hours on the items
   a filter matches, once per change. Filters can use relative dates (`ago`, `fromNow`).
+- Working with lists (built): search by field (`type:incident`, `manufacturer:apple`), one-off bulk updates of work items and
+  configuration items, each person's own columns, and the change history on item pages. Later: organisation-wide default columns.
 - Inbound alert ingestion (built): Alertmanager, Azure Monitor, Datadog and generic JSON open incidents, one per
   firing episode, and resolve them when the alert clears. Integrations also upsert work items and configuration items
   in batches of 100.

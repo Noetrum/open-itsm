@@ -7,7 +7,7 @@ import { combineFilters, lastOpenGroups, rememberOpenGroups, type GroupField, ty
 import { StatusBadge } from "./WorkItemBadges";
 import { ErrorMessage } from "@/components/ui/states";
 
-type TableProps = Pick<React.ComponentProps<typeof WorkItemsTable>, "sort" | "onSort" | "selection">;
+type TableProps = Pick<React.ComponentProps<typeof WorkItemsTable>, "columns" | "sort" | "onSort" | "selection">;
 
 interface GroupedWorkItemsProps extends TableProps {
   by: GroupField;

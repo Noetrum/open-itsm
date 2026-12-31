@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Noetrum.Modules.People.Application;
+using Noetrum.Modules.People.Domain;
 
 namespace Noetrum.Modules.People.Api;
 
@@ -50,6 +51,13 @@ internal static class PeopleEndpoints
 
     public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> RemoveMember(Guid id, Guid personId, PeopleService service, CancellationToken cancellationToken) =>
         ToNoContent(await service.RemoveMemberAsync(id, personId, cancellationToken));
+
+    public static async Task<Ok<ListColumnsDto>> GetListColumns(ListColumnService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.GetAsync(cancellationToken));
+
+    public static async Task<Results<Ok<ListColumnsDto>, ValidationProblem, ProblemHttpResult>> ChooseListColumns(
+        ListKind list, ChooseListColumnsRequest request, ListColumnService service, CancellationToken cancellationToken) =>
+        ToResult(await service.ChooseAsync(list, request, cancellationToken));
 
     private static Results<Ok<T>, ValidationProblem, ProblemHttpResult> ToResult<T>(PeopleResult<T> result) =>
         result.Error is { } error ? ToProblem<Ok<T>>(error) : TypedResults.Ok(result.Value);

@@ -12,7 +12,7 @@ public sealed class SavedView
     /// <summary>Room for the name of any field the list can be sorted or grouped by.</summary>
     public const int FieldMaxLength = 64;
 
-    public SavedView(Guid id, Guid ownerId, string name, string filter, string? search, DateTimeOffset createdAt, string? sort = null, string? groupBy = null)
+    public SavedView(Guid id, Guid ownerId, string name, string filter, string? search, DateTimeOffset createdAt, string? sort = null, string? groupBy = null, string? columns = null)
     {
         Id = id;
         OwnerId = ownerId;
@@ -21,6 +21,7 @@ public sealed class SavedView
         Search = search;
         Sort = sort;
         GroupBy = groupBy;
+        Columns = columns;
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
     }
@@ -44,17 +45,21 @@ public sealed class SavedView
     /// <summary>The field the list is grouped by, if any.</summary>
     public string? GroupBy { get; private set; }
 
+    /// <summary>The view's own columns, separated by commas; null to show the owner's usual ones.</summary>
+    public string? Columns { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public void Replace(string name, string filter, string? search, string? sort, string? groupBy, DateTimeOffset now)
+    public void Replace(string name, string filter, string? search, string? sort, string? groupBy, string? columns, DateTimeOffset now)
     {
         Name = name;
         Filter = filter;
         Search = search;
         Sort = sort;
         GroupBy = groupBy;
+        Columns = columns;
         UpdatedAt = now;
     }
 }

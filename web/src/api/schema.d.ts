@@ -2046,6 +2046,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/list-columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The columns the caller chose for each list; null for the default ones. */
+        get: operations["GetMyListColumns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/list-columns/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the caller's columns for a list, or go back to the default ones. */
+        put: operations["ChooseMyListColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items": {
         parameters: {
             query?: never;
@@ -3442,6 +3476,9 @@ export interface components {
             isActive: boolean;
             parentKey?: null | string;
         };
+        ChooseListColumnsRequest: {
+            columns: null | string[];
+        };
         CiBatchUpsertEntry: {
             externalId: string;
             item: components["schemas"]["CreateConfigurationItemRequest"];
@@ -3633,8 +3670,28 @@ export interface components {
                 [key: string]: string;
             };
         };
+        ConfigurationItemListItemDto: {
+            /** Format: uuid */
+            id: string;
+            typeKey: string;
+            name: string;
+            status: components["schemas"]["CiStatus"];
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            description: null | string;
+            ownerGroup: null | components["schemas"]["CiGroupDto"];
+            ext: components["schemas"]["JsonObject"];
+            externalSource: null | string;
+            externalId: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            missingSince: null | string;
+        };
         ConfigurationItemPage: {
-            items: components["schemas"]["ConfigurationItemSummaryDto"][];
+            items: components["schemas"]["ConfigurationItemListItemDto"][];
             /** Format: uuid */
             nextBefore: null | string;
         };
@@ -4279,6 +4336,12 @@ export interface components {
             status: string;
             stateCategory: string;
         };
+        ListColumnsDto: {
+            workItems: null | string[];
+            configurationItems: null | string[];
+        };
+        /** @enum {unknown} */
+        ListKind: "WorkItems" | "ConfigurationItems";
         ListValueDto: {
             key: string;
             label: string;
@@ -4815,6 +4878,7 @@ export interface components {
             updatedAt: string;
             sort?: null | string;
             groupBy?: null | string;
+            columns?: null | string[];
         };
         SaveViewRequest: {
             name: string;
@@ -4822,6 +4886,7 @@ export interface components {
             search?: null | string;
             sort?: null | string;
             groupBy?: null | string;
+            columns?: null | string[];
         };
         SetClientPermissionsRequest: {
             permissions: null | string[];
@@ -12370,6 +12435,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListColumnsDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChooseMyListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list: components["schemas"]["ListKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseListColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListColumnsDto"];
+                };
             };
             /** @description Bad Request */
             400: {

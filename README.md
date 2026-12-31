@@ -981,11 +981,23 @@ Datadog webhook payload:
  "body": "$EVENT_MSG", "priority": "$PRIORITY", "alertType": "$ALERT_TYPE", "link": "$LINK"}
 ```
 
+## List columns
+
+**Columns** on the Work items and CMDB pages chooses which fields the list shows and in which order, including built-in ITIL
+fields and custom fields. The choice is the person's own and follows their account.
+
+- `GET /api/v1/me/list-columns` returns the caller's columns per list, null for the default ones.
+  `PUT /api/v1/me/list-columns/{WorkItems|ConfigurationItems}` with `{ "columns": ["number", "title", "ext.site"] }` sets them, at
+  most 30; null or empty goes back to the default ones. Paths of fields that don't exist are kept and shown empty.
+- A [saved view](#saved-views) can have columns of its own. Changing columns while a view is selected changes that view once it's
+  updated, and leaves the person's own alone.
+- Columns only shape the page. They give no access, and the CSV export has the same columns for everyone.
+
 ## Saved views
 
 `GET`/`POST /api/v1/me/work-item-views` and `PUT`/`DELETE …/{id}` keep named work item list filters
 for the signed-in person. Each view holds a JSON Logic `filter` (checked like the list's own `filter`
-parameter) and an optional search text, sort order and grouping (`groupBy`); run one by passing them to
+parameter) and an optional search text, sort order, grouping (`groupBy`) and `columns` of its own; run one by passing them to
 `GET /api/v1/work-items` as `filter`, `q` and `sort`, or to `/groups` with `by`.
 
 - Views are personal: nobody else, administrators included, can see or change them, and another
@@ -995,7 +1007,7 @@ parameter) and an optional search text, sort order and grouping (`groupBy`); run
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. **Advanced search** there searches any field of a chosen type, including custom fields
   and retired choices, with nested and/or groups, or as JSON; views made through the API open in it.
-- The page's address holds the filter, search, view, sort order and grouping, so going back, reloading or sharing the link brings
+- The page's address holds the filter, search, view, sort order, grouping and the view's columns, so going back, reloading or sharing the link brings
   the same list back. Whoever opens a shared link sees only the matching items they can read.
 
 ## Commands

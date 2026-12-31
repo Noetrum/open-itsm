@@ -863,6 +863,12 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                         .HasColumnType("binary(16)")
                         .HasColumnName("id");
 
+                    b.Property<string>("Columns")
+                        .HasMaxLength(3030)
+                        .HasColumnType("nvarchar(3030)")
+                        .HasColumnName("columns")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("created_at");

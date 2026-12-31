@@ -364,6 +364,10 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         var update = new { name = "new name", status = "Inactive", ownerGroupId = group!["id"]!.GetValue<Guid>(), ext = new { manufacturer = "HP" } };
         Assert.Equal(HttpStatusCode.OK, (await manager.SendIfMatchAsync(HttpMethod.Put, url, update, created.Headers.ETag!.ToString())).StatusCode);
 
+        // The list has what its columns can show, with the group by name.
+        var listed = Assert.Single((await manager.GetJsonAsync<ConfigurationItemPage>(items)).Items, i => i.Id == id);
+        Assert.Equal(("History team", "HP"), (listed.OwnerGroup?.Name, (string?)listed.Ext["manufacturer"]));
+
         // Reading the item is enough; the audit log itself stays closed.
         var agent = new ApiClient(_http!, "history-agent", "itsm-agents");
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.GetAsync("/api/v1/audit")).StatusCode);
