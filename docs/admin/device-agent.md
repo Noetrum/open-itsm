@@ -43,7 +43,13 @@ noetrum-agent --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
      -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
    ```
 
-There are no installers or automatic updates yet, and the program isn't signed. Sign it with your organisation's certificate
+   For Linux, build packages instead. This makes a `.deb` and an `.rpm` in `artifacts/packages`, and needs `dpkg-deb` and `rpmbuild`:
+
+   ```bash
+   deploy/agent/build-packages.sh 0.1.0 x64
+   ```
+
+There are no installers for Windows and macOS or automatic updates yet, and nothing is signed. Sign it with your organisation's certificate
 if your computers only run signed programs; macOS needs at least that to run it on other Macs.
 
 ## Install
@@ -57,14 +63,19 @@ read a command line.
 .\install.ps1 -Url https://itsm.example.com -EnrolmentKeyFile .\enrolment-key.txt
 ```
 
-**Linux** with systemd, as root:
+**Linux** with systemd (Debian 12, Ubuntu 22.04, RHEL 8, SUSE 15 SP4 or later), as root, with the package for the system:
 
 ```bash
-install -m 755 noetrum-agent /usr/local/bin/
-install -m 644 noetrum-agent.service noetrum-agent.timer /etc/systemd/system/
+apt install ./noetrum-agent_0.1.0_amd64.deb        # or: dnf install ./noetrum-agent-0.1.0-1.x86_64.rpm
 noetrum-agent configure --Noetrum:Url=https://itsm.example.com < enrolment-key.txt
-systemctl daemon-reload && systemctl enable --now noetrum-agent.timer
+systemctl enable --now noetrum-agent.timer
 ```
+
+The package doesn't start anything by itself, since the agent needs its address and key first. An update keeps the timer, keys and settings.
+Removing the package stops the timer; `apt purge` also deletes the keys and settings. With `rpm`, delete `/var/lib/noetrum-agent` yourself.
+
+If you installed the agent by hand before, first delete `/usr/local/bin/noetrum-agent` and `/etc/systemd/system/noetrum-agent.*`, which
+would be used instead of the package's. Its keys and settings stay.
 
 **macOS**, as root:
 
@@ -77,7 +88,7 @@ launchctl bootstrap system /Library/LaunchDaemons/com.noetrum.agent.plist
 
 Delete your copy of the enrolment key from the computer afterwards. The agent deletes its own once the computer is enrolled.
 
-To update, replace the program. On Windows, run the script again without `-EnrolmentKeyFile`.
+To update, install the newer package, or on macOS replace the program. On Windows, run the script again without `-EnrolmentKeyFile`.
 
 ## Keys and settings
 

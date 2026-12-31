@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+# Its keys and settings stay until it's purged, so installing it again carries on.
+if [ "$1" = purge ]; then
+  rm -rf /var/lib/noetrum-agent
+fi
+
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+fi

@@ -136,6 +136,30 @@ jobs:
         working-directory: web/packages/client
         run: pnpm pack --pack-destination "$RUNNER_TEMP"
 
+  agent-packages:
+    name: Linux packages of the device agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: |
+          deploy/agent/build-packages.sh 0.0.0-ci x64 "$RUNNER_TEMP/packages"
+      - name: Install, run and remove
+        run: |
+          sudo dpkg -i "$RUNNER_TEMP"/packages/*.deb
+          sudo noetrum-agent --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
+          sudo dpkg -P noetrum-agent
+          sudo rpm --root "$RUNNER_TEMP/root" --nodeps --noscripts -i "$RUNNER_TEMP"/packages/*.rpm
+          sudo "$RUNNER_TEMP/root/usr/bin/noetrum-agent" --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
+
   container:
     name: Container images build
     runs-on: ubuntu-latest
