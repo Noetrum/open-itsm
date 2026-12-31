@@ -121,8 +121,40 @@ internal sealed partial class WorkItemIntake(
         }
     }
 
+    public Task<int> GetMaxFileBytesAsync(CancellationToken cancellationToken) => service.GetMaxAttachmentBytesAsync(cancellationToken);
+
+    public async Task<WorkItemCommandResult> AddFileAsync(Guid itemId, IntakeSender sender, string fileName, byte[] content, Guid fileId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+
+        using var actorScope = AuditActorScope.Begin(new AuditActor(sender.Subject, AuditActorKind.User, sender.Via, sender.ViaReference));
+        try
+        {
+            db.ChangeTracker.Clear();
+            var item = await db.WorkItems.AsNoTracking().SingleOrDefaultAsync(w => w.Id == itemId, cancellationToken);
+            if (item is null)
+            {
+                return new WorkItemCommandResult(null, ["Work item not found."]);
+            }
+
+            if (item.RequesterId != sender.PersonId)
+            {
+                return new WorkItemCommandResult(itemId, ["Only the requester can send files by email."]);
+            }
+
+            return await service.AddReceivedFileAsync(item, fileName, content, fileId, sender.PersonId, cancellationToken) is { } error
+                ? new WorkItemCommandResult(itemId, Messages(error))
+                : new WorkItemCommandResult(itemId, []);
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
     private static List<string> Messages(WorkItemError error) =>
-        [.. error.Errors.SelectMany(e => e.Value.Select(m => e.Key.Length == 0 ? m : $"{e.Key}: {m}"))];
+        error.Errors.Count == 0 && error.Detail is { } detail ? [detail]
+            : [.. error.Errors.SelectMany(e => e.Value.Select(m => e.Key.Length == 0 ? m : $"{e.Key}: {m}"))];
 
     [GeneratedRegex(@"^([A-Za-z]{2,10})(\d{1,18})$", RegexOptions.CultureInvariant)]
     private static partial Regex NumberPattern();

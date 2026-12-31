@@ -133,6 +133,47 @@ public sealed partial class WorkItemService
         return null;
     }
 
+    /// <summary>The largest file that can be added, in bytes; 0 when attachments are turned off.</summary>
+    internal async Task<int> GetMaxAttachmentBytesAsync(CancellationToken cancellationToken) =>
+        await settings.GetAsync(ServiceDeskSettings.MaxAttachmentsPerItem, cancellationToken) == 0
+            ? 0
+            : await settings.GetAsync(ServiceDeskSettings.MaxAttachmentMegabytes, cancellationToken) * BytesPerMegabyte;
+
+    /// <summary>Adds a file from outside the app as public, unless the item already has it. The caller has checked who sent it.</summary>
+    internal async Task<WorkItemError?> AddReceivedFileAsync(
+        WorkItem item, string? fileName, byte[] data, Guid attachmentId, Guid personId, CancellationToken cancellationToken)
+    {
+        if (CheckFileName(fileName, out var name) is { } badName)
+        {
+            return badName;
+        }
+
+        if (data.Length == 0)
+        {
+            return WorkItemError.Invalid("file", "The file is empty.");
+        }
+
+        // Only public files count: saying nothing about an internal copy would hide the sender's file from them.
+        var hash = Convert.ToHexStringLower(SHA256.HashData(data));
+        if (await db.Attachments.AnyAsync(a => a.WorkItemId == item.Id && (a.Id == attachmentId || (a.Sha256 == hash && a.Visibility == NoteVisibility.Public)), cancellationToken))
+        {
+            return null;
+        }
+
+        if (await CheckAttachmentCountAsync(item.Id, cancellationToken) is { } full)
+        {
+            return full;
+        }
+
+        if (data.Length > await GetMaxAttachmentBytesAsync(cancellationToken))
+        {
+            return WorkItemError.Invalid("file", "The file is too large.");
+        }
+
+        await SaveAttachmentAsync(attachmentId, item, name!, data, NoteVisibility.Public, personId, timeProvider.GetUtcNow(), cancellationToken);
+        return null;
+    }
+
     private async Task<Attachment> SaveAttachmentAsync(
         Guid attachmentId, WorkItem item, string name, byte[] data, NoteVisibility visibility, Guid uploadedBy, DateTimeOffset now, CancellationToken cancellationToken)
     {

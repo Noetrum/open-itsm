@@ -345,10 +345,12 @@ SQL Server 2022 or later as an alternative to PostgreSQL, chosen with `Database_
 
 ### Phase 7: Everyday service desk features
 
-What people expect of a service desk from the first day, in the order planned. None of it is built yet.
+What people expect of a service desk from the first day, in the order planned.
 
-- **Attachments** on tickets, from the web app, the portal and the API, and from email, which drops them today.
-- **Watchers:** people who follow a ticket and hear about it without being its requester or assignee.
+- **Attachments** on tickets (built), from the web app, the portal, the API and email. Kept in the database, behind an
+  interface for other storage later. Malware scanning isn't included.
+- **Watchers:** people who follow a ticket and hear about it without being its requester or assignee. New files
+  should notify people too, which they don't yet.
 - **Satisfaction surveys** when a ticket is resolved, with the results on the dashboard.
 - **Service announcements** in the portal and console, such as outages and planned maintenance.
 - **Automatic assignment** within a team, in turn or by open work.

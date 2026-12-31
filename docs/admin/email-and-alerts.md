@@ -33,6 +33,11 @@ dropped); anything else raises a new item of the mailbox's default type, within 
 (`EmailIntake__MaxMessagesPerSenderPerHour`, default 20). Senders are never told why mail was refused, so intake
 can't be used to bounce mail at third parties or to probe which addresses are known.
 
+Files sent along are kept with the ticket, where the requester sees them too, within the
+[limits on attachments](installation.md#settings-changed-in-the-app). The **Email intake log** names files that were left
+out, such as programs or ones that are too large. Small pictures in the text (up to 16 KB, mostly logos in
+signatures) are skipped. **Files aren't scanned for malware**, so keep that protection on in your mail system.
+
 ### Sender verification
 
 A From address is easy to forge, so a message only counts as coming from its sender when your receiving mail system

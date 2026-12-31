@@ -86,6 +86,28 @@ public sealed class GraphMailboxClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Reads_files_but_not_links_signature_pictures_or_what_is_too_large()
+    {
+        _graph.Details["AAMk1/attachments"] = """
+            {"value": [
+              {"@odata.type": "#microsoft.graph.fileAttachment", "id": "a1", "name": "log.txt", "contentType": "text/plain", "size": 3, "isInline": false},
+              {"@odata.type": "#microsoft.graph.fileAttachment", "id": "a2", "name": "logo.png", "contentType": "image/png", "size": 900, "isInline": true},
+              {"@odata.type": "#microsoft.graph.fileAttachment", "id": "a3", "name": "screen.png", "contentType": "image/png", "size": 90000, "isInline": true},
+              {"@odata.type": "#microsoft.graph.referenceAttachment", "id": "a4", "name": "OneDrive"},
+              {"@odata.type": "#microsoft.graph.itemAttachment", "id": "a5", "name": "Old mail", "size": 5}
+            ]}
+            """;
+        _graph.Details["AAMk1/attachments/a1/$value"] = "abc";
+        _graph.Details["AAMk1/attachments/a3/$value"] = new string('x', 101);
+        _graph.Details["AAMk1/attachments/a5/$value"] = "From:";
+
+        var files = await Client().ReadFilesAsync(Mailbox, "AAMk1", 100, Ct).ToListAsync(Ct);
+
+        Assert.Equal([("log.txt", "abc"), ("screen.png", null), ("Old mail.eml", "From:")], files.Select(f => (f.Name, f.Content is null ? null : Encoding.UTF8.GetString(f.Content))));
+        Assert.DoesNotContain(_graph.Requests, r => r.Url.Contains("/a2/", StringComparison.Ordinal) || r.Url.Contains("/a4/", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Marks_messages_read()
     {
         await Client().MarkReadAsync(Mailbox, "AAMk/1=", Ct);

@@ -55,7 +55,7 @@ public sealed class ImapMailboxClientTests
     }
 
     [Fact]
-    public async Task Attachments_are_neither_counted_nor_downloaded()
+    public async Task Attachments_are_neither_counted_nor_downloaded_with_the_message()
     {
         var structure = $"""({FakeMail.Part("plain", 9)}("image" "jpeg" NIL NIL NIL "base64" 9000000 NIL ("attachment" ("filename" "photo.jpg"))) "mixed")""";
         var message = await FetchOneAsync(new FakeMail(1, structure, new(StringComparer.Ordinal)
@@ -67,6 +67,37 @@ public sealed class ImapMailboxClientTests
 
         Assert.Equal((false, "See photo"), (message.TooLarge, message.Body));
         Assert.DoesNotContain(_server.Commands, c => c.Contains("[2", StringComparison.Ordinal) || c.Contains("BODY.PEEK[]", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Files_are_read_when_asked_for_without_marking_the_message_read()
+    {
+        const string logo = """("image" "png" NIL "<logo>" NIL "base64" 1200 NIL ("inline" ("filename" "logo.png")))""";
+        const string log = """("application" "octet-stream" ("name" "log.bin") NIL NIL "base64" 8 NIL ("attachment" ("filename" "log.bin")))""";
+        const string video = """("video" "mp4" NIL NIL NIL "base64" 9000000 NIL ("attachment" ("filename" "video.mp4")))""";
+        const string bulky = """("text" "plain" NIL NIL NIL "7bit" 120 3 NIL ("attachment" ("filename" "bulky.txt")))""";
+        _server.Mail.Add(new FakeMail(1, $"({FakeMail.Part("plain", 9)}{logo}{log}{video}{bulky} \"mixed\")", new(StringComparer.Ordinal)
+        {
+            ["HEADER"] = $"{FromPat}\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n",
+            ["1.MIME"] = "Content-Type: text/plain; charset=utf-8\r\n\r\n",
+            ["1"] = "See files",
+            ["3.MIME"] = "Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\n\r\n",
+            ["3"] = "AAH+/w==",
+            ["5.MIME"] = "Content-Type: text/plain\r\n\r\n",
+            ["5"] = new string('x', 120),
+        }));
+        await using var client = Client();
+        var message = Assert.Single(await client.FetchUnreadAsync(Mailbox(), 10, Ct));
+
+        var files = await client.ReadFilesAsync(Mailbox(), message.ProviderId, 100, Ct).ToListAsync(Ct);
+
+        // The logo is left out, and the last one only turns out to be too large once it's read.
+        Assert.Equal(["log.bin", "video.mp4", "bulky.txt"], files.Select(f => f.Name));
+        Assert.Equal([0, 1, 254, 255], files[0].Content);
+        Assert.Null(files[1].Content);
+        Assert.Null(files[2].Content);
+        Assert.False(_server.Mail[0].Seen);
+        Assert.DoesNotContain(_server.Commands, c => c.Contains("[2", StringComparison.Ordinal) || c.Contains("[4", StringComparison.Ordinal));
     }
 
     [Fact]

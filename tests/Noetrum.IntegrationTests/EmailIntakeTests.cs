@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -98,6 +99,44 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
         var db = scope.ServiceProvider.GetRequiredService<EmailIntakeDbContext>();
         var key = IntakeRules.MessageKey(message);
         return await db.Messages.AsNoTracking().SingleAsync(m => m.MailboxKey == mailbox && m.MessageKey == key, Ct);
+    }
+
+    [Fact]
+    public async Task Files_sent_along_are_kept_with_the_item()
+    {
+        _postgres.SkipIfUnavailable();
+        var pat = await PersonAsync("fay");
+        byte[] logo = [1, 1, 1];
+        var first = Mail(pat.Email, "Screen flickers", "See the photo.");
+        _mailbox.Files[first.ProviderId] = [new("photo.jpg", [1, 2, 3]), new("logo.png", logo), new("fix.exe", [4]), new("video.mov", null)];
+        _mailbox.Deliver(first);
+        await PollAsync();
+
+        var record = await RecordAsync(first);
+        Assert.Equal(IntakeOutcome.Created, record.Outcome);
+        Assert.Contains("fix.exe", record.Reason, StringComparison.Ordinal);
+        Assert.Contains("video.mov (too large)", record.Reason, StringComparison.Ordinal);
+        var url = $"/api/v1/work-items/{record.WorkItemId}/attachments";
+        var files = await pat.Client.GetJsonAsync<List<AttachmentDto>>(url);
+        Assert.Equal(["logo.png", "photo.jpg"], files.Select(f => f.FileName).Order());
+        Assert.All(files, f => Assert.Equal((NoteVisibility.Public, pat.Id), (f.Visibility, f.UploadedBy.PersonId!.Value)));
+
+        // A reply brings the same logo again, which isn't kept twice.
+        var item = await pat.Client.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{record.WorkItemId}");
+        var reply = Mail(pat.Email, $"RE: [{item.Number}] Screen flickers", "One more.");
+        _mailbox.Files[reply.ProviderId] = [new("image001.png", logo), new("log.txt", [9])];
+        _mailbox.Deliver(reply);
+        await PollAsync();
+        Assert.Equal((IntakeOutcome.Replied, null), ((await RecordAsync(reply)).Outcome, (await RecordAsync(reply)).Reason));
+        Assert.Equal(["log.txt", "logo.png", "photo.jpg"], (await pat.Client.GetJsonAsync<List<AttachmentDto>>(url)).Select(f => f.FileName).Order());
+
+        // Nothing is downloaded for people who may not raise items.
+        var stranger = Mail("nobody@contoso.test", "Open this", "x");
+        _mailbox.Files[stranger.ProviderId] = [new("a.txt", [1])];
+        _mailbox.Deliver(stranger);
+        await PollAsync();
+        Assert.Equal(IntakeOutcome.Rejected, (await RecordAsync(stranger)).Outcome);
+        Assert.DoesNotContain(stranger.ProviderId, _mailbox.FilesAskedFor);
     }
 
     [Fact]
@@ -369,6 +408,22 @@ public sealed class EmailIntakeTests : IClassFixture<PostgresFixture>, IDisposab
             }
 
             return Task.FromResult<IReadOnlyList<MailboxMessage>>(batch);
+        }
+
+        /// <summary>The files of each message, by its id.</summary>
+        public ConcurrentDictionary<string, List<MailboxFile>> Files { get; } = new(StringComparer.Ordinal);
+
+        public ConcurrentBag<string> FilesAskedFor { get; } = [];
+
+        public async IAsyncEnumerable<MailboxFile> ReadFilesAsync(
+            MailboxOptions mailbox, string providerId, int maxBytes, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            FilesAskedFor.Add(providerId);
+            foreach (var file in Files.GetValueOrDefault(providerId, []))
+            {
+                await Task.Yield();
+                yield return file;
+            }
         }
 
         public Task MarkReadAsync(MailboxOptions mailbox, string providerId, CancellationToken cancellationToken)

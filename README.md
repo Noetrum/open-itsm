@@ -1253,7 +1253,10 @@ audit log, to see why a message did or didn't become a ticket.
 **Failures.**
 
 - Text is cleaned before it's stored: no control characters, and cut between whole characters.
-- Messages with over 4 MiB of text aren't read; they're refused. Attachments don't count, and aren't kept.
+- Messages with over 4 MiB of text aren't read; they're refused. Attachments don't count.
+- Files sent along become public [files](#files) of the item, within the same limits as in the app, and at most 20 per message.
+  They're downloaded only once the sender is accepted. The log's reason names any that weren't kept. Left out without
+  a word: files the item already has, and pictures of up to 16 KB shown in the text, which are mostly logos.
 - A message that fails in three polls running is recorded as `Failed` and marked read, so it can't
   block the mailbox. If the database is unavailable, the poll stops instead.
 - One mailbox failing doesn't stop the others.

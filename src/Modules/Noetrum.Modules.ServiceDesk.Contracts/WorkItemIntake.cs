@@ -31,4 +31,14 @@ public interface IWorkItemIntake
     /// closed. The same <paramref name="noteId"/> on a retry adds nothing more.
     /// </summary>
     Task<WorkItemCommandResult> AddReplyAsync(Guid itemId, IntakeSender sender, string body, Guid noteId, CancellationToken cancellationToken);
+
+    /// <summary>The largest file <see cref="AddFileAsync"/> takes, in bytes; 0 when attachments are turned off.</summary>
+    Task<int> GetMaxFileBytesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a file the sender sent along, visible to everyone who can read the item. Refused unless they're the
+    /// item's requester, and by the same limits as in the app. Adds nothing more for the same
+    /// <paramref name="fileId"/> on a retry, or for contents the item already has (such as a logo in every reply).
+    /// </summary>
+    Task<WorkItemCommandResult> AddFileAsync(Guid itemId, IntakeSender sender, string fileName, byte[] content, Guid fileId, CancellationToken cancellationToken);
 }

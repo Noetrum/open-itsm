@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using MailKit;
 using MailKit.Net.Imap;
@@ -9,7 +10,7 @@ using MimeKit;
 namespace Noetrum.Modules.EmailIntake.Application;
 
 /// <summary>
-/// Reads a mailbox over IMAP. Only the headers and the text are downloaded, never attachments. One connection serves
+/// Reads a mailbox over IMAP. Fetching downloads only the headers and the text; files are read when asked for. One connection serves
 /// a whole poll (fetching, then marking each message read), so an instance is for one scope and isn't thread-safe.
 /// </summary>
 internal sealed partial class ImapMailboxClient(IImapConnector connector, TimeProvider timeProvider, ILogger<ImapMailboxClient> logger)
@@ -60,11 +61,40 @@ internal sealed partial class ImapMailboxClient(IImapConnector connector, TimePr
         return messages;
     }
 
+    public async IAsyncEnumerable<MailboxFile> ReadFilesAsync(
+        MailboxOptions mailbox, string providerId, int maxBytes, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mailbox);
+        ArgumentNullException.ThrowIfNull(providerId);
+        var folder = await OpenAsync(mailbox, cancellationToken);
+        var uid = FindUid(mailbox, folder, providerId);
+        var summary = (await folder.FetchAsync([uid], MessageSummaryItems.UniqueId | MessageSummaryItems.BodyStructure, cancellationToken)).SingleOrDefault();
+        if (summary is null)
+        {
+            LogGone(logger, mailbox.Key);
+            yield break;
+        }
+
+        foreach (var part in summary.BodyParts.Where(p => IsFile(summary, p)))
+        {
+            var name = part.FileName ?? (part is BodyPartMessage message ? $"{message.Envelope?.Subject ?? "message"}.eml" : string.Empty);
+
+            // Base64 makes a file a third larger, plus line breaks; the exact size is only known once it's decoded.
+            yield return new MailboxFile(name, part.Octets > maxBytes * 1.4 ? null : await ReadFileAsync(mailbox, folder, uid, part, maxBytes, cancellationToken));
+        }
+    }
+
     public async Task MarkReadAsync(MailboxOptions mailbox, string providerId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(mailbox);
         ArgumentNullException.ThrowIfNull(providerId);
         var folder = await OpenAsync(mailbox, cancellationToken);
+        await folder.AddFlagsAsync(FindUid(mailbox, folder, providerId), MessageFlags.Seen, silent: true, cancellationToken);
+    }
+
+    /// <summary>The message's number in the folder as it is now.</summary>
+    private static UniqueId FindUid(MailboxOptions mailbox, IMailFolder folder, string providerId)
+    {
         var separator = providerId.LastIndexOf('/') + 1;
 
         // After a reconnect the server may have renumbered the folder; the same number could be another message.
@@ -74,7 +104,38 @@ internal sealed partial class ImapMailboxClient(IImapConnector connector, TimePr
             throw new InvalidOperationException($"The IMAP server renumbered the messages of mailbox '{mailbox.Key}' while it was being read.");
         }
 
-        await folder.AddFlagsAsync(new UniqueId(folder.UidValidity, uid), MessageFlags.Seen, silent: true, cancellationToken);
+        return new UniqueId(folder.UidValidity, uid);
+    }
+
+    /// <summary>Anything but the text of the message (or its other version, as HTML) and the pictures in its signature.</summary>
+    private static bool IsFile(IMessageSummary summary, BodyPartBasic part) =>
+        part != summary.TextBody && part != summary.HtmlBody
+        && (part.IsAttachment || part.FileName is not null || part is BodyPartMessage)
+        && !IntakeRules.IsDecoration(!part.IsAttachment, part.ContentType?.MimeType, part.Octets);
+
+    private async Task<byte[]?> ReadFileAsync(MailboxOptions mailbox, IMailFolder folder, UniqueId uid, BodyPartBasic part, int maxBytes, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var entity = await folder.GetBodyPartAsync(uid, part, cancellationToken);
+            using var buffer = new MemoryStream();
+            if (entity is MessagePart { Message: { } message })
+            {
+                await message.WriteToAsync(buffer, cancellationToken);
+            }
+            else if (entity is MimePart { Content: { } content })
+            {
+                await content.DecodeToAsync(buffer, cancellationToken);
+            }
+
+            return buffer.Length > maxBytes ? null : buffer.ToArray();
+        }
+        catch (FormatException ex)
+        {
+            // Kept as an empty file, which is refused, so the log says a file was left out.
+            LogMalformed(logger, ex, mailbox.Key);
+            return [];
+        }
     }
 
     public async ValueTask DisposeAsync()
