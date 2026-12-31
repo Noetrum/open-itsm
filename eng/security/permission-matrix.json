@@ -49,7 +49,7 @@
   "PUT /api/v1/cmdb/items/{id}": "cmdb_manager system_administrator",
   "POST /api/v1/cmdb/items/{id}/commands/{key}": "cmdb_manager system_administrator",
   "DELETE /api/v1/cmdb/items/{id}/external": "cmdb_manager system_administrator",
-  "GET /api/v1/cmdb/items/{id}/history": "auditor cmdb_manager system_administrator",
+  "GET /api/v1/cmdb/items/{id}/history": "agent auditor cmdb_manager service_desk_manager system_administrator team_lead",
   "GET /api/v1/cmdb/items/{id}/relationships": "agent auditor cmdb_manager service_desk_manager system_administrator team_lead",
   "POST /api/v1/cmdb/items/{id}/relationships": "cmdb_manager system_administrator",
   "GET /api/v1/cmdb/items/{id}/software": "agent auditor cmdb_manager service_desk_manager system_administrator team_lead",

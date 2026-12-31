@@ -40,7 +40,8 @@ public static class BuiltInRoles
         new(WorkItemsCreateOnBehalf),
         new(PeopleRead),
         new(KnowledgeDraft),
-        new(CmdbRead));
+        new(CmdbRead),
+        new(CmdbReadHistory));
 
     public static readonly RoleDefinition TeamLead = Role(
         "team_lead",
@@ -68,7 +69,8 @@ public static class BuiltInRoles
         new(QueuesManage),
         new(SlaManage),
         new(KnowledgeDraft),
-        new(CmdbRead));
+        new(CmdbRead),
+        new(CmdbReadHistory));
 
     public static readonly RoleDefinition ChangeApprover = Role(
         "change_approver",

@@ -702,7 +702,7 @@ the items they're about.
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
 - **History.** `GET /api/v1/cmdb/items/{id}/history` lists who changed which fields and when, newest first, paged with `before`,
-  for holders of `cmdb.read` and `cmdb.read_history` (CMDB Managers and Auditors). The item's page shows it to them. Relationships and links to tickets aren't part of it.
+  for holders of `cmdb.read` and `cmdb.read_history` (Agents, Team Leads, Service Desk Managers, CMDB Managers and Auditors). The item's page shows it to them. Relationships and links to tickets aren't part of it.
 - **Import.** `POST /api/v1/cmdb/items/import` with `{"rows": [...], "dryRun": true}` creates up to 500
   items, each as for a single create. Any invalid row refuses the whole import, with errors by row
   (`rows[3].name`). Rows naming an existing item of the same type and name (ignoring case) are left
@@ -722,7 +722,7 @@ the items they're about.
   - `cmdb.read`: Agents, Team Leads, Service Desk Managers and Auditors.
   - `cmdb.manage`: the CMDB Manager role, which has no access to ticket data.
   - `cmdb.bulk_update`: a [bulk update](#bulk-update), together with `cmdb.manage`. CMDB Managers have it.
-  - `cmdb.read_history`: the history of items, together with `cmdb.read`. CMDB Managers and Auditors have it.
+  - `cmdb.read_history`: the history of items, together with `cmdb.read`. The built-in roles that read the CMDB have it.
   - Self-service users can't see the CMDB.
   - Grant `cmdb.manage` to an integration client to load items from another system.
 - **Sync by external id.** Integrations (not people) address items by their own ids:

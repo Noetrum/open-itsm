@@ -369,11 +369,16 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(("History team", "HP"), (listed.OwnerGroup?.Name, (string?)listed.Ext["manufacturer"]));
 
         // Reading the item isn't enough, and the audit log itself stays closed to those who see the history.
+        var reader = new ApiClient(_http!, "history-reader");
+        var role = $"reader_{Guid.NewGuid():N}"[..20];
+        Assert.Equal(HttpStatusCode.Created, (await root.PostAsync("/api/v1/roles", new { key = role, name = role, grants = new[] { new { permission = "cmdb.read" } } })).StatusCode);
+        await RoleSetup.AssignAsync(root, reader, role);
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync($"{url}/history")).StatusCode);
+
         var agent = new ApiClient(_http!, "history-agent", "itsm-agents");
-        Assert.Equal(HttpStatusCode.OK, (await agent.GetAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await agent.GetAsync($"{url}/history")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/v1/audit")).StatusCode);
-        var history = await manager.GetJsonAsync<CiHistoryPage>($"{url}/history");
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.GetAsync("/api/v1/audit")).StatusCode);
+        var history = await agent.GetJsonAsync<CiHistoryPage>($"{url}/history");
         Assert.Equal([CiHistoryEntryKind.Changed, CiHistoryEntryKind.Created], history.Items.Select(e => e.Kind));
         Assert.All(history.Items, e => Assert.Equal(CiHistoryActorKind.Person, e.Actor.Kind));
         Assert.All(history.Items, e => Assert.NotNull(e.Actor.PersonId));
@@ -382,13 +387,13 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(("Dell", "HP"), ((string?)changes["ext.manufacturer"].Old, (string?)changes["ext.manufacturer"].New));
         Assert.Equal((null, "History team"), (changes["ownerGroupId"].OldDisplay, changes["ownerGroupId"].NewDisplay));
 
-        var first = await manager.GetJsonAsync<CiHistoryPage>($"{url}/history?limit=1");
-        var second = await manager.GetJsonAsync<CiHistoryPage>($"{url}/history?limit=1&before={first.NextBefore}");
+        var first = await agent.GetJsonAsync<CiHistoryPage>($"{url}/history?limit=1");
+        var second = await agent.GetJsonAsync<CiHistoryPage>($"{url}/history?limit=1&before={first.NextBefore}");
         Assert.Equal(CiHistoryEntryKind.Created, Assert.Single(second.Items).Kind);
         Assert.Null(second.NextBefore);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"{items}/{Guid.NewGuid()}/history")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync($"{url}/history?limit=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await agent.GetAsync($"{items}/{Guid.NewGuid()}/history")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await agent.GetAsync($"{url}/history?limit=0")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await new ApiClient(_http!, "history-nobody").GetAsync($"{url}/history")).StatusCode);
     }
 }

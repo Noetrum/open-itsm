@@ -105,7 +105,7 @@ would change before confirming. It needs `cmdb.bulk_update` besides `cmdb.manage
 ## History
 
 Each item's page ends with its history: who changed which fields, from what to what, and when, including changes made by a
-sync. CMDB Managers and Auditors see it; to show it to others, add `cmdb.read_history` to a
+sync. Agents, Team Leads, Service Desk Managers, CMDB Managers and Auditors see it; to show it to others, add `cmdb.read_history` to a
 [custom role](access.md). Relationships, linked tickets and "last seen" times aren't in it; Auditors find
 relationship and link changes in the audit log. A ticket's page shows its history on the timeline, where **Notes** and
 **History** show only one or the other.
