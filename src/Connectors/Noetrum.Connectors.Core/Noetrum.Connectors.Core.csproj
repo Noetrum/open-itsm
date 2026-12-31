@@ -14,8 +14,10 @@
     <InternalsVisibleTo Include="noetrum-agent" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Azure" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Jamf" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.VMware" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Azure.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Jamf.Tests" />
+    <InternalsVisibleTo Include="Noetrum.Connectors.VMware.Tests" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Chat" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Collector" />
     <InternalsVisibleTo Include="Noetrum.Connectors.Devices" />

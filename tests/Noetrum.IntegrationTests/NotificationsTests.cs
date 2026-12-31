@@ -12,7 +12,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>Notifications from work item events, in the app and by email (to a fake sender), against real Postgres.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class NotificationsTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string WorkItems = "/api/v1/work-items";

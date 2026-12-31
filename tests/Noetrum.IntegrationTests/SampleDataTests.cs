@@ -20,14 +20,13 @@ public sealed class SampleDataTests : IClassFixture<PostgresFixture>, IDisposabl
             return;
         }
 
-        _factory = WithSampleData(IntegrationFactory.Create(postgres.ConnectionString));
+        _factory = postgres.HostWith(WithSampleData);
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     internal static NoetrumFactory WithSampleData(NoetrumFactory factory) => factory

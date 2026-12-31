@@ -25,7 +25,6 @@ namespace Noetrum.IntegrationTests;
 /// reach people through the normal paths, and webhook calls reach only the one webhook named, which its owner
 /// must have subscribed to <c>automation.webhook</c>.
 /// </summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class AutomationActionsTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string AutomationWebhook = "automation.webhook";

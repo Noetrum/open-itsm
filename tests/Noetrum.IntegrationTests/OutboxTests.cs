@@ -11,7 +11,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>Transactional outbox against real Postgres: events commit with changes and are dispatched at least once.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class OutboxTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private readonly PostgresFixture _postgres;

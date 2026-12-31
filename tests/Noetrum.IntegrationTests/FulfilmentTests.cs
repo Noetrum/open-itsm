@@ -15,7 +15,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>A catalog item's tasks: opened one at a time once the request may start, and ended with it.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class FulfilmentTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string WorkItems = "/api/v1/work-items";
@@ -33,14 +32,13 @@ public sealed class FulfilmentTests : IClassFixture<PostgresFixture>, IDisposabl
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

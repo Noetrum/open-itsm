@@ -17,7 +17,6 @@ namespace Noetrum.IntegrationTests;
 /// The service catalog end to end: managing items, requesting them with answers, and approval by the requester's
 /// manager before work starts.
 /// </summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class CatalogTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string Items = "/api/v1/catalog-items";
@@ -35,14 +34,13 @@ public sealed class CatalogTests : IClassFixture<PostgresFixture>, IDisposable
             return;
         }
 
-        _factory = IntegrationFactory.Create(postgres.ConnectionString);
+        _factory = postgres.Host;
         _http = _factory.CreateClient();
     }
 
     public void Dispose()
     {
         _http?.Dispose();
-        _factory?.Dispose();
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

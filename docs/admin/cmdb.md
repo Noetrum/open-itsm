@@ -167,9 +167,10 @@ read the CMDB, choose an owner or status, or touch anything that isn't hardware.
 - A device's type counts the first time only. After that the item keeps its type, whatever a report says.
 - Identification rules compare items of exactly the same type. If you use your own types, such as `laptop`, have the tool report those.
 
-Noetrum's own [discovery collector](collector.md), [Azure connector](azure-connector.md) and [Jamf connector](jamf-connector.md) work this
-way. For tools of your own, the [feature reference](../../README.md) has the requests. Agents that run on the devices themselves each
-[enrol for a key of their own](integrations.md#device-agents), which reports only that device. Noetrum's own is the [device agent](device-agent.md).
+Noetrum's own [discovery collector](collector.md) and its connectors for [Azure](azure-connector.md), [Jamf Pro](jamf-connector.md) and
+[VMware](vmware-connector.md) work this way. For tools of your own, the [feature reference](../../README.md) has the requests. Agents that
+run on the devices themselves each [enrol for a key of their own](integrations.md#device-agents), which reports only that device. Noetrum's
+own is the [device agent](device-agent.md).
 
 ### Installed software
 

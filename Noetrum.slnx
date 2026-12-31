@@ -16,6 +16,7 @@
   <Folder Name="/src/Connectors/">
     <Project Path="src/Connectors/Noetrum.Connectors.Azure/Noetrum.Connectors.Azure.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Jamf/Noetrum.Connectors.Jamf.csproj" />
+    <Project Path="src/Connectors/Noetrum.Connectors.VMware/Noetrum.Connectors.VMware.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Chat/Noetrum.Connectors.Chat.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Agent/Noetrum.Connectors.Agent.csproj" />
     <Project Path="src/Connectors/Noetrum.Connectors.Collector/Noetrum.Connectors.Collector.csproj" />
@@ -54,6 +55,7 @@
     <Project Path="tests/Noetrum.Client.Tests/Noetrum.Client.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Azure.Tests/Noetrum.Connectors.Azure.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Jamf.Tests/Noetrum.Connectors.Jamf.Tests.csproj" />
+    <Project Path="tests/Noetrum.Connectors.VMware.Tests/Noetrum.Connectors.VMware.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Chat.Tests/Noetrum.Connectors.Chat.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Agent.Tests/Noetrum.Connectors.Agent.Tests.csproj" />
     <Project Path="tests/Noetrum.Connectors.Collector.Tests/Noetrum.Connectors.Collector.Tests.csproj" />

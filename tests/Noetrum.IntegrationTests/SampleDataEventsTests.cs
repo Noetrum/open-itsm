@@ -8,7 +8,6 @@ using Noetrum.Testing;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>What the rest of the system makes of the sample tickets once their events are handled.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class SampleDataEventsTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

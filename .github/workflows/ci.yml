@@ -114,6 +114,7 @@ jobs:
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/entra-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/intune-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/jamf-connector.Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/vmware-connector.Dockerfile
           docker run --rm -i hadolint/hadolint:v2.17.0 < deploy/jira-connector.Dockerfile
       - name: Build image
         run: docker build -f deploy/Dockerfile -t noetrum-api:ci .
@@ -121,6 +122,8 @@ jobs:
         run: docker build -f deploy/azure-connector.Dockerfile -t noetrum-azure-connector:ci .
       - name: Build Jamf connector image
         run: docker build -f deploy/jamf-connector.Dockerfile -t noetrum-jamf-connector:ci .
+      - name: Build VMware connector image
+        run: docker build -f deploy/vmware-connector.Dockerfile -t noetrum-vmware-connector:ci .
       - name: Build Teams and Slack connector image
         run: docker build -f deploy/chat-connector.Dockerfile -t noetrum-chat-connector:ci .
       - name: Build discovery collector image

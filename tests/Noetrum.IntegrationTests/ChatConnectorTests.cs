@@ -16,7 +16,6 @@ using CreatedKey = Noetrum.Modules.Integrations.CreatedApiKeyDto;
 namespace Noetrum.IntegrationTests;
 
 /// <summary>The Teams and Slack connector against the real API and event feed, with a stand-in for the chat service.</summary>
-[Collection(OutboxTestGroup.Name)]
 public sealed class ChatConnectorTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string WorkItems = "/api/v1/work-items";
