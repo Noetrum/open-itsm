@@ -35,7 +35,8 @@ noetrum-agent --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
    first: serial number, then MAC address. If the collector or the [Intune connector](intune-connector.md) reports them too, set a
    [source precedence](cmdb.md#source-precedence) that names both, or the devices are refused.
 2. **Create the fleet** and an enrolment key, as described under [Device agents](integrations.md#device-agents).
-3. **Build the program** for each system: `win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64` or `linux-arm64`. It's about
+3. **Get the packages** from the project's [releases](https://github.com/Noetrum/open-itsm/releases), once there is one for the agent, or
+   **build the program** yourself for each system: `win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64` or `linux-arm64`. It's about
    50 MB and needs no .NET on the computer.
 
    ```bash
