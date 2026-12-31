@@ -18,6 +18,7 @@ tokens. Security-relevant events are logged at Warning, including bootstrap admi
 assignments, refused integration calls and dead-lettered messages, so alert on Warning and above.
 
 Traces and metrics use OpenTelemetry. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send them to an OTLP collector.
+Traces include database queries, without the values sent with them.
 
 ## Background workers
 

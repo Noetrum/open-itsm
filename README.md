@@ -1230,7 +1230,8 @@ cd web && pnpm lint && pnpm typecheck && pnpm test
 - Integration tests need PostgreSQL. They start a Testcontainers container, or use
   `NOETRUM_TEST_POSTGRES` (a connection string whose user may create databases). Without either
   they're skipped locally; CI always runs them. With `NOETRUM_TEST_SQLSERVER` set to a connection string, they run on
-  that SQL Server instead; `eng/sqlserver/Dockerfile` is an image with the full-text search they need.
+  that SQL Server instead; `eng/sqlserver/Dockerfile` is an image with the full-text search they need. CI does that
+  every night, not on pull requests; run the "SQL Server" workflow by hand to try a branch.
 - Changing the API changes `api/openapi.v1.json`. Regenerate it with
   `UPDATE_SNAPSHOTS=1 dotnet test --project tests/Noetrum.Host.Tests`, then `pnpm generate:api` in
   `web/` (it regenerates the web app's and the client package's types), and review the diff.
