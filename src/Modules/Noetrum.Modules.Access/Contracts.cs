@@ -10,7 +10,7 @@ public sealed record RoleDto(string Key, string Name, string Description, bool I
 public sealed record GrantDto(string Permission, string? Scope);
 
 /// <summary>A role with its concurrency token (served as the ETag). Built-in roles have none: they can't be edited.</summary>
-public sealed record VersionedRole(RoleDto Role, uint? Version);
+public sealed record VersionedRole(RoleDto Role, ulong? Version);
 
 public sealed record PermissionDto(string Name, string Description, bool IsScoped, bool IsPrivileged);
 

@@ -53,7 +53,7 @@ public sealed record UpdateArticleRequest(string? Title, string? Summary, string
 /// <param name="Category">Only articles in this category (a <c>knowledge_category</c> value key).</param>
 public sealed record ArticleQuery(ArticleStatus? Status, ArticleAudience? Audience, string? Q, Guid? Before, int? Limit, string? Category = null);
 
-public sealed record VersionedArticle(ArticleDto Article, uint Version);
+public sealed record VersionedArticle(ArticleDto Article, ulong Version);
 
 /// <summary>A version of an article's text: pending changes (Draft, InReview) or history (Published).</summary>
 public sealed record ArticleRevisionDto(
@@ -74,7 +74,7 @@ public sealed record ArticleRevisionDto(
 /// <summary>A revision in a list: everything but the text.</summary>
 public sealed record ArticleRevisionSummaryDto(Guid Id, int Number, string Title, RevisionStatus Status, ArticlePersonDto Author, DateTimeOffset UpdatedAt, DateTimeOffset? PublishedAt);
 
-public sealed record VersionedRevision(ArticleRevisionDto Revision, uint Version);
+public sealed record VersionedRevision(ArticleRevisionDto Revision, ulong Version);
 
 public enum KnowledgeErrorKind
 {

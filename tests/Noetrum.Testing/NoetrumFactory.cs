@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Application;
 using Noetrum.Modules.Integrations.Web;
+using Noetrum.Persistence;
 
 namespace Noetrum.Testing;
 
@@ -99,10 +100,11 @@ public sealed class NoetrumFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>Uses a real database, migrated on startup, with all modules enabled.</summary>
-    public NoetrumFactory WithDatabase(string connectionString)
+    public NoetrumFactory WithDatabase(string connectionString, DatabaseProvider provider = DatabaseProvider.PostgreSql)
     {
         _usesDatabase = true;
         return WithSetting("ConnectionStrings:noetrum", connectionString)
+            .WithSetting("Database:Provider", provider.ToString())
             .WithSetting("Database:ApplyMigrationsOnStartup", "true");
     }
 

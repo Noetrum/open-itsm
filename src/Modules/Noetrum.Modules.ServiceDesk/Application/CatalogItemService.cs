@@ -6,9 +6,9 @@ using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -303,10 +303,10 @@ public sealed partial class CatalogItemService(
         {
             return WorkItemError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation } violation)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation() || ex.IsForeignKeyViolation())
         {
             db.ChangeTracker.Clear();
-            return WorkItemError.Conflict(violation.SqlState == PostgresErrorCodes.UniqueViolation
+            return WorkItemError.Conflict(ex.IsUniqueViolation()
                 ? $"A catalog item with key '{key}' already exists."
                 : "The approval policy was deleted a moment ago. Choose another.");
         }

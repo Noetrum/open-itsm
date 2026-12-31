@@ -4,16 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
-using NpgsqlTypes;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
 public sealed partial class WorkItemService
 {
     public const int SearchMaxLength = 200;
-
-    // The 'simple' configuration doesn't stem or drop stop words, so it behaves the same for every language.
-    private const string SearchConfig = "simple";
 
     /// <summary>
     /// Narrows <paramref name="items"/> (already limited to what the caller may read) to those matching
@@ -24,20 +21,17 @@ public sealed partial class WorkItemService
     {
         var internalAccess = WorkItemAccess.Filter(actor, CorePermissions.WorkItemsReadInternal);
 
+        var notes = db.Notes.WhereMatches(db.Database, text);
+
         var hits = db.WorkItems
-            .Where(w => EF.Property<NpgsqlTsVector>(w, ServiceDeskDbContext.SearchVector)
-                .Matches(EF.Functions.WebSearchToTsQuery(SearchConfig, text)))
+            .WhereMatches(db.Database, text)
             .Select(w => w.Id)
-            .Union(db.Notes
-                .Where(n => n.Visibility == NoteVisibility.Public &&
-                    EF.Property<NpgsqlTsVector>(n, ServiceDeskDbContext.SearchVector)
-                        .Matches(EF.Functions.WebSearchToTsQuery(SearchConfig, text)))
+            .Union(notes
+                .Where(n => n.Visibility == NoteVisibility.Public)
                 .Select(n => n.WorkItemId))
             .Union(db.WorkItems
                 .Where(internalAccess)
-                .Where(w => db.Notes.Any(n => n.WorkItemId == w.Id && n.Visibility == NoteVisibility.Internal &&
-                    EF.Property<NpgsqlTsVector>(n, ServiceDeskDbContext.SearchVector)
-                        .Matches(EF.Functions.WebSearchToTsQuery(SearchConfig, text))))
+                .Where(w => notes.Any(n => n.WorkItemId == w.Id && n.Visibility == NoteVisibility.Internal))
                 .Select(w => w.Id));
 
         if (ParseNumber(text) is { } number)

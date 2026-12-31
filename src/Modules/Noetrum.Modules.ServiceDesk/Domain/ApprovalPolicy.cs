@@ -101,7 +101,7 @@ public sealed class ApprovalPolicy
     public DateTimeOffset UpdatedAt { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     /// <summary>
     /// Goes up with every edit. Approvals remember the revision they were given under, so a change approved under

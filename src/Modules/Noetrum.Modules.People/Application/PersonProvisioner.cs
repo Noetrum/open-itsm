@@ -5,8 +5,8 @@ using Noetrum.Authorization;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Modules.People.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.People.Application;
 
@@ -153,7 +153,7 @@ public sealed partial class PersonProvisioner(
     }
 
     internal static bool IsUniqueViolation(DbUpdateException ex) =>
-        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+        ex.IsUniqueViolation();
 
     [LoggerMessage(EventId = 5000, Level = LogLevel.Information, Message = "Provisioned {Kind} {PersonId} on first sign-in")]
     private static partial void LogProvisioned(ILogger logger, Guid personId, PersonKind kind);

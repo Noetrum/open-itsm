@@ -3,10 +3,11 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage;
+using Noetrum.Persistence.Outbox;
 
 namespace Noetrum.Persistence;
 
-/// <summary>Postgres <c>jsonb</c> functions for LINQ queries. They only run in the database.</summary>
+/// <summary>Tests on JSON documents for LINQ queries: Postgres <c>jsonb</c> functions, and our own functions on SQL Server. They only run in the database.</summary>
 public static class JsonbFunctions
 {
     private static readonly StringTypeMapping Text = new("text", System.Data.DbType.String);
@@ -14,6 +15,11 @@ public static class JsonbFunctions
     private static readonly StringTypeMapping JsonPath = new("jsonpath", System.Data.DbType.String);
     private static readonly BoolTypeMapping Bool = new("boolean", System.Data.DbType.Boolean);
     private static readonly DateTimeOffsetTypeMapping Time = new("timestamp with time zone", System.Data.DbType.DateTimeOffset);
+
+    private static readonly BoolTypeMapping SqlServerBool = new("bit", System.Data.DbType.Boolean);
+    private static readonly DateTimeOffsetTypeMapping SqlServerTime = new("datetimeoffset", System.Data.DbType.DateTimeOffset);
+    private static readonly RelationalTypeMapping SqlServerDocument =
+        (RelationalTypeMapping)new StringTypeMapping("nvarchar(max)", System.Data.DbType.String).WithComposedConverter(JsonObjectPropertyExtensions.Converter);
 
     /// <summary>
     /// <c>jsonb_path_exists</c>. Within the path's filters, a comparison between different types is false rather than an error.
@@ -25,21 +31,39 @@ public static class JsonbFunctions
     /// <summary>The value under a top-level key as a time, or null when it's missing or isn't one.</summary>
     public static DateTimeOffset? TimeOrNull(JsonObject document, string key) => throw DatabaseOnly();
 
-    /// <summary>Makes the functions available to the context's queries. They're built into Postgres, so this needs no migration.</summary>
-    public static ModelBuilder HasJsonbFunctions(this ModelBuilder modelBuilder)
+    /// <summary>
+    /// Makes the functions available to the context's queries. They're built into Postgres; on SQL Server, a migration of
+    /// <see cref="Outbox.OutboxDbContext"/> creates them.
+    /// </summary>
+    public static ModelBuilder HasJsonbFunctions(this ModelBuilder modelBuilder, bool isSqlServer)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
-        var pathExists = modelBuilder.HasDbFunction(() => PathExists(default!, default!, default!)).HasTranslation(TranslatePathExists);
+        var pathExists = modelBuilder.HasDbFunction(() => PathExists(default!, default!, default!)).HasTranslation(isSqlServer ? Matches : TranslatePathExists);
+        var time = modelBuilder.HasDbFunction(() => TimeOrNull(default!, default!)).HasTranslation(isSqlServer ? JsonTime : TranslateTime);
+        if (isSqlServer)
+        {
+            pathExists.HasParameter("document").Metadata.TypeMapping = SqlServerDocument;
+            time.HasParameter("document").Metadata.TypeMapping = SqlServerDocument;
+            return modelBuilder;
+        }
+
         pathExists.HasParameter("document").HasStoreType("jsonb");
         pathExists.HasParameter("path").HasStoreType("text");
         pathExists.HasParameter("variables").HasStoreType("text");
-
-        var time = modelBuilder.HasDbFunction(() => TimeOrNull(default!, default!)).HasTranslation(TranslateTime);
         time.HasParameter("document").HasStoreType("jsonb");
         time.HasParameter("key").HasStoreType("text");
         return modelBuilder;
     }
+
+    /// <summary><c>json_matches(document, variables)</c>. The variables say what the path does; see <c>JsonDocumentAccess</c>.</summary>
+    private static SqlFunctionExpression Matches(IReadOnlyList<SqlExpression> arguments) => new(
+        OutboxDbContext.SchemaName, "json_matches", [arguments[0], arguments[2]],
+        nullable: true, argumentsPropagateNullability: [true, true], typeof(bool), SqlServerBool);
+
+    private static SqlFunctionExpression JsonTime(IReadOnlyList<SqlExpression> arguments) => new(
+        OutboxDbContext.SchemaName, "json_time", arguments,
+        nullable: true, argumentsPropagateNullability: [true, true], typeof(DateTimeOffset), SqlServerTime);
 
     /// <summary><c>jsonb_path_exists(document, path::jsonpath, variables::jsonb)</c>; parameters arrive as text.</summary>
     private static SqlFunctionExpression TranslatePathExists(IReadOnlyList<SqlExpression> arguments) => new(

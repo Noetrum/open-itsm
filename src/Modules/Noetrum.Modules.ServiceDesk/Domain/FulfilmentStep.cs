@@ -57,7 +57,7 @@ public sealed class FulfilmentStep(Guid id, Guid workItemId, int position, strin
     public string? Problem { get; private set; }
 
     /// <summary>Postgres <c>xmin</c>: two dispatchers can't both open the step's task.</summary>
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public FulfilmentStepStatus Status =>
         CancelledAt is not null ? FulfilmentStepStatus.Cancelled

@@ -11,5 +11,5 @@ public sealed class SystemSetting(string key, int value)
     public int Value { get; set; } = value;
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

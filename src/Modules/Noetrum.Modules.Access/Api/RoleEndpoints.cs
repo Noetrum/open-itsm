@@ -74,7 +74,7 @@ internal static class RoleEndpoints
         return TypedResults.Ok(result.Value.Role);
     }
 
-    private static void SetETag(HttpResponse response, uint? version)
+    private static void SetETag(HttpResponse response, ulong? version)
     {
         if (version is { } v)
         {

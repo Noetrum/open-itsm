@@ -25,7 +25,7 @@ public sealed record CatalogItemDto(
     bool IsActive,
     DateTimeOffset UpdatedAt);
 
-public sealed record VersionedCatalogItem(CatalogItemDto Item, uint Version);
+public sealed record VersionedCatalogItem(CatalogItemDto Item, ulong Version);
 
 /// <param name="Tasks">Work to do for each request, in order. Requests already made keep the tasks they were submitted with.</param>
 /// <param name="ApprovalPolicyKey">An active service request policy. Changing or removing one an item already has also needs <c>approvals.manage</c>.</param>

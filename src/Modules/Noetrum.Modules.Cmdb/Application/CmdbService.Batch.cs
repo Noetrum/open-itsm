@@ -1,7 +1,8 @@
+using System.Data.Common;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -108,7 +109,7 @@ public sealed partial class CmdbService
                     ? new CiBatchUpsertResult(externalId, upserted.Created ? CiBatchUpsertOutcome.Created : upserted.Matched ? CiBatchUpsertOutcome.Matched : CiBatchUpsertOutcome.Updated, upserted.Item.Item.Id)
                     : new CiBatchUpsertResult(externalId, CiBatchUpsertOutcome.Failed, null, result.Error?.Errors));
             }
-            catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
+            catch (Exception ex) when (ex is DbUpdateException or DbException)
             {
                 // The database refused this entry (a repeated race, a timeout); earlier entries are already saved, so
                 // report it as failed rather than failing the request and hiding which ones landed.

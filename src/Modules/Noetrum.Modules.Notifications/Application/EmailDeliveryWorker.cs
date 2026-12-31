@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Modules.Notifications.Data;
 using Noetrum.Modules.Notifications.Domain;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Notifications.Application;
 
@@ -77,17 +78,9 @@ public sealed partial class EmailDeliveryWorker(
         List<EmailMessage> batch;
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            batch = await db.Emails
-                .FromSql($"""
-                    SELECT * FROM notifications.emails
-                    WHERE status = {(int)EmailStatus.Pending}
-                      AND next_attempt_at <= {now}
-                      AND (leased_until IS NULL OR leased_until <= {now})
-                    ORDER BY next_attempt_at
-                    LIMIT {settings.BatchSize}
-                    FOR UPDATE SKIP LOCKED
-                    """)
-                .ToListAsync(cancellationToken);
+            batch = await db.ClaimAsync<EmailMessage>(
+                $"status = {(int)EmailStatus.Pending} AND next_attempt_at <= {now} AND (leased_until IS NULL OR leased_until <= {now})",
+                orderBy: "next_attempt_at", settings.BatchSize, cancellationToken);
             foreach (var email in batch)
             {
                 email.Lease(now + lease);

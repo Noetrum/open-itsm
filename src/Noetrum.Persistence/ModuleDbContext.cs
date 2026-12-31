@@ -9,7 +9,7 @@ using Noetrum.SharedKernel.Outbox;
 namespace Noetrum.Persistence;
 
 /// <summary>
-/// Base for every module's DbContext: one Postgres schema per module, plus the shared audit and
+/// Base for every module's DbContext: one database schema per module, plus the shared audit and
 /// outbox tables so audit entries and events are written in the same transaction as the change.
 /// </summary>
 public abstract class ModuleDbContext(DbContextOptions options) : DbContext(options)
@@ -52,6 +52,20 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
     /// <summary>Returns and forgets the rule attributions for <paramref name="entity"/>.</summary>
     internal IReadOnlyDictionary<string, string>? TakeRuleAttributions(object entity) =>
         _ruleAttributions.TryGetValue(entity, out var attributions) && _ruleAttributions.Remove(entity) ? attributions : null;
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        base.ConfigureConventions(configurationBuilder);
+        if (Database.IsSqlServer())
+        {
+            SqlServerModel.Configure(configurationBuilder);
+        }
+        else if (Database.IsNpgsql())
+        {
+            configurationBuilder.Conventions.Add(_ => new PostgresRowVersionConvention());
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

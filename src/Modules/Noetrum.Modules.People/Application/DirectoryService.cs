@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.People.Application;
 
@@ -110,7 +111,8 @@ internal sealed class DirectoryService(PeopleDbContext db, IOptionsMonitor<Peopl
         // second person claiming the address blocks the match rather than letting the verified one through silently.
         var trustUnverified = options.CurrentValue.TrustUnverifiedEmail;
         var matches = await db.Persons.AsNoTracking()
-            .Where(p => p.IsActive && p.Kind == PersonKind.Person && p.Email != null && EF.Functions.ILike(p.Email, PeopleService.EscapeLike(wanted), "\\"))
+            .Where(p => p.IsActive && p.Kind == PersonKind.Person && p.Email != null)
+            .WhereLikeIgnoringCase(db.Database, p => p.Email, PeopleService.EscapeLike(wanted))
             .OrderBy(p => p.Id)
             .Select(p => new EmailMatch(p.Id, p.Subject, p.DisplayName, p.EmailVerified || trustUnverified))
             .Take(2)

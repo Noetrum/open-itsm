@@ -14,7 +14,7 @@ public sealed record ApprovalPolicyDto(
     IReadOnlyList<ApprovalStage> Stages,
     DateTimeOffset UpdatedAt);
 
-public sealed record VersionedApprovalPolicy(ApprovalPolicyDto Policy, uint Version);
+public sealed record VersionedApprovalPolicy(ApprovalPolicyDto Policy, ulong Version);
 
 /// <param name="CoreTypeKey"><c>change</c> (the default) or <c>service_request</c>.</param>
 /// <param name="ChangeType">Required for changes; leave out for service requests.</param>
@@ -69,7 +69,7 @@ public sealed record ApprovalDto(
     DateTimeOffset? CompletedAt,
     bool CanDecide);
 
-public sealed record VersionedApproval(ApprovalDto Approval, uint Version);
+public sealed record VersionedApproval(ApprovalDto Approval, ulong Version);
 
 /// <summary>What an approver needs to decide, even without other access to the item.</summary>
 public sealed record ApprovalSubjectDto(

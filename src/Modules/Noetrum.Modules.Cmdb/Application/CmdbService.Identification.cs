@@ -1,11 +1,14 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 using Npgsql;
@@ -18,7 +21,7 @@ namespace Noetrum.Modules.Cmdb.Application;
 public sealed record IdentificationRulesDto(string TypeKey, string? DeclaredOn, IReadOnlyList<IReadOnlyList<string>> Rules, DateTimeOffset? UpdatedAt);
 
 /// <param name="Version">Set only when the rules are declared on this type.</param>
-public sealed record VersionedIdentificationRules(IdentificationRulesDto Rules, uint? Version);
+public sealed record VersionedIdentificationRules(IdentificationRulesDto Rules, ulong? Version);
 
 /// <param name="Rules">Up to 5 rules of 1-3 fields each. An empty list turns matching off for the type and the types derived from it.</param>
 public sealed record SetIdentificationRulesRequest(IReadOnlyList<IReadOnlyList<string>?>? Rules);
@@ -106,7 +109,7 @@ public sealed partial class CmdbService
         {
             return CmdbError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another admin declared them at the same moment.
             return CmdbError.PreconditionFailed;
@@ -243,7 +246,7 @@ public sealed partial class CmdbService
             .Where(f => f.Type == "Text").Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         // Row locks can't hold back a new item nobody has made yet: two integrations finding the same new device at once
         // would each create it. So first syncs of a type's items take turns, until the caller's transaction ends.
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('cmdb.identify'), hashtext({type.Key}))", cancellationToken);
+        await db.Database.AcquireTransactionLockAsync("cmdb.identify", type.Key, cancellationToken);
         var rules = set.Parse();
         for (var i = 0; i < rules.Count; i++)
         {
@@ -253,7 +256,7 @@ public sealed partial class CmdbService
             }
 
             // FOR UPDATE queues a concurrent sync claiming the same item; it then sees the link and conflicts.
-            var (sql, parameters) = ProbeSql(type.Key, probe);
+            var (sql, parameters) = db.Database.IsSqlServer() ? SqlServerProbeSql(type.Key, probe) : ProbeSql(type.Key, probe);
             var matches = await db.Items.FromSqlRaw(sql, parameters).ToListAsync(cancellationToken);
             var fields = string.Join(", ", rules[i]);
             if (matches is [var only])
@@ -339,7 +342,7 @@ public sealed partial class CmdbService
     private static readonly char[] TrimmedChars = [.. TrimmedWhitespace];
 
     /// <summary>The probe as parameterized SQL: field names and values are always parameters, never SQL text.</summary>
-    internal static (string Sql, NpgsqlParameter[] Parameters) ProbeSql(string typeKey, Probe probe)
+    internal static (string Sql, DbParameter[] Parameters) ProbeSql(string typeKey, Probe probe)
     {
         var sql = new StringBuilder("SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE i.type_key = @type");
         var parameters = new List<NpgsqlParameter> { new("type", typeKey), new("ws", TrimmedWhitespace) };
@@ -365,6 +368,38 @@ public sealed partial class CmdbService
         }
 
         sql.Append(" ORDER BY i.id LIMIT 2 FOR UPDATE");
+        return (sql.ToString(), [.. parameters]);
+    }
+
+    /// <summary>The same for SQL Server, whose <c>json_matches</c> function stands in for containment.</summary>
+    internal static (string Sql, DbParameter[] Parameters) SqlServerProbeSql(string typeKey, Probe probe)
+    {
+        var sql = new StringBuilder("SELECT TOP (2) i.* FROM cmdb.configuration_items AS i WITH (UPDLOCK, ROWLOCK) WHERE i.type_key = @type");
+        var parameters = new List<DbParameter> { new SqlParameter("type", typeKey), new SqlParameter("ws", TrimmedWhitespace) };
+        var n = 0;
+        foreach (var (field, value) in probe.Ext)
+        {
+            sql.Append(CultureInfo.InvariantCulture, $" AND outbox.json_matches(i.ext, @e{n}) = 1");
+            parameters.Add(new SqlParameter($"e{n}", new JsonObject { ["key"] = field, ["op"] = "is", ["v"] = value?.DeepClone() }.ToJsonString()));
+            n++;
+        }
+
+        n = 0;
+        foreach (var (field, value) in probe.Text.OrderBy(t => t.Key, StringComparer.Ordinal))
+        {
+            sql.Append(CultureInfo.InvariantCulture, $" AND LOWER(TRIM(@ws FROM JSON_VALUE(i.ext, @f{n}))) = LOWER(@v{n})");
+            parameters.Add(new SqlParameter($"f{n}", $"$.{JsonSerializer.Serialize(field)}"));
+            parameters.Add(new SqlParameter($"v{n}", value));
+            n++;
+        }
+
+        if (probe.Name is { } name)
+        {
+            sql.Append(" AND LOWER(TRIM(@ws FROM i.name)) = LOWER(@name)");
+            parameters.Add(new SqlParameter("name", name));
+        }
+
+        sql.Append(" ORDER BY i.id");
         return (sql.ToString(), [.. parameters]);
     }
 

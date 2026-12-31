@@ -52,7 +52,7 @@ public sealed class WebhookSubscription
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public void Update(string name, string url, IEnumerable<string> eventTypes, JsonObject? condition, bool isEnabled, DateTimeOffset now)
     {

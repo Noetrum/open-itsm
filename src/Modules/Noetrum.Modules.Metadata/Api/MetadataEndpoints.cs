@@ -252,7 +252,7 @@ internal static class MetadataEndpoints
         return result.Error is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
     }
 
-    private static void SetETag(HttpResponse response, uint? version)
+    private static void SetETag(HttpResponse response, ulong? version)
     {
         if (version is { } v)
         {

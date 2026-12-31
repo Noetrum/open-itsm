@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -6,8 +7,8 @@ using Noetrum.Authorization;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Modules.People.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.People.Application;
 
@@ -216,7 +217,7 @@ public sealed partial class DirectorySyncService(
             var changed = await db.SaveChangesAsync(cancellationToken) > 0;
             return new DirectorySyncResult(entry.Subject, created ? DirectorySyncOutcome.Created : changed ? DirectorySyncOutcome.Updated : DirectorySyncOutcome.Unchanged, person.Id);
         }
-        catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
+        catch (Exception ex) when (ex is DbUpdateException or DbException)
         {
             // Such as the person signing in for the first time just now. Earlier entries are saved, so only this one is reported.
             LogEntryFailed(logger, entry.Subject, ex);

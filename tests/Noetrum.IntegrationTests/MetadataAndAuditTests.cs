@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Metadata.Application;
 using Noetrum.Testing;
-using Npgsql;
 
 namespace Noetrum.IntegrationTests;
 
@@ -48,11 +47,9 @@ public sealed class MetadataAndAuditTests : IClassFixture<PostgresFixture>, IDis
     {
         _postgres.SkipIfUnavailable();
 
-        await using var connection = new NpgsqlConnection(_postgres.ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand(
-            "select table_schema || '.' || table_name from information_schema.tables where table_schema in ('audit', 'metadata') and table_name not like '\\_\\_%' order by 1",
-            connection);
+        await using var command = await _postgres.CommandAsync(
+            "select concat(table_schema, '.', table_name) from information_schema.tables where table_schema in ('audit', 'metadata') and table_name not like '!_!_%' escape '!' order by 1",
+            TestContext.Current.CancellationToken);
         var tables = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
         while (await reader.ReadAsync(TestContext.Current.CancellationToken))

@@ -5,8 +5,8 @@ using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Outbox;
-using Npgsql;
 
 namespace Noetrum.Modules.Automation.Application;
 
@@ -98,7 +98,7 @@ public sealed partial class ScheduledRuleRunner(
             await db.SaveChangesAsync(cancellationToken);
             return true;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another instance claimed the rule's first turn.
             db.ChangeTracker.Clear();

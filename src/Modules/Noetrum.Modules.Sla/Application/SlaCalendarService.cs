@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Modules.Sla.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Sla.Application;
 
@@ -44,7 +44,7 @@ public sealed partial class SlaCalendarService(SlaDbContext db, TimeProvider tim
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // A concurrent create with the same key won the unique index.
             return Duplicate(request.Key);
@@ -103,7 +103,7 @@ public sealed partial class SlaCalendarService(SlaDbContext db, TimeProvider tim
                 return conflict;
             }
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex) when (ex.IsForeignKeyViolation())
         {
             // A policy or timer started using it after the check above.
             return InUse(key);

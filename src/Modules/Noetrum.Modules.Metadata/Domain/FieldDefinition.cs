@@ -51,5 +51,5 @@ public sealed class FieldDefinition
 
     /// <summary>Concurrency token (Postgres <c>xmin</c>), exposed as the field's ETag.</summary>
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

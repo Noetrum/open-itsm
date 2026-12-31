@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Integrations.Application;
 
@@ -189,7 +189,7 @@ public sealed class AllowListService(
             cache.Invalidate();
             return true;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             db.ChangeTracker.Clear();
             return false;

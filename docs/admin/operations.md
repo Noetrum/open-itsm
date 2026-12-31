@@ -54,8 +54,8 @@ never deleted automatically.
 
 ## Backups
 
-All data lives in the PostgreSQL database: back it up with your usual tooling (`pg_dump`, or continuous archiving
-for point-in-time recovery) and test restores. Server settings and the secrets in them live outside the database; keep
+All data lives in the database: back it up with your usual tooling (`pg_dump` or continuous archiving for PostgreSQL,
+full and log backups for SQL Server) and test restores. Server settings and the secrets in them live outside the database; keep
 them in your deployment configuration or secret store. The database holds only hashes of API keys, and webhook signing
 secrets encrypted with a key it doesn't hold. Back that key up too, but not with the database.
 

@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
-using Npgsql;
+using Noetrum.Persistence;
 
 namespace Noetrum.Host;
 
@@ -15,9 +15,8 @@ internal sealed partial class UnusableTextExceptionHandler(IProblemDetailsServic
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        // EF Core wraps the database's error when saving, but not when querying.
-        var sqlState = (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState;
-        var unusable = sqlState is PostgresErrorCodes.CharacterNotInRepertoire or PostgresErrorCodes.UntranslatableCharacter
+        var sqlState = DatabaseErrors.CodeOf(exception);
+        var unusable = DatabaseErrors.IsUnusableText(exception)
             || exception is InvalidOperationException { Source: InvalidJsonSource };
         if (!unusable)
         {

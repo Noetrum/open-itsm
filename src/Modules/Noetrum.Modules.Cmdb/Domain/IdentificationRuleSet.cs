@@ -38,7 +38,7 @@ public sealed class IdentificationRuleSet
     public DateTimeOffset UpdatedAt { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public IReadOnlyList<IReadOnlyList<string>> Parse() => [.. Rules.Select(r => (IReadOnlyList<string>)r.Split(Separator))];
 

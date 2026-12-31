@@ -5,7 +5,6 @@ using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Metadata.Data;
 
@@ -248,7 +247,7 @@ internal sealed partial class BuiltInCiFields(
             await db.SaveChangesAsync(cancellationToken);
             return true;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another instance starting at the same time added it first.
             db.ChangeTracker.Clear();

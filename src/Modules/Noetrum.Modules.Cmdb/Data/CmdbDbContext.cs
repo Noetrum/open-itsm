@@ -9,7 +9,7 @@ namespace Noetrum.Modules.Cmdb.Data;
 public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "cmdb";
-    public const string SearchVector = "SearchVector";
+    public const string SearchVector = TextSearch.Column;
 
     public DbSet<ConfigurationItem> Items => Set<ConfigurationItem>();
 
@@ -32,7 +32,8 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.HasJsonbFunctions();
+        modelBuilder.HasJsonbFunctions(Database.IsSqlServer());
+
 
         modelBuilder.Entity<ConfigurationItem>(i =>
         {
@@ -155,6 +156,10 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
                 // Identification rules find items by extension field values with containment (ext @> '{"serial":"X"}').
                 i.HasIndex(x => x.Ext).HasMethod("GIN").HasOperators("jsonb_path_ops");
             });
+        }
+        else if (Database.IsSqlServer())
+        {
+            modelBuilder.HasSqlServerSearchText<ConfigurationItem>("concat(name, N' ', description)");
         }
     }
 }

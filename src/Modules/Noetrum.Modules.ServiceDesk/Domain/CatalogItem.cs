@@ -114,5 +114,5 @@ public sealed class CatalogItem(Guid id, string key, DateTimeOffset createdAt)
     public DateTimeOffset UpdatedAt { get; set; } = createdAt;
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

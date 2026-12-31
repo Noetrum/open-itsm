@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Api.Conventions.Idempotency;
 
@@ -80,7 +80,7 @@ internal sealed partial class IdempotencyMiddleware(
         {
             await db.SaveChangesAsync(context.RequestAborted);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another request with the same key reserved it first.
             await Problem(context, StatusCodes.Status409Conflict, "A request with this Idempotency-Key is still in progress.");

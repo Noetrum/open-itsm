@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -170,9 +171,11 @@ internal static class SeedConflicts
     private static async Task<bool> TableExistsAsync(DbConnection connection, string? schema, string table, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT to_regclass(@name) IS NOT NULL";
+        command.CommandText = connection is SqlConnection
+            ? "SELECT CASE WHEN OBJECT_ID(@name, 'U') IS NULL THEN 0 ELSE 1 END"
+            : "SELECT CASE WHEN to_regclass(@name) IS NULL THEN 0 ELSE 1 END";
         AddParameter(command, "name", schema is null ? Quote(table) : $"{Quote(schema)}.{Quote(table)}");
-        return await command.ExecuteScalarAsync(cancellationToken) is true;
+        return await command.ExecuteScalarAsync(cancellationToken) is 1;
     }
 
     private static async Task<string?> FindExistingAsync(
@@ -183,8 +186,9 @@ internal static class SeedConflicts
 
         // Identifiers come from the compiled migration, never from users; they are quoted all the same.
         var conditions = uniqueColumns.Select((c, i) => values[row, c] is null ? $"{Quote(columns[c])} IS NULL" : $"{Quote(columns[c])} = @p{i}");
-        var ids = string.Join(" || '|' || ", keyColumns.Select(c => $"{Quote(columns[c])}::text"));
-        command.CommandText = $"SELECT {ids} FROM {(schema is null ? "" : Quote(schema) + ".")}{Quote(table)} WHERE {string.Join(" AND ", conditions)} LIMIT 1";
+        var (top, limit) = connection is SqlConnection ? ("TOP (1) ", "") : ("", " LIMIT 1");
+        var ids = string.Join(", ", keyColumns.Select(c => Quote(columns[c])));
+        command.CommandText = $"SELECT {top}{ids} FROM {(schema is null ? "" : Quote(schema) + ".")}{Quote(table)} WHERE {string.Join(" AND ", conditions)}{limit}";
         for (var i = 0; i < uniqueColumns.Length; i++)
         {
             if (values[row, uniqueColumns[i]] is { } value)
@@ -193,7 +197,8 @@ internal static class SeedConflicts
             }
         }
 
-        return await command.ExecuteScalarAsync(cancellationToken) as string;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? Join(Enumerable.Range(0, reader.FieldCount).Select(reader.GetValue)) : null;
     }
 
     private static void AddParameter(DbCommand command, string name, object value)
@@ -209,6 +214,9 @@ internal static class SeedConflicts
         {
             null => "",
             Guid g => g.ToString("D"),
+            // How SQL Server holds ids; see BigEndianGuidConverter.
+            byte[] { Length: 16 } id => new Guid(id, bigEndian: true).ToString("D"),
+            byte[] bytes => Convert.ToHexString(bytes),
             IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
             _ => v.ToString(),
         }));

@@ -1,6 +1,6 @@
 # Noetrum ITSM
 
-ASP.NET Core (.NET 10) modular monolith on PostgreSQL, with a React web app in `web/`. Standards are in
+ASP.NET Core (.NET 10) modular monolith on PostgreSQL or SQL Server, with a React web app in `web/`. Standards are in
 `CONTRIBUTING.md` and `.editorconfig`; this file is the map, so you don't have to explore.
 
 ## Where things are
@@ -54,7 +54,10 @@ dotnet test --project tests/<Project> --no-build --filter-class "*.<Class>"   # 
 - **Permissions or built-in roles**: run `tests/Noetrum.Authorization.Tests` with `UPDATE_SNAPSHOTS=1` and review the diff.
 - **An endpoint's permission, or a new endpoint**: run the `matrix` attack with `--update-matrix` (`eng/security/README.md`) and review the diff.
 - **An EF model**: `dotnet tool run dotnet-ef migrations add <Name> --project <module> --context <Context> --output-dir
-  Data/Migrations`. Add a new migration; never edit or regenerate one that's committed.
+  Data/Migrations`, then the same for SQL Server with `--project` and `--startup-project src/Noetrum.Migrations.SqlServer
+  --output-dir <Context>/Migrations`. Add new migrations; never edit or regenerate one that's committed.
+- **SQL, or anything only one database has**: put both variants in `src/Noetrum.Persistence/` (`DatabaseLocks`, `LockedRows`,
+  `TextSearch`, `SqlServerModel`...), not in a module, and run the tests on both (`NOETRUM_TEST_SQLSERVER`).
 - **Expressions or rules**: update the shared cases in `spec/`.
 - **Anything people see**: update the page in `docs/admin/`, and `docs/ROADMAP.md` when it finishes an item.
 

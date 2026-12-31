@@ -134,7 +134,7 @@ public sealed class WorkItem
 
     /// <summary>Postgres <c>xmin</c>; the optimistic concurrency token behind ETag / If-Match.</summary>
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     /// <param name="status">The type's initial status; the caller takes it and its category from the type's lifecycle.</param>
     public static WorkItem Create(Guid id, string typeKey, string coreTypeKey, string title, string? description, int priority,

@@ -59,5 +59,5 @@ public sealed class AutomationRule
     public int Order { get; set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

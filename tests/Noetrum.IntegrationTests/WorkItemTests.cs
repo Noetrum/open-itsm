@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.Testing;
-using Npgsql;
 
 namespace Noetrum.IntegrationTests;
 
@@ -107,12 +106,10 @@ public sealed partial class WorkItemTests : IClassFixture<PostgresFixture>, IDis
         _postgres.SkipIfUnavailable();
         await _http!.GetAsync("/health", Ct);
 
-        await using var connection = new NpgsqlConnection(_postgres.ConnectionString);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(
-            "select (select count(*) from information_schema.tables where table_schema = 'servicedesk' and table_name = 'work_items')"
-            + " + (select count(*) from information_schema.sequences where sequence_schema = 'servicedesk' and sequence_name = 'work_item_number_seq')",
-            connection);
+        await using var command = await _postgres.CommandAsync(
+            "select cast((select count(*) from information_schema.tables where table_schema = 'servicedesk' and table_name = 'work_items')"
+            + " + (select count(*) from information_schema.sequences where sequence_schema = 'servicedesk' and sequence_name = 'work_item_number_seq') as bigint)",
+            Ct);
 
         Assert.Equal(2L, await command.ExecuteScalarAsync(Ct));
     }

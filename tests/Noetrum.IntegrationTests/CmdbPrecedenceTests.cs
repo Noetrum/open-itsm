@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Persistence;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -426,6 +427,7 @@ public sealed class CmdbPrecedenceTests : IClassFixture<PostgresFixture>, IDispo
     public async Task Items_from_before_get_their_link_and_field_owners()
     {
         _postgres.SkipIfUnavailable();
+        Assert.SkipWhen(PostgresFixture.Provider == DatabaseProvider.SqlServer, "There are no items from before on SQL Server.");
         var type = await TypeAsync();
         var source = await RegisterAsync();
         var synced = await ItemAsync(await SyncAsync(source, "old", new { typeKey = type, name = "old", status = "Active", ext = new { serial = Unique("sn") } }), HttpStatusCode.Created);

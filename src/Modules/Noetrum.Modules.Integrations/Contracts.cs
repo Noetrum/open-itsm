@@ -60,7 +60,7 @@ public sealed record ApiKeyDto(
 /// <param name="Key">The full key. It is shown only in this response; store it in a secret manager.</param>
 public sealed record CreatedApiKeyDto(ApiKeyDto ApiKey, string Key);
 
-public sealed record Versioned<T>(T Value, uint Version);
+public sealed record Versioned<T>(T Value, ulong Version);
 
 /// <param name="ClientId">The integration client that owns the webhook. It must hold events.read for anything to be sent.</param>
 /// <param name="EventTypes">Event types to send, e.g. workitem.created; an invalid list is answered with the valid types.</param>

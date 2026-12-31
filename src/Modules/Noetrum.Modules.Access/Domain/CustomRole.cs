@@ -46,7 +46,7 @@ public sealed class CustomRole
 
     /// <summary>Postgres <c>xmin</c>; the optimistic concurrency token behind ETag / If-Match.</summary>
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public void Update(string name, string description, JsonObject grants, bool isPrivileged, DateTimeOffset now)
     {

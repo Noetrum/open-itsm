@@ -5,9 +5,9 @@ using Noetrum.Expressions;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Modules.Sla.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Sla.Application;
 
@@ -65,11 +65,11 @@ public sealed partial class SlaPolicyService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             return Duplicate(request.Key);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex) when (ex.IsForeignKeyViolation())
         {
             return SlaError.Invalid("calendarKey", $"Calendar '{spec.CalendarKey}' does not exist.");
         }
@@ -102,7 +102,7 @@ public sealed partial class SlaPolicyService(
                 return conflict;
             }
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex) when (ex.IsForeignKeyViolation())
         {
             return SlaError.Invalid("calendarKey", $"Calendar '{spec.CalendarKey}' does not exist.");
         }

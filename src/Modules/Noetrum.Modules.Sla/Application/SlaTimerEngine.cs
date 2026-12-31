@@ -6,6 +6,7 @@ using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.Sla.Data;
 using Noetrum.Modules.Sla.Domain;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Sla.Application;
 
@@ -31,11 +32,11 @@ internal sealed partial class SlaTimerEngine(
     /// never interleave reads and writes of the same timers.
     /// </summary>
     public async Task LockAsync(Guid workItemId, CancellationToken cancellationToken) =>
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockSpace}, {LockKey(workItemId)})", cancellationToken);
+        await db.Database.AcquireTransactionLockAsync(LockSpace, LockKey(workItemId), cancellationToken);
 
     /// <summary>Like <see cref="LockAsync"/>, but gives up at once when someone else holds the lock.</summary>
     public async Task<bool> TryLockAsync(Guid workItemId, CancellationToken cancellationToken) =>
-        await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({LockSpace}, {LockKey(workItemId)}) AS \"Value\"").SingleAsync(cancellationToken);
+        await db.Database.TryAcquireTransactionLockAsync(LockSpace, LockKey(workItemId), cancellationToken);
 
     /// <summary>
     /// The first enabled policy for the item's type (or an ancestor type) whose condition holds, by order then key.

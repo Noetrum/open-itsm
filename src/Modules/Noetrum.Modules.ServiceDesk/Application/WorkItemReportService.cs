@@ -5,6 +5,7 @@ using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Modules.Sla.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
@@ -92,11 +93,11 @@ public sealed partial class WorkItemReportService(
 
         // Grouped by UTC calendar day; the key is read back as numbers because a date-typed key doesn't materialize.
         var created = await items.Where(w => w.CreatedAt >= start).Select(w => w.CreatedAt)
-            .GroupBy(at => at.UtcDateTime.Date).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
+            .SelectUtcDay(db.Database).GroupBy(day => day).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
         var resolvedInWindow = items.Where(w => w.ResolvedAt != null && w.ResolvedAt >= start);
         var resolved = await resolvedInWindow.Select(w => w.ResolvedAt!.Value)
-            .GroupBy(at => at.UtcDateTime.Date).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
-        var meanHours = await resolvedInWindow.Select(w => (double?)(w.ResolvedAt!.Value - w.CreatedAt).TotalHours).AverageAsync(cancellationToken);
+            .SelectUtcDay(db.Database).GroupBy(day => day).Select(g => new DayCount(g.Key.Year, g.Key.Month, g.Key.Day, g.Count())).ToListAsync(cancellationToken);
+        var meanHours = await resolvedInWindow.AverageHoursAsync(db.Database, w => w.CreatedAt, w => w.ResolvedAt!.Value, cancellationToken);
 
         var ages = new List<ReportCount>(AgeBuckets.Length);
         foreach (var (key, newerThan, atLeast) in AgeBuckets)
@@ -117,7 +118,7 @@ public sealed partial class WorkItemReportService(
             ages.Add(new ReportCount(key, await bucket.CountAsync(cancellationToken)));
         }
 
-        var meanAge = await open.Select(w => (double?)(now - w.CreatedAt).TotalHours).AverageAsync(cancellationToken);
+        var meanAge = await open.AverageHoursAsync(db.Database, w => w.CreatedAt, _ => now, cancellationToken);
         var sla = await SlaAsync(items.Where(w => w.CreatedAt >= start), cancellationToken);
         var openSla = await SlaAsync(open, cancellationToken);
 

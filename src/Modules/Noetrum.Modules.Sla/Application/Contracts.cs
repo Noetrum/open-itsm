@@ -42,7 +42,7 @@ public sealed record SlaCalendarDto(
     IReadOnlyList<WorkingHoursDto> Hours,
     IReadOnlyList<HolidayDto> Holidays);
 
-public sealed record VersionedSlaCalendar(SlaCalendarDto Calendar, uint Version);
+public sealed record VersionedSlaCalendar(SlaCalendarDto Calendar, ulong Version);
 
 /// <param name="TypeKey">The policy applies to this work item type and every type derived from it.</param>
 /// <param name="CalendarKey">The business-hours calendar targets are measured on.</param>
@@ -86,7 +86,7 @@ public sealed record SlaPolicyDto(
     int? ResolutionMinutes,
     string CalendarKey);
 
-public sealed record VersionedSlaPolicy(SlaPolicyDto Policy, uint Version);
+public sealed record VersionedSlaPolicy(SlaPolicyDto Policy, ulong Version);
 
 /// <param name="PolicyKey">The policy chosen when the item was created; null when none applied (then there are no timers).</param>
 public sealed record WorkItemSlaDto(Guid WorkItemId, string? PolicyKey, string? PolicyName, IReadOnlyList<SlaTimerDto> Timers);

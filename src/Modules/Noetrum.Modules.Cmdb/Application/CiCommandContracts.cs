@@ -9,7 +9,7 @@ namespace Noetrum.Modules.Cmdb.Application;
 public sealed record CiCommandDto(
     Guid Id, string Key, string TypeKey, string Name, JsonObject Patch, int Order, bool IsActive, DateTimeOffset UpdatedAt, IReadOnlyList<string> Roles);
 
-public sealed record VersionedCiCommand(CiCommandDto Command, uint Version);
+public sealed record VersionedCiCommand(CiCommandDto Command, ulong Version);
 
 public sealed record CreateCiCommandRequest(
     string Key, string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true, IReadOnlyList<string>? Roles = null);

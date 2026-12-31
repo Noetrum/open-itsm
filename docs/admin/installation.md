@@ -1,6 +1,6 @@
 # Installation and settings
 
-Noetrum is one ASP.NET Core application (the API, which also serves the web app) backed by PostgreSQL, plus an
+Noetrum is one ASP.NET Core application (the API, which also serves the web app) backed by PostgreSQL or SQL Server, plus an
 OpenID Connect identity provider you already run or choose. Optional: an SMTP relay for outgoing email and a
 Microsoft 365 or IMAP mailbox for email intake.
 
@@ -13,6 +13,7 @@ well-known test passwords. To fill a test environment with demo data, see [Sampl
 ## Production checklist
 
 1. **PostgreSQL 17** (16 works) with a dedicated database and login. Each module keeps its tables in its own schema.
+   SQL Server 2022 or later works too; see [SQL Server](#sql-server).
 2. **Identity provider**: register the API and the web app as described in [Identity and sign-in](identity.md).
 3. **Container image**: build `deploy/Dockerfile` (it builds the web app into the API image) and run it behind
    HTTPS. Set `ASPNETCORE_ENVIRONMENT=Production`.
@@ -36,6 +37,24 @@ well-known test passwords. To fill a test environment with demo data, see [Sampl
   `Database__RunStartupSeeds` is `true`, or, if it is unset, whenever migrations are applied on startup. If a deploy
   step applies migrations, set `Database__RunStartupSeeds=true` on the app.
 - Never edit tables directly: the audit log, row versions and the outbox all assume changes go through the app.
+
+### SQL Server
+
+Set `Database__Provider=SqlServer` and give `ConnectionStrings__noetrum` a SQL Server connection string. You need:
+
+- **SQL Server 2022 or later with the Full-Text Search feature.** Setup leaves it out unless you pick it, and Microsoft's
+  container image doesn't have it. Without it, migrations stop with a message saying so.
+- **A dedicated database with `READ_COMMITTED_SNAPSHOT` on**, so that readers don't wait for writers:
+  `ALTER DATABASE noetrum SET READ_COMMITTED_SNAPSHOT ON`. The database's collation doesn't matter; Noetrum sets its own.
+
+What differs from PostgreSQL:
+
+- New and changed text can be searched a moment after it's saved, because SQL Server indexes it in the background.
+- A search that only excludes words (`-printer`) finds nothing.
+- Knowledge and CMDB searches list matches in the title or name first, rather than weighing every match.
+- Ids are stored as `binary(16)`, so that newer ones sort last. In your own queries they read as `0x01A2...`.
+
+There's no tool to move an installation from one database to the other.
 
 ## Reverse proxies
 
@@ -132,7 +151,8 @@ This needs `system.manage`, which is privileged; the built-in **Settings Admin**
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `ConnectionStrings__noetrum` | (required) | PostgreSQL connection string |
+| `ConnectionStrings__noetrum` | (required) | Connection string of the database |
+| `Database__Provider` | `PostgreSql` | `PostgreSql` or `SqlServer`; see [SQL Server](#sql-server) |
 | `Database__ApplyMigrationsOnStartup` | `false` | Apply pending migrations at startup |
 | `Database__RunStartupSeeds` | follows the above | Add built-in rows at startup; see [Database](#database) |
 | `Oidc__Authority` | (required) | Issuer URL of your identity provider |

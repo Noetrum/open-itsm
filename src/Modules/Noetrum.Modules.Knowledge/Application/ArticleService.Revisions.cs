@@ -3,9 +3,9 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Knowledge.Domain;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Knowledge.Application;
 
@@ -314,7 +314,7 @@ public sealed partial class ArticleService
             LogConflict(logger, articleId);
             return KnowledgeError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another revision was started or numbered at the same moment.
             db.ChangeTracker.Clear();

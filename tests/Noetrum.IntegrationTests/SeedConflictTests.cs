@@ -24,6 +24,7 @@ public sealed class SeedConflictTests(PostgresFixture postgres) : IClassFixture<
     public async Task An_upgrade_that_would_seed_a_taken_key_stops_before_changing_anything()
     {
         postgres.SkipIfUnavailable();
+        Assert.SkipWhen(PostgresFixture.Provider == DatabaseProvider.SqlServer, "SQL Server's first migration already has the starter lists.");
         var connectionString = postgres.ConnectionString!;
         await using (var old = IntegrationFactory.Create(connectionString).WithSetting("Database:ApplyMigrationsOnStartup", "false"))
         {

@@ -1,7 +1,8 @@
+using System.Data.Common;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -78,7 +79,7 @@ public sealed partial class WorkItemService
                     ? new BatchUpsertResult(externalId, upserted.Created ? BatchUpsertOutcome.Created : BatchUpsertOutcome.Updated, upserted.Item.Item.Id)
                     : new BatchUpsertResult(externalId, BatchUpsertOutcome.Failed, null, result.Error?.Errors));
             }
-            catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
+            catch (Exception ex) when (ex is DbUpdateException or DbException)
             {
                 // The database refused this entry (a repeated race, a timeout); earlier entries are already saved, so
                 // report it as failed rather than failing the request and hiding which ones landed.

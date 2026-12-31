@@ -3,9 +3,9 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -15,7 +15,7 @@ namespace Noetrum.Modules.Cmdb.Application;
 public sealed record SourcePrecedenceDto(string TypeKey, string? DeclaredOn, IReadOnlyList<string> Sources, DateTimeOffset? UpdatedAt);
 
 /// <param name="Version">Set only when the order is declared on this type.</param>
-public sealed record VersionedSourcePrecedence(SourcePrecedenceDto Precedence, uint? Version);
+public sealed record VersionedSourcePrecedence(SourcePrecedenceDto Precedence, ulong? Version);
 
 /// <param name="Sources">
 /// Up to 10, highest first: <c>people</c>, or <c>client:&lt;client id&gt;</c> for an integration. An empty list means no order for the type
@@ -107,7 +107,7 @@ public sealed partial class CmdbService
         {
             return CmdbError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another admin declared it at the same moment.
             return CmdbError.PreconditionFailed;
