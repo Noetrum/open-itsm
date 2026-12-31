@@ -13,14 +13,16 @@
       <Directory Id="AgentFolder" Name="Noetrum Agent" />
     </StandardDirectory>
 
+    <ComponentGroup Id="AgentFiles" Directory="AgentFolder">
+      <File Source="!(bindpath.payload)noetrum-agent.exe" />
+      <File Id="TaskXml" Source="task.xml" />
+      <File Source="!(bindpath.payload)license.txt" />
+      <File Source="!(bindpath.payload)dotnet-license.txt" />
+      <File Source="!(bindpath.payload)dotnet-third-party-notices.txt" />
+    </ComponentGroup>
+
     <Feature Id="Main">
-      <ComponentGroup Directory="AgentFolder">
-        <File Source="!(bindpath.payload)noetrum-agent.exe" />
-        <File Id="TaskXml" Source="task.xml" />
-        <File Source="!(bindpath.payload)license.txt" />
-        <File Source="!(bindpath.payload)dotnet-license.txt" />
-        <File Source="!(bindpath.payload)dotnet-third-party-notices.txt" />
-      </ComponentGroup>
+      <ComponentGroupRef Id="AgentFiles" />
     </Feature>
 
     <!-- Windows Installer has no scheduled tasks of its own, so Windows' own tool adds and removes the task. -->
