@@ -356,6 +356,9 @@ What people expect of a service desk from the first day, in the order planned.
 - **Automatic assignment** within a team, in turn or by open work.
 - **Recurring tickets** on a schedule, such as monthly checks.
 - **Time tracking** on tickets, with totals for reporting.
+- **Undo for bulk updates** of tickets and configuration items. Each run is kept as one transaction, with the values it
+  replaced. People with the bulk update permission can undo their own, and administrators anyone's. What an undo does
+  with values that have changed again since is settled in its design.
 
 ### Phase 8: Larger features
 
