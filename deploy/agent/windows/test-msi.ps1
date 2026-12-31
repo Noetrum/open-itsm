@@ -26,6 +26,9 @@ function Get-Task { Get-ScheduledTask -TaskName 'Noetrum Agent' -ErrorAction Sil
 Assert (-not (Test-Path $program) -and -not (Get-Task)) 'the agent not to be installed yet'
 
 Invoke-Installer '/i' $Old
+$files = (Get-ChildItem (Split-Path $program) -ErrorAction SilentlyContinue).Name | Sort-Object
+$expected = 'dotnet-license.txt', 'dotnet-third-party-notices.txt', 'license.txt', 'noetrum-agent.exe', 'task.xml'
+Assert (($files -join ', ') -eq ($expected -join ', ')) "the installer to add $($expected -join ', '), not $($files -join ', ')"
 $task = Get-Task
 Assert ($null -ne $task) 'the installer to add the scheduled task'
 Assert ($task.Principal.UserId -in 'SYSTEM', 'S-1-5-18') 'the task to run as SYSTEM'
