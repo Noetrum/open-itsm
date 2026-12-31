@@ -25,6 +25,9 @@ internal sealed class AgentOptions
     /// <summary>Waits up to this long before starting, so that devices switched on together don't all call at once.</summary>
     public TimeSpan RandomDelay { get; set; }
 
+    /// <summary>Also reports the programs installed for everyone who uses the device.</summary>
+    public bool ReportSoftware { get; set; } = true;
+
     /// <summary>Shows what would be reported, and sends and changes nothing.</summary>
     public bool DryRun { get; set; }
 

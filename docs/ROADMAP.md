@@ -304,12 +304,12 @@ several ways and mixed per environment:
 - **On-prem collectors:** a service that runs inside the customer's network and scans it agentlessly
   (SNMP, WinRM/WMI, SSH, hypervisor and storage APIs). It only makes outbound connections to Noetrum,
   so no inbound firewall rules are needed, and can relay for networks that can't reach the server.
-  Built so far: network devices over SNMP, Linux over SSH and Windows over WinRM. Hypervisor and storage APIs and
+  Built so far: network devices over SNMP, Linux over SSH (with installed packages) and Windows over WinRM. Hypervisor and storage APIs and
   relaying are still to come.
 - **Device agents:** lightweight agents for Windows, macOS and Linux that report hardware, software
   and configuration from the device itself, directly or through a collector. They suit laptops that
   are rarely on the corporate network. Built so far: enrolment, which gives every device a key that reports only itself,
-  and an agent for hardware that the system's scheduler runs. Installed software, configuration, reporting through a collector,
+  and an agent for hardware and installed software that the system's scheduler runs. Configuration, reporting through a collector,
   installers and signed updates are still to come.
 - **Technology (decided):** the collector and agents are .NET single-file, cross-platform builds that
   share one discovery protocol over the public API. The protocol is built for hardware: devices are reported as

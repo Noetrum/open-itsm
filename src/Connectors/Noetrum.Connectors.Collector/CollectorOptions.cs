@@ -169,6 +169,9 @@ internal sealed class SshOptions
     /// <summary>Read the serial number with <c>sudo -n</c>, since only root may.</summary>
     public bool UseSudo { get; set; }
 
+    /// <summary>Also read which packages are installed. A server can have thousands.</summary>
+    public bool ReadSoftware { get; set; }
+
     public IList<SshCredential> Credentials { get; } = [];
 
     internal bool IsValid() => Port is > 0 and <= 65535 && ScanCredential.AreValid(Credentials);

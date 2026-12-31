@@ -20,7 +20,11 @@ Every six hours (`Scan__Interval`) it tries each address in `Scan__Targets`, wit
 It never contacts an address that isn't in `Scan__Targets`, or that is in `Scan__Exclude`. If a device answers to several
 protocols, WinRM counts first, then SSH, then SNMP. A device with several addresses is one item.
 
-VMware and Hyper-V hosts, storage and installed software aren't read yet.
+With `Ssh__ReadSoftware=true` it also reads which [software](cmdb.md#installed-software) Linux hosts have, from `dpkg`, `rpm`, `apk` or
+`pacman`. That needs no extra rights, but a server can have thousands of packages, so give the collector about 1 MB of memory more
+for each host. Software on Windows isn't read over WinRM; use the [device agent](device-agent.md) for that.
+
+VMware and Hyper-V hosts and storage aren't read yet.
 
 ### What becomes which type
 
@@ -182,6 +186,7 @@ can. A collector on Windows chooses between the two itself.
 | `Ssh__Credentials__0__UserName` | | With either `PrivateKeyFile` (and `PrivateKeyPassphrase`) or `Password` |
 | `Ssh__KnownHostsFile` | `known_hosts` in the state directory | Hosts that may be signed in to |
 | `Ssh__TrustNewHosts` | `false` | Trust and remember a host's key the first time |
+| `Ssh__ReadSoftware` | `false` | Also read the installed packages |
 | `Ssh__UseSudo` | `false` | Read the serial number with `sudo` |
 | `WinRm__Credentials__0__UserName`, `__Password` | | `user@EXAMPLE.COM` or `DOMAIN\user` |
 | `WinRm__UseNtlm` | `false` | On Linux and macOS, use NTLM instead of Kerberos |

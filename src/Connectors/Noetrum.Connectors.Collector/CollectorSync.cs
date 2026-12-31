@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Kiota.Abstractions;
 using Noetrum.Client;
 using Noetrum.Client.Models;
 using Noetrum.Connectors.Core;
@@ -40,7 +41,7 @@ internal sealed partial class CollectorSync(
         {
             foreach (var d in plan.Devices)
             {
-                LogDryRun(logger, d.TypeKey, d.Name, d.IpAddress, d.ExternalId, d.Manufacturer, d.Model, d.OperatingSystem, d.OsVersion);
+                LogDryRun(logger, d.TypeKey, d.Name, d.IpAddress, d.ExternalId, d.Manufacturer, d.Model, d.OperatingSystem, d.OsVersion, plan.Software.GetValueOrDefault(d.ExternalId!)?.Count);
             }
 
             return Done(new ScanSummary(plan.Devices.Count, 0, 0, 0, 0, 0, false));
@@ -48,7 +49,8 @@ internal sealed partial class CollectorSync(
 
         // Saved first: an id that was reported but forgotten would come back as another device.
         await store.SaveAsync(ids, cancellationToken);
-        var counts = await ReportAsync(plan.Devices, cancellationToken);
+        var (counts, refusedIds) = await ReportAsync(plan.Devices, cancellationToken);
+        await ReportSoftwareAsync(plan.Software.Where(s => !refusedIds.Contains(s.Key)), cancellationToken);
         var (missing, refused) = await ReportMissingAsync(known, plan, cancellationToken);
         return Done(new ScanSummary(
             plan.Devices.Count, counts.GetValueOrDefault(CiBatchUpsertOutcome.Created), counts.GetValueOrDefault(CiBatchUpsertOutcome.Matched),
@@ -61,9 +63,10 @@ internal sealed partial class CollectorSync(
         return summary;
     }
 
-    private async Task<Dictionary<CiBatchUpsertOutcome, int>> ReportAsync(IReadOnlyList<DiscoveredDevice> devices, CancellationToken cancellationToken)
+    private async Task<(Dictionary<CiBatchUpsertOutcome, int> Counts, HashSet<string?> Refused)> ReportAsync(IReadOnlyList<DiscoveredDevice> devices, CancellationToken cancellationToken)
     {
         var counts = new Dictionary<CiBatchUpsertOutcome, int>();
+        var refused = new HashSet<string?>(StringComparer.Ordinal);
         foreach (var batch in devices.Chunk(BatchSize))
         {
             var response = await noetrum.Api.V1.Discovery.Devices.PostAsync(new ReportDevicesRequest { Devices = [.. batch] }, cancellationToken: cancellationToken);
@@ -73,12 +76,30 @@ internal sealed partial class CollectorSync(
                 counts[outcome] = counts.GetValueOrDefault(outcome) + 1;
                 if (outcome == CiBatchUpsertOutcome.Failed)
                 {
+                    refused.Add(result.ExternalId);
                     LogRefused(logger, result.ExternalId, Reasons(result.FieldErrors));
                 }
             }
         }
 
-        return counts;
+        return (counts, refused);
+    }
+
+    private async Task ReportSoftwareAsync(IEnumerable<KeyValuePair<string, IReadOnlyList<SoftwareEntry>>> software, CancellationToken cancellationToken)
+    {
+        foreach (var (externalId, entries) in software)
+        {
+            try
+            {
+                await noetrum.Api.V1.Discovery.Devices.Software.PostAsync(SoftwareFacts.Report(externalId, entries), cancellationToken: cancellationToken);
+                LogSoftware(logger, externalId, entries.Count);
+            }
+            catch (ApiException ex) when (ex.ResponseStatusCode is >= 400 and < 500)
+            {
+                // About this device only; anything else would go wrong for the next one too.
+                LogSoftwareRefused(logger, externalId, ex.ResponseStatusCode, ex);
+            }
+        }
     }
 
     private async Task<(int Marked, bool Refused)> ReportMissingAsync(List<SyncedItemDto> known, ScanPlan plan, CancellationToken cancellationToken)
@@ -147,8 +168,14 @@ internal sealed partial class CollectorSync(
     [LoggerMessage(EventId = 304, Level = LogLevel.Information, Message = "Skipped {Count} devices of kind {Kind}: Types:{Kind} names no type for them")]
     private static partial void LogUntyped(ILogger logger, int count, DeviceKind kind);
 
-    [LoggerMessage(EventId = 305, Level = LogLevel.Information, Message = "Would report {Type} {Name} at {Address} as {ExternalId}: {Manufacturer} {Model}, {System} {Version}")]
-    private static partial void LogDryRun(ILogger logger, string? type, string? name, string? address, string? externalId, string? manufacturer, string? model, string? system, string? version);
+    [LoggerMessage(EventId = 305, Level = LogLevel.Information, Message = "Would report {Type} {Name} at {Address} as {ExternalId}: {Manufacturer} {Model}, {System} {Version}, {Software} programs")]
+    private static partial void LogDryRun(ILogger logger, string? type, string? name, string? address, string? externalId, string? manufacturer, string? model, string? system, string? version, int? software);
+
+    [LoggerMessage(EventId = 306, Level = LogLevel.Debug, Message = "Reported {Count} programs on {ExternalId}")]
+    private static partial void LogSoftware(ILogger logger, string externalId, int count);
+
+    [LoggerMessage(EventId = 307, Level = LogLevel.Warning, Message = "Noetrum refused the software on {ExternalId} with status {Status}")]
+    private static partial void LogSoftwareRefused(ILogger logger, string externalId, int status, Exception exception);
 }
 
 /// <param name="Matched">Items made by people that identification rules recognised and linked.</param>

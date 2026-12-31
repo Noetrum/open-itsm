@@ -10,7 +10,16 @@ from the server.
 ## What it reports
 
 Name, serial number, maker, model, network address, MAC address, operating system and version, disk, cores, memory and whether
-it's virtual. It doesn't report who uses the computer, files or installed software.
+it's virtual, and which software is installed. It doesn't report who uses the computer, or any files.
+
+[Installed software](cmdb.md#installed-software) is what's there for everyone who uses the computer. What people installed only for
+themselves isn't reported. To leave software out altogether, set `Agent:ReportSoftware` to `false`.
+
+| System | Software |
+| --- | --- |
+| Windows | Programs under **Installed apps**, without parts and updates of other programs, or apps from the Microsoft Store |
+| macOS | Applications in the shared Applications folder, by name and version; their publisher isn't known |
+| Linux | Packages of `dpkg`, `rpm`, `apk` or `pacman`; not snaps, Flatpaks or containers |
 
 Workstations, laptops and Macs become **Computers**, servers and virtual machines **Servers**. A computer is recognised by its serial
 number, or else a hash of its machine id, or else a MAC address. To see what a computer would report, without sending anything,
@@ -86,6 +95,7 @@ notice a different serial number or machine id and enrols again, but needs an en
 | `Noetrum:Url` | (required) | Noetrum's address, https only. `configure` saves it |
 | `Agent:RandomDelay` | `00:00:00` | Waits up to this long before it starts, so computers don't all call at once |
 | `Agent:DryRun` | `false` | Logs what would be reported and sends nothing |
+| `Agent:ReportSoftware` | `true` | Reports installed software too |
 | `Agent:StatePath` | see above | Another directory for keys and settings |
 | `Types:Computer`, `Types:Server` | `computer`, `server` | The types to create, such as your own `laptop` |
 
@@ -102,6 +112,7 @@ Look at the log: `journalctl -u noetrum-agent`, `/var/log/noetrum-agent.log` on 
 | Doesn't accept the enrolment key | The key expired or was revoked, or the client is disabled |
 | No longer accepts a key | The device was released or blocked, its key expired, or [someone else renewed it](integrations.md#device-agents) |
 | Network not allowed | The computer's address isn't in the client's allowed networks |
+| Refused the installed software | The computer itself was reported. With status 404, the server is older than the agent |
 | Refused the report | Often another integration has the item: set a source precedence |
 
 A computer that stops reporting isn't marked as gone. Find those with the CMDB page's filter for items not seen lately.

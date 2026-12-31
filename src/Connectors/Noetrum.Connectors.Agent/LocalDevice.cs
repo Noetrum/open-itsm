@@ -9,6 +9,9 @@ internal interface ILocalDevice
     /// <summary>What this computer is, and its address on the network.</summary>
     /// <param name="macBefore">The network adapter reported last.</param>
     Task<(Finding Finding, string? Address)> ReadAsync(string? macBefore, CancellationToken cancellationToken);
+
+    /// <summary>What's installed for everyone who uses this computer; null when the system has no list of that.</summary>
+    Task<IReadOnlyList<SoftwareEntry>?> ReadSoftwareAsync(CancellationToken cancellationToken);
 }
 
 internal sealed class LocalDevice(IOptions<ServerOptions> server) : ILocalDevice
@@ -25,19 +28,27 @@ internal sealed class LocalDevice(IOptions<ServerOptions> server) : ILocalDevice
             : (finding with { MacAddress = network.MacAddress(macBefore) }, network.Address?.ToString());
     }
 
+    public async Task<IReadOnlyList<SoftwareEntry>?> ReadSoftwareAsync(CancellationToken cancellationToken) =>
+        OperatingSystem.IsWindows() ? WindowsQuery.ReadSoftware(await PowerShellAsync(WindowsQuery.SoftwareScript, cancellationToken))
+            : SoftwareFacts.Read(await ShellAsync(OperatingSystem.IsMacOS() ? SoftwareFacts.MacScript : SoftwareFacts.LinuxScript, cancellationToken));
+
     private static Task<string> ShellAsync(string script, CancellationToken cancellationToken) =>
         SystemCommands.ReadAsync("/bin/sh", ["-c", script.ReplaceLineEndings("\n")], cancellationToken);
 
     private static async Task<Finding> ReadWindowsAsync(IPAddress address, CancellationToken cancellationToken)
     {
-        var powerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        var output = await SystemCommands.ReadAsync(powerShell, ["-NoProfile", "-NonInteractive", "-Command", WindowsQuery.Script.ReplaceLineEndings(" ")], cancellationToken);
-        var classes = WindowsQuery.Read(output);
+        var classes = WindowsQuery.Read(await PowerShellAsync(WindowsQuery.Script, cancellationToken));
         return await WindowsFacts.ReadAsync(name => Task.FromResult(classes.GetValueOrDefault(name) ?? []), address);
+    }
+
+    private static Task<string> PowerShellAsync(string script, CancellationToken cancellationToken)
+    {
+        var powerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        return SystemCommands.ReadAsync(powerShell, ["-NoProfile", "-NonInteractive", "-Command", script.ReplaceLineEndings(" ")], cancellationToken);
     }
 }
 
-/// <summary>Reads WMI through PowerShell, which every Windows has.</summary>
+/// <summary>Reads WMI and the registry through PowerShell, which every Windows has.</summary>
 internal static class WindowsQuery
 {
     /// <summary>Only reads. On one line and without double quotes, so it survives being passed as an argument. A class that can't be read is left out.</summary>
@@ -58,6 +69,27 @@ internal static class WindowsQuery
         };
         ConvertTo-Json -InputObject $found -Depth 4 -Compress
         """;
+
+    /// <summary>
+    /// The list behind Installed apps in Settings, without what each user installed for themselves. Not from Win32_Product, which repairs
+    /// every program it lists. Parts and updates of other programs are left out, as Windows does. Written as <see cref="Script"/>.
+    /// </summary>
+    public const string SoftwareScript = """
+        $ErrorActionPreference = 'Stop';
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false;
+        $found = foreach ($path in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+        if (Test-Path $path) {
+        foreach ($key in Get-ChildItem $path -ErrorAction SilentlyContinue) {
+        if ($key.GetValue('DisplayName') -and $key.GetValue('SystemComponent') -ne 1 -and -not $key.GetValue('ParentKeyName')) {
+        [pscustomobject]@{ Name = [string]$key.GetValue('DisplayName'); Version = [string]$key.GetValue('DisplayVersion'); Publisher = [string]$key.GetValue('Publisher') }
+        } } } };
+        ConvertTo-Json -InputObject @{ Software = @($found) } -Depth 4 -Compress
+        """;
+
+    public static IReadOnlyList<SoftwareEntry>? ReadSoftware(string json) =>
+        Read(json).GetValueOrDefault("Software") is { } software
+            ? SoftwareFacts.Distinct(software.Select(s => SoftwareFacts.Create(s["Name"], s["Version"], s["Publisher"])))
+            : null;
 
     public static Dictionary<string, IReadOnlyList<WmiObject>> Read(string json)
     {
