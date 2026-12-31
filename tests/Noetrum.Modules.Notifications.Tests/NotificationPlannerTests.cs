@@ -53,6 +53,58 @@ public sealed class NotificationPlannerTests
         Assert.Empty(NotificationPlanner.Plan(Approval(WorkItemEvents.ApprovalReminder, "Approved", null, Other), item).People);
     }
 
+    private static readonly WatcherSnapshot Watcher = new(Other, ReadsInternal: false);
+
+    private static EventFacts File(Guid actor, bool isPublic, bool withMessage = false) =>
+        new(WorkItemEvents.AttachmentAdded, actor, [], null, null, File: new FileFacts(isPublic, withMessage));
+
+    [Fact]
+    public void Files_are_announced_like_notes_unless_an_email_brought_them()
+    {
+        var item = Item(assignee: Agent, group: Group);
+        Assert.Equal([(Requester, NotificationKind.FileAdded), (Agent, NotificationKind.FileAdded)], People(NotificationPlanner.Plan(File(Other, isPublic: true), item)));
+        Assert.Equal([(Agent, NotificationKind.FileAdded)], People(NotificationPlanner.Plan(File(Other, isPublic: false), item)));
+        Assert.Equal(NotificationKind.FileAdded, NotificationPlanner.Plan(File(Requester, isPublic: true), Item(group: Group)).GroupKind);
+
+        var emailed = NotificationPlanner.Plan(File(Requester, isPublic: true, withMessage: true), item, [Watcher]);
+        Assert.Empty(emailed.People);
+        Assert.Null(emailed.GroupKind);
+    }
+
+    [Fact]
+    public void Watchers_hear_about_status_changes_and_what_they_may_see()
+    {
+        var item = Item(assignee: Agent);
+        (Guid, NotificationKind)[] Watched(EventFacts evt, params WatcherSnapshot[] watchers) =>
+            [.. People(NotificationPlanner.Plan(evt, item, watchers)).Where(p => p.Item2 == NotificationKind.Watching)];
+        EventFacts Note(bool isPublic, Guid author) => Event(WorkItemEvents.NoteAdded, author, note: new NoteFacts(Guid.NewGuid(), isPublic, author, "Hello"));
+        (Guid, NotificationKind)[] told = [(Other, NotificationKind.Watching)];
+
+        Assert.Equal(told, Watched(Event(WorkItemEvents.StateChanged, Agent, category: "Active"), Watcher));
+        Assert.Equal(told, Watched(Note(isPublic: true, Agent), Watcher));
+        Assert.Equal(told, Watched(File(Agent, isPublic: true), Watcher));
+
+        Assert.Empty(Watched(Note(isPublic: false, Agent), Watcher));
+        Assert.Empty(Watched(File(Agent, isPublic: false), Watcher));
+        Assert.Equal(told, Watched(Note(isPublic: false, Agent), Watcher with { ReadsInternal = true }));
+        Assert.Equal(told, Watched(File(Agent, isPublic: false), Watcher with { ReadsInternal = true }));
+
+        // Not about their own actions, twice, or other edits.
+        Assert.Empty(Watched(Note(isPublic: true, Other), Watcher));
+        Assert.Empty(Watched(Note(isPublic: true, Other), new WatcherSnapshot(Agent, true), new WatcherSnapshot(Requester, false)));
+        Assert.Empty(Watched(Event(WorkItemEvents.Updated, Agent, changed: ["title"]), Watcher));
+    }
+
+    [Fact]
+    public void Someone_made_a_watcher_is_told_but_the_other_watchers_arent()
+    {
+        var added = new EventFacts(WorkItemEvents.WatcherAdded, Agent, [], null, null, NewWatcherId: Other);
+        Assert.Equal([(Other, NotificationKind.Watching)], People(NotificationPlanner.Plan(added, Item(), [new WatcherSnapshot(Requester, false), Watcher])));
+
+        // They lost access before the event was handled.
+        Assert.Empty(NotificationPlanner.Plan(added, Item(), []).People);
+    }
+
     private static EventFacts Notify(params NotifyRecipient[] recipients) =>
         new(AutomationEvents.Notify, null, [], null, null, Automation: new AutomationNotice(recipients, "Please check the VPN.", "VPN watch"));
 

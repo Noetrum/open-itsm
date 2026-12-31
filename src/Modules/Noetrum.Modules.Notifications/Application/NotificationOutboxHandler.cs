@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Automation.Contracts;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
@@ -16,6 +17,8 @@ namespace Noetrum.Modules.Notifications.Application;
 /// </summary>
 internal sealed partial class NotificationOutboxHandler(
     IWorkItemReader workItems,
+    IWorkItemWatchers watchers,
+    ITypeSchemaService schemas,
     IDirectory directory,
     NotificationDelivery delivery,
     ILogger<NotificationOutboxHandler> logger) : IOutboxHandler
@@ -23,8 +26,15 @@ internal sealed partial class NotificationOutboxHandler(
     private static readonly HashSet<string> Handled = new(StringComparer.Ordinal)
     {
         WorkItemEvents.Created, WorkItemEvents.Updated, WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded,
+        WorkItemEvents.AttachmentAdded, WorkItemEvents.WatcherAdded,
         SlaEvents.Warning, SlaEvents.Breached, AutomationEvents.Notify,
         WorkItemEvents.ApprovalRequested, WorkItemEvents.ApprovalDecided, WorkItemEvents.ApprovalCompleted, WorkItemEvents.ApprovalReminder,
+    };
+
+    /// <summary>Events that watchers may hear about.</summary>
+    private static readonly HashSet<string> Watched = new(StringComparer.Ordinal)
+    {
+        WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded, WorkItemEvents.AttachmentAdded, WorkItemEvents.WatcherAdded,
     };
 
     public bool CanHandle(string eventType) => Handled.Contains(eventType);
@@ -32,7 +42,7 @@ internal sealed partial class NotificationOutboxHandler(
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
-        if (!TryRead(message, out var workItemId, out var evt, out var noteId))
+        if (!TryRead(message, out var workItemId, out var evt, out var noteId, out var toStatus))
         {
             LogUnreadable(logger, message.Id, message.Type);
             return;
@@ -56,7 +66,7 @@ internal sealed partial class NotificationOutboxHandler(
         }
 
         var item = Facts(snapshot);
-        var plan = NotificationPlanner.Plan(evt, item);
+        var plan = NotificationPlanner.Plan(evt, item, Watched.Contains(evt.Type) ? await watchers.GetReadersAsync(item.Id, cancellationToken) : []);
         var planned = plan.People.ToList();
         string? groupName = null;
         if (item.GroupId is { } groupId)
@@ -70,6 +80,10 @@ internal sealed partial class NotificationOutboxHandler(
 
         var byRule = note?.AuthorRule is not null;
         var publicNote = evt.Note?.IsPublic == true;
+        var statusLabel = toStatus is not null && planned.Exists(p => p.Kind == NotificationKind.Watching)
+            ? (await schemas.GetLifecycleAsync(snapshot.TypeKey, cancellationToken))?.Find(toStatus)?.Label ?? toStatus
+            : null;
+        var watched = new WatchedChange(evt.Type, statusLabel);
 
         // Text shown with the notification: a public note's words, or an automation rule's message. Internal notes never.
         var shownText = publicNote ? evt.Note!.Body : evt.Automation?.Message;
@@ -78,11 +92,12 @@ internal sealed partial class NotificationOutboxHandler(
             planned,
             evt.ActorId,
             (id, recipient, actorName, now) => new Notification(id, recipient.RecipientId, recipient.Kind, item.Id, item.Number,
-                NotificationText.Summary(recipient.Kind, item, byRule ? "Automation" : actorName, groupName, publicNote, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status),
+                NotificationText.Summary(recipient.Kind, item, byRule ? "Automation" : actorName, groupName, publicNote || evt.File?.IsPublic == true, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status, watched),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
                 shownText is null ? null : NotificationText.Excerpt(shownText),
                 message.Id, now),
             shownText,
+            mergeRepeats: evt.File is not null,
             cancellationToken);
     }
 
@@ -108,11 +123,12 @@ internal sealed partial class NotificationOutboxHandler(
             snapshot.IsFulfilmentTask);
     }
 
-    private static bool TryRead(OutboxMessage message, out Guid workItemId, out EventFacts evt, out Guid? noteId)
+    private static bool TryRead(OutboxMessage message, out Guid workItemId, out EventFacts evt, out Guid? noteId, out string? toStatus)
     {
         workItemId = Guid.Empty;
         evt = null!;
         noteId = null;
+        toStatus = null;
         JsonObject? payload;
         try
         {
@@ -139,8 +155,13 @@ internal sealed partial class NotificationOutboxHandler(
             ? fields.Select(f => f is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList()
             : [];
         var actor = message.Type == WorkItemEvents.NoteAdded ? ReadGuid(payload["authorId"]) : ReadGuid(payload["actorId"]);
-        var category = payload["stateCategory"] is JsonValue c && c.TryGetValue<string>(out var text) ? text : null;
-        var timer = payload["timer"] is JsonValue t && t.TryGetValue<string>(out var timerText) ? timerText : null;
+        var category = ReadText(payload["stateCategory"]);
+        var timer = ReadText(payload["timer"]);
+        toStatus = message.Type == WorkItemEvents.StateChanged ? ReadText(payload["toStatus"]) : null;
+        var file = message.Type == WorkItemEvents.AttachmentAdded
+            ? new FileFacts(ReadText(payload["visibility"]) == "Public", payload["withMessage"] is JsonValue w && w.TryGetValue<bool>(out var withMessage) && withMessage)
+            : null;
+        var newWatcher = message.Type == WorkItemEvents.WatcherAdded ? ReadGuid(payload["personId"]) : null;
         AutomationNotice? notice = null;
         if (message.Type == AutomationEvents.Notify)
         {
@@ -172,11 +193,13 @@ internal sealed partial class NotificationOutboxHandler(
             approval = new ApprovalFacts(status, approvers, ReadGuid(payload["requestedById"]));
         }
 
-        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer, notice, approval);
+        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer, notice, approval, file, newWatcher);
         return true;
     }
 
     private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
+
+    private static string? ReadText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static Guid? ReadGuid(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) && Guid.TryParse(text, out var id) ? id : null;

@@ -252,5 +252,10 @@
   "POST /api/v1/work-items/{id}/relations": "agent service_desk_manager system_administrator team_lead",
   "DELETE /api/v1/work-items/{id}/relations/{relationId}": "agent service_desk_manager system_administrator team_lead",
   "GET /api/v1/work-items/{id}/sla": "everyone",
-  "GET /api/v1/work-items/{id}/timeline": "everyone"
+  "GET /api/v1/work-items/{id}/timeline": "everyone",
+  "GET /api/v1/work-items/{id}/watchers": "everyone",
+  "DELETE /api/v1/work-items/{id}/watchers/{personId}": "agent service_desk_manager system_administrator team_lead",
+  "PUT /api/v1/work-items/{id}/watchers/{personId}": "agent service_desk_manager system_administrator team_lead",
+  "DELETE /api/v1/work-items/{id}/watching": "everyone",
+  "PUT /api/v1/work-items/{id}/watching": "everyone"
 }

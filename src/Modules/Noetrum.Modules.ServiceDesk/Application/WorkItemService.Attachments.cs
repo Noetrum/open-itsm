@@ -85,7 +85,7 @@ public sealed partial class WorkItemService
         }
 
         var now = timeProvider.GetUtcNow();
-        var file = await SaveAttachmentAsync(OrderedIds.Next(now), item, name!, data, who, me, now, cancellationToken);
+        var file = await SaveAttachmentAsync(OrderedIds.Next(now), item, name!, data, who, me, withMessage: false, now, cancellationToken);
         var actors = await ResolveActorsAsync([], [me], cancellationToken);
         return ToAttachmentDto(file, actors, canRemove: true);
     }
@@ -170,18 +170,18 @@ public sealed partial class WorkItemService
             return WorkItemError.Invalid("file", "The file is too large.");
         }
 
-        await SaveAttachmentAsync(attachmentId, item, name!, data, NoteVisibility.Public, personId, timeProvider.GetUtcNow(), cancellationToken);
+        await SaveAttachmentAsync(attachmentId, item, name!, data, NoteVisibility.Public, personId, withMessage: true, timeProvider.GetUtcNow(), cancellationToken);
         return null;
     }
 
     private async Task<Attachment> SaveAttachmentAsync(
-        Guid attachmentId, WorkItem item, string name, byte[] data, NoteVisibility visibility, Guid uploadedBy, DateTimeOffset now, CancellationToken cancellationToken)
+        Guid attachmentId, WorkItem item, string name, byte[] data, NoteVisibility visibility, Guid uploadedBy, bool withMessage, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var file = new Attachment(attachmentId, item.Id, name, data.Length, Convert.ToHexStringLower(SHA256.HashData(data)), visibility, uploadedBy, now);
         db.Attachments.Add(file);
         await attachmentStore.AddAsync(file.Id, data, cancellationToken);
         db.EnqueueEvent(WorkItemEvents.AttachmentAdded,
-            new WorkItemEvents.AttachmentAddedPayload(item.Id, file.Id, item.TypeKey, visibility.ToString(), uploadedBy), now);
+            new WorkItemEvents.AttachmentAddedPayload(item.Id, file.Id, item.TypeKey, visibility.ToString(), uploadedBy, withMessage), now);
         await db.SaveChangesAsync(cancellationToken);
         LogAttachmentAdded(logger, visibility, file.Id, file.Size, item.Id);
         return file;

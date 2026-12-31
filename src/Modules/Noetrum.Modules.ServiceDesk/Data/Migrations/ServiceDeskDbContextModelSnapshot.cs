@@ -929,6 +929,41 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("saved_views", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AddedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_watchers");
+
+                    b.HasIndex("PersonId", "WorkItemId")
+                        .HasDatabaseName("ix_watchers_person_id_work_item_id");
+
+                    b.HasIndex("WorkItemId", "PersonId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_watchers_work_item_id_person_id");
+
+                    b.ToTable("watchers", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.WorkItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1562,6 +1597,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notes_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_watchers_work_items_work_item_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.WorkItemRelation", b =>

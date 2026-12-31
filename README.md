@@ -620,6 +620,22 @@ Work items hold files, on the ticket page and in the portal. Each is `Public` or
   their contents, for keeping them elsewhere later.
 - Each file emits `workitem.attachment_added` with the item, attachment id and visibility, never the name.
 
+### Watchers
+
+People can follow a work item and hear about it (see [Notifications](#notifications)) without being its requester or assignee.
+
+- `PUT` and `DELETE /api/v1/work-items/{id}/watching` start and stop following an item you can read.
+- `GET …/{id}/watchers` says whether you follow it and, with `workitems.read_internal` on the item, who else does.
+- `PUT` and `DELETE …/{id}/watchers/{personId}` add and remove others. They need `workitems.manage_watchers`: Agents for
+  their own and their groups' items, Service Desk Managers for all. At most 50 people can follow an item.
+- **Following gives no access.** Only people who can open the item can be added, and each is checked again whenever
+  there's something to tell: someone who has lost access hears nothing until they have it back.
+- Search for `watcher:me` to list the items you follow. It works for yourself only.
+
+People aren't signed in when they're notified, so each sign-in records which of their identity provider groups give them roles
+(`Security:GroupRoleMappings`). Until someone next signs in, those are taken to be unchanged, as their group memberships are.
+Someone who gets all their access from such a group and hasn't signed in since upgrading can't be added until they do.
+
 ## Self-service portal
 
 The web app has a portal at `/portal` for people raising requests. People whose only role is
@@ -885,6 +901,7 @@ words. They work wherever the list's search does: exports, groups, saved views, 
 | `priority<=2`, `priority:1..3` | Numbers compared, or in a range |
 | `state:open` | New, active and pending work items |
 | `assignee:me`, `assignee:ada`, `group:network` | People and groups by part of their name |
+| `watcher:me` | Work items you [watch](#watchers) |
 | `assignee:none`, `assignee:*` | Without a value, or with any |
 | `updated:7d`, `updated>7d` | In the last 7 days, or longer ago (`h`, `d`, `w`) |
 | `warranty_expires_on:+30d` | In the next 30 days |
@@ -896,7 +913,7 @@ words. They work wherever the list's search does: exports, groups, saved views, 
 - A value that doesn't fit its field is refused with the reason (400). Text before a colon that names no field, such as `ORA:1234` or a
   web address, is searched for as words, and quotes make anything plain text: `"type:incident"`.
 - `or` works between words only; use commas for values.
-- Conditions become a [filter](#filters), so they can't find anything a filter couldn't.
+- Conditions, except `watcher:me`, become a [filter](#filters), so they can't find anything a filter couldn't.
 
 ## Time zones
 
@@ -1126,6 +1143,8 @@ save. Everyone gets them in the app (`GET /api/v1/me/notifications`, with the un
 | `AssignedToGroup` | Group members | An unassigned item is routed to their group |
 | `Replied` | Requester | Someone else adds a public note |
 | `NoteAdded` | Assignee (or the group, for a requester's note on an unassigned item) | Someone else adds a note |
+| `FileAdded` | Requester (public files), and the assignee or the group as for `NoteAdded` | Someone else adds files. Several within 10 minutes are announced once, until it's read; files sent by email aren't, as the email itself is |
+| `Watching` | The item's watchers | Its status changes, or someone else adds a note or file they may see; or someone makes them a watcher |
 | `Resolved` | Requester | Their item reaches a Resolved status |
 | `SlaWarning` | Assignee (or the group, when unassigned) | An SLA timer has used its warning share of the target |
 | `SlaBreached` | Assignee (or the group, when unassigned) | An SLA timer passed its target |

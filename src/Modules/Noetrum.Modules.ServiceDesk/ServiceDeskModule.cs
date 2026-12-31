@@ -48,6 +48,8 @@ public static class ServiceDeskModule
         services.TryAddScoped<CatalogRequestService>();
         services.TryAddScoped<FulfilmentService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, FulfilmentOutboxHandler>());
+        services.TryAddScoped<WatcherService>();
+        services.TryAddScoped<IWorkItemWatchers>(sp => sp.GetRequiredService<WatcherService>());
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
@@ -157,6 +159,31 @@ public static class ServiceDeskModule
             .WithName("RemoveWorkItemAttachment")
             .WithSummary("Remove a file for good: one you added, or any with workitems.remove_attachments. The audit log keeps its name and hash.")
             .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapGet("/{id:guid}/watchers", WatcherEndpoints.Get)
+            .WithName("ListWorkItemWatchers")
+            .WithSummary("Whether you follow the item and, with workitems.read_internal, everyone who does.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPut("/{id:guid}/watching", WatcherEndpoints.Watch)
+            .WithName("WatchWorkItem")
+            .WithSummary("Follow an item: you're notified of new notes and files you may see, and of status changes.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapDelete("/{id:guid}/watching", WatcherEndpoints.StopWatching)
+            .WithName("StopWatchingWorkItem")
+            .WithSummary("Stop following an item.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPut("/{id:guid}/watchers/{personId:guid}", WatcherEndpoints.Add)
+            .WithName("AddWorkItemWatcher")
+            .WithSummary("Make someone else follow an item. They must be able to open it: following gives no access.")
+            .RequirePermission(CorePermissions.WorkItemsManageWatchers);
+
+        items.MapDelete("/{id:guid}/watchers/{personId:guid}", WatcherEndpoints.Remove)
+            .WithName("RemoveWorkItemWatcher")
+            .WithSummary("Stop someone from following an item.")
+            .RequirePermission(CorePermissions.WorkItemsManageWatchers);
 
         items.MapGet("/{id:guid}/external-refs", TypeItemEndpoints.ListExternalRefs)
             .WithName("ListWorkItemExternalRefs")

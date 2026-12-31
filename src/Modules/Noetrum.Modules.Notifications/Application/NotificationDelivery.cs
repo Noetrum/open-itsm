@@ -21,6 +21,8 @@ internal sealed partial class NotificationDelivery(
     TimeProvider timeProvider,
     ILogger<NotificationDelivery> logger)
 {
+    private static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(10);
+
     /// <summary>The group's active members, or none (with a warning) when it's too large to notify one by one.</summary>
     public async Task<IReadOnlyList<Guid>> GroupMembersAsync(Guid groupId, CancellationToken cancellationToken)
     {
@@ -38,9 +40,10 @@ internal sealed partial class NotificationDelivery(
     /// <param name="actorId">Whose name <paramref name="build"/> gets; "Someone" when unknown.</param>
     /// <param name="build">Makes one recipient's notification from its id, the plan, the actor's name and the time.</param>
     /// <param name="emailText">Longer text for the email, or null.</param>
+    /// <param name="mergeRepeats">Skip people who got the same words minutes ago and haven't read them, as when several files are added at once.</param>
     public async Task DeliverAsync(
         OutboxMessage message, IReadOnlyList<PlannedNotification> plan, Guid? actorId,
-        Func<Guid, PlannedNotification, string, DateTimeOffset, Notification> build, string? emailText, CancellationToken cancellationToken)
+        Func<Guid, PlannedNotification, string, DateTimeOffset, Notification> build, string? emailText, bool mergeRepeats, CancellationToken cancellationToken)
     {
         var planned = plan.ToList();
         if (planned.Count == 0)
@@ -66,11 +69,19 @@ internal sealed partial class NotificationDelivery(
         var settings = options.CurrentValue.Email;
         var muted = settings.Enabled ? await MutedAsync([.. planned.Select(p => p.RecipientId)], cancellationToken) : [];
         var now = timeProvider.GetUtcNow();
+        var repeats = mergeRepeats ? await RecentUnreadAsync([.. planned.Select(p => p.RecipientId)], now, cancellationToken) : [];
+        var notified = 0;
         var emails = 0;
         foreach (var recipient in planned)
         {
             var notification = build(OrderedIds.Next(now), recipient, actorName, now);
+            if (repeats.Contains((notification.RecipientId, notification.WorkItemId, notification.Summary)))
+            {
+                continue;
+            }
+
             db.Notifications.Add(notification);
+            notified++;
 
             if (settings.Enabled && settings.AppBaseUrl is { } baseUrl && people[recipient.RecipientId].Email is { Length: > 0 } address
                 && !(muted.TryGetValue(recipient.RecipientId, out var kinds) && kinds.Contains(recipient.Kind)))
@@ -96,7 +107,17 @@ internal sealed partial class NotificationDelivery(
             db.ChangeTracker.Clear();
         }
 
-        LogNotified(logger, message.Id, message.Type, planned.Count, emails);
+        LogNotified(logger, message.Id, message.Type, notified, emails);
+    }
+
+    private async Task<HashSet<(Guid Recipient, Guid WorkItem, string Summary)>> RecentUnreadAsync(List<Guid> people, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var since = now - RepeatWindow;
+        var recent = await db.Notifications.AsNoTracking()
+            .Where(n => people.Contains(n.RecipientId) && n.ReadAt == null && n.CreatedAt > since)
+            .Select(n => new { n.RecipientId, n.WorkItemId, n.Summary })
+            .ToListAsync(cancellationToken);
+        return [.. recent.Select(n => (n.RecipientId, n.WorkItemId, n.Summary))];
     }
 
     private async Task<Dictionary<Guid, List<NotificationKind>>> MutedAsync(List<Guid> people, CancellationToken cancellationToken) =>

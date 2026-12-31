@@ -18,6 +18,11 @@ Emails are queued and retried (`Notifications__Email__MaxAttempts`, default 6). 
 they get by email in their notification preferences. Sent and failed emails are deleted after
 `Notifications__Email__Retention` (default 14 days), since they hold addresses.
 
+People also hear about tickets they **watch**. They choose that on the ticket's page, where staff who may
+(`workitems.manage_watchers`) can add others. Watching never gives access: people who can't open a ticket can't be added, and those who
+lose access stop hearing about it. If someone who gets their role from a sign-in group can't be added after an upgrade, they need to
+sign in once first.
+
 ## Email intake
 
 Email intake turns mail sent to a service desk mailbox into tickets, and replies into notes on them. It reads unread

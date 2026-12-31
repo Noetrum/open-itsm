@@ -95,6 +95,24 @@ public sealed partial class SearchText
         return new SearchText(terms, terms.Count == 0 ? text.Trim() : string.Join(' ', words));
     }
 
+    /// <summary>
+    /// Takes out the conditions on a field that isn't part of the record and only answers for the searcher (<c>name:me</c>):
+    /// true for each that asks for theirs, false for each turned round. The caller applies them.
+    /// </summary>
+    /// <exception cref="JsonLogicException">A condition asks for something other than <c>me</c>.</exception>
+    public IReadOnlyList<bool> TakeMine(SearchField field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        var taken = _terms.Where(t => t.Fields.Contains(field)).ToList();
+        if (taken.Find(t => t.Operator is not (":" or "=" or "!=") || t.Values is not [var only] || !IsMe(only)) is { } wrong)
+        {
+            throw new JsonLogicException($"'{wrong.Name}' only works as '{wrong.Name}:me'. {PlainTextHint(wrong)}");
+        }
+
+        _terms.RemoveAll(taken.Contains);
+        return [.. taken.Select(t => t.IsNegated == (t.Operator == "!="))];
+    }
+
     /// <summary>The conditions as a JSON Logic filter; <c>true</c> when there are none.</summary>
     /// <param name="now">What <c>today</c> is.</param>
     /// <param name="zone">Where the days in the text begin and end.</param>

@@ -42,6 +42,12 @@ public enum NotificationKind
 
     /// <summary>To an item's technical owner, or else its support group: certificates, warranties or support end soon, or just did.</summary>
     ItemsExpiring = 12,
+
+    /// <summary>To the requester (public files), the assignee or, for a requester's file on an unassigned item, the group: someone else added files.</summary>
+    FileAdded = 13,
+
+    /// <summary>To the item's watchers: its status changed, or a note or file they may see was added. Also to someone made a watcher by another person.</summary>
+    Watching = 14,
 }
 
 /// <summary>

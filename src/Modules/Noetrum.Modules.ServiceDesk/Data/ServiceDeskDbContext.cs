@@ -34,6 +34,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    public DbSet<Watcher> Watchers => Set<Watcher>();
+
     public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
 
     public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
@@ -176,6 +178,16 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             file.Property(a => a.Visibility).HasConversion<string>().HasMaxLength(32);
             file.HasIndex(a => new { a.WorkItemId, a.Id });
             file.HasOne<WorkItem>().WithMany().HasForeignKey(a => a.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Watcher>(watcher =>
+        {
+            watcher.ToTable("watchers");
+            watcher.HasKey(w => w.Id);
+            watcher.Property(w => w.Id).ValueGeneratedNever();
+            watcher.HasIndex(w => new { w.WorkItemId, w.PersonId }).IsUnique();
+            watcher.HasIndex(w => new { w.PersonId, w.WorkItemId });
+            watcher.HasOne<WorkItem>().WithMany().HasForeignKey(w => w.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AttachmentContent>(content =>
