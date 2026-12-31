@@ -14,12 +14,14 @@ It exits 0 when everything passed, 1 when a check found something and 2 when a c
 | --- | --- |
 | `attacks` | `Noetrum.PenTest` starts the real server in Production mode with a database of its own, and attacks it |
 | `fuzz` | The same server, sent requests made up from the OpenAPI document by Schemathesis |
-| `secrets` | Gitleaks over every commit |
+| `secrets` | Gitleaks over every commit. Reviewed false alarms are in `.gitleaksignore` in the root, with the reason |
 | `dependencies` | OSV-Scanner over the NuGet and pnpm packages |
 | `code` | Semgrep. Reviewed false alarms are in `accepted-findings.txt`, with the reason |
 
 `install-tools.sh` downloads pinned scanners to `~/.cache/noetrum-security`, checking the two binaries' SHA-256. Package names are
 sent to osv.dev and rules come from semgrep.dev; source code stays on the machine.
+
+Between runs, Dependabot opens pull requests for NuGet and pnpm packages with a known vulnerability (`.github/dependabot.yml`).
 
 ## The penetration test
 
