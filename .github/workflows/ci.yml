@@ -18,10 +18,39 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
-  dotnet:
-    name: .NET build, format and tests
+  dotnet-checks:
+    name: .NET format, SDK package and migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Restore (fails on vulnerable packages via NuGet audit)
+        run: dotnet restore
+      - name: Build
+        run: dotnet build --no-restore -c Release
+      - name: Format
+        run: dotnet format --verify-no-changes --no-restore
+      - name: C# SDK package builds
+        run: dotnet pack src/Noetrum.Client --no-build -c Release -o "$RUNNER_TEMP/packages"
+      - name: Migrations are up to date with the models
+        run: eng/check-migrations.sh Release
+
+  dotnet-tests:
+    name: .NET tests (part ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # A failure in one part shouldn't hide those in the other.
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     services:
       # Integration tests create one database per test class on this server. With the variable set,
       # an unreachable server fails the tests instead of skipping them.
@@ -52,14 +81,25 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build --no-restore -c Release
-      - name: Format
-        run: dotnet format --verify-no-changes --no-restore
       - name: Test
-        run: dotnet test --no-build -c Release
-      - name: C# SDK package builds
-        run: dotnet pack src/Noetrum.Client --no-build -c Release -o "$RUNNER_TEMP/packages"
-      - name: Migrations are up to date with the models
-        run: eng/check-migrations.sh Release
+        run: eng/run-tests.sh ${{ matrix.part }} Release
+
+  # One result for all the .NET jobs, under the name branch protection may require.
+  dotnet:
+    name: .NET build, format and tests
+    needs: [dotnet-checks, dotnet-tests]
+    # Without this it would be skipped after a failure, and a skipped check counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All .NET jobs succeeded
+        env:
+          CHECKS: ${{ needs.dotnet-checks.result }}
+          TESTS: ${{ needs.dotnet-tests.result }}
+        run: |
+          echo "Checks: $CHECKS, tests: $TESTS"
+          [[ "$CHECKS" == success && "$TESTS" == success ]]
 
   web:
     name: Web lint, typecheck, tests and build
