@@ -9,6 +9,7 @@
     <Project Path="src/Noetrum.Client/Noetrum.Client.csproj" />
     <Project Path="src/Noetrum.Expressions/Noetrum.Expressions.csproj" />
     <Project Path="src/Noetrum.Host/Noetrum.Host.csproj" />
+    <Project Path="src/Noetrum.Migrations.SqlServer/Noetrum.Migrations.SqlServer.csproj" />
     <Project Path="src/Noetrum.Persistence/Noetrum.Persistence.csproj" />
     <Project Path="src/Noetrum.ServiceDefaults/Noetrum.ServiceDefaults.csproj" />
     <Project Path="src/Noetrum.SharedKernel/Noetrum.SharedKernel.csproj" />

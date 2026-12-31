@@ -5,8 +5,8 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Application.Alerts;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -180,7 +180,7 @@ public sealed partial class WorkItemService
             await db.SaveChangesAsync(cancellationToken);
             return new AlertResult(alert.DedupKey, AlertOutcome.Created, item.Item.Id);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // A concurrent delivery of the same alert opened it first.
             db.ChangeTracker.Clear();

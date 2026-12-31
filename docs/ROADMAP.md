@@ -33,13 +33,13 @@ These apply to every phase and every feature.
 | Concern | Choice |
 | --- | --- |
 | Runtime | .NET 10 modular monolith; each module owns a PostgreSQL schema |
-| Database | PostgreSQL via EF Core and Npgsql; JSONB extension data. SQL Server is planned later |
+| Database | PostgreSQL via EF Core and Npgsql; JSONB extension data. SQL Server 2022 as an alternative |
 | Identity | Any OpenID Connect provider (Keycloak in the sample setup). Authorization lives in the app |
 | Frontend | React, TypeScript, Vite, TanStack, with a client generated from the OpenAPI document |
 | Rules | In-house JSON Logic evaluator (C# and TypeScript) plus a SQL translator |
 | Background work | Transactional outbox; Quartz.NET for scheduled jobs and SLA sweeps |
 | Workflows | Built-in approvals and ordered fulfilment tasks; Elsa 3 only if those prove too limited |
-| Search | PostgreSQL full-text search behind an interface, so an external engine can be added |
+| Search | The database's full-text search behind one helper, so an external engine can be added |
 | Dev and ops | .NET Aspire AppHost, OpenTelemetry, health checks, docker-compose reference deployment |
 
 ### Extensibility model
@@ -332,7 +332,13 @@ several ways and mixed per environment:
 
 ### Phase 6: SQL Server support
 
-- A second migration set and provider-specific query adapters.
+SQL Server 2022 or later as an alternative to PostgreSQL, chosen with `Database__Provider`.
+
+- Modules describe their tables once; `Noetrum.Persistence` adapts them (JSON as text, ids that sort by age, row
+  versions) and holds both variants of every lock, queue, JSON filter and full-text search.
+- SQL Server's migrations are in a project of their own, and the integration tests run on either database.
+- Still to come: telemetry for its queries, and a measured look at its performance with many records (JSON filters
+  have no index there).
 
 ### Phase 7: Importers from other ITSM tools
 

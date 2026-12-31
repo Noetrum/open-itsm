@@ -72,7 +72,7 @@ public sealed class ArticleRevision
     public Guid? PublishedById { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public bool IsOpen => Status is RevisionStatus.Draft or RevisionStatus.InReview;
 

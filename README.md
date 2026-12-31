@@ -15,7 +15,8 @@ progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 | Path | Contents |
 |------|----------|
 | `src/Noetrum.Host` | The API host (ASP.NET Core, .NET 10). Modules register themselves here. |
-| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Cmdb (configuration items, relationships, work item links), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Settings (limits administrators change at runtime), Sla (business-hours calendars, policies and timers). Each owns a Postgres schema. |
+| `src/Modules/*` | Modular monolith: Access (roles), Audit, Automation (after-save rules), Cmdb (configuration items, relationships, work item links), EmailIntake (email to ticket), Integrations (clients, API keys, webhooks, event feed, allow lists), Knowledge (articles), Metadata (types, fields, rules, value lists, lifecycles), Notifications (in-app and email), People, ServiceDesk (work items), Settings (limits administrators change at runtime), Sla (business-hours calendars, policies and timers). Each owns a database schema. |
+| `src/Noetrum.Migrations.SqlServer` | The SQL Server migrations of every module. PostgreSQL's are in the modules. |
 | `src/Noetrum.Expressions` | JSON Logic evaluator and SQL translator used for rules and filters. |
 | `src/Noetrum.Api.Conventions`, `Authorization`, `Persistence`, `SharedKernel`, `ServiceDefaults` | Shared building blocks: API conventions and idempotency, permissions, EF Core + audit + outbox, telemetry and health. |
 | `src/Noetrum.AppHost` | .NET Aspire AppHost for local development. |
@@ -841,7 +842,7 @@ way (newest first).
 - Public notes count for anyone who can read the item. Internal notes count only where you have
   `workitems.read_internal`, so a search never reveals what an internal note says.
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
-  up to date by the database).
+  up to date by the database), or on SQL Server's, which [differ a little](docs/admin/installation.md#sql-server).
 
 ## Sorting and paging
 
@@ -1163,8 +1164,8 @@ audit log, to see why a message did or didn't become a ticket.
 - One mailbox failing doesn't stop the others.
 - `Enabled` is checked on every poll, so intake can be switched off without a restart.
 
-**Several instances.** A Postgres session advisory lock lets only one instance read a given mailbox
-at a time. This needs a direct connection or a session-mode pooler, not PgBouncer in transaction
+**Several instances.** A session lock in the database lets only one instance read a given mailbox
+at a time. On PostgreSQL this needs a direct connection or a session-mode pooler, not PgBouncer in transaction
 mode or Npgsql multiplexing.
 
 Configuration (all off by default):
@@ -1244,11 +1245,14 @@ cd web && pnpm lint && pnpm typecheck && pnpm test
 
 - Integration tests need PostgreSQL. They start a Testcontainers container, or use
   `NOETRUM_TEST_POSTGRES` (a connection string whose user may create databases). Without either
-  they're skipped locally; CI always runs them.
+  they're skipped locally; CI always runs them. With `NOETRUM_TEST_SQLSERVER` set to a connection string, they run on
+  that SQL Server instead; `eng/sqlserver/Dockerfile` is an image with the full-text search they need. CI does that
+  every night, not on pull requests; run the "SQL Server" workflow by hand to try a branch.
 - Changing the API changes `api/openapi.v1.json`. Regenerate it with
   `UPDATE_SNAPSHOTS=1 dotnet test --project tests/Noetrum.Host.Tests`, then `pnpm generate:api` in
   `web/` (it regenerates the web app's and the client package's types), and review the diff.
-- Migrations are generated with `dotnet tool run dotnet-ef`, never edited by hand.
+- Migrations are generated with `dotnet tool run dotnet-ef`, never edited by hand. A model change needs one for each
+  database: in the module, and in `src/Noetrum.Migrations.SqlServer`.
 - Console logs are JSON outside Development (one object per line, with control characters escaped), so a
   line break in a mail subject or alert field can't forge log entries. Development keeps the plain
   formatter (`Logging:Console:FormatterName`).

@@ -82,7 +82,7 @@ internal sealed partial class ConfigurationPackageService(
             await using var transaction = await SharedTransaction.BeginAsync([metadataDb, slaDb, serviceDeskDb, automationDb, cmdbDb], cancellationToken);
 
             // One import at a time, so two can't each hold rows the other needs.
-            await metadataDb.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockSpace}, 0)", cancellationToken);
+            await metadataDb.Database.AcquireTransactionLockAsync(LockSpace, 0, cancellationToken);
 
             var (plan, invalid) = await PlanMetadataAsync(package, mode, results, cancellationToken);
             if (plan is null)

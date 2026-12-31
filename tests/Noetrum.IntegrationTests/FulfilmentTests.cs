@@ -135,7 +135,9 @@ public sealed class FulfilmentTests : IClassFixture<PostgresFixture>, IDisposabl
             // Events are delivered at least once.
             var outbox = scope.ServiceProvider.GetRequiredService<OutboxDbContext>();
             var ids = new[] { request.Id.ToString(), before.Steps[0].Task!.Id.ToString() };
-            var again = await outbox.Database.ExecuteSqlAsync($"UPDATE outbox.messages SET processed_at = NULL WHERE payload ->> 'id' = ANY({ids})", Ct);
+            var again = PostgresFixture.Provider == DatabaseProvider.SqlServer
+                ? await outbox.Database.ExecuteSqlAsync($"UPDATE outbox.messages SET processed_at = NULL WHERE JSON_VALUE(payload, '$.id') IN ({ids[0]}, {ids[1]})", Ct)
+                : await outbox.Database.ExecuteSqlAsync($"UPDATE outbox.messages SET processed_at = NULL WHERE payload ->> 'id' = ANY({ids})", Ct);
             Assert.True(again >= 2);
         }
 

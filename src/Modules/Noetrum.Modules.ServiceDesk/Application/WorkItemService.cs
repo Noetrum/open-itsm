@@ -450,7 +450,7 @@ public sealed partial class WorkItemService(
     /// because it acts for the administrator who configured it. Everything else is validated either way.
     /// </summary>
     internal async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
-        WorkItem item, JsonObject patch, uint expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken)
+        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken)
     {
         var id = item.Id;
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);

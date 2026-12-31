@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Noetrum.Testing;
-using Npgsql;
 
 namespace Noetrum.IntegrationTests;
 
@@ -62,10 +61,7 @@ public sealed class PeopleTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal("Person", me["kind"]!.GetValue<string>());
         Assert.Equal(me["id"]!.GetValue<Guid>(), again["id"]!.GetValue<Guid>());
 
-        await using var connection = new NpgsqlConnection(_postgres.ConnectionString);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand("select count(*) from people.persons where subject = @s", connection);
-        command.Parameters.AddWithValue("s", subject);
+        await using var command = await _postgres.CommandAsync("select cast(count(*) as bigint) from people.persons where subject = @s", Ct, ("s", subject));
         Assert.Equal(1L, await command.ExecuteScalarAsync(Ct));
     }
 
@@ -110,6 +106,8 @@ public sealed class PeopleTests : IClassFixture<PostgresFixture>, IDisposable
         _postgres.SkipIfUnavailable();
         await User(Unique("u"), claims: "name=Plain Person").GetAsync("/api/v1/people/me");
 
+        // Brackets are a wildcard to SQL Server only.
+        Assert.Empty(await User("agent-1", "itsm-agents").GetJsonAsync<JsonArray>($"/api/v1/people?search={Uri.EscapeDataString("[a-z]")}"));
         var results = await User("agent-1", "itsm-agents").GetJsonAsync<JsonArray>($"/api/v1/people?search={Uri.EscapeDataString("%")}");
 
         Assert.Empty(results);

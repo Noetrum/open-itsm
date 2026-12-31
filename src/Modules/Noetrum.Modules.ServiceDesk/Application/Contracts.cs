@@ -222,7 +222,7 @@ public sealed record TimelineEntryDto(Guid Id, TimelineEntryKind Kind, DateTimeO
 public sealed record TimelinePage(IReadOnlyList<TimelineEntryDto> Items, Guid? NextBefore);
 
 /// <summary>A work item together with its concurrency token (served as the ETag).</summary>
-public sealed record VersionedWorkItem(WorkItemDto Item, uint Version);
+public sealed record VersionedWorkItem(WorkItemDto Item, ulong Version);
 
 public enum WorkItemErrorKind
 {

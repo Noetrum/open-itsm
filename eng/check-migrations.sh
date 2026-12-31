@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails if any module's EF Core model has changes that no migration captures.
+# Fails if any module's EF Core model has changes that no migration captures, for PostgreSQL or SQL Server.
 # Usage: eng/check-migrations.sh [Debug|Release]   (expects a prior `dotnet build` in that configuration)
 set -euo pipefail
 
@@ -24,17 +24,22 @@ contexts=(
   "src/Modules/Noetrum.Modules.Sla/Noetrum.Modules.Sla.csproj SlaDbContext"
 )
 
-# Every context with a model snapshot must be listed above.
+# SQL Server's migrations of every context are in one project.
+sqlserver="src/Noetrum.Migrations.SqlServer/Noetrum.Migrations.SqlServer.csproj"
+
+# Every context with a model snapshot must be listed above, and have one for each database.
 snapshots=$(git ls-files '*ModelSnapshot.cs' | wc -l)
-if [[ "$snapshots" -ne "${#contexts[@]}" ]]; then
-  echo "Found $snapshots model snapshots but ${#contexts[@]} contexts are listed in $0." >&2
+if [[ "$snapshots" -ne $((2 * ${#contexts[@]})) ]]; then
+  echo "Found $snapshots model snapshots but ${#contexts[@]} contexts are listed in $0; expected two for each." >&2
   exit 1
 fi
 
 dotnet tool restore >/dev/null
 for entry in "${contexts[@]}"; do
   read -r project context <<<"$entry"
-  echo "Checking $context"
-  dotnet tool run dotnet-ef migrations has-pending-model-changes \
-    --project "$project" --context "$context" --configuration "$configuration" --no-build
+  for target in "$project" "$sqlserver"; do
+    echo "Checking $context in $(basename "$target" .csproj)"
+    dotnet tool run dotnet-ef migrations has-pending-model-changes \
+      --project "$target" --startup-project "$target" --context "$context" --configuration "$configuration" --no-build
+  done
 done

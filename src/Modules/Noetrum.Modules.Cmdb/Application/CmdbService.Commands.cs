@@ -1,9 +1,10 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
-using Npgsql;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -116,7 +117,7 @@ public sealed partial class CmdbService
                 name = item?.Name;
                 error = item is null ? CmdbError.NotFound : (await ApplyCommandAsync(item, command, ifMatch: null, cancellationToken)).Error;
             }
-            catch (Exception ex) when (ex is DbUpdateException or NpgsqlException)
+            catch (Exception ex) when (ex is DbUpdateException or DbException)
             {
                 // Earlier items are already saved, so report this one rather than hiding which ones changed.
                 LogCommandItemFailed(logger, key, id, ex);

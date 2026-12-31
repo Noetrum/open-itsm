@@ -51,5 +51,5 @@ public sealed class RuleDefinition
 
     /// <summary>Concurrency token (Postgres <c>xmin</c>), exposed as the rule's ETag.</summary>
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

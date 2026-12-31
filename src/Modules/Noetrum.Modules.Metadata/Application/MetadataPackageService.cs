@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Metadata.Data;
 using Noetrum.Modules.Metadata.Domain;
-using Npgsql;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Metadata.Application;
 
@@ -130,7 +130,7 @@ public sealed partial class MetadataPackageService(
             await db.SaveChangesAsync(cancellationToken);
             return null;
         }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.IsUniqueViolation())
         {
             // A unique key or a list's version: someone changed metadata while the package was checked.
             LogImportRaced(logger, ex);

@@ -8,6 +8,7 @@ using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
 
@@ -137,7 +138,7 @@ internal sealed partial class AutomationOutboxHandler(
         // One lock per (rule, work item), hashed by Postgres so every instance agrees; a collision only makes an
         // unrelated pair wait for the rule's next turn.
         var key = $"{rule.Id:N}:{item.Id:N}";
-        if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({LockSpace}, hashtext({key})) AS \"Value\"").SingleAsync(cancellationToken))
+        if (!await db.Database.TryAcquireTransactionLockAsync(LockSpace, key, cancellationToken))
         {
             LogScheduleSkipped(logger, rule.Key, item.Id, "another delivery for the same item is starting the rule");
             return null;

@@ -7,9 +7,9 @@ using Noetrum.Modules.Automation.Application;
 using Noetrum.Modules.Automation.Data;
 using Noetrum.Modules.Automation.Domain;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Persistence;
 using Noetrum.Persistence.Outbox;
 using Noetrum.Testing;
-using Npgsql;
 
 namespace Noetrum.IntegrationTests;
 
@@ -236,23 +236,17 @@ public sealed class ScheduledRulesTests : IClassFixture<PostgresFixture>, IDispo
         await DrainAsync();
 
         // Stands in for another instance between its due check and recording its run (the handler's lock space).
-        await using var other = new NpgsqlConnection(_postgres.ConnectionString);
-        await other.OpenAsync(Ct);
-        await using (var hold = new NpgsqlCommand("SELECT pg_advisory_lock(4281684, hashtext(@key))", other))
-        {
-            hold.Parameters.AddWithValue("key", $"{ruleId:N}:{item.Id:N}");
-            await hold.ExecuteScalarAsync(Ct);
-        }
+        await using var other = _factory!.Services.CreateAsyncScope();
+        var otherDatabase = other.ServiceProvider.GetRequiredService<AutomationDbContext>().Database;
+        await using var hold = await otherDatabase.BeginTransactionAsync(Ct);
+        Assert.True(await otherDatabase.TryAcquireTransactionLockAsync(4281684, $"{ruleId:N}:{item.Id:N}", Ct));
 
         Assert.Equal(1, await RunSchedulerAsync());
         await DrainAsync();
         Assert.Null((await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Description);
         Assert.Empty((await AutomationAdmin.GetJsonAsync<AutomationRunPage>($"/api/v1/automation/runs?ruleKey={key}")).Items);
 
-        await using (var release = new NpgsqlCommand("SELECT pg_advisory_unlock_all()", other))
-        {
-            await release.ExecuteScalarAsync(Ct);
-        }
+        await hold.RollbackAsync(Ct);
 
         await RewindSchedulesAsync();
         Assert.Equal(1, await RunSchedulerAsync());

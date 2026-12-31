@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -8,7 +9,7 @@ namespace Noetrum.Persistence;
 
 public static class JsonObjectPropertyExtensions
 {
-    private static readonly ValueConverter<JsonObject, string> Converter = new(
+    internal static readonly ValueConverter<JsonObject, string> Converter = new(
         value => value.ToJsonString(null),
         json => (JsonObject)JsonNode.Parse(json, null, default)!);
 
@@ -39,5 +40,12 @@ public static class JsonObjectPropertyExtensions
     {
         ArgumentNullException.ThrowIfNull(property);
         return property.HasConversion(Converter, Comparer).HasColumnType("jsonb");
+    }
+
+    /// <summary>The same conversion, for a property whose provider can't store a <see cref="JsonObject"/> itself.</summary>
+    internal static void Convert(IMutableProperty property)
+    {
+        property.SetValueConverter(Converter);
+        property.SetValueComparer(Comparer);
     }
 }

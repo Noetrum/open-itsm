@@ -106,7 +106,7 @@ public sealed class ConfigurationItem
     public CiStatus? StatusBeforeMissing { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public ItemSource? SourceOf(string? clientId) => _sources.Find(s => s.Source == clientId);
 

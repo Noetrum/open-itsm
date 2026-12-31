@@ -16,7 +16,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
     public const string NumberSequence = "work_item_number_seq";
 
     /// <summary>Shadow property holding the full-text search vector on work items and notes.</summary>
-    public const string SearchVector = "SearchVector";
+    public const string SearchVector = TextSearch.Column;
 
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
 
@@ -57,7 +57,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.HasSequence<long>(NumberSequence);
-        modelBuilder.HasJsonbFunctions();
+        modelBuilder.HasJsonbFunctions(Database.IsSqlServer());
+
 
         modelBuilder.Entity<WorkItem>(item =>
         {
@@ -176,6 +177,11 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
                 note.Property<NpgsqlTsVector>(SearchVector).HasComputedColumnSql("to_tsvector('simple', body)", stored: true);
                 note.HasIndex(SearchVector).HasMethod("GIN");
             });
+        }
+        else if (Database.IsSqlServer())
+        {
+            modelBuilder.HasSqlServerSearchText<WorkItem>("concat(title, N' ', description)");
+            modelBuilder.HasSqlServerSearchText<Note>("body");
         }
     }
 

@@ -97,7 +97,7 @@ public sealed class Approval
     public int RemindersSent { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     /// <summary>
     /// Records a reminder to the current stage's approvers if one is due: the stage (or the last reminder) has waited

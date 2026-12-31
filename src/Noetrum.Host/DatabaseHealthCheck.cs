@@ -1,7 +1,7 @@
+using System.Data.Common;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Noetrum.Persistence;
-using Npgsql;
 
 namespace Noetrum.Host;
 
@@ -12,13 +12,14 @@ internal sealed class DatabaseHealthCheck(IOptions<DatabaseOptions> options) : I
     {
         try
         {
-            await using var connection = new NpgsqlConnection(options.Value.ConnectionString);
+            await using var connection = options.Value.CreateConnection();
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT 1", connection);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT 1";
             await command.ExecuteScalarAsync(cancellationToken);
             return HealthCheckResult.Healthy();
         }
-        catch (Exception ex) when (ex is NpgsqlException or TimeoutException or InvalidOperationException)
+        catch (Exception ex) when (ex is DbException or TimeoutException or InvalidOperationException)
         {
             // Reported (not thrown) so the probe answers 503; details stay in logs, never in the response.
             return HealthCheckResult.Unhealthy("Database unavailable.", ex);

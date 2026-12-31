@@ -7,9 +7,9 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -20,7 +20,7 @@ public sealed record WorkItemCommandDto(
     Guid Id, string Key, string TypeKey, string Name, JsonObject Patch, int Order, bool IsActive, DateTimeOffset UpdatedAt,
     string? NoteTemplate, NoteVisibility NoteVisibility, IReadOnlyList<string> Roles);
 
-public sealed record VersionedWorkItemCommand(WorkItemCommandDto Action, uint Version);
+public sealed record VersionedWorkItemCommand(WorkItemCommandDto Action, ulong Version);
 
 public sealed record CreateWorkItemCommandRequest(
     string Key, string TypeKey, string Name, JsonObject Patch, int Order = 0, bool IsActive = true,
@@ -201,7 +201,7 @@ public sealed partial class WorkItemCommandService(
         {
             return WorkItemError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             db.ChangeTracker.Clear();
             return WorkItemError.Conflict($"A command with key '{key}' already exists.");

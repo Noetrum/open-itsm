@@ -40,7 +40,7 @@ internal static partial class MetadataChecks
     }
 
     /// <summary>Checks an If-Match header against the stored version: 428 when it's missing, 412 when it's stale or malformed.</summary>
-    public static MetadataError? CheckIfMatch(string? ifMatch, uint version)
+    public static MetadataError? CheckIfMatch(string? ifMatch, ulong version)
     {
         if (string.IsNullOrWhiteSpace(ifMatch))
         {

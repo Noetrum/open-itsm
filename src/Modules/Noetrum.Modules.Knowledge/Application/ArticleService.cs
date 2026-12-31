@@ -5,9 +5,9 @@ using Noetrum.Modules.Knowledge.Data;
 using Noetrum.Modules.Knowledge.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using NpgsqlTypes;
 
 namespace Noetrum.Modules.Knowledge.Application;
 
@@ -66,8 +66,8 @@ public sealed partial class ArticleService(
         {
             // The best matches, most relevant first; searches aren't paged.
             var hits = await articles
-                .Where(a => EF.Property<NpgsqlTsVector>(a, KnowledgeDbContext.SearchVector).Matches(EF.Functions.WebSearchToTsQuery("simple", text)))
-                .OrderByDescending(a => EF.Property<NpgsqlTsVector>(a, KnowledgeDbContext.SearchVector).Rank(EF.Functions.WebSearchToTsQuery("simple", text)))
+                .WhereMatches(db.Database, text)
+                .OrderByRelevance(db.Database, text, a => a.Title, a => a.Summary)
                 .ThenByDescending(a => a.Id)
                 .Take(take)
                 .Select(Summary)

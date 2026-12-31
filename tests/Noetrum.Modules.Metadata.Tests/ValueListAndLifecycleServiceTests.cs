@@ -75,7 +75,7 @@ public sealed class ValueListAndLifecycleServiceTests : IAsyncDisposable
         return result.Value!;
     }
 
-    private static string ETag(uint? version) => EntityTag.Format(version ?? 0);
+    private static string ETag(ulong? version) => EntityTag.Format(version ?? 0);
 
     [Fact]
     public async Task Lists_can_be_created_read_and_listed_alongside_core_lists()

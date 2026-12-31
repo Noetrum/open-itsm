@@ -42,7 +42,7 @@ public sealed class EnrolledAgent(Guid id, Guid integrationClientId, string exte
 
     public DateTimeOffset? NextKeyExpiresAt { get; private set; }
 
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public bool HasWorkingKey(DateTimeOffset now) => KeyExpiresAt > now;
 

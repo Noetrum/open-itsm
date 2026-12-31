@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -169,7 +169,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
             await db.SaveChangesAsync(cancellationToken);
             return null;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             db.ChangeTracker.Clear();
             return WorkItemError.Conflict($"You already have a view named '{name}'.");

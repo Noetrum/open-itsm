@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -52,8 +53,7 @@ public sealed class SoftwareService(CmdbDbContext db)
         var titles = db.SoftwareTitles.AsNoTracking().Where(t => Current.Any(s => s.TitleId == t.Id));
         if (!string.IsNullOrEmpty(text))
         {
-            var pattern = $"%{text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";
-            titles = titles.Where(t => EF.Functions.ILike(t.Name, pattern, "\\") || EF.Functions.ILike(t.Publisher, pattern, "\\"));
+            titles = titles.WhereContainsIgnoringCase(db.Database, text, t => t.Name, t => t.Publisher);
         }
 
         if (after is { } cursor)

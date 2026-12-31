@@ -63,18 +63,9 @@ public sealed partial class OutboxDispatcher(
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
-        var batch = await db.Set<OutboxMessage>()
-            .FromSql($"""
-                SELECT * FROM outbox.messages
-                WHERE processed_at IS NULL
-                  AND attempts < {settings.MaxAttempts}
-                  AND (next_attempt_at IS NULL OR next_attempt_at <= {now})
-                ORDER BY occurred_at
-                LIMIT {settings.BatchSize}
-                FOR UPDATE SKIP LOCKED
-                """)
-            .ToListAsync(cancellationToken)
-            ;
+        var batch = await db.ClaimAsync<OutboxMessage>(
+            $"processed_at IS NULL AND attempts < {settings.MaxAttempts} AND (next_attempt_at IS NULL OR next_attempt_at <= {now})",
+            orderBy: "occurred_at", settings.BatchSize, cancellationToken);
 
         foreach (var message in batch)
         {

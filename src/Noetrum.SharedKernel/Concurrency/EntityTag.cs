@@ -8,14 +8,14 @@ namespace Noetrum.SharedKernel.Concurrency;
 /// </summary>
 public static class EntityTag
 {
-    public static string Format(uint version) => string.Create(CultureInfo.InvariantCulture, $"\"{version}\"");
+    public static string Format(ulong version) => string.Create(CultureInfo.InvariantCulture, $"\"{version}\"");
 
     /// <summary>Accepts one strong entity tag. <c>*</c>, lists and weak tags are rejected so every write is conditional on a specific version.</summary>
-    public static bool TryParse(string? value, out uint version)
+    public static bool TryParse(string? value, out ulong version)
     {
         version = 0;
         var trimmed = value?.Trim() ?? string.Empty;
         return trimmed.Length >= 3 && trimmed[0] == '"' && trimmed[^1] == '"' &&
-            uint.TryParse(trimmed.AsSpan(1, trimmed.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out version);
+            ulong.TryParse(trimmed.AsSpan(1, trimmed.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out version);
     }
 }

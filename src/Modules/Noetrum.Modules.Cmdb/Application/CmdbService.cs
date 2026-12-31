@@ -10,10 +10,9 @@ using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.Settings.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
-using NpgsqlTypes;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -55,7 +54,7 @@ public sealed partial class CmdbService(
         if (query.Q?.Trim() is { Length: > 0 } text)
         {
             var hits = await items
-                .OrderByDescending(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Rank(EF.Functions.WebSearchToTsQuery("simple", text)))
+                .OrderByRelevance(db.Database, text, i => i.Name)
                 .ThenByDescending(i => i.Id)
                 .Take(take)
                 .Select(Summary)
@@ -120,7 +119,7 @@ public sealed partial class CmdbService(
 
         if (!string.IsNullOrEmpty(text))
         {
-            items = items.Where(i => EF.Property<NpgsqlTsVector>(i, CmdbDbContext.SearchVector).Matches(EF.Functions.WebSearchToTsQuery("simple", text)));
+            items = items.WhereMatches(db.Database, text);
         }
 
         return (items, null);
@@ -395,7 +394,7 @@ public sealed partial class CmdbService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             db.ChangeTracker.Clear();
             return CmdbError.Conflict("These items already have that relationship.");

@@ -47,5 +47,5 @@ public sealed class SlaPolicy
     public Guid CalendarId { get; set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

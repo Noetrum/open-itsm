@@ -107,12 +107,12 @@ public sealed record RuleDefinitionDto(
     int Priority,
     bool IsDisabled);
 
-public sealed record VersionedRule(RuleDefinitionDto Rule, uint Version);
+public sealed record VersionedRule(RuleDefinitionDto Rule, ulong Version);
 
 /// <summary>An admin-defined type as declared, without what it inherits.</summary>
 public sealed record TypeDefinitionDto(string Key, string ParentKey, string Name, string? Description, bool IsAbstract);
 
-public sealed record VersionedType(TypeDefinitionDto Type, uint Version);
+public sealed record VersionedType(TypeDefinitionDto Type, ulong Version);
 
 /// <summary>A field as declared on one type.</summary>
 public sealed record FieldDefinitionDto(
@@ -130,7 +130,7 @@ public sealed record FieldDefinitionDto(
     bool IsIndexed,
     int SortOrder);
 
-public sealed record VersionedField(FieldDefinitionDto Field, uint Version);
+public sealed record VersionedField(FieldDefinitionDto Field, ulong Version);
 
 public sealed record TypeSummaryDto(string Key, string Name, string? Description, BaseFamily Family, string? ParentKey, bool IsAbstract, bool IsCore);
 
@@ -228,7 +228,7 @@ public sealed record ValueListDto(
 public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory, string? ParentKey = null);
 
 /// <param name="Version">The ETag version; <c>null</c> for built-in lists, which can't be changed.</param>
-public sealed record VersionedValueList(ValueListDto List, uint? Version);
+public sealed record VersionedValueList(ValueListDto List, ulong? Version);
 
 /// <param name="Transitions">Status key to the statuses it may move to. Statuses without an entry are final.</param>
 public sealed record SetLifecycleRequest(string StatusListKey, string InitialStatus, IReadOnlyDictionary<string, IReadOnlyList<string>>? Transitions = null);
@@ -244,7 +244,7 @@ public sealed record LifecycleDto(
     IReadOnlyDictionary<string, IReadOnlyList<string>> Transitions);
 
 /// <param name="Version">The ETag version when the lifecycle is declared on the requested type; otherwise <c>null</c>.</param>
-public sealed record VersionedLifecycle(LifecycleDto Lifecycle, uint? Version);
+public sealed record VersionedLifecycle(LifecycleDto Lifecycle, ulong? Version);
 
 /// <summary>
 /// Advice about a type's configuration that doesn't block saving, e.g. a required field a visibility

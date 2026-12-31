@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Settings.Contracts;
 using Noetrum.Modules.Settings.Data;
 using Noetrum.Modules.Settings.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
-using Npgsql;
 
 namespace Noetrum.Modules.Settings.Application;
 
@@ -12,7 +12,7 @@ namespace Noetrum.Modules.Settings.Application;
 public sealed partial class SystemSettingsService(SettingsDbContext db, SystemSettingCatalog catalog, ILogger<SystemSettingsService> logger)
 {
     /// <summary>The version of a setting nobody saved a value for. Postgres never gives a row this one.</summary>
-    private const uint NotSaved = 0;
+    private const ulong NotSaved = 0;
 
     public async Task<IReadOnlyList<SystemSettingDto>> ListAsync(CancellationToken cancellationToken)
     {
@@ -121,7 +121,7 @@ public sealed partial class SystemSettingsService(SettingsDbContext db, SystemSe
             LogConflict(logger, key);
             return SettingsError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Someone else saved the setting's first value at the same time.
             LogConflict(logger, key);

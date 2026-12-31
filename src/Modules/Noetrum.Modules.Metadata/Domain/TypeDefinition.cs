@@ -33,5 +33,5 @@ public sealed class TypeDefinition
 
     /// <summary>Concurrency token (Postgres <c>xmin</c>), exposed as the type's ETag.</summary>
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

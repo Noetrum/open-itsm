@@ -1,12 +1,13 @@
 using System.Collections.Concurrent;
 using System.Data;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Modules.EmailIntake.Data;
-using Npgsql;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.EmailIntake.Application;
 
@@ -107,7 +108,7 @@ public sealed partial class EmailIntakeWorker(
         try
         {
             var lockKey = $"email_intake:{mailbox.Key}";
-            if (!await TryLockAsync(connection, lockKey, cancellationToken))
+            if (!await db.Database.TryAcquireSessionLockAsync(lockKey, cancellationToken))
             {
                 LogBusy(logger, mailbox.Key);
                 return 0;
@@ -132,7 +133,10 @@ public sealed partial class EmailIntakeWorker(
             }
             finally
             {
-                await UnlockAsync(connection, lockKey, CancellationToken.None);
+                if (connection.State == ConnectionState.Open)
+                {
+                    await db.Database.ReleaseSessionLockAsync(lockKey, CancellationToken.None);
+                }
             }
         }
         finally
@@ -179,38 +183,12 @@ public sealed partial class EmailIntakeWorker(
 
     private static bool IsTransient(Exception ex) => ex switch
     {
-        NpgsqlException { IsTransient: true } or TimeoutException => true,
+        DbException database => DatabaseErrors.IsTransient(database),
+        TimeoutException => true,
         DbUpdateException { InnerException: { } inner } => IsTransient(inner),
         InvalidOperationException { InnerException: { } inner } => IsTransient(inner),
         _ => false,
     };
-
-    private static async Task<bool> TryLockAsync(System.Data.Common.DbConnection connection, string key, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))";
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = "key";
-        parameter.Value = key;
-        command.Parameters.Add(parameter);
-        return await command.ExecuteScalarAsync(cancellationToken) is true;
-    }
-
-    private static async Task UnlockAsync(System.Data.Common.DbConnection connection, string key, CancellationToken cancellationToken)
-    {
-        if (connection.State != ConnectionState.Open)
-        {
-            return;
-        }
-
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT pg_advisory_unlock(hashtextextended(@key, 0))";
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = "key";
-        parameter.Value = key;
-        command.Parameters.Add(parameter);
-        await command.ExecuteScalarAsync(cancellationToken);
-    }
 
     /// <summary>Deletes processed-message records older than the retention period.</summary>
     public async Task<int> PruneAsync(CancellationToken cancellationToken)

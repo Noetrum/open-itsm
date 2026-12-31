@@ -117,7 +117,7 @@ public sealed class Escalation(Guid id, Guid workItemId, Guid destinationId, str
     public DateTimeOffset? IssueChangedAt { get; private set; }
 
     /// <summary>Postgres <c>xmin</c>: withdrawing and delivering at the same moment can't overwrite each other.</summary>
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public EscalatedIssue? Issue => IssueId is null ? null : new(IssueId, IssueKey!, IssueUrl!, IssueStatus!, IssueState!.Value);
 

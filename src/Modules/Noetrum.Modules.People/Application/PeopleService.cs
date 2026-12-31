@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.People.Data;
 using Noetrum.Modules.People.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
 using Group = Noetrum.Modules.People.Domain.Group;
 
@@ -45,8 +46,8 @@ public sealed partial class PeopleService(
         if (!string.IsNullOrWhiteSpace(search))
         {
             // Display name only: searching by email would reveal addresses to callers who can't see them.
-            var pattern = $"%{EscapeLike(search.Trim())}%";
-            people = people.Where(p => EF.Functions.ILike(p.DisplayName, pattern, "\\"));
+            var pattern = $"%{TextMatching.EscapeLike(search.Trim())}%";
+            people = people.WhereLikeIgnoringCase(db.Database, p => p.DisplayName, pattern);
         }
 
         return await people
@@ -311,9 +312,6 @@ public sealed partial class PeopleService(
 
     private async Task<bool> CanManageGroupsAsync(CancellationToken cancellationToken) =>
         (await currentCaller.GetAsync(cancellationToken)).Permissions.Has(CorePermissions.GroupsManage);
-
-    internal static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     [GeneratedRegex("^[a-z][a-z0-9_-]{1,62}$")]
     private static partial Regex KeyPattern();

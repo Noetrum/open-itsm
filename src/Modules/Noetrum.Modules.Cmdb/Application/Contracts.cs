@@ -85,7 +85,7 @@ public sealed record UpdateConfigurationItemRequest(string? Name, string? Descri
 public sealed record ConfigurationItemQuery(
     string? Type, CiStatus? Status, string? Q, Guid? Before, int? Limit, DateTimeOffset? SeenBefore = null, bool Expiring = false, string? Filter = null);
 
-public sealed record VersionedConfigurationItem(ConfigurationItemDto Item, uint Version);
+public sealed record VersionedConfigurationItem(ConfigurationItemDto Item, ulong Version);
 
 /// <summary>Read "source kind target", e.g. <c>billing-app RunsOn web-01</c>.</summary>
 public sealed record CreateRelationshipRequest(RelationshipKind? Kind, Guid? TargetId);

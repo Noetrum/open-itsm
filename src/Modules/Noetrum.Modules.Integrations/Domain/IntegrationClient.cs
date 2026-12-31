@@ -46,7 +46,7 @@ public sealed class IntegrationClient
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public void Update(string name, string description, bool isEnabled, int? rateLimitPerMinute, DateTimeOffset now)
     {

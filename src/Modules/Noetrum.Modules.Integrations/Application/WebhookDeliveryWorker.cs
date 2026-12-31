@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Integrations.Application;
 
@@ -82,17 +83,9 @@ public sealed partial class WebhookDeliveryWorker(
         List<WebhookDelivery> batch;
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            batch = await db.WebhookDeliveries
-                .FromSql($"""
-                    SELECT * FROM integrations.webhook_deliveries
-                    WHERE status = {(int)WebhookDeliveryStatus.Pending}
-                      AND next_attempt_at <= {now}
-                      AND (leased_until IS NULL OR leased_until <= {now})
-                    ORDER BY next_attempt_at
-                    LIMIT {settings.Webhooks.BatchSize}
-                    FOR UPDATE SKIP LOCKED
-                    """)
-                .ToListAsync(cancellationToken);
+            batch = await db.ClaimAsync<WebhookDelivery>(
+                $"status = {(int)WebhookDeliveryStatus.Pending} AND next_attempt_at <= {now} AND (leased_until IS NULL OR leased_until <= {now})",
+                orderBy: "next_attempt_at", settings.Webhooks.BatchSize, cancellationToken);
             foreach (var delivery in batch)
             {
                 delivery.Lease(now + lease);

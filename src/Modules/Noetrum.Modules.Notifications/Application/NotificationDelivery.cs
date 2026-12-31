@@ -4,9 +4,9 @@ using Microsoft.Extensions.Options;
 using Noetrum.Modules.Notifications.Data;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
-using Npgsql;
 
 namespace Noetrum.Modules.Notifications.Application;
 
@@ -85,7 +85,7 @@ internal sealed partial class NotificationDelivery(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another dispatcher handled the same event at the same moment; its notifications stand.
             LogRaced(logger, message.Id);

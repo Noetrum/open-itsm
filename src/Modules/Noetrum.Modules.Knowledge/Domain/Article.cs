@@ -88,7 +88,7 @@ public sealed class Article
     public DateTimeOffset? RetiredAt { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public static string FormatNumber(long number) => $"{NumberPrefix}{number:D6}";
 

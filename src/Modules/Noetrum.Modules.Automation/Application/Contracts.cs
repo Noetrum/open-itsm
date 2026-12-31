@@ -92,7 +92,7 @@ public sealed record AutomationRuleDto(
     int Order,
     AutomationScheduleDto? Schedule = null);
 
-public sealed record VersionedAutomationRule(AutomationRuleDto Rule, uint Version);
+public sealed record VersionedAutomationRule(AutomationRuleDto Rule, ulong Version);
 
 public sealed record AutomationRunDto(
     Guid Id,

@@ -4,7 +4,6 @@ using Noetrum.Modules.Metadata.Application;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.Metadata.Domain;
 using Noetrum.Persistence;
-using Npgsql;
 
 namespace Noetrum.Modules.Metadata.Data;
 
@@ -51,7 +50,7 @@ internal sealed partial class ValueListAdditions(MetadataDbContext db, TypeRegis
                 added++;
                 LogAdded(logger, addition.ListKey, addition.Key);
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            catch (DbUpdateException ex) when (ex.IsUniqueViolation())
             {
                 // Another instance starting at the same time added it first.
                 db.ChangeTracker.Clear();

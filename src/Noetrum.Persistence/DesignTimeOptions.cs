@@ -8,13 +8,15 @@ namespace Noetrum.Persistence;
 /// </summary>
 public static class DesignTimeOptions
 {
-    public static DbContextOptions<TContext> Create<TContext>(string schema)
+    public static DbContextOptions<TContext> Create<TContext>(string schema, DatabaseProvider provider = DatabaseProvider.PostgreSql)
         where TContext : DbContext
     {
         var connection = Environment.GetEnvironmentVariable("NOETRUM_DESIGN_CONNECTION")
-            ?? "Host=localhost;Database=noetrum;Username=noetrum";
+            ?? (provider == DatabaseProvider.SqlServer
+                ? "Server=localhost;Database=noetrum;Integrated Security=true"
+                : "Host=localhost;Database=noetrum;Username=noetrum");
         var builder = new DbContextOptionsBuilder<TContext>();
-        PersistenceServiceCollectionExtensions.Configure(builder, connection, schema);
+        PersistenceServiceCollectionExtensions.Configure(builder, provider, connection, schema);
         return builder.Options;
     }
 }

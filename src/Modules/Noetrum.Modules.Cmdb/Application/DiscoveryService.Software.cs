@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.Cmdb.Application;
@@ -50,13 +51,14 @@ public sealed partial class DiscoveryService
         var now = timeProvider.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // Also locks the row, so two reports of one device wait for each other.
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO cmdb.software_inventories (item_id, source, reported_at) VALUES ({device.Id}, {source}, {now})
-            ON CONFLICT (item_id) DO UPDATE SET source = excluded.source, reported_at = excluded.reported_at
-            """,
-            cancellationToken);
+        // Two reports of one device wait for each other.
+        await db.Database.AcquireTransactionLockAsync("software-report", device.Id.ToString("N"), cancellationToken);
+        if (await db.SoftwareInventories.Where(i => i.ItemId == device.Id)
+            .ExecuteUpdateAsync(i => i.SetProperty(x => x.Source, source).SetProperty(x => x.ReportedAt, now), cancellationToken) == 0)
+        {
+            db.SoftwareInventories.Add(new SoftwareInventory(device.Id, source, now));
+        }
+
         var titles = await TitleIdsAsync(wanted, now, cancellationToken);
         var installed = wanted.Select(w => (TitleId: titles[(w.Name, w.Publisher)], w.Version)).ToHashSet();
         var before = await db.InstalledSoftware.Where(s => s.ItemId == device.Id).ToListAsync(cancellationToken);
@@ -88,43 +90,43 @@ public sealed partial class DiscoveryService
         return usable;
     }
 
-    /// <summary>The titles' ids, adding those no device had before.</summary>
+    /// <summary>The titles' ids. Those no device had before are added to the context, to be saved with the report.</summary>
     private async Task<Dictionary<(string Name, string Publisher), Guid>> TitleIdsAsync(
         IEnumerable<(string Name, string Publisher, string Version)> wanted, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // In one order for everyone, so that devices reporting the same new titles can't deadlock.
-        var titles = wanted.Select(w => (w.Name, w.Publisher)).Distinct()
-            .OrderBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Publisher, StringComparer.Ordinal).ToList();
-        string[] names = [.. titles.Select(t => t.Name)];
-        string[] publishers = [.. titles.Select(t => t.Publisher)];
-        var found = await FindAsync();
+        var titles = wanted.Select(w => (w.Name, w.Publisher)).Distinct().ToList();
+        var found = await FindAsync(titles);
         var missing = titles.Where(t => !found.ContainsKey(t)).ToList();
         if (missing.Count == 0)
         {
             return found;
         }
 
-        Guid[] ids = [.. missing.Select(_ => OrderedIds.Next(now))];
-        names = [.. missing.Select(t => t.Name)];
-        publishers = [.. missing.Select(t => t.Publisher)];
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO cmdb.software_titles (id, name, publisher) SELECT * FROM unnest({ids}, {names}, {publishers})
-            ON CONFLICT (name, publisher) DO NOTHING
-            """,
-            cancellationToken);
-        foreach (var (title, id) in await FindAsync())
+        // Devices often get the same new programs at the same time. One report at a time adds titles, and the next then finds them.
+        await db.Database.AcquireTransactionLockAsync("software-titles", "add", cancellationToken);
+        foreach (var (title, id) in await FindAsync(missing))
         {
             found[title] = id;
         }
 
+        foreach (var title in missing.Where(t => !found.ContainsKey(t)))
+        {
+            var added = new SoftwareTitle(OrderedIds.Next(now), title.Name, title.Publisher);
+            db.SoftwareTitles.Add(added);
+            found[title] = added.Id;
+        }
+
         return found;
 
-        async Task<Dictionary<(string Name, string Publisher), Guid>> FindAsync() =>
-            await db.SoftwareTitles
-                .FromSql($"SELECT t.* FROM cmdb.software_titles t JOIN unnest({names}, {publishers}) AS w (name, publisher) ON t.name = w.name AND t.publisher = w.publisher")
-                .AsNoTracking()
-                .ToDictionaryAsync(t => (t.Name, t.Publisher), t => t.Id, cancellationToken);
+        async Task<Dictionary<(string Name, string Publisher), Guid>> FindAsync(IReadOnlyCollection<(string Name, string Publisher)> among)
+        {
+            // By name only, since few names have several publishers.
+            string[] names = [.. among.Select(t => t.Name).Distinct(StringComparer.Ordinal)];
+            var sought = among.ToHashSet();
+            var named = await db.SoftwareTitles.AsNoTracking().Where(t => names.Contains(t.Name))
+                .Select(t => new { t.Id, t.Name, t.Publisher }).ToListAsync(cancellationToken);
+            return named.Where(t => sought.Contains((t.Name, t.Publisher))).ToDictionary(t => (t.Name, t.Publisher), t => t.Id);
+        }
     }
 
     [LoggerMessage(EventId = 12056, Level = LogLevel.Information, Message = "{Source} reported {Count} programs on configuration item {ItemId}: {Added} new, {Removed} gone")]

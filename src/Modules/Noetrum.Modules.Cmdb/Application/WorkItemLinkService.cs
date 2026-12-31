@@ -5,8 +5,8 @@ using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.Settings.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -100,7 +100,7 @@ public sealed partial class WorkItemLinkService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Linked concurrently: the outcome is the same.
             db.ChangeTracker.Clear();

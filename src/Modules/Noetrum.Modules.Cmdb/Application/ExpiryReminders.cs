@@ -9,6 +9,7 @@ using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.Settings.Contracts;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -42,7 +43,7 @@ public sealed partial class ExpiryReminderRunner(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // One instance at a time: the records of what was sent and the reminders commit together, or not at all.
-        if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({LockSpace}, {LockKey}) AS \"Value\"").SingleAsync(cancellationToken))
+        if (!await db.Database.TryAcquireTransactionLockAsync(LockSpace, LockKey, cancellationToken))
         {
             LogBusy(logger);
             return 0;

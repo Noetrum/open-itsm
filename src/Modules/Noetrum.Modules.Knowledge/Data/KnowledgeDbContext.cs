@@ -10,7 +10,7 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
 {
     public const string SchemaName = "knowledge";
     public const string NumberSequence = "article_number_seq";
-    public const string SearchVector = "SearchVector";
+    public const string SearchVector = TextSearch.Column;
 
     public DbSet<Article> Articles => Set<Article>();
 
@@ -85,6 +85,10 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
                     stored: true);
                 a.HasIndex(SearchVector).HasMethod("GIN");
             });
+        }
+        else if (Database.IsSqlServer())
+        {
+            modelBuilder.HasSqlServerSearchText<Article>("concat(title, N' ', summary, N' ', body)");
         }
     }
 }

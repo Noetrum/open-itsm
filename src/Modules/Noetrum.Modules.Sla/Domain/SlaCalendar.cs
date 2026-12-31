@@ -39,5 +39,5 @@ public sealed class SlaCalendar
     public JsonNode Holidays { get; set; } = new JsonArray();
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }

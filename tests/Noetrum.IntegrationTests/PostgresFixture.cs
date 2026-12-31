@@ -1,12 +1,17 @@
+using System.Data.Common;
+using Noetrum.Persistence;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
 
 /// <summary>
-/// A database for one test class, already migrated and seeded. Without a Postgres server, tests are skipped rather than failed.
+/// A database for one test class, already migrated and seeded, on the <see cref="PostgresServer"/>. Without a server, tests are skipped rather than failed.
 /// </summary>
 public class PostgresFixture(PostgresServer server) : IAsyncLifetime
 {
+    /// <summary>The kind of database this run tests against.</summary>
+    public static DatabaseProvider Provider => PostgresServer.Provider;
+
     private readonly Lock _hostLock = new();
     private string? _databaseName;
     private NoetrumFactory? _host;
@@ -62,6 +67,25 @@ public class PostgresFixture(PostgresServer server) : IAsyncLifetime
         {
             Assert.Skip(UnavailableReason);
         }
+    }
+
+    /// <summary>Opens a connection to the test database and prepares a command on it, for tests that look past the API.</summary>
+    public async Task<DbCommand> CommandAsync(string sql, CancellationToken cancellationToken, params (string Name, object Value)[] parameters)
+    {
+        var connection = new DatabaseOptions { Provider = Provider, ConnectionString = ConnectionString! }.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            var parameter = command.CreateParameter();
+            (parameter.ParameterName, parameter.Value) = (name, value);
+            command.Parameters.Add(parameter);
+        }
+
+        // The connection goes with the command, so callers have one thing to dispose of.
+        command.Disposed += (_, _) => connection.Dispose();
+        return command;
     }
 }
 

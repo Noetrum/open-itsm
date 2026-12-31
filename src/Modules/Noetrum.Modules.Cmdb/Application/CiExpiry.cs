@@ -40,6 +40,9 @@ internal static class CiExpiry
     {
         var range = new JsonObject
         {
+            // What SQL Server goes by instead of the path; see JsonDocumentAccess.
+            ["op"] = "range",
+            ["keys"] = new JsonArray([.. Fields.Select(f => JsonValue.Create(f.Field))]),
             ["from"] = today.AddDays(-PassedDays).ToString(DateFormat, CultureInfo.InvariantCulture),
             ["to"] = today.AddDays(periodDays).ToString(DateFormat, CultureInfo.InvariantCulture),
         }.ToJsonString();

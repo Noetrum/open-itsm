@@ -87,7 +87,7 @@ public sealed record EnrolledAgentDto(Guid Id, string ExternalId, string Name, A
 /// <param name="Next">Pass as <c>after</c> for the next page; null on the last one.</param>
 public sealed record EnrolledAgentPage(IReadOnlyList<EnrolledAgentDto> Items, Guid? Next);
 
-public sealed record Versioned<T>(T Value, uint Version);
+public sealed record Versioned<T>(T Value, ulong Version);
 
 /// <param name="ClientId">The integration client that owns the webhook. It must hold events.read for anything to be sent.</param>
 /// <param name="EventTypes">Event types to send, e.g. workitem.created; an invalid list is answered with the valid types.</param>

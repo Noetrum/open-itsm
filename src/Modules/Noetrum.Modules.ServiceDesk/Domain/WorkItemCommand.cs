@@ -66,7 +66,7 @@ public sealed class WorkItemCommand
     public DateTimeOffset UpdatedAt { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public void Replace(string typeKey, string name, JsonObject patch, int order, bool isActive, DateTimeOffset now)
     {

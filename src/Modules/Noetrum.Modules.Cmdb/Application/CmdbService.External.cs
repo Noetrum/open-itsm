@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -107,7 +107,7 @@ public sealed partial class CmdbService
                 {
                     await db.SaveChangesAsync(cancellationToken);
                 }
-                catch (DbUpdateException ex) when (attempt == 0 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                catch (DbUpdateException ex) when (attempt == 0 && ex.IsUniqueViolation())
                 {
                     // A concurrent upsert of the same external id created or claimed an item first; retry as an update.
                     await transaction.RollbackAsync(cancellationToken);
@@ -140,7 +140,7 @@ public sealed partial class CmdbService
                 LogExternalLinked(logger, value.Item.Id, source, externalId);
                 return new UpsertedConfigurationItem(value, Created: true);
             }
-            catch (DbUpdateException ex) when (attempt == 0 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            catch (DbUpdateException ex) when (attempt == 0 && ex.IsUniqueViolation())
             {
                 await transaction.RollbackAsync(cancellationToken);
                 db.ChangeTracker.Clear();
@@ -162,7 +162,7 @@ public sealed partial class CmdbService
             return null;
         }
 
-        var item = await db.Items.FromSql($"SELECT i.*, i.xmin FROM cmdb.configuration_items i WHERE id = {itemId} FOR UPDATE").SingleAsync(cancellationToken);
+        var item = await db.LockAsync<ConfigurationItem>(itemId, cancellationToken);
         await db.Entry(item).Collection(i => i.Sources).LoadAsync(cancellationToken);
         if (item.SourceOf(source)?.ExternalId == externalId)
         {

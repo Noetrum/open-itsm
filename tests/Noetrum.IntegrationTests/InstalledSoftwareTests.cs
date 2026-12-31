@@ -166,4 +166,49 @@ public sealed class InstalledSoftwareTests : IClassFixture<PostgresFixture>, IDi
         Assert.Equal(200, page.Items.Count);
         Assert.All(page.Items, i => Assert.Equal(6, i.Devices));
     }
+
+    [Fact]
+    public async Task Names_that_only_look_the_same_are_different_programs()
+    {
+        _postgres.SkipIfUnavailable();
+        var (collector, t) = (await CollectorAsync(), Token());
+        var id = await DeviceAsync(collector, $"look{t}");
+        object[] software = [App($"soft{t}"), App($"so\u00ADft{t}"), App($"Soft{t}"), App($"s\u00F6ft{t}"), App($"[so]ft{t}")];
+
+        Assert.Equal((5, 5, 0), await ReportAsync(collector, $"look{t}", software));
+        Assert.Equal((5, 0, 0), await ReportAsync(collector, $"look{t}", software));
+        Assert.Equal(5, (await OnAsync(id)).Items.Count);
+
+        // Pages neither repeat nor skip names that sort alike.
+        var (names, after) = (new List<string>(), "");
+        do
+        {
+            var page = await Manager.GetJsonAsync<SoftwarePage>($"{Software}?q={t}&limit=1{after}");
+            names.AddRange(page.Items.Select(i => i.Name));
+            after = page.Next is { } next ? $"&after={next}" : null;
+        }
+        while (after is not null && names.Count < 10);
+        Assert.Equal((5, 5), (names.Count, names.Distinct(StringComparer.Ordinal).Count()));
+
+        // A bracket is one, not a set of characters.
+        Assert.Equal($"[so]ft{t}", Assert.Single((await Manager.GetJsonAsync<SoftwarePage>($"{Software}?q=[SO]ft{t}")).Items).Name);
+    }
+
+    [Fact]
+    public async Task Devices_that_report_the_same_thousands_of_new_programs_at_once_all_succeed()
+    {
+        _postgres.SkipIfUnavailable();
+        var (collector, t) = (await CollectorAsync(), Token());
+        string[] devices = [$"x{t}", $"y{t}", $"z{t}"];
+        foreach (var device in devices)
+        {
+            await DeviceAsync(collector, device);
+        }
+
+        // More than the 2,100 parameters SQL Server takes.
+        object[] software = [.. Enumerable.Range(0, 2_500).Select(i => App($"bulk {i} {t}", "1", "Acme"))];
+        var reports = await Task.WhenAll(devices.Select((d, i) => ReportAsync(collector, d, i % 2 == 0 ? software : [.. software.Reverse()])));
+        Assert.All(reports, r => Assert.Equal((2_500, 2_500, 0), r));
+        Assert.Equal(3, Assert.Single((await Manager.GetJsonAsync<SoftwarePage>($"{Software}?q=bulk 7 {t}")).Items).Devices);
+    }
 }

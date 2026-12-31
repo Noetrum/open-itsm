@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
-using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -167,7 +167,7 @@ public sealed partial class WorkItemService
 
                 return created.Error ?? WorkItemError.NotFound;
             }
-            catch (DbUpdateException ex) when (attempt == 0 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            catch (DbUpdateException ex) when (attempt == 0 && ex.IsUniqueViolation())
             {
                 db.ChangeTracker.Clear();
                 LogExternalRace(logger, source, externalId);

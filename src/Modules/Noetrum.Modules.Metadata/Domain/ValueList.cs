@@ -33,7 +33,7 @@ public sealed class ValueList
 
     /// <summary>Concurrency token (Postgres <c>xmin</c>), exposed as the list's ETag.</summary>
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }
 
 [Audited("metadata.value_list_item")]

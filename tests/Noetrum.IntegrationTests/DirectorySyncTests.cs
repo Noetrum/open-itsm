@@ -192,10 +192,8 @@ public sealed class DirectorySyncTests : IClassFixture<PostgresFixture>, IDispos
         Assert.Equal("Failed", Outcome((await SyncAsync(second, Inactive(subject)))[0]));
         Assert.Empty((await second.GetJsonAsync<JsonObject>(Url))["people"]!.AsArray());
 
-        await using var connection = new Npgsql.NpgsqlConnection(_postgres.ConnectionString);
-        await connection.OpenAsync(Ct);
-        await using var disable = new Npgsql.NpgsqlCommand("update people.persons set directory_source = 'no-longer-registered' where subject = @s", connection);
-        disable.Parameters.AddWithValue("s", subject);
+        await using var disable = await _postgres.CommandAsync(
+            "update people.persons set directory_source = 'no-longer-registered' where subject = @s", Ct, ("s", subject));
         await disable.ExecuteNonQueryAsync(Ct);
 
         Assert.Equal("Updated", Outcome((await SyncAsync(second, Person(subject)))[0]));

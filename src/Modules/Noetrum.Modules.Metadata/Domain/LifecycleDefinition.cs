@@ -32,7 +32,7 @@ public sealed class LifecycleDefinition
     public JsonObject Transitions { get; set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 }
 
 /// <summary>An effective lifecycle: its statuses resolved from the list.</summary>

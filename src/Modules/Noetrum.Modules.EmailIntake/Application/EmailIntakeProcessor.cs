@@ -5,8 +5,8 @@ using Noetrum.Modules.EmailIntake.Data;
 using Noetrum.Modules.EmailIntake.Domain;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.EmailIntake.Application;
 
@@ -50,7 +50,7 @@ internal sealed partial class EmailIntakeProcessor(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another instance recorded it first; creating and replying are idempotent, so nothing was doubled.
             LogRaced(logger, mailbox.Key);
@@ -75,7 +75,7 @@ internal sealed partial class EmailIntakeProcessor(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             LogRaced(logger, mailbox.Key);
         }

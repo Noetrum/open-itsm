@@ -6,8 +6,8 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Integrations.Data;
 using Noetrum.Modules.Integrations.Domain;
 using Noetrum.Modules.Integrations.Web;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.Integrations.Application;
 
@@ -137,8 +137,7 @@ public sealed class AgentService(
         var agents = db.Agents.AsNoTracking().Where(a => a.IntegrationClientId == client.Id);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var pattern = $"%{EscapeLike(search.Trim())}%";
-            agents = agents.Where(a => EF.Functions.ILike(a.Name, pattern, "\\") || EF.Functions.ILike(a.ExternalId, pattern, "\\"));
+            agents = agents.WhereContainsIgnoringCase(db.Database, search.Trim(), a => a.Name, a => a.ExternalId);
         }
 
         if (after is { } cursor)
@@ -218,7 +217,7 @@ public sealed class AgentService(
             await db.SaveChangesAsync(cancellationToken);
             return null;
         }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || DatabaseErrors.IsUniqueViolation(ex))
         {
             // Two calls for the same device, or a key's first use while it was being replaced.
             db.ChangeTracker.Clear();
@@ -229,7 +228,4 @@ public sealed class AgentService(
 
     private static IntegrationsError AlreadyEnrolled() =>
         IntegrationsError.Conflict("This device can't enrol: it already has, or it was blocked. An Integration Admin can release it.");
-
-    private static string EscapeLike(string text) =>
-        text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 }

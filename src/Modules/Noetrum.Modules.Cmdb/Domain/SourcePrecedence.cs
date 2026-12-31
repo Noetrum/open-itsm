@@ -36,7 +36,7 @@ public sealed class SourcePrecedence
     public DateTimeOffset UpdatedAt { get; private set; }
 
     [AuditIgnore]
-    public uint Version { get; private set; }
+    public ulong Version { get; private set; }
 
     public static string Client(string clientId) => ClientPrefix + clientId;
 

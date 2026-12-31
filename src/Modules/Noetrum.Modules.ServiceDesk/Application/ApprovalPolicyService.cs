@@ -5,9 +5,9 @@ using Noetrum.Authorization;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
-using Npgsql;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
@@ -210,15 +210,15 @@ public sealed partial class ApprovalPolicyService(
         {
             return WorkItemError.PreconditionFailed;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException ex) when (ex.IsForeignKeyViolation())
         {
             db.ChangeTracker.Clear();
             return WorkItemError.Conflict("A catalog item started using this policy a moment ago. Give it another policy first.");
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             db.ChangeTracker.Clear();
-            return unique.ConstraintName == "ix_approval_policies_one_active"
+            return ex.Violates("ix_approval_policies_one_active")
                 ? WorkItemError.Conflict($"Another active policy already covers change type '{policy.ChangeType}'. Deactivate it first.")
                 : WorkItemError.Conflict($"An approval policy with key '{policy.Key}' already exists.");
         }
