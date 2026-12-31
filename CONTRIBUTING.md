@@ -52,6 +52,18 @@ It uses trusted publishing, so no API keys are stored. A maintainer sets that up
 3. On npmjs.com, create the `noetrum` organisation, publish the first version by hand (npm needs the package to exist),
    then add the same workflow and environment as its trusted publisher.
 
+## Releasing the device agent
+
+Pushing a tag such as `agent-v0.2.0` runs [`agent-release.yml`](.github/workflows/agent-release.yml). It builds the `.deb`, `.rpm` and
+`.msi` packages for x64 and arm64 and puts them in a draft release with their checksums, for a maintainer to check and publish.
+Versions are three numbers. Running the workflow by hand only builds the packages.
+
+The packages aren't signed yet. Each has a provenance attestation, which shows that this repository's workflow built it:
+
+```bash
+gh attestation verify noetrum-agent_0.2.0_x64.msi --repo Noetrum/open-itsm
+```
+
 ## Code style
 
 The repository's [`.editorconfig`](.editorconfig) is the source of truth. In short:

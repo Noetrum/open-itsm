@@ -1,0 +1,48 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- The upgrade code says which installed program an update replaces, so it must never change. -->
+  <Package Name="Noetrum Agent" Manufacturer="Noetrum contributors" Version="$(PackageVersion)" UpgradeCode="F455D5CF-C6F5-4299-9A69-73D6F551BE50" Scope="perMachine">
+    <SummaryInformation Description="Keeps this computer current in Noetrum ITSM" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of the Noetrum Agent is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Noetrum/open-itsm" />
+
+    <!-- Not in capitals, so nobody can move a program that runs as SYSTEM to a folder others can write to. -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="AgentFolder" Name="Noetrum Agent" />
+    </StandardDirectory>
+
+    <!-- Without a Name, WiX takes everything after the last slash, so "!(bindpath.payload)" would be part of it. -->
+    <ComponentGroup Id="AgentFiles" Directory="AgentFolder">
+      <File Name="noetrum-agent.exe" Source="!(bindpath.payload)noetrum-agent.exe" />
+      <File Id="TaskXml" Source="task.xml" />
+      <File Name="license.txt" Source="!(bindpath.payload)license.txt" />
+      <File Name="dotnet-license.txt" Source="!(bindpath.payload)dotnet-license.txt" />
+      <File Name="dotnet-third-party-notices.txt" Source="!(bindpath.payload)dotnet-third-party-notices.txt" />
+    </ComponentGroup>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AgentFiles" />
+    </Feature>
+
+    <!-- Windows Installer has no scheduled tasks of its own, so Windows' own tool adds and removes the task. -->
+    <SetProperty Id="CreateTask" Value="&quot;[System64Folder]schtasks.exe&quot; /Create /TN &quot;Noetrum Agent&quot; /XML &quot;[#TaskXml]&quot; /F" Before="CreateTask" Sequence="execute" />
+    <SetProperty Id="UndoCreateTask" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;Noetrum Agent&quot; /F" Before="UndoCreateTask" Sequence="execute" />
+    <SetProperty Id="EndTask" Value="&quot;[System64Folder]schtasks.exe&quot; /End /TN &quot;Noetrum Agent&quot;" Before="EndTask" Sequence="execute" />
+    <SetProperty Id="DeleteTask" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;Noetrum Agent&quot; /F" Before="DeleteTask" Sequence="execute" />
+
+    <CustomAction Id="CreateTask" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="UndoCreateTask" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="EndTask" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="DeleteTask" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <!-- An update stops a run in progress, which would keep the program's file open, and leaves the task in place. -->
+      <Custom Action="EndTask" Before="DeleteTask" Condition="REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="DeleteTask" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="UndoCreateTask" Before="CreateTask" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="CreateTask" After="InstallFiles" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

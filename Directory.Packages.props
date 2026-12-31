@@ -63,4 +63,7 @@
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
   </ItemGroup>
+  <ItemGroup Label="Windows installer (deploy/agent/windows)">
+    <PackageVersion Include="WixToolset.Util.wixext" Version="7.0.1" />
+  </ItemGroup>
 </Project>

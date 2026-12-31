@@ -35,7 +35,8 @@ noetrum-agent --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
    first: serial number, then MAC address. If the collector or the [Intune connector](intune-connector.md) reports them too, set a
    [source precedence](cmdb.md#source-precedence) that names both, or the devices are refused.
 2. **Create the fleet** and an enrolment key, as described under [Device agents](integrations.md#device-agents).
-3. **Build the program** for each system: `win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64` or `linux-arm64`. It's about
+3. **Get the packages** from the project's [releases](https://github.com/Noetrum/open-itsm/releases), once there is one for the agent, or
+   **build the program** yourself for each system: `win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64` or `linux-arm64`. It's about
    50 MB and needs no .NET on the computer.
 
    ```bash
@@ -43,13 +44,19 @@ noetrum-agent --Agent:DryRun=true --Noetrum:Url=https://itsm.example.com
      -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
    ```
 
-   For Linux, build packages instead. This makes a `.deb` and an `.rpm` in `artifacts/packages`, and needs `dpkg-deb` and `rpmbuild`:
+   For Windows, build an installer instead, in PowerShell on Windows. This makes an `.msi` in `artifacts/packages`:
+
+   ```powershell
+   deploy/agent/windows/build-msi.ps1 -Version 0.1.0 -Architecture x64
+   ```
+
+   For Linux, build packages. This makes a `.deb` and an `.rpm` in `artifacts/packages`, and needs `dpkg-deb` and `rpmbuild`:
 
    ```bash
    deploy/agent/build-packages.sh 0.1.0 x64
    ```
 
-There are no installers for Windows and macOS or automatic updates yet, and nothing is signed. Sign it with your organisation's certificate
+There is no package for macOS and there are no automatic updates yet, and nothing is signed. Sign it with your organisation's certificate
 if your computers only run signed programs; macOS needs at least that to run it on other Macs.
 
 ## Install
@@ -57,7 +64,20 @@ if your computers only run signed programs; macOS needs at least that to run it 
 The files are in [`deploy/agent`](../../deploy/agent). The enrolment key is given on standard input, since anyone on the computer can
 read a command line.
 
-**Windows**, in PowerShell as an administrator, with `noetrum-agent.exe` beside the script. It adds a scheduled task that runs as SYSTEM:
+**Windows** 10 or Server 2016 and later, in PowerShell as an administrator:
+
+```powershell
+Start-Process msiexec '/i noetrum-agent_0.1.0_x64.msi /qn' -Wait
+Get-Content .\enrolment-key.txt | & "$env:ProgramFiles\Noetrum Agent\noetrum-agent.exe" configure --Noetrum:Url=https://itsm.example.com
+Start-ScheduledTask 'Noetrum Agent'
+```
+
+The installer puts the program in `C:\Program Files\Noetrum Agent` and adds the scheduled task **Noetrum Agent**, which runs as SYSTEM when
+the computer starts and every four hours. Until the agent is configured, its runs only log that it isn't set up. A newer installer
+updates it and keeps its keys and settings. Uninstalling removes the program and the task; delete `C:\ProgramData\Noetrum Agent` yourself to
+remove the keys and settings. With Intune or Group Policy, deploy the `.msi` and then a script with the second line.
+
+Without the installer, `install.ps1` does the same with `noetrum-agent.exe` beside it. The installer takes over from it.
 
 ```powershell
 .\install.ps1 -Url https://itsm.example.com -EnrolmentKeyFile .\enrolment-key.txt
@@ -88,7 +108,7 @@ launchctl bootstrap system /Library/LaunchDaemons/com.noetrum.agent.plist
 
 Delete your copy of the enrolment key from the computer afterwards. The agent deletes its own once the computer is enrolled.
 
-To update, install the newer package, or on macOS replace the program. On Windows, run the script again without `-EnrolmentKeyFile`.
+To update, install the newer package, or on macOS replace the program.
 
 ## Keys and settings
 
