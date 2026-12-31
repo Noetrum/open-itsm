@@ -121,7 +121,7 @@ public sealed class BuiltInRoleTests
         Assert.All(
             BuiltInRoles.Auditor.Grants,
             g => Assert.True(
-                g.Permission.EndsWith(".read", StringComparison.Ordinal) || g.Permission == WorkItemsReadInternal,
+                g.Permission.EndsWith(".read", StringComparison.Ordinal) || g.Permission is WorkItemsReadInternal or CmdbReadHistory,
                 $"Auditor grants non-read permission {g.Permission}"));
     }
 

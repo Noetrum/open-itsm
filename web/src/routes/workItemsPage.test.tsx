@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   remove: vi.fn(),
   exported: vi.fn(),
+  columns: null as string[] | null,
+  defaultColumns: null as string[] | null,
+  chose: vi.fn(),
 }));
 
 vi.mock("@/api/queries", () => ({
@@ -27,6 +30,9 @@ vi.mock("@/api/queries", () => ({
   useWorkItemSlas: () => ({ byItem: new Map(), isPending: false, isError: false }),
   useTypes: () => ({ isPending: false, isError: false, data: [{ key: "incident", name: "Incident", family: "WorkItem", parentKey: "work_item", isAbstract: false, isCore: true }] }),
   useType: () => ({ isPending: false, isError: false, data: { name: "Incident", lifecycle: null, coreFields: [], fields: [] } }),
+  useTypesByKey: () => [{ key: "incident", coreFields: [], fields: [{ key: "site", label: "Site", type: "Text", choices: [] }] }],
+  useListColumns: () => ({ data: { workItems: state.columns, configurationItems: null, defaults: { workItems: state.defaultColumns, configurationItems: null } } }),
+  useChooseListColumns: () => ({ mutate: state.chose, error: null }),
   useGroups: () => ({ isPending: true }),
   usePerson: () => ({ data: undefined }),
   usePeopleSearch: () => ({ data: undefined }),
@@ -36,6 +42,7 @@ vi.mock("@/api/queries", () => ({
       { id: "v1", name: "My active", filter: mine, search: "vpn", sort: null, groupBy: null, updatedAt: "" },
       { id: "v2", name: "From the API", filter: custom, search: null, sort: null, groupBy: null, updatedAt: "" },
       { id: "v3", name: "By team", filter: mine, search: null, sort: "priority", groupBy: "assignmentGroupId", updatedAt: "" },
+      { id: "v5", name: "Sites", filter: "true", search: null, sort: null, groupBy: null, columns: ["number", "ext.site"], updatedAt: "" },
       { id: "v4", name: "From a newer server", filter: mine, search: null, sort: "weather", groupBy: "mood", updatedAt: "" },
     ],
   }),
@@ -128,7 +135,7 @@ describe("WorkItemsPage views", () => {
     await user.click(screen.getByRole("button", { name: "Save as view" }));
     await user.type(screen.getByLabelText("View name"), "Urgent VPN");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(state.save).toHaveBeenCalledWith({ body: { name: "Urgent VPN", filter: ran, search: null, sort: null, groupBy: null } }, expect.anything());
+    expect(state.save).toHaveBeenCalledWith({ body: { name: "Urgent VPN", filter: ran, search: null, sort: null, groupBy: null, columns: null } }, expect.anything());
   });
 
   it("saves the current criteria as a new named view", async () => {
@@ -141,7 +148,7 @@ describe("WorkItemsPage views", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(state.save).toHaveBeenCalledWith(
-      { body: { name: "Unassigned", filter: JSON.stringify({ "==": [{ var: "assigneeId" }, null] }), search: null, sort: null, groupBy: null } },
+      { body: { name: "Unassigned", filter: JSON.stringify({ "==": [{ var: "assigneeId" }, null] }), search: null, sort: null, groupBy: null, columns: null } },
       expect.anything(),
     );
   });
@@ -155,7 +162,7 @@ describe("WorkItemsPage views", () => {
 
     await user.selectOptions(screen.getByLabelText("Group by"), "status");
     await user.click(screen.getByRole("button", { name: 'Update "By team"' }));
-    expect(state.save).toHaveBeenCalledWith({ id: "v3", body: { name: "By team", filter: mine, search: null, sort: "priority", groupBy: "status" } });
+    expect(state.save).toHaveBeenCalledWith({ id: "v3", body: { name: "By team", filter: mine, search: null, sort: "priority", groupBy: "status", columns: null } });
 
     await user.selectOptions(screen.getByLabelText("View"), "v4");
     expect(address()).toEqual({ view: "v4", filter: mine });
@@ -238,5 +245,53 @@ describe("WorkItemsPage views", () => {
     expect(state.sorts.at(-1)).toBe("updatedAt");
     expect(screen.getByRole("columnheader", { name: "Updated" })).toHaveAttribute("aria-sort", "ascending");
     expect(screen.queryByRole("button", { name: "Status" })).not.toBeInTheDocument();
+  });
+});
+
+describe("WorkItemsPage columns", () => {
+  beforeEach(() => {
+    state.items = [];
+    state.columns = ["title", "number", "priority"];
+    state.chose.mockReset();
+    state.save.mockReset();
+  });
+  const shown = () => within(screen.getByRole("list", { name: "Columns shown" })).getAllByRole("listitem").map((item) => item.textContent);
+
+  it("lets people add, move and remove their own columns", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByRole("button", { name: "Columns" }));
+    expect(shown()).toEqual(["Title", "Number", "Priority"]);
+    // The number is the link to the item.
+    expect(screen.getByRole("button", { name: "Remove Number" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Move Number up" }));
+    expect(state.chose).toHaveBeenLastCalledWith({ list: "WorkItems", columns: ["number", "title", "priority"] });
+    await user.click(screen.getByRole("button", { name: "Remove Priority" }));
+    expect(state.chose).toHaveBeenLastCalledWith({ list: "WorkItems", columns: ["title", "number"] });
+    await user.selectOptions(screen.getByLabelText("Add a column"), "Site");
+    expect(state.chose).toHaveBeenLastCalledWith({ list: "WorkItems", columns: ["title", "number", "priority", "ext.site"] });
+    await user.click(screen.getByRole("button", { name: "Reset columns" }));
+    expect(state.chose).toHaveBeenLastCalledWith({ list: "WorkItems", columns: null });
+  });
+
+  it("shows a view's own columns, and keeps changes to them by updating the view", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.selectOptions(await screen.findByLabelText("View"), "v5");
+    expect(address().columns).toBe("number,ext.site");
+    expect(screen.queryByRole("button", { name: /^Update "/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    expect(shown()).toEqual(["Number", "Site"]);
+    await user.click(screen.getByRole("button", { name: "Move Site up" }));
+    expect(shown()).toEqual(["Site", "Number"]);
+    expect(screen.getByRole("button", { name: "Move Site up" })).toHaveFocus();
+    expect(state.chose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: 'Update "Sites"' }));
+    expect(state.save).toHaveBeenCalledWith({ id: "v5", body: expect.objectContaining({ columns: ["ext.site", "number"] }) as unknown });
+
+    await user.selectOptions(screen.getByLabelText("View"), "");
+    expect(address().columns).toBeUndefined();
   });
 });

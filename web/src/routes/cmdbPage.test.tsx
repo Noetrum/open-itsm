@@ -13,6 +13,9 @@ const state = vi.hoisted(() => ({
   permissions: ["cmdb.read"],
   previewed: vi.fn(),
   ran: vi.fn(),
+  columns: null as string[] | null,
+  defaultColumns: null as string[] | null,
+  chose: vi.fn(),
 }));
 
 const ciType = (key: string, name: string, parentKey: string | null) => ({ key, name, description: null, family: "ConfigurationItem" as const, parentKey, isAbstract: false, isCore: true });
@@ -25,17 +28,22 @@ vi.mock("@/api/queries", async () => {
   return {
     useMyCiCommands: () => ({ data: [{ key: "retire", typeKey: "server", name: "Retire", patch: { status: "Retired" }, roles: [] }] }),
     usePreviewCiCommand: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(preview)) }),
+    usePreviewCiBulkUpdate: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(preview)) }),
+    useBulkUpdateCis: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useRunCiCommandOnMany: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),
     useMyPerson: () => ({ data: undefined }),
+    useTypesByKey: (keys: string[]) => (keys.length > 0 ? [{ key: "server", coreFields: [], fields: [{ key: "rack", label: "Rack", type: "Text", choices: [] }] }] : []),
+    useListColumns: () => ({ data: { workItems: null, configurationItems: state.columns, defaults: { workItems: null, configurationItems: state.defaultColumns } } }),
+    useChooseListColumns: () => ({ mutate: state.chose, error: null }),
     useGroups: () => ({ isPending: true }),
     useTypes: () => ({ isPending: false, isError: false, data: types }),
     useType: () => ({ isPending: false, isError: false, data: { family: "ConfigurationItem", lifecycle: null, coreFields: [], fields: [{ key: "ram_gb", label: "Memory (GB)", type: "WholeNumber", options: [], choices: [], maxLength: null }] } }),
     useConfigurationItems: (query: CiListQuery) => {
       state.queries.push(query);
       const items = [
-        { id: "ci-1", typeKey: "server", name: "web-01", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: "2026-12-20T00:00:00Z" },
-        { id: "ci-2", typeKey: "server", name: "hand-made", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: null },
+        { id: "ci-1", typeKey: "server", name: "web-01", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: "2026-12-20T00:00:00Z", ownerGroup: { id: "g1", name: "Network" }, ext: { rack: "B4" } },
+        { id: "ci-2", typeKey: "server", name: "hand-made", status: "Active", updatedAt: "2026-12-01T00:00:00Z", lastSeenAt: null, ownerGroup: null, ext: {} },
       ];
       return { isPending: false, isError: false, data: { pages: [{ items }] }, hasNextPage: false };
     },
@@ -62,6 +70,33 @@ function Page({ initial = {} }: { initial?: CiListSearch }) {
 
 const lastFilter = () => JSON.parse(state.queries.at(-1)?.filter ?? "null") as unknown;
 const servers = { "==": [{ var: "typeKey" }, "server"] };
+
+describe("CmdbPage columns", () => {
+  it("shows an administrator's columns until the person chooses their own", async () => {
+    state.defaultColumns = ["name", "ownerGroupId"];
+    const { unmount } = await renderWithRouter(<Page />);
+    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["Name", "Support group"]);
+    unmount();
+    state.columns = ["name", "status"];
+    await renderWithRouter(<Page />);
+    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["Name", "Status"]);
+    state.columns = null;
+    state.defaultColumns = null;
+  });
+
+  it("shows the person's own columns, and saves a change", async () => {
+    state.columns = ["name", "ownerGroupId", "ext.rack"];
+    await renderWithRouter(<Page />);
+    const row = (await screen.findByRole("link", { name: "web-01" })).closest("tr") as HTMLElement;
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Support group", "Rack"]);
+    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["web-01", "Network", "B4"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Columns" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Support group" }));
+    expect(state.chose).toHaveBeenCalledWith({ list: "ConfigurationItems", columns: ["name", "ext.rack"] });
+    state.columns = null;
+  });
+});
 
 describe("CmdbPage", () => {
   beforeEach(() => {
@@ -117,7 +152,7 @@ describe("running a command on configuration items", () => {
   beforeEach(() => {
     state.previewed.mockClear();
     state.ran.mockClear();
-    state.permissions = ["cmdb.read", "cmdb.manage"];
+    state.permissions = ["cmdb.read", "cmdb.manage", "cmdb.bulk_update"];
   });
 
   it("runs on the ticked items after a check, warns about synced ones and lists the skipped", async () => {
@@ -137,6 +172,21 @@ describe("running a command on configuration items", () => {
     expect(within(screen.getByRole("list", { name: "Skipped" })).getByRole("link", { name: "web-01" })).toBeInTheDocument();
   });
 
+  it("sets fields chosen on the spot on everything the list shows", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<Page initial={{ type: "server" }} />);
+    await user.click(await screen.findByRole("button", { name: "Bulk update" }));
+    expect(screen.getByLabelText("Of type")).toHaveValue("server");
+    expect(screen.queryByLabelText(/^Note to add/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Add a field"), "Memory (GB)");
+    await user.type(screen.getByLabelText("Memory (GB) value"), "64");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(state.previewed).toHaveBeenCalledWith({ typeKey: "server", target: expect.objectContaining({ type: "server" }) });
+    expect(await screen.findByText(/1 of them is synced by an integration/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Update 1 configuration item" }));
+    expect(state.ran).toHaveBeenCalledWith({ typeKey: "server", itemIds: ["ci-1"], patch: { ext: { ram_gb: 64 } } });
+  });
+
   it("runs on everything the list shows, and forgets ticks when the list changes", async () => {
     const user = userEvent.setup();
     await renderWithRouter(<Page initial={{ type: "server", expiring: true }} />);
@@ -147,6 +197,13 @@ describe("running a command on configuration items", () => {
     await user.selectOptions(screen.getByLabelText("Command"), "Server: Retire");
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(state.previewed).toHaveBeenCalledWith({ key: "retire", target: expect.objectContaining({ type: "server", status: "Active", expiring: true }) });
+  });
+
+  it("leaves commands to people who can't bulk update", async () => {
+    state.permissions = ["cmdb.read", "cmdb.manage"];
+    await renderWithRouter(<Page />);
+    expect(await screen.findByRole("button", { name: "Run a command" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bulk update/ })).not.toBeInTheDocument();
   });
 
   it("isn't offered to people who can only read", async () => {

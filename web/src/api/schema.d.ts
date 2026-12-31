@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/list-columns/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose a list's columns for everyone who hasn't chosen their own, or go back to the ones that come with the web app. */
+        put: operations["ChooseDefaultListColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/mine": {
         parameters: {
             query?: never;
@@ -147,7 +164,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type. */
+        /** Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type. */
         get: operations["GetWorkItemReport"];
         put?: never;
         post?: never;
@@ -460,7 +477,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.<key>. */
+        /** Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.<key>. Days in q are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC. */
         get: operations["ListConfigurationItems"];
         put?: never;
         /** Create a configuration item of a concrete configuration item type. The type's rules run and its fields are validated. */
@@ -482,6 +499,23 @@ export interface paths {
         get: operations["GetConfigurationItem"];
         /** Replace a configuration item's fields (not its type). Requires If-Match. Retire items by setting status Retired. */
         put: operations["UpdateConfigurationItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed which fields of a configuration item and when, newest first. Page with 'before'. */
+        get: operations["GetConfigurationItemHistory"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -779,6 +813,40 @@ export interface paths {
         get: operations["ListSoftwareConfigurationItems"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/bulk-update/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of the chosen items, or of those the list's conditions match, a bulk update of this type can change. Changes nothing. */
+        post: operations["PreviewConfigurationItemBulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/items/bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the same fields on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. Items that refuse it are skipped and say why; the others still change. */
+        post: operations["BulkUpdateConfigurationItems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1995,6 +2063,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/list-columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The columns the caller chose for each list; null for the default ones, which are included. */
+        get: operations["GetMyListColumns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/list-columns/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the caller's columns for a list, or go back to the default ones. */
+        put: operations["ChooseMyListColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items": {
         parameters: {
             query?: never;
@@ -2002,7 +2104,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. */
+        /** Work items visible to the caller, newest first unless 'sort' says otherwise. Page with 'cursor'; narrow with a JSON Logic 'filter' or a text search 'q'. Days in 'q' are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC. */
         get: operations["ListWorkItems"];
         put?: never;
         /** Create a work item of any concrete work item type, including admin-derived types. */
@@ -2037,7 +2139,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). */
+        /** Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). Times are in the time zone the X-Time-Zone header names, else UTC. */
         get: operations["ExportWorkItems"];
         put?: never;
         post?: never;
@@ -2107,7 +2209,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown. */
+        /** Creation, changes and notes, newest first; 'show' narrows it to notes or changes. Without workitems.read_internal only status changes and public notes are shown. */
         get: operations["GetWorkItemTimeline"];
         put?: never;
         post?: never;
@@ -2232,6 +2334,40 @@ export interface paths {
         put?: never;
         /** Run a command on a work item, as an edit by you, with its note if you send one. Requires If-Match. */
         post: operations["RunWorkItemCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/bulk-update/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of the chosen work items, or of those a filter and search match, a bulk update of this type can change. Changes nothing. */
+        post: operations["PreviewWorkItemBulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the same fields on many work items (up to 200 unless the system settings say otherwise), each as an edit by you, with a note if you send one. Items that refuse it are skipped and say why; the others still change. */
+        post: operations["BulkUpdateWorkItems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3357,6 +3493,9 @@ export interface components {
             isActive: boolean;
             parentKey?: null | string;
         };
+        ChooseListColumnsRequest: {
+            columns: null | string[];
+        };
         CiBatchUpsertEntry: {
             externalId: string;
             item: components["schemas"]["CreateConfigurationItemRequest"];
@@ -3388,6 +3527,11 @@ export interface components {
             errors?: null | {
                 [key: string]: string[];
             };
+        };
+        CiBulkUpdateRequest: {
+            typeKey: string;
+            itemIds: string[];
+            patch: components["schemas"]["JsonObject"];
         };
         CiCommandDto: {
             /** Format: uuid */
@@ -3439,6 +3583,38 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        CiHistoryActorDto: {
+            kind: components["schemas"]["CiHistoryActorKind"];
+            /** Format: uuid */
+            personId: null | string;
+            displayName: string;
+        };
+        /** @enum {unknown} */
+        CiHistoryActorKind: "Person" | "Integration" | "System";
+        CiHistoryChangeDto: {
+            field: string;
+            old: unknown;
+            new: unknown;
+            oldDisplay: null | string;
+            newDisplay: null | string;
+            ruleKey: null | string;
+        };
+        CiHistoryEntryDto: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["CiHistoryEntryKind"];
+            /** Format: date-time */
+            occurredAt: string;
+            actor: components["schemas"]["CiHistoryActorDto"];
+            changes: components["schemas"]["CiHistoryChangeDto"][];
+        };
+        /** @enum {unknown} */
+        CiHistoryEntryKind: "Created" | "Changed";
+        CiHistoryPage: {
+            items: components["schemas"]["CiHistoryEntryDto"][];
+            /** Format: uuid */
+            nextBefore: null | string;
         };
         /** @enum {unknown} */
         CiImportOutcome: "Created" | "Existing" | "WouldCreate";
@@ -3511,8 +3687,28 @@ export interface components {
                 [key: string]: string;
             };
         };
+        ConfigurationItemListItemDto: {
+            /** Format: uuid */
+            id: string;
+            typeKey: string;
+            name: string;
+            status: components["schemas"]["CiStatus"];
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            description: null | string;
+            ownerGroup: null | components["schemas"]["CiGroupDto"];
+            ext: components["schemas"]["JsonObject"];
+            externalSource: null | string;
+            externalId: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            missingSince: null | string;
+        };
         ConfigurationItemPage: {
-            items: components["schemas"]["ConfigurationItemSummaryDto"][];
+            items: components["schemas"]["ConfigurationItemListItemDto"][];
             /** Format: uuid */
             nextBefore: null | string;
         };
@@ -4157,6 +4353,12 @@ export interface components {
             status: string;
             stateCategory: string;
         };
+        ListColumnsDto: {
+            workItems: null | string[];
+            configurationItems: null | string[];
+        };
+        /** @enum {unknown} */
+        ListKind: "WorkItems" | "ConfigurationItems";
         ListValueDto: {
             key: string;
             label: string;
@@ -4185,6 +4387,11 @@ export interface components {
             errors: {
                 [key: string]: string[];
             };
+        };
+        MyListColumnsDto: {
+            workItems: null | string[];
+            configurationItems: null | string[];
+            defaults: components["schemas"]["ListColumnsDto"];
         };
         NamedRefDto: {
             /** Format: uuid */
@@ -4419,6 +4626,10 @@ export interface components {
             kind: components["schemas"]["ActionKind"];
             effect: components["schemas"]["JsonObject"];
         };
+        PreviewCiBulkUpdateRequest: {
+            typeKey: string;
+            target: components["schemas"]["PreviewCiCommandRequest"];
+        };
         PreviewCiCommandRequest: {
             itemIds?: null | string[];
             type?: null | string;
@@ -4429,6 +4640,12 @@ export interface components {
             /** @default false */
             expiring: boolean;
             filter?: null | string;
+        };
+        PreviewWorkItemBulkUpdateRequest: {
+            typeKey: string;
+            workItemIds?: null | string[];
+            filter?: null | string;
+            q?: null | string;
         };
         PreviewWorkItemCommandRequest: {
             workItemIds?: null | string[];
@@ -4683,6 +4900,7 @@ export interface components {
             updatedAt: string;
             sort?: null | string;
             groupBy?: null | string;
+            columns?: null | string[];
         };
         SaveViewRequest: {
             name: string;
@@ -4690,6 +4908,7 @@ export interface components {
             search?: null | string;
             sort?: null | string;
             groupBy?: null | string;
+            columns?: null | string[];
         };
         SetClientPermissionsRequest: {
             permissions: null | string[];
@@ -4875,6 +5094,8 @@ export interface components {
         };
         /** @enum {unknown} */
         TimelineEntryKind: "Created" | "Changed" | "Note";
+        /** @enum {unknown} */
+        TimelineFilter: "All" | "Notes" | "Changes";
         TimelinePage: {
             items: components["schemas"]["TimelineEntryDto"][];
             /** Format: uuid */
@@ -5170,6 +5391,13 @@ export interface components {
             day: components["schemas"]["DayOfWeek"];
             start: string;
             end: string;
+        };
+        WorkItemBulkUpdateRequest: {
+            typeKey: string;
+            workItemIds: string[];
+            patch?: null | components["schemas"]["JsonObject"];
+            note?: null | string;
+            noteVisibility?: components["schemas"]["NoteVisibility"];
         };
         WorkItemCapabilities: {
             canUpdate: boolean;
@@ -5562,6 +5790,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChooseDefaultListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list: components["schemas"]["ListKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseListColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListColumnsDto"];
                 };
             };
             /** @description Bad Request */
@@ -6766,6 +7038,49 @@ export interface operations {
             };
         };
     };
+    GetConfigurationItemHistory: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiHistoryPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ImportConfigurationItems: {
         parameters: {
             query?: never;
@@ -7725,6 +8040,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoftwareDevicePage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewConfigurationItemBulkUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewCiBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BulkUpdateConfigurationItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiCommandRunResult"];
                 };
             };
             /** @description Bad Request */
@@ -12117,6 +12522,79 @@ export interface operations {
             };
         };
     };
+    GetMyListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListColumnsDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChooseMyListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list: components["schemas"]["ListKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseListColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListColumnsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListWorkItems: {
         parameters: {
             query?: {
@@ -12521,6 +12999,7 @@ export interface operations {
             query?: {
                 before?: string;
                 limit?: number;
+                show?: components["schemas"]["TimelineFilter"];
             };
             header?: never;
             path: {
@@ -12932,6 +13411,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewWorkItemBulkUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewWorkItemBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BulkUpdateWorkItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemBulkUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemCommandRunResult"];
                 };
             };
             /** @description Bad Request */

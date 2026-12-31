@@ -1,10 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { TimelineEntry } from "@/api/queries";
+import type { Field } from "@/forms/formRules";
 import { Timeline } from "./Timeline";
 import { displayValue, fieldLabel } from "./timelineText";
 
 const agent = { kind: "Person", personId: "0190f0a0-0000-7000-8000-0000000000aa", displayName: "Nina Agent", automationRule: null } as const;
+
+const field = (key: string, label: string, type = "Text", choices: { key: string; label: string }[] = []) => ({ key, label, type, choices }) as unknown as Field;
 
 const entries: TimelineEntry[] = [
   {
@@ -36,9 +39,11 @@ const entries: TimelineEntry[] = [
   { id: "1", kind: "Created", occurredAt: "2026-12-01T10:00:00Z", actor: agent, changes: [], note: null },
 ];
 
+vi.mock("@/api/queries", () => ({ usePerson: () => ({ data: { displayName: "Priya Patel" } }) }));
+
 describe("Timeline", () => {
   it("shows notes as text and changes with labels and resolved names", () => {
-    render(<Timeline entries={entries} extLabels={{ severity: "Severity" }} />);
+    render(<Timeline entries={entries} fields={[field("severity", "Severity")]} />);
 
     const items = within(screen.getByRole("list", { name: "Timeline" })).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("added an internal note");
@@ -57,21 +62,30 @@ describe("Timeline", () => {
       ...entries[2],
       changes: [change("status", "new", "New"), change("assigneeId", null), change("createdAt", "2026-12-01T10:00:00Z"), change("typeKey", "incident"), change("ext.seen_at", "2026-12-01T10:00:00+00:00")],
     };
-    render(<Timeline entries={[created]} extLabels={{ seen_at: "Seen at" }} />);
+    render(<Timeline entries={[created]} fields={[field("seen_at", "Seen at", "DateTime")]} />);
     expect(screen.getByText("Starting values").closest("details")).not.toHaveAttribute("open");
     expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["Status:", "Seen at:"]);
     expect(screen.queryByText(/2026-12-01T/)).not.toBeInTheDocument();
   });
 
+  it("shows admin fields the way the page does: choices by label and people by name", () => {
+    const change = (key: string, old: unknown, value: unknown) => ({ field: `ext.${key}`, old, new: value, oldDisplay: null, newDisplay: null, ruleKey: null });
+    const entry: TimelineEntry = { ...entries[1], changes: [change("env", null, "prod"), change("owner", "0190f0a0-0000-7000-8000-0000000000bb", null)] };
+    render(<Timeline entries={[entry]} fields={[field("env", "Environment", "Choice", [{ key: "prod", label: "Production" }]), field("owner", "Owner", "Person")]} />);
+    const lines = screen.getAllByRole("listitem").map((l) => l.textContent);
+    expect(lines).toContain("Environment: — → Production");
+    expect(lines).toContain("Owner: Priya Patel → —");
+  });
+
   it("skips entry kinds it doesn't know", () => {
     const future = { ...entries[2], id: "9", kind: "Linked" } as unknown as TimelineEntry;
-    render(<Timeline entries={[future, entries[2]]} extLabels={{}} />);
+    render(<Timeline entries={[future, entries[2]]} fields={[]} />);
     expect(screen.getAllByText("created this")).toHaveLength(1);
     expect(screen.queryByText("changed")).toBeNull();
   });
 
   it("says so when empty", () => {
-    render(<Timeline entries={[]} extLabels={{}} />);
+    render(<Timeline entries={[]} fields={[]} />);
     expect(screen.getByText("Nothing has happened yet.")).toBeInTheDocument();
   });
 });

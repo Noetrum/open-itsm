@@ -24,6 +24,8 @@ export interface ListSearch {
   sort?: string;
   /** Splits the list by this field. */
   group?: GroupField;
+  /** Field paths separated by commas; the person's own columns when absent. */
+  columns?: string;
 }
 
 const isSort = (value: unknown): value is string => typeof value === "string" && sortableFields.some((f) => value === f || value === `-${f}`);
@@ -32,7 +34,7 @@ const isGroup = (value: unknown): value is GroupField => groupOptions.some((o) =
 
 /** Reads the address, leaving out what isn't usable. The router parses values that look like JSON, hence the conversions. */
 export function readListSearch(search: Record<string, unknown>): ListSearch {
-  const { filter, q, view, sort, group } = search;
+  const { filter, q, view, sort, group, columns } = search;
   const filterText = typeof filter === "string" ? filter : typeof filter === "object" && filter !== null ? JSON.stringify(filter) : undefined;
   return {
     ...(filterText ? { filter: filterText } : {}),
@@ -40,6 +42,7 @@ export function readListSearch(search: Record<string, unknown>): ListSearch {
     ...(typeof view === "string" && view !== "" ? { view } : {}),
     ...(isSort(sort) ? { sort } : {}),
     ...(isGroup(group) ? { group } : {}),
+    ...(typeof columns === "string" && /^[\w.-]+(,[\w.-]+)*$/.test(columns) ? { columns } : {}),
   };
 }
 

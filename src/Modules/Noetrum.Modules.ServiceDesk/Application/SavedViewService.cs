@@ -12,10 +12,11 @@ namespace Noetrum.Modules.ServiceDesk.Application;
 /// <param name="Search">Text for the list's <c>q</c> parameter, if any.</param>
 /// <param name="Sort">The list's <c>sort</c> parameter; null for its default order.</param>
 /// <param name="GroupBy">A field for the <c>by</c> parameter of the list's groups; null when the list isn't grouped.</param>
-public sealed record SavedViewDto(Guid Id, string Name, string Filter, string? Search, DateTimeOffset UpdatedAt, string? Sort = null, string? GroupBy = null);
+/// <param name="Columns">Field paths in order, at most 30; null when the view shows the person's usual columns.</param>
+public sealed record SavedViewDto(Guid Id, string Name, string Filter, string? Search, DateTimeOffset UpdatedAt, string? Sort = null, string? GroupBy = null, IReadOnlyList<string>? Columns = null);
 
 /// <inheritdoc cref="SavedViewDto"/>
-public sealed record SaveViewRequest(string Name, string Filter, string? Search = null, string? Sort = null, string? GroupBy = null);
+public sealed record SaveViewRequest(string Name, string Filter, string? Search = null, string? Sort = null, string? GroupBy = null, IReadOnlyList<string>? Columns = null);
 
 /// <summary>
 /// Personal saved views of the work item list. Views belong to the signed-in person and are invisible to everyone
@@ -37,7 +38,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
         return await db.SavedViews.AsNoTracking()
             .Where(v => v.OwnerId == owner)
             .OrderBy(v => v.Name)
-            .Select(v => new SavedViewDto(v.Id, v.Name, v.Filter, v.Search, v.UpdatedAt, v.Sort, v.GroupBy))
+            .Select(v => new SavedViewDto(v.Id, v.Name, v.Filter, v.Search, v.UpdatedAt, v.Sort, v.GroupBy, ListColumns.Split(v.Columns)))
             .ToListAsync(cancellationToken);
     }
 
@@ -61,7 +62,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
         }
 
         var now = timeProvider.GetUtcNow();
-        var view = new SavedView(OrderedIds.Next(now), owner, request.Name.Trim(), request.Filter, Normalize(request.Search), now, Normalize(request.Sort), Normalize(request.GroupBy));
+        var view = new SavedView(OrderedIds.Next(now), owner, request.Name.Trim(), request.Filter, Normalize(request.Search), now, Normalize(request.Sort), Normalize(request.GroupBy), ListColumns.Join(request.Columns));
         db.SavedViews.Add(view);
         if (await SaveAsync(view.Name, cancellationToken) is { } conflict)
         {
@@ -92,7 +93,7 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
             return invalid;
         }
 
-        view.Replace(request.Name.Trim(), request.Filter, Normalize(request.Search), Normalize(request.Sort), Normalize(request.GroupBy), timeProvider.GetUtcNow());
+        view.Replace(request.Name.Trim(), request.Filter, Normalize(request.Search), Normalize(request.Sort), Normalize(request.GroupBy), ListColumns.Join(request.Columns), timeProvider.GetUtcNow());
         if (await SaveAsync(view.Name, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -152,12 +153,17 @@ public sealed partial class SavedViewService(ServiceDeskDbContext db, ICurrentPe
             errors["groupBy"] = [$"Group by {string.Join(", ", WorkItemService.GroupFields)}."];
         }
 
+        if (ListColumns.Problem(request.Columns) is { } columnsProblem)
+        {
+            errors["columns"] = [columnsProblem];
+        }
+
         return errors.Count > 0 ? WorkItemError.Invalid(errors) : null;
     }
 
     private static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    private static SavedViewDto ToDto(SavedView view) => new(view.Id, view.Name, view.Filter, view.Search, view.UpdatedAt, view.Sort, view.GroupBy);
+    private static SavedViewDto ToDto(SavedView view) => new(view.Id, view.Name, view.Filter, view.Search, view.UpdatedAt, view.Sort, view.GroupBy, ListColumns.Split(view.Columns));
 
     private async Task<Guid?> OwnerIdAsync(CancellationToken cancellationToken) =>
         await currentPerson.GetAsync(cancellationToken) is { Kind: PersonKind.Person } person ? person.Id : null;

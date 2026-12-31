@@ -1,11 +1,14 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import type { WorkItem } from "@/api/client";
-import { useWorkItemSlas, type ListedSlas } from "@/api/queries";
+import type { ResolvedType, WorkItem } from "@/api/client";
+import { useTypesByKey, useWorkItemSlas, type ListedSlas } from "@/api/queries";
 import { RelativeTime } from "@/lib/RelativeTime";
+import { Clamped, FieldCell } from "@/listColumns/FieldCell";
+import { columnLabel, fieldColumns, isBuiltIn, workItemColumns } from "@/listColumns/listColumns";
 import { SlaBadge } from "@/sla/SlaTimers";
+import { itilValuesOf } from "@/workItems/itilModel";
 import { sortableFields, type SortField } from "@/workItems/listSearch";
 import { useTypeName } from "@/workItems/useTypeNames";
 import { PriorityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
@@ -28,32 +31,47 @@ function SlaCell({ id }: { id: string }) {
 
 const column = createColumnHelper<WorkItem>();
 
-const columns = [
-  column.accessor("number", {
-    header: "Number",
-    cell: (info) => (
-      <Link to="/work-items/$id" params={{ id: info.row.original.id }} className="font-mono whitespace-nowrap text-primary underline-offset-4 hover:underline">
-        {info.getValue()}
-      </Link>
-    ),
-  }),
-  column.accessor("title", {
-    header: "Title",
-    cell: (info) => (
-      // The number is the link people tab to and hear; this one is a bigger target for the mouse.
-      <Link to="/work-items/$id" params={{ id: info.row.original.id }} tabIndex={-1} title={info.getValue()} className="line-clamp-2 min-w-48 font-medium break-words underline-offset-4 hover:underline">
-        {info.getValue()}
-      </Link>
-    ),
-  }),
-  column.accessor("typeKey", { header: "Type", cell: (info) => <TypeName typeKey={info.getValue()} /> }),
-  column.accessor("statusLabel", { header: "Status", cell: (info) => <StatusBadge label={info.getValue()} stateCategory={info.row.original.stateCategory} /> }),
-  column.accessor("priority", { header: "Priority", cell: (info) => <PriorityBadge priority={info.getValue()} /> }),
-  column.display({ id: "sla", header: "SLA", cell: (info) => <SlaCell id={info.row.id} /> }),
-  column.accessor((item) => item.assignmentGroup?.name ?? "—", { id: "group", header: "Group" }),
-  column.accessor((item) => item.assignee?.displayName ?? "—", { id: "assignee", header: "Assignee" }),
-  column.accessor("updatedAt", { header: "Updated", cell: (info) => <RelativeTime iso={info.getValue()} /> }),
-];
+const builtInCells: Readonly<Record<string, (item: WorkItem) => React.ReactNode>> = {
+  number: (item) => (
+    <Link to="/work-items/$id" params={{ id: item.id }} className="font-mono whitespace-nowrap text-primary underline-offset-4 hover:underline">
+      {item.number}
+    </Link>
+  ),
+  title: (item) => (
+    // The number is the link people tab to and hear; this one is a bigger target for the mouse.
+    <Link to="/work-items/$id" params={{ id: item.id }} tabIndex={-1} title={item.title} className="line-clamp-2 min-w-48 font-medium break-words underline-offset-4 hover:underline">
+      {item.title}
+    </Link>
+  ),
+  typeKey: (item) => <TypeName typeKey={item.typeKey} />,
+  status: (item) => <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />,
+  priority: (item) => <PriorityBadge priority={item.priority} />,
+  sla: (item) => <SlaCell id={item.id} />,
+  assignmentGroupId: (item) => item.assignmentGroup?.name ?? "—",
+  assigneeId: (item) => item.assignee?.displayName ?? "—",
+  updatedAt: (item) => <RelativeTime iso={item.updatedAt} />,
+  stateCategory: (item) => item.stateCategory,
+  requesterId: (item) => item.requester.displayName,
+  createdById: (item) => item.createdBy.displayName,
+  createdAt: (item) => <RelativeTime iso={item.createdAt} />,
+  resolvedAt: (item) => (item.resolvedAt ? <RelativeTime iso={item.resolvedAt} /> : "—"),
+  closedAt: (item) => (item.closedAt ? <RelativeTime iso={item.closedAt} /> : "—"),
+  description: (item) => <Clamped>{item.description ?? "—"}</Clamped>,
+  // The item names the person; the type's field only knows an id.
+  requestedForId: (item) => item.itil.requestedFor?.displayName ?? "—",
+};
+
+const tableColumns = (keys: readonly string[], types: readonly ResolvedType[]) => {
+  const known = [...workItemColumns.builtIn, ...fieldColumns(types)];
+  return keys.map((key) =>
+    column.display({
+      id: key,
+      header: columnLabel(key, known),
+      cell: ({ row: { original: item } }) =>
+        Object.hasOwn(builtInCells, key) ? builtInCells[key](item) : <FieldCell path={key} type={types.find((t) => t.key === item.typeKey)} ext={item.ext} core={itilValuesOf(item)} />,
+    }),
+  );
+};
 
 interface SortHeaderProps {
   field: SortField;
@@ -77,6 +95,8 @@ function SortHeader({ field, label, sort, onSort }: SortHeaderProps) {
 
 interface WorkItemsTableProps {
   items: WorkItem[];
+  /** Field paths in order; the default columns when left out. */
+  columns?: readonly string[];
   sort?: string;
   /** Makes the columns the server can sort by clickable. */
   onSort?: (field: SortField) => void;
@@ -86,12 +106,15 @@ interface WorkItemsTableProps {
   tickAllLabel?: string;
 }
 
-export function WorkItemsTable({ items, sort, onSort, selection, tickAllLabel = "Select every work item shown" }: WorkItemsTableProps) {
+export function WorkItemsTable({ items, columns: keys = workItemColumns.defaults, sort, onSort, selection, tickAllLabel = "Select every work item shown" }: WorkItemsTableProps) {
+  // Only fields that come with a type need its definition.
+  const types = useTypesByKey(keys.every((key) => isBuiltIn(workItemColumns, key)) ? [] : items.map((item) => item.typeKey));
+  const columns = useMemo(() => tableColumns(keys, types), [keys, types]);
   // The React Compiler isn't enabled, so this hook's non-memoizable return value is fine here.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({ data: items, columns, getCoreRowModel: getCoreRowModel(), getRowId: (item) => item.id });
 
-  const slas = useWorkItemSlas(items.map((item) => item.id));
+  const slas = useWorkItemSlas(keys.includes("sla") ? items.map((item) => item.id) : []);
 
   const ticked = selection ? items.filter((item) => selection.ids.has(item.id)).length : 0;
   const toggle = (id: string) => {

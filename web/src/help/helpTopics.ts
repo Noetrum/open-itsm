@@ -21,6 +21,7 @@ export const helpTopics = {
   webhooks: "integrations.md#webhooks",
   types: "configuration.md#types",
   valueLists: "configuration.md#value-lists",
+  listColumns: "configuration.md#list-columns",
   lifecycles: "configuration.md#lifecycles",
   rules: "configuration.md#rules",
   commands: "configuration.md#commands",

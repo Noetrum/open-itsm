@@ -39,12 +39,30 @@ public sealed record ConfigurationItemDto(
     IReadOnlyList<CiSourceDto> Sources,
     IReadOnlyDictionary<string, string> FieldSources);
 
-/// <summary>A configuration item in a list: everything but its extension fields.</summary>
+/// <summary>A configuration item another record refers to, in short.</summary>
 /// <param name="LastSeenAt">When the owning integration's sync last sent it; null for items no sync manages.</param>
 public sealed record ConfigurationItemSummaryDto(Guid Id, string TypeKey, string Name, CiStatus Status, DateTimeOffset UpdatedAt, DateTimeOffset? LastSeenAt);
 
+/// <summary>A configuration item in the list, with what its columns can show.</summary>
+/// <param name="LastSeenAt">When the owning integration's sync last sent it; null for items no sync manages.</param>
+/// <param name="MissingSince">When a complete sync first came without it; null while it's still reported.</param>
+public sealed record ConfigurationItemListItemDto(
+    Guid Id,
+    string TypeKey,
+    string Name,
+    CiStatus Status,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? LastSeenAt,
+    string? Description,
+    CiGroupDto? OwnerGroup,
+    JsonObject Ext,
+    string? ExternalSource,
+    string? ExternalId,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? MissingSince);
+
 /// <param name="NextBefore">Pass as <c>before</c> for the next page; <c>null</c> on the last page and for searches.</param>
-public sealed record ConfigurationItemPage(IReadOnlyList<ConfigurationItemSummaryDto> Items, Guid? NextBefore);
+public sealed record ConfigurationItemPage(IReadOnlyList<ConfigurationItemListItemDto> Items, Guid? NextBefore);
 
 /// <param name="Status">Defaults to Active.</param>
 public sealed record CreateConfigurationItemRequest(string? TypeKey, string? Name, string? Description, CiStatus? Status, Guid? OwnerGroupId, JsonObject? Ext);

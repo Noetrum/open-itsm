@@ -80,6 +80,20 @@ internal static class CiCommandEndpoints
         return result.Value is { } preview ? TypedResults.Ok(preview) : ToProblem<Ok<CiCommandPreview>>(result.Error);
     }
 
+    public static async Task<Results<Ok<CiCommandPreview>, ValidationProblem, ProblemHttpResult>> PreviewBulkUpdate(
+        PreviewCiBulkUpdateRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.PreviewBulkUpdateAsync(request, cancellationToken);
+        return result.Value is { } preview ? TypedResults.Ok(preview) : ToProblem<Ok<CiCommandPreview>>(result.Error);
+    }
+
+    public static async Task<Results<Ok<CiCommandRunResult>, ValidationProblem, ProblemHttpResult>> BulkUpdate(
+        CiBulkUpdateRequest request, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.BulkUpdateAsync(request, cancellationToken);
+        return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<CiCommandRunResult>>(result.Error);
+    }
+
     public static async Task<Results<Ok<CiCommandRunResult>, ValidationProblem, ProblemHttpResult>> RunOnMany(
         string key, RunCiCommandRequest request, CmdbService service, CancellationToken cancellationToken)
     {

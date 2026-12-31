@@ -255,4 +255,71 @@ public sealed class WorkItemCommandRunsTests : IClassFixture<PostgresFixture>, I
 
         Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PostAsync($"{Commands}/{command.Key}/preview", new { workItemIds = new[] { Guid.NewGuid() }, q = "x" })).StatusCode);
     }
+
+    private const string BulkUpdate = "/api/v1/work-items/bulk-update";
+
+    [Fact]
+    public async Task A_bulk_update_sets_any_fields_on_what_a_search_matches_without_a_command()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var first = await CreateItemAsync(type, "First");
+        var second = await CreateItemAsync(type, "Second");
+        var other = await CreateItemAsync("incident", "Another type");
+        var filter = $$"""{"==":[{"var":"typeKey"},"{{type}}"]}""";
+
+        var preview = await ReadAsync<WorkItemCommandPreview>(await DeskManager.PostAsync($"{BulkUpdate}/preview", new { typeKey = "incident", filter }));
+        Assert.Equal([second.Id, first.Id], preview.Items.Select(i => i.Id));
+
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(BulkUpdate, new
+        {
+            typeKey = type,
+            workItemIds = new[] { first.Id, second.Id, other.Id },
+            patch = new { priority = 1, title = "Mail outage", description = "Same cause." },
+            note = " Merged into one. ",
+        }));
+        Assert.Equal((2, 1), (run.Applied, run.Skipped));
+        var changed = await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{second.Id}");
+        Assert.Equal((1, "Mail outage", "Same cause."), (changed.Priority, changed.Title, changed.Description));
+        Assert.Equal(1, await NoteCountAsync(DeskManager, first.Id));
+        Assert.Equal("Another type", (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{other.Id}")).Title);
+        Assert.DoesNotContain(await ConfigAdmin.GetJsonAsync<List<WorkItemCommandDto>>(Commands), c => c.Key == "bulk_update");
+
+        // A note alone is an update too.
+        Assert.Equal(1, (await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = new[] { first.Id }, note = "Again." }))).Applied);
+    }
+
+    [Fact]
+    public async Task A_bulk_update_is_refused_like_an_edit_would_be()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var item = await CreateItemAsync(type);
+        var ids = new[] { item.Id };
+        var patch = new { priority = 1 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await Requester.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = ids, patch })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Requester.PostAsync($"{BulkUpdate}/preview", new { typeKey = type, workItemIds = ids })).StatusCode);
+
+        // Being allowed to edit isn't enough.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = ids, patch })).StatusCode);
+
+        foreach (var bad in new object[]
+        {
+            new { typeKey = "server", workItemIds = ids, patch },
+            new { typeKey = type, workItemIds = ids },
+            new { typeKey = type, workItemIds = ids, patch = new { number = 7 } },
+            new { typeKey = type, workItemIds = Array.Empty<Guid>(), patch },
+            new { typeKey = type, workItemIds = Enumerable.Range(0, 201).Select(_ => Guid.NewGuid()).ToArray(), patch },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PostAsync(BulkUpdate, bad)).StatusCode);
+        }
+
+        // Values are checked against each item, which is skipped whole.
+        var run = await ReadAsync<WorkItemCommandRunResult>(
+            await DeskManager.PostAsync(BulkUpdate, new { typeKey = type, workItemIds = ids, patch = new { title = "", priority = 1 }, note = "Not posted." }));
+        Assert.Equal((0, 1), (run.Applied, run.Skipped));
+        Assert.Equal(0, await NoteCountAsync(DeskManager, item.Id));
+        Assert.Equal(item.Priority, (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Priority);
+    }
 }

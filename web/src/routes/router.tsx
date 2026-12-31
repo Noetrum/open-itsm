@@ -44,6 +44,7 @@ import {
   PersonPage,
   PortalArticlePage,
   PortalPage,
+  ListColumnsPage,
   SettingsPage,
   NewSlaCalendarPage,
   SlaCalendarPage,
@@ -448,6 +449,8 @@ const typeRoute = createRoute({
   },
 });
 
+const listColumnsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/list-columns", component: ListColumnsPage });
+
 const valueListsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: ValueListsPage });
 
 const newValueListRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists/new", component: NewValueListPage });
@@ -520,6 +523,7 @@ export const router = createRouter({
     typesRoute,
     newTypeRoute,
     typeRoute,
+    listColumnsRoute,
     valueListsRoute,
     newValueListRoute,
     valueListRoute,

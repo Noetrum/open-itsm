@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useMyCiCommands, usePreviewCiCommand, useRunCiCommandOnMany, type CiListQuery } from "@/api/queries";
+import { useBulkUpdateCis, useMyCiCommands, usePreviewCiBulkUpdate, usePreviewCiCommand, useRunCiCommandOnMany, useTypes, type CiListQuery } from "@/api/queries";
 import { BulkCommandPanel } from "@/workItemCommands/BulkCommandPanel";
 import { useTypeName } from "@/workItems/useTypeNames";
 
 interface CiBulkCommandsProps {
+  /** Sets fields chosen now on items of this type to begin with, instead of running a command. */
+  updateType?: string;
   /** The ticked items. */
   selected: readonly string[];
   /** What the list is narrowed to, for running on everything it matches. */
@@ -12,11 +14,17 @@ interface CiBulkCommandsProps {
   onClose: () => void;
 }
 
-/** Runs a command on many configuration items. */
-export function CiBulkCommands({ query, ...panel }: CiBulkCommandsProps) {
-  const commands = useMyCiCommands();
-  const preview = usePreviewCiCommand();
-  const run = useRunCiCommandOnMany();
+/** Runs a command, or a one-off update, on many configuration items. */
+export function CiBulkCommands({ updateType, query, ...panel }: CiBulkCommandsProps) {
+  const updating = updateType !== undefined;
+  const commands = useMyCiCommands({ enabled: !updating });
+  const types = useTypes();
+  const previewCommand = usePreviewCiCommand();
+  const runCommand = useRunCiCommandOnMany();
+  const previewUpdate = usePreviewCiBulkUpdate();
+  const runUpdate = useBulkUpdateCis();
+  const preview = updating ? previewUpdate : previewCommand;
+  const run = updating ? runUpdate : runCommand;
   const typeName = useTypeName();
   const synced = preview.data?.items.filter((i) => i.isSynced).length ?? 0;
   return (
@@ -25,6 +33,7 @@ export function CiBulkCommands({ query, ...panel }: CiBulkCommandsProps) {
       noun="configuration item"
       plural="configuration items"
       commands={commands.data}
+      update={updating ? { types: (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), initialType: updateType, withNote: false } : undefined}
       preview={{
         ...preview,
         data: preview.data && {
@@ -32,7 +41,10 @@ export function CiBulkCommands({ query, ...panel }: CiBulkCommandsProps) {
           items: preview.data.items.map((i) => ({ id: i.id, label: `${i.name} (${typeName(i.typeKey)}${i.isSynced ? ", synced" : ""})` })),
           warning: synced === 0 ? undefined : `${synced} of them ${synced === 1 ? "is" : "are"} synced by an integration, whose next sync can replace the change.`,
         },
-        start: (key, ids, onSuccess) => preview.mutate({ key, target: ids ?? query }, { onSuccess }),
+        start: ({ key, typeKey }, ids, onSuccess) => {
+          if (updating) previewUpdate.mutate({ typeKey, target: ids ?? query }, { onSuccess });
+          else previewCommand.mutate({ key, target: ids ?? query }, { onSuccess });
+        },
       }}
       run={{
         ...run,
@@ -50,7 +62,10 @@ export function CiBulkCommands({ query, ...panel }: CiBulkCommandsProps) {
               ),
           })),
         },
-        start: (key, itemIds, _note, onSuccess) => run.mutate({ key, itemIds }, { onSuccess }),
+        start: ({ key, typeKey, patch }, itemIds, _note, onSuccess) => {
+          if (updating) runUpdate.mutate({ typeKey, itemIds, patch }, { onSuccess });
+          else runCommand.mutate({ key, itemIds }, { onSuccess });
+        },
       }}
     />
   );

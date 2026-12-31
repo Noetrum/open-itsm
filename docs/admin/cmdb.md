@@ -70,6 +70,16 @@ its fields, such as *Memory is at least 64* or *Warranty expires is in the next 
 nested and/or groups, or edit the search as JSON. It starts from the simple filters you had. The page's address holds
 the search, so you can bookmark it or send the link to a colleague.
 
+The search box also takes conditions on any field, including your own: `manufacturer:apple`, `type:server -status:retired` or
+`warranty_expires_on:+30d`. **Search tips** on the page has examples, and the README's
+[Searching by field](../../README.md#searching-by-field) lists everything.
+
+## Choosing columns
+
+**Columns** above the list adds, removes and reorders what it shows: support group, description, any custom field and more. Fields
+come from the types in the list, so filter by a type to see its own. Everyone sets their own columns, and **Reset columns** goes
+back to the default ones, which a Configuration Admin can [change for everyone](configuration.md#list-columns). The Work items page works the same way, and a saved view there can keep its own columns.
+
 ## Changing many items at once
 
 **Commands** are one-click edits, such as *Retire* or *Hand to the server team*. A Configuration Admin defines them on
@@ -85,6 +95,20 @@ limit them to roles. CMDB Managers run them from an item's page, or on many item
 Every item is edited as you, with its type's rules, and shows in the audit log like any edit. Items that refuse the
 command are skipped and listed with the reason. A run changes at most 200 items
 ([a setting](installation.md#settings-changed-in-the-app)).
+
+## Bulk update
+
+To set fields on many items once, without defining a command, search for them and select **Bulk update**. Choose the type,
+which decides the fields on offer, add the fields and their values (or tick **Clear this field**), and select **Check** to see what
+would change before confirming. It needs `cmdb.bulk_update` besides `cmdb.manage`; CMDB Managers have both. The limit and the handling of refused and synced items are those of commands.
+
+## History
+
+Each item's page ends with its history: who changed which fields, from what to what, and when, including changes made by a
+sync. Agents, Team Leads, Service Desk Managers, CMDB Managers and Auditors see it; to show it to others, add `cmdb.read_history` to a
+[custom role](access.md). Relationships, linked tickets and "last seen" times aren't in it; Auditors find
+relationship and link changes in the audit log. A ticket's page shows its history on the timeline, where **Notes** and
+**History** show only one or the other.
 
 ## Relationships
 
@@ -120,7 +144,7 @@ A date field you add to your own type under one of these keys (such as `expires_
   neither can't be reminded about, so keep one of them filled in. Someone named as an owner sees the item's name and
   date in the reminder, but needs `cmdb.read` (such as the Agent role) to open it.
 - **When:** 30 days before the date, again a week before, and once after it has passed. Change the 30 days, or turn
-  reminders off with 0, under **Admin → Settings**. Dates are compared in UTC. A renewed item, with a new date, starts
+  reminders off with 0, under **Admin → Settings**. Reminders go by the date in UTC; the list's **Expiring soon** goes by your own. A renewed item, with a new date, starts
   again.
 - **How:** everything due for the same person or group on the same check arrives as one notification, in the app and
   by email if they haven't muted it.

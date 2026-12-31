@@ -1,11 +1,16 @@
-import { Download, SearchX, SlidersHorizontal, Terminal, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { exportWorkItems, useDeleteView, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
+import { Download, PencilLine, SearchX, SlidersHorizontal, Terminal, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { exportWorkItems, useChooseListColumns, useDeleteView, useListColumns, useMe, useMyPerson, useMyWorkItemCommands, useSavedViews, useSaveView, useWorkItems, type SavedView } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input, Select } from "@/components/ui/input";
 import { QueryBuilder } from "@/search/QueryBuilder";
+import { listError, nothingMatches } from "@/search/searchText";
+import { SearchTips } from "@/search/SearchTips";
+import { toLocalInput } from "@/forms/localDateTime";
 import { useResetKey } from "@/lib/useResetKey";
+import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
+import { shownColumns, workItemColumns } from "@/listColumns/listColumns";
 import { BulkCommands } from "@/workItems/BulkCommands";
 import { GroupedWorkItems } from "@/workItems/GroupedWorkItems";
 import { groupOptions, nextSort, readListSearch, rememberListSearch, type GroupField, type ListSearch } from "@/workItems/listSearch";
@@ -40,7 +45,7 @@ function ExportButton({ filter, search, sort }: { filter: string | undefined; se
               const url = URL.createObjectURL(blob);
               const link = document.createElement("a");
               link.href = url;
-              link.download = `work-items-${new Date().toISOString().slice(0, 10)}.csv`;
+              link.download = `work-items-${toLocalInput(new Date().toISOString()).slice(0, 10)}.csv`;
               link.click();
               setTimeout(() => URL.revokeObjectURL(url), 60_000);
             })
@@ -71,6 +76,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const meId = me.data?.id;
   const views = useSavedViews();
   const saveView = useSaveView();
+  const chosenColumns = useListColumns();
+  const chooseColumns = useChooseListColumns();
   const deleteView = useDeleteView();
 
   const { filter, q: search = "", view: viewId = "", sort, group } = address;
@@ -94,6 +101,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const account = useMe();
   const canUpdate = account.data?.permissions.some((p) => p.permission === "workitems.update") ?? false;
+  const canBulkUpdate = canUpdate && (account.data?.permissions.some((p) => p.permission === "workitems.bulk_update") ?? false);
   const commands = useMyWorkItemCommands({ enabled: canUpdate });
   const canRunCommands = canUpdate && (commands.data?.length ?? 0) > 0;
   // Ticks and an open command belong to the search they were made on: another one must not inherit them.
@@ -102,20 +110,32 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
   // Groups load their own items, so there the ticks themselves are all there is to go by.
   const ticked = group ? [...tickedIds] : items.filter((item) => tickedIds.has(item.id)).map((item) => item.id);
-  const selection = canRunCommands ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
-  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
-  const commandOpen = canRunCommands && commandOpenOn === listKey;
+  const selection = canBulkUpdate || canRunCommands ? { ids: tickedIds, onChange: (ids: ReadonlySet<string>) => setTicks({ on: listKey, ids }) } : undefined;
+  const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
+  const openBulk = bulkOpen?.on === listKey && (bulkOpen.what === "update" ? canBulkUpdate : canRunCommands) ? bulkOpen.what : null;
+  const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
+  const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
   const selected = views.data?.find((v) => v.id === viewId);
+  const ownColumns = chosenColumns.data?.workItems;
+  const defaultColumns = chosenColumns.data?.defaults.workItems;
+  const columns = useMemo(() => shownColumns(workItemColumns, address.columns?.split(","), ownColumns, defaultColumns), [address.columns, ownColumns, defaultColumns]);
+  const columnTypes = [...(criteria.coreType ? [criteria.coreType] : []), ...items.map((item) => item.typeKey)];
   const savedFilter = filter ?? everything;
-  const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null));
+  const changed = selected !== undefined && (savedFilter !== selected.filter || (search || null) !== (selected.search ?? null) || (sort ?? null) !== (selected.sort ?? null) || (group ?? null) !== (selected.groupBy ?? null) || (address.columns ?? null) !== (selected.columns?.join(",") ?? null));
   /** The list as it is now, for saving. */
-  const layout = { filter: savedFilter, search: search || null, sort: sort ?? null, groupBy: group ?? null };
+  const layout = { filter: savedFilter, search: search || null, sort: sort ?? null, groupBy: group ?? null, columns: address.columns?.split(",") ?? null };
   const mutationError = saveView.error ?? deleteView.error;
 
   function change(patch: Partial<ListSearch>) {
     const next = { ...address, ...patch };
     // Absent rather than empty, so the address stays short.
     onSearchChange(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined && value !== "")));
+  }
+
+  /** A view's columns change with the view, and are kept by updating it; without one they're the person's own. */
+  function changeColumns(next: readonly string[] | null) {
+    if (selected || address.columns) change({ columns: next?.join(",") });
+    else chooseColumns.mutate({ list: "WorkItems", columns: next });
   }
 
   function update(patch: Partial<ViewCriteria>) {
@@ -140,8 +160,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
     setBuilderOpenAt(null);
     const wanted = view?.filter === everything ? undefined : view?.filter;
     // Read like an address, so a value this version doesn't know is left out.
-    const { sort, group } = readListSearch({ sort: view?.sort, group: view?.groupBy });
-    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined, sort, group });
+    const { sort, group, columns } = readListSearch({ sort: view?.sort, group: view?.groupBy, columns: view?.columns?.join(",") });
+    change({ view: view?.id, filter: wanted, q: view?.search ?? undefined, sort, group, columns });
   }
 
   function showSimple() {
@@ -170,7 +190,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
 
   function clearFilters() {
     setBuilderOpenAt(null);
-    change({ filter: undefined, q: undefined, view: undefined });
+    change({ filter: undefined, q: undefined, view: undefined, columns: undefined });
   }
 
   const chips = [
@@ -189,10 +209,16 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         title="Work items"
         actions={
           <>
+            {canBulkUpdate && (
+              <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
+                <PencilLine aria-hidden="true" />
+                Bulk update{selectedCount}
+              </Button>
+            )}
             {canRunCommands && (
-              <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
+              <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
                 <Terminal aria-hidden="true" />
-                Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
+                Run a command{selectedCount}
               </Button>
             )}
             <ExportButton filter={filter} search={search || undefined} sort={sort} />
@@ -202,7 +228,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       />
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-background p-3 shadow-sm">
-        <SearchBox key={searchKey} initial={search} onSearch={runSearch} />
+        <SearchBox key={searchKey} initial={search} onSearch={runSearch} placeholder="Words, INC000123 or type:incident" />
         <div className="grid gap-1.5">
           <Label htmlFor="view">View</Label>
           <Select id="view" value={viewId} onChange={(e) => apply(views.data?.find((v) => v.id === e.target.value))}>
@@ -293,6 +319,15 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
+          <ColumnsMenu
+            set={workItemColumns}
+            columns={columns}
+            // A grouped list loads its items group by group, so there the usual types stand in for them.
+            typeKeys={columnTypes.length > 0 ? columnTypes : coreTypeOptions.map((o) => o.key)}
+            onChange={changeColumns}
+            note={selected ? `These are the columns of “${selected.name}”. Update the view to keep changes.` : address.columns ? "These columns came with the link. Reset them to see your own." : undefined}
+            error={chooseColumns.error?.message}
+          />
           <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setBuilderOpenAt(builderKey)}>
             {advanced ? "Simple filters" : "Advanced search"}
           </Button>
@@ -335,6 +370,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </div>
       </div>
 
+      <SearchTips family="WorkItem" />
+
       {!advanced && chips.length > 0 && (
         <div role="group" aria-label="Active filters" className="flex flex-wrap items-center gap-2">
           {chips.map((chip) => (
@@ -370,23 +407,24 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         </p>
       )}
 
-      {commandOpen && (
+      {openBulk && (
         <BulkCommands
-          key={listKey}
+          key={`${openBulk} ${listKey}`}
+          updateType={openBulk === "update" ? criteria.coreType || "work_item" : undefined}
           selected={ticked}
           filter={filter}
           search={search || undefined}
           onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
-          onClose={() => setCommandOpenOn(null)}
+          onClose={() => setBulkOpen(null)}
         />
       )}
 
       {group ? (
-        <GroupedWorkItems by={group} filter={filter} search={search || undefined} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} selection={selection} />
+        <GroupedWorkItems by={group} columns={columns} filter={filter} search={search || undefined} sort={sort} onSort={(field) => change({ sort: nextSort(sort, field) })} selection={selection} />
       ) : query.isPending ? (
         <Loading rows={8} />
       ) : query.isError ? (
-        <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
+        <ErrorMessage onRetry={() => void query.refetch()}>{listError(query.error)}</ErrorMessage>
       ) : (
         <div aria-busy={query.isPlaceholderData} className={query.isPlaceholderData ? "grid gap-4 opacity-60" : "grid gap-4"}>
           {items.length === 0 ? (
@@ -400,11 +438,12 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
                 )
               }
             >
-              {search ? `Nothing matches "${search}".` : narrowed ? "No work items match these filters." : "No work items yet."}
+              {search ? nothingMatches(search) : narrowed ? "No work items match these filters." : "No work items yet."}
             </EmptyState>
           ) : (
             <WorkItemsTable
               items={items}
+              columns={columns}
               sort={sort}
               onSort={(field) => change({ sort: nextSort(sort, field) })}
               selection={selection}

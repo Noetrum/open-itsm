@@ -72,6 +72,16 @@ public sealed class CmdbCommandsTests : IClassFixture<PostgresFixture>, IDisposa
     private async Task<ConfigurationItemDto> CreateItemAsync(string type, string name, object? ext = null) =>
         await ReadAsync<ConfigurationItemDto>(await Manager.PostAsync(Items, new { typeKey = type, name, description = "As it was.", ext }), HttpStatusCode.Created);
 
+    /// <summary>Someone whose only role holds just this permission.</summary>
+    private async Task<ApiClient> HolderOfAsync(string permission)
+    {
+        var holder = new ApiClient(_http!, Unique("holder"));
+        var role = Unique("only");
+        await ReadAsync<JsonObject>(await Root.PostAsync("/api/v1/roles", new { key = role, name = role, grants = new[] { new { permission } } }), HttpStatusCode.Created);
+        await RoleSetup.AssignAsync(Root, holder, role);
+        return holder;
+    }
+
     private async Task<ConfigurationItemDto> GetItemAsync(Guid id) => await Manager.GetJsonAsync<ConfigurationItemDto>($"{Items}/{id}");
 
     private static async Task<HttpResponseMessage> RunAsync(ApiClient by, Guid id, string key) =>
@@ -289,5 +299,53 @@ public sealed class CmdbCommandsTests : IClassFixture<PostgresFixture>, IDisposa
 
         Assert.True((await Root.SendIfMatchAsync(HttpMethod.Delete, setting, new { }, await EtagAsync())).IsSuccessStatusCode);
         Assert.Equal(2, (await RunOnManyAsync(Manager, command, items)).Applied);
+    }
+
+    [Fact]
+    public async Task A_bulk_update_sets_any_fields_on_what_a_search_matches_without_a_command()
+    {
+        _postgres.SkipIfUnavailable();
+        const string url = $"{Items}/bulk-update";
+        var type = await CreateTypeAsync();
+        var first = await CreateItemAsync(type, "first", new { rack = "A1", slot = 3 });
+        var second = await CreateItemAsync(type, "second");
+        var plain = await CreateItemAsync("server", "plain");
+
+        var preview = await ReadAsync<CiCommandPreview>(await Manager.PostAsync($"{url}/preview", new { typeKey = "server", target = new { type } }));
+        Assert.Equal([second.Id, first.Id], preview.Items.Select(i => i.Id));
+
+        var patch = new { description = "Moved.", status = "Inactive", ext = new { rack = "B2" } };
+        var run = await ReadAsync<CiCommandRunResult>(await Manager.PostAsync(url, new { typeKey = "server", itemIds = new[] { first.Id, second.Id, plain.Id }, patch }));
+        Assert.Equal((2, 1), (run.Applied, run.Skipped));
+        var changed = await GetItemAsync(first.Id);
+        Assert.Equal(("first", "Moved.", CiStatus.Inactive, "B2", 3), (changed.Name, changed.Description, changed.Status, (string?)changed.Ext["rack"], (int?)changed.Ext["slot"]));
+        Assert.Equal("As it was.", (await GetItemAsync(plain.Id)).Description);
+
+        await ReadAsync<CiCommandRunResult>(await Manager.PostAsync(url, new { typeKey = type, itemIds = new[] { first.Id }, patch = new { name = "renamed", description = (string?)null } }));
+        changed = await GetItemAsync(first.Id);
+        Assert.Equal(("renamed", null, "B2"), (changed.Name, changed.Description, (string?)changed.Ext["rack"]));
+
+        var ids = new[] { first.Id };
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(url, new { typeKey = type, itemIds = ids, patch })).StatusCode);
+
+        // The bulk update permission alone doesn't let anyone edit, and editing alone doesn't let them do it in bulk.
+        foreach (var permission in new[] { "cmdb.manage", "cmdb.bulk_update" })
+        {
+            var half = await HolderOfAsync(permission);
+            Assert.Equal(HttpStatusCode.Forbidden, (await half.PostAsync(url, new { typeKey = type, itemIds = ids, patch })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await half.PostAsync($"{url}/preview", new { typeKey = type, target = new { itemIds = ids } })).StatusCode);
+        }
+
+        foreach (var bad in new object[]
+        {
+            new { typeKey = "incident", itemIds = ids, patch },
+            new { typeKey = type, itemIds = ids, patch = new { } },
+            new { typeKey = type, itemIds = ids, patch = new { name = (string?)null } },
+            new { typeKey = type, itemIds = ids, patch = new { externalId = "x" } },
+            new { typeKey = type, itemIds = Array.Empty<Guid>(), patch },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PostAsync(url, bad)).StatusCode);
+        }
     }
 }

@@ -2,11 +2,12 @@ import { useId, useState } from "react";
 import { useWorkItemGroups, useWorkItems, type WorkItemGroup } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { WorkItemsTable } from "@/routes/WorkItemsTable";
+import { listError, nothingMatches } from "@/search/searchText";
 import { combineFilters, lastOpenGroups, rememberOpenGroups, type GroupField, type SortField } from "./listSearch";
 import { StatusBadge } from "./WorkItemBadges";
 import { ErrorMessage } from "@/components/ui/states";
 
-type TableProps = Pick<React.ComponentProps<typeof WorkItemsTable>, "sort" | "onSort" | "selection">;
+type TableProps = Pick<React.ComponentProps<typeof WorkItemsTable>, "columns" | "sort" | "onSort" | "selection">;
 
 interface GroupedWorkItemsProps extends TableProps {
   by: GroupField;
@@ -29,7 +30,7 @@ function GroupItems({ filter, search, name, ...table }: TableProps & { filter: s
 
   if (query.isError) {
     return (
-      <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
+      <ErrorMessage onRetry={() => void query.refetch()}>{listError(query.error)}</ErrorMessage>
     );
   }
 
@@ -102,12 +103,12 @@ export function GroupedWorkItems({ by, filter, search, ...table }: GroupedWorkIt
 
   if (query.isError) {
     return (
-      <ErrorMessage onRetry={() => void query.refetch()}>{query.error.message}</ErrorMessage>
+      <ErrorMessage onRetry={() => void query.refetch()}>{listError(query.error)}</ErrorMessage>
     );
   }
 
   const { groups, groupCount, total } = query.data;
-  if (groups.length === 0) return <p className="text-muted-foreground">{search ? `Nothing matches "${search}".` : "No work items."}</p>;
+  if (groups.length === 0) return <p className="text-muted-foreground">{search ? nothingMatches(search) : "No work items."}</p>;
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-sm text-muted-foreground">

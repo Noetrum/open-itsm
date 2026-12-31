@@ -363,6 +363,67 @@
         }
       }
     },
+    "/api/v1/list-columns/{list}": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Choose a list\u0027s columns for everyone who hasn\u0027t chosen their own, or go back to the ones that come with the web app.",
+        "operationId": "ChooseDefaultListColumns",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ListKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseListColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListColumnsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/approvals/mine": {
       "get": {
         "tags": [
@@ -487,7 +548,7 @@
         "tags": [
           "Reports"
         ],
-        "summary": "Dashboard counts over the work items within the caller\u0027s reports.read scope: open items by state, priority and type, items created and resolved per UTC day over the last \u0060days\u0060 (1-90, default 30), and the mean time to resolve. Optionally one core type.",
+        "summary": "Dashboard counts over the work items within the caller\u0027s reports.read scope: open items by state, priority and type, items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last \u0060days\u0060 (1-90, default 30), and the mean time to resolve. Optionally one core type.",
         "operationId": "GetWorkItemReport",
         "parameters": [
           {
@@ -1717,7 +1778,7 @@
         "tags": [
           "CMDB"
         ],
-        "summary": "Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.\u003Ckey\u003E.",
+        "summary": "Configuration items, newest first; with q, the best matches by name and description (not paged). filter is a JSON Logic expression over their fields, with extension fields as ext.\u003Ckey\u003E. Days in q are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC.",
         "operationId": "ListConfigurationItems",
         "parameters": [
           {
@@ -1960,6 +2021,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConfigurationItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cmdb/items/{id}/history": {
+      "get": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Who changed which fields of a configuration item and when, newest first. Page with \u0027before\u0027.",
+        "operationId": "GetConfigurationItemHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiHistoryPage"
                 }
               }
             }
@@ -3289,6 +3418,132 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SoftwareDevicePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cmdb/items/bulk-update/preview": {
+      "post": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Which of the chosen items, or of those the list\u0027s conditions match, a bulk update of this type can change. Changes nothing.",
+        "operationId": "PreviewConfigurationItemBulkUpdate",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewCiBulkUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiCommandPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cmdb/items/bulk-update": {
+      "post": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Set the same fields on many configuration items (up to 200 unless the system settings say otherwise), each as an edit by you. Items that refuse it are skipped and say why; the others still change.",
+        "operationId": "BulkUpdateConfigurationItems",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CiBulkUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiCommandRunResult"
                 }
               }
             }
@@ -9399,6 +9654,98 @@
         }
       }
     },
+    "/api/v1/me/list-columns": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "The columns the caller chose for each list; null for the default ones, which are included.",
+        "operationId": "GetMyListColumns",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListColumnsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/list-columns/{list}": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Choose the caller\u0027s columns for a list, or go back to the default ones.",
+        "operationId": "ChooseMyListColumns",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ListKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseListColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListColumnsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items": {
       "post": {
         "tags": [
@@ -9465,7 +9812,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Work items visible to the caller, newest first unless \u0027sort\u0027 says otherwise. Page with \u0027cursor\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027.",
+        "summary": "Work items visible to the caller, newest first unless \u0027sort\u0027 says otherwise. Page with \u0027cursor\u0027; narrow with a JSON Logic \u0027filter\u0027 or a text search \u0027q\u0027. Days in \u0027q\u0027 are in the time zone the X-Time-Zone header names (such as Europe/London), else UTC.",
         "operationId": "ListWorkItems",
         "parameters": [
           {
@@ -9658,7 +10005,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more).",
+        "summary": "Work items visible to the caller that match the list filters, as CSV (at most 5,000; narrow the filter for more). Times are in the time zone the X-Time-Zone header names, else UTC.",
         "operationId": "ExportWorkItems",
         "parameters": [
           {
@@ -10052,7 +10399,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown.",
+        "summary": "Creation, changes and notes, newest first; \u0027show\u0027 narrows it to notes or changes. Without workitems.read_internal only status changes and public notes are shown.",
         "operationId": "GetWorkItemTimeline",
         "parameters": [
           {
@@ -10078,6 +10425,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "show",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TimelineFilter"
             }
           }
         ],
@@ -10684,6 +11038,132 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-items/bulk-update/preview": {
+      "post": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Which of the chosen work items, or of those a filter and search match, a bulk update of this type can change. Changes nothing.",
+        "operationId": "PreviewWorkItemBulkUpdate",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewWorkItemBulkUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCommandPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-items/bulk-update": {
+      "post": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Set the same fields on many work items (up to 200 unless the system settings say otherwise), each as an edit by you, with a note if you send one. Items that refuse it are skipped and say why; the others still change.",
+        "operationId": "BulkUpdateWorkItems",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkItemBulkUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCommandRunResult"
                 }
               }
             }
@@ -16066,6 +16546,23 @@
           }
         }
       },
+      "ChooseListColumnsRequest": {
+        "required": [
+          "columns"
+        ],
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CiBatchUpsertEntry": {
         "required": [
           "externalId",
@@ -16180,6 +16677,29 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "CiBulkUpdateRequest": {
+        "required": [
+          "typeKey",
+          "itemIds",
+          "patch"
+        ],
+        "type": "object",
+        "properties": {
+          "typeKey": {
+            "type": "string"
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "patch": {
+            "$ref": "#/components/schemas/JsonObject"
           }
         }
       },
@@ -16358,6 +16878,132 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "CiHistoryActorDto": {
+        "required": [
+          "kind",
+          "personId",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CiHistoryActorKind"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "CiHistoryActorKind": {
+        "enum": [
+          "Person",
+          "Integration",
+          "System"
+        ]
+      },
+      "CiHistoryChangeDto": {
+        "required": [
+          "field",
+          "old",
+          "new",
+          "oldDisplay",
+          "newDisplay",
+          "ruleKey"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "old": {},
+          "new": {},
+          "oldDisplay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newDisplay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ruleKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CiHistoryEntryDto": {
+        "required": [
+          "id",
+          "kind",
+          "occurredAt",
+          "actor",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CiHistoryEntryKind"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/CiHistoryActorDto"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CiHistoryChangeDto"
+            }
+          }
+        }
+      },
+      "CiHistoryEntryKind": {
+        "enum": [
+          "Created",
+          "Changed"
+        ]
+      },
+      "CiHistoryPage": {
+        "required": [
+          "items",
+          "nextBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CiHistoryEntryDto"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -16633,6 +17279,92 @@
           }
         }
       },
+      "ConfigurationItemListItemDto": {
+        "required": [
+          "id",
+          "typeKey",
+          "name",
+          "status",
+          "updatedAt",
+          "lastSeenAt",
+          "description",
+          "ownerGroup",
+          "ext",
+          "externalSource",
+          "externalId",
+          "createdAt",
+          "missingSince"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CiStatus"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerGroup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CiGroupDto"
+              }
+            ]
+          },
+          "ext": {
+            "$ref": "#/components/schemas/JsonObject"
+          },
+          "externalSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "missingSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ConfigurationItemPage": {
         "required": [
           "items",
@@ -16643,7 +17375,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ConfigurationItemSummaryDto"
+              "$ref": "#/components/schemas/ConfigurationItemListItemDto"
             }
           },
           "nextBefore": {
@@ -19473,6 +20205,39 @@
           }
         }
       },
+      "ListColumnsDto": {
+        "required": [
+          "workItems",
+          "configurationItems"
+        ],
+        "type": "object",
+        "properties": {
+          "workItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "configurationItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ListKind": {
+        "enum": [
+          "WorkItems",
+          "ConfigurationItems"
+        ]
+      },
       "ListValueDto": {
         "required": [
           "key",
@@ -19598,6 +20363,37 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "MyListColumnsDto": {
+        "required": [
+          "workItems",
+          "configurationItems",
+          "defaults"
+        ],
+        "type": "object",
+        "properties": {
+          "workItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "configurationItems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ListColumnsDto"
           }
         }
       },
@@ -20533,6 +21329,21 @@
           }
         }
       },
+      "PreviewCiBulkUpdateRequest": {
+        "required": [
+          "typeKey",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "typeKey": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/PreviewCiCommandRequest"
+          }
+        }
+      },
       "PreviewCiCommandRequest": {
         "type": "object",
         "properties": {
@@ -20580,6 +21391,39 @@
             "default": false
           },
           "filter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PreviewWorkItemBulkUpdateRequest": {
+        "required": [
+          "typeKey"
+        ],
+        "type": "object",
+        "properties": {
+          "typeKey": {
+            "type": "string"
+          },
+          "workItemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "filter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "q": {
             "type": [
               "null",
               "string"
@@ -21647,6 +22491,15 @@
               "null",
               "string"
             ]
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -21680,6 +22533,15 @@
               "null",
               "string"
             ]
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -22428,6 +23290,13 @@
           "Created",
           "Changed",
           "Note"
+        ]
+      },
+      "TimelineFilter": {
+        "enum": [
+          "All",
+          "Notes",
+          "Changes"
         ]
       },
       "TimelinePage": {
@@ -23645,6 +24514,44 @@
           }
         }
       },
+      "WorkItemBulkUpdateRequest": {
+        "required": [
+          "typeKey",
+          "workItemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "typeKey": {
+            "type": "string"
+          },
+          "workItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "patch": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteVisibility": {
+            "$ref": "#/components/schemas/NoteVisibility"
+          }
+        }
+      },
       "WorkItemCapabilities": {
         "required": [
           "canUpdate",
@@ -24432,6 +25339,9 @@
       "name": "Events"
     },
     {
+      "name": "People"
+    },
+    {
       "name": "Work items"
     },
     {
@@ -24469,9 +25379,6 @@
     },
     {
       "name": "Notifications"
-    },
-    {
-      "name": "People"
     },
     {
       "name": "Approval policies"

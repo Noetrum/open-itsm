@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
-import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useWorkItemSla } from "@/api/queries";
+import { useMe, useTimeline, useType, useWorkItem, useWorkItemCapabilities, useWorkItemSla, type TimelineFilter } from "@/api/queries";
 import type { ResolvedType, WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +104,12 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
   );
 }
 
+const timelineViews: { show: TimelineFilter; label: string }[] = [
+  { show: "All", label: "All" },
+  { show: "Notes", label: "Notes" },
+  { show: "Changes", label: "History" },
+];
+
 /** A work item with its timeline. The portal variant is the requester's view: plainer, and without SLA details. */
 export function WorkItemPage({ id, portal = false }: { id: string; portal?: boolean }) {
   const item = useWorkItem(id);
@@ -111,7 +117,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const [edited, setEdited] = useState(false);
   const [noteDraft, setNoteDraft] = useState(false);
   useUnsavedWarning(edited || noteDraft);
-  const timeline = useTimeline(id);
+  const [show, setShow] = useState<TimelineFilter>("All");
+  const timeline = useTimeline(id, show);
   const sla = useWorkItemSla(id, { enabled: !portal });
   const type = useType(item.data?.item.typeKey ?? "");
   const me = useMe();
@@ -132,7 +139,6 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const canUpdate = capabilities.data?.canUpdate ?? false;
   const canReadPeople = permissions.includes("people.read");
   const { item: workItem, etag } = item.data;
-  const extLabels = Object.fromEntries((type.data?.fields ?? []).map((f) => [f.key, f.label]));
 
   const longFields = portal ? [] : (type.data?.coreFields ?? []).filter((f) => f.kind === "LongText");
   const mayEdit = !portal && canUpdate && type.data !== undefined;
@@ -208,7 +214,18 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           {(workItem.catalogRequest || workItem.coreTypeKey === "task") && <WorkItemFulfilment workItemId={id} portal={portal} />}
 
           <div className="grid gap-4">
-            <h2 className="font-semibold">Timeline</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Timeline</h2>
+              {!portal && (
+                <div role="group" aria-label="Show on the timeline" className="flex gap-0.5">
+                  {timelineViews.map((view) => (
+                    <Button key={view.show} size="sm" variant={show === view.show ? "outline" : "ghost"} aria-pressed={show === view.show} onClick={() => setShow(view.show)}>
+                      {view.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
             {canComment && (
               <Card className="p-4">
                 <AddNoteForm workItemId={id} canWriteInternal={canWriteInternal && !portal} onDraftChange={setNoteDraft} />
@@ -220,7 +237,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
               <Loading />
             ) : (
               <>
-                <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} extLabels={extLabels} coreFields={type.data?.coreFields} />
+                <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} fields={type.data?.fields ?? []} coreFields={type.data?.coreFields} empty={show === "Notes" ? "No notes yet." : undefined} />
                 {timeline.hasNextPage && (
                   <Button variant="outline" onClick={() => void timeline.fetchNextPage()} disabled={timeline.isFetchingNextPage}>
                     {timeline.isFetchingNextPage ? "Loading…" : "Load older"}

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Noetrum.Authorization;
+using Noetrum.Expressions;
 using Noetrum.Expressions.Queries;
 using Noetrum.Modules.Cmdb.Contracts;
 using Noetrum.Modules.Cmdb.Data;
@@ -25,8 +26,10 @@ public sealed partial class CmdbService(
     CmdbDbContext db,
     ITypeSchemaService schemas,
     ITypeCatalog catalog,
+    ISearchFieldCatalog searchFields,
     IDirectory directory,
     ICurrentCaller currentCaller,
+    ICurrentPerson currentPerson,
     ISystemSettings settings,
     IOptionsMonitor<SecurityOptions> security,
     TimeProvider timeProvider,
@@ -45,21 +48,21 @@ public sealed partial class CmdbService(
             return CmdbError.Invalid("limit", $"Limit must be between 1 and {MaxPageSize}.");
         }
 
-        var (items, invalid) = await QueryAsync(query, cancellationToken);
+        var (items, words, invalid) = await QueryAsync(query, cancellationToken);
         if (items is null)
         {
             return invalid!;
         }
 
-        if (query.Q?.Trim() is { Length: > 0 } text)
+        if (words is { Length: > 0 } text)
         {
             var hits = await items
                 .OrderByRelevance(db.Database, text, i => i.Name)
                 .ThenByDescending(i => i.Id)
                 .Take(take)
-                .Select(Summary)
+                .Select(ListRow)
                 .ToListAsync(cancellationToken);
-            return new ConfigurationItemPage(hits, null);
+            return new ConfigurationItemPage(await ToListItemsAsync(hits, cancellationToken), null);
         }
 
         if (query.Before is { } before)
@@ -67,17 +70,17 @@ public sealed partial class CmdbService(
             items = items.Where(i => i.Id < before);
         }
 
-        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(Summary).ToListAsync(cancellationToken);
-        return new ConfigurationItemPage([.. page.Take(take)], page.Count > take ? page[take - 1].Id : null);
+        var page = await items.OrderByDescending(i => i.Id).Take(take + 1).Select(ListRow).ToListAsync(cancellationToken);
+        return new ConfigurationItemPage(await ToListItemsAsync([.. page.Take(take)], cancellationToken), page.Count > take ? page[take - 1].Item.Id : null);
     }
 
-    /// <summary>The items a list's conditions match, in no order; <c>Before</c> and <c>Limit</c> are left to the caller.</summary>
-    private async Task<(IQueryable<ConfigurationItem>? Items, CmdbError? Error)> QueryAsync(ConfigurationItemQuery query, CancellationToken cancellationToken)
+    /// <summary>The items a list's conditions match, in no order, and the words searched for; <c>Before</c> and <c>Limit</c> are left to the caller.</summary>
+    private async Task<(IQueryable<ConfigurationItem>? Items, string? Words, CmdbError? Error)> QueryAsync(ConfigurationItemQuery query, CancellationToken cancellationToken)
     {
         var text = query.Q?.Trim();
         if (text is { Length: > SearchMaxLength } || (text is not null && text.Any(char.IsControl)))
         {
-            return (null, CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters."));
+            return (null, null, CmdbError.Invalid("q", $"Search text can be at most {SearchMaxLength} characters, without control characters."));
         }
 
         var items = db.Items.AsNoTracking();
@@ -85,7 +88,7 @@ public sealed partial class CmdbService(
         {
             if (!JsonLogicFilter.TryParse(query.Filter, timeProvider.GetUtcNow(), ConfigurationItemFilter.Fields, out var predicate, out var filterError))
             {
-                return (null, CmdbError.Invalid("filter", filterError!));
+                return (null, null, CmdbError.Invalid("filter", filterError!));
             }
 
             items = items.Where(predicate!);
@@ -114,15 +117,16 @@ public sealed partial class CmdbService(
         if (query.Expiring)
         {
             var period = await settings.GetAsync(CmdbSettings.ExpiryReminderDays, cancellationToken);
-            items = items.Expiring(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime), period == 0 ? CiExpiry.DefaultPeriodDays : period);
+            var today = LocalDays.DayOf(timeProvider.GetUtcNow(), (await currentCaller.GetAsync(cancellationToken)).TimeZone);
+            items = items.Expiring(today, period == 0 ? CiExpiry.DefaultPeriodDays : period);
         }
 
         if (!string.IsNullOrEmpty(text))
         {
-            items = items.WhereMatches(db.Database, text);
+            return await ApplySearchTextAsync(items, text, cancellationToken);
         }
 
-        return (items, null);
+        return (items, null, null);
     }
 
     public async Task<VersionedConfigurationItem?> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -534,8 +538,24 @@ public sealed partial class CmdbService(
     internal static List<string> ChangedFields(JsonObject before, JsonObject after) =>
         [.. after.Select(p => p.Key).Where(key => key != "typeKey" && !JsonNode.DeepEquals(before[key], after[key]))];
 
-    private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ConfigurationItemSummaryDto>> Summary = i =>
-        new ConfigurationItemSummaryDto(i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt);
+    private sealed record ItemRow(ConfigurationItemListItemDto Item, Guid? OwnerGroupId);
+
+    private static readonly System.Linq.Expressions.Expression<Func<ConfigurationItem, ItemRow>> ListRow = i => new ItemRow(
+        new ConfigurationItemListItemDto(
+            i.Id, i.TypeKey, i.Name, i.Status, i.UpdatedAt, i.LastSeenAt, i.Description, null, i.Ext, i.ExternalSource, i.ExternalId, i.CreatedAt, i.MissingSince),
+        i.OwnerGroupId);
+
+    private async Task<IReadOnlyList<ConfigurationItemListItemDto>> ToListItemsAsync(List<ItemRow> rows, CancellationToken cancellationToken)
+    {
+        var ids = rows.Select(r => r.OwnerGroupId).OfType<Guid>().Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [.. rows.Select(r => r.Item)];
+        }
+
+        var groups = await directory.GetGroupsAsync(ids, cancellationToken);
+        return [.. rows.Select(r => r.OwnerGroupId is { } id ? r.Item with { OwnerGroup = new CiGroupDto(id, groups.GetValueOrDefault(id)?.Name ?? "Unknown group") } : r.Item)];
+    }
 
     private async Task<VersionedConfigurationItem> ToVersionedAsync(ConfigurationItem item, CancellationToken cancellationToken)
     {

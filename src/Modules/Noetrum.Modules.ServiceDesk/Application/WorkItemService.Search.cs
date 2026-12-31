@@ -2,15 +2,67 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Noetrum.Authorization;
+using Noetrum.Expressions;
+using Noetrum.Expressions.Queries;
+using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
+using Noetrum.SharedKernel.Domain;
 
 namespace Noetrum.Modules.ServiceDesk.Application;
 
 public sealed partial class WorkItemService
 {
     public const int SearchMaxLength = 200;
+
+    /// <summary>What every work item can be searched by, whatever its type. Metadata adds the type, status and each type's own fields.</summary>
+    private static readonly SearchField[] CommonSearchFields =
+    [
+        new("stateCategory", SearchFieldKind.Choice, ["state"],
+            [.. Enum.GetNames<StateCategory>().Select(c => new SearchChoice(c, c)), new("open", "Open", [nameof(StateCategory.New), nameof(StateCategory.Active), nameof(StateCategory.Pending)])]),
+        new("number", SearchFieldKind.Number, "number"),
+        new("title", SearchFieldKind.Text, "title"),
+        new("description", SearchFieldKind.Text, "description"),
+        new("priority", SearchFieldKind.Number, ["priority"], [.. Enumerable.Range(1, 5).Select(p => new SearchChoice($"{p}", $"P{p}"))]),
+        new("assignmentGroupId", SearchFieldKind.Group, "group", "team", "assignment group", "assignmentGroupId"),
+        new("assigneeId", SearchFieldKind.Person, "assignee", "assigned to", "assigneeId"),
+        new("requesterId", SearchFieldKind.Person, "requester", "requesterId"),
+        new("createdById", SearchFieldKind.Person, "created by", "createdById"),
+        new("createdAt", SearchFieldKind.DateTime, "created", "createdAt"),
+        new("updatedAt", SearchFieldKind.DateTime, "updated", "updatedAt"),
+        new("resolvedAt", SearchFieldKind.DateTime, "resolved", "resolvedAt"),
+        new("closedAt", SearchFieldKind.DateTime, "closed", "closedAt"),
+    ];
+
+    /// <summary>Applies search text: its conditions on fields (<c>priority:1</c>) as a filter, and its words as <see cref="ApplySearch"/>.</summary>
+    private async Task<(IQueryable<WorkItem>? Items, WorkItemError? Error)> ApplySearchTextAsync(
+        IQueryable<WorkItem> items, Actor actor, string search, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var common = CommonSearchFields.SelectMany(f => f.Names).Select(SearchText.Normalize).ToHashSet(StringComparer.Ordinal);
+
+            // An administrator's field can't take over a built-in name, but its "ext." name always works.
+            var typed = (await searchFields.ListAsync(BaseFamily.WorkItem, cancellationToken))
+                .Select(f => f with { Names = [.. f.Names.Where(n => !common.Contains(SearchText.Normalize(n)))] });
+            var parsed = SearchText.Parse(search, [.. CommonSearchFields, .. typed]);
+            if (parsed.HasConditions)
+            {
+                var names = new SearchNames(
+                    actor.PersonId, await directory.FindPeopleByNameAsync(parsed.People, cancellationToken), await directory.FindGroupsByNameAsync(parsed.Groups, cancellationToken));
+                var zone = (await currentCaller.GetAsync(cancellationToken)).TimeZone;
+                var now = timeProvider.GetUtcNow();
+                items = items.Where(JsonLogicQueryTranslator.ToPredicate(parsed.ToFilter(names, now, zone), WorkItemFilter.Fields, now));
+            }
+
+            return (parsed.Words.Length == 0 ? items : ApplySearch(items, actor, parsed.Words), null);
+        }
+        catch (JsonLogicException ex)
+        {
+            return (null, WorkItemError.Invalid("q", ex.Message));
+        }
+    }
 
     /// <summary>
     /// Narrows <paramref name="items"/> (already limited to what the caller may read) to those matching

@@ -130,4 +130,41 @@ public sealed class CmdbFilterTests : IClassFixture<PostgresFixture>, IDisposabl
         _postgres.SkipIfUnavailable();
         Assert.Equal(HttpStatusCode.Forbidden, (await new ApiClient(_http!, "filter-nobody").GetAsync(Url("true"))).StatusCode);
     }
+
+    [Fact]
+    public async Task Search_text_can_hold_conditions_on_core_and_custom_fields()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var groupKey = $"cif-{Guid.NewGuid():N}"[..20];
+        var group = (await CreatedAsync(Root, "/api/v1/groups", new { key = groupKey, name = $"Team {groupKey}" }))["id"]!.GetValue<Guid>();
+        await CreatedAsync(Manager, Items, new { typeKey = type, name = "mac one", ownerGroupId = group, ext = new { manufacturer = "Apple Inc.", slots = 4, regions = Sites, checked_on = "2020-01-01" } });
+        await CreatedAsync(Manager, Items, new { typeKey = type, name = "mac two", status = "Retired", ext = new { manufacturer = "apple", slots = 16, regions = Emea } });
+        await CreatedAsync(Manager, Items, new { typeKey = type, name = "pc", ext = new { manufacturer = "Dell" } });
+
+        async Task<IEnumerable<string>> FoundAsync(string q, string extra = "") =>
+            (await Manager.GetJsonAsync<ConfigurationItemPage>($"{Items}?q={Uri.EscapeDataString($"type:{type} {q}")}{extra}")).Items.Select(i => i.Name).Order(StringComparer.Ordinal);
+        Assert.Equal(["mac one", "mac two"], await FoundAsync("Manufacturer:Apple"));
+        Assert.Equal(["mac two"], await FoundAsync("manufacturer=apple"));
+        Assert.Equal(["pc"], await FoundAsync("-manufacturer:apple"));
+        Assert.Equal(["mac one", "mac two", "pc"], await FoundAsync("manufacturer:apple,dell"));
+        Assert.Equal(["mac one"], await FoundAsync("manufacturer:apple -status:retired"));
+        Assert.Equal(["mac two"], await FoundAsync("two manufacturer:apple"));
+        Assert.Equal(["mac two"], await FoundAsync("slots>4"));
+        Assert.Equal(["mac one"], await FoundAsync("regions:apac"));
+        Assert.Equal(["mac one"], await FoundAsync("checked-on<2021-01-01"));
+        Assert.Equal(["mac two", "pc"], await FoundAsync("ext.checked_on:none"));
+        Assert.Equal(["mac one"], await FoundAsync($"group:\"team {groupKey}\""));
+        Assert.Equal(["mac one"], await FoundAsync($"group:{groupKey}"));
+
+        // Without words there's no best match, so the list is paged as usual.
+        var first = await Manager.GetJsonAsync<ConfigurationItemPage>($"{Items}?q=type:{type}&limit=2");
+        Assert.NotNull(first.NextBefore);
+        Assert.Equal(["mac one"], await FoundAsync("", $"&before={first.NextBefore}"));
+
+        // The same search decides what a bulk update would change.
+        var preview = await Manager.PostAsync($"{Items}/bulk-update/preview", new { typeKey = "server", target = new { q = $"type:{type} manufacturer:apple" } });
+        Assert.Equal(2, (int)(await preview.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!["total"]!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Manager.GetAsync($"{Items}?q=status:broken")).StatusCode);
+    }
 }

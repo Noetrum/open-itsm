@@ -1,5 +1,6 @@
 const coreLabels: Record<string, string> = {
   title: "Title",
+  name: "Name",
   description: "Description",
   status: "Status",
   priority: "Priority",
@@ -8,6 +9,9 @@ const coreLabels: Record<string, string> = {
   createdById: "Created by",
   assigneeId: "Assignee",
   assignmentGroupId: "Assignment group",
+  ownerGroupId: "Support group",
+  externalSource: "Synced by",
+  externalId: "ID in its source",
   createdAt: "Created",
   resolvedAt: "Resolved",
   closedAt: "Closed",

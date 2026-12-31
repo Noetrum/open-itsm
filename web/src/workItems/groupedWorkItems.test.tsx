@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({ listed: [] as (string | undefined)[], groupCou
 
 vi.mock("@/api/queries", () => ({
   useTypes: () => ({ data: [] }),
+  useTypesByKey: () => [],
   useWorkItemSlas: () => ({ byItem: new Map(), isPending: false, isError: false }),
   useWorkItemGroups: () => ({
     isPending: false,

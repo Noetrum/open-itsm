@@ -25,6 +25,7 @@ export const entityTypes = [
   "people.person",
   "people.group",
   "people.membership",
+  "people.list_columns",
   "access.role",
   "access.role_assignment",
   "integrations.client",

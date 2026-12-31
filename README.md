@@ -593,7 +593,8 @@ history from the audit log, newest first.
   so it never invalidates someone's pending edit.
 - Adding any note needs `workitems.comment` on the item; an internal note also needs
   `workitems.read_internal` on it. Requesters (Self-Service) can reply publicly to their own items.
-- `GET /api/v1/work-items/{id}/timeline` and `GET /api/v1/work-items/{id}/notes` page with `before`.
+- `GET /api/v1/work-items/{id}/timeline` and `GET /api/v1/work-items/{id}/notes` page with `before`. `show=Notes` or
+  `show=Changes` narrows the timeline; staff switch between **All**, **Notes** and **History** on the page.
   Without `workitems.read_internal` on the item you see its creation, its status changes and public
   notes only. With it (agents on their items, desk managers and auditors on all) you see internal
   notes and every field change, with people, groups and statuses resolved to names.
@@ -700,6 +701,8 @@ the items they're about.
 - **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
+- **History.** `GET /api/v1/cmdb/items/{id}/history` lists who changed which fields and when, newest first, paged with `before`,
+  for holders of `cmdb.read` and `cmdb.read_history` (Agents, Team Leads, Service Desk Managers, CMDB Managers and Auditors). The item's page shows it to them. Relationships and links to tickets aren't part of it.
 - **Import.** `POST /api/v1/cmdb/items/import` with `{"rows": [...], "dryRun": true}` creates up to 500
   items, each as for a single create. Any invalid row refuses the whole import, with errors by row
   (`rows[3].name`). Rows naming an existing item of the same type and name (ignoring case) are left
@@ -718,6 +721,8 @@ the items they're about.
 - **Access.**
   - `cmdb.read`: Agents, Team Leads, Service Desk Managers and Auditors.
   - `cmdb.manage`: the CMDB Manager role, which has no access to ticket data.
+  - `cmdb.bulk_update`: a [bulk update](#bulk-update), together with `cmdb.manage`. CMDB Managers have it.
+  - `cmdb.read_history`: the history of items, together with `cmdb.read`. The built-in roles that read the CMDB have it.
   - Self-service users can't see the CMDB.
   - Grant `cmdb.manage` to an integration client to load items from another system.
 - **Sync by external id.** Integrations (not people) address items by their own ids:
@@ -838,11 +843,50 @@ way (newest first).
 - Web-search syntax: words must all match, `"a phrase"` matches in order, `-word` excludes and `or`
   gives alternatives. Matching ignores case. It doesn't stem words, so `printer` doesn't find
   `printers`; it behaves the same in every language.
+- `field:value` searches one field, as in `type:incident priority<=2 -status:closed printer`; see [below](#searching-by-field).
 - An item number (`INC000123`, `INC-123`, `#123` or `123`) also finds that item.
 - Public notes count for anyone who can read the item. Internal notes count only where you have
   `workitems.read_internal`, so a search never reveals what an internal note says.
 - At most 200 characters. Search runs on PostgreSQL full-text indexes (`tsvector` columns kept
   up to date by the database), or on SQL Server's, which [differ a little](docs/admin/installation.md#sql-server).
+
+### Searching by field
+
+The search text of work items and configuration items (`GET /api/v1/cmdb/items?q=…`) can hold conditions, mixed with ordinary
+words. They work wherever the list's search does: exports, groups, saved views, commands and bulk updates.
+
+| Example | Finds |
+| --- | --- |
+| `type:incident` | The type, by key or name, and types derived from it |
+| `manufacturer:Apple` | Text anywhere in a text field, in any case |
+| `manufacturer="Apple Inc."` | The whole value, exactly |
+| `type:incident,problem` | Any of several values |
+| `-status:closed`, `status!=closed` | Anything else, including items without a value |
+| `priority<=2`, `priority:1..3` | Numbers compared, or in a range |
+| `state:open` | New, active and pending work items |
+| `assignee:me`, `assignee:ada`, `group:network` | People and groups by part of their name |
+| `assignee:none`, `assignee:*` | Without a value, or with any |
+| `updated:7d`, `updated>7d` | In the last 7 days, or longer ago (`h`, `d`, `w`) |
+| `warranty_expires_on:+30d` | In the next 30 days |
+| `created:2026-12-01`, `created>=yesterday`, `created:2026-12-01..2026-12-07` | Whole days, in [your time zone](#time-zones) |
+
+- Every field works, by its key or label, built in or added by an administrator. Case, spaces, hyphens and underscores don't
+  matter (`operatingsystem:linux`). When an added field has a built-in one's name, write `ext.<key>:value`.
+- There are no spaces around the operator. Quote values with spaces.
+- A value that doesn't fit its field is refused with the reason (400). Text before a colon that names no field, such as `ORA:1234` or a
+  web address, is searched for as words, and quotes make anything plain text: `"type:incident"`.
+- `or` works between words only; use commas for values.
+- Conditions become a [filter](#filters), so they can't find anything a filter couldn't.
+
+## Time zones
+
+Moments are stored, and returned by the API, in UTC. The web app shows them in the time zone of the person's browser, and the
+days people name are days there too: `created:today` and other dates in a search, "Expiring soon", the days on the dashboard and
+the times in a CSV export (`2026-12-26T12:30:00-05:00`).
+
+The web app tells the API with an `X-Time-Zone` header holding an IANA name, such as `Europe/London`. Scripts can send it as well.
+Without it, or with a name the server doesn't know, days are in UTC. Rules, schedules and reminders run without anybody's browser,
+so theirs are in UTC, except for [business hours](#service-levels-sla), which have a time zone of their own.
 
 ## Sorting and paging
 
@@ -949,11 +993,26 @@ Datadog webhook payload:
  "body": "$EVENT_MSG", "priority": "$PRIORITY", "alertType": "$ALERT_TYPE", "link": "$LINK"}
 ```
 
+## List columns
+
+**Columns** on the Work items and CMDB pages chooses which fields the list shows and in which order, including built-in ITIL
+fields and custom fields. The choice is the person's own and follows their account.
+
+- `GET /api/v1/me/list-columns` returns the caller's columns per list, null for the default ones, and the `defaults` themselves.
+  `PUT /api/v1/me/list-columns/{WorkItems|ConfigurationItems}` with `{ "columns": ["number", "title", "ext.site"] }` sets them, at
+  most 30; null or empty goes back to the default ones. Paths of fields that don't exist are kept and shown empty.
+- A [saved view](#saved-views) can have columns of its own. Changing columns while a view is selected changes that view once it's
+  updated, and leaves the person's own alone.
+- Everyone who hasn't chosen their own sees the default columns. These are the standard ones (number, title, type, status, priority, SLA,
+  group, assignee and updated; for configuration items name, type, status, updated and last synced) until a Configuration Admin
+  chooses others under **List columns**, or with `PUT /api/v1/list-columns/{WorkItems|ConfigurationItems}` (`metadata.manage`).
+- Columns only shape the page. They give no access, and the CSV export has the same columns for everyone.
+
 ## Saved views
 
 `GET`/`POST /api/v1/me/work-item-views` and `PUT`/`DELETE …/{id}` keep named work item list filters
 for the signed-in person. Each view holds a JSON Logic `filter` (checked like the list's own `filter`
-parameter) and an optional search text, sort order and grouping (`groupBy`); run one by passing them to
+parameter) and an optional search text, sort order, grouping (`groupBy`) and `columns` of its own; run one by passing them to
 `GET /api/v1/work-items` as `filter`, `q` and `sort`, or to `/groups` with `by`.
 
 - Views are personal: nobody else, administrators included, can see or change them, and another
@@ -963,7 +1022,7 @@ parameter) and an optional search text, sort order and grouping (`groupBy`); run
 - The web Work items page narrows by state, type, priority, assignee (me or nobody) and when items last changed, and saves,
   updates and deletes views. **Advanced search** there searches any field of a chosen type, including custom fields
   and retired choices, with nested and/or groups, or as JSON; views made through the API open in it.
-- The page's address holds the filter, search, view, sort order and grouping, so going back, reloading or sharing the link brings
+- The page's address holds the filter, search, view, sort order, grouping and the view's columns, so going back, reloading or sharing the link brings
   the same list back. Whoever opens a shared link sees only the matching items they can read.
 
 ## Commands
@@ -997,11 +1056,27 @@ type, a JSON Merge Patch, order and an active flag; `PUT` and `DELETE` need `If-
 - In the web app, commands appear as buttons on the work item page and under **Run a command** on the list, and Configuration Admins edit them
   under **Commands**.
 
+## Bulk update
+
+**Bulk update** on the Work items and Configuration items pages sets any fields to the same values on the ticked items, or
+on everything the search matches, without defining a command first.
+
+- `POST /api/v1/work-items/bulk-update/preview` takes a `typeKey` and either `workItemIds` or the list's `filter` and `q`, and
+  says which items would change. `POST /api/v1/work-items/bulk-update` takes the `typeKey`, `workItemIds`, a JSON Merge
+  Patch and an optional `note` with its `noteVisibility`. It needs `workitems.update` and
+  `workitems.bulk_update`, which Team Leads and Service Desk Managers have.
+- `POST /api/v1/cmdb/items/bulk-update/preview` and `POST /api/v1/cmdb/items/bulk-update` do the same for configuration items, with
+  `cmdb.manage` and `cmdb.bulk_update` (CMDB Managers). The preview's `target` holds `itemIds` or the list's own conditions.
+- It works like a command run on many items: each item is changed by itself, as an edit by you with your access, its rules
+  and its lifecycle, and is audited as one. Items that refuse are skipped with the reason. The same limits apply (200 items,
+  [system settings](#system-settings)).
+- Unlike a command, it can also set the title or name and the description.
+
 ## Reports
 
 `GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:
 open items by state, priority, core type and age (under 1 day, 1-3, 3-7, 7-30 and over 30 days) with their
-mean age, items created and resolved on each UTC day of the window (1-90 days), the mean time to resolve
+mean age, items created and resolved on each day of the window in [the caller's time zone](#time-zones) (1-90 days), the mean time to resolve
 the items resolved in it, and SLA results.
 
 - `sla` counts, per timer (response, resolution), the items created in the window that were met in time,

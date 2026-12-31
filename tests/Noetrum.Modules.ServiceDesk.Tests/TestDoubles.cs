@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Noetrum.Authorization;
+using Noetrum.Expressions.Queries;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.People.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
@@ -96,6 +97,12 @@ internal sealed class FakeDirectory : IDirectory
     public Task<IReadOnlyDictionary<Guid, GroupInfo>> GetGroupsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, GroupInfo>>(ids.Where(Groups.ContainsKey).Distinct().ToDictionary(id => id, id => Groups[id]));
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindPeopleByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindGroupsByNameAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<GroupInfo?> FindGroupByKeyAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult(Groups.Values.FirstOrDefault(g => g.Key == key));
 
@@ -190,4 +197,10 @@ internal sealed class FakeValueListReader : IValueListReader
 {
     public Task<IReadOnlyList<ListValueInfo>?> GetValuesAsync(string listKey, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ListValueInfo>?>(null);
+}
+
+/// <summary>No fields beyond those every work item has.</summary>
+internal sealed class FakeSearchFieldCatalog : ISearchFieldCatalog
+{
+    public Task<IReadOnlyList<SearchField>> ListAsync(BaseFamily family, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SearchField>>([]);
 }

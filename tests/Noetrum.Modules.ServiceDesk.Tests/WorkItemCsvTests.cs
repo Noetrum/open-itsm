@@ -19,7 +19,7 @@ public sealed class WorkItemCsvTests
         Assert.Equal(expected, WorkItemCsv.Field(value));
 
     [Fact]
-    public void Rows_have_a_header_and_utc_times()
+    public void Rows_have_a_header_and_times_in_the_given_zone()
     {
         var requester = new PersonRefDto(Guid.NewGuid(), "Ana");
         var item = new WorkItemDto(
@@ -28,10 +28,13 @@ public sealed class WorkItemCsvTests
             new DateTimeOffset(2026, 12, 26, 9, 30, 0, TimeSpan.FromHours(-8)), new DateTimeOffset(2026, 12, 26, 18, 0, 0, TimeSpan.Zero), null, null,
             [], new WorkItemItilDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
-        var lines = WorkItemCsv.Write([item]).Split("\r\n");
+        var lines = WorkItemCsv.Write([item], TimeZoneInfo.Utc).Split("\r\n");
 
         Assert.StartsWith("Number,Type,Title,Status,State,Priority,", lines[0], StringComparison.Ordinal);
         Assert.Equal("INC000042,incident,VPN down,New,New,2,Ana,Network,,2026-12-26T17:30:00Z,2026-12-26T18:00:00Z,,", lines[1]);
         Assert.Equal(string.Empty, lines[2]);
+
+        var local = WorkItemCsv.Write([item], TimeZoneInfo.FindSystemTimeZoneById("America/New_York"));
+        Assert.Contains(",2026-12-26T12:30:00-05:00,2026-12-26T13:00:00-05:00,,", local, StringComparison.Ordinal);
     }
 }

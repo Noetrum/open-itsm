@@ -29,7 +29,7 @@ public sealed partial class WorkItemService
         }
 
         var actor = await GetActorAsync(cancellationToken);
-        var (items, invalid) = Query(actor, query);
+        var (items, invalid) = await QueryAsync(actor, query, cancellationToken);
         if (items is null)
         {
             return invalid!;

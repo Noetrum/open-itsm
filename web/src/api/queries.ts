@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { api, ApiError, unwrap, type Problem, type Schemas } from "./client";
+import { api, ApiError, unwrap, type Problem, type Schemas, type ResolvedType } from "./client";
 
 export const queryKeys = {
   workItems: (filter: string | undefined, q: string | undefined, sort?: string) => ["work-items", { filter, q, sort }] as const,
@@ -38,6 +38,68 @@ export function useType(key: string) {
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
     enabled: key !== "",
     staleTime: 5 * 60_000,
+  });
+}
+
+const loadedTypes = (results: UseQueryResult<ResolvedType>[]) => results.flatMap((r) => r.data ?? []);
+
+/** Several types with their fields, for lists that show items of more than one; those still loading are left out. */
+export function useTypesByKey(keys: readonly string[]) {
+  return useQueries({
+    queries: [...new Set(keys)].map((key) => ({
+      queryKey: queryKeys.type(key),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
+      staleTime: 5 * 60_000,
+    })),
+    combine: loadedTypes,
+  });
+}
+
+export type ListColumns = Schemas["MyListColumnsDto"];
+export type ListKind = Schemas["ListKind"];
+
+const listColumnsKey = ["list-columns"];
+
+/** The columns the person chose for each list, and the default ones. */
+export function useListColumns() {
+  return useQuery({
+    queryKey: listColumnsKey,
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/list-columns", { signal })),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Shows the choice at once and saves it behind the scenes, one after the other so the last one wins. */
+export function useChooseListColumns() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: "list-columns" },
+    mutationFn: async ({ list, columns }: { list: ListKind; columns: readonly string[] | null }) =>
+      unwrap(await api.PUT("/api/v1/me/list-columns/{list}", { params: { path: { list } }, body: { columns: columns && [...columns] } })),
+    onMutate: async ({ list, columns }) => {
+      await queryClient.cancelQueries({ queryKey: listColumnsKey });
+      queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => ({
+        workItems: old?.workItems ?? null,
+        configurationItems: old?.configurationItems ?? null,
+        defaults: old?.defaults ?? { workItems: null, configurationItems: null },
+        [list === "WorkItems" ? "workItems" : "configurationItems"]: columns,
+      }));
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: listColumnsKey }),
+  });
+}
+
+/** Changes a list's columns for everyone who hasn't chosen their own. */
+export function useChooseDefaultListColumns() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Columns saved for everyone." },
+    mutationFn: async ({ list, columns }: { list: ListKind; columns: readonly string[] | null }) =>
+      unwrap(await api.PUT("/api/v1/list-columns/{list}", { params: { path: { list } }, body: { columns: columns && [...columns] } })),
+    onSuccess: (defaults) => {
+      queryClient.setQueryData<ListColumns>(listColumnsKey, (old) => old && { ...old, defaults });
+      return queryClient.invalidateQueries({ queryKey: listColumnsKey });
+    },
   });
 }
 
@@ -442,6 +504,23 @@ export function useRunWorkItemCommandOnMany() {
   });
 }
 
+/** Which of the chosen items a bulk update can change; changes nothing. */
+export function usePreviewWorkItemBulkUpdate() {
+  return useMutation({
+    mutationFn: async (body: Schemas["PreviewWorkItemBulkUpdateRequest"]) => unwrap(await api.POST("/api/v1/work-items/bulk-update/preview", { body })),
+  });
+}
+
+/** Sets the same fields on many work items (needs workitems.update). */
+export function useBulkUpdateWorkItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["WorkItemBulkUpdateRequest"]) => unwrap(await api.POST("/api/v1/work-items/bulk-update", { body })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
 /** Every command, for configuring them (needs metadata.manage). */
 export function useWorkItemCommands() {
   return useQuery({
@@ -542,12 +621,14 @@ export function usePeopleSearch(search: string) {
   });
 }
 
-export function useTimeline(id: string) {
+export type TimelineFilter = Schemas["TimelineFilter"];
+
+export function useTimeline(id: string, show: TimelineFilter = "All") {
   return useInfiniteQuery({
-    queryKey: ["work-items", "timeline", id],
+    queryKey: ["work-items", "timeline", id, show],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/work-items/{id}/timeline", { params: { path: { id }, query: { before: pageParam, limit: 50 } }, signal })),
+      unwrap(await api.GET("/api/v1/work-items/{id}/timeline", { params: { path: { id }, query: { before: pageParam, limit: 50, show } }, signal })),
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }
@@ -960,6 +1041,7 @@ export function useChangeRevision(articleId: string) {
 
 export type ConfigurationItem = Schemas["ConfigurationItemDto"];
 export type ConfigurationItemSummary = Schemas["ConfigurationItemSummaryDto"];
+export type ConfigurationItemListItem = Schemas["ConfigurationItemListItemDto"];
 export type CiStatus = ConfigurationItem["status"];
 export type Relationship = Schemas["RelationshipDto"];
 export type RelationshipKind = Relationship["kind"];
@@ -1035,6 +1117,28 @@ export function useRunCiCommand(id: string) {
   });
 }
 
+/** Chosen items, or everything a list shows, as a command or bulk update takes them. */
+const ciTarget = (target: readonly string[] | CiListQuery) =>
+  "length" in target ? { itemIds: [...target], expiring: false } : { ...ciListParams(target), expiring: target.expiring ?? false };
+
+/** Which of these items, or of those a list shows, a bulk update can change; changes nothing. */
+export function usePreviewCiBulkUpdate() {
+  return useMutation({
+    mutationFn: async ({ typeKey, target }: { typeKey: string; target: readonly string[] | CiListQuery }) =>
+      unwrap(await api.POST("/api/v1/cmdb/items/bulk-update/preview", { body: { typeKey, target: ciTarget(target) } })),
+  });
+}
+
+/** Sets the same fields on many configuration items (needs cmdb.manage). */
+export function useBulkUpdateCis() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Schemas["CiBulkUpdateRequest"]) => unwrap(await api.POST("/api/v1/cmdb/items/bulk-update", { body })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
 /** Which of these items, or of those a list shows, a command can be run on; changes nothing. */
 export function usePreviewCiCommand() {
   return useMutation({
@@ -1042,7 +1146,7 @@ export function usePreviewCiCommand() {
       unwrap(
         await api.POST("/api/v1/cmdb/commands/{key}/preview", {
           params: { path: { key } },
-          body: "length" in target ? { itemIds: [...target], expiring: false } : { ...ciListParams(target), expiring: target.expiring ?? false },
+          body: ciTarget(target),
         }),
       ),
   });
@@ -1194,6 +1298,21 @@ export function useItemWorkItems(id: string) {
 export type ItemSoftware = Schemas["ItemSoftwareDto"];
 
 /** What's installed on a configuration item, as last reported. */
+/** An item's changes as timeline entries, so they read like a work item's. */
+export function useItemHistory(id: string) {
+  return useInfiniteQuery({
+    queryKey: ["cmdb", "history", id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/cmdb/items/{id}/history", { params: { path: { id }, query: { before: pageParam, limit: 20 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+    select: (data) => ({
+      ...data,
+      entries: data.pages.flatMap((page) => page.items).map((entry): TimelineEntry => ({ ...entry, actor: { ...entry.actor, automationRule: null }, note: null })),
+    }),
+  });
+}
+
 export function useItemSoftware(id: string) {
   return useQuery({
     queryKey: ["cmdb", "item-software", id],

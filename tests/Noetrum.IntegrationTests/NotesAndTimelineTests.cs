@@ -118,6 +118,16 @@ public sealed class NotesAndTimelineTests : IClassFixture<PostgresFixture>, IDis
         Assert.DoesNotContain(full.Items.SelectMany(e => e.Changes), c => c.Field == "stateCategory");
         Assert.Equal(2, (await nina.GetJsonAsync<NotePage>($"{url}/notes")).Items.Count);
 
+        // Either half on its own pages like the whole, and shows a requester no more than the whole does.
+        Assert.Equal([publicNote.Id, internalNote.Id], (await nina.GetJsonAsync<TimelinePage>($"{url}/timeline?show=Notes")).Items.Select(e => e.Id));
+        var newestChange = await nina.GetJsonAsync<TimelinePage>($"{url}/timeline?show=Changes&limit=1");
+        Assert.Equal(TimelineEntryKind.Changed, Assert.Single(newestChange.Items).Kind);
+        var oldestChange = await nina.GetJsonAsync<TimelinePage>($"{url}/timeline?show=Changes&limit=1&before={newestChange.NextBefore}");
+        Assert.Equal(TimelineEntryKind.Created, Assert.Single(oldestChange.Items).Kind);
+        Assert.Null(oldestChange.NextBefore);
+        Assert.Equal(publicNote.Id, Assert.Single((await Alice.GetJsonAsync<TimelinePage>($"{url}/timeline?show=Notes")).Items).Id);
+        Assert.Equal("status", Assert.Single((await Alice.GetJsonAsync<TimelinePage>($"{url}/timeline?show=Changes")).Items.SelectMany(e => e.Changes)).Field);
+
         // Auditors read internal notes but can't write any.
         Assert.Equal(4, (await Auditor.GetJsonAsync<TimelinePage>($"{url}/timeline")).Items.Count);
         Assert.Equal(HttpStatusCode.Forbidden, (await Auditor.PostAsync($"{url}/notes", new { body = "x", visibility = "Public" })).StatusCode);

@@ -4,10 +4,12 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import {
   useAddRelationship,
+  useChooseListColumns,
   useConfigurationItem,
   useConfigurationItems,
   useCreateConfigurationItem,
   useItemWorkItems,
+  useListColumns,
   useMe,
   useMyCiCommands,
   useRelationships,
@@ -26,14 +28,19 @@ import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { CiTable } from "@/cmdb/CiTable";
+import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
-import { canManageCmdb, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
+import { canBulkUpdateCmdb, canManageCmdb, canReadCmdbHistory, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
+import { ciColumns, shownColumns } from "@/listColumns/listColumns";
 import { useResetKey } from "@/lib/useResetKey";
 import { QueryBuilder } from "@/search/QueryBuilder";
+import { listError, nothingMatches } from "@/search/searchText";
+import { SearchTips } from "@/search/SearchTips";
 import { SearchBox } from "@/workItems/SearchBox";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
@@ -72,6 +79,9 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const advanced = builderOpen || filter !== undefined;
   const query: CiListQuery = { q, type, status, notSeenForDays: notSeen, expiring, filter };
   const items = useConfigurationItems(query);
+  const chosenColumns = useListColumns();
+  const chooseColumns = useChooseListColumns();
+  const columns = shownColumns(ciColumns, chosenColumns.data?.configurationItems, chosenColumns.data?.defaults.configurationItems);
 
   function change(patch: Partial<CiListSearch>) {
     // Absent rather than empty, so the address stays short.
@@ -99,6 +109,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
 
   const rows = items.data?.pages.flatMap((p) => p.items) ?? [];
   const canManage = canManageCmdb(me.data);
+  const canBulkUpdate = canBulkUpdateCmdb(me.data);
   const commands = useMyCiCommands({ enabled: canManage });
   const canRunCommands = canManage && (commands.data?.length ?? 0) > 0;
   // Ticks and an open command belong to the search they were made on: another one must not inherit them.
@@ -106,8 +117,10 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const [ticks, setTicks] = useState<{ on: string; ids: ReadonlySet<string> }>({ on: "", ids: new Set() });
   const tickedIds = ticks.on === listKey ? ticks.ids : new Set<string>();
   const ticked = rows.filter((row) => tickedIds.has(row.id)).map((row) => row.id);
-  const [commandOpenOn, setCommandOpenOn] = useState<string | null>(null);
-  const commandOpen = canRunCommands && commandOpenOn === listKey;
+  const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
+  const openBulk = bulkOpen?.on === listKey && (bulkOpen.what === "update" ? canBulkUpdate : canRunCommands) ? bulkOpen.what : null;
+  const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
+  const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
 
   return (
     <section className="grid gap-4">
@@ -119,9 +132,14 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           </Link>
           {canManage && (
             <>
+              {canBulkUpdate && (
+                <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
+                  Bulk update{selectedCount}
+                </Button>
+              )}
               {canRunCommands && (
-                <Button variant="outline" aria-expanded={commandOpen} onClick={() => setCommandOpenOn(commandOpen ? null : listKey)}>
-                  Run a command{ticked.length > 0 && ` (${ticked.length} selected)`}
+                <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
+                  Run a command{selectedCount}
                 </Button>
               )}
               <Link to="/cmdb/import" className={buttonVariants({ variant: "outline" })}>
@@ -149,7 +167,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
             expectSearch(text);
             change({ q: text });
           }}
-          placeholder="Name or description"
+          placeholder="Words or manufacturer:apple"
         />
         {!advanced && (
           <>
@@ -195,31 +213,40 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         <Button variant="outline" aria-expanded={advanced} disabled={!advanced && allTypes.data === undefined} onClick={toggleAdvanced}>
           {advanced ? "Simple filters" : "Advanced search"}
         </Button>
+        <ColumnsMenu
+          set={ciColumns}
+          columns={columns}
+          typeKeys={[...(type ? [type] : []), ...rows.map((row) => row.typeKey)]}
+          onChange={(next) => chooseColumns.mutate({ list: "ConfigurationItems", columns: next })}
+          error={chooseColumns.error?.message}
+        />
       </div>
+      <SearchTips family="ConfigurationItem" />
       {advanced && (
         <div className="grid gap-3 rounded-lg border p-4">
           <QueryBuilder key={builderKey} family="ConfigurationItem" initial={filter ?? "true"} onSearch={runFilter} />
           <p className="text-xs text-muted-foreground">Going back to the simple filters clears these conditions.</p>
         </div>
       )}
-      {commandOpen && (
+      {openBulk && (
         <CiBulkCommands
-          key={listKey}
+          key={`${openBulk} ${listKey}`}
+          updateType={openBulk === "update" ? (type ?? "configuration_item") : undefined}
           selected={ticked}
           query={query}
           onClearSelection={() => setTicks({ on: listKey, ids: new Set() })}
-          onClose={() => setCommandOpenOn(null)}
+          onClose={() => setBulkOpen(null)}
         />
       )}
       {items.isError ? (
-        <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
+        <ErrorMessage onRetry={() => void items.refetch()}>{listError(items.error)}</ErrorMessage>
       ) : items.isPending ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState icon={Server}>No configuration items found.</EmptyState>
+        <EmptyState icon={Server}>{q ? nothingMatches(q) : "No configuration items found."}</EmptyState>
       ) : (
         <>
-          <CiTable items={rows} selection={canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
+          <CiTable items={rows} columns={columns} selection={canBulkUpdate || canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
           {items.hasNextPage && (
             <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
               {items.isFetchingNextPage ? "Loading…" : "Load more"}
@@ -498,6 +525,7 @@ export function CiPage({ id }: { id: string }) {
       <Relationships item={current} canManage={canManage} />
       <InstalledSoftware id={id} />
       <LinkedWorkItems id={id} />
+      {canReadCmdbHistory(me.data) && <ItemHistory id={id} fields={type.data?.fields ?? []} />}
     </section>
   );
 }

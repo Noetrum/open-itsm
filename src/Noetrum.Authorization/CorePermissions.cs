@@ -11,6 +11,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsCreate = "workitems.create";
     public const string WorkItemsCreateOnBehalf = "workitems.create_on_behalf";
     public const string WorkItemsUpdate = "workitems.update";
+    public const string WorkItemsBulkUpdate = "workitems.bulk_update";
     public const string WorkItemsComment = "workitems.comment";
     public const string WorkItemsReadInternal = "workitems.read_internal";
     public const string WorkItemsAssign = "workitems.assign";
@@ -27,6 +28,8 @@ public sealed class CorePermissions : IPermissionSource
 
     public const string CmdbRead = "cmdb.read";
     public const string CmdbManage = "cmdb.manage";
+    public const string CmdbBulkUpdate = "cmdb.bulk_update";
+    public const string CmdbReadHistory = "cmdb.read_history";
     public const string CmdbDiscover = "cmdb.discover";
     public const string AgentsEnrol = "agents.enrol";
 
@@ -60,6 +63,7 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsCreate, "Create work items with yourself as the requester.", IsScoped: false),
         new(WorkItemsCreateOnBehalf, "Create work items for another requester.", IsScoped: false),
         new(WorkItemsUpdate, "Edit work items.", IsScoped: true),
+        new(WorkItemsBulkUpdate, "Set fields on many work items at once, without a command. Changes only items that workitems.update covers.", IsScoped: false),
         new(WorkItemsComment, "Add notes to work items. Internal notes also need workitems.read_internal.", IsScoped: true),
         new(WorkItemsReadInternal, "See internal notes and the full change history of work items. Requesters see only public notes and status changes.", IsScoped: true),
         new(WorkItemsAssign, "Assign work items to people and groups.", IsScoped: true),
@@ -76,6 +80,8 @@ public sealed class CorePermissions : IPermissionSource
 
         new(CmdbRead, "View configuration items, their relationships and the work items they're linked to.", IsScoped: false),
         new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
+        new(CmdbBulkUpdate, "Set fields on many configuration items at once, without a command. Also needs cmdb.manage.", IsScoped: false),
+        new(CmdbReadHistory, "See who changed which fields of a configuration item, with the old and new values. Also needs cmdb.read.", IsScoped: false),
         new(CmdbDiscover, "Integrations only: report discovered devices, the software on them, and which of them are gone. Gives no access to other configuration items.", IsScoped: false),
         new(AgentsEnrol, "Integrations only: enrol device agents, each with a key that reports only its own device. For enrolment keys, which must hold nothing else.", IsScoped: false),
 

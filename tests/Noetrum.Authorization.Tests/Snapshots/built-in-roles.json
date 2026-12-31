@@ -14,6 +14,7 @@
     "IsPrivileged": false,
     "Grants": [
       "cmdb.read:All",
+      "cmdb.read_history:All",
       "kb.draft:All",
       "people.read:All",
       "workitems.assign:Assigned",
@@ -35,12 +36,14 @@
     "IsPrivileged": false,
     "Grants": [
       "cmdb.read:All",
+      "cmdb.read_history:All",
       "kb.draft:All",
       "people.read:All",
       "reports.read:Group",
       "workitems.approve:All",
       "workitems.assign:Assigned",
       "workitems.assign:Group",
+      "workitems.bulk_update:All",
       "workitems.comment:Assigned",
       "workitems.comment:Group",
       "workitems.create_on_behalf:All",
@@ -59,6 +62,7 @@
     "IsPrivileged": false,
     "Grants": [
       "cmdb.read:All",
+      "cmdb.read_history:All",
       "kb.draft:All",
       "people.read:All",
       "queues.manage:All",
@@ -66,6 +70,7 @@
       "sla.manage:All",
       "workitems.approve:All",
       "workitems.assign:All",
+      "workitems.bulk_update:All",
       "workitems.comment:All",
       "workitems.create_on_behalf:All",
       "workitems.escalate:All",
@@ -101,8 +106,10 @@
     "Key": "cmdb_manager",
     "IsPrivileged": false,
     "Grants": [
+      "cmdb.bulk_update:All",
       "cmdb.manage:All",
       "cmdb.read:All",
+      "cmdb.read_history:All",
       "people.read:All"
     ]
   },
@@ -168,6 +175,7 @@
     "Grants": [
       "audit.read:All",
       "cmdb.read:All",
+      "cmdb.read_history:All",
       "people.read:All",
       "reports.read:All",
       "roles.read:All",
@@ -184,9 +192,11 @@
       "audit.read:All",
       "automation.manage:All",
       "catalog.manage:All",
+      "cmdb.bulk_update:All",
       "cmdb.discover:All",
       "cmdb.manage:All",
       "cmdb.read:All",
+      "cmdb.read_history:All",
       "escalations.deliver:All",
       "events.read:All",
       "groups.manage:All",
@@ -208,6 +218,7 @@
       "system.manage:All",
       "workitems.approve:All",
       "workitems.assign:All",
+      "workitems.bulk_update:All",
       "workitems.comment:All",
       "workitems.create:All",
       "workitems.create_on_behalf:All",

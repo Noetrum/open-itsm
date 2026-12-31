@@ -209,6 +209,18 @@ public enum TimelineEntryKind
     Note,
 }
 
+/// <summary>Which part of a timeline to read.</summary>
+public enum TimelineFilter
+{
+    All,
+
+    /// <summary>What people wrote.</summary>
+    Notes,
+
+    /// <summary>The audit history: creation and field changes.</summary>
+    Changes,
+}
+
 /// <param name="Field">The field's path, such as <c>status</c>, <c>assigneeId</c> or <c>ext.severity</c>.</param>
 /// <param name="OldDisplay">Display text for people, groups and statuses; null for other fields.</param>
 /// <param name="RuleKey">Set when a business rule, rather than the actor, produced the new value.</param>

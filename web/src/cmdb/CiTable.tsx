@@ -1,18 +1,45 @@
 import { Link } from "@tanstack/react-router";
-import type { ConfigurationItemSummary } from "@/api/queries";
+import { useTypesByKey, type ConfigurationItemListItem } from "@/api/queries";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Clamped, FieldCell } from "@/listColumns/FieldCell";
+import { ciColumns, columnLabel, fieldColumns, isBuiltIn } from "@/listColumns/listColumns";
 import { useTypeName } from "@/workItems/useTypeNames";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+const showDate = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) : "—");
+
+const builtInCells: Readonly<Record<string, (item: ConfigurationItemListItem, typeName: (key: string) => string) => React.ReactNode>> = {
+  name: (item) => (
+    <Link to="/cmdb/$id" params={{ id: item.id }} className="font-medium underline-offset-4 hover:underline">
+      {item.name}
+    </Link>
+  ),
+  typeKey: (item, typeName) => typeName(item.typeKey),
+  status: (item) => item.status,
+  updatedAt: (item) => showDate(item.updatedAt),
+  lastSeenAt: (item) => showDate(item.lastSeenAt),
+  ownerGroupId: (item) => item.ownerGroup?.name ?? "—",
+  description: (item) => <Clamped>{item.description ?? "—"}</Clamped>,
+  createdAt: (item) => showDate(item.createdAt),
+  externalSource: (item) => item.externalSource ?? "—",
+  externalId: (item) => <Clamped>{item.externalId ?? "—"}</Clamped>,
+  missingSince: (item) => showDate(item.missingSince),
+};
+
 interface CiTableProps {
-  items: readonly ConfigurationItemSummary[];
+  items: readonly ConfigurationItemListItem[];
+  /** Field paths in order; the default columns when left out. */
+  columns?: readonly string[];
   /** Adds a tick box to each row. */
   selection?: { ids: ReadonlySet<string>; onChange: (ids: ReadonlySet<string>) => void };
 }
 
-export function CiTable({ items, selection }: CiTableProps) {
+export function CiTable({ items, columns = ciColumns.defaults, selection }: CiTableProps) {
   const typeName = useTypeName();
+  // Only fields that come with a type need its definition.
+  const types = useTypesByKey(columns.every((key) => isBuiltIn(ciColumns, key)) ? [] : items.map((item) => item.typeKey));
+  const known = [...ciColumns.builtIn, ...fieldColumns(types)];
   const ticked = selection ? items.filter((item) => selection.ids.has(item.id)).length : 0;
   const toggle = (id: string) => {
     const ids = new Set(selection?.ids);
@@ -36,11 +63,9 @@ export function CiTable({ items, selection }: CiTableProps) {
               />
             </TableHead>
           )}
-          <TableHead>Name</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Updated</TableHead>
-          <TableHead>Last synced</TableHead>
+          {columns.map((key) => (
+            <TableHead key={key}>{columnLabel(key, known)}</TableHead>
+          ))}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -51,15 +76,11 @@ export function CiTable({ items, selection }: CiTableProps) {
                 <input type="checkbox" aria-label={`Select ${item.name}`} checked={selection.ids.has(item.id)} onChange={() => toggle(item.id)} />
               </TableCell>
             )}
-            <TableCell>
-              <Link to="/cmdb/$id" params={{ id: item.id }} className="font-medium underline-offset-4 hover:underline">
-                {item.name}
-              </Link>
-            </TableCell>
-            <TableCell>{typeName(item.typeKey)}</TableCell>
-            <TableCell>{item.status}</TableCell>
-            <TableCell>{dateFormat.format(new Date(item.updatedAt))}</TableCell>
-            <TableCell>{item.lastSeenAt ? dateFormat.format(new Date(item.lastSeenAt)) : "—"}</TableCell>
+            {columns.map((key) => (
+              <TableCell key={key}>
+                {Object.hasOwn(builtInCells, key) ? builtInCells[key](item, typeName) : <FieldCell path={key} type={types.find((t) => t.key === item.typeKey)} ext={item.ext} />}
+              </TableCell>
+            ))}
           </TableRow>
         ))}
       </TableBody>
