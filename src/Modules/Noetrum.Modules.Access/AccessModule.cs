@@ -25,6 +25,7 @@ public static class AccessModule
         services.TryAddScoped<RoleCatalog>();
         services.TryAddScoped<IRoleNames>(sp => sp.GetRequiredService<RoleCatalog>());
         services.TryAddScoped<IPrivilegedGroups, PrivilegedGroups>();
+        services.TryAddScoped<IPersonPermissions, PersonPermissions>();
         services.TryAddScoped<RoleService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRoleAssignmentSource, DatabaseRoleAssignmentSource>());
         return services;

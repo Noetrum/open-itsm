@@ -34,6 +34,7 @@ public static class PeopleModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, PeopleSampleData>());
         services.TryAddScoped<IDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<IContactDirectory>(sp => sp.GetRequiredService<DirectoryService>());
+        services.TryAddScoped<ISignInDirectory>(sp => sp.GetRequiredService<DirectoryService>());
         services.TryAddScoped<PeopleService>();
         services.TryAddScoped<DirectorySyncService>();
         services.TryAddScoped<ListColumnService>();
