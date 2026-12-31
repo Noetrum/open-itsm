@@ -132,7 +132,9 @@ public sealed class PostgresServer : IAsyncLifetime
                 if (Provider == DatabaseProvider.SqlServer)
                 {
                     // Otherwise every copy would index the same rows again, and searches would wait for that.
-                    await new SearchIndexWait(connectionString).WaitAsync(CancellationToken.None);
+                    var index = new SearchIndexWait(connectionString);
+                    await index.WaitAsync(CancellationToken.None);
+                    await index.IndexOnlyWhenAskedAsync(CancellationToken.None);
                     await ExecuteAsync($"DECLARE @file nvarchar(4000) = {BackupFile(name)}; BACKUP DATABASE {name} TO DISK = @file WITH INIT, COMPRESSION");
                 }
 
