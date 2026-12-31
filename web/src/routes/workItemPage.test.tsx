@@ -1,9 +1,10 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkItemPage } from "@/routes/WorkItemPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ capabilities: undefined as undefined | { canUpdate: boolean; canAssign: boolean; canComment: boolean; canWriteInternal: boolean; canEscalate: boolean } }));
+const state = vi.hoisted(() => ({ shown: [] as string[], capabilities: undefined as undefined | { canUpdate: boolean; canAssign: boolean; canComment: boolean; canWriteInternal: boolean; canEscalate: boolean } }));
 
 const item = {
   id: "0190f000-0000-7000-8000-000000000001",
@@ -31,7 +32,7 @@ const item = {
 vi.mock("@/api/queries", () => ({
   useWorkItem: () => ({ isPending: false, isError: false, data: { item, etag: '"1"' } }),
   useWorkItemCapabilities: () => ({ data: state.capabilities }),
-  useTimeline: () => ({ isPending: false, isError: false, data: { pages: [{ items: [] }] } }),
+  useTimeline: (_id: string, show: string) => (state.shown.push(show), { isPending: false, isError: false, data: { pages: [{ items: [] }] } }),
   useWorkItemSla: () => ({ data: undefined }),
   useType: () => ({ data: { key: "incident", fields: [], rules: [], coreFields: [] } }),
   useMe: () => ({ data: { permissions: [{ permission: "workitems.update" }, { permission: "workitems.comment" }, { permission: "workitems.read_internal" }] } }),
@@ -70,6 +71,19 @@ describe("WorkItemPage", () => {
     expect(screen.getByText("relations editable")).toBeInTheDocument();
     expect(screen.getByText("note form internal")).toBeInTheDocument();
     expect(screen.getByText("escalations allowed")).toBeInTheDocument();
+  });
+
+  it("narrows the timeline to notes or history for staff, not in the portal", async () => {
+    const { unmount } = await renderWithRouter(<WorkItemPage id={item.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "History" }));
+    expect(state.shown.at(-1)).toBe("Changes");
+    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("aria-pressed", "true");
+    unmount();
+
+    await renderWithRouter(<WorkItemPage id={item.id} portal />);
+    expect(await screen.findByRole("heading", { name: "Timeline" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+    expect(state.shown.at(-1)).toBe("All");
   });
 
   it("keeps escalations out of the portal", async () => {

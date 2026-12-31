@@ -1987,6 +1987,74 @@
         }
       }
     },
+    "/api/v1/cmdb/items/{id}/history": {
+      "get": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "Who changed which fields of a configuration item and when, newest first. Page with \u0027before\u0027.",
+        "operationId": "GetConfigurationItemHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cmdb/items/import": {
       "post": {
         "tags": [
@@ -10178,7 +10246,7 @@
         "tags": [
           "Work items"
         ],
-        "summary": "Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown.",
+        "summary": "Creation, changes and notes, newest first; \u0027show\u0027 narrows it to notes or changes. Without workitems.read_internal only status changes and public notes are shown.",
         "operationId": "GetWorkItemTimeline",
         "parameters": [
           {
@@ -10204,6 +10272,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "show",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TimelineFilter"
             }
           }
         ],
@@ -16636,6 +16711,132 @@
           }
         }
       },
+      "CiHistoryActorDto": {
+        "required": [
+          "kind",
+          "personId",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CiHistoryActorKind"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "CiHistoryActorKind": {
+        "enum": [
+          "Person",
+          "Integration",
+          "System"
+        ]
+      },
+      "CiHistoryChangeDto": {
+        "required": [
+          "field",
+          "old",
+          "new",
+          "oldDisplay",
+          "newDisplay",
+          "ruleKey"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "old": {},
+          "new": {},
+          "oldDisplay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newDisplay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ruleKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CiHistoryEntryDto": {
+        "required": [
+          "id",
+          "kind",
+          "occurredAt",
+          "actor",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CiHistoryEntryKind"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/CiHistoryActorDto"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CiHistoryChangeDto"
+            }
+          }
+        }
+      },
+      "CiHistoryEntryKind": {
+        "enum": [
+          "Created",
+          "Changed"
+        ]
+      },
+      "CiHistoryPage": {
+        "required": [
+          "items",
+          "nextBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CiHistoryEntryDto"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "CiImportOutcome": {
         "enum": [
           "Created",
@@ -22751,6 +22952,13 @@
           "Created",
           "Changed",
           "Note"
+        ]
+      },
+      "TimelineFilter": {
+        "enum": [
+          "All",
+          "Notes",
+          "Changes"
         ]
       },
       "TimelinePage": {

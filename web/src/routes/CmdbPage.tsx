@@ -26,6 +26,7 @@ import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { CiTable } from "@/cmdb/CiTable";
+import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
 import { canManageCmdb, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { extensionDisplay } from "@/forms/extensionDisplay";
@@ -507,6 +508,7 @@ export function CiPage({ id }: { id: string }) {
       <Relationships item={current} canManage={canManage} />
       <InstalledSoftware id={id} />
       <LinkedWorkItems id={id} />
+      <ItemHistory id={id} fields={type.data?.fields ?? []} />
     </section>
   );
 }

@@ -40,12 +40,25 @@ vi.mock("@/api/queries", () => ({
   useAddRelationship: () => idle,
   useRemoveRelationship: () => idle,
   useItemWorkItems: () => ({ isPending: false, isError: false, data: [] }),
+  useItemHistory: () => ({ isPending: false, isError: false, data: { entries: [{ id: "h1", kind: "Changed", occurredAt: "2026-12-02T00:00:00Z", actor: { kind: "Person", personId: "p1", displayName: "Nina Agent", automationRule: null }, note: null, changes: [
+    { field: "ext.rack", old: "Z1", new: "Z2", oldDisplay: null, newDisplay: null, ruleKey: null },
+    { field: "ownerGroupId", old: null, new: "g1", oldDisplay: null, newDisplay: "Network", ruleKey: null },
+  ] }] } }),
   useItemSoftware: () => ({ isPending: false, isError: false, data: { reportedAt: null, source: null, items: [] } }),
   useConfigurationItems: () => ({ isPending: false, isError: false, data: { pages: [] } }),
   useCreateConfigurationItem: () => idle,
 }));
 
 describe("CiPage", () => {
+  it("shows who changed what, with the type's labels", async () => {
+    await renderWithRouter(<CiPage id="ci-1" />);
+    expect(await screen.findByRole("heading", { name: "History" })).toBeInTheDocument();
+    expect(screen.getByText("Nina Agent")).toBeInTheDocument();
+    const lines = screen.getAllByRole("listitem").map((l) => l.textContent);
+    expect(lines).toContain("Rack: Z1 → Z2");
+    expect(lines).toContain("Support group: — → Network");
+  });
+
   it("runs a command with the item's ETag, and says why one was refused", async () => {
     state.runError = new Error("Rack isn't a field of this type.");
     await renderWithRouter(<CiPage id="ci-1" />);

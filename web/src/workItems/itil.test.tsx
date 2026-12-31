@@ -310,7 +310,7 @@ describe("Timeline with ITIL fields", () => {
         note: null,
       },
     ];
-    render(<Timeline entries={entries} extLabels={{}} coreFields={all} />);
+    render(<Timeline entries={entries} fields={[]} coreFields={all} />);
     expect(screen.getByText("Category")).toBeInTheDocument();
     expect(screen.getByText("Hardware")).toBeInTheDocument();
     expect(screen.getByText("Network")).toBeInTheDocument();

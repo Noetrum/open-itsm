@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Domain;
@@ -346,5 +347,42 @@ public sealed class CmdbTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal((0, 2), (again.Created, again.Existing));
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(Import, new { rows = Rows() })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PostAsync(Import, new { rows = Array.Empty<object>() })).StatusCode);
+    }
+
+    [Fact]
+    public async Task History_says_who_changed_what_to_whoever_can_read_the_item()
+    {
+        _postgres.SkipIfUnavailable();
+        const string items = "/api/v1/cmdb/items";
+        var root = new ApiClient(_http!, IntegrationFactory.RootSubject);
+        var manager = new ApiClient(_http!, "history-manager", "itsm-cmdb-managers");
+        var key = $"hist-{Guid.NewGuid():N}"[..20];
+        var group = await (await root.PostAsync("/api/v1/groups", new { key, name = "History team" })).Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct);
+        var created = await manager.PostAsync(items, new { typeKey = "server", name = "old name", ext = new { manufacturer = "Dell" } });
+        var id = (await created.Content.ReadFromJsonAsync<JsonObject>(ApiClient.Json, Ct))!["id"]!.GetValue<Guid>();
+        var url = $"{items}/{id}";
+        var update = new { name = "new name", status = "Inactive", ownerGroupId = group!["id"]!.GetValue<Guid>(), ext = new { manufacturer = "HP" } };
+        Assert.Equal(HttpStatusCode.OK, (await manager.SendIfMatchAsync(HttpMethod.Put, url, update, created.Headers.ETag!.ToString())).StatusCode);
+
+        // Reading the item is enough; the audit log itself stays closed.
+        var agent = new ApiClient(_http!, "history-agent", "itsm-agents");
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.GetAsync("/api/v1/audit")).StatusCode);
+        var history = await agent.GetJsonAsync<CiHistoryPage>($"{url}/history");
+        Assert.Equal([CiHistoryEntryKind.Changed, CiHistoryEntryKind.Created], history.Items.Select(e => e.Kind));
+        Assert.All(history.Items, e => Assert.Equal(CiHistoryActorKind.Person, e.Actor.Kind));
+        Assert.All(history.Items, e => Assert.NotNull(e.Actor.PersonId));
+        var changes = history.Items[0].Changes.ToDictionary(c => c.Field);
+        Assert.Equal(["ext.manufacturer", "name", "ownerGroupId", "status"], changes.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(("Dell", "HP"), ((string?)changes["ext.manufacturer"].Old, (string?)changes["ext.manufacturer"].New));
+        Assert.Equal((null, "History team"), (changes["ownerGroupId"].OldDisplay, changes["ownerGroupId"].NewDisplay));
+
+        var first = await agent.GetJsonAsync<CiHistoryPage>($"{url}/history?limit=1");
+        var second = await agent.GetJsonAsync<CiHistoryPage>($"{url}/history?limit=1&before={first.NextBefore}");
+        Assert.Equal(CiHistoryEntryKind.Created, Assert.Single(second.Items).Kind);
+        Assert.Null(second.NextBefore);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await agent.GetAsync($"{items}/{Guid.NewGuid()}/history")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await agent.GetAsync($"{url}/history?limit=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await new ApiClient(_http!, "history-nobody").GetAsync($"{url}/history")).StatusCode);
     }
 }

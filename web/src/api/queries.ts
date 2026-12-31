@@ -559,12 +559,14 @@ export function usePeopleSearch(search: string) {
   });
 }
 
-export function useTimeline(id: string) {
+export type TimelineFilter = Schemas["TimelineFilter"];
+
+export function useTimeline(id: string, show: TimelineFilter = "All") {
   return useInfiniteQuery({
-    queryKey: ["work-items", "timeline", id],
+    queryKey: ["work-items", "timeline", id, show],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/work-items/{id}/timeline", { params: { path: { id }, query: { before: pageParam, limit: 50 } }, signal })),
+      unwrap(await api.GET("/api/v1/work-items/{id}/timeline", { params: { path: { id }, query: { before: pageParam, limit: 50, show } }, signal })),
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }
@@ -1233,6 +1235,21 @@ export function useItemWorkItems(id: string) {
 export type ItemSoftware = Schemas["ItemSoftwareDto"];
 
 /** What's installed on a configuration item, as last reported. */
+/** An item's changes as timeline entries, so they read like a work item's. */
+export function useItemHistory(id: string) {
+  return useInfiniteQuery({
+    queryKey: ["cmdb", "history", id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) =>
+      unwrap(await api.GET("/api/v1/cmdb/items/{id}/history", { params: { path: { id }, query: { before: pageParam, limit: 20 } }, signal })),
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+    select: (data) => ({
+      ...data,
+      entries: data.pages.flatMap((page) => page.items).map((entry): TimelineEntry => ({ ...entry, actor: { ...entry.actor, automationRule: null }, note: null })),
+    }),
+  });
+}
+
 export function useItemSoftware(id: string) {
   return useQuery({
     queryKey: ["cmdb", "item-software", id],

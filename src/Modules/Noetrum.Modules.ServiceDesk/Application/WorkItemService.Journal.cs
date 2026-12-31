@@ -135,7 +135,7 @@ public sealed partial class WorkItemService
     /// Creation, field changes and notes, newest first. Audit entries and notes both have UUIDv7 ids, so one id
     /// cursor pages through the merged stream.
     /// </summary>
-    public async Task<WorkItemResult<TimelinePage>> GetTimelineAsync(Guid id, Guid? before, int? limit, CancellationToken cancellationToken)
+    public async Task<WorkItemResult<TimelinePage>> GetTimelineAsync(Guid id, Guid? before, int? limit, TimelineFilter show, CancellationToken cancellationToken)
     {
         var take = limit ?? DefaultJournalPageSize;
         if (take is < 1 or > MaxJournalPageSize)
@@ -149,8 +149,8 @@ public sealed partial class WorkItemService
             return WorkItemError.NotFound;
         }
 
-        var notes = await NotesQuery(id, internalAccess, before).Take(take + 1).ToListAsync(cancellationToken);
-        var changes = await ReadAuditAsync(id, internalAccess, before, take + 1, cancellationToken);
+        var notes = show == TimelineFilter.Changes ? [] : await NotesQuery(id, internalAccess, before).Take(take + 1).ToListAsync(cancellationToken);
+        var changes = show == TimelineFilter.Notes ? [] : await ReadAuditAsync(id, internalAccess, before, take + 1, cancellationToken);
 
         // Merge the two newest-first streams and keep one page; one more than a page tells us there are more.
         var merged = notes.Select(n => (n.Id, Note: (Note?)n, Audit: (AuditEntry?)null))

@@ -593,7 +593,8 @@ history from the audit log, newest first.
   so it never invalidates someone's pending edit.
 - Adding any note needs `workitems.comment` on the item; an internal note also needs
   `workitems.read_internal` on it. Requesters (Self-Service) can reply publicly to their own items.
-- `GET /api/v1/work-items/{id}/timeline` and `GET /api/v1/work-items/{id}/notes` page with `before`.
+- `GET /api/v1/work-items/{id}/timeline` and `GET /api/v1/work-items/{id}/notes` page with `before`. `show=Notes` or
+  `show=Changes` narrows the timeline; staff switch between **All**, **Notes** and **History** on the page.
   Without `workitems.read_internal` on the item you see its creation, its status changes and public
   notes only. With it (agents on their items, desk managers and auditors on all) you see internal
   notes and every field change, with people, groups and statuses resolved to names.
@@ -700,6 +701,8 @@ the items they're about.
 - **Status.** `Active`, `Inactive` or `Retired`. Items are retired, never deleted, so their
   relationships and links stay as history.
 - **Changes.** Updates replace the item's fields (not its type) and need `If-Match`.
+- **History.** `GET /api/v1/cmdb/items/{id}/history` lists who changed which fields and when, newest first, paged with `before`,
+  for anyone who can read items (`cmdb.read`). The item's page shows it. Relationships and links to tickets aren't part of it.
 - **Import.** `POST /api/v1/cmdb/items/import` with `{"rows": [...], "dryRun": true}` creates up to 500
   items, each as for a single create. Any invalid row refuses the whole import, with errors by row
   (`rows[3].name`). Rows naming an existing item of the same type and name (ignoring case) are left

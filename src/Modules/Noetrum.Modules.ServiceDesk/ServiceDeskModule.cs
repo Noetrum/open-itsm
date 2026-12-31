@@ -124,7 +124,7 @@ public static class ServiceDeskModule
 
         items.MapGet("/{id:guid}/timeline", WorkItemEndpoints.Timeline)
             .WithName("GetWorkItemTimeline")
-            .WithSummary("Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown.")
+            .WithSummary("Creation, changes and notes, newest first; 'show' narrows it to notes or changes. Without workitems.read_internal only status changes and public notes are shown.")
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         items.MapGet("/{id:guid}/external-refs", TypeItemEndpoints.ListExternalRefs)

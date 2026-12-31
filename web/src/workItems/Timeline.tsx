@@ -1,5 +1,8 @@
 import { CirclePlus, Lock, MessageSquare, Pencil, type LucideIcon } from "lucide-react";
 import type { TimelineEntry } from "@/api/queries";
+import { ExtensionValue } from "@/forms/ExtensionValue";
+import { extensionDisplay } from "@/forms/extensionDisplay";
+import type { Field } from "@/forms/formRules";
 import { RelativeTime } from "@/lib/RelativeTime";
 import { cn } from "@/lib/utils";
 import { displayItil, type CoreField } from "./itilModel";
@@ -8,23 +11,31 @@ import { displayValue, fieldLabel, isEmptyValue } from "./timelineText";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 interface Labels {
-  extLabels: Record<string, string>;
+  /** The type's admin-defined fields, so their changes read with labels and people's names. */
+  fields: readonly Field[];
   /** The type's built-in ITIL fields, so their changes read with labels rather than keys. */
   coreFields: readonly CoreField[];
 }
 
 type Change = TimelineEntry["changes"][number];
 
-function showValue(core: CoreField | undefined, value: unknown, display: string | null): string {
-  if (!core || display !== null) return displayValue(value, display);
-  return displayItil(core, value, (iso) => dateFormat.format(new Date(iso))) ?? "—";
+const extensionField = (path: string, fields: readonly Field[]) => fields.find((f) => path === `ext.${f.key}`);
+
+const labelOf = (path: string, core: CoreField | undefined, fields: readonly Field[]) => core?.label ?? extensionField(path, fields)?.label ?? fieldLabel(path, {});
+
+function ChangedValue({ path, value, display, core, fields }: { path: string; value: unknown; display: string | null; core: CoreField | undefined; fields: readonly Field[] }) {
+  if (display !== null) return <>{display}</>;
+  if (core) return <>{displayItil(core, value, (iso) => dateFormat.format(new Date(iso))) ?? "—"}</>;
+  const field = extensionField(path, fields);
+  const [shown] = field ? extensionDisplay([field], { [field.key]: value }) : [];
+  return shown ? <ExtensionValue value={shown} /> : <>{displayValue(value, null)}</>;
 }
 
 /** Said by the entry itself (who and when), or by the page above it. */
-const saidElsewhere = new Set(["createdAt", "createdById", "typeKey", "coreTypeKey", "stateCategory", "title", "description"]);
+const saidElsewhere = new Set(["createdAt", "createdById", "typeKey", "coreTypeKey", "stateCategory", "title", "name", "description"]);
 
 /** What a new item started with: only what was filled in, out of the way until asked for. */
-function StartingValues({ changes, extLabels, coreFields }: { changes: readonly Change[] } & Labels) {
+function StartingValues({ changes, fields, coreFields }: { changes: readonly Change[] } & Labels) {
   const filled = changes.filter((c) => !isEmptyValue(c.new) && !saidElsewhere.has(c.field));
   if (filled.length === 0) return null;
   return (
@@ -35,8 +46,8 @@ function StartingValues({ changes, extLabels, coreFields }: { changes: readonly 
           const core = coreFields.find((f) => f.path === change.field);
           return (
             <div key={change.field} className="flex flex-wrap gap-x-1">
-              <dt className="font-medium">{core?.label ?? fieldLabel(change.field, extLabels)}:</dt>
-              <dd className="break-words whitespace-pre-wrap">{showValue(core, change.new, change.newDisplay)}</dd>
+              <dt className="font-medium">{labelOf(change.field, core, fields)}:</dt>
+              <dd className="break-words whitespace-pre-wrap"><ChangedValue path={change.field} value={change.new} display={change.newDisplay} core={core} fields={fields} /></dd>
             </div>
           );
         })}
@@ -45,15 +56,15 @@ function StartingValues({ changes, extLabels, coreFields }: { changes: readonly 
   );
 }
 
-function ChangeLine({ change, extLabels, coreFields }: { change: Change } & Labels) {
+function ChangeLine({ change, fields, coreFields }: { change: Change } & Labels) {
   const core = coreFields.find((f) => f.path === change.field);
   return (
     <li className="text-sm">
-      <span className="font-medium">{core?.label ?? fieldLabel(change.field, extLabels)}</span>
+      <span className="font-medium">{labelOf(change.field, core, fields)}</span>
       {": "}
-      <span className="text-muted-foreground line-through decoration-1">{showValue(core, change.old, change.oldDisplay)}</span>
+      <span className="text-muted-foreground line-through decoration-1"><ChangedValue path={change.field} value={change.old} display={change.oldDisplay} core={core} fields={fields} /></span>
       {" → "}
-      <span>{showValue(core, change.new, change.newDisplay)}</span>
+      <span><ChangedValue path={change.field} value={change.new} display={change.newDisplay} core={core} fields={fields} /></span>
       {change.ruleKey && <span className="ml-2 text-xs text-muted-foreground">(rule {change.ruleKey})</span>}
     </li>
   );
@@ -68,7 +79,7 @@ function Marker({ icon: Icon, className }: { icon: LucideIcon; className?: strin
   );
 }
 
-function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labels) {
+function Entry({ entry, fields, coreFields }: { entry: TimelineEntry } & Labels) {
   const when = <RelativeTime iso={entry.occurredAt} />;
   const who = <span className="font-medium">{entry.actor.displayName}</span>;
 
@@ -99,11 +110,11 @@ function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labe
         <span className="ml-auto text-xs text-muted-foreground">{when}</span>
       </div>
       {entry.kind === "Created" ? (
-        <StartingValues changes={entry.changes} extLabels={extLabels} coreFields={coreFields} />
+        <StartingValues changes={entry.changes} fields={fields} coreFields={coreFields} />
       ) : entry.changes.length > 0 && (
         <ul className="mt-1 grid gap-0.5 border-l border-border pl-3">
           {entry.changes.map((change) => (
-            <ChangeLine key={change.field} change={change} extLabels={extLabels} coreFields={coreFields} />
+            <ChangeLine key={change.field} change={change} fields={fields} coreFields={coreFields} />
           ))}
         </ul>
       )}
@@ -111,14 +122,14 @@ function Entry({ entry, extLabels, coreFields }: { entry: TimelineEntry } & Labe
   );
 }
 
-export function Timeline({ entries, extLabels, coreFields = [] }: { entries: TimelineEntry[]; extLabels: Record<string, string>; coreFields?: readonly CoreField[] }) {
-  if (entries.length === 0) return <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>;
+export function Timeline({ entries, fields, coreFields = [], empty = "Nothing has happened yet." }: { entries: TimelineEntry[]; fields: readonly Field[]; coreFields?: readonly CoreField[]; empty?: string }) {
+  if (entries.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
     <ol aria-label="Timeline" className="relative grid gap-4 before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-px before:bg-border">
       {entries
         .filter((entry) => entry.kind === "Note" || entry.kind === "Created" || entry.kind === "Changed")
         .map((entry) => (
-          <Entry key={entry.id} entry={entry} extLabels={extLabels} coreFields={coreFields} />
+          <Entry key={entry.id} entry={entry} fields={fields} coreFields={coreFields} />
         ))}
     </ol>
   );

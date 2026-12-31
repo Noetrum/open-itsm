@@ -489,6 +489,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed which fields of a configuration item and when, newest first. Page with 'before'. */
+        get: operations["GetConfigurationItemHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/items/import": {
         parameters: {
             query?: never;
@@ -2141,7 +2158,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Creation, changes and notes, newest first. Without workitems.read_internal only status changes and public notes are shown. */
+        /** Creation, changes and notes, newest first; 'show' narrows it to notes or changes. Without workitems.read_internal only status changes and public notes are shown. */
         get: operations["GetWorkItemTimeline"];
         put?: never;
         post?: never;
@@ -3512,6 +3529,38 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        CiHistoryActorDto: {
+            kind: components["schemas"]["CiHistoryActorKind"];
+            /** Format: uuid */
+            personId: null | string;
+            displayName: string;
+        };
+        /** @enum {unknown} */
+        CiHistoryActorKind: "Person" | "Integration" | "System";
+        CiHistoryChangeDto: {
+            field: string;
+            old: unknown;
+            new: unknown;
+            oldDisplay: null | string;
+            newDisplay: null | string;
+            ruleKey: null | string;
+        };
+        CiHistoryEntryDto: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["CiHistoryEntryKind"];
+            /** Format: date-time */
+            occurredAt: string;
+            actor: components["schemas"]["CiHistoryActorDto"];
+            changes: components["schemas"]["CiHistoryChangeDto"][];
+        };
+        /** @enum {unknown} */
+        CiHistoryEntryKind: "Created" | "Changed";
+        CiHistoryPage: {
+            items: components["schemas"]["CiHistoryEntryDto"][];
+            /** Format: uuid */
+            nextBefore: null | string;
         };
         /** @enum {unknown} */
         CiImportOutcome: "Created" | "Existing" | "WouldCreate";
@@ -4958,6 +5007,8 @@ export interface components {
         };
         /** @enum {unknown} */
         TimelineEntryKind: "Created" | "Changed" | "Note";
+        /** @enum {unknown} */
+        TimelineFilter: "All" | "Notes" | "Changes";
         TimelinePage: {
             items: components["schemas"]["TimelineEntryDto"][];
             /** Format: uuid */
@@ -6834,6 +6885,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetConfigurationItemHistory: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiHistoryPage"];
                 };
             };
             /** @description Bad Request */
@@ -12701,6 +12795,7 @@ export interface operations {
             query?: {
                 before?: string;
                 limit?: number;
+                show?: components["schemas"]["TimelineFilter"];
             };
             header?: never;
             path: {

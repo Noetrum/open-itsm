@@ -56,6 +56,11 @@ public static class CmdbModule
             .WithSummary("A configuration item with its extension fields and ETag.")
             .RequirePermission(CorePermissions.CmdbRead);
 
+        cmdb.MapGet("/items/{id:guid}/history", CmdbEndpoints.History)
+            .WithName("GetConfigurationItemHistory")
+            .WithSummary("Who changed which fields of a configuration item and when, newest first. Page with 'before'.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
         cmdb.MapPost("/items", CmdbEndpoints.Create)
             .WithName("CreateConfigurationItem")
             .WithSummary("Create a configuration item of a concrete configuration item type. The type's rules run and its fields are validated.")

@@ -96,9 +96,9 @@ internal static class WorkItemEndpoints
     }
 
     public static async Task<Results<Ok<TimelinePage>, ValidationProblem, ProblemHttpResult>> Timeline(
-        Guid id, Guid? before, int? limit, WorkItemService service, CancellationToken cancellationToken)
+        Guid id, Guid? before, int? limit, TimelineFilter? show, WorkItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.GetTimelineAsync(id, before, limit, cancellationToken);
+        var result = await service.GetTimelineAsync(id, before, limit, show ?? TimelineFilter.All, cancellationToken);
         return result.Value is { } page ? TypedResults.Ok(page) : ToProblem<Ok<TimelinePage>>(result.Error ?? WorkItemError.NotFound);
     }
 
