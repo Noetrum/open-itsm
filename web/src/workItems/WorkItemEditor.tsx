@@ -1,3 +1,7 @@
+import { CircleDot, Users } from "lucide-react";
+import { FormSection } from "@/forms/FormSection";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { FieldError } from "@/forms/FieldError";
 import { invalidProps } from "@/forms/invalidProps";
 import { useState, type FormEvent } from "react";
@@ -139,7 +143,7 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-4" aria-label="Edit work item">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title="Progress" icon={CircleDot} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="edit-status">Status</Label>
           <Select id="edit-status" value={status} {...invalidProps("edit-status", errors.status)} onChange={(e) => setStatus(e.target.value)}>
@@ -162,10 +166,14 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
           </Select>
           <FieldError id="edit-priority" message={errors.priority} />
         </div>
-      </div>
+      </FormSection>
 
       {/* Choosing groups and members needs the directory; without it, assignment is shown in the summary only. */}
-      {canAssign && canReadPeople && <AssignmentInput value={assignment} onChange={setAssignment} errors={errors} />}
+      {canAssign && canReadPeople && (
+        <FormSection title="Assignment" icon={Users}>
+          <AssignmentInput value={assignment} onChange={setAssignment} errors={errors} />
+        </FormSection>
+      )}
 
       {fields.length > 0 && (
         <ItilFieldsInput
@@ -188,29 +196,29 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
       />
 
       {otherErrors.length > 0 && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {otherErrors.map(([path, message]) => (
             <p key={path}>
               {path}: {message}
             </p>
           ))}
-        </div>
+        </FormAlert>
       )}
       {general && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormAlert>
           {general}
-        </p>
+        </FormAlert>
       )}
       {nothingChanged && <p className="text-sm text-muted-foreground">Nothing has changed.</p>}
 
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={update.isPending}>
           {update.isPending ? "Saving…" : "Save"}
         </Button>
         <Button variant="outline" onClick={onDone} disabled={update.isPending}>
           Cancel
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { Textarea } from "@/components/ui/input";
 import type { BulkCommand } from "@/workItemCommands/BulkCommandPanel";
 import { workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
 
@@ -7,7 +8,7 @@ export function CommandNoteField({ command, value, onChange }: { command: Pick<B
   return (
     <label className="grid gap-1.5 text-sm font-medium">
       {command.noteVisibility === "Public" ? "Public note (the requester sees it)" : "Internal note"}
-      <textarea className="min-h-20 rounded-md border bg-background p-2 text-sm" value={value} required={noteOnly} maxLength={workItemCommandLimits.note} onChange={(e) => onChange(e.target.value)} />
+      <Textarea className="min-h-20" value={value} required={noteOnly} maxLength={workItemCommandLimits.note} onChange={(e) => onChange(e.target.value)} />
       <span className="text-xs text-muted-foreground">{noteOnly ? "This command only adds the note." : "Edit it, or clear it to run the command without a note."}</span>
     </label>
   );

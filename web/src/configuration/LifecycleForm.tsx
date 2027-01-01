@@ -1,3 +1,6 @@
+import { Workflow } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useState, type FormEvent } from "react";
 import { useValueList, type Lifecycle, type SetLifecycle } from "@/api/configuration";
 import { Button } from "@/components/ui/button";
@@ -70,8 +73,7 @@ export function LifecycleForm({ initial, lists, submitting, serverErrors, onSubm
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">{loading ? "Loading…" : ""}</p>
       {usable && (
-        <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">Allowed moves</legend>
+        <FormSection title="Allowed moves" icon={Workflow}>
           <p className="text-xs text-muted-foreground">Tick the statuses each status may move to. One with nothing ticked is final.</p>
           <TransitionsTable statuses={statuses} transitions={transitions} onChange={(from, to, allowed) => setTransitions((t) => toggleTransition(t, from, to, allowed))} />
           {messages.transitions && (
@@ -84,16 +86,16 @@ export function LifecycleForm({ initial, lists, submitting, serverErrors, onSubm
               <p key={a}>{a}</p>
             ))}
           </div>
-        </fieldset>
+        </FormSection>
       )}
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={submitting || !usable}>
           {submitting ? "Saving…" : "Save lifecycle"}
         </Button>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

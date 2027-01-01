@@ -1,8 +1,8 @@
-import { FieldError } from "@/forms/FieldError";
+import { CalendarClock, CircleCheck, ClipboardList, SearchCheck, Tags, type LucideIcon } from "lucide-react";
+import { FormRow } from "@/forms/FormRow";
+import { FormSection } from "@/forms/FormSection";
 import { invalidProps } from "@/forms/invalidProps";
-import { RequiredMark } from "@/forms/RequiredMark";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toLocalInput } from "@/forms/localDateTime";
 import { coreChoices, withValue, type CoreField, type ItilValue, type ItilValues } from "./itilModel";
 import { PersonPicker, type PickedPerson } from "./PersonPicker";
@@ -22,33 +22,48 @@ interface ItilFieldsInputProps {
   onRequestedForChange?: (person: PickedPerson | null) => void;
 }
 
+const groups: readonly { title: string; icon: LucideIcon; paths: readonly string[] }[] = [
+  { title: "Analysis", icon: SearchCheck, paths: ["rootCause", "workaround", "knownError"] },
+  { title: "Planned window", icon: CalendarClock, paths: ["plannedStartAt", "plannedEndAt"] },
+  { title: "Plans", icon: ClipboardList, paths: ["implementationPlan", "backoutPlan", "testPlan"] },
+  { title: "Outcome", icon: CircleCheck, paths: ["resolutionCode", "resolutionNotes"] },
+];
+
+/** The fields by what they're about, in the order people meet them. A field no group names is under Classification. */
+function groupFields(fields: readonly CoreField[]) {
+  const named = new Set(groups.flatMap((g) => g.paths));
+  return [
+    { title: "Classification", icon: Tags, fields: fields.filter((f) => !named.has(f.path)) },
+    ...groups.map((g) => ({ ...g, fields: fields.filter((f) => g.paths.includes(f.path)) })),
+  ].filter((g) => g.fields.length > 0);
+}
+
 /** Inputs for a work item type's built-in ITIL fields (category, impact, resolution code and so on). */
 export function ItilFieldsInput({ fields, allFields, values, onChange, required = new Set(), errors = {}, requestedFor = null, onRequestedForChange }: ItilFieldsInputProps) {
   const set = (path: string, value: ItilValue) => onChange(withValue(allFields, values, path, value));
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {fields.map((field) => {
-        const id = `itil-${field.path}`;
-        const message = errors[field.path];
-        const common = { id, ...invalidProps(id, message) };
-        const value = values[field.path] ?? null;
-        const wide = field.kind === "LongText" || field.kind === "Person";
-        return (
-          <div key={field.path} className={wide ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"}>
-            <Label htmlFor={id}>
-              {field.label}
-              {required.has(field.path) && <RequiredMark />}
-            </Label>
-            {renderInput(field, value, common, set, values, requestedFor, (person) => {
-              onRequestedForChange?.(person);
-              set(field.path, person?.id ?? null);
-            })}
-            <FieldError id={id} message={message} />
-          </div>
-        );
-      })}
-    </div>
+    <>
+      {groupFields(fields).map((group) => (
+        <FormSection key={group.title} title={group.title} icon={group.icon} className="sm:grid-cols-2">
+          {group.fields.map((field) => {
+            const id = `itil-${field.path}`;
+            const message = errors[field.path];
+            const wide = field.kind === "LongText" || field.kind === "Person";
+            return (
+              <div key={field.path} className={wide ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+                <FormRow id={id} label={field.label} required={required.has(field.path)} message={message} inline={field.kind === "Boolean"}>
+                  {renderInput(field, values[field.path] ?? null, { id, ...invalidProps(id, message) }, set, values, requestedFor, (person) => {
+                    onRequestedForChange?.(person);
+                    set(field.path, person?.id ?? null);
+                  })}
+                </FormRow>
+              </div>
+            );
+          })}
+        </FormSection>
+      ))}
+    </>
   );
 }
 

@@ -1,3 +1,5 @@
+import { Filter } from "lucide-react";
+import { FormSection } from "@/forms/FormSection";
 import { useTypes, type ReportDefinition } from "@/api/queries";
 import { Select } from "@/components/ui/input";
 import { ErrorMessage, Loading } from "@/components/ui/states";
@@ -110,8 +112,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
           </FormRow>
         )}
       </div>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Which tickets</legend>
+      <FormSection title="Which tickets" icon={Filter}>
         {types.isPending ? (
           <Loading />
         ) : types.isError ? (
@@ -138,7 +139,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
             {errors["definition.filter"]}
           </p>
         )}
-      </fieldset>
+      </FormSection>
     </div>
   );
 }

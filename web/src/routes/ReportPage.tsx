@@ -1,3 +1,5 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
@@ -105,18 +107,18 @@ function Editor({ start, copy = false, onDone }: EditorProps) {
             <DefinitionInput value={definition} errors={errors} onChange={setDefinition} onFilterProblem={setFilterProblem} />
             <SharingInput value={sharing} error={errors["sharing.roles"] ?? errors.sharing} onChange={setSharing} />
             {(problem ?? (attempted ? filterProblem : null)) && (
-              <p role="alert" className="text-sm text-destructive">
+              <FormAlert>
                 {problem ?? filterProblem}
-              </p>
+              </FormAlert>
             )}
-            <div className="flex gap-2">
+            <FormActions>
               <Button type="submit" disabled={save.isPending}>
                 {save.isPending ? "Saving…" : "Save report"}
               </Button>
               <Button variant="outline" disabled={save.isPending} onClick={onDone}>
                 Cancel
               </Button>
-            </div>
+            </FormActions>
           </form>
         </Card>
         <div className="lg:sticky lg:top-20">

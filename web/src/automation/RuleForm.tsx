@@ -1,3 +1,7 @@
+import { CalendarClock, FileText, Filter, Play, Zap } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { useMemo, useState, type FormEvent } from "react";
 import type { ResolvedType } from "@/api/client";
 import type { AutomationRule, AutomationRuleRequest } from "@/api/queries";
@@ -65,7 +69,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
   return (
     <div className="grid gap-6">
       <form className="grid gap-4" onSubmit={submit} noValidate>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
           <div className="grid gap-1.5">
             <Label htmlFor="rule-key">Key</Label>
             <Input id="rule-key" value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="escalate_p1" />
@@ -96,10 +100,9 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
             <Label htmlFor="rule-description">Description</Label>
             <Textarea id="rule-description" className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-        </div>
+        </FormSection>
 
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Run</legend>
+        <FormSection title="Run" icon={Zap}>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 text-sm">
               <input type="radio" name="rule-mode" checked={!scheduled} onChange={() => setScheduled(false)} />
@@ -110,11 +113,10 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
               On a schedule
             </label>
           </div>
-        </fieldset>
+        </FormSection>
 
         {scheduled ? (
-          <fieldset className="grid gap-3">
-            <legend className="text-sm font-medium">Schedule</legend>
+          <FormSection title="Schedule" icon={CalendarClock}>
             <div className="flex flex-wrap items-end gap-3">
               <div className="grid max-w-48 gap-1.5">
                 <Label htmlFor="rule-every">Every (minutes)</Label>
@@ -142,11 +144,10 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
                 after the item changes or, with a repeat interval, once that long has passed; at most 100 items per run.
               </p>
             </div>
-          </fieldset>
+          </FormSection>
         ) : (
           <>
-            <fieldset className="grid gap-2">
-              <legend className="text-sm font-medium">Run when an item is</legend>
+            <FormSection title="Run when an item is" icon={Zap}>
               <div className="flex flex-wrap gap-4">
                 {triggerOptions.map((t) => (
                   <label key={t.key} className="flex items-center gap-2 text-sm">
@@ -155,10 +156,9 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </FormSection>
 
-            <fieldset className="grid gap-2">
-              <legend className="text-sm font-medium">Only if</legend>
+            <FormSection title="Only if" icon={Filter}>
               {/* Remount when the type's fields arrive so choices and field kinds are right. */}
               <ConditionBuilder
                 key={type?.key ?? "none"}
@@ -169,14 +169,13 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
                   setConditionValid(valid);
                 }}
               />
-            </fieldset>
+            </FormSection>
           </>
         )}
 
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Then</legend>
+        <FormSection title="Then" icon={Play}>
           <ActionsEditor drafts={drafts} typeKey={typeKey} statuses={statuses} webhookTargets={webhookTargets} onChange={setDrafts} />
-        </fieldset>
+        </FormSection>
 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
@@ -184,7 +183,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
         </label>
 
         {(localError || serverMessages.length > 0) && (
-          <div role="alert" className="grid gap-1 text-sm text-destructive">
+          <FormAlert>
             {localError && <p>{localError}</p>}
             {serverMessages.map(([path, message]) => (
               <p key={path}>
@@ -192,14 +191,14 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
                 {message}
               </p>
             ))}
-          </div>
+          </FormAlert>
         )}
 
-        <div>
+        <FormActions>
           <Button type="submit" disabled={submitting}>
             {submitting ? "Saving…" : initial ? "Save rule" : "Create rule"}
           </Button>
-        </div>
+        </FormActions>
       </form>
       {renderTester?.("request" in built ? built.request : undefined)}
     </div>

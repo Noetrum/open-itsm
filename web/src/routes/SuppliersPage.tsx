@@ -1,3 +1,5 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { Link } from "@tanstack/react-router";
 import { Building2 } from "lucide-react";
 import { useState } from "react";
@@ -50,18 +52,18 @@ function SupplierForm({ start, onDone }: { start?: Supplier; onDone: () => void 
           <Textarea id="supplier-notes" rows={2} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} {...invalidProps("supplier-notes", errors.notes)} />
         </FormRow>
         {problem && (
-          <p role="alert" className="text-sm text-destructive">
+          <FormAlert>
             {problem}
-          </p>
+          </FormAlert>
         )}
-        <div className="flex gap-2">
+        <FormActions>
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save supplier"}
           </Button>
           <Button variant="outline" disabled={save.isPending} onClick={onDone}>
             Cancel
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Card>
   );

@@ -1,3 +1,7 @@
+import { CircleHelp, FileText, ListChecks, Workflow } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useState, type FormEvent } from "react";
 import type { CatalogItem, SaveCatalogItem } from "@/api/catalog";
 import { Button } from "@/components/ui/button";
@@ -56,7 +60,7 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
 
   return (
     <form className="grid gap-5" onSubmit={submit} noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
         <FormRow id={`${id}-name`} label="Name" required hint="Also the title of requests for it.">
           <Input id={`${id}-name`} value={input.name} maxLength={itemLimits.name} placeholder="New laptop" onChange={(e) => set({ name: e.target.value })} />
         </FormRow>
@@ -90,10 +94,9 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
             ))}
           </Select>
         </FormRow>
-      </div>
+      </FormSection>
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-3 font-medium">What happens when it&apos;s requested</legend>
+      <FormSection title="What happens when it's requested" icon={Workflow} className="sm:grid-cols-2">
         <FormRow
           id={`${id}-policy`}
           label="Approval"
@@ -128,12 +131,11 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
           <input type="checkbox" checked={input.requiresJustification} onChange={(e) => set({ requiresJustification: e.target.checked })} />
           The requester has to say why they need it
         </label>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 font-medium">Questions</legend>
+      <FormSection title="Questions" icon={CircleHelp}>
         <p className="text-xs text-muted-foreground">Asked in this order. Requests already made keep the questions and answers they were submitted with.</p>
-        <ol className="grid gap-3">
+        <ol className="grid gap-3 empty:hidden">
           {input.questions.map((row, index) => (
             <QuestionEditor
               key={row.id}
@@ -153,15 +155,14 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
             Add question
           </Button>
         </div>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 font-medium">Tasks</legend>
+      <FormSection title="Tasks" icon={ListChecks}>
         <p className="text-xs text-muted-foreground">
           The work each request takes, one task at a time: the first opens when the request is approved (or right away if it needs no approval), the next when the one before it is done. The requester can
           read them.
         </p>
-        <ol className="grid gap-3">
+        <ol className="grid gap-3 empty:hidden">
           {input.tasks.map((row, index) => (
             <TaskEditor
               key={row.id}
@@ -180,7 +181,7 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
             Add task
           </Button>
         </div>
-      </fieldset>
+      </FormSection>
 
       <div className="flex flex-wrap items-end gap-6">
         <div className="w-32">
@@ -195,7 +196,7 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
       </div>
 
       {(localError || serverMessages.length > 0) && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {localError && <p>{localError}</p>}
           {serverMessages.map(([path, message]) => (
             <p key={path}>
@@ -203,14 +204,14 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
               {message}
             </p>
           ))}
-        </div>
+        </FormAlert>
       )}
 
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : initial ? "Save item" : "Create item"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

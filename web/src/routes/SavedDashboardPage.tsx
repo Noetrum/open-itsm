@@ -1,5 +1,8 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
@@ -90,8 +93,7 @@ function Editor({ start, onDone }: { start?: SavedDashboard; onDone: () => void 
           <FormRow id="dashboard-description" label="Description" message={errors.description}>
             <Input id="dashboard-description" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} {...invalidProps("dashboard-description", errors.description)} />
           </FormRow>
-          <fieldset className="grid gap-2">
-            <legend className="mb-1 text-sm font-medium">Reports</legend>
+          <FormSection title="Reports" icon={ChartColumn}>
             {tiles.length > 0 && (
               <ol className="grid gap-2">
                 {tiles.map((t, i) => {
@@ -147,21 +149,21 @@ function Editor({ start, onDone }: { start?: SavedDashboard; onDone: () => void 
                 {errors.tiles}
               </p>
             )}
-          </fieldset>
+          </FormSection>
           <SharingInput value={sharing} error={errors["sharing.roles"] ?? errors.sharing} onChange={setSharing} />
           {problem && (
-            <p role="alert" className="text-sm text-destructive">
+            <FormAlert>
               {problem}
-            </p>
+            </FormAlert>
           )}
-          <div className="flex gap-2">
+          <FormActions>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save dashboard"}
             </Button>
             <Button variant="outline" disabled={save.isPending} onClick={onDone}>
               Cancel
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Card>
     </section>

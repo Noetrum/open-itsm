@@ -17,7 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { parseCondition, webhookEvents } from "@/integrations/integrationModel";
@@ -87,9 +87,9 @@ function WebhookFields({ draft, setDraft, idPrefix }: { draft: Draft; setDraft: 
       </fieldset>
       <div className="grid gap-1.5 sm:col-span-2">
         <Label htmlFor={`${idPrefix}-condition`}>Condition (optional JSON Logic over the event)</Label>
-        <textarea
+        <Textarea
           id={`${idPrefix}-condition`}
-          className="min-h-16 rounded-md border border-border bg-background p-2 font-mono text-xs"
+          className="min-h-16 font-mono text-xs"
           value={draft.condition}
           onChange={(e) => setDraft({ ...draft, condition: e.target.value })}
         />

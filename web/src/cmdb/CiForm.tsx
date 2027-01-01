@@ -1,9 +1,13 @@
+import { FileText } from "lucide-react";
+import { FormSection } from "@/forms/FormSection";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { FieldError } from "@/forms/FieldError";
 import { invalidProps } from "@/forms/invalidProps";
 import { useMemo, useState } from "react";
 import { useType, type CiStatus, type ConfigurationItem } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExtensionFields } from "@/forms/ExtensionFields";
 import { evaluateRecord, type Field, type Rule } from "@/forms/formRules";
@@ -71,7 +75,7 @@ export function CiForm({
   return (
     <form
       noValidate
-      className="grid gap-4 p-4"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         setAttempted(true);
@@ -86,66 +90,66 @@ export function CiForm({
         });
       }}
     >
-      {!initial && (
-        <label className="grid gap-1.5 text-sm font-medium">
-          Type
-          <Select
-
-            value={typeKey}
+      <FormSection title="Basics" icon={FileText}>
+        {!initial && (
+          <label className="grid gap-1.5 text-sm font-medium">
+            Type
+            <Select
+              value={typeKey}
+              onChange={(e) => {
+                setTypeKey(e.target.value);
+                // Another type has other fields; values typed for the old one don't carry over.
+                setExt({});
+              }}
+            >
+              {types.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+            {errors.typeKey && <span className="text-destructive">{errors.typeKey}</span>}
+          </label>
+        )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="ci-name">Name</Label>
+          <Input
+            id="ci-name"
+            value={name}
+            maxLength={ciLimits.name}
             onChange={(e) => {
-              setTypeKey(e.target.value);
-              // Another type has other fields; values typed for the old one don't carry over.
-              setExt({});
+              setName(e.target.value);
+              touch("name");
             }}
-          >
-            {types.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.name}
+            {...invalidProps("ci-name", errors.name)}
+          />
+          <FieldError id="ci-name" message={errors.name} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="ci-description">Description (optional)</Label>
+          <Textarea
+            id="ci-description"
+            {...invalidProps("ci-description", errors.description)}
+            value={description}
+            maxLength={ciLimits.description}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              touch("description");
+            }}
+          />
+          <FieldError id="ci-description" message={errors.description} />
+        </div>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Status
+          <Select value={status} onChange={(e) => setStatus(e.target.value as CiStatus)}>
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {s}
               </option>
             ))}
           </Select>
-          {errors.typeKey && <span className="text-destructive">{errors.typeKey}</span>}
         </label>
-      )}
-      <div className="grid gap-1.5">
-        <Label htmlFor="ci-name">Name</Label>
-        <Input
-          id="ci-name"
-          value={name}
-          maxLength={ciLimits.name}
-          onChange={(e) => {
-            setName(e.target.value);
-            touch("name");
-          }}
-          {...invalidProps("ci-name", errors.name)}
-        />
-        <FieldError id="ci-name" message={errors.name} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="ci-description">Description (optional)</Label>
-        <textarea
-          id="ci-description"
-          {...invalidProps("ci-description", errors.description)}
-          className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
-          value={description}
-          maxLength={ciLimits.description}
-          onChange={(e) => {
-            setDescription(e.target.value);
-            touch("description");
-          }}
-        />
-        <FieldError id="ci-description" message={errors.description} />
-      </div>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Status
-        <Select value={status} onChange={(e) => setStatus(e.target.value as CiStatus)}>
-          {statuses.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
-      </label>
+      </FormSection>
 
       {type.isPending && typeKey !== "" ? (
         <p className="text-sm text-muted-foreground">Loading fields…</p>
@@ -166,20 +170,20 @@ export function CiForm({
       )}
 
       {otherErrors.length > 0 && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {otherErrors.map(([path, message]) => (
             <p key={path}>
               {path ? `${path}: ` : ""}
               {message}
             </p>
           ))}
-        </div>
+        </FormAlert>
       )}
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting || typeKey === "" || type.isPending || type.isError}>
           {submitting ? "Saving…" : "Save"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -1,5 +1,8 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FileText } from "lucide-react";
+import { Banknote, CalendarDays, FileText, Server } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
@@ -180,50 +183,57 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
       <PageHeader back={back} title={start ? `Edit ${start.name}` : "New contract or order"} />
       <Card className="grid gap-4">
         <form id="agreement-form" noValidate aria-label="Contract or order" className="grid gap-4" onSubmit={submit}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormRow id="agreement-kind" label="Kind" message={errors.kind}>
-              <Select id="agreement-kind" disabled={existing !== undefined} value={form.kind} onChange={(e) => set({ kind: e.target.value as Form["kind"] })}>
-                {kinds.map((k) => (
-                  <option key={k.key} value={k.key}>
-                    {k.label}
-                  </option>
-                ))}
-              </Select>
-            </FormRow>
-            <FormRow id="agreement-status" label="Status" message={errors.status}>
-              <Select id="agreement-status" value={form.status} onChange={(e) => set({ status: e.target.value as Form["status"] })}>
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {statusLabel(form.kind, s)}
-                  </option>
-                ))}
-              </Select>
-            </FormRow>
-            <FormRow id="agreement-name" label="Name" required message={errors.name}>
-              <Input id="agreement-name" value={form.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} {...invalidProps("agreement-name", errors.name)} />
-            </FormRow>
-            <FormRow id="agreement-supplier" label="Supplier" required message={errors.supplierId}>
-              <Select id="agreement-supplier" value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })} {...invalidProps("agreement-supplier", errors.supplierId)}>
-                <option value="">Choose…</option>
-                {suppliers.data?.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </FormRow>
-          </div>
-          {suppliers.data?.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              There are no suppliers yet.{" "}
-              <Link to="/cmdb/suppliers" className="text-primary underline-offset-4 hover:underline">
-                Add one first
-              </Link>
-              .
-            </p>
-          )}
-          {suppliers.isError && <ErrorMessage onRetry={() => void suppliers.refetch()}>{suppliers.error.message}</ErrorMessage>}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <FormSection title="Basics" icon={FileText}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormRow id="agreement-kind" label="Kind" message={errors.kind}>
+                <Select id="agreement-kind" disabled={existing !== undefined} value={form.kind} onChange={(e) => set({ kind: e.target.value as Form["kind"] })}>
+                  {kinds.map((k) => (
+                    <option key={k.key} value={k.key}>
+                      {k.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormRow>
+              <FormRow id="agreement-status" label="Status" message={errors.status}>
+                <Select id="agreement-status" value={form.status} onChange={(e) => set({ status: e.target.value as Form["status"] })}>
+                  {statuses.map((s) => (
+                    <option key={s} value={s}>
+                      {statusLabel(form.kind, s)}
+                    </option>
+                  ))}
+                </Select>
+              </FormRow>
+              <FormRow id="agreement-name" label="Name" required message={errors.name}>
+                <Input id="agreement-name" value={form.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} {...invalidProps("agreement-name", errors.name)} />
+              </FormRow>
+              <FormRow id="agreement-supplier" label="Supplier" required message={errors.supplierId}>
+                <Select id="agreement-supplier" value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })} {...invalidProps("agreement-supplier", errors.supplierId)}>
+                  <option value="">Choose…</option>
+                  {suppliers.data?.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormRow>
+              <div className="sm:col-span-2">
+                <FormRow id="agreement-notes" label="Notes" message={errors.notes}>
+                  <Textarea id="agreement-notes" rows={3} value={form.notes} maxLength={4000} onChange={(e) => set({ notes: e.target.value })} {...invalidProps("agreement-notes", errors.notes)} />
+                </FormRow>
+              </div>
+            </div>
+            {suppliers.data?.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                There are no suppliers yet.{" "}
+                <Link to="/cmdb/suppliers" className="text-primary underline-offset-4 hover:underline">
+                  Add one first
+                </Link>
+                .
+              </p>
+            )}
+            {suppliers.isError && <ErrorMessage onRetry={() => void suppliers.refetch()}>{suppliers.error.message}</ErrorMessage>}
+          </FormSection>
+          <FormSection title="Terms" icon={CalendarDays} className="sm:grid-cols-2">
             <FormRow id="agreement-reference" label="Number" message={errors.reference}>
               <Input id="agreement-reference" value={form.reference} maxLength={200} onChange={(e) => set({ reference: e.target.value })} {...invalidProps("agreement-reference", errors.reference)} />
             </FormRow>
@@ -232,16 +242,14 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
                 <Input id="agreement-notice" type="number" min={0} value={form.noticeDays} onChange={(e) => set({ noticeDays: e.target.value })} {...invalidProps("agreement-notice", errors.noticeDays)} />
               </FormRow>
             )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
             <FormRow id="agreement-start" label={isContract ? "First day" : "Ordered on"} message={errors.startsOn}>
               <Input id="agreement-start" type="date" value={form.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
             </FormRow>
             <FormRow id="agreement-end" label={isContract ? "Last day" : "Expected on"} message={errors.endsOn}>
               <Input id="agreement-end" type="date" value={form.endsOn} onChange={(e) => set({ endsOn: e.target.value })} {...invalidProps("agreement-end", errors.endsOn)} />
             </FormRow>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          </FormSection>
+          <FormSection title="Cost" icon={Banknote} className="sm:grid-cols-3">
             <FormRow id="agreement-amount" label="Amount" message={errors["amount.value"]}>
               <Input id="agreement-amount" type="number" min={0} step="0.01" value={form.amount} onChange={(e) => set({ amount: e.target.value })} {...invalidProps("agreement-amount", errors["amount.value"])} />
             </FormRow>
@@ -255,14 +263,10 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
                 <option value="Year">Every year</option>
               </Select>
             </FormRow>
-          </div>
-          <FormRow id="agreement-notes" label="Notes" message={errors.notes}>
-            <Textarea id="agreement-notes" rows={3} value={form.notes} maxLength={4000} onChange={(e) => set({ notes: e.target.value })} {...invalidProps("agreement-notes", errors.notes)} />
-          </FormRow>
+          </FormSection>
         </form>
         {/* Outside the form: the picker has a search form of its own. */}
-        <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-medium">Configuration items it&apos;s for</legend>
+        <FormSection title="Configuration items it's for" icon={Server}>
           {items.length > 0 && (
             <ul className="grid gap-1">
               {items.map((i) => (
@@ -281,20 +285,20 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
               {errors.items}
             </p>
           )}
-        </fieldset>
+        </FormSection>
         {problem && (
-          <p role="alert" className="text-sm text-destructive">
+          <FormAlert>
             {problem}
-          </p>
+          </FormAlert>
         )}
-        <div className="flex gap-2">
+        <FormActions>
           <Button type="submit" form="agreement-form" disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save"}
           </Button>
           <Button variant="outline" disabled={save.isPending} onClick={onDone}>
             Cancel
           </Button>
-        </div>
+        </FormActions>
       </Card>
     </section>
   );
