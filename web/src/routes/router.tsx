@@ -13,6 +13,9 @@ import {
   NewCatalogItemPage,
   CatalogRequestPage,
   ChangeCalendarPage,
+  NewReleasePage,
+  ReleasePage,
+  ReleasesPage,
   AuditLogPage,
   EmailIntakePage,
   GroupPage,
@@ -426,6 +429,22 @@ const webhookRoute = createRoute({
 
 const changeCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change-calendar", component: ChangeCalendarPage });
 
+const releasesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/releases", component: ReleasesPage });
+const newReleaseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/releases/new", component: NewReleasePage });
+
+const releaseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/releases/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/releases" });
+  },
+  loader: () => ReleasePage.preload?.(),
+  component: function ReleaseRoute() {
+    const { id } = releaseRoute.useParams();
+    return <ReleasePage key={id} id={id} />;
+  },
+});
+
 const approvalPoliciesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies", component: ApprovalPoliciesPage });
 
 const newApprovalPolicyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approval-policies/new", component: NewApprovalPolicyPage });
@@ -628,6 +647,9 @@ export const router = createRouter({
     notificationsRoute,
     approvalsRoute,
     changeCalendarRoute,
+    releasesRoute,
+    newReleaseRoute,
+    releaseRoute,
     commandsRoute,
     metadataPackageRoute,
     auditRoute,

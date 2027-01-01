@@ -25,9 +25,9 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Role | Key | For | Privileged |
 | --- | --- | --- | --- |
 | Self-Service User | `self_service` | Everyone: raise requests, follow and comment on their own tickets, read knowledge | |
-| Agent | `agent` | Work tickets assigned to them or their groups, and [escalate them](jira-connector.md); draft knowledge; read the CMDB and its history | |
+| Agent | `agent` | Work tickets assigned to them or their groups, and [escalate them](jira-connector.md); draft knowledge; read the CMDB and its history; see [releases](change-approval.md#releases) | |
 | Team Lead | `team_lead` | Agent, plus assigning within their groups, group reports, approving, [bulk updates](configuration.md#commands) | |
-| Service Desk Manager | `service_desk_manager` | All tickets, queues and SLAs, reports and [sharing them](reporting.md#sharing), bulk updates; sees software licences and contracts | |
+| Service Desk Manager | `service_desk_manager` | All tickets, queues and SLAs, reports and [sharing them](reporting.md#sharing), bulk updates, [releases](change-approval.md#releases); sees software licences and contracts | |
 | Change Approver | `change_approver` | Decide approvals they're named on (such as CAB members); no other ticket access | |
 | Knowledge Manager | `knowledge_manager` | Review, publish and retire articles | |
 | CMDB Manager | `cmdb_manager` | Maintain configuration items and relationships, one by one or in bulk, and see their history; record [software licences](cmdb.md#software-licences), [contracts and orders](cmdb.md#contracts-and-orders); look up people (owners); no ticket access | |
@@ -38,7 +38,7 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Automation Admin | `automation_admin` | Automation rules and their run log | Yes |
 | Security Admin | `security_admin` | Roles, assignments, groups, who reports to whom; the audit log and email intake log | Yes |
 | Settings Admin | `settings_admin` | [Limits changed in the app](installation.md#settings-changed-in-the-app) | Yes |
-| Auditor | `auditor` | Read-only: all tickets (with internal notes), configuration items and their history, software licences, contracts, reports, roles, the audit log | |
+| Auditor | `auditor` | Read-only: all tickets (with internal notes), configuration items and their history, software licences, contracts, releases, reports, roles, the audit log | |
 | System Administrator | `system_administrator` | Break-glass: everything | Yes |
 
 The full permission list, with a description of each, is at `GET /api/v1/permissions` and on the **Roles** page.

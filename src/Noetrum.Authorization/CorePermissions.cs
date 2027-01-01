@@ -26,6 +26,9 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsEscalate = "workitems.escalate";
     public const string ApprovalsManage = "approvals.manage";
 
+    public const string ReleasesRead = "releases.read";
+    public const string ReleasesManage = "releases.manage";
+
     public const string CatalogManage = "catalog.manage";
 
     public const string KnowledgeRead = "kb.read";
@@ -92,6 +95,8 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsSchedule, "See and manage the work items created on a schedule. Only ones you could create yourself can be scheduled.", IsScoped: false),
         new(ApprovalsManage, "Manage approval policies: which changes and requests need approval, and the approval stages. Privileged because policies decide who gates them.", IsScoped: false, IsPrivileged: true),
 
+        new(ReleasesRead, "See releases: their plan, state, and those of their changes you can open.", IsScoped: false),
+        new(ReleasesManage, "Create, change and delete releases, and choose which of the changes you can open go in them. Also needs releases.read.", IsScoped: false),
         new(CatalogManage, "Manage service catalog items: what people can request, the questions asked and who handles it. Removing an item's approval also needs approvals.manage.", IsScoped: false),
 
         new(KnowledgeRead, "Read published knowledge articles.", IsScoped: false),

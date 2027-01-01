@@ -5,6 +5,7 @@ import type { WorkItem } from "@/api/client";
 import { addDays, calendarFilter, changesOn, daysFrom, overlapCounts, riskLabels, spans, startOfWeek, type CalendarChange } from "@/changes/changeCalendar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { canReadReleases } from "@/releases/releaseModel";
 import { canCreate } from "@/workItems/creatableTypes";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
@@ -77,6 +78,11 @@ export function ChangeCalendarPage() {
           <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7 * weeks))}>
             Next
           </Button>
+          {canReadReleases(me.data) && (
+            <Link to="/releases" className={buttonVariants({ variant: "outline" })}>
+              Releases
+            </Link>
+          )}
           {canCreate(me.data) && (
             <Link to="/work-items/new" search={{ type: "change" }} className={buttonVariants()}>
               New change

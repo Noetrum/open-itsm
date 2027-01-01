@@ -27,6 +27,9 @@ export const CatalogItemPage = page(() => import("./CatalogItemsPage"), "Catalog
 export const CatalogItemsPage = page(() => import("./CatalogItemsPage"), "CatalogItemsPage");
 export const NewCatalogItemPage = page(() => import("./CatalogItemsPage"), "NewCatalogItemPage");
 export const CatalogRequestPage = page(() => import("./CatalogRequestPage"), "CatalogRequestPage");
+export const ReleasesPage = page(() => import("./ReleasePages"), "ReleasesPage");
+export const NewReleasePage = page(() => import("./ReleasePages"), "NewReleasePage");
+export const ReleasePage = page(() => import("./ReleasePages"), "ReleasePage");
 export const ChangeCalendarPage = page(() => import("./ChangeCalendarPage"), "ChangeCalendarPage");
 export const AuditLogPage = page(() => import("./AuditLogPage"), "AuditLogPage");
 export const EmailIntakePage = page(() => import("./EmailIntakePage"), "EmailIntakePage");
