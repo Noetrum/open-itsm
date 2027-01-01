@@ -38,7 +38,7 @@ public sealed partial class PersonProvisioner(
             }
 
             RefreshProfile(person, profile, now);
-            if (person.ClaimsSyncedAt is null || now - person.ClaimsSyncedAt >= options.CurrentValue.ClaimSyncInterval)
+            if (person.ClaimsSyncedAt is not { } syncedAt || IsDue(syncedAt, now))
             {
                 await SyncClaimMembershipsAsync(person, profile, now, cancellationToken);
             }
@@ -80,6 +80,12 @@ public sealed partial class PersonProvisioner(
         return person;
     }
 
+    /// <summary>
+    /// Whether the interval since <paramref name="last"/> has passed. A time in the future means the clock was set back, which is due too:
+    /// waiting for it to catch up would keep roles and memberships someone has lost.
+    /// </summary>
+    private bool IsDue(DateTimeOffset last, DateTimeOffset now) => now < last || now - last >= options.CurrentValue.ClaimSyncInterval;
+
     private void RefreshProfile(Person person, SignInProfile profile, DateTimeOffset now)
     {
         // A synced person's details come from the directory; the token's could differ, and the two would keep undoing each other.
@@ -89,7 +95,7 @@ public sealed partial class PersonProvisioner(
             person.UpdateProfile(profile.DisplayName, profile.Email, profile.EmailVerified);
         }
 
-        if (now - person.LastSeenAt >= options.CurrentValue.ClaimSyncInterval)
+        if (IsDue(person.LastSeenAt, now))
         {
             person.MarkSeen(now);
         }
