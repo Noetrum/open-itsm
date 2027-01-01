@@ -1358,6 +1358,26 @@ export function useRelationships(id: string) {
   });
 }
 
+export type Impact = Schemas["ImpactDto"];
+export type ImpactDirection = Schemas["ImpactDirection"];
+
+/** What an outage or change of the item affects, or what it needs. */
+export function useItemImpact(id: string, direction: ImpactDirection) {
+  return useQuery({
+    queryKey: ["cmdb", "relationships", id, "impact", direction],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/impact", { params: { path: { id }, query: { direction } }, signal })),
+  });
+}
+
+/** The same, from all the items linked to a ticket. */
+export function useWorkItemImpact(id: string, direction: ImpactDirection) {
+  return useQuery({
+    queryKey: ["cmdb", "for-work-item", id, "impact", direction],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/work-items/{id}/configuration-items/impact", { params: { path: { id }, query: { direction } }, signal })),
+  });
+}
+
 export function useAddRelationship(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

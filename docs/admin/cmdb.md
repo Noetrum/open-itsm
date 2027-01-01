@@ -127,6 +127,18 @@ database.
 Each item may have at most 500 relationships, and each ticket at most 100 linked items; administrators can
 [change both in the app](installation.md#settings-changed-in-the-app).
 
+### Impact map
+
+**Impact map**, on an item with relationships or a ticket with linked items, draws what an outage or a change would affect: what needs the item, what needs
+that, and so on. It can also show the other way round: what the item needs to work. **Show list** gives the same in words, with the reason for each.
+
+- What depends on, runs on, is hosted on or uses an item is affected by it. So is everything an item contains, such as the servers in a rack.
+- **Connected to** isn't followed, because it doesn't say which side needs the other. To have a server count as affected by its switch, record that it
+  depends on it.
+- Retired items are left out. The map shows up to 200 items and 10 steps, and says when there are more.
+
+The map is only as complete as the relationships recorded.
+
 ## Expiry reminders
 
 Noetrum reminds people before something they look after runs out. It watches three dates on every CI that isn't

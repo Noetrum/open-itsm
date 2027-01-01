@@ -366,7 +366,7 @@ Each needs a design of its own before work starts, and the order isn't settled. 
 
 - **Report and dashboard builder:** reports people put together, save and share, beyond the fixed dashboard.
 - **Visual workflow designer** for approvals, tasks and automation that don't fit a simple list of steps.
-- **CMDB impact map:** relationships drawn as a map, showing what an outage or a change affects.
+- **CMDB impact map** (built): relationships drawn as a map, showing what an outage or a change affects.
 - **Release management:** releases that group changes, with their plan and state.
 - **Software licences:** entitlements compared with the software that discovery finds installed.
 - **Contracts and purchasing:** suppliers, contracts and orders, linked to configuration items.

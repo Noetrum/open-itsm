@@ -101,6 +101,19 @@ internal static class CmdbEndpoints
         return result.Value is { } list ? TypedResults.Ok(list) : ToProblem<Ok<IReadOnlyList<RelationshipDto>>>(result.Error);
     }
 
+    public static async Task<Results<Ok<ImpactDto>, ValidationProblem, NotFound>> GetItemImpact(
+        Guid id, CiImpactService service, CancellationToken cancellationToken, ImpactDirection direction = ImpactDirection.Affects) =>
+        !Enum.IsDefined(direction) ? UnknownDirection()
+        : await service.OfItemAsync(id, direction, cancellationToken) is { } map ? TypedResults.Ok(map) : TypedResults.NotFound();
+
+    public static async Task<Results<Ok<ImpactDto>, ValidationProblem, NotFound>> GetWorkItemImpact(
+        Guid id, CiImpactService service, CancellationToken cancellationToken, ImpactDirection direction = ImpactDirection.Affects) =>
+        !Enum.IsDefined(direction) ? UnknownDirection()
+        : await service.OfWorkItemAsync(id, direction, cancellationToken) is { } map ? TypedResults.Ok(map) : TypedResults.NotFound();
+
+    private static ValidationProblem UnknownDirection() =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["direction"] = [$"Direction must be one of {string.Join(", ", Enum.GetNames<ImpactDirection>())}."] });
+
     public static async Task<Results<Created<RelationshipDto>, ValidationProblem, ProblemHttpResult>> AddRelationship(
         Guid id, CreateRelationshipRequest request, CmdbService service, CancellationToken cancellationToken)
     {
