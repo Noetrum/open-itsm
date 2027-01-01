@@ -47,10 +47,11 @@ public enum WorkItemCommandOutcome
 }
 
 /// <param name="Number">Null when the caller can't read the item.</param>
-/// <param name="Reason">Why a skipped item wasn't changed.</param>
+/// <param name="Reason">Why a skipped item wasn't changed, or what undoing left as it is.</param>
 public sealed record WorkItemCommandItemResult(Guid Id, string? Number, WorkItemCommandOutcome Outcome, string? Reason);
 
-public sealed record WorkItemCommandRunResult(int Applied, int Skipped, IReadOnlyList<WorkItemCommandItemResult> Items);
+/// <param name="RunId">What to undo it by; null when no field changed, and for an undo itself.</param>
+public sealed record WorkItemCommandRunResult(int Applied, int Skipped, IReadOnlyList<WorkItemCommandItemResult> Items, Guid? RunId = null);
 
 /// <summary>
 /// Runs commands on one item or many. Each edit is made as the caller, with their access, rules and lifecycle, and

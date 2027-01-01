@@ -1,5 +1,5 @@
 import { invalidProps } from "./invalidProps";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { evaluateForm, withoutHidden, type Field, type FormRecord, type Rule } from "./formRules";
@@ -22,6 +22,11 @@ interface MetadataFormProps {
   allCoreFields?: readonly CoreField[];
   /** Helps people who don't set priorities every day. */
   priorityHint?: string;
+  /** What the form starts with, to change something saved earlier. */
+  initial?: { record: FormRecord; itil: ItilValues };
+  /** More inputs, saved with the same button. */
+  children?: ReactNode;
+  submitLabel?: string;
   onSubmit: (record: FormRecord, itil: ItilValues) => void;
 }
 
@@ -41,10 +46,13 @@ export function MetadataForm({
   coreFields = noCoreFields,
   allCoreFields = coreFields,
   priorityHint,
+  initial,
+  children,
+  submitLabel = "Create",
   onSubmit,
 }: MetadataFormProps) {
-  const [record, setRecord] = useState<FormRecord>({ typeKey, title: "", description: "", priority: 3, ext: {} });
-  const [itil, setItil] = useState<ItilValues>({});
+  const [record, setRecord] = useState<FormRecord>(initial?.record ?? { typeKey, title: "", description: "", priority: 3, ext: {} });
+  const [itil, setItil] = useState<ItilValues>(initial?.itil ?? {});
   const [requestedFor, setRequestedFor] = useState<PickedPerson | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
@@ -125,6 +133,8 @@ export function MetadataForm({
 
       <ExtensionFields fields={fields} evaluation={evaluation} messageFor={messageFor} onChange={setExt} />
 
+      {children}
+
       {recordError && (
         <p role="alert" className="text-sm text-destructive">
           {recordError}
@@ -133,7 +143,7 @@ export function MetadataForm({
 
       <div>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : "Create"}
+          {submitting ? "Saving…" : submitLabel}
         </Button>
       </div>
     </form>

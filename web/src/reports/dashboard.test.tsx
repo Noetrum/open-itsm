@@ -8,6 +8,11 @@ import { DashboardPage } from "@/routes/DashboardPage";
 const state = vi.hoisted(() => ({ calls: [] as { coreType: string; days: number }[], readScope: "All" }));
 
 vi.mock("@/api/queries", () => ({
+  useSurveyResults: () => ({
+    isPending: false,
+    isError: false,
+    data: [{ workItemId: "i-1", number: "INC000007", title: "Slow laptop", score: 2, comment: "Took a week", answeredAt: "2026-12-26T10:00:00Z" }],
+  }),
   useMe: () => ({ data: { permissions: [{ permission: "reports.read", scopes: ["All"] }, { permission: "workitems.read", scopes: [state.readScope] }] } }),
   useTypes: () => ({ data: [{ key: "incident", name: "Incident" }] }),
   useWorkItemReport: (coreType: string, days: number) => {
@@ -37,6 +42,8 @@ vi.mock("@/api/queries", () => ({
           { timer: "Response", metInTime: 2, missed: 1, inProgress: 0, overdue: 1, attainmentPercent: 66.7 },
           { timer: "Resolution", metInTime: 1, missed: 0, inProgress: 2, overdue: 0, attainmentPercent: 100 },
         ],
+        time: { totalMinutes: 150, byTeam: [{ group: { id: "g-1", key: "net", name: "Network" }, minutes: 90 }, { group: null, minutes: 60 }], byCoreType: [{ key: "incident", minutes: 150 }] },
+        satisfaction: { answers: 3, average: 3.7, scores: [1, 2, 3, 4, 5].map((s) => ({ key: String(s), count: s === 2 ? 1 : s === 5 ? 2 : 0 })) },
         openSla: [
           { timer: "Response", metInTime: 1, missed: 1, inProgress: 0, overdue: 1, attainmentPercent: 50 },
           { timer: "Resolution", metInTime: 0, missed: 3, inProgress: 2, overdue: 3, attainmentPercent: 0 },
@@ -78,6 +85,11 @@ describe("DashboardPage", () => {
     expect(screen.getByText("37.5 days")).toBeInTheDocument();
     expect(screen.getByText(/1 past the response target/)).toBeInTheDocument();
 
+    expect(screen.getByText("3.7 of 5")).toBeInTheDocument();
+    expect(screen.getByText("3 ratings from requesters in the last 30 days.")).toBeInTheDocument();
+    expect(screen.getByText("Took a week")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5, dissatisfied")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Show table" }));
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows).toHaveLength(3);
@@ -100,6 +112,6 @@ describe("DashboardPage", () => {
     state.readScope = "Group";
     renderWithRouter(<DashboardPage />);
     expect(await screen.findByText("P1")).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /P1|show them/ })).not.toBeInTheDocument();
   });
 });

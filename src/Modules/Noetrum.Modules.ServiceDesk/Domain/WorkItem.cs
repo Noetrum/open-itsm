@@ -66,6 +66,10 @@ public sealed class WorkItem
 
     public Guid? AssignmentGroupId { get; private set; }
 
+    /// <summary>When it got its current assignee; null without one, and for items assigned before this was recorded.</summary>
+    [AuditIgnore]
+    public DateTimeOffset? AssignedAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     [AuditIgnore]
@@ -174,6 +178,9 @@ public sealed class WorkItem
         AssignmentGroupId = assignmentGroupId;
         AssigneeId = assigneeId;
     }
+
+    /// <summary>Records when the current assignee got it. Called once they're settled, just before saving.</summary>
+    public void MarkAssigned(DateTimeOffset now) => AssignedAt = AssigneeId is null ? null : now;
 
     /// <summary>
     /// Moves to <paramref name="status"/>. The caller has already checked the transition against the type's

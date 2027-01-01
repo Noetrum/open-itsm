@@ -1,4 +1,4 @@
-import type { RelationshipKind } from "@/api/queries";
+import type { ConfigurationItem, RelationshipKind } from "@/api/queries";
 import { isEmpty } from "@/forms/formRules";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
@@ -83,3 +83,13 @@ export function checkIdentificationRules(rules: readonly (readonly string[])[]):
   }
   return null;
 }
+
+/** An item as its type's rules see it, as on the server: core fields at the root, extension fields under ext. */
+export const ciRecord = (item: ConfigurationItem) => ({
+  typeKey: item.typeKey,
+  name: item.name,
+  description: item.description,
+  status: item.status,
+  ownerGroupId: item.ownerGroup?.id ?? null,
+  ext: item.ext ?? {},
+});

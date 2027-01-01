@@ -7,6 +7,7 @@ using Noetrum.Modules.Cmdb.Application;
 using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Persistence;
+using Noetrum.Persistence.BulkRuns;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -378,5 +379,41 @@ public sealed class CmdbCommandsTests : IClassFixture<PostgresFixture>, IDisposa
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await Manager.PostAsync(url, bad)).StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task A_bulk_update_can_be_undone_field_by_field()
+    {
+        _postgres.SkipIfUnavailable();
+        const string runs = $"{Items}/bulk-runs";
+        var type = await CreateTypeAsync();
+        var first = await CreateItemAsync(type, "first", new { rack = "A1", slot = 3 });
+        var second = await CreateItemAsync(type, "second");
+        var run = await ReadAsync<CiCommandRunResult>(await Manager.PostAsync($"{Items}/bulk-update", new
+        {
+            typeKey = type,
+            itemIds = new[] { first.Id, second.Id },
+            patch = new { name = "same", description = (string?)null, status = "Retired", ext = new { rack = "B2", slot = 7 } },
+        }));
+        Assert.Equal(2, run.Applied);
+        var moved = await CreateCommandAsync(type, new { ext = new { rack = "C3" } });
+        await ReadAsync<ConfigurationItemDto>(await RunAsync(Manager, second.Id, moved));
+
+        var url = $"{runs}/{run.RunId}/undo";
+        var colleague = new ApiClient(_http!, Unique("manager"), "itsm-cmdb-managers");
+        Assert.Equal(HttpStatusCode.NotFound, (await colleague.PostAsync(url, new { })).StatusCode);
+        Assert.DoesNotContain(await colleague.GetJsonAsync<List<BulkRunDto>>(runs), r => r.Id == run.RunId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(url, new { })).StatusCode);
+        Assert.Contains(await Root.GetJsonAsync<List<BulkRunDto>>(runs), r => r.Id == run.RunId && !r.IsMine);
+
+        var undone = await ReadAsync<CiCommandRunResult>(await Manager.PostAsync(url, new { }));
+        Assert.Equal((2, 0), (undone.Applied, undone.Skipped));
+        Assert.Equal("Changed again since, so left as it is: rack.", undone.Items.Single(i => i.Id == second.Id).Reason);
+        var back = await GetItemAsync(first.Id);
+        Assert.Equal(("first", "As it was.", CiStatus.Active, "A1", 3), (back.Name, back.Description, back.Status, (string?)back.Ext["rack"], (int?)back.Ext["slot"]));
+        back = await GetItemAsync(second.Id);
+        Assert.Equal(("second", "As it was.", CiStatus.Active, "C3"), (back.Name, back.Description, back.Status, (string?)back.Ext["rack"]));
+        Assert.False(back.Ext.ContainsKey("slot"));
+        Assert.Equal((2, 2), Assert.Single(await Manager.GetJsonAsync<List<BulkRunDto>>(runs), r => r.Id == run.RunId) is var r ? (r.Changed, r.Undone) : default);
     }
 }

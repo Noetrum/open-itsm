@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
 import type { NoteVisibility } from "@/api/queries";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BulkUpdateForm, type BulkUpdateOptions } from "@/workItemCommands/BulkUpdateForm";
 import { CommandNoteField } from "@/workItemCommands/CommandNoteField";
+import { EarlierRuns, type EarlierRunsProps } from "@/workItemCommands/EarlierRuns";
 import { PatchSummary } from "@/workItemCommands/PatchSummary";
 import { workItemCommandError } from "@/workItemCommands/workItemCommandModel";
 import { useTypeName } from "@/workItems/useTypeNames";
@@ -39,6 +41,8 @@ export interface BulkResult {
   applied: number;
   skipped: number;
   items: { id: string; label: ReactNode; outcome: string; reason: string | null }[];
+  /** What to undo it by; null when it changed nothing. */
+  runId?: string | null;
 }
 
 export interface BulkCommandPanelProps {
@@ -48,6 +52,8 @@ export interface BulkCommandPanelProps {
   /** Asks what a command would be run on: these ids, or everything the list shows when null. */
   preview: Step<BulkPreview> & { start: (command: BulkCommand, ids: readonly string[] | null, onSuccess: () => void) => void };
   run: Step<BulkResult> & { start: (command: BulkCommand, ids: string[], note: string | null, onSuccess: () => void) => void };
+  /** For people who may undo: puts back what a run changed. */
+  undo?: (Step<BulkResult> & { start: (runId: string) => void; runs: EarlierRunsProps["runs"] }) | undefined;
   noun: string;
   plural: string;
   /** The ticked items. */
@@ -60,7 +66,7 @@ export interface BulkCommandPanelProps {
  * Runs a command, or a one-off update, on the ticked items or on everything the search matches. The server first says which items that
  * is; only those are then changed, so what's confirmed is what's run even if the search matches more by then.
  */
-export function BulkCommandPanel({ commands, update, preview, run, noun, plural, selected, onClearSelection, onClose }: BulkCommandPanelProps) {
+export function BulkCommandPanel({ commands, update, preview, run, undo, noun, plural, selected, onClearSelection, onClose }: BulkCommandPanelProps) {
   const typeName = useTypeName();
   const items = (count: number) => (count === 1 ? `1 ${noun}` : `${count} ${plural}`);
   const [key, setKey] = useState("");
@@ -68,7 +74,8 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
   const [checked, setChecked] = useState<{ command: BulkCommand; note: string } | null>(null);
 
   const command = commands?.find((c) => c.key === key);
-  const error = preview.error ?? run.error;
+  const undoable = run.data?.runId ? { runId: run.data.runId, applied: run.data.applied } : null;
+  const error = preview.error ?? run.error ?? undo?.error;
 
   function check(command: BulkCommand | undefined) {
     if (!command) return;
@@ -86,6 +93,17 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
     setChecked(null);
     preview.reset();
     run.reset();
+    undo?.reset();
+  }
+
+  async function startUndo(runId: string, name: string, count: number) {
+    const confirmed = await confirmAction({
+      title: `Undo “${name}” on ${items(count)}?`,
+      description: "Each gets back the values it had before. Anything changed again since stays as it is, and so do notes.",
+      action: "Undo",
+      destructive: false,
+    });
+    if (confirmed) undo?.start(runId);
   }
 
   const targetInput = (
@@ -101,21 +119,29 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
 
   return (
     <section aria-label={update ? "Bulk update" : "Run a command"} className="grid gap-3 rounded-lg border bg-background p-4 text-sm shadow-sm">
-      {run.data && checked ? (
+      {undo?.data ? (
+        <>
+          <p role="status">
+            {undo.data.applied === 0 ? "Nothing was put back." : `${items(undo.data.applied)} ${undo.data.applied === 1 ? "was" : "were"} put back.`}
+            {undo.data.skipped > 0 && ` ${items(undo.data.skipped)} ${undo.data.skipped === 1 ? "was" : "were"} skipped.`}
+          </p>
+          <ResultReasons label="Left as they are" items={undo.data.items.filter((i) => i.reason)} />
+          <div className="flex gap-2">
+            <Button size="sm" onClick={onClose}>
+              Done
+            </Button>
+            <Button size="sm" variant="outline" onClick={back}>
+              Back
+            </Button>
+          </div>
+        </>
+      ) : run.data && checked ? (
         <>
           <p role="status">
             {chosen} was applied to {items(run.data.applied)}.{run.data.skipped > 0 && ` ${items(run.data.skipped)} ${run.data.skipped === 1 ? "was" : "were"} skipped:`}
           </p>
           {run.data.skipped > 0 && (
-            <ul aria-label="Skipped" className="grid max-h-60 gap-1 overflow-y-auto" tabIndex={0}>
-              {run.data.items
-                .filter((i) => i.outcome === "Skipped")
-                .map((i) => (
-                  <li key={i.id}>
-                    {i.label}: {i.reason}
-                  </li>
-                ))}
-            </ul>
+            <ResultReasons label="Skipped" items={run.data.items.filter((i) => i.outcome === "Skipped")} />
           )}
           <div className="flex gap-2">
             <Button size="sm" onClick={onClose}>
@@ -124,6 +150,11 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
             <Button size="sm" variant="outline" onClick={back}>
               {update ? "Update again" : "Run another"}
             </Button>
+            {undo && undoable && (
+              <Button size="sm" variant="outline" disabled={undo.isPending} onClick={() => void startUndo(undoable.runId, checked.command.name, undoable.applied)}>
+                {undo.isPending ? "Undoing…" : "Undo"}
+              </Button>
+            )}
           </div>
         </>
       ) : checked && preview.data ? (
@@ -216,9 +247,12 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
       )}
       {update && (
         // Kept while the check is shown, so going back finds what was filled in.
-        <div className={checked ? "hidden" : undefined}>
+        <div className={checked || undo?.data ? "hidden" : undefined}>
           <BulkUpdateForm {...update} plural={plural} checking={preview.isPending} disabled={target === "selected" && selected.length === 0} target={targetInput} onCheck={check} onCancel={onClose} />
         </div>
+      )}
+      {undo && !checked && !undo.data && (
+        <EarlierRuns runs={undo.runs} items={items} disabled={undo.isPending} onUndo={(earlier) => void startUndo(earlier.id, earlier.name, earlier.left)} />
       )}
       {error && (
         <p role="alert" className="text-destructive">
@@ -226,5 +260,19 @@ export function BulkCommandPanel({ commands, update, preview, run, noun, plural,
         </p>
       )}
     </section>
+  );
+}
+
+/** Items with why they were skipped, or what was left as it is. */
+function ResultReasons({ label, items }: { label: string; items: BulkResult["items"] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul aria-label={label} className="grid max-h-60 gap-1 overflow-y-auto" tabIndex={0}>
+      {items.map((i) => (
+        <li key={i.id}>
+          {i.label}: {i.reason}
+        </li>
+      ))}
+    </ul>
   );
 }

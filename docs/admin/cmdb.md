@@ -102,6 +102,10 @@ To set fields on many items once, without defining a command, search for them an
 which decides the fields on offer, add the fields and their values (or tick **Clear this field**), and select **Check** to see what
 would change before confirming. It needs `cmdb.bulk_update` besides `cmdb.manage`; CMDB Managers have both. The limit and the handling of refused and synced items are those of commands.
 
+A bulk update, or a command run on many items, can be undone for 30 days: select **Undo** when it's done, or later **Bulk update** and then
+**Undo an earlier one**. Values changed again since, by a person or a sync, are left alone and listed. People with `cmdb.bulk_update` can undo their
+own, and System Administrators anyone's; to let someone else do that, add `cmdb.undo_any` to a custom role.
+
 ## History
 
 Each item's page ends with its history: who changed which fields, from what to what, and when, including changes made by a

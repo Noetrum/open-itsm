@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { WorkItemsPage } from "@/routes/WorkItemsPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import type { ListSearch } from "@/workItems/listSearch";
@@ -13,7 +14,10 @@ const state = vi.hoisted(() => ({
   previewed: vi.fn(),
   ran: vi.fn(),
   preview: { total: 0, items: [] as { id: string; number: string; title: string }[], otherType: 0, notAllowed: 0 },
-  result: { applied: 0, skipped: 0, items: [] as unknown[] },
+  result: { applied: 0, skipped: 0, items: [] as unknown[] } as Record<string, unknown>,
+  runs: [] as unknown[],
+  undone: vi.fn(),
+  undoResult: { applied: 0, skipped: 0, items: [] as unknown[] },
 }));
 
 const row = (n: number) => ({ id: `w${n}`, number: `INC-${n}`, typeKey: "incident", title: `Ticket ${n}`, statusLabel: "New", stateCategory: "New", priority: 3, updatedAt: "2026-12-01T10:00:00Z" });
@@ -43,6 +47,8 @@ vi.mock("@/api/queries", async () => {
     useDeleteView: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
     useWorkItems: () => ({ isPending: false, isError: false, data: { pages: [{ items: [row(1), row(2), row(3)] }] }, hasNextPage: false }),
     useMyWorkItemCommands: () => ({ data: state.commands }),
+    useWorkItemBulkRuns: () => ({ data: state.runs, isError: false }),
+    useUndoWorkItemBulkRun: () => useMutation({ mutationFn: (runId: string) => (state.undone(runId), Promise.resolve(state.undoResult)) }),
     usePreviewWorkItemCommand: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(state.preview)) }),
     usePreviewWorkItemBulkUpdate: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(state.preview)) }),
     useBulkUpdateWorkItems: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(state.result)) }),
@@ -56,6 +62,7 @@ function Page() {
   return (
     <QueryClientProvider client={client}>
       <button onClick={() => setSearch({ q: "vpn" })}>Search vpn</button>
+      <ConfirmDialog />
       <WorkItemsPage search={search} onSearchChange={setSearch} />
     </QueryClientProvider>
   );
@@ -65,6 +72,8 @@ describe("running a command on the list", () => {
   beforeEach(() => {
     state.previewed.mockClear();
     state.ran.mockClear();
+    state.undone.mockClear();
+    state.runs = [];
     state.permissions = ["workitems.update", "workitems.bulk_update"];
     state.commands = [command];
   });
@@ -99,6 +108,63 @@ describe("running a command on the list", () => {
     expect(within(skipped).getByRole("link", { name: "INC-1" })).toBeInTheDocument();
     expect(skipped).toHaveTextContent("It's closed.");
     expect(screen.getByLabelText("Select INC-1")).not.toBeChecked();
+  });
+
+  it("undoes a run after asking, and says what was left as it is", async () => {
+    state.preview = { total: 2, items: [{ id: "w1", number: "INC-1", title: "Ticket 1" }, { id: "w2", number: "INC-2", title: "Ticket 2" }], otherType: 0, notAllowed: 0 };
+    state.result = { applied: 2, skipped: 0, items: [], runId: "run1" };
+    state.undoResult = {
+      applied: 2,
+      skipped: 0,
+      items: [
+        { id: "w1", number: "INC-1", outcome: "Applied", reason: null },
+        { id: "w2", number: "INC-2", outcome: "Applied", reason: "Changed again since, so left as it is: priority." },
+      ],
+    };
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByLabelText("Select every work item shown"));
+    await user.click(screen.getByRole("button", { name: "Run a command (3 selected)" }));
+    await user.selectOptions(screen.getByLabelText("Command"), "Incident: Escalate");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(await screen.findByRole("button", { name: "Run on 2 work items" }));
+
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Undo “Escalate” on 2 work items?" });
+    expect(state.undone).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("2 work items were put back.")).toBeInTheDocument();
+    expect(state.undone).toHaveBeenCalledWith("run1");
+    const left = screen.getByRole("list", { name: "Left as they are" });
+    expect(within(left).getAllByRole("listitem")).toHaveLength(1);
+    expect(left).toHaveTextContent("INC-2: Changed again since, so left as it is: priority.");
+  });
+
+  it("offers earlier runs to undo, only to people who may bulk update", async () => {
+    const earlier = { startedAt: "2026-12-30T10:00:00Z", startedBy: "Sam", isMine: true, changed: 3 };
+    state.runs = [
+      { ...earlier, id: "r1", name: "Escalate", undone: 1, isMine: false },
+      { ...earlier, id: "r2", name: "Bulk update", undone: 3 },
+    ];
+    state.undoResult = { applied: 0, skipped: 2, items: [{ id: "w1", number: null, outcome: "Skipped", reason: "Work item not found." }] };
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByRole("button", { name: "Bulk update" }));
+    await user.click(screen.getByRole("button", { name: "Undo an earlier one" }));
+    const list = screen.getByRole("list", { name: "Earlier bulk changes" });
+    expect(list).toHaveTextContent(/Escalate on 3 work items, .*, by Sam \(1 undone\)/);
+    await user.click(within(list).getByRole("button", { name: /^Undo Escalate/ }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Undo “Escalate” on 2 work items?" })).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Nothing was put back. 2 work items were skipped.")).toBeInTheDocument();
+    expect(state.undone).toHaveBeenCalledWith("r1");
+  });
+
+  it("leaves undoing out for people who may only run commands", async () => {
+    state.permissions = ["workitems.update"];
+    const user = userEvent.setup();
+    await renderWithRouter(<Page />);
+    await user.click(await screen.findByRole("button", { name: "Run a command" }));
+    expect(screen.queryByRole("button", { name: "Undo an earlier one" })).not.toBeInTheDocument();
   });
 
   it("runs on everything the search matches, and a new search drops the ticks and the open command", async () => {

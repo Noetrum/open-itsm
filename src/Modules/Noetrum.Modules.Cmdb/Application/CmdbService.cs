@@ -223,8 +223,14 @@ public sealed partial class CmdbService(
     /// <summary>Replaces a tracked item's fields; <paramref name="ifMatch"/>, when given, must be its current ETag.</summary>
     /// <param name="sent">The fields the request names, when it doesn't name all of them (see <see cref="FieldPrecedence"/>).</param>
     /// <param name="bySync">An integration's sync sent it, so it was seen (see <see cref="ConfigurationItem.LastSeenAt"/>).</param>
+    private Task<CmdbResult<VersionedConfigurationItem>> ReplaceAsync(
+        ConfigurationItem item, UpdateConfigurationItemRequest request, IReadOnlySet<string>? sent, string? ifMatch, bool bySync, CancellationToken cancellationToken) =>
+        ReplaceAsync(item, request, sent, ifMatch, bySync, saving: null, cancellationToken);
+
+    /// <param name="saving">Called with the item's record before and after the change, when it's about to be saved.</param>
     private async Task<CmdbResult<VersionedConfigurationItem>> ReplaceAsync(
-        ConfigurationItem item, UpdateConfigurationItemRequest request, IReadOnlySet<string>? sent, string? ifMatch, bool bySync, CancellationToken cancellationToken)
+        ConfigurationItem item, UpdateConfigurationItemRequest request, IReadOnlySet<string>? sent, string? ifMatch, bool bySync,
+        Action<JsonObject, JsonObject>? saving, CancellationToken cancellationToken)
     {
         var id = item.Id;
         if (!string.IsNullOrWhiteSpace(ifMatch) && (!EntityTag.TryParse(ifMatch, out var expected) || expected != item.Version))
@@ -301,6 +307,7 @@ public sealed partial class CmdbService(
                 item.KeepStatus();
             }
 
+            saving?.Invoke(previous, ToRecord(item));
             db.EnqueueEvent(CmdbEvents.Updated, new CmdbEvents.UpdatedPayload(item.Id, item.TypeKey, changed, item.Status.ToString()), now);
         }
 

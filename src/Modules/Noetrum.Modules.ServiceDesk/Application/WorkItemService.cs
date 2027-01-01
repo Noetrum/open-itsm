@@ -28,6 +28,7 @@ public sealed partial class WorkItemService(
     IDirectory directory,
     ITypeSchemaService schemas,
     ApprovalStarter approvals,
+    TeamAssigner teamAssigner,
     IValueListReader valueLists,
     ISearchFieldCatalog searchFields,
     ISystemSettings settings,
@@ -47,7 +48,14 @@ public sealed partial class WorkItemService(
     public Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken) =>
         CreateAsync(request, externalRef: null, cancellationToken);
 
-    private async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, CancellationToken cancellationToken)
+    private Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, CancellationToken cancellationToken) =>
+        CreateAsCallerAsync(request, externalRef, checkOnly: false, cancellationToken);
+
+    /// <summary>Whether the caller could create this item now: what would be wrong, or null. Nothing is saved.</summary>
+    internal async Task<WorkItemError?> CheckNewAsync(CreateWorkItemRequest request, CancellationToken cancellationToken) =>
+        (await CreateAsCallerAsync(request, externalRef: null, checkOnly: true, cancellationToken)).Error;
+
+    private async Task<WorkItemResult<VersionedWorkItem>> CreateAsCallerAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, bool checkOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var actor = await GetActorAsync(cancellationToken);
@@ -79,6 +87,7 @@ public sealed partial class WorkItemService(
                 ExternalRef = externalRef,
                 Itil = request.ItilValues(),
                 DefaultChannel = (await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal ? "api" : null,
+                CheckOnly = checkOnly,
             },
             errors,
             cause: null,
@@ -162,7 +171,14 @@ public sealed partial class WorkItemService(
             return Invalid(ruleErrors);
         }
 
+        if (request.CheckOnly)
+        {
+            return await VersionedAsync(item, cancellationToken);
+        }
+
         db.WorkItems.Add(item);
+        await teamAssigner.AssignAsync(item, cancellationToken);
+        item.MarkAssigned(now);
         if (request.Catalog is { } catalog)
         {
             db.CatalogRequests.Add(new CatalogRequest(item.Id, catalog.Item.Id, catalog.Item.Key, catalog.Item.Name, catalog.Policy?.Id, catalog.Answers, now));
@@ -173,6 +189,7 @@ public sealed partial class WorkItemService(
         }
 
         request.FulfilmentStep?.Start(item.Id, now);
+        request.OnSaving?.Invoke(item.Id);
         if (request.ExternalRef is { } externalRef)
         {
             // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
@@ -443,8 +460,19 @@ public sealed partial class WorkItemService(
     /// <paramref name="actor"/> limits assignment changes to the caller's scope; automation passes <c>null</c>
     /// because it acts for the administrator who configured it. Everything else is validated either way.
     /// </summary>
-    internal async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
-        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken)
+    internal Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
+        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken) =>
+        UpdateCoreAsync(item, patch, expectedVersion, actor, cause, EditExtras.None, cancellationToken);
+
+    /// <param name="Saving">Called with the item's record before and after the edit, when it's about to be saved.</param>
+    /// <param name="AssignAutomatically">Whether a new group's automatic assignment picks someone. Undoing puts back who had it, even if that was nobody.</param>
+    private sealed record EditExtras(Action<JsonObject, JsonObject>? Saving = null, bool AssignAutomatically = true)
+    {
+        public static readonly EditExtras None = new();
+    }
+
+    private async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
+        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, EditExtras extras, CancellationToken cancellationToken)
     {
         var id = item.Id;
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -527,10 +555,20 @@ public sealed partial class WorkItemService(
             return Invalid(ruleErrors);
         }
 
+        if (extras.AssignAutomatically && item.AssignmentGroupId != db.Entry(item).Property(w => w.AssignmentGroupId).OriginalValue)
+        {
+            await teamAssigner.AssignAsync(item, cancellationToken);
+        }
+
         // Entry() runs change detection again, so the event lists rule-made changes too.
         entry = db.Entry(item);
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
+        if (entry.Property(w => w.AssigneeId).IsModified)
+        {
+            item.MarkAssigned(now);
+        }
+
         db.EnqueueEvent(WorkItemEvents.Updated,
             new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause, actor?.PersonId), now);
         if (item.Status != previousStatus)
@@ -550,6 +588,7 @@ public sealed partial class WorkItemService(
             await ApprovalGate.CancelPendingAsync(db, item, actor?.PersonId, now, cancellationToken);
         }
 
+        extras.Saving?.Invoke(previous, ToRecord(item));
         entry.Property(w => w.Version).OriginalValue = expectedVersion;
         try
         {
@@ -1123,6 +1162,12 @@ public sealed partial class WorkItemService(
 
         /// <summary>The tracked fulfilment step this task is for, saved with it.</summary>
         public FulfilmentStep? FulfilmentStep { get; init; }
+
+        /// <summary>Changes something else tracked by this context in the same save, once the item is known to be valid.</summary>
+        public Action<Guid>? OnSaving { get; init; }
+
+        /// <summary>Stops before saving, to find out whether it could be created.</summary>
+        public bool CheckOnly { get; init; }
 
         /// <summary>The catalog item being requested, with its answers, when it comes from the catalog.</summary>
         public NewCatalogRequest? Catalog { get; init; }

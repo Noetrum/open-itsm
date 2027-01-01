@@ -160,6 +160,11 @@ For a one-off change, nobody needs to define a command: Team Leads and Service D
 page and choose the fields there. It needs `workitems.bulk_update`, and changes only tickets the person can edit anyway. To give it
 to others, add it to a [custom role](access.md).
 
+A bulk update, or a command run on several tickets, can be undone for 30 days: select **Undo** when it's done, or later **Bulk update**
+and then **Undo an earlier one**. Each ticket gets back the values it had. Anything changed again since is left alone and listed, and so are
+tickets that can't go back, for example because their status doesn't allow it. Notes stay. People with `workitems.bulk_update` can undo their own, and
+System Administrators anyone's; to let someone else do that, add `workitems.undo_any` to a custom role.
+
 Under **Roles**, tick the roles that may see and run a command, for example Team Lead and Service Desk Manager for
 *Declare a major incident*. With none ticked, everyone who can edit the ticket can run it. Roles limit the command,
 not the edit: someone who can change a ticket can still make the same change by hand. If every ticked role is later

@@ -521,6 +521,25 @@ export function useBulkUpdateWorkItems() {
   });
 }
 
+/** The bulk updates and commands that can be undone, newest first (needs workitems.bulk_update). */
+export function useWorkItemBulkRuns({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["work-items", "bulk-runs"],
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/api/v1/work-items/bulk-runs")),
+  });
+}
+
+/** Puts back what a bulk update or command changed (needs workitems.bulk_update). */
+export function useUndoWorkItemBulkRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (runId: string) => unwrap(await api.POST("/api/v1/work-items/bulk-runs/{runId}/undo", { params: { path: { runId } } })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
 /** Every command, for configuring them (needs metadata.manage). */
 export function useWorkItemCommands() {
   return useQuery({
@@ -732,6 +751,202 @@ export function useChangeWatcher(id: string) {
       return unwrap(await (watch ? api.PUT("/api/v1/work-items/{id}/watchers/{personId}", other) : api.DELETE("/api/v1/work-items/{id}/watchers/{personId}", other)));
     },
     onSuccess: (watchers) => queryClient.setQueryData(["work-items", "watchers", id], watchers),
+  });
+}
+
+export type WorkItemTime = Schemas["WorkItemTimeDto"];
+export type LogTimeRequest = Schemas["LogTimeRequest"];
+
+export function useWorkItemTime(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "time", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/time", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Adds time you spent on a work item, or removes an entry of yours. */
+export function useChangeWorkItemTime(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: { log: LogTimeRequest } | { remove: string }) =>
+      "log" in change
+        ? unwrap(await api.POST("/api/v1/work-items/{id}/time", { params: { path: { id } }, body: change.log }))
+        : unwrap(await api.DELETE("/api/v1/work-items/{id}/time/{entryId}", { params: { path: { id, entryId: change.remove } } })),
+    onSuccess: (time) => queryClient.setQueryData(["work-items", "time", id], time),
+  });
+}
+
+export type WorkItemSurvey = Schemas["SurveyDto"];
+
+export function useWorkItemSurvey(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "survey", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/survey", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useAnswerSurvey(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Thanks for your feedback." },
+    mutationFn: async (body: Schemas["AnswerSurveyRequest"]) => unwrap(await api.PUT("/api/v1/work-items/{id}/survey", { params: { path: { id } }, body })),
+    onSuccess: (survey) => queryClient.setQueryData(["work-items", "survey", id], survey),
+  });
+}
+
+export type SurveyResult = Schemas["SurveyResultDto"];
+
+/** The newest ratings requesters gave, on items the caller may report on and read internal notes of. */
+export function useSurveyResults(coreType: string, days: number) {
+  return useQuery({
+    queryKey: ["reports", "satisfaction", { coreType, days }],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/reports/satisfaction", { params: { query: { coreType: coreType || undefined, days } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
+export type AssignmentMode = Schemas["AssignmentMode"];
+export type TeamMember = Schemas["TeamMemberDto"];
+
+export function useAutomaticAssignment() {
+  return useQuery({
+    queryKey: ["automatic-assignment", "teams"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/automatic-assignment", { signal })),
+  });
+}
+
+export function useSetAutomaticAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Automatic assignment saved." },
+    mutationFn: async ({ groupId, mode }: { groupId: string; mode: AssignmentMode }) =>
+      unwrap(await api.PUT("/api/v1/automatic-assignment/{groupId}", { params: { path: { groupId } }, body: { mode } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["automatic-assignment"] }),
+  });
+}
+
+export function useAssignmentMembers(groupId: string) {
+  return useQuery({
+    queryKey: ["automatic-assignment", "members", groupId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/automatic-assignment/{groupId}/members", { params: { path: { groupId } }, signal })),
+  });
+}
+
+/** Pauses or resumes automatic assignment for someone; pausing lasts until it's resumed. */
+export function usePauseAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ personId, pause }: { personId: string; pause: boolean }) => {
+      const params = { path: { personId } };
+      return unwrap(
+        pause ? await api.PUT("/api/v1/automatic-assignment/pauses/{personId}", { params, body: {} }) : await api.DELETE("/api/v1/automatic-assignment/pauses/{personId}", { params }),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["automatic-assignment"] }),
+  });
+}
+
+export function useMyAssignmentPause() {
+  return useQuery({
+    queryKey: ["automatic-assignment", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/assignment-pause", { signal })),
+  });
+}
+
+/** Undefined ends the pause; null pauses until it's ended. */
+export function useChangeMyAssignmentPause() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (until: string | null | undefined) =>
+      unwrap(until === undefined ? await api.DELETE("/api/v1/me/assignment-pause") : await api.PUT("/api/v1/me/assignment-pause", { body: { until } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["automatic-assignment"] }),
+  });
+}
+
+export type RecurringTicket = Schemas["RecurringTicketDto"];
+export type Recurrence = Schemas["RecurrenceDto"];
+export type SaveRecurringTicketRequest = Schemas["SaveRecurringTicketRequest"];
+
+export function useRecurringTickets() {
+  return useQuery({
+    queryKey: ["recurring-tickets", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/recurring-tickets", { signal })),
+  });
+}
+
+export function useRecurringTicket(id: string) {
+  return useQuery({
+    queryKey: ["recurring-tickets", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/recurring-tickets/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useSaveRecurringTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Recurring ticket saved." },
+    mutationFn: async ({ request, existing }: { request: SaveRecurringTicketRequest; existing?: { id: string; etag: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/recurring-tickets/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.etag } }, body: request }))
+        : unwrap(await api.POST("/api/v1/recurring-tickets", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recurring-tickets"] }),
+  });
+}
+
+export function useDeleteRecurringTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Recurring ticket deleted." },
+    mutationFn: async ({ id, etag }: { id: string; etag: string }) => {
+      const result = await api.DELETE("/api/v1/recurring-tickets/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recurring-tickets", "all"] }),
+  });
+}
+
+export type Announcement = Schemas["AnnouncementDto"];
+export type ManagedAnnouncement = Schemas["ManagedAnnouncementDto"];
+export type SaveAnnouncementRequest = Schemas["SaveAnnouncementRequest"];
+
+/** What to show above every page. Checked again now and then, so an outage reaches people who leave the app open. */
+export function useCurrentAnnouncements() {
+  return useQuery({
+    queryKey: ["announcements", "current"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/announcements/current", { signal })),
+    refetchInterval: 2 * 60_000,
+  });
+}
+
+export function useAnnouncements() {
+  return useQuery({
+    queryKey: ["announcements", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/announcements", { signal })),
+  });
+}
+
+export function useSaveAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Announcement saved." },
+    mutationFn: async ({ request, existing }: { request: SaveAnnouncementRequest; existing?: { id: string; etag: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/announcements/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.etag } }, body: request }))
+        : unwrap(await api.POST("/api/v1/announcements", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["announcements"] }),
+  });
+}
+
+export function useDeleteAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Announcement deleted." },
+    mutationFn: async ({ id, etag }: { id: string; etag: string }) => {
+      const result = await api.DELETE("/api/v1/announcements/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["announcements"] }),
   });
 }
 
@@ -1249,6 +1464,25 @@ export function useRunCiCommandOnMany() {
   return useMutation({
     mutationFn: async ({ key, itemIds }: { key: string; itemIds: string[] }) =>
       unwrap(await api.POST("/api/v1/cmdb/commands/{key}/run", { params: { path: { key } }, body: { itemIds } })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+/** The bulk updates and commands that can be undone, newest first (needs cmdb.bulk_update). */
+export function useCiBulkRuns({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["cmdb", "bulk-runs"],
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/api/v1/cmdb/items/bulk-runs")),
+  });
+}
+
+/** Puts back what a bulk update or command changed (needs cmdb.bulk_update). */
+export function useUndoCiBulkRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (runId: string) => unwrap(await api.POST("/api/v1/cmdb/items/bulk-runs/{runId}/undo", { params: { path: { runId } } })),
     // Also after a failure: some items may have changed before it.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });

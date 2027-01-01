@@ -285,6 +285,19 @@ public static class CmdbModule
             .RequirePermission(CorePermissions.CmdbManage)
             .RequirePermission(CorePermissions.CmdbBulkUpdate);
 
+        cmdb.MapGet("/items/bulk-runs", CiCommandEndpoints.ListRuns)
+            .WithName("ListConfigurationItemBulkRuns")
+            .WithSummary("Your bulk updates and commands run on many configuration items in the last 30 days, newest first, at most 50. Holders of cmdb.undo_any see everyone's.")
+            .RequirePermission(CorePermissions.CmdbManage)
+            .RequirePermission(CorePermissions.CmdbBulkUpdate);
+
+        cmdb.MapPost("/items/bulk-runs/{runId:guid}/undo", CiCommandEndpoints.UndoRun)
+            .WithName("UndoConfigurationItemBulkRun")
+            .WithSummary("Give the configuration items back the values a bulk update or command replaced, each as an edit by you. Values changed again since are left as they are. "
+                + "Items that refuse it are skipped and say why; repeat it to try those again.")
+            .RequirePermission(CorePermissions.CmdbManage)
+            .RequirePermission(CorePermissions.CmdbBulkUpdate);
+
         cmdb.MapPost("/items/{id:guid}/commands/{key}", CiCommandEndpoints.Run)
             .WithName("RunConfigurationItemCommand")
             .WithSummary("Run a command on a configuration item, as an edit by you. Requires If-Match.")

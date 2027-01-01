@@ -7,7 +7,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExtensionFields } from "@/forms/ExtensionFields";
 import { evaluateRecord, type Field, type Rule } from "@/forms/formRules";
-import { ciLimits, extensionValues } from "./cmdbModel";
+import { ciLimits, ciRecord, extensionValues } from "./cmdbModel";
 
 export interface CiFormValues {
   typeKey: string;
@@ -46,14 +46,7 @@ export function CiForm({
   const fields: readonly Field[] = type.data?.fields ?? none;
   const rules: readonly Rule[] = type.data?.rules ?? none;
 
-  // Rules see the record as the server does: core fields at the root, extension fields under ext.
-  const previous = useMemo(
-    () =>
-      initial
-        ? { typeKey: initial.typeKey, name: initial.name, description: initial.description, status: initial.status, ownerGroupId: initial.ownerGroup?.id ?? null, ext: initial.ext ?? {} }
-        : null,
-    [initial],
-  );
+  const previous = useMemo(() => (initial ? ciRecord(initial) : null), [initial]);
   const evaluation = useMemo(
     () =>
       evaluateRecord(

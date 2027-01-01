@@ -15,7 +15,7 @@ interface FormRowProps {
 /** A labelled input with its hint and error message (`{id}-message`, for aria-describedby). */
 export function FormRow({ id, label, hint, required = false, message, children }: FormRowProps) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 content-start gap-1.5">
       <Label htmlFor={id}>
         {label}
         {required && <RequiredMark />}

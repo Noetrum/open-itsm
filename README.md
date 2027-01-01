@@ -639,6 +639,55 @@ People aren't signed in when they're notified, so each sign-in records which of 
 (`Security:GroupRoleMappings`). Until someone next signs in, those are taken to be unchanged, as their group memberships are.
 Someone who gets all their access from such a group and hasn't signed in since upgrading can't be added until they do.
 
+### Satisfaction surveys
+
+Requesters can rate how their incident or request was handled, from 1 (very dissatisfied) to 5 (very satisfied), with a comment.
+
+- `GET /api/v1/work-items/{id}/survey` says whether you can answer, until when, and what was answered. `PUT` answers, or
+  changes the answer. An item has one answer.
+- Only the requester can answer, and not when they're also the assignee. They can for 14 days after the item was resolved (the
+  `surveys.days_to_answer` [setting](#system-settings); 0 turns ratings off). Reopening the item closes the survey until it's resolved again.
+- They're asked in the `Resolved` [notification](#notifications), so there's no extra email, and only until they've answered.
+- The answer is shown to the requester and to people with `workitems.read_internal` on the item. Others who can open it, such as
+  the person a request is for, don't see it.
+- Tasks, problems and changes have no survey. Types derived from incidents and requests do.
+- `GET /api/v1/reports/satisfaction?days=30&coreType=incident&maxScore=2` (`reports.read`) lists the newest 50 answers, and the
+  [report](#reports) has their average and how many there are of each score.
+
+### Automatic assignment
+
+A group can give its new work items to its members instead of leaving them in its queue: `InTurn` (whoever was assigned one of the
+group's items longest ago) or `LeastOpen` (the fewest open items, in any group).
+
+- It runs in the same save that creates an item for the group, or routes one to it, without an assignee, so events and
+  notifications name the assignee. The audit log and timeline attribute the change to `automatic-assignment`.
+- Members need `workitems.update` beyond their own items, and never get an item they requested. Without a suitable member, the item
+  waits in the queue. Groups of more than 200 active members aren't assigned automatically.
+- `queues.manage` sets it with `PUT /api/v1/automatic-assignment/{groupId}`, and `GET …/{groupId}/members` shows who takes part.
+- `PUT` and `DELETE /api/v1/me/assignment-pause` pause and resume it for yourself, with `until` for an end;
+  `…/automatic-assignment/pauses/{personId}` does so for others.
+
+### Time tracking
+
+`POST /api/v1/work-items/{id}/time` logs minutes you spent on an item, for today or a day in the last year, with an optional comment.
+
+- It needs `workitems.log_time` on the item (Agents on their own and their teams' items). Seeing the entries and their total needs
+  `workitems.read_internal`, so requesters never do. People can remove only their own entries; the audit log keeps them.
+- `GET /api/v1/reports/work-items` totals the time of the period by team (the item's team when the time was logged) and by type,
+  within the caller's `reports.read` scope. Reports never total it by person.
+
+### Recurring tickets
+
+Work items created on a schedule, under `/api/v1/recurring-tickets` (`workitems.schedule`, which the Service Desk Manager role has).
+
+- `ticket` is the body for creating a work item, without dates. Saving runs the same checks as creating it, as the caller, so a
+  schedule can't hold anything its author couldn't create. `dueAfterDays` sets the due date of types that have one.
+- `recurrence` repeats every `every` `Day`s, `Week`s (on `weekdays`) or `Month`s (on `dayOfMonth`, or the `weekOfMonth`th weekday, -1 for
+  the last), at `time` in `timeZone`, from `startsOn` to `endsOn`. A time that clocks skip is the first one after it.
+- The item and the next turn are saved together, so several servers create it once. Missed turns are made up for by one item.
+  A turn that fails is reported in `lastProblem`, and the schedule goes on.
+- The audit log names `automation:recurring-tickets` as the actor and the requester is the creator, as for items automation creates.
+
 ## Self-service portal
 
 The web app has a portal at `/portal` for people raising requests. People whose only role is
@@ -1121,6 +1170,17 @@ on everything the search matches, without defining a command first.
   [system settings](#system-settings)).
 - Unlike a command, it can also set the title or name and the description. A work item patch can be up to 64,000 characters of JSON.
 
+Bulk updates, and commands run on many items, can be undone for 30 days:
+
+- The result has a `runId` when it changed something. `GET /api/v1/work-items/bulk-runs` lists your runs, newest first, and
+  `POST /api/v1/work-items/bulk-runs/{runId}/undo` undoes one. Configuration items have the same under `/api/v1/cmdb/items/bulk-runs`.
+- Each item gets back the values the run replaced, including those its rules changed along with it. Fields that were changed again since
+  stay as they are and are named in the result. A ticket's group and assignee are put back together or not at all. Notes stay.
+- Undoing is an edit by you, item by item, with your access, the rules and the lifecycle. Items that refuse, such as a ticket whose
+  status can't go back, are skipped with the reason, and undoing the run again tries only those.
+- It needs the same permissions as a bulk update, and reaches only your own runs. `workitems.undo_any` and `cmdb.undo_any`, which
+  only System Administrators have, reach everyone's.
+
 ## Reports
 
 `GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:
@@ -1135,12 +1195,23 @@ the items resolved in it, and SLA results.
 - SLA figures are left out (`null`) when more than 50,000 items are in scope; choose a type or a shorter
   window.
 
+- `satisfaction` has the number of [ratings](#satisfaction-surveys) given in the window, their average and a count per score.
 - Only counts are returned, never items, and only over the items within the caller's `reports.read`
   scope: their groups' items for Team Leads, everything for Service Desk Managers.
 - The web **Dashboard** shows them as headline numbers (open, overdue, mean age, resolved, mean time to
   resolve), SLA attainment, a created-and-resolved chart (with a table view) and breakdowns.
 - Open counts link to the items behind them for people whose `reports.read` and `workitems.read` both cover everything; for
   others the list could show a different set, so the counts are plain text.
+
+## Service announcements
+
+News for everyone, such as an outage, shown at the top of every page of the console and the portal.
+
+- `GET /api/v1/announcements/current` lists those meant for the caller now: outages first, then maintenance, then information,
+  at most 20. Ones for `Staff` are left out unless the caller's `workitems.read` reaches beyond their own tickets.
+- `announcements.manage` (Service Desk Managers) lists, creates, changes and deletes them at `/api/v1/announcements`.
+- `showFrom` defaults to now. Without `showUntil` an announcement stays until it's changed. Text is plain text.
+- The web app checks for new ones every two minutes, and remembers in the browser which ones someone hid, until they change.
 
 ## Notifications
 

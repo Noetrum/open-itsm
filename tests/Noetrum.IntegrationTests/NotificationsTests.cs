@@ -204,6 +204,33 @@ public sealed class NotificationsTests : IClassFixture<PostgresFixture>, IDispos
     }
 
     [Fact]
+    public async Task Requesters_are_asked_to_rate_a_resolved_ticket_once()
+    {
+        _postgres.SkipIfUnavailable();
+        var requester = Person(Unique("req"));
+        var created = await requester.PostAsync(WorkItems, new { typeKey = "incident", title = "Mouse is stuck" });
+        var url = $"{WorkItems}/{(await created.Content.ReadFromJsonAsync<WorkItemDto>(ApiClient.Json, Ct))!.Id}";
+
+        async Task ChangeAsync(string change)
+        {
+            var current = await DeskManager.GetAsync(url);
+            Assert.Equal(HttpStatusCode.OK, (await DeskManager.PatchAsync(url, change, current.Headers.ETag!.Tag)).StatusCode);
+            await DrainAsync();
+        }
+
+        await ChangeAsync("""{"status":"resolved","resolutionCode":"solved_permanently"}""");
+        var asked = (await InboxAsync(requester)).Items[0];
+        Assert.Equal(NotificationKind.Resolved, asked.Kind);
+        Assert.Contains("How did we do?", asked.Excerpt, StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.OK, (await requester.PutAsync($"{url}/survey", new { score = 3 })).StatusCode);
+        await ChangeAsync("""{"status":"in_progress"}""");
+        await ChangeAsync("""{"status":"resolved","resolutionCode":"solved_permanently"}""");
+        var again = (await InboxAsync(requester)).Items[0];
+        Assert.Equal((NotificationKind.Resolved, null), (again.Kind, again.Excerpt));
+    }
+
+    [Fact]
     public async Task People_without_access_hear_public_news_only_when_someone_added_them_and_the_setting_is_on()
     {
         _postgres.SkipIfUnavailable();

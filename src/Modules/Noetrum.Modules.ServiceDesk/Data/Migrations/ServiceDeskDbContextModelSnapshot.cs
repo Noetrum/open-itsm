@@ -352,6 +352,26 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.AssignmentPause", b =>
+                {
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("Until")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("until");
+
+                    b.HasKey("PersonId")
+                        .HasName("pk_assignment_pauses");
+
+                    b.ToTable("assignment_pauses", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Attachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -869,6 +889,98 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("notes", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.RecurringTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DueAfterDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_after_days");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Recurrence")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("recurrence");
+
+                    b.Property<bool>("SkipWhileOpen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("skip_while_open");
+
+                    b.Property<string>("Ticket")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ticket");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recurring_tickets");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recurring_tickets_name");
+
+                    b.ToTable("recurring_tickets", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.RecurringTicketState", b =>
+                {
+                    b.Property<Guid>("RecurringTicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recurring_ticket_id");
+
+                    b.Property<string>("LastProblem")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_problem");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_run_at");
+
+                    b.Property<Guid?>("LastWorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_work_item_id");
+
+                    b.Property<DateTimeOffset?>("NextRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_run_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("RecurringTicketId")
+                        .HasName("pk_recurring_ticket_states");
+
+                    b.HasIndex("NextRunAt")
+                        .HasDatabaseName("ix_recurring_ticket_states_next_run_at");
+
+                    b.ToTable("recurring_ticket_states", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SavedView", b =>
                 {
                     b.Property<Guid>("Id")
@@ -929,6 +1041,115 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("saved_views", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SurveyAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_survey_answers");
+
+                    b.HasIndex("AnsweredAt")
+                        .HasDatabaseName("ix_survey_answers_answered_at");
+
+                    b.HasIndex("WorkItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_survey_answers_work_item_id");
+
+                    b.ToTable("survey_answers", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.TeamAssignment", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("mode");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GroupId")
+                        .HasName("pk_team_assignments");
+
+                    b.ToTable("team_assignments", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.TimeEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignmentGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_group_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.Property<DateOnly>("WorkedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("worked_on");
+
+                    b.HasKey("Id")
+                        .HasName("pk_time_entries");
+
+                    b.HasIndex("WorkItemId")
+                        .HasDatabaseName("ix_time_entries_work_item_id");
+
+                    b.HasIndex("WorkedOn")
+                        .HasDatabaseName("ix_time_entries_worked_on");
+
+                    b.ToTable("time_entries", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>
                 {
                     b.Property<Guid>("Id")
@@ -969,6 +1190,10 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
 
                     b.Property<Guid?>("AssigneeId")
                         .HasColumnType("uuid")
@@ -1210,6 +1435,9 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.HasIndex("StateCategory", "CoreTypeKey")
                         .HasDatabaseName("ix_work_items_state_category_core_type_key");
 
+                    b.HasIndex("AssignmentGroupId", "AssigneeId", "AssignedAt")
+                        .HasDatabaseName("ix_work_items_assignment_group_id_assignee_id_assigned_at");
+
                     b.ToTable("work_items", "servicedesk");
                 });
 
@@ -1416,6 +1644,76 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Noetrum.Persistence.BulkRuns.BulkRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("StartedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bulk_runs");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_bulk_runs_started_at");
+
+                    b.ToTable("bulk_runs", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Persistence.BulkRuns.BulkRunChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("After")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("after");
+
+                    b.Property<string>("Before")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.Property<Guid?>("UndoneById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undone_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bulk_run_changes");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_bulk_run_changes_run_id");
+
+                    b.ToTable("bulk_run_changes", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.SharedKernel.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1599,6 +1897,36 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasConstraintName("fk_notes_work_items_work_item_id");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.RecurringTicketState", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.RecurringTicket", null)
+                        .WithOne()
+                        .HasForeignKey("Noetrum.Modules.ServiceDesk.Domain.RecurringTicketState", "RecurringTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurring_ticket_states_recurring_tickets_recurring_ticket_");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SurveyAnswer", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_answers_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.TimeEntry", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_time_entries_work_items_work_item_id");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>
                 {
                     b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
@@ -1624,6 +1952,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_work_item_relations_work_items_target_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Persistence.BulkRuns.BulkRunChange", b =>
+                {
+                    b.HasOne("Noetrum.Persistence.BulkRuns.BulkRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bulk_run_changes_bulk_runs_run_id");
                 });
 #pragma warning restore 612, 618
         }

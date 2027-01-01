@@ -32,6 +32,7 @@ public static class ServiceDeskModule
         services.AddSingleton(ServiceDeskSettings.AttachmentMegabytes);
         services.AddSingleton(ServiceDeskSettings.AttachmentsPerItem);
         services.AddSingleton(ServiceDeskSettings.AllowWatchersWithoutAccess);
+        services.AddSingleton(ServiceDeskSettings.DaysToAnswerSurveys);
         services.TryAddScoped<IAttachmentStore, DatabaseAttachmentStore>();
         services.AddOptions<AttachmentOptions>()
             .BindConfiguration(AttachmentOptions.SectionName)
@@ -51,6 +52,18 @@ public static class ServiceDeskModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, FulfilmentOutboxHandler>());
         services.TryAddScoped<WatcherService>();
         services.TryAddScoped<IWorkItemWatchers>(sp => sp.GetRequiredService<WatcherService>());
+        services.TryAddScoped<TeamAssigner>();
+        services.TryAddScoped<TeamAssignmentService>();
+        services.TryAddScoped<RecurringTicketService>();
+        services.TryAddScoped<RecurringTicketRunner>();
+        services.AddOptions<RecurringTicketOptions>()
+            .BindConfiguration(RecurringTicketOptions.SectionName)
+            .Validate(o => o.IsValid(), "RecurringTickets:PollInterval must be 5 seconds to 1 hour.")
+            .ValidateOnStart();
+        services.AddHostedService<RecurringTicketScheduler>();
+        services.TryAddScoped<TimeEntryService>();
+        services.TryAddScoped<SurveyService>();
+        services.TryAddScoped<IWorkItemSurveys>(sp => sp.GetRequiredService<SurveyService>());
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
@@ -186,6 +199,31 @@ public static class ServiceDeskModule
             .WithSummary("Stop someone from following an item.")
             .RequirePermission(CorePermissions.WorkItemsManageWatchers);
 
+        items.MapGet("/{id:guid}/time", TimeEntryEndpoints.Get)
+            .WithName("GetWorkItemTime")
+            .WithSummary("Time people spent on the item, with the total. Shown with workitems.read_internal; anyone else learns only whether they may log some.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPost("/{id:guid}/time", TimeEntryEndpoints.Log)
+            .WithName("LogWorkItemTime")
+            .WithSummary("Add time you spent on the item.")
+            .RequirePermission(CorePermissions.WorkItemsLogTime);
+
+        items.MapDelete("/{id:guid}/time/{entryId:guid}", TimeEntryEndpoints.Remove)
+            .WithName("RemoveWorkItemTime")
+            .WithSummary("Remove time you logged, for example to enter it again. The audit log keeps it.")
+            .RequirePermission(CorePermissions.WorkItemsLogTime);
+
+        items.MapGet("/{id:guid}/survey", SurveyEndpoints.Get)
+            .WithName("GetWorkItemSurvey")
+            .WithSummary("The requester's rating of how the item was handled, and whether you can give it now. Shown to the requester and with workitems.read_internal.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPut("/{id:guid}/survey", SurveyEndpoints.Answer)
+            .WithName("AnswerWorkItemSurvey")
+            .WithSummary("Rate how your resolved incident or request was handled, from 1 to 5, or change your rating. Only its requester can.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapGet("/{id:guid}/external-refs", TypeItemEndpoints.ListExternalRefs)
             .WithName("ListWorkItemExternalRefs")
             .WithSummary("Ids of this work item in other systems, by the integration that linked them.")
@@ -266,12 +304,90 @@ public static class ServiceDeskModule
 
         api.MapODataEndpoints();
 
+        api.MapGet("/reports/satisfaction", SurveyEndpoints.List)
+            .WithTags("Reports")
+            .WithName("ListSurveyAnswers")
+            .WithSummary("The newest 50 ratings and comments requesters gave, on items within your reports.read scope whose internal notes you may read.")
+            .RequirePermission(CorePermissions.ReportsRead);
+
         api.MapGet("/reports/work-items", ReportEndpoints.Summary)
             .WithTags("Reports")
             .WithName("GetWorkItemReport")
             .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
                 + "items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
             .RequirePermission(CorePermissions.ReportsRead);
+
+        var recurring = api.MapGroup("/recurring-tickets").WithTags("Recurring tickets");
+
+        recurring.MapGet("/", RecurringTicketEndpoints.List)
+            .WithName("ListRecurringTickets")
+            .WithSummary("Work items that are created on a schedule, by name, with when each is next.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapPost("/", RecurringTicketEndpoints.Create)
+            .WithName("CreateRecurringTicket")
+            .WithSummary("Create a work item again and again, by day, week or month. You can schedule only what you could create yourself.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapGet("/{id:guid}", RecurringTicketEndpoints.Get)
+            .WithName("GetRecurringTicket")
+            .WithSummary("A recurring ticket, with the last work item it created and why it last created none.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapPut("/{id:guid}", RecurringTicketEndpoints.Update)
+            .WithName("UpdateRecurringTicket")
+            .WithSummary("Replace a recurring ticket. Needs If-Match with its etag.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapDelete("/{id:guid}", RecurringTicketEndpoints.Delete)
+            .WithName("DeleteRecurringTicket")
+            .WithSummary("Delete a recurring ticket. The work items it created stay. Needs If-Match with its etag.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        var teams = api.MapGroup("/automatic-assignment").WithTags("Automatic assignment");
+
+        teams.MapGet("/", TeamAssignmentEndpoints.List)
+            .WithName("ListAutomaticAssignment")
+            .WithSummary("The groups whose work items are assigned to their members automatically, and how.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapPut("/{groupId:guid}", TeamAssignmentEndpoints.Set)
+            .WithName("SetAutomaticAssignment")
+            .WithSummary("Choose how a group's new work items find an assignee: not (Off), InTurn, or LeastOpen.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapGet("/{groupId:guid}/members", TeamAssignmentEndpoints.ListMembers)
+            .WithName("ListAutomaticAssignmentMembers")
+            .WithSummary("The group's members, their open work items, and whether each can be assigned some automatically.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapPut("/pauses/{personId:guid}", TeamAssignmentEndpoints.Pause)
+            .WithName("PauseAutomaticAssignment")
+            .WithSummary("Stop assigning work items to someone automatically, in every group, until a time or until it's ended.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapDelete("/pauses/{personId:guid}", TeamAssignmentEndpoints.Resume)
+            .WithName("ResumeAutomaticAssignment")
+            .WithSummary("Assign work items to someone automatically again.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        api.MapGet("/me/assignment-pause", TeamAssignmentEndpoints.GetMine)
+            .WithTags("Automatic assignment")
+            .WithName("GetMyAssignmentPause")
+            .WithSummary("Whether you've paused being assigned work items automatically.")
+            .AllowAnyAuthenticatedUser();
+
+        api.MapPut("/me/assignment-pause", TeamAssignmentEndpoints.PauseMine)
+            .WithTags("Automatic assignment")
+            .WithName("PauseMyAssignment")
+            .WithSummary("Stop being assigned work items automatically, until a time or until you end it. People can still assign you some.")
+            .AllowAnyAuthenticatedUser();
+
+        api.MapDelete("/me/assignment-pause", TeamAssignmentEndpoints.ResumeMine)
+            .WithTags("Automatic assignment")
+            .WithName("ResumeMyAssignment")
+            .WithSummary("Be assigned work items automatically again.")
+            .AllowAnyAuthenticatedUser();
 
         var commands = api.MapGroup("/commands").WithTags("Commands");
 
@@ -345,6 +461,19 @@ public static class ServiceDeskModule
             .WithName("BulkUpdateWorkItems")
             .WithSummary("Set the same fields on many work items (up to 200 unless the system settings say otherwise), each as an edit by you, with a note if you send one. "
                 + "Items that refuse it are skipped and say why; the others still change.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate)
+            .RequirePermission(CorePermissions.WorkItemsBulkUpdate);
+
+        items.MapGet("/bulk-runs", WorkItemCommandEndpoints.ListRuns)
+            .WithName("ListWorkItemBulkRuns")
+            .WithSummary("Your bulk updates and commands run on many work items in the last 30 days, newest first, at most 50. Holders of workitems.undo_any see everyone's.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate)
+            .RequirePermission(CorePermissions.WorkItemsBulkUpdate);
+
+        items.MapPost("/bulk-runs/{runId:guid}/undo", WorkItemCommandEndpoints.UndoRun)
+            .WithName("UndoWorkItemBulkRun")
+            .WithSummary("Give the work items back the values a bulk update or command replaced, each as an edit by you. Values changed again since are left as they are. "
+                + "Items that refuse it are skipped and say why; repeat it to try those again. Notes stay.")
             .RequirePermission(CorePermissions.WorkItemsUpdate)
             .RequirePermission(CorePermissions.WorkItemsBulkUpdate);
 

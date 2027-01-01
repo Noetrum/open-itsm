@@ -63,7 +63,8 @@ export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; 
         }
         title={`New ${type.data.name}`}
       />
-      <Card onInput={() => setDirty(true)}>
+      {/* Not onInput: it comes before a select's change event, and rendering in between puts the old choice back. */}
+      <Card onChange={() => setDirty(true)}>
         {generalError && (
           <p role="alert" className="mb-4 text-sm text-destructive">
             {generalError}

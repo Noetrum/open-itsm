@@ -7,6 +7,7 @@ import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Toaster } from "@/components/ui/Toaster";
+import { Announcements } from "@/announcements/Announcements";
 import { Logo } from "@/layout/Brand";
 import { navigationFor } from "@/layout/navigation";
 import { Sidebar } from "@/layout/Sidebar";
@@ -68,6 +69,7 @@ function SignedIn({ userName, onSignOut }: { userName: string; onSignOut: () => 
       {sidebar && <Sidebar navigation={navigation} />}
       <div className="min-w-0 flex-1">
         <TopBar navigation={navigation} userName={userName} onSignOut={onSignOut} />
+        <Announcements />
         <Main wide={sidebar} />
       </div>
       <ConfirmDialog />

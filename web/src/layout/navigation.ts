@@ -2,12 +2,14 @@ import {
   Blocks,
   BookOpen,
   CalendarDays,
+  CalendarSync,
   ClipboardCheck,
   Columns3,
   FileClock,
   Gauge,
   LayoutDashboard,
   List,
+  Megaphone,
   LifeBuoy,
   Package,
   Server,
@@ -18,6 +20,7 @@ import {
   Stamp,
   Terminal,
   Ticket,
+  UserCheck,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -36,8 +39,11 @@ const adminSections = [
     links: [
       { to: "/automation", label: "Automation", icon: Workflow, permissions: ["automation.manage"] },
       { to: "/commands", label: "Commands", icon: Terminal, permissions: ["metadata.manage"] },
+      { to: "/automatic-assignment", label: "Assignment", icon: UserCheck, permissions: ["queues.manage"] },
+      { to: "/recurring-tickets", label: "Recurring tickets", icon: CalendarSync, permissions: ["workitems.schedule"] },
       { to: "/sla", label: "SLAs", icon: Gauge, permissions: ["sla.manage"] },
       { to: "/approval-policies", label: "Approval policies", icon: Stamp, permissions: ["approvals.manage"] },
+      { to: "/announcements", label: "Announcements", icon: Megaphone, permissions: ["announcements.manage"] },
       { to: "/catalog-items", label: "Catalog", icon: ShoppingBag, permissions: ["catalog.manage"] },
     ],
   },
@@ -90,6 +96,8 @@ export interface Navigation {
   admin: readonly NavSection[];
   /** People with only the portal get a plain top bar instead of a sidebar. */
   portalOnly: boolean;
+  /** They work on tickets, so the account menu lets them pause automatic assignment. */
+  staff: boolean;
 }
 
 /** The links someone gets. Only hides them; the API enforces access. */
@@ -107,12 +115,12 @@ export function navigationFor(me: Me, pendingApprovals: number): Navigation {
     .filter((s) => s.links.length > 0);
 
   if (!staff && knowledge.length + cmdb.length + dashboard.length + admin.length === 0) {
-    return { main: [{ title: "Main", links: [{ ...mainLinks.portal, label: "My requests" }, ...approvals] }], admin: [], portalOnly: true };
+    return { main: [{ title: "Main", links: [{ ...mainLinks.portal, label: "My requests" }, ...approvals] }], admin: [], portalOnly: true, staff };
   }
   const main = [
     { title: "Work", links: [...when(staff, mainLinks.workItems), ...approvals, ...when(staff, mainLinks.changes)] },
     { title: "Resources", links: [...knowledge, ...cmdb, { ...mainLinks.portal, label: staff ? "Portal" : "My requests" }] },
     { title: "Insights", links: dashboard },
   ].filter((s) => s.links.length > 0);
-  return { main, admin, portalOnly: false };
+  return { main, admin, portalOnly: false, staff };
 }

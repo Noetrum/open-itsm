@@ -47,6 +47,11 @@ import {
   PortalPage,
   ListColumnsPage,
   SettingsPage,
+  AnnouncementsPage,
+  NewRecurringTicketPage,
+  RecurringTicketPage,
+  RecurringTicketsPage,
+  AutomaticAssignmentPage,
   NewSlaCalendarPage,
   SlaCalendarPage,
   SlaPage,
@@ -421,6 +426,25 @@ const automationRuleRoute = createRoute({
   },
 });
 
+const announcementsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/announcements", component: AnnouncementsPage });
+
+const recurringTicketsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/recurring-tickets", component: RecurringTicketsPage });
+
+const newRecurringTicketRoute = createRoute({ getParentRoute: () => rootRoute, path: "/recurring-tickets/new", component: NewRecurringTicketPage });
+
+const recurringTicketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/recurring-tickets/$id",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => RecurringTicketPage.preload?.(),
+  component: function RecurringTicketRoute() {
+    const { id } = recurringTicketRoute.useParams();
+    return <RecurringTicketPage id={id} />;
+  },
+});
+
+const automaticAssignmentRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automatic-assignment", component: AutomaticAssignmentPage });
+
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage });
 
 const slaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla", component: SlaPage });
@@ -558,6 +582,11 @@ export const router = createRouter({
     newValueListRoute,
     valueListRoute,
     settingsRoute,
+  announcementsRoute,
+  recurringTicketsRoute,
+  newRecurringTicketRoute,
+  recurringTicketRoute,
+  automaticAssignmentRoute,
     slaRoute,
     newSlaCalendarRoute,
     slaCalendarRoute,

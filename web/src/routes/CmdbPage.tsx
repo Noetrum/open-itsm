@@ -23,6 +23,7 @@ import {
   type RelationshipKind,
 } from "@/api/queries";
 import { CiBulkCommands } from "@/cmdb/CiBulkCommands";
+import { CiFields } from "@/cmdb/CiFields";
 import { CiCommands } from "@/cmdb/CiCommands";
 import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
@@ -31,8 +32,6 @@ import { CiTable } from "@/cmdb/CiTable";
 import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
 import { canBulkUpdateCmdb, canManageCmdb, canReadCmdbHistory, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
-import { extensionDisplay } from "@/forms/extensionDisplay";
-import { ExtensionValue } from "@/forms/ExtensionValue";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
@@ -232,6 +231,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
       {openBulk && (
         <CiBulkCommands
           key={`${openBulk} ${listKey}`}
+          canUndo={canBulkUpdate}
           updateType={openBulk === "update" ? (type ?? "configuration_item") : undefined}
           selected={ticked}
           query={query}
@@ -418,7 +418,6 @@ export function CiPage({ id }: { id: string }) {
 
   const { item: current, etag } = item.data;
   const typeName = types.find((t) => t.key === current.typeKey)?.name ?? current.typeKey;
-  const ext = extensionDisplay(type.data?.fields ?? [], current.ext ?? null);
   // Who set a field is only worth saying when it isn't the same for all of them.
   const coreSetBy = [["name", "Name"], ["description", "Description"], ["status", "Status"], ["ownerGroupId", "Support group"]]
     .filter(([key]) => current.fieldSources[key])
@@ -510,22 +509,8 @@ export function CiPage({ id }: { id: string }) {
         </>
       ) : (
         <Card className="grid gap-3">
-          {current.description ? <p className="whitespace-pre-wrap text-sm">{current.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
-          {ext.length > 0 && (
-            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {ext.map((value) => (
-                <div key={value.key}>
-                  <dt className="text-xs text-muted-foreground">{value.label}</dt>
-                  <dd className="text-sm break-words">
-                    <ExtensionValue value={value} />
-                    {mixedSources && current.fieldSources[`ext.${value.key}`] && (
-                      <span className="block text-xs text-muted-foreground">Set by {sourceLabel(current.fieldSources[`ext.${value.key}`])}</span>
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <CiFields item={current} type={type.data} showSources={mixedSources} />
+          {type.isError && <ErrorMessage onRetry={() => void type.refetch()}>This type&apos;s other fields couldn&apos;t be loaded: {type.error.message}</ErrorMessage>}
         </Card>
       )}
       <Relationships item={current} canManage={canManage} />

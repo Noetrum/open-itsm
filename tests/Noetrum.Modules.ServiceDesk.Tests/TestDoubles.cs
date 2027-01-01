@@ -112,6 +112,13 @@ internal sealed class FakeDirectory : IDirectory
         Task.FromResult(Members.Contains((groupId, personId)));
 }
 
+/// <summary>Nobody may do anything while they're away.</summary>
+internal sealed class FakePersonPermissions : IPersonPermissions
+{
+    public Task<IReadOnlyDictionary<Guid, PersonAccess>> GetAsync(IReadOnlyCollection<Guid> personIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, PersonAccess>>(new Dictionary<Guid, PersonAccess>());
+}
+
 /// <summary>No one can be reached: these tests never start approvals.</summary>
 internal sealed class FakeContactDirectory : IContactDirectory
 {

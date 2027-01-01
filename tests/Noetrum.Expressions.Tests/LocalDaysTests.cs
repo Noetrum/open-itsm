@@ -22,4 +22,20 @@ public sealed class LocalDaysTests
     [InlineData("Pacific/Pago_Pago", "2026-12-30")]
     public void A_moment_is_on_different_days_in_different_zones(string zone, string expected) =>
         Assert.Equal(DateOnly.Parse(expected, null), LocalDays.DayOf(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero), TimeZoneInfo.FindSystemTimeZoneById(zone)));
+
+    [Theory]
+    [InlineData("2027-03-28", "02:40", "2027-03-28T01:00:00Z")]
+    [InlineData("2027-10-31", "02:40", "2027-10-31T00:40:00Z")]
+    [InlineData("2027-07-01", "02:40", "2027-07-01T00:40:00Z")]
+    public void Times_that_clocks_skip_or_repeat_still_come_once(string day, string time, string expected) =>
+        Assert.Equal(expected, LocalDays.At(DateOnly.Parse(day, null), TimeOnly.Parse(time, null), TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", null));
+
+    [Theory]
+    [InlineData("Europe/London", true)]
+    [InlineData("UTC", true)]
+    [InlineData("GMT Standard Time", false)]
+    [InlineData("Nowhere/Land", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Only_IANA_zones_are_accepted(string? id, bool expected) => Assert.Equal(expected, LocalDays.IsIanaZone(id));
 }

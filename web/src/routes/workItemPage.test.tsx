@@ -29,6 +29,7 @@ const item = {
   itil: {},
 };
 
+vi.mock("@/time/WorkItemTime", () => ({ WorkItemTime: () => null }));
 vi.mock("@/api/queries", () => ({
   useWorkItem: () => ({ isPending: false, isError: false, data: { item, etag: '"1"' } }),
   useWorkItemCapabilities: () => ({ data: state.capabilities }),
@@ -42,6 +43,7 @@ vi.mock("@/workItems/WorkItemCommands", () => ({ WorkItemCommands: () => <p>comm
 vi.mock("@/workItems/WorkItemRelations", () => ({ WorkItemRelations: ({ canEdit }: { canEdit: boolean }) => <p>relations {canEdit ? "editable" : "read-only"}</p> }));
 vi.mock("@/workItems/WorkItemEscalations", () => ({ WorkItemEscalations: ({ canEscalate }: { canEscalate: boolean }) => <p>escalations {canEscalate ? "allowed" : "read-only"}</p> }));
 vi.mock("@/workItems/WorkItemAttachments", () => ({ WorkItemAttachments: ({ canAttach, canAttachInternal }: { canAttach: boolean; canAttachInternal: boolean }) => <p>files {canAttach ? (canAttachInternal ? "internal" : "public") : "read-only"}</p> }));
+vi.mock("@/surveys/WorkItemSurvey", () => ({ WorkItemSurvey: () => null }));
 vi.mock("@/workItems/WorkItemWatchers", () => ({ WorkItemWatchers: () => null }));
 vi.mock("@/workItems/Timeline", () => ({ Timeline: () => null }));
 vi.mock("@/workItems/AddNoteForm", () => ({ AddNoteForm: ({ canWriteInternal }: { canWriteInternal: boolean }) => <p>note form {canWriteInternal ? "internal" : "public"}</p> }));

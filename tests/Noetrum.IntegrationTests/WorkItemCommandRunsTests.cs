@@ -8,6 +8,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Data;
 using Noetrum.Persistence;
+using Noetrum.Persistence.BulkRuns;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -411,5 +412,95 @@ public sealed class WorkItemCommandRunsTests : IClassFixture<PostgresFixture>, I
         using var body = JsonDocument.Parse($$"""{"typeKey":"incident","workItemIds":["{{item.Id}}"],"patch":{{patch}}}""");
         Assert.Equal(HttpStatusCode.BadRequest, (await DeskManager.PostAsync(BulkUpdate, body.RootElement)).StatusCode);
         Assert.Equal(item.Priority, (await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{item.Id}")).Priority);
+    }
+
+    private const string Runs = "/api/v1/work-items/bulk-runs";
+
+    private static async Task<WorkItemCommandRunResult> UndoAsync(ApiClient by, Guid? runId) =>
+        await ReadAsync<WorkItemCommandRunResult>(await by.PostAsync($"{Runs}/{runId}/undo", new { }));
+
+    private async Task<WorkItemDto> GetItemAsync(Guid id) => await DeskManager.GetJsonAsync<WorkItemDto>($"/api/v1/work-items/{id}");
+
+    [Fact]
+    public async Task Undoing_puts_back_what_nobody_changed_since()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var untouched = await CreateItemAsync(type, "First");
+        var partly = await CreateItemAsync(type, "Second");
+        var wholly = await CreateItemAsync(type, "Third");
+        var already = await CreateItemAsync(type, "Fourth");
+        var ids = new[] { untouched.Id, partly.Id, wholly.Id, already.Id };
+
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(
+            "/api/v1/work-items/bulk-update", new { typeKey = type, workItemIds = ids, patch = new { title = "Same", priority = 1 }, note = "Set." }));
+        Assert.Equal(4, run.Applied);
+        Assert.NotNull(run.RunId);
+
+        async Task EditAsync(Guid id, string patch) =>
+            await ReadAsync<WorkItemDto>(await DeskManager.PatchAsync(
+                $"/api/v1/work-items/{id}", patch, (await DeskManager.GetAsync($"/api/v1/work-items/{id}")).Headers.ETag!.Tag));
+        await EditAsync(partly.Id, """{"priority":2}""");
+        await EditAsync(wholly.Id, """{"priority":2,"title":"Other"}""");
+        await EditAsync(already.Id, $$"""{"priority":{{already.Priority}},"title":"Fourth"}""");
+
+        var undone = await UndoAsync(DeskManager, run.RunId);
+        Assert.Equal((3, 1, null), (undone.Applied, undone.Skipped, undone.RunId));
+        Assert.Equal("Changed again since, so left as it is: priority.", undone.Items.Single(i => i.Id == partly.Id).Reason);
+        Assert.Equal(wholly.Id, Assert.Single(undone.Items, i => i.Outcome == WorkItemCommandOutcome.Skipped).Id);
+        Assert.Equal(("First", untouched.Priority), (await GetItemAsync(untouched.Id)) is var a ? (a.Title, a.Priority) : default);
+        Assert.Equal(("Second", 2), (await GetItemAsync(partly.Id)) is var b ? (b.Title, b.Priority) : default);
+        Assert.Equal(("Other", 2), (await GetItemAsync(wholly.Id)) is var c ? (c.Title, c.Priority) : default);
+        Assert.Equal(1, await NoteCountAsync(DeskManager, untouched.Id));
+
+        // Only the one that was skipped is left to try again.
+        var listed = Assert.Single(await DeskManager.GetJsonAsync<List<BulkRunDto>>(Runs), r => r.Id == run.RunId);
+        Assert.Equal(("Bulk update", true, 4, 3), (listed.Name, listed.IsMine, listed.Changed, listed.Undone));
+        Assert.Equal(wholly.Id, Assert.Single((await UndoAsync(DeskManager, run.RunId)).Items).Id);
+        await EditAsync(wholly.Id, """{"priority":1,"title":"Same"}""");
+        Assert.Equal(1, (await UndoAsync(DeskManager, run.RunId)).Applied);
+        Assert.Equal("Third", (await GetItemAsync(wholly.Id)).Title);
+        Assert.Empty((await UndoAsync(DeskManager, run.RunId)).Items);
+    }
+
+    [Fact]
+    public async Task People_undo_their_own_runs_and_administrators_anyones()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var item = await CreateItemAsync(type);
+        var command = await CreateCommandAsync(type, new { priority = 1 });
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync($"{Commands}/{command.Key}/run", new { workItemIds = new[] { item.Id } }));
+
+        // The second time changes nothing, so there's nothing to undo.
+        Assert.Null((await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync($"{Commands}/{command.Key}/run", new { workItemIds = new[] { item.Id } }))).RunId);
+
+        var url = $"{Runs}/{run.RunId}/undo";
+        var colleague = new ApiClient(_http!, Unique("desk"), "itsm-desk-managers");
+        Assert.DoesNotContain(await colleague.GetJsonAsync<List<BulkRunDto>>(Runs), r => r.Id == run.RunId);
+        Assert.Equal(HttpStatusCode.NotFound, (await colleague.PostAsync(url, new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await DeskManager.PostAsync($"{Runs}/{Guid.NewGuid()}/undo", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync(url, new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.GetAsync(Runs)).StatusCode);
+
+        var listed = Assert.Single(await Root.GetJsonAsync<List<BulkRunDto>>(Runs), r => r.Id == run.RunId);
+        Assert.Equal(("Command", false), (listed.Name, listed.IsMine));
+        Assert.NotNull(listed.StartedBy);
+        Assert.Equal(1, (await UndoAsync(Root, run.RunId)).Applied);
+        Assert.Equal(item.Priority, (await GetItemAsync(item.Id)).Priority);
+    }
+
+    [Fact]
+    public async Task An_undo_the_lifecycle_refuses_is_skipped_and_changes_nothing()
+    {
+        _postgres.SkipIfUnavailable();
+        var type = await CreateTypeAsync();
+        var item = await CreateItemAsync(type);
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(
+            "/api/v1/work-items/bulk-update", new { typeKey = type, workItemIds = new[] { item.Id }, patch = new { status = "in_progress", priority = 1 } }));
+        var undone = Assert.Single((await UndoAsync(DeskManager, run.RunId)).Items);
+        Assert.Equal(WorkItemCommandOutcome.Skipped, undone.Outcome);
+        Assert.False(string.IsNullOrWhiteSpace(undone.Reason));
+        Assert.Equal(("in_progress", 1), (await GetItemAsync(item.Id)) is var now ? (now.Status, now.Priority) : default);
     }
 }

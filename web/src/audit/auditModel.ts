@@ -4,6 +4,13 @@ import type { AuditEntry, AuditFilter } from "@/api/queries";
 export const entityTypes = [
   "servicedesk.work_item",
   "servicedesk.note",
+  "servicedesk.attachment",
+  "servicedesk.watcher",
+  "servicedesk.survey_answer",
+  "servicedesk.time_entry",
+  "servicedesk.recurring_ticket",
+  "servicedesk.team_assignment",
+  "servicedesk.assignment_pause",
   "servicedesk.work_item_relation",
   "servicedesk.approval",
   "servicedesk.approval_decision",
@@ -43,6 +50,7 @@ export const entityTypes = [
   "metadata.value_list_item",
   "metadata.lifecycle",
   "notifications.preference",
+  "notifications.announcement",
   "settings.setting",
 ] as const;
 

@@ -65,7 +65,7 @@ function ChangeLine({ change, fields, coreFields }: { change: Change } & Labels)
       <span className="text-muted-foreground line-through decoration-1"><ChangedValue path={change.field} value={change.old} display={change.oldDisplay} core={core} fields={fields} /></span>
       {" → "}
       <span><ChangedValue path={change.field} value={change.new} display={change.newDisplay} core={core} fields={fields} /></span>
-      {change.ruleKey && <span className="ml-2 text-xs text-muted-foreground">(rule {change.ruleKey})</span>}
+      {change.ruleKey && <span className="ml-2 text-xs text-muted-foreground">({change.ruleKey === "automatic-assignment" ? "assigned automatically" : `rule ${change.ruleKey}`})</span>}
     </li>
   );
 }

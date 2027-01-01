@@ -40,6 +40,21 @@ Typical uses: remind requesters of items pending for three days, close resolved 
 unassigned items after an hour. One run acts on at most `Automation__MaxScheduledItemsPerRun` items (default 100);
 the rest wait for the next run.
 
+## Recurring tickets
+
+For work that comes back, such as a monthly check, **Admin → Recurring tickets** creates a ticket on a schedule. It needs
+`workitems.schedule`, which Service Desk Managers have.
+
+- **When**: every so many days, weeks (on the days you choose) or months, on a day of the month or on a weekday such as the second
+  Tuesday, at a time in a time zone. In a shorter month, day 31 is its last day.
+- **What**: a ticket of any type, with its fields, requester and team. You can schedule only what you could create yourself. For
+  types with a due date, say how many days after it's created it's due.
+- **Create none while the last one is still open** keeps unfinished work from piling up.
+
+The list shows when each is next, the last ticket, and why there was none if something changed since, such as a requester who left or
+a field that became required. It goes on with its next turn, so look at the list now and then. After an outage of the app, one
+ticket makes up for the turns it missed. Automation rules, approvals and automatic assignment treat these tickets like any other.
+
 ## Safety limits
 
 - **Chains**: a rule's change can trigger other rules, at most `Automation__MaxChainDepth` steps deep (default 3).

@@ -26,6 +26,8 @@
       "workitems.create_on_behalf:All",
       "workitems.escalate:Assigned",
       "workitems.escalate:Group",
+      "workitems.log_time:Assigned",
+      "workitems.log_time:Group",
       "workitems.manage_watchers:Assigned",
       "workitems.manage_watchers:Group",
       "workitems.read:Assigned",
@@ -56,6 +58,8 @@
       "workitems.create_on_behalf:All",
       "workitems.escalate:Assigned",
       "workitems.escalate:Group",
+      "workitems.log_time:Assigned",
+      "workitems.log_time:Group",
       "workitems.manage_watchers:Assigned",
       "workitems.manage_watchers:Group",
       "workitems.read:Assigned",
@@ -71,6 +75,7 @@
     "Key": "service_desk_manager",
     "IsPrivileged": false,
     "Grants": [
+      "announcements.manage:All",
       "cmdb.read:All",
       "cmdb.read_history:All",
       "kb.draft:All",
@@ -85,10 +90,12 @@
       "workitems.comment:All",
       "workitems.create_on_behalf:All",
       "workitems.escalate:All",
+      "workitems.log_time:All",
       "workitems.manage_watchers:All",
       "workitems.read:All",
       "workitems.read_internal:All",
       "workitems.remove_attachments:All",
+      "workitems.schedule:All",
       "workitems.update:All"
     ]
   },
@@ -201,6 +208,7 @@
     "IsPrivileged": true,
     "Grants": [
       "agents.enrol:All",
+      "announcements.manage:All",
       "approvals.manage:All",
       "audit.read:All",
       "automation.manage:All",
@@ -210,6 +218,7 @@
       "cmdb.manage:All",
       "cmdb.read:All",
       "cmdb.read_history:All",
+      "cmdb.undo_any:All",
       "escalations.deliver:All",
       "events.read:All",
       "groups.manage:All",
@@ -238,10 +247,13 @@
       "workitems.create_on_behalf:All",
       "workitems.delete:All",
       "workitems.escalate:All",
+      "workitems.log_time:All",
       "workitems.manage_watchers:All",
       "workitems.read:All",
       "workitems.read_internal:All",
       "workitems.remove_attachments:All",
+      "workitems.schedule:All",
+      "workitems.undo_any:All",
       "workitems.update:All"
     ]
   }

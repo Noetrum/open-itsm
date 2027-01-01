@@ -23,13 +23,21 @@ export interface ExtensionDisplayValue {
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
-/** Extension values to show, labelled by the type's fields in their order; values of unknown fields come last, by key. */
-export function extensionDisplay(fields: readonly Field[], ext: Readonly<Record<string, unknown>> | null): ExtensionDisplayValue[] {
+/**
+ * Extension values to show, labelled by the type's fields in their order; values of unknown fields come last, by key.
+ * Fields without a value are left out, unless `showEmpty` wants them: then their text is empty.
+ */
+export function extensionDisplay(
+  fields: readonly Field[],
+  ext: Readonly<Record<string, unknown>> | null,
+  showEmpty: (field: Field) => boolean = () => false,
+): ExtensionDisplayValue[] {
   const values = ext ?? {};
   const known = fields
-    .filter((f) => !isEmpty(values[f.key]))
+    .filter((f) => !isEmpty(values[f.key]) || showEmpty(f))
     .map((f): ExtensionDisplayValue => {
       const value = values[f.key];
+      if (isEmpty(value)) return { key: f.key, label: f.label, text: "" };
       const shown = { key: f.key, label: f.label, text: text(f, value) };
       return f.type === "Person" && typeof value === "string" ? { ...shown, personId: value } : shown;
     });

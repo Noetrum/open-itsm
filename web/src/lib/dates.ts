@@ -3,6 +3,8 @@ const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium",
 const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
 export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
+/** A calendar day, such as 2027-01-04, which is the same day wherever you are. */
+export const formatDay = (day: string) => dateFormat.format(new Date(`${day}T00:00`));
 export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 
 const units = [

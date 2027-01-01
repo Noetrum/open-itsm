@@ -6,9 +6,11 @@ import { RootLayout } from "./RootLayout";
 
 const state = vi.hoisted(() => ({ permissions: [] as string[], scope: "All", approvals: 0 }));
 vi.mock("@/auth/authContext", () => ({ useAuth: () => ({ state: { status: "signedIn", user: { profile: { name: "Ada" } } }, signIn: vi.fn(), signOut: vi.fn() }) }));
+vi.mock("@/assignment/MyAssignmentPause", () => ({ MyAssignmentPause: () => null }));
 vi.mock("@/theme/ThemeSelect", () => ({ ThemeSelect: () => null }));
 vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: [state.scope] })) } }),
+  useCurrentAnnouncements: () => ({ data: [] }),
   useMyApprovals: () => ({ data: Array.from({ length: state.approvals }, () => ({})) }),
   useUnreadNotificationCount: () => ({ data: 0 }),
 }));

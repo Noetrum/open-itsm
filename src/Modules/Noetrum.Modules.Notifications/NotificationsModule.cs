@@ -26,6 +26,7 @@ public static class NotificationsModule
             .ValidateOnStart();
 
         services.TryAddScoped<NotificationService>();
+        services.TryAddScoped<AnnouncementService>();
         services.TryAddScoped<NotificationDelivery>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, NotificationOutboxHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, ExpiryReminderOutboxHandler>());
@@ -64,6 +65,33 @@ public static class NotificationsModule
             .WithName("UpdateMyNotificationPreferences")
             .WithSummary("Choose which notification kinds not to get by email. They still appear in the app.")
             .AllowAnyAuthenticatedUser();
+
+        var announcements = api.MapGroup("/announcements").WithTags("Announcements");
+
+        announcements.MapGet("/current", AnnouncementEndpoints.ListCurrent)
+            .WithName("ListCurrentAnnouncements")
+            .WithSummary("Announcements meant for you now, outages first. Those for staff are left out unless your permissions reach tickets beyond your own.")
+            .AllowAnyAuthenticatedUser();
+
+        announcements.MapGet("/", AnnouncementEndpoints.List)
+            .WithName("ListAnnouncements")
+            .WithSummary("The newest 100 announcements, including those that are over or still to come.")
+            .RequirePermission(CorePermissions.AnnouncementsManage);
+
+        announcements.MapPost("/", AnnouncementEndpoints.Create)
+            .WithName("CreateAnnouncement")
+            .WithSummary("Announce something to everyone or to staff, now or from a later time.")
+            .RequirePermission(CorePermissions.AnnouncementsManage);
+
+        announcements.MapPut("/{id:guid}", AnnouncementEndpoints.Update)
+            .WithName("UpdateAnnouncement")
+            .WithSummary("Change an announcement, or end it by setting showUntil. Needs If-Match.")
+            .RequirePermission(CorePermissions.AnnouncementsManage);
+
+        announcements.MapDelete("/{id:guid}", AnnouncementEndpoints.Delete)
+            .WithName("DeleteAnnouncement")
+            .WithSummary("Delete an announcement. Needs If-Match.")
+            .RequirePermission(CorePermissions.AnnouncementsManage);
 
         return api;
     }

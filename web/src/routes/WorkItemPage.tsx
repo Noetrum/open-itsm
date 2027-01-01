@@ -19,6 +19,8 @@ import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemAttachments } from "@/workItems/WorkItemAttachments";
 import { WatchingWithoutAccess, WorkItemWatchers } from "@/workItems/WorkItemWatchers";
+import { WorkItemTime } from "@/time/WorkItemTime";
+import { WorkItemSurvey } from "@/surveys/WorkItemSurvey";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
@@ -192,7 +194,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-6">
           {editing && mayEdit && type.data && (
-            <Card onInput={() => setEdited(true)}>
+            <Card onChange={() => setEdited(true)}>
               <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={stopEditing} />
             </Card>
           )}
@@ -256,6 +258,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
         </div>
 
         <div className="grid min-w-0 gap-6">
+          <WorkItemSurvey workItemId={id} />
           <Card className="grid gap-4">
             <h2 className="font-semibold">Details</h2>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
@@ -266,6 +269,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
               <SlaTimers sla={sla.data} />
             </Card>
           )}
+          {!portal && <WorkItemTime workItemId={id} />}
           <WorkItemWatchers workItemId={id} portal={portal} />
           {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
           {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}

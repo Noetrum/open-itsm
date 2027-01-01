@@ -1,9 +1,11 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Persistence;
+using Noetrum.Persistence.BulkRuns;
 
 namespace Noetrum.Modules.Cmdb.Application;
 
@@ -26,7 +28,7 @@ public sealed partial class CmdbService
         }
 
         var item = await db.Items.Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
-        var result = item is null ? CmdbError.NotFound : await ApplyCommandAsync(item, command, ifMatch, cancellationToken);
+        var result = item is null ? CmdbError.NotFound : await ApplyCommandAsync(item, command, ifMatch, runId: null, cancellationToken);
         LogCommandRun(logger, key, result.Error is null ? 1 : 0, result.Error is null ? 0 : 1);
         return result;
     }
@@ -69,7 +71,7 @@ public sealed partial class CmdbService
         var (patch, problem) = CiCommandPatch.Read(request.Patch, withText: true);
         return patch is null
             ? CmdbError.Invalid("patch", problem!)
-            : await RunOnManyAsync("bulk_update", new RunnableCommand(patch, types), request.ItemIds, cancellationToken);
+            : await RunOnManyAsync("bulk_update", new RunnableCommand("Bulk update", patch, types), request.ItemIds, cancellationToken);
     }
 
     private async Task<CmdbResult<CiCommandPreview>> PreviewAsync(List<string> types, PreviewCiCommandRequest request, CancellationToken cancellationToken)
@@ -141,6 +143,8 @@ public sealed partial class CmdbService
             return invalid;
         }
 
+        var me = (await currentPerson.GetAsync(cancellationToken))?.Id;
+        var undoable = await BulkRunStore.StartAsync(db, command.Name, me, timeProvider.GetUtcNow(), cancellationToken);
         var results = new List<CiCommandItemResult>(itemIds.Count);
         foreach (var id in itemIds.Distinct())
         {
@@ -152,7 +156,7 @@ public sealed partial class CmdbService
             {
                 var item = await db.Items.Include(i => i.Sources).SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
                 name = item?.Name;
-                error = item is null ? CmdbError.NotFound : (await ApplyCommandAsync(item, command, ifMatch: null, cancellationToken)).Error;
+                error = item is null ? CmdbError.NotFound : (await ApplyCommandAsync(item, command, ifMatch: null, undoable.Id, cancellationToken)).Error;
             }
             catch (Exception ex) when (DatabaseErrors.IsFailure(ex))
             {
@@ -161,14 +165,22 @@ public sealed partial class CmdbService
                 error = CmdbError.Conflict("It couldn't be saved; try again.");
             }
 
-            results.Add(new CiCommandItemResult(
-                id, name, error is null ? CiCommandOutcome.Applied : CiCommandOutcome.Skipped, error is null ? null : string.Join(" ", error.Errors.Values.SelectMany(m => m))));
+            results.Add(ItemResult(id, name, error));
         }
 
         db.ChangeTracker.Clear();
+        var result = RunResult(results, await BulkRunStore.FinishAsync(db, undoable.Id, cancellationToken));
+        LogCommandRun(logger, key, result.Applied, result.Skipped);
+        return result;
+    }
+
+    private static CiCommandItemResult ItemResult(Guid id, string? name, CmdbError? error) =>
+        new(id, name, error is null ? CiCommandOutcome.Applied : CiCommandOutcome.Skipped, error is null ? null : string.Join(" ", error.Errors.Values.SelectMany(m => m)));
+
+    private static CiCommandRunResult RunResult(List<CiCommandItemResult> results, Guid? runId)
+    {
         var applied = results.Count(r => r.Outcome == CiCommandOutcome.Applied);
-        LogCommandRun(logger, key, applied, results.Count - applied);
-        return new CiCommandRunResult(applied, results.Count - applied, results);
+        return new CiCommandRunResult(applied, results.Count - applied, results, runId);
     }
 
     private static CmdbError MissingCommand(string key) =>
@@ -177,7 +189,7 @@ public sealed partial class CmdbService
     private static CmdbError? CheckCommandItems(IReadOnlyList<Guid>? ids, int max) =>
         ids is null || ids.Count == 0 || ids.Count > max ? CmdbError.Invalid("itemIds", $"Choose between 1 and {max} configuration items.") : null;
 
-    private sealed record RunnableCommand(CiCommandPatch Patch, List<string> TypeKeys);
+    private sealed record RunnableCommand(string Name, CiCommandPatch Patch, List<string> TypeKeys);
 
     /// <summary>An active command the caller may run, with the types it's for.</summary>
     private async Task<RunnableCommand?> FindCommandAsync(string key, CancellationToken cancellationToken)
@@ -196,7 +208,7 @@ public sealed partial class CmdbService
             throw new InvalidOperationException($"Command '{key}' has an invalid patch: {problem}");
         }
 
-        return new RunnableCommand(patch, await CommandTypeKeysAsync(command.TypeKey, cancellationToken));
+        return new RunnableCommand(command.Name, patch, await CommandTypeKeysAsync(command.TypeKey, cancellationToken));
     }
 
     private static CmdbError UnknownCommandType() => CmdbError.Invalid("typeKey", "Choose a configuration item type (GET /api/v1/types).");
@@ -207,16 +219,19 @@ public sealed partial class CmdbService
             ? []
             : [.. (await catalog.ListTypesAsync(cancellationToken)).Where(t => t.Family == BaseFamily.ConfigurationItem && t.Lineage.Contains(typeKey)).Select(t => t.Key)];
 
-    private async Task<CmdbResult<VersionedConfigurationItem>> ApplyCommandAsync(ConfigurationItem item, RunnableCommand command, string? ifMatch, CancellationToken cancellationToken)
+    /// <param name="runId">The run to keep the change in, so it can be undone.</param>
+    private async Task<CmdbResult<VersionedConfigurationItem>> ApplyCommandAsync(
+        ConfigurationItem item, RunnableCommand command, string? ifMatch, Guid? runId, CancellationToken cancellationToken)
     {
         if (!command.TypeKeys.Contains(item.TypeKey))
         {
             return CmdbError.Invalid("typeKey", "This command isn't for this type of configuration item.");
         }
 
+        Action<JsonObject, JsonObject>? saving = runId is { } run ? (previous, current) => KeepForUndo(run, item.Id, previous, current) : null;
         return await CheckOwnerAsync(item, cancellationToken) is { } forbidden
             ? forbidden
-            : await ReplaceAsync(item, command.Patch.ApplyTo(item), sent: null, ifMatch, bySync: false, cancellationToken);
+            : await ReplaceAsync(item, command.Patch.ApplyTo(item), sent: null, ifMatch, bySync: false, saving, cancellationToken);
     }
 
     [LoggerMessage(EventId = 12050, Level = LogLevel.Information, Message = "Ran configuration item command {Key}: {Applied} applied, {Skipped} skipped")]

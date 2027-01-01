@@ -62,7 +62,8 @@ public enum CiCommandOutcome
 }
 
 /// <param name="Name">Null when the item doesn't exist.</param>
-/// <param name="Reason">Why a skipped item wasn't changed.</param>
+/// <param name="Reason">Why a skipped item wasn't changed, or what undoing left as it is.</param>
 public sealed record CiCommandItemResult(Guid Id, string? Name, CiCommandOutcome Outcome, string? Reason);
 
-public sealed record CiCommandRunResult(int Applied, int Skipped, IReadOnlyList<CiCommandItemResult> Items);
+/// <param name="RunId">What to undo it by; null when no field changed, and for an undo itself.</param>
+public sealed record CiCommandRunResult(int Applied, int Skipped, IReadOnlyList<CiCommandItemResult> Items, Guid? RunId = null);

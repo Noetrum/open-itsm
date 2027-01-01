@@ -3,6 +3,8 @@ import { useMe, useTypes, useWorkItemReport, type WorkItemReport } from "@/api/q
 import { Card } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
 import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, timerLabel, type OpenFilter } from "@/reports/reportModel";
+import { TimeSpent } from "@/time/TimeSpent";
+import { Satisfaction } from "@/surveys/Satisfaction";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
@@ -165,13 +167,15 @@ export function DashboardPage() {
             <Tile label="Mean time to resolve" value={formatHours(report.data.meanHoursToResolve)} hint={`Of items resolved in ${days} days`} />
           </div>
           <Card className="grid gap-3">
-            <h2 className="font-semibold">Created and resolved per day (UTC)</h2>
+            <h2 className="font-semibold">Created and resolved per day</h2>
             <DailyChart daily={report.data.daily} />
           </Card>
           <div className="grid gap-4 md:grid-cols-2">
             <SlaAttainment sla={report.data.sla} days={days} />
             <Breakdown title="Open by age" counts={report.data.openByAge} label={(k) => countLabel("age", k, typeNames)} />
           </div>
+          <TimeSpent time={report.data.time} days={days} typeLabel={(k) => countLabel("type", k, typeNames)} />
+          <Satisfaction satisfaction={report.data.satisfaction} coreType={coreType} days={days} />
           <div className="grid gap-4 md:grid-cols-3">
             <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} filterFor={(k) => filterFor({ state: k })} />
             <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} filterFor={(k) => filterFor({ priority: k })} />

@@ -5,6 +5,7 @@ using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
+using Noetrum.Persistence.BulkRuns;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
@@ -35,7 +36,7 @@ public sealed partial class WorkItemService
             return WorkItemError.PreconditionFailed;
         }
 
-        return await ApplyCommandAsync(item, command, typeKeys, note, actor, cancellationToken);
+        return await ApplyCommandAsync(item, command, typeKeys, note, actor, runId: null, cancellationToken);
     }
 
     /// <summary>What the command could be run on among the chosen items, without changing anything.</summary>
@@ -96,6 +97,8 @@ public sealed partial class WorkItemService
         }
 
         var actor = await GetActorAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var undoable = command.Patch.Count == 0 ? null : await BulkRunStore.StartAsync(db, command.Name, actor.PersonId, now, cancellationToken);
         var results = new List<WorkItemCommandItemResult>(ids.Count);
         foreach (var id in ids)
         {
@@ -107,7 +110,7 @@ public sealed partial class WorkItemService
             {
                 var item = await FindReadableAsync(actor, id, cancellationToken);
                 number = item is null ? null : WorkItem.FormatNumber(item.CoreTypeKey, item.Number);
-                error = item is null ? WorkItemError.NotFound : (await ApplyCommandAsync(item, command, typeKeys, note, actor, cancellationToken)).Error;
+                error = item is null ? WorkItemError.NotFound : (await ApplyCommandAsync(item, command, typeKeys, note, actor, undoable?.Id, cancellationToken)).Error;
             }
             catch (Exception ex) when (DatabaseErrors.IsFailure(ex))
             {
@@ -116,13 +119,20 @@ public sealed partial class WorkItemService
                 error = WorkItemError.Conflict("It couldn't be saved; try again.");
             }
 
-            results.Add(new WorkItemCommandItemResult(
-                id, number, error is null ? WorkItemCommandOutcome.Applied : WorkItemCommandOutcome.Skipped, error is null ? null : string.Join(" ", error.Errors.Values.SelectMany(m => m))));
+            results.Add(ItemResult(id, number, error));
         }
 
         db.ChangeTracker.Clear();
+        return RunResult(results, undoable is null ? null : await BulkRunStore.FinishAsync(db, undoable.Id, cancellationToken));
+    }
+
+    private static WorkItemCommandItemResult ItemResult(Guid id, string? number, WorkItemError? error) =>
+        new(id, number, error is null ? WorkItemCommandOutcome.Applied : WorkItemCommandOutcome.Skipped, error is null ? null : string.Join(" ", error.Errors.Values.SelectMany(m => m)));
+
+    private static WorkItemCommandRunResult RunResult(List<WorkItemCommandItemResult> results, Guid? runId)
+    {
         var applied = results.Count(r => r.Outcome == WorkItemCommandOutcome.Applied);
-        return new WorkItemCommandRunResult(applied, results.Count - applied, results);
+        return new WorkItemCommandRunResult(applied, results.Count - applied, results, runId);
     }
 
     private Task<WorkItem?> FindReadableAsync(Actor actor, Guid id, CancellationToken cancellationToken) =>
@@ -147,8 +157,9 @@ public sealed partial class WorkItemService
     /// The edit and its note in one save, so neither happens without the other. The note needs the caller's access to
     /// the item as it was before the edit, which may hand it to another group.
     /// </summary>
+    /// <param name="runId">The run to keep the change in, so it can be undone.</param>
     private async Task<WorkItemResult<VersionedWorkItem>> ApplyCommandAsync(
-        WorkItem item, WorkItemCommand command, IReadOnlyList<string> typeKeys, string? note, Actor actor, CancellationToken cancellationToken)
+        WorkItem item, WorkItemCommand command, IReadOnlyList<string> typeKeys, string? note, Actor actor, Guid? runId, CancellationToken cancellationToken)
     {
         if (!typeKeys.Contains(item.TypeKey))
         {
@@ -188,7 +199,8 @@ public sealed partial class WorkItemService
                 new WorkItemEvents.NoteAddedPayload(item.Id, added.Id, item.TypeKey, added.Visibility.ToString(), me, null), now);
         }
 
-        var result = await UpdateCoreAsync(item, (JsonObject)command.Patch.DeepClone(), item.Version, actor, cause: null, cancellationToken);
+        var extras = runId is { } run ? new EditExtras((previous, current) => KeepForUndo(run, item.Id, previous, current)) : EditExtras.None;
+        var result = await UpdateCoreAsync(item, (JsonObject)command.Patch.DeepClone(), item.Version, actor, cause: null, extras, cancellationToken);
         if (result.Error is not null)
         {
             db.ChangeTracker.Clear();
