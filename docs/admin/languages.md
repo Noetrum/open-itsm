@@ -23,8 +23,9 @@ The translation is being built in parts. So far it covers:
 - ticket lists, with their filters, advanced search, columns, bulk updates and commands
 - tickets, with everything agents see and do on them
 - the CMDB: configuration items, impact maps, installed software, licences, contracts, orders and suppliers
+- knowledge, with the article editor, releases, the change calendar and the list of chats
 
-Knowledge, reports and the administration pages are still in English, apart from parts they share with tickets. That includes the CMDB's
+The dashboard, reports and the administration pages are still in English, apart from parts they share with tickets. That includes the CMDB's
 own administration: CSV import, identification rules and source precedence. Also in English are the
 explanations the server gives when it refuses something. What's typed in a search box is the same in every language, such as
 `type:incident` or `assignee:me`.

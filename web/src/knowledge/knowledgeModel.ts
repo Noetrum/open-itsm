@@ -1,6 +1,6 @@
 import type { Article, ArticleRequest, ArticleRevision, ArticleStatus } from "@/api/queries";
 import type { BadgeTone } from "@/components/ui/badge";
-import { t } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -38,12 +38,12 @@ export const articleLimits = { title: 200, summary: 500, body: 100_000 } as cons
 export function validateArticle(request: ArticleRequest): Record<string, string> {
   const errors: Record<string, string> = {};
   const title = request.title?.trim() ?? "";
-  if (title === "") errors.title = "A title is required.";
-  else if (title.length > articleLimits.title) errors.title = `Titles can be at most ${articleLimits.title} characters.`;
-  if ((request.summary?.trim().length ?? 0) > articleLimits.summary) errors.summary = `Summaries can be at most ${articleLimits.summary} characters.`;
+  if (title === "") errors.title = t("A title is required.");
+  else if (title.length > articleLimits.title) errors.title = t("Titles can be at most {count} characters.", { count: articleLimits.title.toLocaleString(locale()) });
+  if ((request.summary?.trim().length ?? 0) > articleLimits.summary) errors.summary = t("Summaries can be at most {count} characters.", { count: articleLimits.summary.toLocaleString(locale()) });
   const body = request.body?.trim() ?? "";
-  if (body === "") errors.body = "A body is required.";
-  else if (body.length > articleLimits.body) errors.body = `Bodies can be at most ${articleLimits.body} characters.`;
+  if (body === "") errors.body = t("A body is required.");
+  else if (body.length > articleLimits.body) errors.body = t("Bodies can be at most {count} characters.", { count: articleLimits.body.toLocaleString(locale()) });
   return errors;
 }
 
@@ -55,7 +55,7 @@ export function statusLabel(status: string): string {
 
 /** Label for an audience; unknown values are shown as restricted. */
 export function audienceLabel(audience: string): string {
-  return audience === "Public" ? "Everyone (portal)" : "Staff only";
+  return audience === "Public" ? t("Everyone (portal)") : t("Staff only");
 }
 
 const statusTones: Record<ArticleStatus, BadgeTone> = { Draft: "neutral", InReview: "warning", Published: "success", Retired: "caution" };

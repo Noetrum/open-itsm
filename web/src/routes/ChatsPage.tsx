@@ -8,6 +8,7 @@ import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
 import { RelativeTime } from "@/lib/RelativeTime";
+import { t } from "@/i18n/i18n";
 
 /** The chats someone is answering, and those waiting that they can answer. */
 export function ChatsPage() {
@@ -17,10 +18,10 @@ export function ChatsPage() {
       <PageHeader
         title={
           <>
-            Chats <HelpLink topic="liveChat" />
+            {t("Chats")} <HelpLink topic="liveChat" />
           </>
         }
-        description="Requesters who want to talk about their ticket now. Open one to answer it."
+        description={t("Requesters who want to talk about their ticket now. Open one to answer it.")}
         actions={<ChatAvailability />}
       />
       {chats.isPending ? (
@@ -28,17 +29,17 @@ export function ChatsPage() {
       ) : chats.isError ? (
         <ErrorMessage onRetry={() => void chats.refetch()}>{chats.error.message}</ErrorMessage>
       ) : !chats.data.isEnabled ? (
-        <EmptyState icon={MessagesSquare}>Live chat is off.</EmptyState>
+        <EmptyState icon={MessagesSquare}>{t("Live chat is off.")}</EmptyState>
       ) : chats.data.items.length === 0 ? (
-        <EmptyState icon={MessagesSquare}>{chats.data.availableUntil ? "Nobody is waiting." : "Nobody is waiting. Requesters can start a chat once someone is available."}</EmptyState>
+        <EmptyState icon={MessagesSquare}>{chats.data.availableUntil ? t("Nobody is waiting.") : t("Nobody is waiting. Requesters can start a chat once someone is available.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Ticket</TableHead>
-              <TableHead>Requester</TableHead>
-              <TableHead>State</TableHead>
-              <TableHead>Waiting since</TableHead>
+              <TableHead>{t("Ticket")}</TableHead>
+              <TableHead>{t("Requester")}</TableHead>
+              <TableHead>{t("State")}</TableHead>
+              <TableHead>{t("Waiting since")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -51,7 +52,7 @@ export function ChatsPage() {
                 </TableCell>
                 <TableCell>{c.requesterName}</TableCell>
                 <TableCell>
-                  {c.status === "Waiting" ? <Badge tone="warning">Waiting</Badge> : <Badge tone="success">You&apos;re answering</Badge>} {c.status === "Active" && c.hasUnseen && <Badge tone="info">New messages</Badge>}
+                  {c.status === "Waiting" ? <Badge tone="warning">{t("Waiting|chat")}</Badge> : <Badge tone="success">{t("You're answering")}</Badge>} {c.status === "Active" && c.hasUnseen && <Badge tone="info">{t("New messages")}</Badge>}
                 </TableCell>
                 <TableCell>{c.status === "Waiting" && <RelativeTime iso={c.waitingSince} />}</TableCell>
               </TableRow>

@@ -16,6 +16,15 @@ const change = (n: number, start: string, end: string, risk: number | null = 2) 
 
 vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: [{ permission: "workitems.create" }] } }),
+  // An administrator renamed the middle risk level.
+  useType: () => ({
+    data: {
+      coreFields: [
+        { path: "changeType", label: "Change type", kind: "Choice", choices: [{ key: "normal", label: "Normal", isActive: true }], levels: [] },
+        { path: "risk", label: "Risk", kind: "Level", choices: [], levels: [{ value: 1, label: "High" }, { value: 2, label: "Moderate" }] },
+      ],
+    },
+  }),
   useWorkItems: (filter: string) => {
     state.filters.push(filter);
     const items = [
@@ -56,7 +65,8 @@ describe("ChangeCalendarPage", () => {
     expect(screen.getAllByText("CHG000002")).toHaveLength(1);
     expect(screen.queryByText("CHG000003")).not.toBeInTheDocument();
     expect(screen.getAllByText("Overlaps 1 other change")).toHaveLength(3);
-    expect(screen.getByText(/High risk/)).toBeInTheDocument();
+    expect(screen.getByText("Scheduled · Normal · High risk")).toBeInTheDocument();
+    expect(screen.getAllByText("Scheduled · Normal · Moderate risk")).toHaveLength(2);
     expect(screen.getAllByText("No changes")).toHaveLength(5);
 
     await user.click(screen.getByRole("button", { name: "Next" }));

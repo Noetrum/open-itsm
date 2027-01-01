@@ -27,13 +27,14 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
 import { confirmAction } from "@/components/ui/confirm";
+import { shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 const statuses: (ArticleStatus | "")[] = ["", "Draft", "InReview", "Published", "Retired"];
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this article. Reload it to see their changes, then try again.";
+  if (error.status === 412) return t("Someone else changed this article. Reload it to see their changes, then try again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -51,33 +52,33 @@ export function KnowledgePage() {
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <PageTitle>Knowledge</PageTitle>
+        <PageTitle>{t("Knowledge")}</PageTitle>
         {writer && (
           <Link to="/knowledge/new" className={linkButton}>
-            New article
+            {t("New article")}
           </Link>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-4">
-        <SearchBox id="kb-search" onSearch={setQ} placeholder='Words, "a phrase" or -exclude' />
+        <SearchBox id="kb-search" onSearch={setQ} placeholder={t("Words, \"a phrase\" or -exclude")} />
         <label className="grid gap-1.5 text-sm font-semibold text-label">
-          Category
+          {t("Category")}
           <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">Any</option>
+            <option value="">{t("Any")}</option>
             {categories.active.map((c) => (
               <option key={c.key} value={c.key}>
-                {c.label}
+                {shipped(c.label)}
               </option>
             ))}
           </Select>
         </label>
         {writer && (
           <label className="grid gap-1.5 text-sm font-semibold text-label">
-            Status
+            {t("Status")}
             <Select value={status} onChange={(e) => setStatus(e.target.value as ArticleStatus | "")}>
               {statuses.map((s) => (
                 <option key={s} value={s}>
-                  {s === "" ? "Any" : statusLabel(s)}
+                  {s === "" ? t("Any") : statusLabel(s)}
                 </option>
               ))}
             </Select>
@@ -93,7 +94,7 @@ export function KnowledgePage() {
           <ArticleList articles={items} showState={writer} categoryLabels={categories.labels} />
           {articles.hasNextPage && (
             <Button variant="outline" onClick={() => void articles.fetchNextPage()} disabled={articles.isFetchingNextPage}>
-              {articles.isFetchingNextPage ? "Loading…" : "Load more"}
+              {articles.isFetchingNextPage ? t("Loading…") : t("Load more")}
             </Button>
           )}
         </>
@@ -108,7 +109,7 @@ export function NewArticlePage() {
   const categories = useKnowledgeCategories();
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
-      <PageTitle>New article</PageTitle>
+      <PageTitle>{t("New article")}</PageTitle>
       {generalError(save.error) && (
         <p role="alert" className="text-sm text-destructive">
           {generalError(save.error)}
@@ -141,27 +142,27 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
       <div className="flex flex-wrap gap-2">
         {editable && (
           <Button variant="outline" onClick={onEdit}>
-            Edit
+            {t("Edit")}
           </Button>
         )}
         {editable && article.status === "Draft" && (
           <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "submit" })}>
-            Submit for review
+            {t("Submit for review")}
           </Button>
         )}
         {publisher && article.status === "InReview" && (
           <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "return" })}>
-            Return to draft
+            {t("Return to draft")}
           </Button>
         )}
         {publisher && article.status !== "Published" && (
           <Button disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "publish" })}>
-            {article.status === "Retired" ? "Restore" : "Publish"}
+            {article.status === "Retired" ? t("Restore|article") : t("Publish")}
           </Button>
         )}
         {publisher && article.status === "Published" && (
           <Button variant="outline" disabled={transition.isPending} onClick={() => transition.mutate({ id: article.id, etag, to: "retire" })}>
-            Retire
+            {t("Retire|article")}
           </Button>
         )}
         {article.publishedAt == null && editable && (
@@ -169,11 +170,11 @@ function Actions({ article, etag, onEdit }: { article: Article; etag: string | u
             variant="destructive-outline"
             disabled={remove.isPending}
             onClick={async () => {
-              if (!(await confirmAction({ title: `Delete draft ${article.number}?`, action: "Delete draft" }))) return;
+              if (!(await confirmAction({ title: t("Delete draft {number}?", { number: article.number }), action: t("Delete draft") }))) return;
               remove.mutate({ id: article.id, etag }, { onSuccess: () => void navigate({ to: "/knowledge" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>
@@ -198,7 +199,7 @@ export function ArticlePage({ id }: { id: string }) {
   if (article.isError) {
     return (
       <p role="alert" className="text-destructive">
-        {article.error instanceof ApiError && article.error.status === 404 ? "This article doesn't exist or isn't available to you." : article.error.message}
+        {article.error instanceof ApiError && article.error.status === 404 ? t("This article doesn't exist or isn't available to you.") : article.error.message}
       </p>
     );
   }
@@ -208,7 +209,7 @@ export function ArticlePage({ id }: { id: string }) {
     <section className="mx-auto grid max-w-4xl gap-4">
       <p className="text-sm text-muted-foreground">
         {statusLabel(current.status)} · {audienceLabel(current.audience)}
-        {current.category ? ` · ${categories.labels.get(current.category) ?? current.category}` : ""} · by {current.author.displayName}
+        {current.category ? ` · ${shipped(categories.labels.get(current.category) ?? current.category)}` : ""} · {t("by {name}", { name: current.author.displayName })}
       </p>
       <Actions article={current} etag={etag} onEdit={() => setEditing(true)} />
       {editing ? (

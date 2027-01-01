@@ -67,8 +67,8 @@ it("translates only names the product ships with", () => {
   expect(Object.keys(es.shipped).filter((name) => !source.includes(`"${name}"`))).toEqual([]);
 });
 
-it("translates what the CMDB says when a change worked, and its shipped types and fields", () => {
-  const toasts = [...readFileSync("src/api/queries.ts", "utf8").matchAll(/success: "((?:Configuration item|Source unlinked|Relationship|Licence|Contract|Supplier) ?[^"]*)"/g)].map((m) => m[1] ?? "");
+it("translates what agent pages say when a change worked, and the shipped types and fields of the CMDB", () => {
+  const toasts = [...readFileSync("src/api/queries.ts", "utf8").matchAll(/success: "((?:Configuration item|Source unlinked|Relationship|Licence|Contract|Supplier|Article|Draft|Revision|Release|Changes) ?[^"]*)"/g)].map((m) => m[1] ?? "");
   expect(toasts.length).toBeGreaterThan(9);
   expect(toasts.filter((text) => !Object.hasOwn(es.messages, text))).toEqual([]);
   const fields = readFileSync("../src/Modules/Noetrum.Modules.Metadata/Data/BuiltInCiFields.cs", "utf8");
@@ -198,7 +198,7 @@ it("marks pages that are still in English", async () => {
   await loadLanguage("de");
   expect(pageLanguage("/reports")).toBe("en");
   expect(["/cmdb/import", "/cmdb/identification", "/cmdb/precedence"].map(pageLanguage)).toEqual(["en", "en", "en"]);
-  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new"].map(pageLanguage).filter(Boolean)).toEqual([]);
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar"].map(pageLanguage).filter(Boolean)).toEqual([]);
 });
 
 it("translates text made when a module loads", async () => {
