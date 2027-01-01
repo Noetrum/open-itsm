@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Persistence;
@@ -34,7 +36,39 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<SoftwareInventory> SoftwareInventories => Set<SoftwareInventory>();
 
+    public DbSet<SoftwareLicence> Licences => Set<SoftwareLicence>();
+
+    public DbSet<LicensedProduct> LicensedProducts => Set<LicensedProduct>();
+
     protected override string Schema => SchemaName;
+
+    private static void ConfigureLicences(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SoftwareLicence>(l =>
+        {
+            l.ToTable("licences");
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Id).ValueGeneratedNever();
+            l.Property(x => x.Name).HasMaxLength(SoftwareLicence.NameMaxLength);
+            l.Property(x => x.Notes).HasMaxLength(SoftwareLicence.NotesMaxLength);
+            l.Property(x => x.Purchases)
+                .HasConversion(v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web), v => JsonSerializer.Deserialize<List<LicencePurchase>>(v, JsonSerializerOptions.Web) ?? new List<LicencePurchase>(),
+                    new ValueComparer<List<LicencePurchase>>((a, b) => a != null && b != null && a.SequenceEqual(b), v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)), v => v.ToList()))
+                .HasColumnType("jsonb");
+            l.Property(x => x.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<LicensedProduct>(p =>
+        {
+            p.ToTable("licensed_products");
+            p.HasKey(x => x.Id);
+            p.Property(x => x.Id).ValueGeneratedNever();
+            p.HasIndex(x => x.TitleId).IsUnique();
+            p.HasIndex(x => x.LicenceId);
+            p.HasOne<SoftwareLicence>().WithMany().HasForeignKey(x => x.LicenceId).OnDelete(DeleteBehavior.Cascade);
+            p.HasOne<SoftwareTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -182,6 +216,8 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             i.Property(x => x.Source).HasMaxLength(ConfigurationItem.ExternalSourceMaxLength);
             i.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        ConfigureLicences(modelBuilder);
 
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.
         if (Database.IsNpgsql())

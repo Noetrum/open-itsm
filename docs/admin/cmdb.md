@@ -212,6 +212,22 @@ can read the CMDB can see this.
 - Retired items don't count. Items that are missing or inactive do, with what they last reported.
 - Changes to the list aren't in the audit log and don't send events.
 
+### Software licences
+
+**Configuration items → Licences** compares what was bought with what's installed. CMDB Managers record licences (`licences.manage`);
+Service Desk Managers and Auditors can see them too (`licences.read`).
+
+1. Choose **New licence** and name it, such as the product it's for.
+2. Add the programs it covers, found among the installed software. A program can be covered by one licence only, so nothing is counted twice.
+3. Record each purchase: the number of devices, from when and until when it's valid, and its order or agreement number. Leave the number
+   empty for a site licence.
+
+- **Used** counts the devices that have any of the programs, in any version. A device with several of them counts once, and retired items don't count.
+- **Owned** adds up the purchases that are valid today. One that ended stays as a record and no longer counts.
+- Only devices whose software is reported can be counted.
+- Licences are counted per device, not per user or processor core.
+- **Don't record licence keys**: everyone who can see licences would see them.
+
 ### Identification rules
 
 When a sync sends an id it hasn't linked yet, **identification rules** (**Configuration items → Identification

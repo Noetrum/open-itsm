@@ -79,6 +79,7 @@
       "cmdb.read:All",
       "cmdb.read_history:All",
       "kb.draft:All",
+      "licences.read:All",
       "people.read:All",
       "queues.manage:All",
       "reports.read:All",
@@ -131,6 +132,8 @@
       "cmdb.manage:All",
       "cmdb.read:All",
       "cmdb.read_history:All",
+      "licences.manage:All",
+      "licences.read:All",
       "people.read:All"
     ]
   },
@@ -197,6 +200,7 @@
       "audit.read:All",
       "cmdb.read:All",
       "cmdb.read_history:All",
+      "licences.read:All",
       "people.read:All",
       "reports.read:All",
       "roles.read:All",
@@ -227,6 +231,8 @@
       "kb.draft:All",
       "kb.publish:All",
       "kb.read:All",
+      "licences.manage:All",
+      "licences.read:All",
       "metadata.manage:All",
       "people.manage:All",
       "people.read:All",

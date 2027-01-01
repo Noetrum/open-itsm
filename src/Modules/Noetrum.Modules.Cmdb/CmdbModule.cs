@@ -34,6 +34,7 @@ public static class CmdbModule
         services.TryAddScoped<CiCommandService>();
         services.TryAddScoped<DiscoveryService>();
         services.TryAddScoped<SoftwareService>();
+        services.TryAddScoped<LicenceService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleCommands>());
@@ -185,6 +186,31 @@ public static class CmdbModule
             .WithName("ListConfigurationItemSoftware")
             .WithSummary("The software installed on the item, by name, as last reported. reportedAt is null when it never was.")
             .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/licences", LicenceEndpoints.List)
+            .WithName("ListLicences")
+            .WithSummary("Software licences by name: how many devices they're good for today, and how many have the software.")
+            .RequirePermission(CorePermissions.LicencesRead);
+
+        cmdb.MapPost("/licences", LicenceEndpoints.Create)
+            .WithName("CreateLicence")
+            .WithSummary("Record a licence: the software it covers and its purchases. A program can be covered by one licence.")
+            .RequirePermission(CorePermissions.LicencesManage);
+
+        cmdb.MapGet("/licences/{id:guid}", LicenceEndpoints.Get)
+            .WithName("GetLicence")
+            .WithSummary("A licence with its purchases, and its software with how many devices have each.")
+            .RequirePermission(CorePermissions.LicencesRead);
+
+        cmdb.MapPut("/licences/{id:guid}", LicenceEndpoints.Update)
+            .WithName("UpdateLicence")
+            .WithSummary("Replace a licence with its software and purchases. Requires If-Match.")
+            .RequirePermission(CorePermissions.LicencesManage);
+
+        cmdb.MapDelete("/licences/{id:guid}", LicenceEndpoints.Delete)
+            .WithName("DeleteLicence")
+            .WithSummary("Delete a licence and its purchases. Requires If-Match.")
+            .RequirePermission(CorePermissions.LicencesManage);
 
         cmdb.MapGet("/software", SoftwareEndpoints.List)
             .WithName("ListSoftware")

@@ -16,6 +16,7 @@ export const helpTopics = {
   cmdbImport: "cmdb.md#bulk-import",
   cmdbIdentification: "cmdb.md#identification-rules",
   cmdbPrecedence: "cmdb.md#source-precedence",
+  licences: "cmdb.md#software-licences",
   cmdbSoftware: "cmdb.md#installed-software",
   integrations: "integrations.md#integration-clients",
   webhooks: "integrations.md#webhooks",

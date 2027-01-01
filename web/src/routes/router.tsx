@@ -32,6 +32,9 @@ import {
   CmdbPrecedencePage,
   CmdbImportPage,
   CiPage,
+  LicencePage,
+  LicencesPage,
+  NewLicencePage,
   CmdbPage,
   SoftwareListPage,
   SoftwarePage,
@@ -229,6 +232,22 @@ const softwareListRoute = createRoute({
   component: function SoftwareListRoute() {
     const navigate = softwareListRoute.useNavigate();
     return <SoftwareListPage q={softwareListRoute.useSearch().q ?? ""} onSearch={(q) => void navigate({ search: q ? { q } : {}, replace: true, resetScroll: false })} />;
+  },
+});
+
+const licencesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/licences", component: LicencesPage });
+const newLicenceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/licences/new", component: NewLicencePage });
+
+const licenceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/licences/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb/licences" });
+  },
+  loader: () => LicencePage.preload?.(),
+  component: function LicenceRoute() {
+    const { id } = licenceRoute.useParams();
+    return <LicencePage key={id} id={id} />;
   },
 });
 
@@ -541,6 +560,9 @@ export const router = createRouter({
     newArticleRoute,
     articleRoute,
     cmdbRoute,
+    licencesRoute,
+    newLicenceRoute,
+    licenceRoute,
     newCiRoute,
     cmdbImportRoute,
     cmdbIdentificationRoute,

@@ -422,6 +422,35 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                     b.ToTable("item_sources", "cmdb");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.LicensedProduct", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("LicenceId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("licence_id");
+
+                    b.Property<byte[]>("TitleId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("title_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_licensed_products");
+
+                    b.HasIndex("LicenceId")
+                        .HasDatabaseName("ix_licensed_products_licence_id");
+
+                    b.HasIndex("TitleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_licensed_products_title_id");
+
+                    b.ToTable("licensed_products", "cmdb");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareInventory", b =>
                 {
                     b.Property<byte[]>("ItemId")
@@ -443,6 +472,51 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         .HasName("pk_software_inventories");
 
                     b.ToTable("software_inventories", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareLicence", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("notes")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Purchases")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("purchases");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_licences");
+
+                    b.ToTable("licences", "cmdb");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareTitle", b =>
@@ -826,6 +900,23 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_item_sources_configuration_items_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.LicensedProduct", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.SoftwareLicence", null)
+                        .WithMany()
+                        .HasForeignKey("LicenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_licensed_products_licences_licence_id");
+
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.SoftwareTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_licensed_products_software_titles_title_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareInventory", b =>

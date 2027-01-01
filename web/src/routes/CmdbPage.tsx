@@ -28,6 +28,7 @@ import { CiCommands } from "@/cmdb/CiCommands";
 import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
+import { canReadLicences } from "@/cmdb/licenceModel";
 import { CiTable } from "@/cmdb/CiTable";
 import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
@@ -129,6 +130,11 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           <Link to="/cmdb/software" className={buttonVariants({ variant: "outline" })}>
             Software
           </Link>
+          {canReadLicences(me.data) && (
+            <Link to="/cmdb/licences" className={buttonVariants({ variant: "outline" })}>
+              Licences
+            </Link>
+          )}
           {canManage && (
             <>
               {canBulkUpdate && (

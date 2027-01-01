@@ -48,6 +48,9 @@ export const CmdbPrecedencePage = page(() => import("./CmdbPrecedencePage"), "Cm
 export const CmdbImportPage = page(() => import("./CmdbImportPage"), "CmdbImportPage");
 export const SoftwarePage = page(() => import("./SoftwarePage"), "SoftwarePage");
 export const SoftwareListPage = page(() => import("./SoftwarePage"), "SoftwareListPage");
+export const LicencesPage = page(() => import("./LicencePages"), "LicencesPage");
+export const LicencePage = page(() => import("./LicencePages"), "LicencePage");
+export const NewLicencePage = page(() => import("./LicencePages"), "NewLicencePage");
 export const CiPage = page(() => import("./CmdbPage"), "CiPage");
 export const CmdbPage = page(() => import("./CmdbPage"), "CmdbPage");
 export const NewCiPage = page(() => import("./CmdbPage"), "NewCiPage");

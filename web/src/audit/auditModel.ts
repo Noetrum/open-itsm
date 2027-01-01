@@ -29,6 +29,8 @@ export const entityTypes = [
   "cmdb.identification",
   "cmdb.item_source",
   "cmdb.source_precedence",
+  "cmdb.licence",
+  "cmdb.licence_product",
   "kb.article",
   "kb.article_revision",
   "people.person",

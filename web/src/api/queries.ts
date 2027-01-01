@@ -1758,6 +1758,49 @@ export function useItemSoftware(id: string) {
   });
 }
 
+export type Licence = Schemas["LicenceDto"];
+export type LicencePurchase = Schemas["LicencePurchase"];
+
+export function useLicences() {
+  return useQuery({
+    queryKey: ["cmdb", "licences", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/licences", { signal })),
+  });
+}
+
+export function useLicence(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "licences", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/licences/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Creates a licence, or replaces the one given. */
+export function useSaveLicence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Licence saved." },
+    mutationFn: async ({ request, existing }: { request: Schemas["SaveLicenceRequest"]; existing?: { id: string; version: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/cmdb/licences/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.version } }, body: request }))
+        : unwrap(await api.POST("/api/v1/cmdb/licences", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "licences"] }),
+  });
+}
+
+export function useDeleteLicence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Licence deleted." },
+    mutationFn: async ({ id, version }: { id: string; version: string }) => {
+      const result = await api.DELETE("/api/v1/cmdb/licences/{id}", { params: { path: { id }, header: { "If-Match": version } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    // Not the licence itself, which its page would ask for again before it closes.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cmdb", "licences", "all"] }),
+  });
+}
+
 /** Software installed anywhere, by name. */
 export function useSoftwareList(q: string) {
   return useInfiniteQuery({

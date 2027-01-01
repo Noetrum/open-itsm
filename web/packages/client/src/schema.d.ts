@@ -821,6 +821,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/licences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Software licences by name: how many devices they're good for today, and how many have the software. */
+        get: operations["ListLicences"];
+        put?: never;
+        /** Record a licence: the software it covers and its purchases. A program can be covered by one licence. */
+        post: operations["CreateLicence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cmdb/licences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A licence with its purchases, and its software with how many devices have each. */
+        get: operations["GetLicence"];
+        /** Replace a licence with its software and purchases. Requires If-Match. */
+        put: operations["UpdateLicence"];
+        post?: never;
+        /** Delete a licence and its purchases. Requires If-Match. */
+        delete: operations["DeleteLicence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/software": {
         parameters: {
             query?: never;
@@ -4965,6 +5002,49 @@ export interface components {
         JsonObject: {
             [key: string]: unknown;
         };
+        LicenceDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            notes: null | string;
+            /** Format: int64 */
+            owned: null | number;
+            /** Format: int32 */
+            used: number;
+            /** Format: int64 */
+            shortfall: number;
+            /** Format: date */
+            expiresOn: null | string;
+            purchases: components["schemas"]["LicencePurchase"][];
+            products: components["schemas"]["SoftwareSummary"][];
+            /** Format: date-time */
+            updatedAt: string;
+            version: string;
+        };
+        LicencePurchase: {
+            /** Format: int32 */
+            quantity: null | number;
+            /** Format: date */
+            startsOn?: null | string;
+            /** Format: date */
+            expiresOn?: null | string;
+            reference?: null | string;
+        };
+        LicenceSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            owned: null | number;
+            /** Format: int32 */
+            used: number;
+            /** Format: int64 */
+            shortfall: number;
+            /** Format: date */
+            expiresOn: null | string;
+            /** Format: int32 */
+            products: number;
+        };
         LifecycleDto: {
             declaredOn: string;
             isCore: boolean;
@@ -5705,6 +5785,12 @@ export interface components {
             sort?: null | string;
             groupBy?: null | string;
             columns?: null | string[];
+        };
+        SaveLicenceRequest: {
+            name: string;
+            products?: null | string[];
+            purchases?: null | components["schemas"]["LicencePurchase"][];
+            notes?: null | string;
         };
         SaveRecurringTicketRequest: {
             name: string;
@@ -8996,6 +9082,206 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ItemSoftwareDto"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListLicences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceSummary"][];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateLicence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLicenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetLicence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateLicence: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLicenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteLicence: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
