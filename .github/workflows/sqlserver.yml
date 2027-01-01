@@ -1,6 +1,7 @@
 name: SQL Server
 
-# Nightly rather than on every pull request, to keep those fast. Changes to this setup itself are tried right away.
+# Nightly, and on pull requests that change what's specific to a database, to keep the others fast. The nightly run catches
+# queries elsewhere that only one database accepts.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -9,6 +10,8 @@ on:
     paths:
       - .github/workflows/sqlserver.yml
       - eng/sqlserver/**
+      - src/Noetrum.Migrations.SqlServer/**
+      - src/Noetrum.Persistence/**
 
 # Least privilege: jobs only read the repository.
 permissions:
