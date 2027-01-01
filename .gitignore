@@ -433,3 +433,6 @@ web/packages/*/*.tgz
 
 # web/packages/ holds pnpm workspace packages, not NuGet packages (see "**/[Pp]ackages/*" above).
 !web/packages/*
+
+# Working notes: assumptions and questions kept on this machine
+/notes/
