@@ -2,6 +2,7 @@ import type { ReportDefinition, ReportFigures, ReportSharing } from "@/api/queri
 import { formatDay } from "@/lib/dates";
 import { formatDuration } from "@/time/duration";
 import { formatHours, niceMax } from "./reportModel";
+import { locale } from "@/i18n/i18n";
 
 export type Measure = ReportDefinition["measure"];
 export type Interval = NonNullable<ReportDefinition["interval"]>;
@@ -76,7 +77,7 @@ export function formatFigure(measure: Measure, value: number | null | undefined)
   if (measure === "HoursToResolve") return formatHours(value);
   if (measure === "TimeSpent") return formatDuration(Math.round(value));
   if (measure === "Rating") return value.toFixed(1);
-  return value.toLocaleString();
+  return value.toLocaleString(locale());
 }
 
 /** Where the axis ends: a round number in the unit people read. */
@@ -87,8 +88,8 @@ export function axisMax(measure: Measure, highest: number): number {
   return niceMax(Math.max(1, highest));
 }
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+const monthFormat = new Intl.DateTimeFormat(locale(), { month: "short", year: "numeric", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** A period's name, in full or short enough for an axis. Fields already have theirs. */
 export function categoryLabel(category: Category, interval: ReportDefinition["interval"], short = false): string {

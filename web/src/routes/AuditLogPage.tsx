@@ -12,8 +12,9 @@ import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { SearchX } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const timeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "medium" });
 
 function Entity({ entry }: { entry: AuditEntry }) {
   const route = entityRoute(entry);

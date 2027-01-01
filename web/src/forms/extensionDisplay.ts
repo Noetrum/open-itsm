@@ -1,10 +1,11 @@
 import { isEmpty, type Field } from "./formRules";
+import { locale, t } from "@/i18n/i18n";
 
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 function text(field: Field | undefined, value: unknown): string {
   const label = (key: unknown) => (typeof key === "string" ? (field?.choices.find((c) => c.key === key)?.label ?? key) : JSON.stringify(key));
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return value ? t("Yes") : t("No");
   if (Array.isArray(value)) return value.map(label).join(", ");
   if (field?.type === "Choice") return label(value);
   if (field?.type === "DateTime" && typeof value === "string" && !Number.isNaN(Date.parse(value))) return dateTime.format(new Date(value));
@@ -21,7 +22,7 @@ export interface ExtensionDisplayValue {
   personId?: string;
 }
 
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+const date = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeZone: "UTC" });
 
 /**
  * Extension values to show, labelled by the type's fields in their order; values of unknown fields come last, by key.

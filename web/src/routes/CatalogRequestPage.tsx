@@ -10,6 +10,7 @@ import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
 import { Card } from "@/components/ui/card";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 /** Requests one catalog item, then opens the new request. */
 export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
@@ -55,7 +56,7 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
     <section className="mx-auto grid max-w-2xl gap-4">
       <div>
         <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Portal
+          {t("← Portal")}
         </Link>
         <PageTitle className="mt-1">
           <span aria-hidden="true">{iconFor(offer.data.icon)}</span>
@@ -64,7 +65,7 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
         {(offer.data.description ?? offer.data.summary) && (
           <p className="whitespace-pre-wrap text-sm text-muted-foreground">{offer.data.description ?? offer.data.summary}</p>
         )}
-        {offer.data.needsApproval && <p className="mt-1 text-sm">This needs approval before work starts. You can follow it on your request.</p>}
+        {offer.data.needsApproval && <p className="mt-1 text-sm">{t("This needs approval before work starts. You can follow it on your request.")}</p>}
       </div>
       <Card onChange={() => setDirty(true)}>
         {general && (

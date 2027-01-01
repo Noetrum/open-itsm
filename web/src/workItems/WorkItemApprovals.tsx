@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApprovalCard } from "./ApprovalCard";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 interface WorkItemApprovalsProps {
   workItemId: string;
@@ -27,10 +28,10 @@ export function WorkItemApprovals({ workItemId, canRequest, hideWhenNone = false
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Approval</h2>
+        <h2 className="font-semibold">{t("Approval")}</h2>
         {canRequest && !pending && !approved && (
           <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ action: "request" })}>
-            Request approval
+            {t("Request approval")}
           </Button>
         )}
       </div>
@@ -44,7 +45,7 @@ export function WorkItemApprovals({ workItemId, canRequest, hideWhenNone = false
       ) : approvals.isPending ? (
         <Loading />
       ) : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Not requested. Normal and emergency changes need approval before work starts, and editing the plan, window, risk, type or team afterwards needs it again.</p>
+        <p className="text-sm text-muted-foreground">{t("Not requested. Normal and emergency changes need approval before work starts, and editing the plan, window, risk, type or team afterwards needs it again.")}</p>
       ) : (
         <div className="grid gap-3">
           {list.map((approval) => (

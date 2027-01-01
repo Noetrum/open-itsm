@@ -11,6 +11,7 @@ import { ErrorMessage, Loading } from "@/components/ui/states";
 import { RelativeTime } from "@/lib/RelativeTime";
 import { saveBlob } from "@/lib/saveBlob";
 import { formatFileSize } from "./fileSize";
+import { t } from "@/i18n/i18n";
 
 interface WorkItemAttachmentsProps {
   workItemId: string;
@@ -35,7 +36,7 @@ export function WorkItemAttachments({ workItemId, canAttach, canAttachInternal }
     setDownloadError(null);
     downloadWorkItemAttachment(workItemId, file.id)
       .then((blob) => saveBlob(blob, file.fileName))
-      .catch((e: unknown) => setDownloadError(e instanceof Error ? e.message : "The download failed."))
+      .catch((e: unknown) => setDownloadError(e instanceof Error ? e.message : t("The download failed.")))
       .finally(() => setDownloading(null));
   };
 
@@ -44,17 +45,17 @@ export function WorkItemAttachments({ workItemId, canAttach, canAttachInternal }
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Files</h2>
+        <h2 className="font-semibold">{t("Files")}</h2>
         {canAttach && (
           <div className="flex flex-wrap items-center gap-2">
             {canAttachInternal && (
               <>
                 <Label htmlFor={`file-visibility-${workItemId}`} className="sr-only">
-                  Who can see new files
+                  {t("Who can see new files")}
                 </Label>
                 <Select id={`file-visibility-${workItemId}`} className="w-auto" value={chosen} onChange={(e) => setChosen(e.target.value === "Public" ? "Public" : "Internal")}>
-                  <option value="Internal">Internal</option>
-                  <option value="Public">Public (requester sees it)</option>
+                  <option value="Internal">{t("Internal")}</option>
+                  <option value="Public">{t("Public (requester sees it)")}</option>
                 </Select>
               </>
             )}
@@ -73,7 +74,7 @@ export function WorkItemAttachments({ workItemId, canAttach, canAttachInternal }
             />
             <Button size="sm" variant="outline" disabled={add.isPending} onClick={() => picker.current?.click()}>
               <Paperclip aria-hidden="true" />
-              {add.isPending ? "Adding…" : "Add files"}
+              {add.isPending ? t("Adding…") : t("Add files")}
             </Button>
           </div>
         )}
@@ -83,19 +84,19 @@ export function WorkItemAttachments({ workItemId, canAttach, canAttachInternal }
       ) : files.isPending ? (
         <Loading />
       ) : files.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None.</p>
+        <p className="text-sm text-muted-foreground">{t("None.")}</p>
       ) : (
         <ul className="grid gap-2">
           {files.data.map((file) => (
             <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <Button size="sm" variant="ghost" className="h-auto min-w-0 whitespace-normal text-left" aria-label={`Download ${file.fileName}`} disabled={downloading === file.id} onClick={() => download(file)}>
+              <Button size="sm" variant="ghost" className="h-auto min-w-0 whitespace-normal text-left" aria-label={t("Download {name}", { name: file.fileName })} disabled={downloading === file.id} onClick={() => download(file)}>
                 <Download aria-hidden="true" />
                 <span className="min-w-0 break-all">{file.fileName}</span>
               </Button>
               {file.visibility !== "Public" && (
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                   <Lock aria-hidden="true" className="size-3" />
-                  Internal
+                  {t("Internal")}
                 </span>
               )}
               <span className="text-xs text-muted-foreground">
@@ -106,13 +107,13 @@ export function WorkItemAttachments({ workItemId, canAttach, canAttachInternal }
                   size="sm"
                   variant="ghost"
                   className="ml-auto"
-                  aria-label={`Remove ${file.fileName}`}
+                  aria-label={t("Remove {name}", { name: file.fileName })}
                   disabled={remove.isPending}
                   onClick={async () => {
-                    if (await confirmAction({ title: `Remove ${file.fileName}?`, description: "The file is deleted for everyone and can't be brought back.", action: "Remove file" })) remove.mutate(file.id);
+                    if (await confirmAction({ title: t("Remove {name}?", { name: file.fileName }), description: t("The file is deleted for everyone and can't be brought back."), action: t("Remove file") })) remove.mutate(file.id);
                   }}
                 >
-                  Remove
+                  {t("Remove")}
                 </Button>
               )}
             </li>

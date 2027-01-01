@@ -6,6 +6,7 @@ import { listError, nothingMatches } from "@/search/searchText";
 import { combineFilters, lastOpenGroups, rememberOpenGroups, type GroupField, type SortField } from "./listSearch";
 import { StatusBadge } from "./WorkItemBadges";
 import { ErrorMessage } from "@/components/ui/states";
+import { locale } from "@/i18n/i18n";
 
 type TableProps = Pick<React.ComponentProps<typeof WorkItemsTable>, "columns" | "sort" | "onSort" | "selection">;
 
@@ -61,7 +62,7 @@ function GroupSection({ group, open, onToggle, filter, search, ...table }: Table
           <span aria-hidden="true">{open ? "▾" : "▸"}</span>
           {group.stateCategory ? <StatusBadge label={group.label} stateCategory={group.stateCategory} /> : group.label}{" "}
           <span className="text-sm font-normal text-muted-foreground">
-            {group.count.toLocaleString()} {group.count === 1 ? "work item" : "work items"}
+            {group.count.toLocaleString(locale())} {group.count === 1 ? "work item" : "work items"}
           </span>
         </button>
       </h2>
@@ -112,7 +113,7 @@ export function GroupedWorkItems({ by, filter, search, ...table }: GroupedWorkIt
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-sm text-muted-foreground">
-        {total.toLocaleString()} {total === 1 ? "work item" : "work items"} in {groupCount.toLocaleString()} {groupCount === 1 ? "group" : "groups"}
+        {total.toLocaleString(locale())} {total === 1 ? "work item" : "work items"} in {groupCount.toLocaleString(locale())} {groupCount === 1 ? "group" : "groups"}
         {groupCount > groups.length && `. The ${groups.length} largest are shown: narrow the filters to see the others`}.
       </p>
       {groups.map((group) => (

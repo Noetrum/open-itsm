@@ -32,8 +32,9 @@ import { dateInputValue, defaultKeyLifetimeDays, detailsKey, keyExpiry, maxKeyLi
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { locale } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
 function ErrorText({ error }: { error: Error | null }) {
   if (!error) return null;

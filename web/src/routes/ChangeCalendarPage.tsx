@@ -11,13 +11,14 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
 import { CalendarDays } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
 /** Pages of 50 fetched for one view; more than this many changes in a range is reported rather than loaded. */
 const maxPages = 4;
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const dayFormat = new Intl.DateTimeFormat(locale(), { weekday: "long", month: "short", day: "numeric" });
+const timeFormat = new Intl.DateTimeFormat(locale(), { timeStyle: "short" });
+const dateTimeFormat = new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 type Entry = CalendarChange & { item: WorkItem };
 

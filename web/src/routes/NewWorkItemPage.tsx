@@ -10,6 +10,7 @@ import { createFormFields, withPortalChannel, type ItilValues } from "@/workItem
 import { PageHeader } from "@/components/ui/PageHeader";
 import { lastListSearch } from "@/workItems/listSearch";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { shipped, t } from "@/i18n/i18n";
 
 /** Creates a work item, then opens it: there may be more to do there, such as asking for a change's approval. */
 export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; portal?: boolean }) {
@@ -53,15 +54,15 @@ export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; 
         back={
           portal ? (
             <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-              ← Portal
+              {t("← Portal")}
             </Link>
           ) : (
             <Link to="/work-items" search={lastListSearch()} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-              ← Work items
+              {t("← Work items")}
             </Link>
           )
         }
-        title={`New ${type.data.name}`}
+        title={t("New {type}", { type: shipped(type.data.name) })}
       />
       {/* Not onInput: it comes before a select's change event, and rendering in between puts the old choice back. */}
       <Card onChange={() => setDirty(true)}>
@@ -78,7 +79,7 @@ export function NewWorkItemPage({ typeKey, portal = false }: { typeKey: string; 
           allCoreFields={type.data.coreFields}
           submitting={create.isPending}
           serverErrors={errors}
-          priorityHint={portal ? "Leave this at Normal unless it stops you or others from working." : undefined}
+          priorityHint={portal ? t("Leave this at Normal unless it stops you or others from working.") : undefined}
           onSubmit={submit}
         />
       </Card>

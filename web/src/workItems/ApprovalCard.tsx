@@ -7,8 +7,9 @@ import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { approvalStatusLabel, approvalTone, decisionError } from "./approvalModel";
 import { confirmAction } from "@/components/ui/confirm";
+import { locale, t } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 function problem(error: unknown): string | undefined {
   if (error instanceof ApiError) return error.message;
@@ -30,8 +31,8 @@ function DecisionForm({ approval }: { approval: Approval }) {
 
   return (
     <div className="grid gap-2 rounded-md border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-700/60 dark:bg-amber-950/30">
-      <Label htmlFor={id}>Your decision{stage ? ` (${stage.name})` : ""}</Label>
-      <Textarea id={id} rows={2} value={comment} placeholder="Comment (required to reject)" onChange={(e) => setComment(e.target.value)} />
+      <Label htmlFor={id}>{stage ? t("Your decision ({stage})", { stage: stage.name }) : t("Your decision")}</Label>
+      <Textarea id={id} rows={2} value={comment} placeholder={t("Comment (required to reject)")} onChange={(e) => setComment(e.target.value)} />
       {(invalid ?? problem(change.error)) && (
         <p role="alert" className="text-sm text-destructive">
           {invalid ?? problem(change.error)}
@@ -39,10 +40,10 @@ function DecisionForm({ approval }: { approval: Approval }) {
       )}
       <div className="flex gap-2">
         <Button size="sm" disabled={change.isPending} onClick={() => decide("Approved")}>
-          Approve
+          {t("Approve")}
         </Button>
         <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => decide("Rejected")}>
-          Reject
+          {t("Reject")}
         </Button>
       </div>
     </div>
@@ -59,7 +60,7 @@ export function ApprovalCard({ approval, canWithdraw }: { approval: Approval; ca
         <span className="font-medium">{approval.policyName}</span>
         <Badge tone={approvalTone(approval.status)}>{approvalStatusLabel(approval.status)}</Badge>
         <span className="text-xs text-muted-foreground">
-          Requested by {approval.requestedBy.displayName}, {dateFormat.format(new Date(approval.requestedAt))}
+          {t("Requested by {name}, {when}", { name: approval.requestedBy.displayName, when: dateFormat.format(new Date(approval.requestedAt)) })}
         </span>
         {canWithdraw && approval.status === "Pending" && (
           <Button
@@ -68,10 +69,10 @@ export function ApprovalCard({ approval, canWithdraw }: { approval: Approval; ca
             className="ml-auto"
             disabled={change.isPending}
             onClick={async () => {
-              if (await confirmAction({ title: "Withdraw this approval request?", action: "Withdraw request" })) change.mutate({ action: "cancel", approvalId: approval.id });
+              if (await confirmAction({ title: t("Withdraw this approval request?"), action: t("Withdraw request") })) change.mutate({ action: "cancel", approvalId: approval.id });
             }}
           >
-            Withdraw
+            {t("Withdraw")}
           </Button>
         )}
       </div>
@@ -84,13 +85,13 @@ export function ApprovalCard({ approval, canWithdraw }: { approval: Approval; ca
               <span className="font-medium">{stage.name}</span>
               <Badge tone={approvalTone(stage.status)}>{approvalStatusLabel(stage.status)}</Badge>
             </div>
-            <p className="pl-5 text-xs text-muted-foreground">Approvers: {stage.approvers.map((a) => a.displayName).join(", ") || "none"}</p>
+            <p className="pl-5 text-xs text-muted-foreground">{t("Approvers: {names}", { names: stage.approvers.map((a) => a.displayName).join(", ") || t("none") })}</p>
             {stage.decisions.map((d) => (
               <p key={`${d.person.id}-${d.decidedAt}`} className="pl-5 text-xs">
                 <span className={d.verdict === "Rejected" ? "font-medium text-destructive" : "font-medium text-emerald-700 dark:text-emerald-400"}>
-                  {d.verdict === "Rejected" ? "Rejected" : "Approved"}
+                  {d.verdict === "Rejected" ? t("Rejected") : t("Approved")}
                 </span>{" "}
-                by {d.person.displayName}, {dateFormat.format(new Date(d.decidedAt))}
+                {t("by {name}, {when}", { name: d.person.displayName, when: dateFormat.format(new Date(d.decidedAt)) })}
                 {d.comment && <span className="text-muted-foreground">: {d.comment}</span>}
               </p>
             ))}

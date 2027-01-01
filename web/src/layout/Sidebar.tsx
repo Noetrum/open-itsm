@@ -7,6 +7,7 @@ import { Brand } from "./Brand";
 import { readCollapsed, saveCollapsed } from "./collapsed";
 import { NavList } from "./NavList";
 import type { Navigation } from "./navigation";
+import { t } from "@/i18n/i18n";
 
 const iconButton = "grid size-9 cursor-pointer place-items-center rounded-md text-nav-foreground/85 hover:bg-white/10 hover:text-nav-foreground [&_svg]:size-4";
 
@@ -25,8 +26,8 @@ export function Sidebar({ navigation }: { navigation: Navigation }) {
         <button
           type="button"
           className={cn(iconButton, !collapsed && "ml-auto")}
-          aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-          title={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+          aria-label={collapsed ? t("Expand the sidebar") : t("Collapse the sidebar")}
+          title={collapsed ? t("Expand the sidebar") : t("Collapse the sidebar")}
           onClick={() => {
             saveCollapsed(!collapsed);
             setCollapsed(!collapsed);
@@ -52,7 +53,7 @@ export function NavDrawer({ navigation, onClose }: { navigation: Navigation; onC
   return (
     <dialog
       ref={dialog}
-      aria-label="Navigation"
+      aria-label={t("Navigation")}
       className="m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto bg-nav text-nav-foreground backdrop:bg-black/50"
       // Escape. Not onClose, which the effect's own clean-up fires too.
       onCancel={(e) => {
@@ -66,7 +67,7 @@ export function NavDrawer({ navigation, onClose }: { navigation: Navigation; onC
     >
       <div className="flex h-14 items-center justify-between border-b border-white/15 pr-2 pl-5">
         <Brand />
-        <button type="button" className={iconButton} aria-label="Close navigation" onClick={onClose}>
+        <button type="button" className={iconButton} aria-label={t("Close navigation")} onClick={onClose}>
           <X aria-hidden="true" />
         </button>
       </div>

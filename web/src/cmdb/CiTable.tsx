@@ -4,8 +4,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Clamped, FieldCell } from "@/listColumns/FieldCell";
 import { ciColumns, columnLabel, fieldColumns, isBuiltIn } from "@/listColumns/listColumns";
 import { useTypeName } from "@/workItems/useTypeNames";
+import { locale } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
 const showDate = (iso: string | null) => (iso ? dateFormat.format(new Date(iso)) : "—");
 

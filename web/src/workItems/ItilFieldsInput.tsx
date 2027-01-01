@@ -6,6 +6,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { toLocalInput } from "@/forms/localDateTime";
 import { coreChoices, withValue, type CoreField, type ItilValue, type ItilValues } from "./itilModel";
 import { PersonPicker, type PickedPerson } from "./PersonPicker";
+import { shipped, t } from "@/i18n/i18n";
 
 interface ItilFieldsInputProps {
   /** The type's built-in fields, already narrowed to the ones this form shows. */
@@ -23,17 +24,17 @@ interface ItilFieldsInputProps {
 }
 
 const groups: readonly { title: string; icon: LucideIcon; paths: readonly string[] }[] = [
-  { title: "Analysis", icon: SearchCheck, paths: ["rootCause", "workaround", "knownError"] },
-  { title: "Planned window", icon: CalendarClock, paths: ["plannedStartAt", "plannedEndAt"] },
-  { title: "Plans", icon: ClipboardList, paths: ["implementationPlan", "backoutPlan", "testPlan"] },
-  { title: "Outcome", icon: CircleCheck, paths: ["resolutionCode", "resolutionNotes"] },
+  { title: t("Analysis"), icon: SearchCheck, paths: ["rootCause", "workaround", "knownError"] },
+  { title: t("Planned window"), icon: CalendarClock, paths: ["plannedStartAt", "plannedEndAt"] },
+  { title: t("Plans"), icon: ClipboardList, paths: ["implementationPlan", "backoutPlan", "testPlan"] },
+  { title: t("Outcome"), icon: CircleCheck, paths: ["resolutionCode", "resolutionNotes"] },
 ];
 
 /** The fields by what they're about, in the order people meet them. A field no group names is under Classification. */
 function groupFields(fields: readonly CoreField[]) {
   const named = new Set(groups.flatMap((g) => g.paths));
   return [
-    { title: "Classification", icon: Tags, fields: fields.filter((f) => !named.has(f.path)) },
+    { title: t("Classification"), icon: Tags, fields: fields.filter((f) => !named.has(f.path)) },
     ...groups.map((g) => ({ ...g, fields: fields.filter((f) => g.paths.includes(f.path)) })),
   ].filter((g) => g.fields.length > 0);
 }
@@ -52,7 +53,7 @@ export function ItilFieldsInput({ fields, allFields, values, onChange, required 
             const wide = field.kind === "LongText" || field.kind === "Person";
             return (
               <div key={field.path} className={wide ? "min-w-0 sm:col-span-2" : "min-w-0"}>
-                <FormRow id={id} label={field.label} required={required.has(field.path)} message={message} inline={field.kind === "Boolean"}>
+                <FormRow id={id} label={shipped(field.label)} required={required.has(field.path)} message={message} inline={field.kind === "Boolean"}>
                   {renderInput(field, values[field.path] ?? null, { id, ...invalidProps(id, message) }, set, values, requestedFor, (person) => {
                     onRequestedForChange?.(person);
                     set(field.path, person?.id ?? null);
@@ -82,7 +83,7 @@ function renderInput(
       const noParent = field.parentPath ? (values[field.parentPath] ?? null) === null : false;
       return (
         <Select {...common} value={typeof value === "string" ? value : ""} disabled={noParent && value === null} onChange={(e) => set(field.path, e.target.value || null)}>
-          <option value="">{noParent ? "Choose a parent first" : "—"}</option>
+          <option value="">{noParent ? t("Choose a parent first") : "—"}</option>
           {choices.map((c) => (
             <option key={c.key} value={c.key}>
               {c.label}
@@ -97,7 +98,7 @@ function renderInput(
           <option value="">—</option>
           {field.levels.map((l) => (
             <option key={l.value} value={l.value}>
-              {l.value} – {l.label}
+              {l.value} – {shipped(l.label)}
             </option>
           ))}
         </Select>

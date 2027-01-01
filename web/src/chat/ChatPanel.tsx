@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { endText } from "./chatModel";
 import { ChatSoundSwitch } from "./ChatSoundSwitch";
 import { useRequesterChatAlerts } from "./useChatAlerts";
+import { t } from "@/i18n/i18n";
 
 const stillHere = 30_000;
 
@@ -36,11 +37,11 @@ function Messages({ messages }: { messages: WorkItemChat["messages"] }) {
     if (box) box.scrollTop = box.scrollHeight;
   }, [messages.length]);
   return (
-    <div role="log" aria-label="Messages" tabIndex={0} className="grid max-h-96 content-start gap-2 overflow-y-auto rounded-md border bg-muted/40 p-3">
+    <div role="log" aria-label={t("Messages")} tabIndex={0} className="grid max-h-96 content-start gap-2 overflow-y-auto rounded-md border bg-muted/40 p-3">
       {messages.map((m) => (
         <div key={m.sequence} className={cn("max-w-[85%] rounded-lg border px-3 py-2 text-sm", m.isMine ? "justify-self-end border-primary/30 bg-accent" : "justify-self-start bg-background")}>
           <p className="mb-0.5 text-xs text-muted-foreground">
-            <span className="font-medium">{m.isMine ? "You" : m.authorName}</span> <time dateTime={m.sentAt}>{formatDateTime(m.sentAt)}</time>
+            <span className="font-medium">{m.isMine ? t("You") : m.authorName}</span> <time dateTime={m.sentAt}>{formatDateTime(m.sentAt)}</time>
           </p>
           {/* Rendered as text: messages are never interpreted as HTML or markdown. */}
           <p className="break-words whitespace-pre-wrap">{m.body}</p>
@@ -105,23 +106,23 @@ export function ChatPanel({ workItemId, onDraftChange }: { workItemId: string; o
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Live chat</h2>
+        <h2 className="font-semibold">{t("Live chat")}</h2>
         {canAnswer && (
           <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ action: "accept" })}>
-            Answer
+            {t("Answer")}
           </Button>
         )}
         {takesPart && (
           <div className="flex items-center gap-2">
             <ChatSoundSwitch />
             <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ action: "end" })}>
-              End chat
+              {t("End chat")}
             </Button>
           </div>
         )}
         {!isOpen && canStart && !writing && (
           <Button size="sm" variant="outline" onClick={() => setWriting(true)}>
-            {justEnded ? "Start another chat" : "Chat with us"}
+            {justEnded ? t("Start another chat") : t("Chat with us")}
           </Button>
         )}
       </div>
@@ -129,21 +130,25 @@ export function ChatPanel({ workItemId, onDraftChange }: { workItemId: string; o
         {!isOpen
           ? justEnded && !writing
             ? endText(chat)
-            : "Someone of the team is available now. What you both write is kept on the ticket, for everyone who can open it."
+            : t("Someone of the team is available now. What you both write is kept on the ticket, for everyone who can open it.")
           : chat.status === "Waiting"
             ? chat.isRequester
-              ? "Waiting for someone to answer. Keep this page open."
-              : "The requester is waiting for an answer."
+              ? t("Waiting for someone to answer. Keep this page open.")
+              : t("The requester is waiting for an answer.")
             : chat.isRequester
-              ? `You're talking with ${chat.agentName ?? "the team"}. Keep this page open.`
+              ? chat.agentName
+                ? t("You're talking with {name}. Keep this page open.", { name: chat.agentName })
+                : t("You're talking with the team. Keep this page open.")
               : chat.isAgent
-                ? "You're talking with the requester, who sees everything you write here."
-                : `${chat.agentName ?? "Someone"} is talking with the requester.`}
+                ? t("You're talking with the requester, who sees everything you write here.")
+                : chat.agentName
+                  ? t("{name} is talking with the requester.", { name: chat.agentName })
+                  : t("Someone is talking with the requester.")}
       </p>
       {(isOpen || (justEnded && !writing)) && messages.length > 0 && <Messages messages={messages} />}
       {canWrite && (
-        <form onSubmit={submit} aria-label="Chat" className="grid gap-2">
-          <Label htmlFor="chat-message">Message</Label>
+        <form onSubmit={submit} aria-label={t("Chat")} className="grid gap-2">
+          <Label htmlFor="chat-message">{t("Message")}</Label>
           <Textarea
             id="chat-message"
             rows={2}
@@ -161,22 +166,22 @@ export function ChatPanel({ workItemId, onDraftChange }: { workItemId: string; o
           />
           <div className="flex items-center gap-3">
             <Button type="submit" size="sm" disabled={act.isPending || body.trim() === ""}>
-              {takesPart ? "Send" : "Start chat"}
+              {takesPart ? t("Send") : t("Start chat")}
             </Button>
-            <span className="text-xs text-muted-foreground">Enter sends, Shift+Enter starts a new line.</span>
+            <span className="text-xs text-muted-foreground">{t("Enter sends, Shift+Enter starts a new line.")}</span>
           </div>
         </form>
       )}
       {justEnded && !writing && body.trim() !== "" && (
         <div className="grid gap-2 rounded-md border p-3 text-sm">
-          <p>This wasn&apos;t sent before the chat ended:</p>
+          <p>{t("This wasn't sent before the chat ended:")}</p>
           <p className="break-words whitespace-pre-wrap text-muted-foreground">{body}</p>
           <div className="flex gap-2">
             <Button size="sm" disabled={reply.isPending} onClick={() => reply.mutate({ body, visibility: "Public" }, { onSuccess: () => edit("") })}>
-              Add it as a reply
+              {t("Add it as a reply")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => edit("")}>
-              Discard
+              {t("Discard")}
             </Button>
           </div>
         </div>

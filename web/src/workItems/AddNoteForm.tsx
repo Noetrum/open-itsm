@@ -6,6 +6,7 @@ import { useAddNote } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n/i18n";
 
 type Visibility = Schemas["NoteVisibility"];
 
@@ -35,12 +36,12 @@ export function AddNoteForm({ workItemId, canWriteInternal, onDraftChange }: { w
   const error = errors.body ?? errors.visibility ?? addNote.error?.message;
 
   return (
-    <form onSubmit={submit} className="grid gap-2" aria-label="Add a note">
+    <form onSubmit={submit} className="grid gap-2" aria-label={t("Add a note")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label htmlFor="note-body">{visibility === "Public" ? "Reply to the requester" : "Internal note"}</Label>
+        <Label htmlFor="note-body">{visibility === "Public" ? t("Reply to the requester") : t("Internal note")}</Label>
         {canWriteInternal && (
           <fieldset className="flex rounded-md border bg-muted p-0.5 text-sm">
-            <legend className="sr-only">Who can see it</legend>
+            <legend className="sr-only">{t("Who can see it")}</legend>
             {(["Internal", "Public"] as const).map((option) => {
               const Icon = option === "Internal" ? Lock : MessageSquare;
               return (
@@ -50,7 +51,7 @@ export function AddNoteForm({ workItemId, canWriteInternal, onDraftChange }: { w
                 >
                   <input type="radio" name="visibility" value={option} className="sr-only" checked={visibility === option} onChange={() => setVisibility(option)} />
                   <Icon aria-hidden="true" className="size-3.5" />
-                  {option === "Internal" ? "Internal" : "Public (requester sees it)"}
+                  {option === "Internal" ? t("Internal") : t("Public (requester sees it)")}
                 </label>
               );
             })}
@@ -76,10 +77,10 @@ export function AddNoteForm({ workItemId, canWriteInternal, onDraftChange }: { w
       )}
       <div className="flex items-center gap-4">
         <p id="note-shortcut" className="text-xs text-muted-foreground">
-          Ctrl+Enter sends it.
+          {t("Ctrl+Enter sends it.")}
         </p>
         <Button type="submit" className="ml-auto" disabled={addNote.isPending || body.trim() === ""}>
-          {addNote.isPending ? "Saving…" : visibility === "Public" ? "Send reply" : "Add note"}
+          {addNote.isPending ? t("Saving…") : visibility === "Public" ? t("Send reply") : t("Add note")}
         </Button>
       </div>
     </form>

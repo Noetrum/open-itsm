@@ -11,8 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { HelpLink } from "@/help/HelpLink";
 import { SearchBox } from "@/workItems/SearchBox";
 import { useTypeName } from "@/workItems/useTypeNames";
+import { locale } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
 function LoadMore({ query }: { query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
   if (!query.hasNextPage) return null;

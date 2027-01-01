@@ -9,6 +9,7 @@ import { FormRow } from "@/forms/FormRow";
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { buildRequest, visibleQuestions, type Drafts } from "./catalogModel";
 import { QuestionInput } from "./QuestionInput";
+import { t } from "@/i18n/i18n";
 
 interface Props {
   offer: CatalogOffer;
@@ -40,7 +41,7 @@ export function CatalogRequestForm({ offer, canReadPeople, submitting, serverErr
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
       {canReadPeople && (
-        <FormRow id="requested-for" label="Who is it for?" hint="Leave empty if it's for you." message={errors.requestedForId}>
+        <FormRow id="requested-for" label={t("Who is it for?")} hint={t("Leave empty if it's for you.")} message={errors.requestedForId}>
           <PersonPicker id="requested-for" value={requestedFor} invalid={errors.requestedForId !== undefined} onChange={setRequestedFor} />
         </FormRow>
       )}
@@ -61,8 +62,8 @@ export function CatalogRequestForm({ offer, canReadPeople, submitting, serverErr
       })}
       <FormRow
         id="justification"
-        label={offer.requiresJustification ? "Why do you need it?" : "Anything to add?"}
-        hint={offer.needsApproval ? "The approver sees this." : undefined}
+        label={offer.requiresJustification ? t("Why do you need it?") : t("Anything to add?")}
+        hint={offer.needsApproval ? t("The approver sees this.") : undefined}
         required={offer.requiresJustification}
         message={errors.businessJustification}
       >
@@ -77,7 +78,7 @@ export function CatalogRequestForm({ offer, canReadPeople, submitting, serverErr
       )}
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Sending…" : "Submit request"}
+          {submitting ? t("Sending…") : t("Submit request")}
         </Button>
       </FormActions>
     </form>

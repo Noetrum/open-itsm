@@ -2,6 +2,7 @@ import { useChangeMyAssignmentPause, useMyAssignmentPause } from "@/api/queries"
 import { Select } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/dates";
 import { startOfDayIn } from "./startOfDay";
+import { t } from "@/i18n/i18n";
 
 /** Lets staff step out of automatic assignment, for a day off or longer. */
 export function MyAssignmentPause() {
@@ -20,13 +21,13 @@ export function MyAssignmentPause() {
   return (
     <div className="grid gap-1 px-3 py-2 text-sm">
       <label className="grid gap-1">
-        Automatic assignment
+        {t("Automatic assignment")}
         <Select className="h-8 py-1" value={isPaused ? "paused" : "on"} disabled={change.isPending} onChange={(e) => choose(e.target.value)}>
-          {isPaused && <option value="paused">{until ? `Paused until ${formatDateTime(until)}` : "Paused"}</option>}
-          <option value="on">{isPaused ? "Turn on" : "On"}</option>
-          <option value="day">Pause until tomorrow</option>
-          <option value="week">Pause for a week</option>
-          <option value="always">Pause until I turn it on</option>
+          {isPaused && <option value="paused">{until ? t("Paused until {when}", { when: formatDateTime(until) }) : t("Paused")}</option>}
+          <option value="on">{isPaused ? t("Turn on") : t("On")}</option>
+          <option value="day">{t("Pause until tomorrow")}</option>
+          <option value="week">{t("Pause for a week")}</option>
+          <option value="always">{t("Pause until I turn it on")}</option>
         </Select>
       </label>
       {change.error && (

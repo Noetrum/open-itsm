@@ -1,6 +1,8 @@
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+import { locale } from "@/i18n/i18n";
+
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
+const dateTimeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
+const relativeFormat = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
 
 export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 /** A calendar day, such as 2027-01-04, which is the same day wherever you are. */

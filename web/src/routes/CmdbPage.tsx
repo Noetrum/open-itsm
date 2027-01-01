@@ -50,9 +50,10 @@ import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
 import { confirmAction } from "@/components/ui/confirm";
 import { Server } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
 function useCiTypes() {
   const types = useTypes();

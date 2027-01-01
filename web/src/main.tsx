@@ -1,16 +1,11 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { AuthProvider } from "./auth/AuthProvider";
 import { initUserManager, silentCallbackPath } from "./auth/userManager";
 import { loadConfig } from "./config";
-import { createQueryClient } from "./api/queryClient";
 import { setDocsBaseUrl } from "./help/helpTopics";
+import { loadLanguage } from "./i18n/i18n";
+import { preferredLanguage, readLanguage } from "./i18n/languages";
 import "./index.css";
-import { router } from "./routes/router";
-
-const queryClient = createQueryClient();
 
 async function start(root: HTMLElement): Promise<void> {
   const config = await loadConfig();
@@ -23,13 +18,13 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
 
+  // Without its language file the app still works, in English.
+  await loadLanguage(readLanguage() ?? preferredLanguage()).catch(() => undefined);
+  // After the language, so text made when a module loads is translated too. Nothing above may import the app's pages.
+  const { App } = await import("./App");
   createRoot(root).render(
     <StrictMode>
-      <AuthProvider>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>
-      </AuthProvider>
+      <App />
     </StrictMode>,
   );
 }

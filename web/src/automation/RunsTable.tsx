@@ -2,6 +2,7 @@ import type { Schemas } from "@/api/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/states";
 import { History } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
 type Run = Schemas["AutomationRunDto"];
 
@@ -30,7 +31,7 @@ export function RunsTable({ runs, showRule = true }: { runs: readonly Run[]; sho
       <TableBody>
         {runs.map((run) => (
           <TableRow key={run.id}>
-            <TableCell className="whitespace-nowrap">{new Date(run.startedAt).toLocaleString()}</TableCell>
+            <TableCell className="whitespace-nowrap">{new Date(run.startedAt).toLocaleString(locale())}</TableCell>
             {showRule && <TableCell>{run.ruleKey}</TableCell>}
             <TableCell>{run.eventType}</TableCell>
             <TableCell className="font-mono text-xs">{run.workItemId}</TableCell>

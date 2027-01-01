@@ -1,8 +1,9 @@
 import type { WorkItemSla } from "@/api/queries";
 import { cn } from "@/lib/utils";
 import { formatMinutes, timerState, timerSummary, timerToWatch } from "./slaModel";
+import { locale } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 const toneClasses = {
   ok: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { SearchBox } from "@/workItems/SearchBox";
 import { statusLabel } from "./knowledgeModel";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 /** Finds an article by its words. Retired articles and `exclude` aren't offered. */
 function ArticlePicker({ id, onPick, exclude, busy }: { id: string; onPick: (article: ArticleSummary) => void; exclude: readonly string[]; busy: boolean }) {
@@ -15,14 +16,14 @@ function ArticlePicker({ id, onPick, exclude, busy }: { id: string; onPick: (art
 
   return (
     <div className="grid gap-2">
-      <SearchBox id={id} label="Find an article" onSearch={setQ} placeholder="Words from the title or text" />
+      <SearchBox id={id} label={t("Find an article")} onSearch={setQ} placeholder={t("Words from the title or text")} />
       {q !== "" &&
         (found.isError ? (
           <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
         ) : found.isPending ? (
-          <p className="text-sm text-muted-foreground">Searching…</p>
+          <p className="text-sm text-muted-foreground">{t("Searching…")}</p>
         ) : articles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No matching articles.</p>
+          <p className="text-sm text-muted-foreground">{t("No matching articles.")}</p>
         ) : (
           <ul className="grid gap-1">
             {articles.map((article) => (
@@ -31,7 +32,7 @@ function ArticlePicker({ id, onPick, exclude, busy }: { id: string; onPick: (art
                   {article.title} <span className="text-xs text-muted-foreground">({article.number})</span>
                 </span>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => onPick(article)}>
-                  Select
+                  {t("Select")}
                 </Button>
               </li>
             ))}
@@ -57,10 +58,10 @@ export function WorkItemArticles({ workItemId, canEdit, portal = false }: { work
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">{portal ? "Articles that may help" : "Knowledge"}</h2>
+        <h2 className="font-semibold">{portal ? t("Articles that may help") : t("Knowledge")}</h2>
         {editable && !adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            Add
+            {t("Add")}
           </Button>
         )}
       </div>
@@ -69,7 +70,7 @@ export function WorkItemArticles({ workItemId, canEdit, portal = false }: { work
       ) : articles.isPending ? (
         <Loading />
       ) : articles.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No articles linked.</p>
+        <p className="text-sm text-muted-foreground">{t("No articles linked.")}</p>
       ) : (
         <ul className="grid gap-1">
           {articles.data.map((article) => (
@@ -85,7 +86,7 @@ export function WorkItemArticles({ workItemId, canEdit, portal = false }: { work
               </span>
               {editable && (
                 <Button size="sm" variant="ghost" disabled={link.isPending} onClick={() => link.mutate({ articleId: article.id, link: false })}>
-                  Remove
+                  {t("Remove")}
                 </Button>
               )}
             </li>

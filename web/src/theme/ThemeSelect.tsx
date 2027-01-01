@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Select } from "@/components/ui/input";
 import { applyTheme, readTheme, saveTheme, themes, themeStorageKey, type Theme } from "./theme";
+import { t } from "@/i18n/i18n";
 
-const labels: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
+const labels: Record<Theme, string> = { system: t("System|theme"), light: t("Light"), dark: t("Dark") };
 
 /** Picks the light or dark theme, or follows the operating system. Remembered in this browser. */
 export function ThemeSelect() {
@@ -22,7 +23,7 @@ export function ThemeSelect() {
 
   return (
     <Select
-      aria-label="Theme"
+      aria-label={t("Theme")}
       className="h-8 w-auto py-1"
       value={theme}
       onChange={(e) => {

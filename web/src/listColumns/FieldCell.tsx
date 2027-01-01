@@ -2,8 +2,9 @@ import type { ResolvedType } from "@/api/client";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { extensionDisplay } from "@/forms/extensionDisplay";
 import { displayItil } from "@/workItems/itilModel";
+import { locale } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 interface FieldCellProps {
   /** The field's path: `ext.<key>`, or one of the type's built-in fields. */

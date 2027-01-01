@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { ArticleList } from "@/knowledge/ArticleList";
 import { SearchBox } from "@/workItems/SearchBox";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { shipped, t } from "@/i18n/i18n";
 
 /** Search published help articles before raising a request, optionally within one category. */
 export function HelpArticles() {
@@ -17,15 +18,15 @@ export function HelpArticles() {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <SearchBox id="help-search" label="Search help" onSearch={setQ} placeholder="What do you need help with?" />
+        <SearchBox id="help-search" label={t("Search help")} onSearch={setQ} placeholder={t("What do you need help with?")} />
         {categories.active.length > 0 && (
           <div className="grid gap-1.5">
-            <Label htmlFor="help-category">Category</Label>
+            <Label htmlFor="help-category">{t("Category")}</Label>
             <Select id="help-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">All</option>
+              <option value="">{t("All")}</option>
               {categories.active.map((c) => (
                 <option key={c.key} value={c.key}>
-                  {c.label}
+                  {shipped(c.label)}
                 </option>
               ))}
             </Select>

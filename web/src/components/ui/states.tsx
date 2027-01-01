@@ -3,12 +3,13 @@ import { Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
+import { t } from "@/i18n/i18n";
 
 /** Holds the place of content that's on its way. Screen readers hear "Loading…". */
 export function Loading({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
     <div role="status" className={cn("grid gap-3", className)}>
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("Loading…")}</span>
       {Array.from({ length: rows }, (_, i) => (
         <span key={i} aria-hidden="true" className={cn("h-5 rounded bg-foreground/10 motion-safe:animate-pulse", i % 3 === 2 ? "w-2/3" : "w-full")} />
       ))}
@@ -36,7 +37,7 @@ export function ErrorMessage({ children, onRetry }: { children: ReactNode; onRet
       </p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Try again
+          {t("Try again")}
         </Button>
       )}
     </div>

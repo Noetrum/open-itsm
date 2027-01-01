@@ -1,5 +1,6 @@
 import type { CatalogOffer, CatalogOfferQuestion, SubmitCatalogRequest } from "@/api/catalog";
 import type { PickedPerson } from "@/workItems/PersonPicker";
+import { t } from "@/i18n/i18n";
 
 /** What someone has entered so far: text for most questions, a list for multiple choice, a person when picked. */
 export type Draft = string | string[] | PickedPerson | null | undefined;
@@ -40,7 +41,7 @@ export function groupOffers(offers: readonly CatalogOffer[], search = "", catego
   for (const offer of offers) {
     const text = `${offer.name} ${offer.summary ?? ""} ${offer.categoryLabel ?? ""}`.toLowerCase();
     if ((category !== "" && offer.category !== category) || !words.every((w) => text.includes(w))) continue;
-    const group = groups.get(offer.category) ?? { category: offer.category, label: offer.categoryLabel ?? "Other", offers: [] };
+    const group = groups.get(offer.category) ?? { category: offer.category, label: offer.categoryLabel ?? t("Other"), offers: [] };
     group.offers.push(offer);
     groups.set(offer.category, group);
   }
@@ -89,15 +90,15 @@ export function buildRequest(offer: CatalogOffer, input: RequestInput): { reques
   for (const question of visibleQuestions(offer.questions, input.drafts)) {
     const draft = input.drafts[question.key];
     if (draft === null || draft === undefined || isBlank(draft)) {
-      if (question.required) errors[`answers.${question.key}`] = `${question.label} is required.`;
+      if (question.required) errors[`answers.${question.key}`] = t("{field} is required.", { field: question.label });
     } else if (question.type === "WholeNumber" && !(typeof draft === "string" && /^\s*-?\d+\s*$/.test(draft) && Number.isSafeInteger(Number(draft)))) {
-      errors[`answers.${question.key}`] = `${question.label} must be a whole number.`;
+      errors[`answers.${question.key}`] = t("{field} must be a whole number.", { field: question.label });
     } else {
       answers[question.key] = toAnswer(question, draft);
     }
   }
   const justification = input.justification.trim();
-  if (offer.requiresJustification && justification === "") errors.businessJustification = "Say why you need this.";
+  if (offer.requiresJustification && justification === "") errors.businessJustification = t("Say why you need this.");
   if (Object.keys(errors).length > 0) return { errors };
   return { request: { answers, requestedForId: input.requestedFor?.id ?? null, businessJustification: justification === "" ? null : justification } };
 }

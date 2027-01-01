@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { getAccessToken } from "@/auth/userManager";
 import type { components, paths } from "./schema";
+import { t } from "@/i18n/i18n";
 
 export type Schemas = components["schemas"];
 export type WorkItem = Schemas["WorkItemDto"];
@@ -19,7 +20,7 @@ export class ApiError extends Error {
   readonly problem: Problem;
 
   constructor(status: number, problem: Problem | undefined) {
-    super(problem?.detail ?? problem?.title ?? `Request failed (${status}).`);
+    super(problem?.detail ?? problem?.title ?? t("Request failed ({status}).", { status }));
     this.name = "ApiError";
     this.status = status;
     this.problem = problem ?? {};

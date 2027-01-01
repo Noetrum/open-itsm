@@ -1,4 +1,5 @@
 import type { ResolvedType, Schemas, WorkItem } from "@/api/client";
+import { midSentence, shipped, t } from "@/i18n/i18n";
 
 export type CoreField = Schemas["CoreFieldDto"];
 export type ItilValue = string | number | boolean | null;
@@ -26,9 +27,9 @@ export function coreChoices(field: CoreField, values: Readonly<ItilValues>): { k
   const held = values[field.path];
   if (typeof held === "string" && held !== "" && !offered.some((c) => c.key === held)) {
     const known = field.choices.find((c) => c.key === held);
-    return [...offered, { key: held, label: known?.label ?? held }].map(({ key, label }) => ({ key, label }));
+    return [...offered, { key: held, label: known?.label ?? held }].map(({ key, label }) => ({ key, label: shipped(label) }));
   }
-  return offered.map(({ key, label }) => ({ key, label }));
+  return offered.map(({ key, label }) => ({ key, label: shipped(label) }));
 }
 
 /**
@@ -51,13 +52,13 @@ export function displayItil(field: CoreField, value: unknown, format: (iso: stri
   if (isUnset(value)) return null;
   switch (field.kind) {
     case "Choice":
-      return field.choices.find((c) => c.key === value)?.label ?? String(value);
+      return shipped(field.choices.find((c) => c.key === value)?.label ?? String(value));
     case "Level": {
       const level = field.levels.find((l) => l.value === value);
-      return level ? `${level.value} – ${level.label}` : String(value);
+      return level ? `${level.value} – ${shipped(level.label)}` : String(value);
     }
     case "Boolean":
-      return value === true ? "Yes" : "No";
+      return value === true ? t("Yes") : t("No");
     case "DateTime":
       return typeof value === "string" ? format(value) : String(value);
     default:
@@ -119,7 +120,7 @@ export function orderErrors(fields: readonly CoreField[], values: Readonly<ItilV
     const at = values[field.path];
     const from = earliest ? values[earliest.path] : undefined;
     if (earliest && typeof at === "string" && typeof from === "string" && Date.parse(at) < Date.parse(from)) {
-      errors[field.path] = `${field.label} can't be before ${earliest.label.toLowerCase()}.`;
+      errors[field.path] = t("{field} can't be before {other}.", { field: shipped(field.label), other: midSentence(shipped(earliest.label)) });
     }
   }
   return errors;

@@ -10,19 +10,22 @@ import { Toaster } from "@/components/ui/Toaster";
 import { Announcements } from "@/announcements/Announcements";
 import { ChatDuty } from "@/chat/ChatAvailability";
 import { canAnswerChats } from "@/chat/chatModel";
+import { pageLanguage } from "@/i18n/translatedPages";
 import { Logo } from "@/layout/Brand";
 import { navigationFor } from "@/layout/navigation";
 import { Sidebar } from "@/layout/Sidebar";
 import { TopBar } from "@/layout/TopBar";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n/i18n";
 
 /** The page area: where the skip link goes, and where a new page or a form's mistakes are announced. */
 function Main({ wide }: { wide: boolean }) {
   const main = useRef<HTMLElement>(null);
   // The resolved location, not the requested one: the old page stays up while the new one's code loads.
-  usePageAnnouncements(main, useRouterState({ select: (s) => s.resolvedLocation?.pathname }));
+  const path = useRouterState({ select: (s) => s.resolvedLocation?.pathname });
+  usePageAnnouncements(main, path);
   return (
-    <main id="main" ref={main} tabIndex={-1} onSubmit={focusFirstError} className={cn("mx-auto w-full px-4 py-6 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl")}>
+    <main id="main" ref={main} lang={pageLanguage(path)} tabIndex={-1} onSubmit={focusFirstError} className={cn("mx-auto w-full px-4 py-6 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl")}>
       <Outlet />
     </main>
   );
@@ -36,7 +39,7 @@ function SignedOut({ error, onSignIn }: { error: string | undefined; onSignIn: (
           <Logo className="size-12" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Noetrum</h1>
-            <p className="text-sm text-muted-foreground">IT service management</p>
+            <p className="text-sm text-muted-foreground">{t("IT service management")}</p>
           </div>
         </div>
         {error && (
@@ -45,9 +48,9 @@ function SignedOut({ error, onSignIn }: { error: string | undefined; onSignIn: (
           </p>
         )}
         <Button className="h-10 w-full" onClick={onSignIn}>
-          Sign in
+          {t("Sign in")}
         </Button>
-        <p className="text-xs text-muted-foreground">You&apos;ll continue on your organization&apos;s sign-in page.</p>
+        <p className="text-xs text-muted-foreground">{t("You'll continue on your organization's sign-in page.")}</p>
       </div>
     </main>
   );
@@ -67,7 +70,7 @@ function SignedIn({ userName, onSignOut }: { userName: string; onSignOut: () => 
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground"
         onClick={() => document.getElementById("main")?.focus()}
       >
-        Skip to content
+        {t("Skip to content")}
       </button>
       {sidebar && <Sidebar navigation={navigation} />}
       <div className="min-w-0 flex-1">
@@ -88,11 +91,11 @@ export function RootLayout() {
   if (state.status === "loading") {
     return (
       <p role="status" className="grid min-h-screen place-items-center text-muted-foreground">
-        Signing in…
+        {t("Signing in…")}
       </p>
     );
   }
   if (state.status === "signedOut") return <SignedOut error={state.error} onSignIn={() => void signIn()} />;
   const { name, preferred_username } = state.user.profile;
-  return <SignedIn userName={name ?? preferred_username ?? "Account"} onSignOut={() => void signOut()} />;
+  return <SignedIn userName={name ?? preferred_username ?? t("Account")} onSignOut={() => void signOut()} />;
 }

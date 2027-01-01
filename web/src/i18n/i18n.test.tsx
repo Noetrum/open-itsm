@@ -1,0 +1,158 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { de } from "./de";
+import { es } from "./es";
+import { fr } from "./fr";
+import { known, loadLanguage, locale, midSentence, plural, rich, shipped, t } from "./i18n";
+import { LanguageSelect } from "./LanguageSelect";
+import { languageStorageKey, localeFor, preferredLanguage, readLanguage, saveLanguage } from "./languages";
+import { pageLanguage } from "./translatedPages";
+
+afterEach(async () => {
+  localStorage.clear();
+  await loadLanguage("en");
+});
+
+const files = (folder: string, extension: RegExp): string[] =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((f) => extension.test(f) && !/\.test\.|(^|\/)(bin|obj|Migrations)\//.test(f))
+    .map((f) => join(folder, f));
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+describe.each([
+  ["es", es],
+  ["de", de],
+  ["fr", fr],
+])("%s", (_, translation) => {
+  it("fills in the same values as the English text", () => {
+    const wrong = Object.entries(translation.messages).filter(([key, text]) => text.trim() === "" || placeholders(text).join() !== placeholders(key).join());
+    expect(wrong).toEqual([]);
+    for (const forms of Object.values(translation.plurals)) expect(placeholders(forms.other)).toEqual(["count"]);
+    expect(Object.values(translation.shipped).filter((text) => text.trim() === "")).toEqual([]);
+  });
+});
+
+it("translates only texts the app has", () => {
+  const source = files("src", /\.tsx?$/)
+    .filter((f) => !/i18n\/(es|de|fr)\.ts$/.test(f))
+    .map((f) => readFileSync(f, "utf8"))
+    .join("\n");
+  const unused = [...Object.keys(es.messages), ...Object.keys(es.plurals)].filter((key) => !source.includes(JSON.stringify(key)) && !source.includes(`'${key}'`));
+  expect(unused).toEqual([]);
+});
+
+it("translates only names the product ships with", () => {
+  const source = ["../src/Modules/Noetrum.Modules.Metadata", "../src/Modules/Noetrum.Modules.Metadata.Contracts"]
+    .flatMap((folder) => files(folder, /\.cs$/))
+    .map((f) => readFileSync(f, "utf8"))
+    .join("\n");
+  expect(Object.keys(es.shipped).filter((name) => !source.includes(`"${name}"`))).toEqual([]);
+});
+
+it("loads the language before anything that has text", () => {
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, path] of readFileSync(file, "utf8").matchAll(/^import (?!type )[^;]*?"([^"]+)";/gm)) {
+      if (!path || !/^(\.|@\/)/.test(path) || path.endsWith(".css")) continue;
+      const base = path.startsWith("@/") ? resolve("src", path.slice(2)) : resolve(dirname(file), path);
+      const found = [".ts", ".tsx"].map((e) => base + e).find(existsSync);
+      if (!found) throw new Error(`${file} imports ${path}, which isn't there.`);
+      visit(found);
+    }
+  };
+  visit(resolve("src/main.tsx"));
+  const withText = [...seen].filter((f) => !/main\.tsx$|i18n\//.test(f) && /i18n\/i18n"/.test(readFileSync(f, "utf8")));
+  expect(withText).toEqual([]);
+});
+
+it("is English without a translation", () => {
+  expect(t("My requests")).toBe("My requests");
+  expect(t("All|timeline")).toBe("All");
+  expect(t("New {type}", { type: "Incident" })).toBe("New Incident");
+  expect([plural(1, "{count} byte", "{count} bytes"), plural(2, "{count} byte", "{count} bytes")]).toEqual(["1 byte", "2 bytes"]);
+});
+
+it("uses the language that was loaded", async () => {
+  await loadLanguage("de");
+  expect(document.documentElement.lang).toBe("de");
+  expect(t("My requests")).toBe("Meine Anfragen");
+  expect(t("New {type}", { type: shipped("Incident") })).toBe("Störung erstellen");
+  expect(plural(1, "{count} byte", "{count} bytes")).toBe("1 Byte");
+  expect(known("Request submitted.")).toBe("Anfrage gesendet.");
+  expect(known("Something nobody translated.")).toBe("Something nobody translated.");
+  expect(locale()).toBe("de");
+  expect(midSentence("Geplanter Beginn")).toBe("Geplanter Beginn");
+});
+
+it("leaves names an administrator chose alone, even unusual ones", async () => {
+  await loadLanguage("es");
+  expect(shipped("In progress")).toBe("En curso");
+  expect(shipped("With the vendor")).toBe("With the vendor");
+  expect(shipped("constructor")).toBe("constructor");
+});
+
+it("doesn't treat what's filled in as a text to fill in", async () => {
+  await loadLanguage("fr");
+  expect(t("Requested by {name} for {other}", { name: "{other}", other: "Ana" })).toBe("Demandé par {other} pour Ana");
+});
+
+it("puts elements in a text", async () => {
+  await loadLanguage("fr");
+  render(<p>{rich("Updated {when}", { when: <time>hier</time> })}</p>);
+  expect(screen.getByText("hier").tagName).toBe("TIME");
+  expect(screen.getByText(/Mis à jour/)).toHaveTextContent("Mis à jour : hier");
+});
+
+describe("the choice of language", () => {
+  it("follows the browser unless one was chosen", () => {
+    expect(preferredLanguage(["nl-NL", "de-AT", "en"])).toBe("de");
+    expect(preferredLanguage(["nl", "ja"])).toBe("en");
+    expect(readLanguage()).toBeUndefined();
+    saveLanguage("fr");
+    expect(readLanguage()).toBe("fr");
+    localStorage.setItem(languageStorageKey, "toString");
+    expect(readLanguage()).toBeUndefined();
+  });
+
+  it("writes dates as where the person is", () => {
+    expect(localeFor("de", ["en-US", "de-AT"])).toBe("de-AT");
+    expect(localeFor("es", ["en-US"])).toBe("es");
+  });
+
+  it("is made in the account menu and loads the app again", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    render(<LanguageSelect />);
+    const select = screen.getByRole("combobox", { name: "Language" });
+    expect(select).toHaveDisplayValue("Automatic");
+    await userEvent.selectOptions(select, "Deutsch");
+    expect(readLanguage()).toBe("de");
+    await userEvent.selectOptions(select, "Automatic");
+    expect(readLanguage()).toBeUndefined();
+    expect(reload).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+});
+
+it("marks pages that are still in English", async () => {
+  expect(pageLanguage("/reports")).toBeUndefined();
+  await loadLanguage("de");
+  expect(pageLanguage("/reports")).toBe("en");
+  expect(pageLanguage("/work-items")).toBe("en");
+  expect(["/portal", "/portal/new", "/approvals", "/work-items/1"].map(pageLanguage)).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+it("translates text made when a module loads", async () => {
+  vi.resetModules();
+  await (await import("./i18n")).loadLanguage("de");
+  const { priorityChoices } = await import("@/workItems/priority");
+  expect(priorityChoices[2]?.label).toBe("P3 – Normal");
+  const { portalCatalog } = await import("@/portal/portalModel");
+  const type = { key: "incident", name: "Incident", family: "WorkItem", isAbstract: false, parentKey: null } as Parameters<typeof portalCatalog>[0][number];
+  expect(portalCatalog([type])[0]?.title).toBe("Problem melden");
+});
