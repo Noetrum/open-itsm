@@ -7,11 +7,26 @@ import { de } from "./de";
 import { es } from "./es";
 import { fr } from "./fr";
 import { known, loadLanguage, locale, midSentence, plural, rich, shipped, t } from "./i18n";
-import { LanguageSelect } from "./LanguageSelect";
+import { LanguageSelect, NotificationLanguage } from "./LanguageSelect";
 import { languageStorageKey, localeFor, preferredLanguage, readLanguage, saveLanguage } from "./languages";
 import { pageLanguage } from "./translatedPages";
 
+const server = vi.hoisted(() => ({ told: [] as string[], language: null as string | null, refuses: false }));
+vi.mock("@/api/queries", () => ({
+  useNotificationPreferences: () => ({ data: { emailMuted: [], emailAvailable: true, language: server.language } }),
+  useSetNotificationLanguage: () => ({
+    mutate: (language: string, options?: { onSuccess: () => void }) => {
+      server.told.push(language);
+      if (!server.refuses) options?.onSuccess();
+    },
+    isPending: false,
+    isError: server.refuses,
+    error: new Error("The server is down."),
+  }),
+}));
+
 afterEach(async () => {
+  Object.assign(server, { told: [], language: null, refuses: false });
   localStorage.clear();
   await loadLanguage("en");
 });
@@ -135,7 +150,28 @@ describe("the choice of language", () => {
     await userEvent.selectOptions(select, "Automatic");
     expect(readLanguage()).toBeUndefined();
     expect(reload).toHaveBeenCalledTimes(2);
+    expect(server.told).toEqual(["de", "en"]);
     vi.unstubAllGlobals();
+  });
+
+  it("isn't made when the server can't be told, which would leave emails in another language", async () => {
+    server.refuses = true;
+    render(<LanguageSelect />);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Language" }), "Deutsch");
+    expect(readLanguage()).toBeUndefined();
+    expect(screen.getByRole("combobox", { name: "Language" })).toHaveDisplayValue("Automatic");
+    expect(screen.getByRole("alert")).toHaveTextContent("The server is down.");
+  });
+
+  it("is told to the server once, when it doesn't know one yet", async () => {
+    await loadLanguage("fr");
+    const { rerender, unmount } = render(<NotificationLanguage />);
+    rerender(<NotificationLanguage />);
+    expect(server.told).toEqual(["fr"]);
+    unmount();
+    server.language = "de";
+    render(<NotificationLanguage />);
+    expect(server.told).toEqual(["fr"]);
   });
 });
 

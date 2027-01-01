@@ -1126,6 +1126,15 @@ export function useSaveNotificationPreferences() {
   });
 }
 
+/** The language notifications and emails are written in. */
+export function useSetNotificationLanguage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (language: string) => unwrap(await api.PUT("/api/v1/me/notification-language", { body: { language } })),
+    onSuccess: (data) => queryClient.setQueryData(["notifications", "preferences"], data),
+  });
+}
+
 export type WorkItemSla = Schemas["WorkItemSlaDto"];
 export type SlaTimer = Schemas["SlaTimerDto"];
 export type SlaCalendar = Schemas["SlaCalendarDto"];

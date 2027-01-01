@@ -1,5 +1,6 @@
 using Noetrum.Modules.Automation.Contracts;
 using Noetrum.Modules.Notifications.Application;
+using Noetrum.Modules.Notifications.Application.Words;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.Sla.Contracts;
@@ -127,7 +128,7 @@ public sealed class NotificationPlannerTests
     [Fact]
     public void Automation_summaries_name_the_rule_on_one_line()
     {
-        var summary = NotificationText.Summary(NotificationKind.Automation, Item(), "Someone", null, publicNote: false, ruleName: "VPN\r\nwatch");
+        var summary = NotificationText.Summary(NotificationWords.English, NotificationKind.Automation, Item(), "Someone", null, publicNote: false, ruleName: "VPN\r\nwatch");
         Assert.Equal("VPN watch on INC000042", summary);
     }
 
@@ -276,11 +277,11 @@ public sealed class NotificationTextTests
     [Fact]
     public void Emails_link_to_the_item_and_include_only_what_they_are_given()
     {
-        var body = NotificationText.EmailBody(Sample(), new Uri("https://itsm.example.com/"), fullNote: null);
+        var body = NotificationText.EmailBody(NotificationWords.English, Sample(), new Uri("https://itsm.example.com/"), fullNote: null);
         Assert.Contains("https://itsm.example.com/work-items/0190f0a0-0000-7000-8000-000000000001", body, StringComparison.Ordinal);
         Assert.Contains("INC000042: VPN drops", body, StringComparison.Ordinal);
 
-        var withNote = NotificationText.EmailBody(Sample(), new Uri("https://itsm.example.com/"), "Please restart.");
+        var withNote = NotificationText.EmailBody(NotificationWords.English, Sample(), new Uri("https://itsm.example.com/"), "Please restart.");
         Assert.Contains("Please restart.", withNote, StringComparison.Ordinal);
     }
 
@@ -289,14 +290,14 @@ public sealed class NotificationTextTests
     [InlineData(NotificationKind.Resolved, "INC000042 was resolved")]
     [InlineData(NotificationKind.Received, "Your request INC000042 was received")]
     public void Summaries_name_the_item(NotificationKind kind, string expected) =>
-        Assert.Equal(expected, NotificationText.Summary(kind, new ItemFacts(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null), "Nina", "Network", publicNote: true));
+        Assert.Equal(expected, NotificationText.Summary(NotificationWords.English, kind, new ItemFacts(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null), "Nina", "Network", publicNote: true));
 
     [Theory]
     [InlineData(NotificationKind.SlaWarning, "Response", "INC000042 is close to its response target")]
     [InlineData(NotificationKind.SlaBreached, "Resolution", "INC000042 missed its resolution target")]
     [InlineData(NotificationKind.SlaBreached, "SomethingNew", "INC000042 missed its SLA target")]
     public void Sla_summaries_name_the_target(NotificationKind kind, string timer, string expected) =>
-        Assert.Equal(expected, NotificationText.Summary(kind, new ItemFacts(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null), "Someone", null, publicNote: false, timer));
+        Assert.Equal(expected, NotificationText.Summary(NotificationWords.English, kind, new ItemFacts(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null), "Someone", null, publicNote: false, timer));
 }
 
 public sealed class EmailOptionsTests

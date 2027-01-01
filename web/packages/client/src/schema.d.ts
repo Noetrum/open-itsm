@@ -2196,10 +2196,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which notification kinds you get by email. */
+        /** Which notification kinds you get by email, and in which language. */
         get: operations["GetMyNotificationPreferences"];
         /** Choose which notification kinds not to get by email. They still appear in the app. */
         put: operations["UpdateMyNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notification-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the language your notifications and emails are written in. Earlier notifications stay as they are. */
+        put: operations["SetMyNotificationLanguage"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5665,6 +5682,7 @@ export interface components {
         NotificationPreferencesDto: {
             emailMuted: components["schemas"]["NotificationKind"][];
             emailAvailable: boolean;
+            language: null | string;
         };
         /** @enum {unknown} */
         NotifyRecipient: "Requester" | "Assignee" | "AssignmentGroup";
@@ -6398,6 +6416,9 @@ export interface components {
         SetManagerRequest: {
             /** Format: uuid */
             managerId: null | string;
+        };
+        SetNotificationLanguageRequest: {
+            language: null | string;
         };
         SetSourcePrecedenceRequest: {
             sources: null | string[];
@@ -14678,6 +14699,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateNotificationPreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetMyNotificationLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotificationLanguageRequest"];
             };
         };
         responses: {

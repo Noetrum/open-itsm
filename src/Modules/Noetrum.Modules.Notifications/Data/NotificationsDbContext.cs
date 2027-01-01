@@ -72,6 +72,7 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             p.ToTable("preferences");
             p.HasKey(x => x.PersonId);
             p.Property(x => x.PersonId).ValueGeneratedNever();
+            p.Property(x => x.Language).HasMaxLength(NotificationPreference.LanguageMaxLength);
             p.PrimitiveCollection(x => x.MutedEmailKinds).ElementType(t => t.HasConversion<string>().HasMaxLength(32));
         });
     }

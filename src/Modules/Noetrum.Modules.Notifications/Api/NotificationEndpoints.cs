@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Noetrum.Modules.Notifications.Application;
+using Noetrum.Modules.Notifications.Application.Words;
 
 namespace Noetrum.Modules.Notifications.Api;
 
@@ -29,4 +30,10 @@ internal static class NotificationEndpoints
         await service.UpdatePreferencesAsync(request, cancellationToken) is { } preferences
             ? TypedResults.Ok(preferences)
             : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["emailMuted"] = ["Only people have notification settings, and every kind must be a known one."] });
+
+    public static async Task<Results<Ok<NotificationPreferencesDto>, ValidationProblem>> SetLanguage(
+        SetNotificationLanguageRequest request, NotificationService service, CancellationToken cancellationToken) =>
+        await service.SetLanguageAsync(request, cancellationToken) is { } preferences
+            ? TypedResults.Ok(preferences)
+            : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["language"] = [$"Only people have notification settings, and the language must be one of {string.Join(", ", NotificationWords.Languages)}."] });
 }

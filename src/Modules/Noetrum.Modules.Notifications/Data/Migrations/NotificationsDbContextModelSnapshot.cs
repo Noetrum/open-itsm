@@ -245,6 +245,11 @@ namespace Noetrum.Modules.Notifications.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("person_id");
 
+                    b.Property<string>("Language")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("language");
+
                     b.PrimitiveCollection<string[]>("MutedEmailKinds")
                         .IsRequired()
                         .HasColumnType("character varying(32)[]")

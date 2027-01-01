@@ -10339,7 +10339,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Which notification kinds you get by email.",
+        "summary": "Which notification kinds you get by email, and in which language.",
         "operationId": "GetMyNotificationPreferences",
         "responses": {
           "200": {
@@ -10375,6 +10375,57 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateNotificationPreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notification-language": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Choose the language your notifications and emails are written in. Earlier notifications stay as they are.",
+        "operationId": "SetMyNotificationLanguage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNotificationLanguageRequest"
               }
             }
           },
@@ -26284,7 +26335,8 @@
       "NotificationPreferencesDto": {
         "required": [
           "emailMuted",
-          "emailAvailable"
+          "emailAvailable",
+          "language"
         ],
         "type": "object",
         "properties": {
@@ -26296,6 +26348,12 @@
           },
           "emailAvailable": {
             "type": "boolean"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -29378,6 +29436,20 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "SetNotificationLanguageRequest": {
+        "required": [
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

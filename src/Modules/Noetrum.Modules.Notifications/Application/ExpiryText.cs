@@ -1,5 +1,5 @@
-using System.Globalization;
 using Noetrum.Modules.Cmdb.Contracts;
+using Noetrum.Modules.Notifications.Application.Words;
 using Noetrum.Modules.Notifications.Domain;
 using static Noetrum.Modules.Cmdb.Contracts.CmdbReminderEvents;
 
@@ -10,25 +10,19 @@ internal static class ExpiryText
 {
     private const int NamesShown = 3;
 
-    /// <summary>"www.example.com expires on 3 Jan 2027", or "4 configuration items have expired or expire soon".</summary>
-    public static string Summary(ItemsExpiringPayload reminder)
+    /// <summary>"www.example.com expires on 3 Jan 2027", or "4 expiry dates of configuration items you look after are coming up".</summary>
+    public static string Summary(NotificationWords words, ItemsExpiringPayload reminder)
     {
         if (reminder.Count == 1)
         {
             // Cut the name, not the date.
             var date = reminder.Dates[0];
-            var phrase = Phrase(date);
+            var phrase = words.Expiry(date.What, date.HasPassed, date.On);
             return $"{NotificationText.Truncate(NotificationText.OneLine(date.ItemName), Notification.SummaryMaxLength - phrase.Length - 1)} {phrase}";
         }
 
         var (passed, upcoming) = (reminder.Dates.Any(d => d.HasPassed), reminder.Dates.Any(d => !d.HasPassed) || reminder.Count > reminder.Dates.Count);
-        var when = (passed, upcoming) switch
-        {
-            (true, true) => "have passed or are coming up",
-            (true, false) => "have passed",
-            _ => "are coming up",
-        };
-        return $"{reminder.Count} expiry dates of configuration items you look after {when}";
+        return words.ExpiryDates(reminder.Count, passed, upcoming);
     }
 
     public static string Names(ItemsExpiringPayload reminder)
@@ -38,28 +32,14 @@ internal static class ExpiryText
     }
 
     /// <summary>One line per date, and how many more there are.</summary>
-    public static IReadOnlyList<string> Lines(ItemsExpiringPayload reminder)
+    public static IReadOnlyList<string> Lines(NotificationWords words, ItemsExpiringPayload reminder)
     {
-        var lines = reminder.Dates.Select(d => $"{NotificationText.OneLine(d.ItemName)} {Phrase(d)}").ToList();
+        var lines = reminder.Dates.Select(d => $"{NotificationText.OneLine(d.ItemName)} {words.Expiry(d.What, d.HasPassed, d.On)}").ToList();
         if (reminder.Count > reminder.Dates.Count)
         {
-            lines.Add($"and {reminder.Count - reminder.Dates.Count} more");
+            lines.Add(words.AndMore(reminder.Count - reminder.Dates.Count));
         }
 
         return lines;
-    }
-
-    private static string Phrase(ExpiringDate date)
-    {
-        var what = (date.What, date.HasPassed) switch
-        {
-            (ExpiryKind.Warranty, false) => "warranty ends",
-            (ExpiryKind.Warranty, true) => "warranty ended",
-            (ExpiryKind.Support, false) => "support ends",
-            (ExpiryKind.Support, true) => "support ended",
-            (_, false) => "expires",
-            (_, true) => "expired",
-        };
-        return $"{what} on {date.On.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}";
     }
 }

@@ -15,6 +15,8 @@ vi.mock("@/api/queries", () => ({
   useMyChats: () => ({ data: state.chats }),
   useChatAvailability: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   markChatSeen: vi.fn(),
+  useNotificationPreferences: () => ({ data: { emailMuted: [], emailAvailable: true, language: "en" } }),
+  useSetNotificationLanguage: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useUnreadNotificationCount: () => ({ data: 0 }),
 }));
 

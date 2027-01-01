@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Modules.Notifications.Application.Words;
 using Noetrum.Modules.Notifications.Data;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
+using Noetrum.Persistence;
 
 namespace Noetrum.Modules.Notifications.Application;
 
@@ -27,9 +29,13 @@ public sealed record NotificationPage(IReadOnlyList<NotificationDto> Items, Guid
 
 /// <param name="EmailMuted">Kinds you don't want emailed. They still appear in the app.</param>
 /// <param name="EmailAvailable">Whether this installation sends email at all.</param>
-public sealed record NotificationPreferencesDto(IReadOnlyList<NotificationKind> EmailMuted, bool EmailAvailable);
+/// <param name="Language">The language your notifications and emails are written in, such as <c>de</c>; null when none was set, which means English.</param>
+public sealed record NotificationPreferencesDto(IReadOnlyList<NotificationKind> EmailMuted, bool EmailAvailable, string? Language);
 
 public sealed record UpdateNotificationPreferencesRequest(IReadOnlyList<NotificationKind>? EmailMuted);
+
+/// <param name="Language"><c>en</c>, <c>es</c>, <c>de</c> or <c>fr</c>.</param>
+public sealed record SetNotificationLanguageRequest(string? Language);
 
 /// <summary>The signed-in person's own notifications and settings. Nobody can see or change anyone else's.</summary>
 public sealed partial class NotificationService(
@@ -106,8 +112,8 @@ public sealed partial class NotificationService(
     public async Task<NotificationPreferencesDto> GetPreferencesAsync(CancellationToken cancellationToken)
     {
         var me = await PersonIdAsync(cancellationToken);
-        var muted = me is null ? null : await db.Preferences.AsNoTracking().Where(p => p.PersonId == me).Select(p => p.MutedEmailKinds).SingleOrDefaultAsync(cancellationToken);
-        return new NotificationPreferencesDto(muted ?? [], options.CurrentValue.Email.Enabled);
+        var mine = me is null ? null : await db.Preferences.AsNoTracking().Where(p => p.PersonId == me).Select(p => new { p.MutedEmailKinds, p.Language }).SingleOrDefaultAsync(cancellationToken);
+        return new NotificationPreferencesDto(mine?.MutedEmailKinds ?? [], options.CurrentValue.Email.Enabled, mine?.Language);
     }
 
     /// <returns>Null when the caller has no person record (integrations) or a kind is unknown.</returns>
@@ -120,17 +126,51 @@ public sealed partial class NotificationService(
             return null;
         }
 
-        var preference = await db.Preferences.SingleOrDefaultAsync(p => p.PersonId == me, cancellationToken);
-        if (preference is null)
+        var preference = await ChangeAsync(me, p => p.MuteEmail(kinds), cancellationToken);
+        LogPreferencesChanged(logger, me, preference.MutedEmailKinds.Count);
+        return ToDto(preference);
+    }
+
+    /// <returns>Null when the caller has no person record (integrations) or the language isn't one of ours.</returns>
+    public async Task<NotificationPreferencesDto?> SetLanguageAsync(SetNotificationLanguageRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!NotificationWords.IsKnown(request.Language) || await PersonIdAsync(cancellationToken) is not { } me)
         {
-            preference = new NotificationPreference(me);
-            db.Preferences.Add(preference);
+            return null;
         }
 
-        preference.MuteEmail(kinds);
-        await db.SaveChangesAsync(cancellationToken);
-        LogPreferencesChanged(logger, me, preference.MutedEmailKinds.Count);
-        return new NotificationPreferencesDto(preference.MutedEmailKinds, options.CurrentValue.Email.Enabled);
+        var preference = await ChangeAsync(me, p => p.UseLanguage(request.Language), cancellationToken);
+        LogLanguageChanged(logger, me, request.Language);
+        return ToDto(preference);
+    }
+
+    private NotificationPreferencesDto ToDto(NotificationPreference preference) =>
+        new(preference.MutedEmailKinds, options.CurrentValue.Email.Enabled, preference.Language);
+
+    private async Task<NotificationPreference> ChangeAsync(Guid me, Action<NotificationPreference> change, CancellationToken cancellationToken)
+    {
+        for (var retried = false; ; retried = true)
+        {
+            var preference = await db.Preferences.SingleOrDefaultAsync(p => p.PersonId == me, cancellationToken);
+            if (preference is null)
+            {
+                preference = new NotificationPreference(me);
+                db.Preferences.Add(preference);
+            }
+
+            change(preference);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return preference;
+            }
+            catch (DbUpdateException ex) when (!retried && ex.IsUniqueViolation())
+            {
+                // Two tabs opened at once both add the person's first settings; the second changes what the first added.
+                db.ChangeTracker.Clear();
+            }
+        }
     }
 
     private async Task<Guid?> PersonIdAsync(CancellationToken cancellationToken) =>
@@ -138,4 +178,7 @@ public sealed partial class NotificationService(
 
     [LoggerMessage(EventId = 8200, Level = LogLevel.Information, Message = "Person {PersonId} now mutes {Count} email kinds")]
     private static partial void LogPreferencesChanged(ILogger logger, Guid personId, int count);
+
+    [LoggerMessage(EventId = 8201, Level = LogLevel.Information, Message = "Person {PersonId} now gets notifications in {Language}")]
+    private static partial void LogLanguageChanged(ILogger logger, Guid personId, string language);
 }
