@@ -47,6 +47,15 @@ internal static class NotificationText
             _ => $"{item.Number} was updated",
         };
 
+    /// <summary>To someone with messages they haven't seen, or a watcher.</summary>
+    public static string ChatEnded(NotificationKind kind, ItemFacts item, string reason) => kind switch
+    {
+        NotificationKind.Replied => $"You have new chat messages on {item.Number}",
+        NotificationKind.NoteAdded when reason == "Unanswered" => $"Nobody answered a chat on {item.Number}",
+        NotificationKind.NoteAdded => $"{item.Number} has chat messages nobody has seen",
+        _ => $"A chat on {item.Number} ended",
+    };
+
     private static string FileAdded(ItemFacts item, string actorName, bool isPublic) =>
         isPublic ? $"{actorName} added files to {item.Number}" : $"{actorName} added internal files to {item.Number}";
 

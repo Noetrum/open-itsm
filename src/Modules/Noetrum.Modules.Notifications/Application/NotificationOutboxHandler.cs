@@ -27,7 +27,7 @@ internal sealed partial class NotificationOutboxHandler(
     private static readonly HashSet<string> Handled = new(StringComparer.Ordinal)
     {
         WorkItemEvents.Created, WorkItemEvents.Updated, WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded,
-        WorkItemEvents.AttachmentAdded, WorkItemEvents.WatcherAdded,
+        WorkItemEvents.AttachmentAdded, WorkItemEvents.WatcherAdded, WorkItemEvents.ChatEnded,
         SlaEvents.Warning, SlaEvents.Breached, AutomationEvents.Notify,
         WorkItemEvents.ApprovalRequested, WorkItemEvents.ApprovalDecided, WorkItemEvents.ApprovalCompleted, WorkItemEvents.ApprovalReminder,
     };
@@ -35,7 +35,7 @@ internal sealed partial class NotificationOutboxHandler(
     /// <summary>Events that watchers may hear about.</summary>
     private static readonly HashSet<string> Watched = new(StringComparer.Ordinal)
     {
-        WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded, WorkItemEvents.AttachmentAdded, WorkItemEvents.WatcherAdded,
+        WorkItemEvents.StateChanged, WorkItemEvents.NoteAdded, WorkItemEvents.AttachmentAdded, WorkItemEvents.WatcherAdded, WorkItemEvents.ChatEnded,
     };
 
     public bool CanHandle(string eventType) => Handled.Contains(eventType);
@@ -50,6 +50,11 @@ internal sealed partial class NotificationOutboxHandler(
         }
 
         if (await workItems.GetAsync(workItemId, cancellationToken) is not { } snapshot)
+        {
+            return;
+        }
+
+        if (evt.Note is { InChat: true })
         {
             return;
         }
@@ -94,7 +99,7 @@ internal sealed partial class NotificationOutboxHandler(
             planned,
             evt.ActorId,
             (id, recipient, actorName, now) => new Notification(id, recipient.RecipientId, recipient.Kind, item.Id, item.Number,
-                NotificationText.Summary(recipient.Kind, item, byRule ? "Automation" : actorName, groupName, publicNote || evt.File?.IsPublic == true, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status, watched),
+                evt.Chat is { } chat ? NotificationText.ChatEnded(recipient.Kind, item, chat.Reason) : NotificationText.Summary(recipient.Kind, item, byRule ? "Automation" : actorName, groupName, publicNote || evt.File?.IsPublic == true, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status, watched),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
                 asksForRating && recipient.Kind == NotificationKind.Resolved ? NotificationText.RatingRequest
                     : shownText is null ? null : NotificationText.Excerpt(shownText),
@@ -164,6 +169,9 @@ internal sealed partial class NotificationOutboxHandler(
         var file = message.Type == WorkItemEvents.AttachmentAdded
             ? new FileFacts(ReadText(payload["visibility"]) == "Public", payload["withMessage"] is JsonValue w && w.TryGetValue<bool>(out var withMessage) && withMessage)
             : null;
+        // The rest of the note is read later; a chat's messages aren't announced one by one.
+        var chatNote = message.Type == WorkItemEvents.NoteAdded && ReadGuid(payload["chatId"]) is not null ? new NoteFacts(noteId!.Value, IsPublic: true, actor, string.Empty, InChat: true) : null;
+        var chat = message.Type == WorkItemEvents.ChatEnded ? new ChatFacts(ReadText(payload["reason"]) ?? string.Empty, ReadFlag(payload["unseenByRequester"]), ReadFlag(payload["unseenByTeam"])) : null;
         var newWatcher = message.Type == WorkItemEvents.WatcherAdded ? ReadGuid(payload["personId"]) : null;
         AutomationNotice? notice = null;
         if (message.Type == AutomationEvents.Notify)
@@ -196,11 +204,13 @@ internal sealed partial class NotificationOutboxHandler(
             approval = new ApprovalFacts(status, approvers, ReadGuid(payload["requestedById"]));
         }
 
-        evt = new EventFacts(message.Type, actor, changed, category, Note: null, timer, notice, approval, file, newWatcher);
+        evt = new EventFacts(message.Type, actor, changed, category, chatNote, timer, notice, approval, file, newWatcher, chat);
         return true;
     }
 
     private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
+
+    private static bool ReadFlag(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;
 
     private static string? ReadText(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 

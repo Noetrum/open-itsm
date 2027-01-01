@@ -16,6 +16,9 @@ public static class WorkItemEvents
     /// <summary>Someone was added as a watcher by another person. Internal: not offered to integrations.</summary>
     public const string WatcherAdded = "workitem.watcher_added";
 
+    /// <summary>A live chat ended. Internal: not offered to integrations.</summary>
+    public const string ChatEnded = "workitem.chat_ended";
+
     public const string ApprovalRequested = "workitem.approval_requested";
     public const string ApprovalDecided = "workitem.approval_decided";
     public const string ApprovalCompleted = "workitem.approval_completed";
@@ -36,7 +39,15 @@ public static class WorkItemEvents
     /// <param name="Id">The work item.</param>
     /// <param name="Visibility"><c>Public</c> or <c>Internal</c>.</param>
     /// <param name="AuthorId">The person who wrote it; null when automation did.</param>
-    public sealed record NoteAddedPayload(Guid Id, Guid NoteId, string TypeKey, string Visibility, Guid? AuthorId, EventCause? Cause = null);
+    /// <param name="ChatId">The live chat it was a message in, if any. People hear about a chat once, when it ends.</param>
+    public sealed record NoteAddedPayload(Guid Id, Guid NoteId, string TypeKey, string Visibility, Guid? AuthorId, EventCause? Cause = null, Guid? ChatId = null);
+
+    /// <param name="Id">The work item.</param>
+    /// <param name="Reason">Why: <c>Finished</c>, <c>Unanswered</c>, <c>RequesterLeft</c> or <c>TicketClosed</c>.</param>
+    /// <param name="UnseenByRequester">The requester hasn't seen all the team's messages.</param>
+    /// <param name="UnseenByTeam">Nobody of the team has seen all the requester's messages.</param>
+    /// <param name="ActorId">Who ended it; null when nobody did.</param>
+    public sealed record ChatEndedPayload(Guid Id, Guid ChatId, string TypeKey, string Reason, bool UnseenByRequester, bool UnseenByTeam, Guid? ActorId);
 
     /// <param name="Id">The work item.</param>
     /// <param name="Visibility"><c>Public</c> or <c>Internal</c>.</param>

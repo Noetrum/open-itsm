@@ -101,7 +101,7 @@ public sealed partial class WorkItemService
     {
         db.Notes.Add(note);
         db.EnqueueEvent(WorkItemEvents.NoteAdded,
-            new WorkItemEvents.NoteAddedPayload(note.WorkItemId, note.Id, typeKey, note.Visibility.ToString(), note.AuthorId, cause), note.CreatedAt);
+            new WorkItemEvents.NoteAddedPayload(note.WorkItemId, note.Id, typeKey, note.Visibility.ToString(), note.AuthorId, cause, note.ChatId), note.CreatedAt);
         await db.SaveChangesAsync(cancellationToken);
         LogNoteAdded(logger, note.WorkItemId, note.Id, note.Visibility);
 
@@ -349,7 +349,7 @@ public sealed partial class WorkItemService
         : new TimelineActorDto(TimelineActorKind.Person, id, "Unknown person", null);
 
     private static NoteDto ToNoteDto(Note note, JournalActors actors) =>
-        new(note.Id, note.WorkItemId, note.Body, note.Visibility, NoteAuthor(note, actors), note.CreatedAt);
+        new(note.Id, note.WorkItemId, note.Body, note.Visibility, NoteAuthor(note, actors), note.CreatedAt, note.ChatId);
 
     internal static string? ValidateNoteBody(string? body, Dictionary<string, List<string>> errors)
     {

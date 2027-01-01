@@ -589,6 +589,114 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("catalog_requests", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Chat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset?>("AgentSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("agent_seen_at");
+
+                    b.Property<int>("AgentSeenSequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("agent_seen_sequence");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("end_reason");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int>("LastSequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_sequence");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<DateTimeOffset>("RequesterSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requester_seen_at");
+
+                    b.Property<int>("RequesterSeenSequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("requester_seen_sequence");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("WaitingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("waiting_since");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chats");
+
+                    b.HasIndex("WorkItemId", "StartedAt")
+                        .HasDatabaseName("ix_chats_work_item_id_started_at");
+
+                    b.HasIndex(new[] { "RequesterId" }, "ix_chats_open_requester")
+                        .IsUnique()
+                        .HasDatabaseName("ix_chats_requester_id")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex(new[] { "WorkItemId" }, "ix_chats_open_work_item")
+                        .IsUnique()
+                        .HasDatabaseName("ix_chats_work_item_id")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("chats", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.ChatAvailability", b =>
+                {
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<DateTimeOffset>("Until")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("until");
+
+                    b.HasKey("PersonId")
+                        .HasName("pk_chat_availability");
+
+                    b.ToTable("chat_availability", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.ChatTeam", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.HasKey("GroupId")
+                        .HasName("pk_chat_teams");
+
+                    b.ToTable("chat_teams", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Dashboard", b =>
                 {
                     b.Property<Guid>("Id")
@@ -918,6 +1026,14 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasColumnType("character varying(32000)")
                         .HasColumnName("body");
 
+                    b.Property<Guid?>("ChatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chat_id");
+
+                    b.Property<int?>("ChatSequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("chat_sequence");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -945,6 +1061,11 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasDatabaseName("ix_notes_search_vector");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
+
+                    b.HasIndex("ChatId", "ChatSequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notes_chat_id_chat_sequence")
+                        .HasFilter("chat_id IS NOT NULL");
 
                     b.HasIndex("WorkItemId", "Id")
                         .HasDatabaseName("ix_notes_work_item_id_id");
@@ -2053,6 +2174,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .HasConstraintName("fk_catalog_requests_work_items_work_item_id");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Chat", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_chats_work_items_work_item_id");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Escalation", b =>
                 {
                     b.HasOne("Noetrum.Modules.ServiceDesk.Domain.EscalationDestination", null)
@@ -2098,6 +2229,12 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Note", b =>
                 {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.Chat", null)
+                        .WithMany()
+                        .HasForeignKey("ChatId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_notes_chats_chat_id");
+
                     b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
                         .WithMany()
                         .HasForeignKey("WorkItemId")

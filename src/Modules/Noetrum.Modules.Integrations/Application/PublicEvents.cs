@@ -22,7 +22,7 @@ public static class PublicEvents
         [WorkItemEvents.Created] = new(["id", "typeKey", "coreTypeKey"], WorkItems),
         [WorkItemEvents.Updated] = new(["id", "typeKey", "changedFields"], WorkItems),
         [WorkItemEvents.StateChanged] = new(["id", "typeKey", "fromStatus", "toStatus", "stateCategory"], WorkItems),
-        [WorkItemEvents.NoteAdded] = new(["id", "typeKey", "noteId", "visibility"], WorkItems),
+        [WorkItemEvents.NoteAdded] = new(["id", "typeKey", "noteId", "visibility", "chatId"], WorkItems),
 
         [WorkItemEvents.AttachmentAdded] = new(["id", "typeKey", "attachmentId", "visibility"], WorkItems),
 

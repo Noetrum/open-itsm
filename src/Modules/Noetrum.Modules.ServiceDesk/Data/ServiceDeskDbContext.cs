@@ -49,6 +49,12 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Dashboard> Dashboards => Set<Dashboard>();
 
+    public DbSet<Chat> Chats => Set<Chat>();
+
+    public DbSet<ChatTeam> ChatTeams => Set<ChatTeam>();
+
+    public DbSet<ChatAvailability> ChatAvailabilities => Set<ChatAvailability>();
+
     public DbSet<Release> Releases => Set<Release>();
 
     public DbSet<ReleaseChange> ReleaseChanges => Set<ReleaseChange>();
@@ -191,6 +197,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             // Ids are UUIDv7, so (work item, id) serves the journal newest first.
             note.HasIndex(n => new { n.WorkItemId, n.Id });
             note.HasOne<WorkItem>().WithMany().HasForeignKey(n => n.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+
+            // Chats go with their work item, as notes do. SQL Server refuses a second cascade to the same table.
+            note.HasOne<Chat>().WithMany().HasForeignKey(n => n.ChatId).OnDelete(DeleteBehavior.NoAction);
+            note.HasIndex(n => new { n.ChatId, n.ChatSequence }).IsUnique().HasFilter("chat_id IS NOT NULL");
         });
 
         modelBuilder.Entity<Attachment>(file =>
@@ -293,6 +303,35 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             dashboard.Property(d => d.Version).IsRowVersion();
             dashboard.HasIndex(d => d.OwnerId);
             dashboard.HasIndex(d => d.IsShared);
+        });
+
+        modelBuilder.Entity<Chat>(chat =>
+        {
+            chat.ToTable("chats");
+            chat.HasKey(c => c.Id);
+            chat.Property(c => c.Id).ValueGeneratedNever();
+            chat.Property(c => c.Status).HasConversion<string>().HasMaxLength(20);
+            chat.Property(c => c.EndReason).HasConversion<string>().HasMaxLength(20);
+
+            // One open chat for a work item, and one for a requester.
+            chat.HasIndex(c => c.WorkItemId, "ix_chats_open_work_item").IsUnique().HasFilter("ended_at IS NULL");
+            chat.HasIndex(c => c.RequesterId, "ix_chats_open_requester").IsUnique().HasFilter("ended_at IS NULL");
+            chat.HasIndex(c => new { c.WorkItemId, c.StartedAt });
+            chat.HasOne<WorkItem>().WithMany().HasForeignKey(c => c.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ChatTeam>(team =>
+        {
+            team.ToTable("chat_teams");
+            team.HasKey(t => t.GroupId);
+            team.Property(t => t.GroupId).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<ChatAvailability>(available =>
+        {
+            available.ToTable("chat_availability");
+            available.HasKey(a => a.PersonId);
+            available.Property(a => a.PersonId).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<Release>(release =>

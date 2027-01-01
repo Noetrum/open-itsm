@@ -33,6 +33,9 @@ public static partial class ServiceDeskModule
         services.AddSingleton(ServiceDeskSettings.AttachmentsPerItem);
         services.AddSingleton(ServiceDeskSettings.AllowWatchersWithoutAccess);
         services.AddSingleton(ServiceDeskSettings.DaysToAnswerSurveys);
+        services.AddSingleton(ServiceDeskSettings.Chats);
+        services.AddSingleton(ServiceDeskSettings.MinutesToAnswerChats);
+        services.AddSingleton(ServiceDeskSettings.MaxChatsPerAgent);
         services.TryAddScoped<IAttachmentStore, DatabaseAttachmentStore>();
         services.AddOptions<AttachmentOptions>()
             .BindConfiguration(AttachmentOptions.SectionName)
@@ -74,6 +77,13 @@ public static partial class ServiceDeskModule
         services.TryAddScoped<SavedReportService>();
         services.TryAddScoped<DashboardService>();
         services.TryAddScoped<ReleaseService>();
+        services.TryAddScoped<ChatService>();
+        services.TryAddScoped<ChatSweeper>();
+        services.AddOptions<LiveChatOptions>()
+            .BindConfiguration(LiveChatOptions.SectionName)
+            .Validate(o => o.IsValid(), "LiveChat:PollInterval must be 1 second to 5 minutes.")
+            .ValidateOnStart();
+        services.AddHostedService<ChatSweepScheduler>();
         services.AddOptions<AlertOptions>()
             .BindConfiguration(AlertOptions.SectionName)
             .Validate(o => o.IsValid(), "Alerts:MaxIncidentsPerHour must be 0 (off) to 1000.")
@@ -324,6 +334,7 @@ public static partial class ServiceDeskModule
 
         MapSavedReports(api);
         MapReleases(api);
+        MapChat(api);
 
         var recurring = api.MapGroup("/recurring-tickets").WithTags("Recurring tickets");
 

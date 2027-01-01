@@ -216,7 +216,8 @@ public enum TimelineActorKind
 /// <param name="AutomationRule">Set when an automation rule acted.</param>
 public sealed record TimelineActorDto(TimelineActorKind Kind, Guid? PersonId, string DisplayName, string? AutomationRule);
 
-public sealed record NoteDto(Guid Id, Guid WorkItemId, string Body, NoteVisibility Visibility, TimelineActorDto Author, DateTimeOffset CreatedAt);
+/// <param name="ChatId">The chat it was a message in; null for ordinary notes.</param>
+public sealed record NoteDto(Guid Id, Guid WorkItemId, string Body, NoteVisibility Visibility, TimelineActorDto Author, DateTimeOffset CreatedAt, Guid? ChatId = null);
 
 /// <summary>A file on a work item. Download it from <c>/work-items/{id}/attachments/{attachmentId}</c>.</summary>
 /// <param name="Size">In bytes.</param>
