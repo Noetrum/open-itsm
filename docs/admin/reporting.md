@@ -10,6 +10,8 @@ At **Reports**, choose **New report**, then:
 - **Show**: the number of tickets, the mean time to resolve, the time spent or the mean rating.
 - **By**: a field such as team or type, or days, weeks or months. Counts can be split by a second field.
 - **Period**: how far back to look, and for counts whether tickets were created or resolved in it.
+- **As**: horizontal or vertical bars, a pie or a table; over time, bars, lines or a table. A pie needs parts that add up, so it's
+  offered for the number of tickets and the time spent, without a split.
 - **Which tickets**: the same conditions as in the ticket list.
 
 The preview follows each change. A saved report always shows current figures. **New dashboard** puts up to 12 saved reports on one page.
@@ -17,6 +19,9 @@ The preview follows each change. A saved report always shows current figures. **
 Only counts can be by assignee. Time to resolve, time spent and ratings never are, so they can't be used to compare people.
 
 A chart shows the 20 largest values of a field and the 5 largest of a split; the rest of a split is added up as **Other**.
+
+In charts by a field, the 8 largest values each have a color and smaller ones are gray; a pie adds those up as **Other**. Priorities and states
+always have the same color. A team or type can get another one when the figures change, so go by its name.
 
 ### Sharing
 

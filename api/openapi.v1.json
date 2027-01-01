@@ -27959,7 +27959,9 @@
           "Bars",
           "Lines",
           "Number",
-          "Table"
+          "Table",
+          "Columns",
+          "Pie"
         ]
       },
       "ReportInterval": {

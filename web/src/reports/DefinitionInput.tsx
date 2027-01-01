@@ -5,7 +5,7 @@ import { Select } from "@/components/ui/input";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { FormRow } from "@/forms/FormRow";
 import { FilterEditor } from "@/search/FilterEditor";
-import { fieldsFor, fits, intervals, measures, periods, settle, type Interval, type Measure } from "./savedReportModel";
+import { fieldsFor, fits, formsFor, intervals, measures, periods, settle, type Interval, type Measure } from "./savedReportModel";
 
 interface DefinitionInputProps {
   value: ReportDefinition;
@@ -105,9 +105,11 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
         {broken && (
           <FormRow id="report-form" label="As" message={errors["definition.form"]}>
             <Select id="report-form" value={value.form} onChange={(e) => change({ form: e.target.value as ReportDefinition["form"] })}>
-              <option value="Bars">Bars</option>
-              {value.interval && <option value="Lines">Lines</option>}
-              <option value="Table">Table</option>
+              {formsFor(value).map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
             </Select>
           </FormRow>
         )}

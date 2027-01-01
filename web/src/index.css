@@ -37,6 +37,15 @@
   --color-series-3: light-dark(#00b894, #00a888);
   --color-series-4: light-dark(#f2a600, #d28e05);
   --color-series-5: light-dark(#ee7fac, #e24d8b);
+  --color-series-6: light-dark(#008a17, #0aac23);
+  --color-series-7: light-dark(#6a4ce2, #9887ef);
+  --color-series-8: light-dark(#ec4647, #eb6263);
+  /* Priorities in order: the most urgent stands out most from the surface. */
+  --color-rank-1: light-dark(#0e3d7e, #cce3fd);
+  --color-rank-2: light-dark(#1757ac, #84b9f3);
+  --color-rank-3: light-dark(#257de0, #519ced);
+  --color-rank-4: light-dark(#519ced, #2370cd);
+  --color-rank-5: light-dark(#84b9f3, #1757ac);
   --radius-md: 0.5rem;
 }
 

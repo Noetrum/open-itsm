@@ -51,6 +51,24 @@ const maxIntervals = 62;
 /** Whether this many days at this interval can be shown, as the server limits it. */
 export const fits = (days: number, interval: Interval) => Math.floor(days / daysIn[interval]) <= maxIntervals;
 
+/** The forms a report that's broken down can have. Only what adds up can be a pie. */
+export function formsFor(report: ReportDefinition): readonly { key: ReportDefinition["form"]; label: string }[] {
+  if (report.interval) {
+    return [
+      { key: "Bars", label: "Bars" },
+      { key: "Lines", label: "Lines" },
+      { key: "Table", label: "Table" },
+    ];
+  }
+  const canBePie = !report.splitBy && (report.measure === "Tickets" || report.measure === "TimeSpent");
+  return [
+    { key: "Bars", label: "Horizontal bars" },
+    { key: "Columns", label: "Vertical bars" },
+    ...(canBePie ? [{ key: "Pie", label: "Pie" } as const] : []),
+    { key: "Table", label: "Table" },
+  ];
+}
+
 /** The closest definition that makes sense, after a change: a field the measure can't use goes, and the form follows. */
 export function settle(report: ReportDefinition): ReportDefinition {
   const fields = fieldsOf[report.measure];
@@ -65,7 +83,7 @@ export function settle(report: ReportDefinition): ReportDefinition {
   const broken = next.groupBy !== null || next.interval !== null;
   if (next.measure !== "Tickets" || !broken || next.splitBy === next.groupBy) next.splitBy = null;
   if (!broken) next.form = "Number";
-  else if (next.form === "Number" || (next.form === "Lines" && !next.interval)) next.form = "Bars";
+  else if (!formsFor(next).some((f) => f.key === next.form)) next.form = "Bars";
   return next;
 }
 
@@ -114,11 +132,94 @@ export function describeSharing({ audience, roles }: ReportSharing, roleNames: R
   return roles.map((r) => roleNames.get(r) ?? r).join(", ");
 }
 
-/** Colors in a fixed order; what's left over is gray. */
-const seriesColors = ["bg-series-1", "bg-series-2", "bg-series-3", "bg-series-4", "bg-series-5"] as const;
-const seriesStrokes = ["stroke-series-1", "stroke-series-2", "stroke-series-3", "stroke-series-4", "stroke-series-5"] as const;
-const isLeftOver = (series: ReportFigures["series"][number]) => series.isOther;
+/** A color for a bar and for a line. Whole class names, so the stylesheet has them. */
+export interface ChartColor {
+  bg: string;
+  stroke: string;
+}
 
-export const colorOf = (series: ReportFigures["series"][number], index: number) => (isLeftOver(series) ? "bg-muted-foreground/60" : (seriesColors[index] ?? "bg-muted-foreground/60"));
-export const strokeOf = (series: ReportFigures["series"][number], index: number) =>
-  isLeftOver(series) ? "stroke-muted-foreground/60" : (seriesStrokes[index] ?? "stroke-muted-foreground/60");
+const seriesColors: readonly ChartColor[] = [
+  { bg: "bg-series-1", stroke: "stroke-series-1" },
+  { bg: "bg-series-2", stroke: "stroke-series-2" },
+  { bg: "bg-series-3", stroke: "stroke-series-3" },
+  { bg: "bg-series-4", stroke: "stroke-series-4" },
+  { bg: "bg-series-5", stroke: "stroke-series-5" },
+  { bg: "bg-series-6", stroke: "stroke-series-6" },
+  { bg: "bg-series-7", stroke: "stroke-series-7" },
+  { bg: "bg-series-8", stroke: "stroke-series-8" },
+];
+const rankColors: readonly ChartColor[] = [
+  { bg: "bg-rank-1", stroke: "stroke-rank-1" },
+  { bg: "bg-rank-2", stroke: "stroke-rank-2" },
+  { bg: "bg-rank-3", stroke: "stroke-rank-3" },
+  { bg: "bg-rank-4", stroke: "stroke-rank-4" },
+  { bg: "bg-rank-5", stroke: "stroke-rank-5" },
+];
+const otherColor: ChartColor = { bg: "bg-muted-foreground/60", stroke: "stroke-muted-foreground/60" };
+const noValueColor: ChartColor = { bg: "bg-muted-foreground", stroke: "stroke-muted-foreground" };
+const states = ["New", "Active", "Pending", "Resolved", "Closed"];
+
+/** Colors in a fixed order; what's left over is gray. */
+export const colorOf = (series: ReportFigures["series"][number], index: number): ChartColor => (series.isOther ? otherColor : (seriesColors[index] ?? otherColor));
+
+/** What all series of a category add up to. */
+export const totalAt = (figures: ReportFigures, index: number) => figures.series.reduce((sum, s) => sum + (s.values[index] ?? 0), 0);
+
+/**
+ * A color for each category. Priorities and states always have the same one. Otherwise the largest values get one each,
+ * in reading order, and the rest are gray: there are no more colors that people can tell apart.
+ */
+export function categoryColors(figures: ReportFigures, groupBy: ReportDefinition["groupBy"]): ChartColor[] {
+  const largest = figures.categories
+    .map((c, i) => ({ c, i, value: totalAt(figures, i) }))
+    .filter(({ c }) => !c.isOther && c.key !== null)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, seriesColors.length)
+    .map(({ i }) => i)
+    .sort((a, b) => a - b);
+  return figures.categories.map((c, i) => {
+    if (c.isOther) return otherColor;
+    if (c.key === null) return noValueColor;
+    if (groupBy === "priority") return rankColors[Number(c.key) - 1] ?? otherColor;
+    return seriesColors[groupBy === "stateCategory" ? states.indexOf(c.key) : largest.indexOf(i)] ?? otherColor;
+  });
+}
+
+export interface BarPart {
+  key: string;
+  color: string;
+  size: string;
+}
+
+/** The parts of a stacked bar, each giving up the gap that follows it, so the whole stays as long as its total. */
+export function partsOf(figures: ReportFigures, index: number, max: number, color?: ChartColor): BarPart[] {
+  const parts = figures.series.map((series, n) => ({ series, color: color ?? colorOf(series, n), value: series.values[index] ?? 0 })).filter((p) => p.value > 0);
+  return parts.map((p, n) => ({ key: p.series.key ?? p.series.label, color: p.color.bg, size: `max(1px, calc(${(p.value / max) * 100}% - ${n < parts.length - 1 ? 2 : 0}px))` }));
+}
+
+export interface PieSlice {
+  category: Category;
+  color: ChartColor;
+  value: number;
+  /** Of the whole, from 0 to 1. */
+  share: number;
+  /** Where it starts, from 0 to 1. */
+  start: number;
+}
+
+/** The parts of a whole. Those without a color of their own are one slice, "Other". */
+export function slicesOf(figures: ReportFigures, groupBy: ReportDefinition["groupBy"]): PieSlice[] {
+  const colors = categoryColors(figures, groupBy);
+  const all = figures.categories.map((category, i) => ({ category, color: colors[i] ?? otherColor, value: totalAt(figures, i) })).filter((s) => s.value > 0);
+  const rest = all.filter((s) => s.color === otherColor);
+  const shown = all.filter((s) => s.color !== otherColor);
+  if (rest.length === 1) shown.push(...rest);
+  else if (rest.length > 1) shown.push({ category: { key: null, label: "Other", isOther: true, filter: null }, color: otherColor, value: rest.reduce((sum, s) => sum + s.value, 0) });
+  const whole = shown.reduce((sum, s) => sum + s.value, 0);
+  let start = 0;
+  return shown.map((s) => {
+    const slice = { ...s, share: s.value / whole, start };
+    start += slice.share;
+    return slice;
+  });
+}

@@ -1,7 +1,7 @@
-import { ciStatusName } from "@/workItems/fieldCatalog";
 import { Link } from "@tanstack/react-router";
 import { useTypesByKey, type ConfigurationItemListItem } from "@/api/queries";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CiStatusBadge } from "./CiStatusBadge";
 import { Clamped, FieldCell } from "@/listColumns/FieldCell";
 import { ciColumns, columnLabel, fieldColumns, isBuiltIn } from "@/listColumns/listColumns";
 import { useTypeName } from "@/workItems/useTypeNames";
@@ -13,12 +13,12 @@ const showDate = (iso: string | null) => (iso ? dateFormat.format(new Date(iso))
 
 const builtInCells: Readonly<Record<string, (item: ConfigurationItemListItem, typeName: (key: string) => string) => React.ReactNode>> = {
   name: (item) => (
-    <Link to="/cmdb/$id" params={{ id: item.id }} className="font-medium underline-offset-4 hover:underline">
+    <Link to="/cmdb/$id" params={{ id: item.id }} className="font-medium text-primary underline-offset-4 hover:underline">
       {item.name}
     </Link>
   ),
   typeKey: (item, typeName) => typeName(item.typeKey),
-  status: (item) => ciStatusName(item.status),
+  status: (item) => <CiStatusBadge status={item.status} />,
   updatedAt: (item) => showDate(item.updatedAt),
   lastSeenAt: (item) => showDate(item.lastSeenAt),
   ownerGroupId: (item) => item.ownerGroup?.name ?? "—",
