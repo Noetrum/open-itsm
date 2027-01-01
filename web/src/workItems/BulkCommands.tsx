@@ -1,8 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useBulkUpdateWorkItems, useMyWorkItemCommands, usePreviewWorkItemBulkUpdate, usePreviewWorkItemCommand, useRunWorkItemCommandOnMany, useTypes } from "@/api/queries";
+import type { Schemas } from "@/api/client";
+import { useBulkUpdateWorkItems, useMyWorkItemCommands, usePreviewWorkItemBulkUpdate, usePreviewWorkItemCommand, useRunWorkItemCommandOnMany, useTypes, useUndoWorkItemBulkRun, useWorkItemBulkRuns } from "@/api/queries";
 import { BulkCommandPanel } from "@/workItemCommands/BulkCommandPanel";
 
 interface BulkCommandsProps {
+  /** Whether they may undo, which takes the bulk update permission. */
+  canUndo: boolean;
   /** Sets fields chosen now on items of this type to begin with, instead of running a command. */
   updateType?: string;
   /** The ticked items. */
@@ -15,7 +18,7 @@ interface BulkCommandsProps {
 }
 
 /** Runs a command, or a one-off update, on many work items. */
-export function BulkCommands({ updateType, filter, search, ...panel }: BulkCommandsProps) {
+export function BulkCommands({ canUndo, updateType, filter, search, ...panel }: BulkCommandsProps) {
   const updating = updateType !== undefined;
   const commands = useMyWorkItemCommands({ enabled: !updating });
   const types = useTypes();
@@ -23,6 +26,8 @@ export function BulkCommands({ updateType, filter, search, ...panel }: BulkComma
   const runCommand = useRunWorkItemCommandOnMany();
   const previewUpdate = usePreviewWorkItemBulkUpdate();
   const runUpdate = useBulkUpdateWorkItems();
+  const runs = useWorkItemBulkRuns({ enabled: canUndo });
+  const undo = useUndoWorkItemBulkRun();
   const preview = updating ? previewUpdate : previewCommand;
   const run = updating ? runUpdate : runCommand;
   return (
@@ -53,24 +58,28 @@ export function BulkCommands({ updateType, filter, search, ...panel }: BulkComma
       }}
       run={{
         ...run,
-        data: run.data && {
-          ...run.data,
-          items: run.data.items.map((i) => ({
-            ...i,
-            label: i.number ? (
-              <Link to="/work-items/$id" params={{ id: i.id }} className="font-mono text-primary underline underline-offset-4">
-                {i.number}
-              </Link>
-            ) : (
-              "A work item you can't open"
-            ),
-          })),
-        },
+        data: run.data && labelled(run.data),
         start: ({ key, typeKey, patch, noteVisibility = "Internal" }, workItemIds, note, onSuccess) => {
           if (updating) runUpdate.mutate({ typeKey, workItemIds, patch, note, noteVisibility }, { onSuccess });
           else runCommand.mutate({ key, request: { workItemIds, note } }, { onSuccess });
         },
       }}
+      undo={canUndo ? { ...undo, data: undo.data && labelled(undo.data), start: (runId) => undo.mutate(runId), runs } : undefined}
     />
   );
 }
+
+/** The result with each item as a link. */
+const labelled = (result: Schemas["WorkItemCommandRunResult"]) => ({
+  ...result,
+  items: result.items.map((i) => ({
+    ...i,
+    label: i.number ? (
+      <Link to="/work-items/$id" params={{ id: i.id }} className="font-mono text-primary underline underline-offset-4">
+        {i.number}
+      </Link>
+    ) : (
+      "A work item you can't open"
+    ),
+  })),
+});

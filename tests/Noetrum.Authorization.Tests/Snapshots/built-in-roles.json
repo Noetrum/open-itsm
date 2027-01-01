@@ -218,6 +218,7 @@
       "cmdb.manage:All",
       "cmdb.read:All",
       "cmdb.read_history:All",
+      "cmdb.undo_any:All",
       "escalations.deliver:All",
       "events.read:All",
       "groups.manage:All",
@@ -252,6 +253,7 @@
       "workitems.read_internal:All",
       "workitems.remove_attachments:All",
       "workitems.schedule:All",
+      "workitems.undo_any:All",
       "workitems.update:All"
     ]
   }

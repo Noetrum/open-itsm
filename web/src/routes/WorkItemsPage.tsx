@@ -407,6 +407,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       {openBulk && (
         <BulkCommands
           key={`${openBulk} ${listKey}`}
+          canUndo={canBulkUpdate}
           updateType={openBulk === "update" ? criteria.coreType || "work_item" : undefined}
           selected={ticked}
           filter={filter}

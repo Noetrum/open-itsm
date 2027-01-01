@@ -7,7 +7,7 @@ the order of work inside a phase can change.
 **Current status:** Phases 0 to 2 (foundation, incidents, knowledge and CMDB core) are complete, and the features of
 Phases 3 (service catalog, problems and changes) and 4 (reporting and connectors) are built. Phase 3's remaining
 accessibility checks come before the first release. Most of Phase 5 (discovery) and Phase 6 (SQL Server) is built; each
-lists what's still to come. Phase 7 (everyday service desk features) is next.
+lists what's still to come. Phase 7 (everyday service desk features) is built, and Phase 8 (larger features) is next.
 
 ## Principles
 
@@ -357,7 +357,7 @@ What people expect of a service desk from the first day, in the order planned.
 - **Recurring tickets** (built) on a schedule, such as monthly checks.
 - **Time tracking** (built) on tickets, with totals for reporting.
 - **All fields on a configuration item's page** (built): it shows every field its edit page has, also those without a value.
-- **Undo for bulk updates** of tickets and configuration items. Each run is kept as one transaction, with the values it
+- **Undo for bulk updates** (built) of tickets and configuration items. Each run is kept as one transaction, with the values it
   replaced. People with the bulk update permission can undo their own, and administrators anyone's. Values that
   have changed again since are left as they are and listed as skipped. Saved commands run on many items can be undone too.
 

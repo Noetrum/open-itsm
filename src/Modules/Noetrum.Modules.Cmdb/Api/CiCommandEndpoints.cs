@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Noetrum.Modules.Cmdb.Application;
+using Noetrum.Persistence.BulkRuns;
 using Noetrum.SharedKernel.Concurrency;
 using static Noetrum.Modules.Cmdb.Api.CmdbEndpoints;
 
@@ -98,6 +99,15 @@ internal static class CiCommandEndpoints
         string key, RunCiCommandRequest request, CmdbService service, CancellationToken cancellationToken)
     {
         var result = await service.RunCommandOnManyAsync(key, request, cancellationToken);
+        return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<CiCommandRunResult>>(result.Error);
+    }
+
+    public static async Task<Ok<IReadOnlyList<BulkRunDto>>> ListRuns(CmdbService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListRunsAsync(cancellationToken));
+
+    public static async Task<Results<Ok<CiCommandRunResult>, ValidationProblem, ProblemHttpResult>> UndoRun(Guid runId, CmdbService service, CancellationToken cancellationToken)
+    {
+        var result = await service.UndoRunAsync(runId, cancellationToken);
         return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<CiCommandRunResult>>(result.Error);
     }
 }

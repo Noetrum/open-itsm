@@ -1167,6 +1167,17 @@ on everything the search matches, without defining a command first.
   [system settings](#system-settings)).
 - Unlike a command, it can also set the title or name and the description. A work item patch can be up to 64,000 characters of JSON.
 
+Bulk updates, and commands run on many items, can be undone for 30 days:
+
+- The result has a `runId` when it changed something. `GET /api/v1/work-items/bulk-runs` lists your runs, newest first, and
+  `POST /api/v1/work-items/bulk-runs/{runId}/undo` undoes one. Configuration items have the same under `/api/v1/cmdb/items/bulk-runs`.
+- Each item gets back the values the run replaced, including those its rules changed along with it. Fields that were changed again since
+  stay as they are and are named in the result. A ticket's group and assignee are put back together or not at all. Notes stay.
+- Undoing is an edit by you, item by item, with your access, the rules and the lifecycle. Items that refuse, such as a ticket whose
+  status can't go back, are skipped with the reason, and undoing the run again tries only those.
+- It needs the same permissions as a bulk update, and reaches only your own runs. `workitems.undo_any` and `cmdb.undo_any`, which
+  only System Administrators have, reach everyone's.
+
 ## Reports
 
 `GET /api/v1/reports/work-items?days=30&coreType=incident` (`reports.read`) returns dashboard counts:

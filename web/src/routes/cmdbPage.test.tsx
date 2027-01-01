@@ -29,6 +29,8 @@ vi.mock("@/api/queries", async () => {
     useMyCiCommands: () => ({ data: [{ key: "retire", typeKey: "server", name: "Retire", patch: { status: "Retired" }, roles: [] }] }),
     usePreviewCiCommand: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(preview)) }),
     usePreviewCiBulkUpdate: () => useMutation({ mutationFn: (args: unknown) => (state.previewed(args), Promise.resolve(preview)) }),
+    useCiBulkRuns: () => ({ data: [], isError: false }),
+    useUndoCiBulkRun: () => useMutation({ mutationFn: () => Promise.resolve(result) }),
     useBulkUpdateCis: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useRunCiCommandOnMany: () => useMutation({ mutationFn: (args: unknown) => (state.ran(args), Promise.resolve(result)) }),
     useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission })) } }),

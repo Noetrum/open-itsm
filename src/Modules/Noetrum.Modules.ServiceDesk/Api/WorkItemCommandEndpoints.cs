@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Application;
+using Noetrum.Persistence.BulkRuns;
 using Noetrum.SharedKernel.Concurrency;
 using static Noetrum.Modules.ServiceDesk.Api.WorkItemEndpoints;
 
@@ -54,6 +55,15 @@ internal static class WorkItemCommandEndpoints
         WorkItemBulkUpdateRequest request, WorkItemCommandRunner runner, CancellationToken cancellationToken)
     {
         var result = await runner.BulkUpdateAsync(request, cancellationToken);
+        return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<WorkItemCommandRunResult>>(result.Error ?? WorkItemError.NotFound);
+    }
+
+    public static async Task<Ok<IReadOnlyList<BulkRunDto>>> ListRuns(WorkItemService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListRunsAsync(cancellationToken));
+
+    public static async Task<Results<Ok<WorkItemCommandRunResult>, ValidationProblem, ProblemHttpResult>> UndoRun(Guid runId, WorkItemService service, CancellationToken cancellationToken)
+    {
+        var result = await service.UndoRunAsync(runId, cancellationToken);
         return result.Value is { } run ? TypedResults.Ok(run) : ToProblem<Ok<WorkItemCommandRunResult>>(result.Error ?? WorkItemError.NotFound);
     }
 

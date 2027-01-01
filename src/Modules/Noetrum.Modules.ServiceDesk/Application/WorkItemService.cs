@@ -460,8 +460,19 @@ public sealed partial class WorkItemService(
     /// <paramref name="actor"/> limits assignment changes to the caller's scope; automation passes <c>null</c>
     /// because it acts for the administrator who configured it. Everything else is validated either way.
     /// </summary>
-    internal async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
-        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken)
+    internal Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
+        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, CancellationToken cancellationToken) =>
+        UpdateCoreAsync(item, patch, expectedVersion, actor, cause, EditExtras.None, cancellationToken);
+
+    /// <param name="Saving">Called with the item's record before and after the edit, when it's about to be saved.</param>
+    /// <param name="AssignAutomatically">Whether a new group's automatic assignment picks someone. Undoing puts back who had it, even if that was nobody.</param>
+    private sealed record EditExtras(Action<JsonObject, JsonObject>? Saving = null, bool AssignAutomatically = true)
+    {
+        public static readonly EditExtras None = new();
+    }
+
+    private async Task<WorkItemResult<VersionedWorkItem>> UpdateCoreAsync(
+        WorkItem item, JsonObject patch, ulong expectedVersion, Actor? actor, EventCause? cause, EditExtras extras, CancellationToken cancellationToken)
     {
         var id = item.Id;
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -544,7 +555,7 @@ public sealed partial class WorkItemService(
             return Invalid(ruleErrors);
         }
 
-        if (item.AssignmentGroupId != db.Entry(item).Property(w => w.AssignmentGroupId).OriginalValue)
+        if (extras.AssignAutomatically && item.AssignmentGroupId != db.Entry(item).Property(w => w.AssignmentGroupId).OriginalValue)
         {
             await teamAssigner.AssignAsync(item, cancellationToken);
         }
@@ -577,6 +588,7 @@ public sealed partial class WorkItemService(
             await ApprovalGate.CancelPendingAsync(db, item, actor?.PersonId, now, cancellationToken);
         }
 
+        extras.Saving?.Invoke(previous, ToRecord(item));
         entry.Property(w => w.Version).OriginalValue = expectedVersion;
         try
         {

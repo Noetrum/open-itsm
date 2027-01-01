@@ -127,4 +127,23 @@ public sealed class TeamAssignmentTests : IClassFixture<PostgresFixture>, IDispo
         Assert.Equal(HttpStatusCode.NotFound, (await Manager.PutAsync($"{Teams}/pauses/{Guid.NewGuid()}", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await team.Ann.PutAsync("/api/v1/me/assignment-pause", new { until = DateTimeOffset.UtcNow.AddHours(-1) })).StatusCode);
     }
+
+    [Fact]
+    public async Task Undoing_a_bulk_move_puts_back_who_had_it_without_giving_it_to_someone_new()
+    {
+        _postgres.SkipIfUnavailable();
+        var (from, to) = (await TeamAsync(AssignmentMode.InTurn), await TeamAsync(AssignmentMode.InTurn));
+        var waiting = await PatchAsync((await RaiseAsync(from.Id)).Id, new { assigneeId = (Guid?)null });
+        var taken = await RaiseAsync(from.Id);
+
+        var run = await ReadAsync<WorkItemCommandRunResult>(await Manager.PostAsync(
+            $"{WorkItems}/bulk-update", new { typeKey = "incident", workItemIds = new[] { waiting.Id, taken.Id }, patch = new { assignmentGroupId = to.Id, assigneeId = (Guid?)null } }));
+        Assert.NotNull((await Manager.GetJsonAsync<WorkItemDto>($"{WorkItems}/{waiting.Id}")).Assignee);
+
+        Assert.Equal(2, (await ReadAsync<WorkItemCommandRunResult>(await Manager.PostAsync($"{WorkItems}/bulk-runs/{run.RunId}/undo", new { }))).Applied);
+        var back = await Manager.GetJsonAsync<WorkItemDto>($"{WorkItems}/{waiting.Id}");
+        Assert.Equal((from.Id, null), (back.AssignmentGroup!.Id, back.Assignee?.Id));
+        back = await Manager.GetJsonAsync<WorkItemDto>($"{WorkItems}/{taken.Id}");
+        Assert.Equal((from.Id, taken.Assignee!.Id), (back.AssignmentGroup!.Id, back.Assignee?.Id));
+    }
 }

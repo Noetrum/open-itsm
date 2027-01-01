@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Persistence;
+using Noetrum.Persistence.BulkRuns;
 using NpgsqlTypes;
 
 namespace Noetrum.Modules.Cmdb.Data;
@@ -39,6 +40,7 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasJsonbFunctions(Database.IsSqlServer());
+        modelBuilder.AddBulkRuns();
 
 
         modelBuilder.Entity<ConfigurationItem>(i =>

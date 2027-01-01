@@ -464,6 +464,19 @@ public static class ServiceDeskModule
             .RequirePermission(CorePermissions.WorkItemsUpdate)
             .RequirePermission(CorePermissions.WorkItemsBulkUpdate);
 
+        items.MapGet("/bulk-runs", WorkItemCommandEndpoints.ListRuns)
+            .WithName("ListWorkItemBulkRuns")
+            .WithSummary("Your bulk updates and commands run on many work items in the last 30 days, newest first, at most 50. Holders of workitems.undo_any see everyone's.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate)
+            .RequirePermission(CorePermissions.WorkItemsBulkUpdate);
+
+        items.MapPost("/bulk-runs/{runId:guid}/undo", WorkItemCommandEndpoints.UndoRun)
+            .WithName("UndoWorkItemBulkRun")
+            .WithSummary("Give the work items back the values a bulk update or command replaced, each as an edit by you. Values changed again since are left as they are. "
+                + "Items that refuse it are skipped and say why; repeat it to try those again. Notes stay.")
+            .RequirePermission(CorePermissions.WorkItemsUpdate)
+            .RequirePermission(CorePermissions.WorkItemsBulkUpdate);
+
         var catalog = api.MapGroup("/catalog").WithTags("Service catalog");
 
         catalog.MapGet("/", CatalogEndpoints.ListOffers)

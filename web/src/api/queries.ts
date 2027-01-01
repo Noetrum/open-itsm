@@ -521,6 +521,25 @@ export function useBulkUpdateWorkItems() {
   });
 }
 
+/** The bulk updates and commands that can be undone, newest first (needs workitems.bulk_update). */
+export function useWorkItemBulkRuns({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["work-items", "bulk-runs"],
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/api/v1/work-items/bulk-runs")),
+  });
+}
+
+/** Puts back what a bulk update or command changed (needs workitems.bulk_update). */
+export function useUndoWorkItemBulkRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (runId: string) => unwrap(await api.POST("/api/v1/work-items/bulk-runs/{runId}/undo", { params: { path: { runId } } })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+  });
+}
+
 /** Every command, for configuring them (needs metadata.manage). */
 export function useWorkItemCommands() {
   return useQuery({
@@ -1445,6 +1464,25 @@ export function useRunCiCommandOnMany() {
   return useMutation({
     mutationFn: async ({ key, itemIds }: { key: string; itemIds: string[] }) =>
       unwrap(await api.POST("/api/v1/cmdb/commands/{key}/run", { params: { path: { key } }, body: { itemIds } })),
+    // Also after a failure: some items may have changed before it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
+  });
+}
+
+/** The bulk updates and commands that can be undone, newest first (needs cmdb.bulk_update). */
+export function useCiBulkRuns({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["cmdb", "bulk-runs"],
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/api/v1/cmdb/items/bulk-runs")),
+  });
+}
+
+/** Puts back what a bulk update or command changed (needs cmdb.bulk_update). */
+export function useUndoCiBulkRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (runId: string) => unwrap(await api.POST("/api/v1/cmdb/items/bulk-runs/{runId}/undo", { params: { path: { runId } } })),
     // Also after a failure: some items may have changed before it.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["cmdb"] }),
   });

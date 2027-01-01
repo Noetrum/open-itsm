@@ -231,6 +231,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
       {openBulk && (
         <CiBulkCommands
           key={`${openBulk} ${listKey}`}
+          canUndo={canBulkUpdate}
           updateType={openBulk === "update" ? (type ?? "configuration_item") : undefined}
           selected={ticked}
           query={query}

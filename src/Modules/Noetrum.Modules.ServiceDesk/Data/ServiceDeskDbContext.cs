@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Design;
 using Noetrum.Modules.Metadata.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
 using Noetrum.Persistence;
+using Noetrum.Persistence.BulkRuns;
 using NpgsqlTypes;
 
 namespace Noetrum.Modules.ServiceDesk.Data;
@@ -76,6 +77,7 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
         modelBuilder.HasSequence<long>(NumberSequence);
         modelBuilder.HasJsonbFunctions(Database.IsSqlServer());
+        modelBuilder.AddBulkRuns();
 
 
         modelBuilder.Entity<WorkItem>(item =>

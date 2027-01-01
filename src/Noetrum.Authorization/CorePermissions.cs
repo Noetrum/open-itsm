@@ -12,6 +12,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsCreateOnBehalf = "workitems.create_on_behalf";
     public const string WorkItemsUpdate = "workitems.update";
     public const string WorkItemsBulkUpdate = "workitems.bulk_update";
+    public const string WorkItemsUndoAny = "workitems.undo_any";
     public const string WorkItemsComment = "workitems.comment";
     public const string WorkItemsAttach = "workitems.attach";
     public const string WorkItemsRemoveAttachments = "workitems.remove_attachments";
@@ -34,6 +35,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string CmdbRead = "cmdb.read";
     public const string CmdbManage = "cmdb.manage";
     public const string CmdbBulkUpdate = "cmdb.bulk_update";
+    public const string CmdbUndoAny = "cmdb.undo_any";
     public const string CmdbReadHistory = "cmdb.read_history";
     public const string CmdbDiscover = "cmdb.discover";
     public const string AgentsEnrol = "agents.enrol";
@@ -71,6 +73,7 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsCreateOnBehalf, "Create work items for another requester.", IsScoped: false),
         new(WorkItemsUpdate, "Edit work items.", IsScoped: true),
         new(WorkItemsBulkUpdate, "Set fields on many work items at once, without a command. Changes only items that workitems.update covers.", IsScoped: false),
+        new(WorkItemsUndoAny, "Undo other people's bulk updates of work items, not only your own. Also needs workitems.bulk_update, and changes only items that workitems.update covers.", IsScoped: false),
         new(WorkItemsComment, "Add notes to work items. Internal notes also need workitems.read_internal.", IsScoped: true),
         new(WorkItemsAttach, "Add files to work items, and remove your own. Internal files also need workitems.read_internal.", IsScoped: true),
         new(WorkItemsRemoveAttachments, "Remove files other people added to work items.", IsScoped: true),
@@ -93,6 +96,7 @@ public sealed class CorePermissions : IPermissionSource
         new(CmdbRead, "View configuration items, their relationships and the work items they're linked to.", IsScoped: false),
         new(CmdbManage, "Create, edit, retire and relate configuration items.", IsScoped: false),
         new(CmdbBulkUpdate, "Set fields on many configuration items at once, without a command. Also needs cmdb.manage.", IsScoped: false),
+        new(CmdbUndoAny, "Undo other people's bulk updates of configuration items, not only your own. Also needs cmdb.bulk_update.", IsScoped: false),
         new(CmdbReadHistory, "See who changed which fields of a configuration item, with the old and new values. Also needs cmdb.read.", IsScoped: false),
         new(CmdbDiscover, "Integrations only: report discovered devices, the software on them, and which of them are gone. Gives no access to other configuration items.", IsScoped: false),
         new(AgentsEnrol, "Integrations only: enrol device agents, each with a key that reports only its own device. For enrolment keys, which must hold nothing else.", IsScoped: false),

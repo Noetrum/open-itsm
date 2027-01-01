@@ -647,6 +647,79 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Noetrum.Persistence.BulkRuns.BulkRun", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("started_at");
+
+                    b.Property<byte[]>("StartedById")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("started_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bulk_runs");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_bulk_runs_started_at");
+
+                    b.ToTable("bulk_runs", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Persistence.BulkRuns.BulkRunChange", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("After")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("after");
+
+                    b.Property<string>("Before")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("before");
+
+                    b.Property<byte[]>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("item_id");
+
+                    b.Property<byte[]>("RunId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("undone_at");
+
+                    b.Property<byte[]>("UndoneById")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("undone_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bulk_run_changes");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_bulk_run_changes_run_id");
+
+                    b.ToTable("bulk_run_changes", "cmdb");
+                });
+
             modelBuilder.Entity("Noetrum.SharedKernel.Outbox.OutboxMessage", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -773,6 +846,16 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_work_item_links_configuration_items_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Persistence.BulkRuns.BulkRunChange", b =>
+                {
+                    b.HasOne("Noetrum.Persistence.BulkRuns.BulkRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bulk_run_changes_bulk_runs_run_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", b =>
