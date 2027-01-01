@@ -16,7 +16,7 @@ import { RuleForm } from "@/automation/RuleForm";
 import { RuleTester } from "@/automation/RuleTester";
 import { RunsTable } from "@/automation/RunsTable";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
@@ -94,7 +94,7 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
       </Card>
       {existing && (
         <div className="grid gap-3">
-          <h2 className="font-semibold">Runs</h2>
+          <CardTitle>Runs</CardTitle>
           <RunsTable runs={runs.data?.pages.flatMap((p) => p.items) ?? []} showRule={false} />
           {runs.hasNextPage && (
             <Button variant="outline" onClick={() => void runs.fetchNextPage()} disabled={runs.isFetchingNextPage}>

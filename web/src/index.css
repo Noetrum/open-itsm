@@ -25,6 +25,8 @@
   --color-primary-foreground: light-dark(oklch(0.99 0 0), oklch(0.16 0.02 268));
   --color-accent: light-dark(oklch(0.95 0.03 268), oklch(0.3 0.06 268));
   --color-accent-foreground: light-dark(oklch(0.38 0.15 268), oklch(0.88 0.06 268));
+  /* What a value is, as opposed to the value: field labels and card headings. */
+  --color-label: light-dark(oklch(0.38 0.15 268), oklch(0.88 0.06 268));
   --color-nav: light-dark(oklch(0.36 0.13 270), oklch(0.25 0.07 270));
   --color-nav-foreground: light-dark(oklch(0.97 0.01 270), oklch(0.95 0.01 270));
   --color-destructive: light-dark(oklch(0.52 0.2 27), oklch(0.72 0.16 25));
@@ -58,6 +60,15 @@
   .bg-nav :focus-visible { outline-color: var(--color-nav-foreground); }
   /* Focused by the app after navigation, to say where you are; not something to operate. */
   main:focus, h1[tabindex="-1"]:focus { outline: none; }
+}
+
+/* Lines between the values of components/ui/details.tsx, drawn by each on its bottom and right; the list's own border covers the outer ones. */
+@utility detail-list {
+  & > div { box-shadow: 1px 1px 0 0 var(--color-border); }
+  @media (width >= 40rem) {
+    /* Alone on its line, at the end or above a wide one: it takes the whole line, with its label as wide as the others'. */
+    &:is(.sm\:grid-cols-2) > div:nth-child(odd):not(.col-span-full):is(:last-child, :has(+ .col-span-full)) { grid-column: 1 / -1; grid-template-columns: 1fr 4fr; }
+  }
 }
 
 /* The arrow of components/ui/input.tsx's Select: one gray that stands out on both themes' surfaces. */

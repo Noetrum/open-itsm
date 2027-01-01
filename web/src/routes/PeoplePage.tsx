@@ -5,7 +5,7 @@ import { fieldErrors } from "@/api/problems";
 import { useMe, usePeopleSearch, usePerson } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { HelpLink } from "@/help/HelpLink";
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { SearchBox } from "@/workItems/SearchBox";
@@ -109,7 +109,7 @@ export function PersonPage({ id }: { id: string }) {
       {kind === "Person" && (
         <Card className="grid gap-3">
           <div>
-            <h2 className="font-medium">Manager</h2>
+            <CardTitle>Manager</CardTitle>
             <p className="text-xs text-muted-foreground">Asked to approve this person&apos;s requests when a catalog item needs their manager&apos;s approval.</p>
             {managerFromDirectory && (
               <p className="mt-1 text-xs text-muted-foreground">
@@ -126,7 +126,7 @@ export function PersonPage({ id }: { id: string }) {
         </Card>
       )}
       <Card className="grid gap-3">
-        <h2 className="font-medium">Groups</h2>
+        <CardTitle>Groups</CardTitle>
         {groups.length === 0 ? (
           <p className="text-sm">None.</p>
         ) : (

@@ -1,7 +1,7 @@
 import { ApiError } from "@/api/client";
 import { useChangeApproval, useWorkItemApprovals } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ApprovalCard } from "./ApprovalCard";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { t } from "@/i18n/i18n";
@@ -28,7 +28,7 @@ export function WorkItemApprovals({ workItemId, canRequest, hideWhenNone = false
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("Approval")}</h2>
+        <CardTitle>{t("Approval")}</CardTitle>
         {canRequest && !pending && !approved && (
           <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ action: "request" })}>
             {t("Request approval")}

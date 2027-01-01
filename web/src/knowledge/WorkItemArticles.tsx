@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useArticles, useLinkArticle, useWorkItemArticles, type ArticleSummary } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { SearchBox } from "@/workItems/SearchBox";
 import { statusLabel } from "./knowledgeModel";
 import { ErrorMessage, Loading } from "@/components/ui/states";
@@ -58,7 +58,7 @@ export function WorkItemArticles({ workItemId, canEdit, portal = false }: { work
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">{portal ? t("Articles that may help") : t("Knowledge")}</h2>
+        <CardTitle>{portal ? t("Articles that may help") : t("Knowledge")}</CardTitle>
         {editable && !adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
             {t("Add")}

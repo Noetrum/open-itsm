@@ -8,7 +8,7 @@ import { fieldErrors } from "@/api/problems";
 import { useDeleteSupplier, useMe, useSaveSupplier, useSuppliers, type Supplier } from "@/api/queries";
 import { canManageContracts } from "@/cmdb/agreementModel";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input, Textarea } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -41,7 +41,7 @@ function SupplierForm({ start, onDone }: { start?: Supplier; onDone: () => void 
   return (
     <Card>
       <form noValidate aria-label="Supplier" className="grid gap-4" onSubmit={submit} onChange={() => setDirty(true)}>
-        <h2 className="font-semibold">{start ? `Edit ${start.name}` : "New supplier"}</h2>
+        <CardTitle>{start ? `Edit ${start.name}` : "New supplier"}</CardTitle>
         <FormRow id="supplier-name" label="Name" required message={errors.name}>
           <Input id="supplier-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} {...invalidProps("supplier-name", errors.name)} />
         </FormRow>

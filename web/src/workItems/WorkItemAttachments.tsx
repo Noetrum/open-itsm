@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { downloadWorkItemAttachment, useAddWorkItemAttachments, useRemoveWorkItemAttachment, useWorkItemAttachments, type WorkItemAttachment } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +45,7 @@ export function WorkItemAttachments({ workItemId, canAttach, canAttachInternal }
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("Files")}</h2>
+        <CardTitle>{t("Files")}</CardTitle>
         {canAttach && (
           <div className="flex flex-wrap items-center gap-2">
             {canAttachInternal && (

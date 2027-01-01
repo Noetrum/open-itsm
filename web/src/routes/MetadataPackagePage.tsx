@@ -3,7 +3,7 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { exportMetadataPackage, useImportMetadataPackage, type ConfigurationPackage, type MetadataImportResult } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { canApply, countOutcomes, kindLabels, maxPackageBytes, missingSections, outcomeLabels, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
@@ -110,7 +110,7 @@ export function MetadataPackagePage() {
       </div>
 
       <Card className="grid gap-2">
-        <h2 className="font-medium">Export</h2>
+        <CardTitle>Export</CardTitle>
         <p className="text-sm text-muted-foreground">Download the configuration you can manage as a JSON file. Groups, people and webhooks are named by key, email address and name.</p>
         <div>
           <Button variant="outline" disabled={exporting} onClick={() => void runExport()}>
@@ -130,7 +130,7 @@ export function MetadataPackagePage() {
       </Card>
 
       <Card className="grid gap-2">
-        <h2 className="font-medium">Import</h2>
+        <CardTitle>Import</CardTitle>
         <p className="text-sm text-muted-foreground">
           The package is checked first and nothing changes until you import it. Imports only add: new entries, and new values and labels on existing lists. If
           anything else differs here, nothing is imported. Groups, people and webhooks the package names must already exist here.

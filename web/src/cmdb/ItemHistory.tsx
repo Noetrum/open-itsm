@@ -1,6 +1,6 @@
 import { useItemHistory } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import type { Field } from "@/forms/formRules";
 import { Timeline } from "@/workItems/Timeline";
@@ -10,7 +10,7 @@ export function ItemHistory({ id, fields }: { id: string; fields: readonly Field
   const history = useItemHistory(id);
   return (
     <Card className="grid gap-3">
-      <h2 className="font-semibold">History</h2>
+      <CardTitle>History</CardTitle>
       {history.isError ? (
         <ErrorMessage onRetry={() => void history.refetch()}>{history.error.message}</ErrorMessage>
       ) : history.isPending ? (

@@ -42,6 +42,7 @@ describe.each(["light", "dark"] as const)("%s theme contrast", (theme) => {
   it.each(surfaces)("keeps text and quiet text at 7:1 on %s", (surface) => {
     expect(contrast("foreground", surface, theme)).toBeGreaterThanOrEqual(7);
     expect(contrast("muted-foreground", surface, theme)).toBeGreaterThanOrEqual(7);
+    expect(contrast("label", surface, theme)).toBeGreaterThanOrEqual(7);
   });
 
   it.each(surfaces)("keeps links and errors at 4.5:1 on %s", (surface) => {

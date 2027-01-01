@@ -51,7 +51,7 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
         const result = fromDraft(draft);
         return (
           <fieldset key={keys[index]} className="grid gap-3 rounded-md border border-border p-3">
-            <legend className="px-1 text-sm font-medium">Action {n}</legend>
+            <legend className="px-1 text-sm font-semibold text-label">Action {n}</legend>
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 aria-label={`Action ${n} kind`}
@@ -179,7 +179,7 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
             {draft.kind === "Notify" && (
               <div className="grid gap-3">
                 <fieldset className="grid gap-1.5">
-                  <legend className="text-sm font-medium">Recipients</legend>
+                  <legend className="text-sm font-semibold text-label">Recipients</legend>
                   <div className="flex flex-wrap gap-4">
                     {notifyRecipients.map((r) => (
                       <label key={r.value} className="flex items-center gap-2 text-sm">

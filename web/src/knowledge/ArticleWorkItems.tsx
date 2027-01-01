@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useArticleWorkItems } from "@/api/queries";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 
 /** The work items an article helped with, among those the caller may read. */
@@ -8,7 +8,7 @@ export function ArticleWorkItems({ articleId }: { articleId: string }) {
   const items = useArticleWorkItems(articleId);
   return (
     <Card className="grid gap-3">
-      <h2 className="font-semibold">Linked work items</h2>
+      <CardTitle>Linked work items</CardTitle>
       {items.isError ? (
         <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
       ) : items.isPending ? (

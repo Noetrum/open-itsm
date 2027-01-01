@@ -110,7 +110,7 @@ export function SoftwarePage({ id }: { id: string }) {
         </p>
       </div>
       {versions.length > 0 && (
-        <label className="grid w-fit gap-1.5 text-sm font-medium">
+        <label className="grid w-fit gap-1.5 text-sm font-semibold text-label">
           Version
           {/* The prefix keeps an unknown version apart from any. */}
           <Select value={version === undefined ? "" : `v${version}`} onChange={(e) => setVersion(e.target.value === "" ? undefined : e.target.value.slice(1))}>

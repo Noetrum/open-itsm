@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useWorkItemRelease } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage } from "@/components/ui/states";
 import { formatWindow, releaseTone, statusName } from "./releaseModel";
 
@@ -12,7 +12,7 @@ export function WorkItemRelease({ workItemId }: { workItemId: string }) {
   if (!found.isError && !release) return null;
   return (
     <Card className="grid gap-2">
-      <h2 className="font-semibold">Release</h2>
+      <CardTitle>Release</CardTitle>
       {release ? (
         <p className="text-sm">
           <Link to="/releases/$id" params={{ id: release.id }} className="text-primary underline-offset-4 hover:underline">

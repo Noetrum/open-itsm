@@ -29,7 +29,7 @@ export function SharingInput({ value, error, onChange }: SharingInputProps) {
       </FormRow>
       {value.audience === "Roles" && (
         <fieldset className="grid gap-1.5">
-          <legend className="mb-1 text-sm font-medium">Roles</legend>
+          <legend className="mb-1 text-sm font-semibold text-label">Roles</legend>
           {roles.isPending && <Loading />}
           {choices.map((r) => (
             <label key={r.key} className="flex items-center gap-2 text-sm">

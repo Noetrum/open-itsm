@@ -3,7 +3,7 @@ import type { WorkItem } from "@/api/client";
 import { useCancelEscalation, useEscalate, useEscalationDestinations, useEscalations, type Escalation } from "@/api/queries";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorMessage } from "@/components/ui/states";
@@ -48,7 +48,7 @@ export function WorkItemEscalations({ item, canEscalate }: WorkItemEscalationsPr
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Escalations</h2>
+        <CardTitle>Escalations</CardTitle>
         {canSend && !sending && (
           <Button size="sm" variant="outline" onClick={() => setSending(true)}>
             Escalate

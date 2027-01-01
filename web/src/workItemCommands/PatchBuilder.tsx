@@ -68,7 +68,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
   const unused = fields.filter((f) => !rows.some((r) => r.path === f.path));
   return (
     <fieldset className="grid gap-2 text-sm">
-      <legend className="mb-1.5">Fields to set</legend>
+      <legend className="mb-1.5 font-semibold text-label">Fields to set</legend>
       {type.isError && (
         <ErrorMessage onRetry={() => void type.refetch()}>{type.error.message}</ErrorMessage>
       )}

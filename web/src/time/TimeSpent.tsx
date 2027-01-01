@@ -1,12 +1,12 @@
 import type { WorkItemReport } from "@/api/queries";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { formatDuration } from "./duration";
 
 function Bars({ title, rows }: { title: string; rows: { key: string; label: string; minutes: number }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.minutes));
   return (
     <Card className="grid content-start gap-3">
-      <h2 className="font-semibold">{title}</h2>
+      <CardTitle>{title}</CardTitle>
       <ul className="grid gap-2">
         {rows.map((r) => (
           <li key={r.key} className="grid grid-cols-[9rem_1fr_6rem] items-center gap-2 text-sm">

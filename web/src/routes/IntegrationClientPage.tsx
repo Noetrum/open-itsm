@@ -24,7 +24,7 @@ import {
 } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -68,7 +68,7 @@ function DetailsCard({ client, etag }: { client: IntegrationClient; etag: string
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-medium">Details</h2>
+        <CardTitle>Details</CardTitle>
         {client.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}
       </div>
       <form
@@ -135,7 +135,7 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-medium">Permissions</h2>
+      <CardTitle>Permissions</CardTitle>
       <p className="text-sm text-muted-foreground">Held at scope All. Privileged permissions also need roles.assign_privileged to grant.</p>
       {!canAssign ? (
         <p className="text-sm">
@@ -200,7 +200,7 @@ function NetworksCard({ clientId }: { clientId: string }) {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-medium">Allowed networks</h2>
+      <CardTitle>Allowed networks</CardTitle>
       <p className="text-sm text-muted-foreground">Addresses the client may call from. A client with none is rejected.</p>
       {networks.isPending ? (
         <Loading />
@@ -294,7 +294,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-medium">API keys</h2>
+      <CardTitle>API keys</CardTitle>
       <p className="text-sm text-muted-foreground">
         For systems that can&apos;t use OAuth. Send as <code>Authorization: Bearer nk_…</code>. Keys expire within {maxKeyLifetimeDays} days.
       </p>
@@ -447,7 +447,7 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-medium">Enrolled devices</h2>
+      <CardTitle>Enrolled devices</CardTitle>
       <p className="text-sm text-muted-foreground">
         Devices whose agents enrolled with a key limited to <code>agents.enrol</code>. Each reports only itself, with a key of its own.
       </p>

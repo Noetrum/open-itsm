@@ -10,7 +10,7 @@ import { useDeleteLicence, useLicence, useLicences, useMe, useSaveLicence, useSo
 import { canManageLicences, ownedLabel, summarizeLicence } from "@/cmdb/licenceModel";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input, Textarea } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -376,7 +376,7 @@ export function LicencePage({ id }: { id: string }) {
       </Card>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="grid gap-3">
-          <h2 className="font-semibold">Programs it covers</h2>
+          <CardTitle>Programs it covers</CardTitle>
           {l.products.length === 0 ? (
             <p className="text-sm text-muted-foreground">None yet, so nothing is counted.</p>
           ) : (
@@ -393,7 +393,7 @@ export function LicencePage({ id }: { id: string }) {
           )}
         </Card>
         <Card className="grid gap-3">
-          <h2 className="font-semibold">Purchases</h2>
+          <CardTitle>Purchases</CardTitle>
           {l.purchases.length === 0 ? (
             <p className="text-sm text-muted-foreground">None recorded.</p>
           ) : (
@@ -422,7 +422,7 @@ export function LicencePage({ id }: { id: string }) {
       </div>
       {l.notes && (
         <Card className="grid gap-2">
-          <h2 className="font-semibold">Notes</h2>
+          <CardTitle>Notes</CardTitle>
           <p className="text-sm whitespace-pre-wrap">{l.notes}</p>
         </Card>
       )}

@@ -6,7 +6,7 @@ import { useDeleteRule, useOwnRules, useRule, useSaveRule } from "@/api/configur
 import { fieldErrors } from "@/api/problems";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
 import { useTypeName } from "@/workItems/useTypeNames";
@@ -75,9 +75,9 @@ export function RulesSection({ type }: { type: ResolvedType }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">
+        <CardTitle>
           Rules <HelpLink topic="rules" />
-        </h2>
+        </CardTitle>
         {canManage && !editing && (
           <Button size="sm" onClick={() => start({ mode: "new" })}>
             Add rule

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Schemas } from "@/api/client";
 import type { AutomationRuleRequest } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sampleRecord, scheduleTrigger, triggerOptions } from "./ruleModel";
@@ -58,7 +58,7 @@ export function RuleTester({ draft, initialStatus, testing, result, error, onTes
 
   return (
     <Card className="grid gap-4">
-      <h2 className="font-semibold">Test with a sample</h2>
+      <CardTitle>Test with a sample</CardTitle>
       <div className="grid gap-1.5">
         <Label htmlFor="test-record">Sample record</Label>
         <Textarea id="test-record" className="min-h-40 font-mono text-xs" value={record} onChange={(e) => setRecord(e.target.value)} />

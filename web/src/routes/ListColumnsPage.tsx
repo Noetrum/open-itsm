@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useChooseDefaultListColumns, useListColumns, useTypes, type ListKind } from "@/api/queries";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { HelpLink } from "@/help/HelpLink";
 import { ColumnsPanel } from "@/listColumns/ColumnsMenu";
@@ -53,7 +53,7 @@ function DefaultColumns({ title, list, family, set, saved }: DefaultColumnsProps
 
   return (
     <Card role="group" aria-label={title} className="grid gap-3">
-      <h2 className="font-semibold">{title}</h2>
+      <CardTitle>{title}</CardTitle>
       <ColumnsPanel
         set={set}
         columns={columns}

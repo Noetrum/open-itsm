@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fieldErrors } from "@/api/problems";
 import { markChatSeen, useAddNote, useChatAction, useRefreshTimeline, useWorkItemChat, type WorkItemChat } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/dates";
@@ -106,7 +106,7 @@ export function ChatPanel({ workItemId, onDraftChange }: { workItemId: string; o
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("Live chat")}</h2>
+        <CardTitle>{t("Live chat")}</CardTitle>
         {canAnswer && (
           <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ action: "accept" })}>
             {t("Answer")}

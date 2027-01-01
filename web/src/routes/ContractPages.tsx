@@ -11,7 +11,8 @@ import { AgreementTable } from "@/cmdb/AgreementTable";
 import { canManageContracts, formatAmount, kinds, statuses, statusLabel } from "@/cmdb/agreementModel";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Detail, DetailList } from "@/components/ui/details";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -355,17 +356,16 @@ export function ContractPage({ id }: { id: string }) {
       {remove.error && <ErrorMessage>{remove.error.message}</ErrorMessage>}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          <DetailList>
             {facts.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd>{value}</dd>
-              </div>
+              <Detail key={label} label={label}>
+                {value}
+              </Detail>
             ))}
-          </dl>
+          </DetailList>
         </Card>
         <Card className="grid gap-3">
-          <h2 className="font-semibold">Configuration items</h2>
+          <CardTitle>Configuration items</CardTitle>
           {a.items.length === 0 ? (
             <p className="text-sm text-muted-foreground">None linked.</p>
           ) : (
@@ -383,7 +383,7 @@ export function ContractPage({ id }: { id: string }) {
       </div>
       {a.notes && (
         <Card className="grid gap-2">
-          <h2 className="font-semibold">Notes</h2>
+          <CardTitle>Notes</CardTitle>
           <p className="text-sm whitespace-pre-wrap">{a.notes}</p>
         </Card>
       )}

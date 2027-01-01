@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { fieldErrors } from "@/api/problems";
 import { useChangeWorkItemTime, useWorkItemTime } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ErrorMessage } from "@/components/ui/states";
 import { FormRow } from "@/forms/FormRow";
@@ -68,7 +68,7 @@ export function WorkItemTime({ workItemId }: { workItemId: string }) {
   return (
     <Card className="grid gap-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Time</h2>
+        <CardTitle>Time</CardTitle>
         {totalMinutes !== null && totalMinutes > 0 && <span className="text-sm font-medium tabular-nums">{formatDuration(totalMinutes)}</span>}
       </div>
       {entries && entries.length > 0 && (

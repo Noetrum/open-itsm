@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useFulfilment, type Fulfilment, type FulfilmentStepStatus } from "@/api/catalog";
 import { CatalogAnswers } from "@/catalog/CatalogAnswers";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { t } from "@/i18n/i18n";
 
 const states: Record<FulfilmentStepStatus, { label: string; tone: BadgeTone }> = {
@@ -66,7 +66,7 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
     <>
       {isTask && (
         <Card className="grid gap-3">
-          <h2 className="flex flex-wrap items-center gap-2 font-semibold">
+          <CardTitle>
             <span>{t("Part of")}</span>
             {request.canRead ? (
               <Link to={portal ? "/portal/requests/$id" : "/work-items/$id"} params={{ id: request.id }} className={linkStyle}>
@@ -76,7 +76,7 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
               <span className="font-mono">{request.number}</span>
             )}
             <span>{request.title}</span>
-          </h2>
+          </CardTitle>
           <p className="text-sm text-muted-foreground">
             {request.requestedFor && request.requestedFor.id !== request.requester.id
               ? t("Requested by {name} for {other}", { name: request.requester.displayName, other: request.requestedFor.displayName })
@@ -87,12 +87,12 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
         </Card>
       )}
       <Card className="grid gap-3">
-        <h2 className="flex flex-wrap items-center gap-2 font-semibold">
+        <CardTitle>
           {t("Tasks")}
           <span className="text-sm font-normal text-muted-foreground">
             {t("{done} of {total} done", { done, total: steps.length })}
           </span>
-        </h2>
+        </CardTitle>
         <Steps steps={steps} currentId={workItemId} portal={portal} />
       </Card>
     </>

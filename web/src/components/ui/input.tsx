@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef, InputHTMLAttributes, SelectHTMLAttributes }
 import { cn } from "@/lib/utils";
 
 const field =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal shadow-xs outline-none transition-colors hover:border-primary focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/60 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none";
+  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal text-foreground shadow-xs outline-none transition-colors hover:border-primary focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/60 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive disabled:cursor-not-allowed disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(field, "h-9", className)} {...props} />;
