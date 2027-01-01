@@ -70,7 +70,7 @@ export function fieldColumns(types: readonly Pick<ResolvedType, "coreFields" | "
   const add = (column: ListColumn) => columns.has(column.key) || columns.set(column.key, column);
   for (const type of types) {
     for (const f of type.coreFields) add({ key: f.path, label: shipped(f.label), section: t("Type fields") });
-    for (const f of type.fields) add({ key: `ext.${f.key}`, label: f.label, section: t("Custom fields") });
+    for (const f of type.fields) add({ key: `ext.${f.key}`, label: shipped(f.label), section: t("Custom fields") });
   }
   return [...columns.values()];
 }

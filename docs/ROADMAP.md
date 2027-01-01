@@ -372,7 +372,7 @@ Each needs a design of its own before work starts, and the order isn't settled.
 - **Software licences** (built): entitlements compared with the software that discovery finds installed.
 - **Contracts and purchasing** (built): suppliers, contracts and orders, linked to configuration items.
 - **Translations** into Spanish, German and French. The portal and everything requesters and approvers see in the web app are built, and so are
-  notifications and email, ticket lists and tickets. The other agent pages come next, such as the CMDB and reports, with the server's
+  notifications and email, ticket lists, tickets and the CMDB. The other agent pages come next, such as knowledge and reports, with the server's
   explanations when it refuses something, then the administration pages.
 - **Mobile app** for agents, approvers and requesters.
 - **Live chat** (built) between requesters and agents, kept on the ticket.
@@ -394,6 +394,9 @@ Decisions that are deferred, to be revisited:
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
 - **Agent updates.** The agent's packages are settled (deb, rpm and MSI, with a macOS pkg to come). How updates
   reach devices is still open.
+- **Dry runs for the other connectors.** The Entra and Intune connectors could log what they would change in Noetrum and send nothing, as the
+  inventory connectors do. Jira, Teams and Slack would also hold back the issues and messages they create. Not urgent: until then, they're
+  tested with a Noetrum installation made for it.
 
 ## Contributing
 

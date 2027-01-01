@@ -3,6 +3,7 @@ import type { Schemas } from "@/api/client";
 import { useBulkUpdateCis, useCiBulkRuns, useMyCiCommands, usePreviewCiBulkUpdate, usePreviewCiCommand, useRunCiCommandOnMany, useTypes, useUndoCiBulkRun, type CiListQuery } from "@/api/queries";
 import { BulkCommandPanel } from "@/workItemCommands/BulkCommandPanel";
 import { useTypeName } from "@/workItems/useTypeNames";
+import { plural, t } from "@/i18n/i18n";
 
 interface CiBulkCommandsProps {
   /** Whether they may undo, which takes the bulk update permission. */
@@ -37,13 +38,13 @@ export function CiBulkCommands({ canUndo, updateType, query, ...panel }: CiBulkC
       {...panel}
       family="ConfigurationItem"
       commands={commands.data}
-      update={updating ? { types: (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), initialType: updateType, withNote: false } : undefined}
+      update={updating ? { types: (types.data ?? []).filter((type) => type.family === "ConfigurationItem"), initialType: updateType, withNote: false } : undefined}
       preview={{
         ...preview,
         data: preview.data && {
           ...preview.data,
-          items: preview.data.items.map((i) => ({ id: i.id, label: `${i.name} (${typeName(i.typeKey)}${i.isSynced ? ", synced" : ""})` })),
-          warning: synced === 0 ? undefined : `${synced} of them ${synced === 1 ? "is" : "are"} synced by an integration, whose next sync can replace the change.`,
+          items: preview.data.items.map((i) => ({ id: i.id, label: i.isSynced ? t("{name} ({type}, synced)", { name: i.name, type: typeName(i.typeKey) }) : `${i.name} (${typeName(i.typeKey)})` })),
+          warning: synced === 0 ? undefined : plural(synced, "{count} of them is synced by an integration, whose next sync can replace the change.", "{count} of them are synced by an integration, whose next sync can replace the change."),
         },
         start: ({ key, typeKey }, ids, onSuccess) => {
           if (updating) previewUpdate.mutate({ typeKey, target: ids ?? query }, { onSuccess });
@@ -70,7 +71,7 @@ const labelled = (result: Schemas["CiCommandRunResult"]) => ({
     ...i,
     label:
       i.name === null ? (
-        "An item that no longer exists"
+        t("An item that no longer exists")
       ) : (
         <Link to="/cmdb/$id" params={{ id: i.id }} className="text-primary underline underline-offset-4">
           {i.name}

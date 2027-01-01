@@ -3,7 +3,7 @@ import { FormSection } from "./FormSection";
 import type { Field, FormEvaluation } from "./formRules";
 import { FieldInput } from "./FieldInput";
 import { FormRow } from "./FormRow";
-import { t } from "@/i18n/i18n";
+import { shipped, t } from "@/i18n/i18n";
 
 interface ExtensionFieldsProps {
   fields: readonly Field[];
@@ -26,7 +26,7 @@ export function ExtensionFields({ fields, evaluation, messageFor, onChange }: Ex
         const message = messageFor(`ext.${field.key}`);
         return (
           <div key={field.key} className={wide.has(field.type) ? "min-w-0 sm:col-span-2" : "min-w-0"}>
-            <FormRow id={id} label={field.label} hint={field.description} required={evaluation.required.has(field.key)} message={message} inline={field.type === "Boolean"}>
+            <FormRow id={id} label={shipped(field.label)} hint={field.description ? shipped(field.description) : field.description} required={evaluation.required.has(field.key)} message={message} inline={field.type === "Boolean"}>
               <FieldInput
                 field={field}
                 id={id}

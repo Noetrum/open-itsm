@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { CiForm } from "./CiForm";
 import { extensionDisplay } from "@/forms/extensionDisplay";
-import { canManageCmdb, canReadCmdb, extensionValues, relationshipKinds, relationshipPhrase } from "./cmdbModel";
+import { canManageCmdb, canReadCmdb, extensionValues, relationshipKinds, relationshipText } from "./cmdbModel";
 import { WorkItemCis } from "./WorkItemCis";
 
 const mutate = vi.fn();
@@ -76,15 +76,15 @@ describe("cmdb permissions and wording", () => {
   });
 
   it("phrases every kind from both ends and shows unknown kinds as they are", () => {
-    expect(relationshipPhrase("RunsOn", "Outgoing")).toBe("runs on");
-    expect(relationshipPhrase("RunsOn", "Incoming")).toBe("runs");
-    expect(relationshipPhrase("HostedOn", "Incoming")).toBe("hosts");
+    expect(relationshipText("RunsOn", "Outgoing", "web-01")).toBe("runs on web-01");
+    expect(relationshipText("RunsOn", "Incoming", "web-01")).toBe("runs web-01");
+    expect(relationshipText("HostedOn", "Incoming", "web-01")).toBe("hosts web-01");
     for (const kind of relationshipKinds) {
-      expect(relationshipPhrase(kind, "Outgoing")).not.toBe(kind);
-      expect(relationshipPhrase(kind, "Incoming")).not.toMatch(/incoming/);
+      expect(relationshipText(kind, "Outgoing", "web-01")).not.toContain(kind);
+      expect(relationshipText(kind, "Incoming", "web-01")).not.toMatch(/incoming/);
     }
-    expect(relationshipPhrase("Mirrors", "Outgoing")).toBe("Mirrors");
-    expect(relationshipPhrase("Mirrors", "Incoming")).toBe("(Mirrors, incoming)");
+    expect(relationshipText("Mirrors", "Outgoing", "web-01")).toBe("Mirrors web-01");
+    expect(relationshipText("Mirrors", "Incoming", "web-01")).toBe("(Mirrors, incoming) web-01");
   });
 });
 

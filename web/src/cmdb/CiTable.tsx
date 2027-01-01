@@ -1,10 +1,11 @@
+import { ciStatusName } from "@/workItems/fieldCatalog";
 import { Link } from "@tanstack/react-router";
 import { useTypesByKey, type ConfigurationItemListItem } from "@/api/queries";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Clamped, FieldCell } from "@/listColumns/FieldCell";
 import { ciColumns, columnLabel, fieldColumns, isBuiltIn } from "@/listColumns/listColumns";
 import { useTypeName } from "@/workItems/useTypeNames";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
@@ -17,7 +18,7 @@ const builtInCells: Readonly<Record<string, (item: ConfigurationItemListItem, ty
     </Link>
   ),
   typeKey: (item, typeName) => typeName(item.typeKey),
-  status: (item) => item.status,
+  status: (item) => ciStatusName(item.status),
   updatedAt: (item) => showDate(item.updatedAt),
   lastSeenAt: (item) => showDate(item.lastSeenAt),
   ownerGroupId: (item) => item.ownerGroup?.name ?? "—",
@@ -55,7 +56,7 @@ export function CiTable({ items, columns = ciColumns.defaults, selection }: CiTa
             <TableHead className="w-8">
               <input
                 type="checkbox"
-                aria-label="Select every configuration item shown"
+                aria-label={t("Select every configuration item shown")}
                 checked={ticked === items.length}
                 ref={(box) => {
                   if (box) box.indeterminate = ticked > 0 && ticked < items.length;
@@ -74,12 +75,12 @@ export function CiTable({ items, columns = ciColumns.defaults, selection }: CiTa
           <TableRow key={item.id}>
             {selection && (
               <TableCell>
-                <input type="checkbox" aria-label={`Select ${item.name}`} checked={selection.ids.has(item.id)} onChange={() => toggle(item.id)} />
+                <input type="checkbox" aria-label={t("Select {name}", { name: item.name })} checked={selection.ids.has(item.id)} onChange={() => toggle(item.id)} />
               </TableCell>
             )}
             {columns.map((key) => (
               <TableCell key={key}>
-                {Object.hasOwn(builtInCells, key) ? builtInCells[key](item, typeName) : <FieldCell path={key} type={types.find((t) => t.key === item.typeKey)} ext={item.ext} />}
+                {Object.hasOwn(builtInCells, key) ? builtInCells[key](item, typeName) : <FieldCell path={key} type={types.find((type) => type.key === item.typeKey)} ext={item.ext} />}
               </TableCell>
             ))}
           </TableRow>

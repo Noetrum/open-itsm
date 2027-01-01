@@ -23,6 +23,7 @@ import { HelpLink } from "@/help/HelpLink";
 import { formatDay } from "@/lib/dates";
 import { useSettled } from "@/lib/useSettled";
 import { SearchBox } from "@/workItems/SearchBox";
+import { locale, plural, t } from "@/i18n/i18n";
 
 const backClass = "text-sm text-muted-foreground underline-offset-4 hover:underline";
 const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
@@ -30,7 +31,7 @@ const maxPurchases = 50;
 
 const back = (
   <Link to="/cmdb/licences" className={backClass}>
-    ← Licences
+    ← {t("Licences")}
   </Link>
 );
 
@@ -51,41 +52,41 @@ export function LicencesPage() {
       <PageHeader
         back={
           <Link to="/cmdb" className={backClass}>
-            ← Configuration items
+            ← {t("Configuration items")}
           </Link>
         }
         title={
           <>
-            Software licences <HelpLink topic="licences" />
+            {t("Software licences")} <HelpLink topic="licences" />
           </>
         }
-        description="What was bought, compared with the devices that have the software."
+        description={t("What was bought, compared with the devices that have the software.")}
         actions={
           canManage && (
             <Link to="/cmdb/licences/new" className={buttonVariants()}>
-              New licence
+              {t("New licence")}
             </Link>
           )
         }
       />
-      <SearchBox id="licence-search" initial="" onSearch={setQ} placeholder="Name" />
+      <SearchBox id="licence-search" initial="" onSearch={setQ} placeholder={t("Name")} />
       {licences.isPending ? (
         <Loading />
       ) : licences.isError ? (
         <ErrorMessage onRetry={() => void licences.refetch()}>{licences.error.message}</ErrorMessage>
       ) : shown.length === 0 ? (
-        <EmptyState icon={FileBadge}>{q ? "No licence matches." : "No licences recorded yet."}</EmptyState>
+        <EmptyState icon={FileBadge}>{q ? t("No licence matches.") : t("No licences recorded yet.")}</EmptyState>
       ) : (
         <>
-          {short > 0 && <p className="text-sm">{short === 1 ? "1 licence is" : `${short} licences are`} used on more devices than were paid for.</p>}
+          {short > 0 && <p className="text-sm">{plural(short, "{count} licence is used on more devices than were paid for.", "{count} licences are used on more devices than were paid for.")}</p>}
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Used</TableHead>
-                <TableHead>Owned</TableHead>
-                <TableHead>Standing</TableHead>
-                <TableHead>Next end</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Used")}</TableHead>
+                <TableHead>{t("Owned")}</TableHead>
+                <TableHead>{t("Standing")}</TableHead>
+                <TableHead>{t("Next end")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -96,7 +97,7 @@ export function LicencesPage() {
                       {l.name}
                     </Link>
                   </TableCell>
-                  <TableCell className="tabular-nums">{l.used}</TableCell>
+                  <TableCell className="tabular-nums">{l.used.toLocaleString(locale())}</TableCell>
                   <TableCell className="tabular-nums">{ownedLabel(l.owned)}</TableCell>
                   <TableCell>
                     <Standing licence={l} />
@@ -120,7 +121,7 @@ function ProductPicker({ chosen, onChange }: { chosen: readonly Product[]; onCha
   const software = useSoftwareList(q);
   const found = q === "" ? [] : (software.data?.pages[0]?.items.filter((s) => !chosen.some((c) => c.id === s.id)).slice(0, 10) ?? []);
   return (
-    <FormSection title="Programs it covers" icon={Package}>
+    <FormSection title={t("Programs it covers")} icon={Package}>
       {chosen.length > 0 && (
         <ul className="grid gap-1">
           {chosen.map((p) => (
@@ -128,25 +129,25 @@ function ProductPicker({ chosen, onChange }: { chosen: readonly Product[]; onCha
               <span>
                 {p.name} {p.publisher && <span className="text-xs text-muted-foreground">({p.publisher})</span>}
               </span>
-              <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => onChange(chosen.filter((c) => c !== p))}>
-                Remove
+              <Button size="sm" variant="ghost" aria-label={t("Remove {name}|from a list", { name: p.name })} onClick={() => onChange(chosen.filter((c) => c !== p))}>
+                {t("Remove")}
               </Button>
             </li>
           ))}
         </ul>
       )}
-      <Input aria-label="Find a program" placeholder="Find installed software by name or publisher" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
+      <Input aria-label={t("Find a program")} placeholder={t("Find installed software by name or publisher")} value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
       {software.isError && q !== "" && <ErrorMessage onRetry={() => void software.refetch()}>{software.error.message}</ErrorMessage>}
-      {q !== "" && software.isSuccess && found.length === 0 && <p className="text-sm text-muted-foreground">No other installed software matches.</p>}
+      {q !== "" && software.isSuccess && found.length === 0 && <p className="text-sm text-muted-foreground">{t("No other installed software matches.")}</p>}
       {found.length > 0 && (
-        <ul className="grid gap-1" aria-label="Found software">
+        <ul className="grid gap-1" aria-label={t("Found software")}>
           {found.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-2 text-sm">
               <span>
-                {s.name} <span className="text-xs text-muted-foreground">({[s.publisher, s.devices === 1 ? "1 device" : `${s.devices} devices`].filter(Boolean).join(", ")})</span>
+                {s.name} <span className="text-xs text-muted-foreground">({[s.publisher, plural(s.devices, "{count} device", "{count} devices")].filter(Boolean).join(", ")})</span>
               </span>
-              <Button size="sm" variant="outline" aria-label={`Add ${s.name}`} onClick={() => onChange([...chosen, s])}>
-                Add
+              <Button size="sm" variant="outline" aria-label={t("Add {name}", { name: s.name })} onClick={() => onChange([...chosen, s])}>
+                {t("Add")}
               </Button>
             </li>
           ))}
@@ -195,7 +196,7 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
   const errors = fieldErrors(save.error);
   const problem =
     save.error instanceof ApiError && save.error.status === 412
-      ? "Someone else changed this licence. Reload the page to see their change, then save again."
+      ? t("Someone else changed this licence. Reload the page to see their change, then save again.")
       : save.error && Object.keys(errors).length === 0
         ? save.error.message
         : undefined;
@@ -221,11 +222,11 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
 
   return (
     <section className="mx-auto grid w-full max-w-4xl gap-4">
-      <PageHeader back={back} title={start ? `Edit ${start.name}` : "New licence"} />
+      <PageHeader back={back} title={start ? t("Edit {name}", { name: start.name }) : t("New licence")} />
       <Card>
-        <form noValidate aria-label="Licence" className="grid gap-4" onSubmit={submit}>
-          <FormSection title="Basics" icon={FileText}>
-            <FormRow id="licence-name" label="Name" required message={errors.name}>
+        <form noValidate aria-label={t("Licence")} className="grid gap-4" onSubmit={submit}>
+          <FormSection title={t("Basics")} icon={FileText}>
+            <FormRow id="licence-name" label={t("Name")} required message={errors.name}>
               <Input
                 id="licence-name"
                 value={name}
@@ -237,7 +238,7 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
                 {...invalidProps("licence-name", errors.name)}
               />
             </FormRow>
-            <FormRow id="licence-notes" label="Notes" message={errors.notes}>
+            <FormRow id="licence-notes" label={t("Notes")} message={errors.notes}>
               <Textarea
                 id="licence-notes"
                 rows={3}
@@ -263,31 +264,31 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
               {errors.products}
             </p>
           )}
-          <FormSection title="Purchases" icon={Receipt}>
+          <FormSection title={t("Purchases")} icon={Receipt}>
             {rows.map((row, i) => {
               const at = `purchases[${i}]`;
               const message = errors[`${at}.quantity`] ?? errors[`${at}.expiresOn`] ?? errors[`${at}.reference`] ?? errors[at];
-              const label = `Purchase ${i + 1}`;
+              const position = i + 1;
               return (
                 <div key={row.key} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-[8rem_10rem_10rem_1fr_auto]">
                   <label className="grid content-start gap-1 text-xs text-muted-foreground">
-                    Devices
-                    <Input aria-label={`${label} devices`} type="number" min={1} placeholder="Any" value={row.quantity} onChange={(e) => changeRow(row, { quantity: e.target.value })} />
+                    {t("Devices")}
+                    <Input aria-label={t("Purchase {position} devices", { position })} type="number" min={1} placeholder={t("Any")} value={row.quantity} onChange={(e) => changeRow(row, { quantity: e.target.value })} />
                   </label>
                   <label className="grid content-start gap-1 text-xs text-muted-foreground">
-                    From
-                    <Input aria-label={`${label} from`} type="date" value={row.startsOn} onChange={(e) => changeRow(row, { startsOn: e.target.value })} />
+                    {t("From")}
+                    <Input aria-label={t("Purchase {position} from", { position })} type="date" value={row.startsOn} onChange={(e) => changeRow(row, { startsOn: e.target.value })} />
                   </label>
                   <label className="grid content-start gap-1 text-xs text-muted-foreground">
-                    Until
-                    <Input aria-label={`${label} until`} type="date" value={row.expiresOn} onChange={(e) => changeRow(row, { expiresOn: e.target.value })} />
+                    {t("Until")}
+                    <Input aria-label={t("Purchase {position} until", { position })} type="date" value={row.expiresOn} onChange={(e) => changeRow(row, { expiresOn: e.target.value })} />
                   </label>
                   <label className="grid content-start gap-1 text-xs text-muted-foreground">
-                    Order or agreement
-                    <Input aria-label={`${label} reference`} value={row.reference} maxLength={200} onChange={(e) => changeRow(row, { reference: e.target.value })} />
+                    {t("Order or agreement")}
+                    <Input aria-label={t("Purchase {position} reference", { position })} value={row.reference} maxLength={200} onChange={(e) => changeRow(row, { reference: e.target.value })} />
                   </label>
-                  <Button size="sm" variant="ghost" className="self-end" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => changeRows(rows.filter((r) => r !== row))}>
-                    Remove
+                  <Button size="sm" variant="ghost" className="self-end" aria-label={t("Remove purchase {position}", { position })} onClick={() => changeRows(rows.filter((r) => r !== row))}>
+                    {t("Remove")}
                   </Button>
                   {message && (
                     <p role="alert" className="text-sm text-destructive sm:col-span-full">
@@ -297,7 +298,7 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
                 </div>
               );
             })}
-            <p className="text-xs text-muted-foreground">Leave the number of devices empty for a site licence. Don&apos;t record licence keys here.</p>
+            <p className="text-xs text-muted-foreground">{t("Leave the number of devices empty for a site licence. Don't record licence keys here.")}</p>
             <Button
               size="sm"
               variant="outline"
@@ -305,7 +306,7 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
               disabled={rows.length >= maxPurchases}
               onClick={() => changeRows([...rows, toRow({ quantity: 1, startsOn: null, expiresOn: null, reference: null }, Math.max(-1, ...rows.map((r) => r.key)) + 1)])}
             >
-              Add a purchase
+              {t("Add a purchase")}
             </Button>
           </FormSection>
           {problem && (
@@ -315,10 +316,10 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
           )}
           <FormActions>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save licence"}
+              {save.isPending ? t("Saving…") : t("Save licence")}
             </Button>
             <Button variant="outline" disabled={save.isPending} onClick={onDone}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </FormActions>
         </form>
@@ -343,7 +344,7 @@ export function LicencePage({ id }: { id: string }) {
   const l = licence.data;
   if (editing) return <Editor start={l} onDone={() => setEditing(false)} />;
   const askToDelete = async () => {
-    if (!(await confirmAction({ title: `Delete “${l.name}”?`, description: "Its purchases are deleted with it. The software stays on the devices.", action: "Delete licence" }))) return;
+    if (!(await confirmAction({ title: t("Delete “{name}”?", { name: l.name }), description: t("Its purchases are deleted with it. The software stays on the devices."), action: t("Delete licence") }))) return;
     remove.mutate({ id: l.id, version: l.version }, { onSuccess: () => void navigate({ to: "/cmdb/licences" }) });
   };
   return (
@@ -355,10 +356,10 @@ export function LicencePage({ id }: { id: string }) {
           canManage && (
             <>
               <Button variant="outline" onClick={() => setEditing(true)}>
-                Edit
+                {t("Edit")}
               </Button>
               <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
-                Delete
+                {t("Delete")}
               </Button>
             </>
           )
@@ -367,18 +368,18 @@ export function LicencePage({ id }: { id: string }) {
       {remove.error && <ErrorMessage>{remove.error.message}</ErrorMessage>}
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <p className="text-sm text-muted-foreground">
-          <span className="block text-2xl font-semibold text-foreground">{l.used}</span> devices use it
+          <span className="block text-2xl font-semibold text-foreground">{l.used.toLocaleString(locale())}</span> {plural(l.used, "device uses it", "devices use it")}
         </p>
         <p className="text-sm text-muted-foreground">
-          <span className="block text-2xl font-semibold text-foreground">{ownedLabel(l.owned)}</span> owned today
+          <span className="block text-2xl font-semibold text-foreground">{ownedLabel(l.owned)}</span> {t("owned today")}
         </p>
         <Standing licence={l} />
       </Card>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="grid gap-3">
-          <CardTitle>Programs it covers</CardTitle>
+          <CardTitle>{t("Programs it covers")}</CardTitle>
           {l.products.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None yet, so nothing is counted.</p>
+            <p className="text-sm text-muted-foreground">{t("None yet, so nothing is counted.")}</p>
           ) : (
             <ul className="grid gap-1 text-sm">
               {l.products.map((p) => (
@@ -386,24 +387,24 @@ export function LicencePage({ id }: { id: string }) {
                   <Link to="/cmdb/software/$id" params={{ id: p.id }} className={linkClass}>
                     {p.name}
                   </Link>
-                  <span className="text-muted-foreground">{p.devices === 1 ? "1 device" : `${p.devices} devices`}</span>
+                  <span className="text-muted-foreground">{plural(p.devices, "{count} device", "{count} devices")}</span>
                 </li>
               ))}
             </ul>
           )}
         </Card>
         <Card className="grid gap-3">
-          <CardTitle>Purchases</CardTitle>
+          <CardTitle>{t("Purchases")}</CardTitle>
           {l.purchases.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None recorded.</p>
+            <p className="text-sm text-muted-foreground">{t("None recorded.")}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Devices</TableHead>
-                  <TableHead>From</TableHead>
-                  <TableHead>Until</TableHead>
-                  <TableHead>Order or agreement</TableHead>
+                  <TableHead>{t("Devices")}</TableHead>
+                  <TableHead>{t("From")}</TableHead>
+                  <TableHead>{t("Until")}</TableHead>
+                  <TableHead>{t("Order or agreement")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -422,7 +423,7 @@ export function LicencePage({ id }: { id: string }) {
       </div>
       {l.notes && (
         <Card className="grid gap-2">
-          <CardTitle>Notes</CardTitle>
+          <CardTitle>{t("Notes")}</CardTitle>
           <p className="text-sm whitespace-pre-wrap">{l.notes}</p>
         </Card>
       )}

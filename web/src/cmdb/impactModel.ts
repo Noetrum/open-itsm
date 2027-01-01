@@ -1,5 +1,5 @@
 import type { Impact } from "@/api/queries";
-import { relationshipPhrase } from "./cmdbModel";
+import { relationshipText } from "./cmdbModel";
 
 export const nodeSize = { width: 188, height: 48 } as const;
 const gap = { column: 72, row: 12 } as const;
@@ -73,6 +73,6 @@ export function reasonsFor({ items, links }: Pick<Impact, "items" | "links">, it
     const outgoing = l.sourceId === item.id;
     if (!outgoing && l.targetId !== item.id) return [];
     const other = byId.get(outgoing ? l.targetId : l.sourceId);
-    return other && other.step < item.step ? [`${relationshipPhrase(l.kind, outgoing ? "Outgoing" : "Incoming")} ${other.name}`] : [];
+    return other && other.step < item.step ? [relationshipText(l.kind, outgoing ? "Outgoing" : "Incoming", other.name)] : [];
   });
 }

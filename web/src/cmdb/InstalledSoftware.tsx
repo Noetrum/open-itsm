@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorMessage } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
@@ -24,7 +24,7 @@ export function InstalledSoftware({ id }: { id: string }) {
   if (software.isError) {
     return (
       <Card className="grid gap-3">
-        <CardTitle>Installed software</CardTitle>
+        <CardTitle>{t("Installed software")}</CardTitle>
         <ErrorMessage onRetry={() => void software.refetch()}>{software.error.message}</ErrorMessage>
       </Card>
     );
@@ -39,27 +39,27 @@ export function InstalledSoftware({ id }: { id: string }) {
   return (
     <Card className="grid gap-3">
       <div>
-        <CardTitle>Installed software ({items.length})</CardTitle>
+        <CardTitle>{t("Installed software ({count})", { count: items.length.toLocaleString(locale()) })}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Reported by {source} on {dateFormat.format(new Date(reportedAt))}.
+          {t("Reported by {source} on {when}.", { source: source ?? "—", when: dateFormat.format(new Date(reportedAt)) })}
         </p>
       </div>
       {items.length > shownAtFirst && (
         <div className="grid gap-1.5">
-          <Label htmlFor="software-filter">Filter by name or publisher</Label>
+          <Label htmlFor="software-filter">{t("Filter by name or publisher")}</Label>
           <Input id="software-filter" type="search" className="w-80 max-w-full" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
       )}
       {matching.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{wanted ? "No software matches." : "Nothing is installed."}</p>
+        <p className="text-sm text-muted-foreground">{wanted ? t("No software matches.") : t("Nothing is installed.")}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Version</TableHead>
-              <TableHead>Publisher</TableHead>
-              <TableHead>First seen</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Version")}</TableHead>
+              <TableHead>{t("Publisher")}</TableHead>
+              <TableHead>{t("First seen")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -81,7 +81,7 @@ export function InstalledSoftware({ id }: { id: string }) {
       {matching.length > shown.length && (
         <div>
           <Button size="sm" variant="outline" onClick={() => setShowAll(true)}>
-            Show all {matching.length}
+            {t("Show all {count}", { count: matching.length.toLocaleString(locale()) })}
           </Button>
         </div>
       )}

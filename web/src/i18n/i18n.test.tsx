@@ -67,6 +67,17 @@ it("translates only names the product ships with", () => {
   expect(Object.keys(es.shipped).filter((name) => !source.includes(`"${name}"`))).toEqual([]);
 });
 
+it("translates what the CMDB says when a change worked, and its shipped types and fields", () => {
+  const toasts = [...readFileSync("src/api/queries.ts", "utf8").matchAll(/success: "((?:Configuration item|Source unlinked|Relationship|Licence|Contract|Supplier) ?[^"]*)"/g)].map((m) => m[1] ?? "");
+  expect(toasts.length).toBeGreaterThan(9);
+  expect(toasts.filter((text) => !Object.hasOwn(es.messages, text))).toEqual([]);
+  const fields = readFileSync("../src/Modules/Noetrum.Modules.Metadata/Data/BuiltInCiFields.cs", "utf8");
+  const types = readFileSync("../src/Modules/Noetrum.Modules.Metadata/Domain/CoreTypes.cs", "utf8");
+  const names = [...fields.matchAll(/new\("\w+", "([^"]+)", FieldType/g), ...fields.matchAll(/Description: "([^"]+)"/g), ...types.matchAll(/new\(\w+, "([^"]+)", BaseFamily\.ConfigurationItem/g)].map((m) => m[1] ?? "");
+  expect(names.length).toBeGreaterThan(60);
+  expect(names.filter((name) => !Object.hasOwn(es.shipped, name))).toEqual([]);
+});
+
 it("loads the language before anything that has text", () => {
   const seen = new Set<string>();
   const visit = (file: string) => {
@@ -186,8 +197,8 @@ it("marks pages that are still in English", async () => {
   expect(pageLanguage("/reports")).toBeUndefined();
   await loadLanguage("de");
   expect(pageLanguage("/reports")).toBe("en");
-  expect(pageLanguage("/work-items/1/impact")).toBe("en");
-  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1"].map(pageLanguage)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  expect(["/cmdb/import", "/cmdb/identification", "/cmdb/precedence"].map(pageLanguage)).toEqual(["en", "en", "en"]);
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new"].map(pageLanguage).filter(Boolean)).toEqual([]);
 });
 
 it("translates text made when a module loads", async () => {

@@ -2,6 +2,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { choicesFor, type Field } from "./formRules";
 import { toLocalInput } from "./localDateTime";
 import { PersonFieldInput } from "./PersonFieldInput";
+import { shipped } from "@/i18n/i18n";
 
 interface FieldInputProps {
   field: Field;
@@ -62,7 +63,7 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
           <option value="">—</option>
           {choices.map((choice) => (
             <option key={choice.key} value={choice.key}>
-              {choice.label}
+              {shipped(choice.label)}
             </option>
           ))}
         </Select>
@@ -79,7 +80,7 @@ export function FieldInput({ field, id, value, invalid, describedBy, disabled = 
         >
           {choices.map((choice) => (
             <option key={choice.key} value={choice.key}>
-              {choice.label}
+              {shipped(choice.label)}
             </option>
           ))}
         </Select>

@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import type { ConfigurationItem, RelationshipKind } from "@/api/queries";
 import { isEmpty } from "@/forms/formRules";
+import { rich, t } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -17,28 +19,49 @@ export const canReadCmdbHistory = (me: Me) => has(me, "cmdb.read_history");
 
 export const relationshipKinds: readonly RelationshipKind[] = ["DependsOn", "RunsOn", "HostedOn", "ConnectedTo", "Contains", "Uses"];
 
-const outgoing: Record<string, string> = {
-  DependsOn: "depends on",
-  RunsOn: "runs on",
-  HostedOn: "is hosted on",
-  ConnectedTo: "is connected to",
-  Contains: "contains",
-  Uses: "uses",
+const kindNames: Readonly<Record<RelationshipKind, string>> = {
+  DependsOn: t("depends on"),
+  RunsOn: t("runs on"),
+  HostedOn: t("is hosted on"),
+  ConnectedTo: t("is connected to"),
+  Contains: t("contains"),
+  Uses: t("uses"),
 };
 
-const incoming: Record<string, string> = {
-  DependsOn: "is needed by",
-  RunsOn: "runs",
-  HostedOn: "hosts",
-  ConnectedTo: "is connected to",
-  Contains: "is part of",
-  Uses: "is used by",
-};
+/** A kind as it's chosen, after "This item…". */
+export const relationshipKindName = (kind: RelationshipKind): string => kindNames[kind];
+
+// With the name in them, as not every language puts it last.
+const outgoing = {
+  DependsOn: "depends on {name}",
+  RunsOn: "runs on {name}",
+  HostedOn: "is hosted on {name}",
+  ConnectedTo: "is connected to {name}",
+  Contains: "contains {name}",
+  Uses: "uses {name}",
+} as const;
+
+const incoming = {
+  DependsOn: "is needed by {name}",
+  RunsOn: "runs {name}",
+  HostedOn: "hosts {name}",
+  ConnectedTo: "is connected to {name}",
+  Contains: "is part of {name}",
+  Uses: "is used by {name}",
+} as const;
 
 /** How the item relates to the other end, read from the item's side. Unknown kinds are shown as they are. */
-export function relationshipPhrase(kind: string, direction: string): string {
+export function relationshipPhrase(kind: string, direction: string, name: ReactNode): ReactNode {
   const phrases = direction === "Incoming" ? incoming : outgoing;
-  return phrases[kind] ?? (direction === "Incoming" ? `(${kind}, incoming)` : kind);
+  if (Object.hasOwn(phrases, kind)) return rich(phrases[kind as RelationshipKind], { name });
+  return rich(direction === "Incoming" ? "({kind}, incoming) {name}" : "{kind} {name}", { kind, name });
+}
+
+/** The same as plain text. */
+export function relationshipText(kind: string, direction: string, name: string): string {
+  const phrases = direction === "Incoming" ? incoming : outgoing;
+  if (Object.hasOwn(phrases, kind)) return t(phrases[kind as RelationshipKind], { name });
+  return t(direction === "Incoming" ? "({kind}, incoming) {name}" : "{kind} {name}", { kind, name });
 }
 
 /** Server limits (ConfigurationItem.*MaxLength). */
@@ -65,7 +88,7 @@ export const precedenceLimit = 10;
 
 /** A source in an order of precedence or on a field, as people read it: "People" or an integration's client id. */
 export function sourceLabel(source: string): string {
-  return source === "people" ? "People" : source.replace(/^client:/, "");
+  return source === "people" ? t("People|source") : source.replace(/^client:/, "");
 }
 
 export const identificationLimits = { rules: 5, fieldsPerRule: 3 } as const;
