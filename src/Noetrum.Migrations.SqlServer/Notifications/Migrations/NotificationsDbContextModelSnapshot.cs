@@ -262,6 +262,12 @@ namespace Noetrum.Migrations.SqlServer.Notifications.Migrations
                         .HasColumnType("binary(16)")
                         .HasColumnName("person_id");
 
+                    b.Property<string>("Language")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasColumnName("language")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.PrimitiveCollection<string>("MutedEmailKinds")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")

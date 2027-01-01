@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Noetrum.Modules.Notifications.Application.Words;
 using Noetrum.Modules.Notifications.Data;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.People.Contracts;
@@ -37,13 +38,13 @@ internal sealed partial class NotificationDelivery(
         return [];
     }
 
-    /// <param name="actorId">Whose name <paramref name="build"/> gets; "Someone" when unknown.</param>
-    /// <param name="build">Makes one recipient's notification from its id, the plan, the actor's name and the time.</param>
+    /// <param name="actorId">Whose name <paramref name="build"/> gets; "Someone" in the recipient's language when unknown.</param>
+    /// <param name="build">Makes one recipient's notification from their language's words, its id, the plan, the actor's name and the time.</param>
     /// <param name="emailText">Longer text for the email; null for the notification's excerpt, if any.</param>
     /// <param name="mergeRepeats">Skip people who got the same words minutes ago and haven't read them, as when several files are added at once.</param>
     public async Task DeliverAsync(
         OutboxMessage message, IReadOnlyList<PlannedNotification> plan, Guid? actorId,
-        Func<Guid, PlannedNotification, string, DateTimeOffset, Notification> build, string? emailText, bool mergeRepeats, CancellationToken cancellationToken)
+        Func<NotificationWords, Guid, PlannedNotification, string, DateTimeOffset, Notification> build, Func<NotificationWords, string?> emailText, bool mergeRepeats, CancellationToken cancellationToken)
     {
         var planned = plan.ToList();
         if (planned.Count == 0)
@@ -65,16 +66,18 @@ internal sealed partial class NotificationDelivery(
             return;
         }
 
-        var actorName = actorId is { } actor && people.TryGetValue(actor, out var who) ? who.DisplayName : "Someone";
+        var actorName = actorId is { } actor && people.TryGetValue(actor, out var who) ? who.DisplayName : null;
         var settings = options.CurrentValue.Email;
-        var muted = settings.Enabled ? await MutedAsync([.. planned.Select(p => p.RecipientId)], cancellationToken) : [];
+        var preferences = await PreferencesAsync([.. planned.Select(p => p.RecipientId)], cancellationToken);
         var now = timeProvider.GetUtcNow();
         var repeats = mergeRepeats ? await RecentUnreadAsync([.. planned.Select(p => p.RecipientId)], now, cancellationToken) : [];
         var notified = 0;
         var emails = 0;
         foreach (var recipient in planned)
         {
-            var notification = build(OrderedIds.Next(now), recipient, actorName, now);
+            var preference = preferences.GetValueOrDefault(recipient.RecipientId);
+            var words = NotificationWords.For(preference?.Language);
+            var notification = build(words, OrderedIds.Next(now), recipient, actorName ?? words.Someone, now);
             if (repeats.Contains((notification.RecipientId, notification.WorkItemId, notification.Summary)))
             {
                 continue;
@@ -84,10 +87,10 @@ internal sealed partial class NotificationDelivery(
             notified++;
 
             if (settings.Enabled && settings.AppBaseUrl is { } baseUrl && people[recipient.RecipientId].Email is { Length: > 0 } address
-                && !(muted.TryGetValue(recipient.RecipientId, out var kinds) && kinds.Contains(recipient.Kind)))
+                && preference?.MutedEmailKinds.Contains(recipient.Kind) != true)
             {
                 db.Emails.Add(new EmailMessage(OrderedIds.Next(now), notification.Id, recipient.RecipientId, address,
-                    NotificationText.Subject(notification), NotificationText.EmailBody(notification, baseUrl, emailText ?? notification.Excerpt), now));
+                    NotificationText.Subject(notification), NotificationText.EmailBody(words, notification, baseUrl, emailText(words) ?? notification.Excerpt), now));
                 emails++;
             }
         }
@@ -120,10 +123,10 @@ internal sealed partial class NotificationDelivery(
         return [.. recent.Select(n => (n.RecipientId, n.WorkItemId, n.Summary))];
     }
 
-    private async Task<Dictionary<Guid, List<NotificationKind>>> MutedAsync(List<Guid> people, CancellationToken cancellationToken) =>
+    private async Task<Dictionary<Guid, NotificationPreference>> PreferencesAsync(List<Guid> people, CancellationToken cancellationToken) =>
         await db.Preferences.AsNoTracking()
             .Where(p => people.Contains(p.PersonId))
-            .ToDictionaryAsync(p => p.PersonId, p => p.MutedEmailKinds, cancellationToken);
+            .ToDictionaryAsync(p => p.PersonId, cancellationToken);
 
     [LoggerMessage(EventId = 8000, Level = LogLevel.Information, Message = "Event {EventId} ({EventType}) notified {Count} people and queued {Emails} emails")]
     private static partial void LogNotified(ILogger logger, Guid eventId, string eventType, int count, int emails);

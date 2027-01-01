@@ -28,19 +28,18 @@ internal sealed partial class ExpiryReminderOutboxHandler(NotificationDelivery d
             { GroupId: { } group } => await delivery.GroupMembersAsync(group, cancellationToken),
             _ => [],
         };
-        var lines = ExpiryText.Lines(reminder);
         await delivery.DeliverAsync(
             message,
             [.. recipients.Select(r => new PlannedNotification(r, NotificationKind.ItemsExpiring))],
             actorId: null,
-            (id, planned, _, now) => Notification.AboutConfigurationItems(
+            (words, id, planned, _, now) => Notification.AboutConfigurationItems(
                 id, planned.RecipientId, planned.Kind,
                 reminder.Count == 1 ? reminder.Dates[0].ItemId : null,
-                ExpiryText.Summary(reminder),
+                ExpiryText.Summary(words, reminder),
                 NotificationText.Truncate(ExpiryText.Names(reminder), Notification.ItemTitleMaxLength),
-                reminder.Count == 1 ? null : NotificationText.Excerpt(string.Join("; ", lines)),
+                reminder.Count == 1 ? null : NotificationText.Excerpt(string.Join("; ", ExpiryText.Lines(words, reminder))),
                 message.Id, now),
-            reminder.Count == 1 ? null : string.Join(Environment.NewLine, lines),
+            words => reminder.Count == 1 ? null : string.Join(Environment.NewLine, ExpiryText.Lines(words, reminder)),
             mergeRepeats: false,
             cancellationToken);
     }

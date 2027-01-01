@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/Toaster";
 import { Announcements } from "@/announcements/Announcements";
 import { ChatDuty } from "@/chat/ChatAvailability";
 import { canAnswerChats } from "@/chat/chatModel";
+import { NotificationLanguage } from "@/i18n/LanguageSelect";
 import { pageLanguage } from "@/i18n/translatedPages";
 import { Logo } from "@/layout/Brand";
 import { navigationFor } from "@/layout/navigation";
@@ -78,6 +79,7 @@ function SignedIn({ userName, onSignOut }: { userName: string; onSignOut: () => 
         <Announcements />
         <Main wide={sidebar} />
       </div>
+      <NotificationLanguage />
       <ChatDuty />
       <ConfirmDialog />
       <Toaster />

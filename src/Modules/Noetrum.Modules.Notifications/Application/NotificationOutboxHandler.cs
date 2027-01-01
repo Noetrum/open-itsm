@@ -98,13 +98,13 @@ internal sealed partial class NotificationOutboxHandler(
             message,
             planned,
             evt.ActorId,
-            (id, recipient, actorName, now) => new Notification(id, recipient.RecipientId, recipient.Kind, item.Id, item.Number,
-                evt.Chat is { } chat ? NotificationText.ChatEnded(recipient.Kind, item, chat.Reason) : NotificationText.Summary(recipient.Kind, item, byRule ? "Automation" : actorName, groupName, publicNote || evt.File?.IsPublic == true, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status, watched),
+            (words, id, recipient, actorName, now) => new Notification(id, recipient.RecipientId, recipient.Kind, item.Id, item.Number,
+                evt.Chat is { } chat ? NotificationText.ChatEnded(words, recipient.Kind, item, chat.Reason) : NotificationText.Summary(words, recipient.Kind, item, byRule ? null : actorName, groupName, publicNote || evt.File?.IsPublic == true, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status, watched),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
-                asksForRating && recipient.Kind == NotificationKind.Resolved ? NotificationText.RatingRequest
+                asksForRating && recipient.Kind == NotificationKind.Resolved ? words.RatingRequest
                     : shownText is null ? null : NotificationText.Excerpt(shownText),
                 message.Id, now),
-            shownText,
+            _ => shownText,
             mergeRepeats: evt.File is not null,
             cancellationToken);
     }

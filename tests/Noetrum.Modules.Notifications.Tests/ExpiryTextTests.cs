@@ -1,4 +1,5 @@
 using Noetrum.Modules.Notifications.Application;
+using Noetrum.Modules.Notifications.Application.Words;
 using Noetrum.Modules.Notifications.Domain;
 using static Noetrum.Modules.Cmdb.Contracts.CmdbReminderEvents;
 
@@ -18,12 +19,12 @@ public sealed class ExpiryTextTests
     [InlineData(ExpiryKind.Warranty, false, "www warranty ends on 3 Jan 2027")]
     [InlineData(ExpiryKind.Support, true, "www support ended on 3 Jan 2027")]
     public void One_date_is_named_in_the_summary(ExpiryKind what, bool passed, string expected) =>
-        Assert.Equal(expected, ExpiryText.Summary(Reminder(1, Date("www", what, passed))));
+        Assert.Equal(expected, ExpiryText.Summary(NotificationWords.English, Reminder(1, Date("www", what, passed))));
 
     [Fact]
     public void Long_or_multi_line_names_stay_one_line_and_keep_the_date()
     {
-        var summary = ExpiryText.Summary(Reminder(1, Date("a\r\nBcc: x " + new string('n', 400))));
+        var summary = ExpiryText.Summary(NotificationWords.English, Reminder(1, Date("a\r\nBcc: x " + new string('n', 400))));
 
         Assert.True(summary.Length <= Notification.SummaryMaxLength);
         Assert.DoesNotContain('\n', summary);
@@ -35,7 +36,7 @@ public sealed class ExpiryTextTests
     {
         var reminder = Reminder(25, Date("www"), Date("vpn", passed: true));
 
-        Assert.Equal("25 expiry dates of configuration items you look after have passed or are coming up", ExpiryText.Summary(reminder));
-        Assert.Equal(["www expires on 3 Jan 2027", "vpn expired on 3 Jan 2027", "and 23 more"], ExpiryText.Lines(reminder));
+        Assert.Equal("25 expiry dates of configuration items you look after have passed or are coming up", ExpiryText.Summary(NotificationWords.English, reminder));
+        Assert.Equal(["www expires on 3 Jan 2027", "vpn expired on 3 Jan 2027", "and 23 more"], ExpiryText.Lines(NotificationWords.English, reminder));
     }
 }

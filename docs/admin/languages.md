@@ -2,22 +2,30 @@
 
 The web app comes in English, Spanish, German and French. It follows the language of each person's browser, and is in English when
 that's another one. The **Language** list in the account menu, at the top right of every page, chooses one instead. Choosing loads the
-app again. The choice is kept in that browser, not with the account, so it's set once per device.
+app again. The choice is kept in that browser, so it's made once per device.
 
 Dates and numbers follow the language too, and the country of the browser where it names one: Austrian German, for example.
+
+## Notifications and emails
+
+Notifications and emails are written in one language per person, which is kept with the account. It's the app's language the first
+time someone opens the app, and changes when they choose another in the **Language** list, on any device. Until someone has opened
+the app, theirs are in English. Notifications that were already sent stay as they were.
+
+What people wrote stays as written: notes, titles, and the messages and names of automation rules. Alerts to chat channels are in English.
 
 ## What's translated
 
 The translation is being built in parts. So far it covers what requesters and approvers see:
 
 - the portal: help search, the catalog, new requests, and a request with its timeline, files, chat and survey
-- notifications, approvals, the navigation and the account menu
+- notifications, emails, approvals, the navigation and the account menu
 
 Agents see the parts a ticket shares with the portal in their language. Ticket lists, the CMDB, reports and the administration pages are
-still in English. So are emails, the summaries in the notification list, and the explanations the server gives when it refuses something.
+still in English. So are the explanations the server gives when it refuses something.
 
 ## Names you can change
 
 Types, statuses, categories and ITIL fields have names that you can change. The ones Noetrum ships with, such as "In progress", are
-shown translated on requests and in the portal. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
+shown translated on requests, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
 articles and announcements are also shown as written, so write them in the language most of your people read.

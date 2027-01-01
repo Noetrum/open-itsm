@@ -58,12 +58,17 @@ public static class NotificationsModule
 
         mine.MapGet("/notification-preferences", NotificationEndpoints.GetPreferences)
             .WithName("GetMyNotificationPreferences")
-            .WithSummary("Which notification kinds you get by email.")
+            .WithSummary("Which notification kinds you get by email, and in which language.")
             .AllowAnyAuthenticatedUser();
 
         mine.MapPut("/notification-preferences", NotificationEndpoints.UpdatePreferences)
             .WithName("UpdateMyNotificationPreferences")
             .WithSummary("Choose which notification kinds not to get by email. They still appear in the app.")
+            .AllowAnyAuthenticatedUser();
+
+        mine.MapPut("/notification-language", NotificationEndpoints.SetLanguage)
+            .WithName("SetMyNotificationLanguage")
+            .WithSummary("Choose the language your notifications and emails are written in. Earlier notifications stay as they are.")
             .AllowAnyAuthenticatedUser();
 
         var announcements = api.MapGroup("/announcements").WithTags("Announcements");

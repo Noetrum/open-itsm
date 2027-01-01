@@ -386,6 +386,37 @@ public sealed class NotificationsTests : IClassFixture<PostgresFixture>, IDispos
     }
 
     [Fact]
+    public async Task People_are_notified_in_their_language()
+    {
+        _postgres.SkipIfUnavailable();
+        const string Url = "/api/v1/me/notification-language";
+        var subject = Unique("req");
+        var requester = Person(subject);
+        Assert.Null((await requester.GetJsonAsync<NotificationPreferencesDto>("/api/v1/me/notification-preferences")).Language);
+        Assert.Equal(HttpStatusCode.BadRequest, (await requester.PutAsync(Url, new { language = "tlh" })).StatusCode);
+
+        // As when two tabs are opened at once, before there are any settings.
+        foreach (var put in await Task.WhenAll(requester.PutAsync(Url, new { language = "de" }), requester.PutAsync(Url, new { language = "de" })))
+        {
+            Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        }
+
+        // Choosing emails leaves the language alone.
+        Assert.Equal(HttpStatusCode.OK, (await requester.PutAsync("/api/v1/me/notification-preferences", new { emailMuted = Array.Empty<string>() })).StatusCode);
+        Assert.Equal("de", (await requester.GetJsonAsync<NotificationPreferencesDto>("/api/v1/me/notification-preferences")).Language);
+
+        Assert.Equal(HttpStatusCode.Created, (await requester.PostAsync(WorkItems, new { typeKey = "incident", title = "Monitor" })).StatusCode);
+        await DrainAsync();
+        await SendEmailsAsync();
+
+        var received = Assert.Single((await InboxAsync(requester)).Items);
+        Assert.Equal($"Ihre Anfrage {received.WorkItemNumber} ist eingegangen", received.Summary);
+        var email = Assert.Single(_mail.Sent, m => m.To == $"{subject}@example.test");
+        Assert.Contains("ist eingegangen", email.Subject, StringComparison.Ordinal);
+        Assert.Contains("Dies ist eine automatische Nachricht von Noetrum.", email.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Failed_emails_wait_for_a_retry_and_refusals_are_given_up()
     {
         _postgres.SkipIfUnavailable();
