@@ -25,6 +25,16 @@ Custom roles don't get it by themselves, also those that were cloned from one of
 People stay available while the app is open in their browser, and for 3 minutes after that. Someone who paused automatic assignment doesn't count
 as available.
 
+## Alerts in the browser
+
+The browser tab's title starts with how many chats want attention, such as **(2)**: those waiting for an answer, and one's own with new messages.
+A short sound plays when a new chat is waiting for someone who is available, and when a message arrives in a chat while its page is in another tab.
+Requesters get both for the team's messages while they're in another tab.
+
+Everyone can turn the sound off with **Sound on** next to their availability or in the chat. That's remembered per browser. Browsers allow sound
+only after someone has clicked or typed on the page, and can slow down tabs that have been in the background for a while, so an alert there can come
+up to a minute late.
+
 ## Notifications
 
 Nobody is notified for each message. When a chat ends, the requester hears of messages they haven't seen, and so does the assignee, or else the team.

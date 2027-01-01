@@ -1,6 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-
-const appName = "Noetrum";
+import { setPageName } from "./documentTitle";
 
 /** The heading's words without its badges and help link, which aren't part of the page's name. */
 export function headingText(heading: Element): string {
@@ -44,12 +43,10 @@ export function usePageAnnouncements(main: RefObject<HTMLElement | null>, path: 
     const update = () => {
       const heading = element.querySelector("h1");
       if (!heading) {
-        document.title = appName;
+        setPageName("");
         return;
       }
-      const text = headingText(heading);
-      const title = text ? `${text} · ${appName}` : appName;
-      if (document.title !== title) document.title = title;
+      setPageName(headingText(heading));
       if (!focusPending) return;
       focusPending = false;
       // The page may have focused a field itself, or the person may have started using it.
