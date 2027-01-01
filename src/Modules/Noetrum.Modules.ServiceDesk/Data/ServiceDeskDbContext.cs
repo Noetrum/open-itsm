@@ -44,6 +44,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<RecurringTicketState> RecurringTicketStates => Set<RecurringTicketState>();
 
+    public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
+
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
 
     public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
@@ -247,6 +249,17 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             state.Property(s => s.Version).IsRowVersion();
             state.HasOne<RecurringTicket>().WithOne().HasForeignKey<RecurringTicketState>(s => s.RecurringTicketId).OnDelete(DeleteBehavior.Cascade);
             state.HasIndex(s => s.NextRunAt);
+        });
+
+        modelBuilder.Entity<TimeEntry>(entry =>
+        {
+            entry.ToTable("time_entries");
+            entry.HasKey(t => t.Id);
+            entry.Property(t => t.Id).ValueGeneratedNever();
+            entry.Property(t => t.Comment).HasMaxLength(TimeEntry.CommentMaxLength);
+            entry.HasIndex(t => t.WorkItemId);
+            entry.HasIndex(t => t.WorkedOn);
+            entry.HasOne<WorkItem>().WithMany().HasForeignKey(t => t.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<SurveyAnswer>(answer =>

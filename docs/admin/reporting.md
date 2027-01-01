@@ -39,3 +39,11 @@ instead, or put the filter after a step that Power Query does itself, such as `T
 For a big history, use *incremental refresh* in Power BI on `CreatedAt` or `UpdatedAt`.
 
 Rows arrive 500 at a time, and each page counts towards the client's [rate limit](integrations.md#integration-clients).
+
+## Time spent on tickets
+
+Agents log the time they spend on a ticket in its **Time** card (`workitems.log_time`). Everyone who can read a ticket's internal notes sees
+the entries and the total; requesters don't. People can remove their own entries to correct a mistake.
+
+The dashboard totals the time of the chosen period by team and by type of ticket. It never totals it by person. The time isn't in the OData
+feed.

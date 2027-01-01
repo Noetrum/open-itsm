@@ -11489,6 +11489,189 @@
         }
       }
     },
+    "/api/v1/work-items/{id}/time": {
+      "get": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Time people spent on the item, with the total. Shown with workitems.read_internal; anyone else learns only whether they may log some.",
+        "operationId": "GetWorkItemTime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemTimeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Add time you spent on the item.",
+        "operationId": "LogWorkItemTime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogTimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemTimeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-items/{id}/time/{entryId}": {
+      "delete": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Remove time you logged, for example to enter it again. The audit log keeps it.",
+        "operationId": "RemoveWorkItemTime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemTimeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{id}/survey": {
       "get": {
         "tags": [
@@ -22087,6 +22270,31 @@
           }
         }
       },
+      "LogTimeRequest": {
+        "required": [
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ManagedAnnouncementDto": {
         "required": [
           "id",
@@ -23958,6 +24166,71 @@
           }
         }
       },
+      "ReportTeamTime": {
+        "required": [
+          "group",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GroupRefDto"
+              }
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReportTime": {
+        "required": [
+          "totalMinutes",
+          "byTeam",
+          "byCoreType"
+        ],
+        "type": "object",
+        "properties": {
+          "totalMinutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "byTeam": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportTeamTime"
+            }
+          },
+          "byCoreType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportTypeTime"
+            }
+          }
+        }
+      },
+      "ReportTypeTime": {
+        "required": [
+          "key",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "RequestApprovalRequest": {
         "type": "object",
         "properties": {
@@ -25474,6 +25747,43 @@
           "openItems": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "TimeEntryDto": {
+        "required": [
+          "id",
+          "person",
+          "minutes",
+          "workedOn",
+          "comment",
+          "canRemove"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRefDto"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canRemove": {
+            "type": "boolean"
           }
         }
       },
@@ -27534,7 +27844,8 @@
           "meanOpenAgeHours",
           "sla",
           "openSla",
-          "satisfaction"
+          "satisfaction",
+          "time"
         ],
         "type": "object",
         "properties": {
@@ -27618,6 +27929,9 @@
           },
           "satisfaction": {
             "$ref": "#/components/schemas/ReportSatisfaction"
+          },
+          "time": {
+            "$ref": "#/components/schemas/ReportTime"
           }
         }
       },
@@ -27683,6 +27997,35 @@
           },
           "stateCategory": {
             "type": "string"
+          }
+        }
+      },
+      "WorkItemTimeDto": {
+        "required": [
+          "canLog",
+          "totalMinutes",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "canLog": {
+            "type": "boolean"
+          },
+          "totalMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TimeEntryDto"
+            }
           }
         }
       }

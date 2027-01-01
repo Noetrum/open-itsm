@@ -2414,6 +2414,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Time people spent on the item, with the total. Shown with workitems.read_internal; anyone else learns only whether they may log some. */
+        get: operations["GetWorkItemTime"];
+        put?: never;
+        /** Add time you spent on the item. */
+        post: operations["LogWorkItemTime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/time/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove time you logged, for example to enter it again. The audit log keeps it. */
+        delete: operations["RemoveWorkItemTime"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/survey": {
         parameters: {
             query?: never;
@@ -4731,6 +4766,13 @@ export interface components {
             stateCategory: null | components["schemas"]["StateCategory"];
             parentKey?: null | string;
         };
+        LogTimeRequest: {
+            /** Format: int32 */
+            minutes: number;
+            /** Format: date */
+            workedOn?: null | string;
+            comment?: null | string;
+        };
         ManagedAnnouncementDto: {
             /** Format: uuid */
             id: string;
@@ -5196,6 +5238,22 @@ export interface components {
             /** Format: int32 */
             removed: number;
         };
+        ReportTeamTime: {
+            group: null | components["schemas"]["GroupRefDto"];
+            /** Format: int64 */
+            minutes: number;
+        };
+        ReportTime: {
+            /** Format: int64 */
+            totalMinutes: number;
+            byTeam: components["schemas"]["ReportTeamTime"][];
+            byCoreType: components["schemas"]["ReportTypeTime"][];
+        };
+        ReportTypeTime: {
+            key: string;
+            /** Format: int64 */
+            minutes: number;
+        };
         RequestApprovalRequest: {
             comment?: null | string;
         };
@@ -5562,6 +5620,17 @@ export interface components {
             pause: components["schemas"]["AssignmentPauseDto"];
             /** Format: int32 */
             openItems: number;
+        };
+        TimeEntryDto: {
+            /** Format: uuid */
+            id: string;
+            person: components["schemas"]["PersonRefDto"];
+            /** Format: int32 */
+            minutes: number;
+            /** Format: date */
+            workedOn: string;
+            comment: null | string;
+            canRemove: boolean;
         };
         TimelineActorDto: {
             kind: components["schemas"]["TimelineActorKind"];
@@ -6072,6 +6141,7 @@ export interface components {
             sla: null | components["schemas"]["ReportSla"][];
             openSla: null | components["schemas"]["ReportSla"][];
             satisfaction: components["schemas"]["ReportSatisfaction"];
+            time: components["schemas"]["ReportTime"];
         };
         WorkItemSlaDto: {
             /** Format: uuid */
@@ -6088,6 +6158,12 @@ export interface components {
             title: string;
             status: string;
             stateCategory: string;
+        };
+        WorkItemTimeDto: {
+            canLog: boolean;
+            /** Format: int64 */
+            totalMinutes: null | number;
+            entries: null | components["schemas"]["TimeEntryDto"][];
         };
     };
     responses: never;
@@ -14283,6 +14359,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchersDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemTimeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LogWorkItemTime: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogTimeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemTimeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveWorkItemTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemTimeDto"];
                 };
             };
             /** @description Bad Request */

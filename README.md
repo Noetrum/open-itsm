@@ -667,6 +667,15 @@ group's items longest ago) or `LeastOpen` (the fewest open items, in any group).
 - `PUT` and `DELETE /api/v1/me/assignment-pause` pause and resume it for yourself, with `until` for an end;
   `…/automatic-assignment/pauses/{personId}` does so for others.
 
+### Time tracking
+
+`POST /api/v1/work-items/{id}/time` logs minutes you spent on an item, for today or a day in the last year, with an optional comment.
+
+- It needs `workitems.log_time` on the item (Agents on their own and their teams' items). Seeing the entries and their total needs
+  `workitems.read_internal`, so requesters never do. People can remove only their own entries; the audit log keeps them.
+- `GET /api/v1/reports/work-items` totals the time of the period by team (the item's team when the time was logged) and by type,
+  within the caller's `reports.read` scope. Reports never total it by person.
+
 ### Recurring tickets
 
 Work items created on a schedule, under `/api/v1/recurring-tickets` (`workitems.schedule`, which the Service Desk Manager role has).

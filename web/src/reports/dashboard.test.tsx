@@ -42,6 +42,7 @@ vi.mock("@/api/queries", () => ({
           { timer: "Response", metInTime: 2, missed: 1, inProgress: 0, overdue: 1, attainmentPercent: 66.7 },
           { timer: "Resolution", metInTime: 1, missed: 0, inProgress: 2, overdue: 0, attainmentPercent: 100 },
         ],
+        time: { totalMinutes: 150, byTeam: [{ group: { id: "g-1", key: "net", name: "Network" }, minutes: 90 }, { group: null, minutes: 60 }], byCoreType: [{ key: "incident", minutes: 150 }] },
         satisfaction: { answers: 3, average: 3.7, scores: [1, 2, 3, 4, 5].map((s) => ({ key: String(s), count: s === 2 ? 1 : s === 5 ? 2 : 0 })) },
         openSla: [
           { timer: "Response", metInTime: 1, missed: 1, inProgress: 0, overdue: 1, attainmentPercent: 50 },

@@ -29,6 +29,7 @@ const item = {
   itil: {},
 };
 
+vi.mock("@/time/WorkItemTime", () => ({ WorkItemTime: () => null }));
 vi.mock("@/api/queries", () => ({
   useWorkItem: () => ({ isPending: false, isError: false, data: { item, etag: '"1"' } }),
   useWorkItemCapabilities: () => ({ data: state.capabilities }),

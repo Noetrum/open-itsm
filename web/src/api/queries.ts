@@ -735,6 +735,28 @@ export function useChangeWatcher(id: string) {
   });
 }
 
+export type WorkItemTime = Schemas["WorkItemTimeDto"];
+export type LogTimeRequest = Schemas["LogTimeRequest"];
+
+export function useWorkItemTime(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "time", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/time", { params: { path: { id } }, signal })),
+  });
+}
+
+/** Adds time you spent on a work item, or removes an entry of yours. */
+export function useChangeWorkItemTime(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: { log: LogTimeRequest } | { remove: string }) =>
+      "log" in change
+        ? unwrap(await api.POST("/api/v1/work-items/{id}/time", { params: { path: { id } }, body: change.log }))
+        : unwrap(await api.DELETE("/api/v1/work-items/{id}/time/{entryId}", { params: { path: { id, entryId: change.remove } } })),
+    onSuccess: (time) => queryClient.setQueryData(["work-items", "time", id], time),
+  });
+}
+
 export type WorkItemSurvey = Schemas["SurveyDto"];
 
 export function useWorkItemSurvey(id: string) {

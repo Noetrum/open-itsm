@@ -61,6 +61,7 @@ public static class ServiceDeskModule
             .Validate(o => o.IsValid(), "RecurringTickets:PollInterval must be 5 seconds to 1 hour.")
             .ValidateOnStart();
         services.AddHostedService<RecurringTicketScheduler>();
+        services.TryAddScoped<TimeEntryService>();
         services.TryAddScoped<SurveyService>();
         services.TryAddScoped<IWorkItemSurveys>(sp => sp.GetRequiredService<SurveyService>());
         services.TryAddScoped<ApprovalPolicyService>();
@@ -197,6 +198,21 @@ public static class ServiceDeskModule
             .WithName("RemoveWorkItemWatcher")
             .WithSummary("Stop someone from following an item.")
             .RequirePermission(CorePermissions.WorkItemsManageWatchers);
+
+        items.MapGet("/{id:guid}/time", TimeEntryEndpoints.Get)
+            .WithName("GetWorkItemTime")
+            .WithSummary("Time people spent on the item, with the total. Shown with workitems.read_internal; anyone else learns only whether they may log some.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPost("/{id:guid}/time", TimeEntryEndpoints.Log)
+            .WithName("LogWorkItemTime")
+            .WithSummary("Add time you spent on the item.")
+            .RequirePermission(CorePermissions.WorkItemsLogTime);
+
+        items.MapDelete("/{id:guid}/time/{entryId:guid}", TimeEntryEndpoints.Remove)
+            .WithName("RemoveWorkItemTime")
+            .WithSummary("Remove time you logged, for example to enter it again. The audit log keeps it.")
+            .RequirePermission(CorePermissions.WorkItemsLogTime);
 
         items.MapGet("/{id:guid}/survey", SurveyEndpoints.Get)
             .WithName("GetWorkItemSurvey")

@@ -30,6 +30,16 @@ public sealed record ReportSla(string Timer, int MetInTime, int Missed, int InPr
 /// <param name="Scores">Answers by score, every score from 1 to 5.</param>
 public sealed record ReportSatisfaction(int Answers, double? Average, IReadOnlyList<ReportCount> Scores);
 
+/// <param name="Group">The team the item was with when the time was logged; null for none.</param>
+public sealed record ReportTeamTime(GroupRefDto? Group, long Minutes);
+
+/// <param name="Key">A core type key; may gain values.</param>
+public sealed record ReportTypeTime(string Key, long Minutes);
+
+/// <summary>Time logged on work items, never by person.</summary>
+/// <param name="ByTeam">The 20 teams with the most.</param>
+public sealed record ReportTime(long TotalMinutes, IReadOnlyList<ReportTeamTime> ByTeam, IReadOnlyList<ReportTypeTime> ByCoreType);
+
 /// <summary>Counts over the work items the caller may report on (their <c>reports.read</c> scope).</summary>
 /// <param name="Open">Items not resolved or closed.</param>
 /// <param name="OpenByState">Open items by state category (New, Open, Pending).</param>
@@ -40,6 +50,7 @@ public sealed record ReportSatisfaction(int Answers, double? Average, IReadOnlyL
 /// <param name="Sla">SLA results of the items created in the window; null when there are too many to count.</param>
 /// <param name="OpenSla">SLA state of the open items (how many are overdue); null when there are too many to count.</param>
 /// <param name="Satisfaction">The ratings requesters gave, or last changed, in the window.</param>
+/// <param name="Time">Time spent on the days of the window, on items of any age.</param>
 public sealed record WorkItemReport(
     DateOnly From,
     DateOnly To,
@@ -54,7 +65,8 @@ public sealed record WorkItemReport(
     double? MeanOpenAgeHours,
     IReadOnlyList<ReportSla>? Sla,
     IReadOnlyList<ReportSla>? OpenSla,
-    ReportSatisfaction Satisfaction);
+    ReportSatisfaction Satisfaction,
+    ReportTime Time);
 
 /// <summary>
 /// Dashboard figures. Only counts leave the database, never items, and only over the items within the caller's
@@ -65,10 +77,12 @@ public sealed partial class WorkItemReportService(
     ICurrentCaller currentCaller,
     ICurrentPerson currentPerson,
     ISlaStatistics slaStatistics,
+    IDirectory directory,
     TimeProvider timeProvider,
     ILogger<WorkItemReportService> logger)
 {
     public const int MaxDays = 90;
+    private const int MaxTeams = 20;
 
     public async Task<WorkItemResult<WorkItemReport>> SummaryAsync(string? coreType, int? days, CancellationToken cancellationToken)
     {
@@ -148,7 +162,8 @@ public sealed partial class WorkItemReportService(
             meanAge is { } age ? Math.Round(age, 1) : null,
             sla,
             openSla,
-            await SatisfactionAsync(items, start, cancellationToken));
+            await SatisfactionAsync(items, start, cancellationToken),
+            await TimeAsync(items, from, today, cancellationToken));
         LogReport(logger, coreType ?? "(all)", window, report.Open);
         return report;
     }
@@ -168,6 +183,28 @@ public sealed partial class WorkItemReportService(
                 .. Enumerable.Range(SurveyAnswer.MinScore, SurveyAnswer.MaxScore - SurveyAnswer.MinScore + 1)
                     .Select(s => new ReportCount(s.ToString(System.Globalization.CultureInfo.InvariantCulture), counts.GetValueOrDefault(s))),
             ]);
+    }
+
+    private async Task<ReportTime> TimeAsync(IQueryable<WorkItem> items, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var entries = db.TimeEntries.AsNoTracking()
+            .Where(t => t.WorkedOn >= from && t.WorkedOn <= to)
+            .Join(items, t => t.WorkItemId, w => w.Id, (t, w) => new { t.AssignmentGroupId, w.CoreTypeKey, Minutes = (long)t.Minutes });
+        var byTeam = await entries.GroupBy(t => t.AssignmentGroupId)
+            .Select(g => new { g.Key, Minutes = g.Sum(t => t.Minutes) })
+            .OrderByDescending(g => g.Minutes).ThenBy(g => g.Key)
+            .Take(MaxTeams)
+            .ToListAsync(cancellationToken);
+        var byType = await entries.GroupBy(t => t.CoreTypeKey).Select(g => new { g.Key, Minutes = g.Sum(t => t.Minutes) }).ToListAsync(cancellationToken);
+        var groups = await directory.GetGroupsAsync([.. byTeam.Where(t => t.Key is not null).Select(t => t.Key!.Value)], cancellationToken);
+        return new ReportTime(
+            byType.Sum(t => t.Minutes),
+            [
+                .. byTeam.Select(t => new ReportTeamTime(
+                    t.Key is not { } id ? null : groups.TryGetValue(id, out var group) ? new GroupRefDto(id, group.Key, group.Name) : new GroupRefDto(id, "unknown", "Unknown group"),
+                    t.Minutes)),
+            ],
+            [.. byType.OrderByDescending(t => t.Minutes).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => new ReportTypeTime(t.Key, t.Minutes))]);
     }
 
     private static Dictionary<DateOnly, int> ByDay(IEnumerable<MomentCount> counts, TimeZoneInfo zone) =>
