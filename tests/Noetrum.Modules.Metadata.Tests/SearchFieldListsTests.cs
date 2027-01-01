@@ -16,6 +16,7 @@ public sealed class SearchFieldListsTests
         new("ext.priority", SearchFieldKind.Text, "priority", "Priority", "ext.priority"),
         new("requestedForId", SearchFieldKind.Person, "Requested for"),
         new("ext.approver", SearchFieldKind.Person, "approver"),
+        new("ext.reviewers", SearchFieldKind.Group, "reviewers"),
     ];
 
     private static IEnumerable<string> Named(string name) =>
@@ -30,9 +31,9 @@ public sealed class SearchFieldListsTests
     public void An_added_field_cant_take_over_a_name_every_record_has(string name, string path) => Assert.Equal([path], Named(name));
 
     [Fact]
-    public void Custom_person_fields_hide_names_from_people_who_cant_look_them_up()
+    public void Custom_person_and_group_fields_hide_names_from_people_who_cant_look_them_up()
     {
-        Assert.Equal(["ext.approver"], Common.With(Catalog, mayReadPeople: false).Where(f => f.HidesNames).Select(f => f.Path));
+        Assert.Equal(["ext.approver", "ext.reviewers"], Common.With(Catalog, mayReadPeople: false).Where(f => f.HidesNames).Select(f => f.Path));
         Assert.DoesNotContain(Common.With(Catalog, mayReadPeople: true), f => f.HidesNames);
     }
 }

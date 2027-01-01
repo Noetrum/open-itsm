@@ -14,7 +14,9 @@ internal static class AlertEndpoints
     public const long MaxBodyBytes = 1024 * 1024;
 
     private static readonly JsonNodeOptions NodeOptions = new() { PropertyNameCaseInsensitive = false };
-    private static readonly JsonDocumentOptions DocumentOptions = new() { MaxDepth = 32 };
+
+    // A repeated property is refused while parsing; otherwise it's only found when the object is first used, as a server failure.
+    private static readonly JsonDocumentOptions DocumentOptions = new() { MaxDepth = 32, AllowDuplicateProperties = false };
 
     public static async Task<Results<Ok<AlertIngestResult>, ValidationProblem, ProblemHttpResult>> Ingest(
         string format, string? type, string? resolutionCode, HttpRequest request, WorkItemService service, ICurrentCaller currentCaller,
@@ -58,7 +60,7 @@ internal static class AlertEndpoints
 
         if (payload is null)
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { [string.Empty] = ["Send the alert as a JSON object."] });
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { [string.Empty] = ["Send the alert as a JSON object, with each property once."] });
         }
 
         var result = await service.IngestAlertsAsync(format, type ?? "incident", resolutionCode, payload, cancellationToken);

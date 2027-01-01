@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { createBatchLoader } from "./batchLoader";
+import { canonicalId } from "./canonicalId";
 import { api, ApiError, unwrap, type Problem, type Schemas, type ResolvedType } from "./client";
 
 export const queryKeys = {
@@ -602,7 +603,9 @@ export function usePerson(id: string | null, options?: { enabled?: boolean }) {
  * A person's name, or undefined while it loads and when it can't be read (that needs people.read). Names asked for at the same time,
  * by the cells of a list say, share requests.
  */
-export function usePersonName(id: string) {
+export function usePersonName(personId: string) {
+  // Names come back under the server's spelling of the id, which needn't be how the field has it.
+  const id = canonicalId(personId);
   return useQuery({ queryKey: ["people", "name", id], queryFn: () => loadPersonName(id), staleTime: 5 * 60_000 }).data;
 }
 

@@ -9,6 +9,9 @@ public static class JsonLogicFilter
 {
     public const int MaxLength = 4096;
 
+    /// <summary>Without this, a repeated property is only found when the object is first used, as an <see cref="ArgumentException"/>.</summary>
+    private static readonly JsonDocumentOptions NoDuplicates = new() { AllowDuplicateProperties = false };
+
     /// <param name="now">What relative times (<c>ago</c>, <c>fromNow</c>) are relative to.</param>
     public static bool TryParse<T>(string filter, DateTimeOffset now, FieldMap<T> fields, out Expression<Func<T, bool>>? predicate, out string? error)
     {
@@ -23,7 +26,7 @@ public static class JsonLogicFilter
         JsonNode? rule;
         try
         {
-            rule = JsonNode.Parse(filter);
+            rule = JsonNode.Parse(filter, documentOptions: NoDuplicates);
         }
         catch (JsonException)
         {

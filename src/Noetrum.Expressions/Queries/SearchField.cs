@@ -49,7 +49,7 @@ public sealed record SearchField(string Path, SearchFieldKind Kind, IReadOnlyLis
     }
 
     /// <summary>
-    /// For a person field whose names the caller may not see: only <c>me</c> and ids can be searched for. Otherwise trying one letter
+    /// For a person or group field whose names the caller may not see: only ids, and <c>me</c> for a person, can be searched for. Otherwise trying one letter
     /// after another would spell out the name.
     /// </summary>
     public bool HidesNames { get; init; }

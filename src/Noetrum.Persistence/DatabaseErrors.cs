@@ -56,6 +56,19 @@ public static class DatabaseErrors
     }
 
     /// <summary>
+    /// The database refused or failed this one statement or save, so work on other records can go on. EF Core puts failures that
+    /// may pass, such as a deadlock or timeout, inside an <see cref="InvalidOperationException"/>. Text the database can't hold
+    /// isn't one of these: that's a mistake in the request, and trying again can't help.
+    /// </summary>
+    public static bool IsFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return !IsUnusableText(exception)
+            && (exception is DbUpdateException or DbException
+                || exception is InvalidOperationException { InnerException: DbUpdateException or DbException });
+    }
+
+    /// <summary>
     /// The database couldn't be reached or gave up for now, so the same statement may work later. SQL Server's driver
     /// doesn't say, so its errors are listed: timeouts, lost or refused connections, deadlocks and a database that's
     /// starting, failing over or out of resources. The most severe errors end the connection.

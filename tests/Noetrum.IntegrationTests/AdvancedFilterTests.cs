@@ -142,6 +142,8 @@ public sealed class AdvancedFilterTests : IClassFixture<PostgresFixture>, IDispo
     [InlineData("""{"==":[{"var":"ext.site"},{"var":"ext.seats"}]}""")]
     [InlineData("""{">":[{"var":"ext.vip"},true]}""")]
     [InlineData("""{"in":[{"var":"ext.site"},[["x"]]]}""")]
+    [InlineData("""{"==":[{"var":"priority"},1],"==":[{"var":"priority"},2]}""")]
+    [InlineData("""{"!":{"==":[{"var":"priority"},1],"==":[{"var":"priority"},2]}}""")]
     public async Task Filters_that_make_no_sense_are_refused(string filter)
     {
         _postgres.SkipIfUnavailable();

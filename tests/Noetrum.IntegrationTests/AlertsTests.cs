@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.SharedKernel.Domain;
@@ -251,5 +252,9 @@ public sealed class AlertsTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await monitor.PostAsync("/api/v1/alerts/generic?type=nope", alert)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await monitor.PostAsync("/api/v1/alerts/generic", new { dedupKey = "x", action = "explode" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await monitor.PostAsync("/api/v1/alerts/alertmanager", NotAnObject)).StatusCode);
+
+        // An element is sent as it was written.
+        using var repeated = JsonDocument.Parse("""{"dedupKey":"x","action":"trigger","title":"Disk full","title":"Disk fine"}""");
+        Assert.Equal(HttpStatusCode.BadRequest, (await monitor.PostAsync("/api/v1/alerts/generic", repeated.RootElement)).StatusCode);
     }
 }

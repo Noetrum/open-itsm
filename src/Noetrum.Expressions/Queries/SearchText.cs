@@ -213,17 +213,17 @@ public sealed partial class SearchText
             SearchFieldKind.Number => Number(term, field, value),
             SearchFieldKind.Boolean => Op("==", Var(field), Boolean(term, value)),
             SearchFieldKind.Person => Op("in", Var(field), List(IsMe(value) ? [Me(term, names)] : PersonIds(term, field, value, names))),
-            SearchFieldKind.Group => Op("in", Var(field), List(Ids(term, names.Groups, value, names.MaxMatches))),
+            SearchFieldKind.Group => Op("in", Var(field), List(GroupIds(term, field, value, names))),
             _ => Time(term, field, value, days),
         };
     }
 
     private static List<string> Choice(Term term, SearchField field, Value value)
     {
-        // "C#" and "C++" are the same once normalized, so a choice written exactly comes first.
-        var wanted = Normalize(value.Text);
-        var exact = field.Choices.Where(c => Is(value, c.Key) || Is(value, c.Label)).ToList();
-        var found = (exact.Count > 0 ? exact : field.Choices.Where(c => Normalize(c.Key) == wanted || Normalize(c.Label) == wanted)).SelectMany(c => c.Values).Distinct(StringComparer.Ordinal).ToList();
+        // "C#" and "C++" are the same once normalized, so choices with the same symbols come first. Types can spell one choice
+        // differently ("on_hold", "On-hold"), and all of those count.
+        var close = Matching(WithSymbols);
+        var found = (close.Count > 0 ? close : Matching(Normalize)).SelectMany(c => c.Values).Distinct(StringComparer.Ordinal).ToList();
         if (found.Count > 0)
         {
             return found;
@@ -232,7 +232,16 @@ public sealed partial class SearchText
         var some = field.Choices.Select(c => c.Key).Distinct(StringComparer.Ordinal).Take(8).ToList();
         var known = some.Count == 0 ? "" : $" It can be {string.Join(", ", some)}{(field.Choices.Count > some.Count ? " and others" : "")}.";
         throw new JsonLogicException($"'{term.Name}' has no value '{value.Text}'.{known} {PlainTextHint(term)}");
+
+        List<SearchChoice> Matching(Func<string, string> written)
+        {
+            var wanted = written(value.Text);
+            return [.. field.Choices.Where(c => written(c.Key) == wanted || written(c.Label) == wanted)];
+        }
     }
+
+    /// <summary>As <see cref="Normalize"/>, but keeps the symbols that tell "C#" from "C++".</summary>
+    private static string WithSymbols(string name) => string.Concat(name.Where(c => !char.IsWhiteSpace(c) && c is not ('-' or '_'))).ToUpperInvariant();
 
     private static string PlainTextHint(Term term) => $"To search for the words themselves, put them in quotes: \"{term.Name}{term.Operator}…\".";
 
@@ -258,6 +267,11 @@ public sealed partial class SearchText
         field.HidesNames && !IsId(value)
             ? throw new JsonLogicException($"'{term.Name}' can only be searched for 'me' or a person's id, because you can't look people up.")
             : Ids(term, names.People, value, names.MaxMatches);
+
+    private static IReadOnlyList<string> GroupIds(Term term, SearchField field, Value value, SearchNames names) =>
+        IsMe(value) ? throw new JsonLogicException($"'{term.Name}' is a group, so 'me' doesn't work: write the group's name. For a group with \"me\" in its name, put it in quotes: {term.Name}:\"me\".")
+        : field.HidesNames && !IsId(value) ? throw new JsonLogicException($"'{term.Name}' can only be searched for a group's id, because you can't look groups up.")
+        : Ids(term, names.Groups, value, names.MaxMatches);
 
     private static bool Boolean(Term term, Value value) => value.Text.ToUpperInvariant() switch
     {

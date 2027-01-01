@@ -1,10 +1,10 @@
-using System.Data.Common;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Contracts;
 using Noetrum.Modules.ServiceDesk.Domain;
+using Noetrum.Persistence;
 using Noetrum.SharedKernel.Concurrency;
 using Noetrum.SharedKernel.Domain;
 using Noetrum.SharedKernel.Outbox;
@@ -109,7 +109,7 @@ public sealed partial class WorkItemService
                 number = item is null ? null : WorkItem.FormatNumber(item.CoreTypeKey, item.Number);
                 error = item is null ? WorkItemError.NotFound : (await ApplyCommandAsync(item, command, typeKeys, note, actor, cancellationToken)).Error;
             }
-            catch (Exception ex) when (ex is DbUpdateException or DbException)
+            catch (Exception ex) when (DatabaseErrors.IsFailure(ex))
             {
                 // Earlier items are already saved, so report this one rather than hiding which ones changed.
                 LogCommandItemFailed(logger, command.Key, id, ex);
