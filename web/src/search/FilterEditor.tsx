@@ -28,6 +28,7 @@ import {
 import { FilterValueInput } from "./FilterValueInput";
 import { ciSearchFields, searchFields, type SearchFamily, type SearchField } from "./searchFields";
 import { ErrorMessage } from "@/components/ui/states";
+import { shipped, t } from "@/i18n/i18n";
 
 /** Deeper nesting is hard to read on screen; JSON allows more. */
 const maxDepth = 4;
@@ -45,7 +46,7 @@ interface NodeProps {
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button variant="ghost" size="sm" aria-label={label} onClick={onClick}>
-      Remove
+      {t("Remove")}
     </Button>
   );
 }
@@ -70,8 +71,8 @@ function ConditionRow({ node, fields, loading, position, onReplace }: NodeProps 
   const id = useId();
   const meId = useMyPerson().data?.id;
   const field = fields.find((f) => f.path === node.path);
-  const name = `Condition ${position}`;
-  if (!canEdit(field, node)) return <KeptRow json={toLogic(node) ?? { var: node.path }} loading={loading} name={name} onRemove={() => onReplace(node.id, null)} />;
+  const name = t("Condition {position}", { position });
+  if (!canEdit(field, node)) return <KeptRow json={toLogic(node) ?? { var: node.path }} loading={loading} position={position} onRemove={() => onReplace(node.id, null)} />;
 
   // "Is me" is shorthand for being the signed-in person, whose id is what's stored.
   const isMe = field.kind === "person" && node.operator === "==" && meId !== undefined && node.value === meId;
@@ -85,11 +86,11 @@ function ConditionRow({ node, fields, loading, position, onReplace }: NodeProps 
   };
   return (
     <div className="grid items-start gap-2 sm:grid-cols-[13rem_11rem_1fr_auto]">
-      <Select aria-label={`${name} field`} value={node.path} onChange={(e) => chooseField(e.target.value)}>
+      <Select aria-label={t("{name} field", { name })} value={node.path} onChange={(e) => chooseField(e.target.value)}>
         <FieldOptions fields={fields} />
       </Select>
-      <Select aria-label={`${name} operator`} value={isMe ? me : node.operator} onChange={(e) => chooseOperator(e.target.value)}>
-        {field.kind === "person" && meId !== undefined && <option value={me}>is me</option>}
+      <Select aria-label={t("{name} operator", { name })} value={isMe ? me : node.operator} onChange={(e) => chooseOperator(e.target.value)}>
+        {field.kind === "person" && meId !== undefined && <option value={me}>{t("is me")}</option>}
         {operatorsFor(field).map((operator) => (
           <option key={operator} value={operator}>
             {operatorLabel(operator, field.kind)}
@@ -97,62 +98,62 @@ function ConditionRow({ node, fields, loading, position, onReplace }: NodeProps 
         ))}
       </Select>
       <div className="min-w-0">
-        {!isMe && <FilterValueInput field={field} node={node} id={id} label={`${name} value`} onChange={(value) => onReplace(node.id, { ...node, value })} />}
+        {!isMe && <FilterValueInput field={field} node={node} id={id} label={t("{name} value", { name })} onChange={(value) => onReplace(node.id, { ...node, value })} />}
       </div>
-      <RemoveButton label={`Remove condition ${position}`} onClick={() => onReplace(node.id, null)} />
+      <RemoveButton label={t("Remove condition {position}", { position })} onClick={() => onReplace(node.id, null)} />
     </div>
   );
 }
 
 /** A condition without controls: another type's field, or JSON someone wrote. */
-function KeptRow({ json, loading, name, onRemove }: { json: unknown; loading: boolean; name: string; onRemove: () => void }) {
+function KeptRow({ json, loading, position, onRemove }: { json: unknown; loading: boolean; position: string; onRemove: () => void }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="grid min-w-0 gap-1">
         <code className="py-1 font-mono text-xs break-all">{JSON.stringify(json)}</code>
-        <span className="text-xs text-muted-foreground">{loading ? "Loading fields…" : "Not a field or test the builder knows for this type. It still applies; edit it as JSON."}</span>
+        <span className="text-xs text-muted-foreground">{loading ? t("Loading fields…") : t("Not a field or test the builder knows for this type. It still applies; edit it as JSON.")}</span>
       </div>
-      <RemoveButton label={`Remove ${name.toLowerCase()}`} onClick={onRemove} />
+      <RemoveButton label={t("Remove condition {position}", { position })} onClick={onRemove} />
     </div>
   );
 }
 
 function GroupEditor({ node, depth, ...props }: NodeProps & { node: GroupNode; depth: number }) {
   const { fields, position, onReplace } = props;
-  const name = position === "" ? props.title : `Group ${position}`;
+  const name = position === "" ? props.title : t("Group {position}", { position });
   const at = (index: number) => (position === "" ? String(index + 1) : `${position}.${index + 1}`);
   const add = (child: FilterNode) => onReplace(node.id, { ...node, children: [...node.children, child] });
   const newCondition = () => condition(fields[0].path, operatorsFor(fields[0])[0]);
   return (
     <div role="group" aria-label={name} className={depth === 0 ? "grid gap-2" : "grid gap-2 rounded-md border-l-4 border-primary/40 bg-muted/60 p-3"}>
       <div className="flex flex-wrap items-center gap-2">
-        <span>Match</span>
-        <Select aria-label={`${name} matches`} className="w-auto" value={node.combinator} onChange={(e) => onReplace(node.id, { ...node, combinator: e.target.value as Combinator })}>
-          <option value="and">all of these (and)</option>
-          <option value="or">any of these (or)</option>
+        <span>{t("Match")}</span>
+        <Select aria-label={t("{name} matches", { name })} className="w-auto" value={node.combinator} onChange={(e) => onReplace(node.id, { ...node, combinator: e.target.value as Combinator })}>
+          <option value="and">{t("all of these (and)")}</option>
+          <option value="or">{t("any of these (or)")}</option>
         </Select>
-        {depth > 0 && <RemoveButton label={`Remove group ${position}`} onClick={() => onReplace(node.id, null)} />}
+        {depth > 0 && <RemoveButton label={t("Remove group {position}", { position })} onClick={() => onReplace(node.id, null)} />}
       </div>
-      {node.children.length === 0 && <p className="text-muted-foreground">{depth === 0 ? "No conditions yet, so everything matches." : "An empty group is ignored."}</p>}
+      {node.children.length === 0 && <p className="text-muted-foreground">{depth === 0 ? t("No conditions yet, so everything matches.") : t("An empty group is ignored.")}</p>}
       {node.children.map((child, index) => (
         <div key={child.id} className="grid gap-2">
-          {index > 0 && <span className="text-xs font-semibold text-muted-foreground uppercase">{node.combinator}</span>}
+          {index > 0 && <span className="text-xs font-semibold text-muted-foreground uppercase">{node.combinator === "and" ? t("and") : t("or")}</span>}
           {child.kind === "group" ? (
             <GroupEditor {...props} node={child} depth={depth + 1} position={at(index)} />
           ) : child.kind === "condition" ? (
             <ConditionRow {...props} node={child} position={at(index)} />
           ) : (
-            <KeptRow json={child.json} loading={false} name={`Condition ${at(index)}`} onRemove={() => onReplace(child.id, null)} />
+            <KeptRow json={child.json} loading={false} position={at(index)} onRemove={() => onReplace(child.id, null)} />
           )}
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" aria-label={position === "" ? undefined : `Add condition to group ${position}`} onClick={() => add(newCondition())}>
-          Add condition
+        <Button variant="outline" size="sm" aria-label={position === "" ? undefined : t("Add condition to group {position}", { position })} onClick={() => add(newCondition())}>
+          {t("Add condition")}
         </Button>
         {depth < maxDepth && (
-          <Button variant="outline" size="sm" aria-label={position === "" ? undefined : `Add group to group ${position}`} onClick={() => add(group(node.combinator === "and" ? "or" : "and", [newCondition()]))}>
-            Add group
+          <Button variant="outline" size="sm" aria-label={position === "" ? undefined : t("Add group to group {position}", { position })} onClick={() => add(group(node.combinator === "and" ? "or" : "and", [newCondition()]))}>
+            {t("Add group")}
           </Button>
         )}
       </div>
@@ -164,7 +165,7 @@ function parse(text: string): { filter: unknown } | { error: string } {
   try {
     return { filter: JSON.parse(text) as unknown };
   } catch {
-    return { error: "That isn't valid JSON yet." };
+    return { error: t("That isn't valid JSON yet.") };
   }
 }
 
@@ -186,7 +187,7 @@ interface FilterEditorProps {
   onChange: (result: FilterResult) => void;
 }
 
-const typeLabels: Readonly<Record<SearchFamily, string>> = { WorkItem: "Work item type", ConfigurationItem: "Configuration item type" };
+const typeLabels: Readonly<Record<SearchFamily, string>> = { WorkItem: t("Work item type"), ConfigurationItem: t("Configuration item type") };
 
 const selectableTypes = (family: SearchFamily, types: FilterEditorProps["types"]) =>
   family === "WorkItem" ? creatableTypes(types) : types.filter((t) => t.family === family).sort((a, b) => a.name.localeCompare(b.name));
@@ -208,16 +209,17 @@ export function FilterEditor({ initial, types, title, family = "WorkItem", fixed
   const chosen = typeKey === "" ? undefined : type.data;
   const fields = (family === "WorkItem" ? searchFields(chosen) : ciSearchFields(chosen)).filter((f) => allows(f.path));
   const parsed = text === null ? null : parse(text);
+  const examples = family === "WorkItem" ? t("status or category") : t("status or name");
 
   /** Says which condition still needs a value, if one does. */
   const unfinished = (root: GroupNode): string | null => {
     const waiting = incompleteCondition(root);
-    return waiting ? `${fields.find((f) => f.path === waiting.path)?.label ?? waiting.path} needs a value. Fill it in or remove the condition.` : null;
+    return waiting ? t("{field} needs a value. Fill it in or remove the condition.", { field: fields.find((f) => f.path === waiting.path)?.label ?? waiting.path }) : null;
   };
 
   const report = (filter: unknown) => {
     const json = JSON.stringify(filter);
-    onChange(json.length > filterMaxLength ? { error: `This filter is too long (${json.length} of ${filterMaxLength} characters). Remove some conditions.` } : { filter: json });
+    onChange(json.length > filterMaxLength ? { error: t("This filter is too long ({length} of {max} characters). Remove some conditions.", { length: json.length, max: filterMaxLength }) } : { filter: json });
   };
   const change = (next: SearchModel) => {
     setProblem(null);
@@ -243,10 +245,10 @@ export function FilterEditor({ initial, types, title, family = "WorkItem", fixed
             <div className="grid w-64 gap-1.5">
               <Label htmlFor={`${id}-type`}>{typeLabels[family]}</Label>
               <Select id={`${id}-type`} value={model.typeKey} onChange={(e) => change({ ...model, typeKey: e.target.value })}>
-                <option value="">Any type (shared fields only)</option>
+                <option value="">{t("Any type (shared fields only)")}</option>
                 {selectableTypes(family, types).map((t) => (
                   <option key={t.key} value={t.key}>
-                    {t.name}
+                    {shipped(t.name)}
                   </option>
                 ))}
               </Select>
@@ -259,11 +261,12 @@ export function FilterEditor({ initial, types, title, family = "WorkItem", fixed
         </>
       ) : (
         <div className="grid gap-1.5">
-          <label htmlFor={`${id}-json`}>{title} as JSON Logic</label>
+          <label htmlFor={`${id}-json`}>{t("{title} as JSON Logic", { title })}</label>
           <Textarea id={`${id}-json`} aria-describedby={`${id}-hint`} className="min-h-40 font-mono" value={text} onChange={(e) => changeText(e.target.value)} />
           <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-            Fields are named as in the API, such as {family === "WorkItem" ? "status or category" : "status or name"}{allows("ext.site") && ", or ext.site for a custom field"}. Use contains for text in any case, in for lists, and
-            ago or fromNow for relative dates.
+            {t("Fields are named as in the API, such as {examples}. Use contains for text in any case, in for lists, and ago or fromNow for relative dates.", {
+              examples: allows("ext.site") ? t("{examples}, or ext.site for a custom field", { examples }) : examples,
+            })}
           </p>
         </div>
       )}
@@ -283,7 +286,7 @@ export function FilterEditor({ initial, types, title, family = "WorkItem", fixed
               if (waiting === null) setText(JSON.stringify(toFilter(model, selectable), null, 2));
             }}
           >
-            Edit as JSON
+            {t("Edit as JSON")}
           </Button>
         ) : (
           <Button
@@ -296,7 +299,7 @@ export function FilterEditor({ initial, types, title, family = "WorkItem", fixed
               setText(null);
             }}
           >
-            Use the builder
+            {t("Use the builder")}
           </Button>
         )}
       </div>

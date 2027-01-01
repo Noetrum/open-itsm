@@ -1,6 +1,7 @@
 import type { ResolvedType } from "@/api/client";
 import { editableFields, textFields, type WorkItemField } from "@/workItems/fieldCatalog";
 import { parseCiPatch, parsePatch, workItemCommandLimits } from "./workItemCommandModel";
+import { locale, t } from "@/i18n/i18n";
 
 /** One field a command sets. `undefined` means no value was chosen yet; `null` clears the field. */
 export interface PatchRow {
@@ -71,14 +72,16 @@ export function describePatch(patch: Readonly<Record<string, unknown>>, fields: 
     .join(", ");
 }
 
+const listFormat = new Intl.ListFormat(locale());
+
 function describeValue(field: WorkItemField | undefined, value: unknown, groupNames: ReadonlyMap<string, string>): string {
-  if (value === null) return "cleared";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.map((v) => describeValue(field, v, groupNames)).join(" and ");
+  if (value === null) return t("cleared");
+  if (typeof value === "boolean") return value ? t("Yes") : t("No");
+  if (Array.isArray(value)) return listFormat.format(value.map((v) => describeValue(field, v, groupNames)));
   if (typeof value === "object") return JSON.stringify(value);
   const text = String(value);
-  if (field?.kind === "group") return groupNames.get(text) ?? "a chosen group";
-  if (field?.kind === "person") return "a chosen person";
+  if (field?.kind === "group") return groupNames.get(text) ?? t("a chosen group");
+  if (field?.kind === "person") return t("a chosen person");
   return field?.choices.find((c) => c.key === text)?.label ?? text;
 }
 
@@ -100,7 +103,7 @@ export const commandPatch: PatchDialect = {
   parse: (text) => parsePatch(text, { hasNote: true }),
   toRows,
   fromRows,
-  jsonLabel: "Fields to set (JSON merge patch)",
+  jsonLabel: t("Fields to set (JSON merge patch)"),
   jsonHint:
     "Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Use null to clear a field. Values are checked when someone runs the command, against that item.",
   hint: "Values are checked when someone runs the command, against that item.",
@@ -121,7 +124,7 @@ export const bulkUpdatePatch: PatchDialect = {
   ...commandPatch,
   fields: (type) => [...textFields(type), ...editableFields(type)],
   parse: (text) => parsePatch(text, { hasNote: true, withText: true, maxLength: workItemCommandLimits.bulkPatch }),
-  jsonHint: "Any field an edit can change, with the type's own fields under ext. Use null to clear a field. Values are checked against each item.",
-  hint: "Every item gets the same values. Each one is checked as if you edited it yourself.",
-  emptyText: "No fields yet. Add the ones to change.",
+  jsonHint: t("Any field an edit can change, with the type's own fields under ext. Use null to clear a field. Values are checked against each item."),
+  hint: t("Every item gets the same values. Each one is checked as if you edited it yourself."),
+  emptyText: t("No fields yet. Add the ones to change."),
 };

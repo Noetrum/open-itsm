@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { columnLabel, fieldColumns, maxColumns, type ListColumnSet } from "./listColumns";
+import { t } from "@/i18n/i18n";
 
 interface ColumnsMenuProps {
   set: ListColumnSet;
@@ -40,7 +41,7 @@ export function ColumnsMenu({ saved, ...props }: ColumnsMenuProps & { saved: Sav
       label={
         <>
           <Columns3 aria-hidden="true" />
-          Columns
+          {t("Columns")}
         </>
       }
       variant="outline"
@@ -58,8 +59,8 @@ export function ColumnsPanel({
   onChange,
   note,
   error,
-  hint = "Offers the fields of the types in the list. Filter by a type to see its own.",
-  resetLabel = "Reset columns",
+  hint = t("Offers the fields of the types in the list. Filter by a type to see its own."),
+  resetLabel = t("Reset columns"),
 }: ColumnsMenuProps) {
   const id = useId();
   const offered = [...set.builtIn, ...fieldColumns(useTypesByKey(typeKeys))];
@@ -90,19 +91,19 @@ export function ColumnsPanel({
 
   return (
     <div ref={panel} className="grid gap-3">
-      <ol aria-label="Columns shown" className="grid max-h-80 gap-0.5 overflow-y-auto">
+      <ol aria-label={t("Columns shown")} className="grid max-h-80 gap-0.5 overflow-y-auto">
         {columns.map((key, index) => {
           const label = columnLabel(key, offered);
           return (
             <li key={key} className="flex items-center gap-0.5 text-sm">
               <span className="min-w-0 flex-1 truncate">{label}</span>
-              <Button size="sm" variant="ghost" data-focus={`up ${key}`} aria-label={`Move ${label} up`} aria-disabled={index === 0} className="aria-disabled:opacity-40" onClick={() => move(index, -1)}>
+              <Button size="sm" variant="ghost" data-focus={`up ${key}`} aria-label={t("Move {name} up", { name: label })} aria-disabled={index === 0} className="aria-disabled:opacity-40" onClick={() => move(index, -1)}>
                 <ArrowUp aria-hidden="true" />
               </Button>
-              <Button size="sm" variant="ghost" data-focus={`down ${key}`} aria-label={`Move ${label} down`} aria-disabled={index === columns.length - 1} className="aria-disabled:opacity-40" onClick={() => move(index, 1)}>
+              <Button size="sm" variant="ghost" data-focus={`down ${key}`} aria-label={t("Move {name} down", { name: label })} aria-disabled={index === columns.length - 1} className="aria-disabled:opacity-40" onClick={() => move(index, 1)}>
                 <ArrowDown aria-hidden="true" />
               </Button>
-              <Button size="sm" variant="ghost" aria-label={`Remove ${label}`} disabled={key === set.locked} onClick={() => remove(key)}>
+              <Button size="sm" variant="ghost" aria-label={t("Remove {name}|from a list", { name: label })} disabled={key === set.locked} onClick={() => remove(key)}>
                 <X aria-hidden="true" />
               </Button>
             </li>
@@ -110,9 +111,9 @@ export function ColumnsPanel({
         })}
       </ol>
       <div className="grid gap-1.5">
-        <Label htmlFor={id}>Add a column</Label>
+        <Label htmlFor={id}>{t("Add a column")}</Label>
         <Select id={id} data-focus="add" value="" disabled={columns.length >= maxColumns} onChange={(e) => e.target.value && onChange([...columns, e.target.value])}>
-          <option value="">{columns.length >= maxColumns ? `At most ${maxColumns} columns` : "Choose a field…"}</option>
+          <option value="">{columns.length >= maxColumns ? t("At most {max} columns", { max: maxColumns }) : t("Choose a field…")}</option>
           {sections.map((section) => (
             <optgroup key={section} label={section}>
               {toAdd

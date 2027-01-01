@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { listError } from "@/search/searchText";
 import { SearchBox } from "@/workItems/SearchBox";
 import { ErrorMessage } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 /** Finds a configuration item by name. Retired items and `exclude` aren't offered. */
 export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: string; onPick: (item: ConfigurationItemSummary) => void; exclude?: readonly string[]; busy?: boolean }) {
@@ -13,14 +14,14 @@ export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: strin
 
   return (
     <div className="grid gap-2">
-      <SearchBox id={id} label="Find an item" onSearch={setQ} placeholder="Name or description" />
+      <SearchBox id={id} label={t("Find an item")} onSearch={setQ} placeholder={t("Name or description")} />
       {q !== "" &&
         (found.isError ? (
           <ErrorMessage onRetry={() => void found.refetch()}>{listError(found.error)}</ErrorMessage>
         ) : found.isPending ? (
-          <p className="text-sm text-muted-foreground">Searching…</p>
+          <p className="text-sm text-muted-foreground">{t("Searching…")}</p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No matching items.</p>
+          <p className="text-sm text-muted-foreground">{t("No matching items.")}</p>
         ) : (
           <ul className="grid gap-1">
             {items.map((item) => (
@@ -29,7 +30,7 @@ export function CiPicker({ id, onPick, exclude = [], busy = false }: { id: strin
                   {item.name} <span className="text-xs text-muted-foreground">({item.typeKey})</span>
                 </span>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => onPick(item)}>
-                  Select
+                  {t("Select")}
                 </Button>
               </li>
             ))}

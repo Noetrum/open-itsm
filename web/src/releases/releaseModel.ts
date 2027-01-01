@@ -1,6 +1,6 @@
 import type { Release } from "@/api/queries";
 import type { BadgeTone } from "@/components/ui/badge";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -10,7 +10,15 @@ export const canManageReleases = (me: Me) => me?.permissions.some((p) => p.permi
 
 export const releaseStatuses = ["Planning", "Scheduled", "InProgress", "Completed", "Cancelled"] as const;
 
-export const statusName = (status: string) => (status === "InProgress" ? "In progress" : status);
+const statusNames: Readonly<Record<string, string>> = {
+  Planning: t("Planning|release"),
+  Scheduled: t("Scheduled|release"),
+  InProgress: t("In progress"),
+  Completed: t("Completed|release"),
+  Cancelled: t("Cancelled"),
+} satisfies Record<(typeof releaseStatuses)[number], string>;
+
+export const statusName = (status: string): string => statusNames[status] ?? status;
 
 const tones: Record<string, BadgeTone> = { Planning: "info", Scheduled: "accent", InProgress: "warning", Completed: "success" };
 export const releaseTone = (status: string): BadgeTone => tones[status] ?? "neutral";
@@ -24,8 +32,8 @@ const format = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyl
 
 export function formatWindow({ plannedStartAt, plannedEndAt }: Window): string {
   if (plannedStartAt && plannedEndAt) return format.formatRange(new Date(plannedStartAt), new Date(plannedEndAt));
-  if (plannedStartAt) return `From ${format.format(new Date(plannedStartAt))}`;
-  return plannedEndAt ? `Until ${format.format(new Date(plannedEndAt))}` : "Not planned yet";
+  if (plannedStartAt) return t("From {when}", { when: format.format(new Date(plannedStartAt)) });
+  return plannedEndAt ? t("Until {when}", { when: format.format(new Date(plannedEndAt)) }) : t("Not planned yet");
 }
 
 /** What doesn't fit between a change and its release, or null. */

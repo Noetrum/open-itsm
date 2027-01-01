@@ -12,7 +12,9 @@ import { itilValuesOf } from "@/workItems/itilModel";
 import { sortableFields, type SortField } from "@/workItems/listSearch";
 import { useTypeName } from "@/workItems/useTypeNames";
 import { PriorityBadge, StatusBadge } from "@/workItems/WorkItemBadges";
+import { stateName } from "./filters";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { t } from "@/i18n/i18n";
 
 function TypeName({ typeKey }: { typeKey: string }) {
   return <>{useTypeName()(typeKey)}</>;
@@ -25,7 +27,7 @@ function SlaCell({ id }: { id: string }) {
   const { byItem, isPending, isError } = useContext(ListedSlasContext);
   const sla = byItem.get(id);
   if (sla) return <SlaBadge sla={sla} />;
-  if (isError) return <span className="text-muted-foreground">Unavailable</span>;
+  if (isError) return <span className="text-muted-foreground">{t("Unavailable")}</span>;
   return isPending ? null : <>—</>;
 }
 
@@ -50,7 +52,7 @@ const builtInCells: Readonly<Record<string, (item: WorkItem) => React.ReactNode>
   assignmentGroupId: (item) => item.assignmentGroup?.name ?? "—",
   assigneeId: (item) => item.assignee?.displayName ?? "—",
   updatedAt: (item) => <RelativeTime iso={item.updatedAt} />,
-  stateCategory: (item) => item.stateCategory,
+  stateCategory: (item) => stateName(item.stateCategory),
   requesterId: (item) => item.requester.displayName,
   createdById: (item) => item.createdBy.displayName,
   createdAt: (item) => <RelativeTime iso={item.createdAt} />,
@@ -106,7 +108,7 @@ interface WorkItemsTableProps {
   tickAllLabel?: string;
 }
 
-export function WorkItemsTable({ items, columns: keys = workItemColumns.defaults, sort, onSort, selection, tickAllLabel = "Select every work item shown" }: WorkItemsTableProps) {
+export function WorkItemsTable({ items, columns: keys = workItemColumns.defaults, sort, onSort, selection, tickAllLabel = t("Select every work item shown") }: WorkItemsTableProps) {
   // Only fields that come with a type need its definition.
   const types = useTypesByKey(keys.every((key) => isBuiltIn(workItemColumns, key)) ? [] : items.map((item) => item.typeKey));
   const columns = useMemo(() => tableColumns(keys, types), [keys, types]);
@@ -171,7 +173,7 @@ export function WorkItemsTable({ items, columns: keys = workItemColumns.defaults
           {table.getRowModel().rows.length === 0 ? (
             <TableRow>
               <TableCell colSpan={columns.length + (selection ? 1 : 0)} className="py-8 text-center text-muted-foreground">
-                No work items.
+                {t("No work items.")}
               </TableCell>
             </TableRow>
           ) : (
@@ -179,7 +181,7 @@ export function WorkItemsTable({ items, columns: keys = workItemColumns.defaults
               <TableRow key={row.id}>
                 {selection && (
                   <TableCell>
-                    <input type="checkbox" aria-label={`Select ${row.original.number}`} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
+                    <input type="checkbox" aria-label={t("Select {name}", { name: row.original.number })} checked={selection.ids.has(row.id)} onChange={() => toggle(row.id)} />
                   </TableCell>
                 )}
                 {row.getVisibleCells().map((cell) => (

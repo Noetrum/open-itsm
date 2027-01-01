@@ -35,8 +35,7 @@ export function CiBulkCommands({ canUndo, updateType, query, ...panel }: CiBulkC
   return (
     <BulkCommandPanel
       {...panel}
-      noun="configuration item"
-      plural="configuration items"
+      family="ConfigurationItem"
       commands={commands.data}
       update={updating ? { types: (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), initialType: updateType, withNote: false } : undefined}
       preview={{

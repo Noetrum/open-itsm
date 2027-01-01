@@ -5,6 +5,7 @@ import { Select, Textarea } from "@/components/ui/input";
 import { canEditValue, commandPatch, incompleteRow, withRowValue, type PatchDialect, type PatchRow } from "./patchRows";
 import { PatchValueInput } from "./PatchValueInput";
 import { ErrorMessage } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 interface PatchBuilderProps {
   typeKey: string;
@@ -57,7 +58,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" disabled={"error" in parsed} onClick={showVisual}>
-            Use the builder
+            {t("Use the builder")}
           </Button>
           {"error" in parsed && <span className="text-xs text-muted-foreground">{parsed.error}</span>}
         </div>
@@ -68,7 +69,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
   const unused = fields.filter((f) => !rows.some((r) => r.path === f.path));
   return (
     <fieldset className="grid gap-2 text-sm">
-      <legend className="mb-1.5 font-semibold text-label">Fields to set</legend>
+      <legend className="mb-1.5 font-semibold text-label">{t("Fields to set")}</legend>
       {type.isError && (
         <ErrorMessage onRetry={() => void type.refetch()}>{type.error.message}</ErrorMessage>
       )}
@@ -85,7 +86,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
                 {field && canEditValue(field, row.value) ? (
                   <div className="grid gap-1.5">
                     {row.value === null ? (
-                      <span className="py-2 text-muted-foreground">Cleared</span>
+                      <span className="py-2 text-muted-foreground">{t("Cleared")}</span>
                     ) : (
                       <PatchValueInput
                         field={field}
@@ -99,22 +100,22 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
                       <label className="flex items-center gap-2 text-xs">
                         <input
                           type="checkbox"
-                          aria-label={`Clear ${label}`}
+                          aria-label={t("Clear {name}", { name: label })}
                           checked={row.value === null}
                           onChange={(e) => update(withRowValue(fields, rows, row.path, e.target.checked ? null : undefined))}
                         />
-                        Clear this field
+                        {t("Clear this field")}
                       </label>
                     )}
                   </div>
                 ) : (
                   <div className="grid gap-1">
                     <code className="py-2 font-mono text-xs break-all">{JSON.stringify(row.value)}</code>
-                    {!type.isPending && <span className="text-xs text-muted-foreground">Kept as it is. Edit it as JSON.</span>}
+                    {!type.isPending && <span className="text-xs text-muted-foreground">{t("Kept as it is. Edit it as JSON.")}</span>}
                   </div>
                 )}
-                <Button variant="ghost" size="sm" aria-label={`Remove ${label}`} onClick={() => update(rows.filter((r) => r.path !== row.path))}>
-                  Remove
+                <Button variant="ghost" size="sm" aria-label={t("Remove {name}|from a list", { name: label })} onClick={() => update(rows.filter((r) => r.path !== row.path))}>
+                  {t("Remove")}
                 </Button>
               </li>
             );
@@ -123,7 +124,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          aria-label="Add a field"
+          aria-label={t("Add a field")}
           className="w-56"
           value=""
           disabled={unused.length === 0}
@@ -131,7 +132,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
             if (e.target.value !== "") update([...rows, { path: e.target.value, value: undefined }]);
           }}
         >
-          <option value="">{type.isPending ? "Loading fields…" : "Add a field…"}</option>
+          <option value="">{type.isPending ? t("Loading fields…") : t("Add a field…")}</option>
           {unused.map((f) => (
             <option key={f.path} value={f.path}>
               {f.label}
@@ -139,7 +140,7 @@ export function PatchBuilder({ typeKey, text, onChange, dialect = commandPatch }
           ))}
         </Select>
         <Button variant="ghost" size="sm" onClick={showJson}>
-          Edit as JSON
+          {t("Edit as JSON")}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{dialect.hint}</p>

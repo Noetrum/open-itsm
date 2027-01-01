@@ -16,16 +16,19 @@ What people wrote stays as written: notes, titles, and the messages and names of
 
 ## What's translated
 
-The translation is being built in parts. So far it covers what requesters and approvers see:
+The translation is being built in parts. So far it covers:
 
 - the portal: help search, the catalog, new requests, and a request with its timeline, files, chat and survey
 - notifications, emails, approvals, the navigation and the account menu
+- ticket lists, with their filters, advanced search, columns, bulk updates and commands
+- tickets, with everything agents see and do on them
 
-Agents see the parts a ticket shares with the portal in their language. Ticket lists, the CMDB, reports and the administration pages are
-still in English. So are the explanations the server gives when it refuses something.
+The CMDB, knowledge, reports and the administration pages are still in English, apart from parts they share with tickets. So are the
+explanations the server gives when it refuses something. What's typed in a search box is the same in every language, such as
+`type:incident` or `assignee:me`.
 
 ## Names you can change
 
 Types, statuses, categories and ITIL fields have names that you can change. The ones Noetrum ships with, such as "In progress", are
-shown translated on requests, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
+shown translated on tickets and ticket lists, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
 articles and announcements are also shown as written, so write them in the language most of your people read.

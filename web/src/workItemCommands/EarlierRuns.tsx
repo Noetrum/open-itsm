@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
+import { known, rich, t } from "@/i18n/i18n";
 
 export interface EarlierRunsProps {
   runs: { data: readonly Schemas["BulkRunDto"][] | undefined; isError: boolean };
@@ -18,32 +19,34 @@ export function EarlierRuns({ runs, items, disabled, onUndo }: EarlierRunsProps)
   return (
     <div className="grid gap-2 border-t pt-3">
       <Button type="button" size="sm" variant="ghost" className="w-fit" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
-        Undo an earlier one
+        {t("Undo an earlier one")}
       </Button>
       <div id={listId} hidden={!open}>
         {runs.isError ? (
           <p role="alert" className="text-destructive">
-            The earlier ones couldn&apos;t be loaded.
+            {t("The earlier ones couldn't be loaded.")}
           </p>
         ) : !runs.data ? (
-          <p>Loading…</p>
+          <p>{t("Loading…")}</p>
         ) : runs.data.length === 0 ? (
-          <p className="text-muted-foreground">Nothing was changed in bulk in the last 30 days.</p>
+          <p className="text-muted-foreground">{t("Nothing was changed in bulk in the last 30 days.")}</p>
         ) : (
-          <ul aria-label="Earlier bulk changes" tabIndex={0} className="grid max-h-60 gap-2 overflow-y-auto">
+          <ul aria-label={t("Earlier bulk changes")} tabIndex={0} className="grid max-h-60 gap-2 overflow-y-auto">
             {runs.data.map((run) => {
               const left = run.changed - run.undone;
               const when = formatDateTime(run.startedAt);
+              // The server calls one-off updates "Bulk update"; commands have the name they were given.
+              const name = known(run.name);
+              const what = { name: <span className="font-medium">{name}</span>, items: items(run.changed), when };
               return (
                 <li key={run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2">
                   <span>
-                    <span className="font-medium">{run.name}</span> on {items(run.changed)}, {when}
-                    {!run.isMine && `, by ${run.startedBy ?? "an integration"}`}
-                    {run.undone > 0 && <span className="text-muted-foreground"> ({left === 0 ? "undone" : `${run.undone} undone`})</span>}
+                    {run.isMine ? rich("{name} on {items}, {when}", what) : rich("{name} on {items}, {when}, by {person}", { ...what, person: run.startedBy ?? t("an integration") })}
+                    {run.undone > 0 && <span className="text-muted-foreground"> {left === 0 ? t("(undone)") : t("({count} undone)", { count: run.undone })}</span>}
                   </span>
                   {left > 0 && (
-                    <Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={`Undo ${run.name} of ${when}`} onClick={() => onUndo({ id: run.id, name: run.name, left })}>
-                      Undo
+                    <Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={t("Undo {name} of {when}", { name, when })} onClick={() => onUndo({ id: run.id, name, left })}>
+                      {t("Undo")}
                     </Button>
                   )}
                 </li>

@@ -17,7 +17,7 @@ import { groupOptions, nextSort, readListSearch, rememberListSearch, type GroupF
 import { NewWorkItemMenu } from "@/workItems/NewWorkItemMenu";
 import { SearchBox } from "@/workItems/SearchBox";
 import { buildFilter, coreTypeOptions, emptyCriteria, filterToSave, parseFilter, priorities, updatedOptions, viewNameMaxLength, type ViewCriteria } from "@/workItems/viewFilter";
-import { stateCategories } from "./filters";
+import { stateCategories, stateName } from "./filters";
 import { WorkItemsTable } from "./WorkItemsTable";
 import { confirmAction } from "@/components/ui/confirm";
 import { DisclosureMenu, menuLink } from "@/components/DisclosureMenu";
@@ -25,6 +25,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/utils";
 import { saveBlob } from "@/lib/saveBlob";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { midSentence, t } from "@/i18n/i18n";
 
 /** What a saved view of everything holds; the address leaves it out. */
 const everything = filterToSave(emptyCriteria, undefined);
@@ -45,12 +46,12 @@ function ExportButton({ filter, search, sort }: { filter: string | undefined; se
             .then((blob) => {
               saveBlob(blob, `work-items-${toLocalInput(new Date().toISOString()).slice(0, 10)}.csv`);
             })
-            .catch((e: unknown) => setError(e instanceof Error ? e.message : "The export failed."))
+            .catch((e: unknown) => setError(e instanceof Error ? e.message : t("The export failed.")))
             .finally(() => setBusy(false));
         }}
       >
         <Download aria-hidden="true" />
-        {busy ? "Exporting…" : "Export CSV"}
+        {busy ? t("Exporting…") : t("Export CSV")}
       </Button>
       {error && (
         <p role="alert" className="max-w-xs text-xs text-destructive">
@@ -110,7 +111,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
   const openBulk = bulkOpen?.on === listKey && (bulkOpen.what === "update" ? canBulkUpdate : canRunCommands) ? bulkOpen.what : null;
   const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
-  const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
+  const selectedCount = ticked.length > 0 && ` ${t("({count} selected)", { count: ticked.length })}`;
   const selected = views.data?.find((v) => v.id === viewId);
   const ownColumns = chosenColumns.data?.workItems;
   const defaultColumns = chosenColumns.data?.defaults.workItems;
@@ -179,7 +180,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   }
 
   async function removeView(view: SavedView) {
-    if (await confirmAction({ title: `Delete the view "${view.name}"?`, description: "The work items in it aren't affected.", action: "Delete view" })) {
+    if (await confirmAction({ title: t('Delete the view "{name}"?', { name: view.name }), description: t("The work items in it aren't affected."), action: t("Delete view") })) {
       deleteView.mutate(view.id, { onSuccess: () => apply(undefined) });
     }
   }
@@ -190,31 +191,33 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
   }
 
   const chips = [
-    search !== "" && { label: `Search: ${search}`, remove: () => change({ q: undefined }) },
-    criteria.stateCategory !== "" && { label: `State: ${criteria.stateCategory}`, remove: () => update({ stateCategory: "" }) },
-    criteria.coreType !== "" && { label: `Type: ${coreTypeOptions.find((o) => o.key === criteria.coreType)?.label ?? criteria.coreType}`, remove: () => update({ coreType: "" }) },
-    criteria.priority !== "" && { label: `Priority: P${criteria.priority}`, remove: () => update({ priority: "" }) },
-    criteria.assignee !== "" && { label: criteria.assignee === "me" ? "Assigned to me" : "Unassigned", remove: () => update({ assignee: "" }) },
-    criteria.updated !== "" && { label: `Updated: ${(updatedOptions.find((o) => o.key === criteria.updated)?.label ?? "").toLowerCase()}`, remove: () => update({ updated: "" }) },
+    search !== "" && { label: t("Search: {text}", { text: search }), remove: () => change({ q: undefined }) },
+    criteria.stateCategory !== "" && { label: t("State: {name}", { name: stateName(criteria.stateCategory) }), remove: () => update({ stateCategory: "" }) },
+    criteria.coreType !== "" && { label: t("Type: {name}", { name: coreTypeOptions.find((o) => o.key === criteria.coreType)?.label ?? criteria.coreType }), remove: () => update({ coreType: "" }) },
+    criteria.priority !== "" && { label: t("Priority: {name}", { name: `P${criteria.priority}` }), remove: () => update({ priority: "" }) },
+    criteria.assignee !== "" && { label: criteria.assignee === "me" ? t("Assigned to me") : t("Unassigned"), remove: () => update({ assignee: "" }) },
+    criteria.updated !== "" && { label: t("Updated: {when}", { when: midSentence(updatedOptions.find((o) => o.key === criteria.updated)?.label ?? "") }), remove: () => update({ updated: "" }) },
   ].filter((c) => c !== false);
   const narrowed = search !== "" || filter !== undefined;
 
   return (
     <section className="grid gap-4">
       <PageHeader
-        title="Work items"
+        title={t("Work items")}
         actions={
           <>
             {canBulkUpdate && (
               <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
                 <PencilLine aria-hidden="true" />
-                Bulk update{selectedCount}
+                {t("Bulk update")}
+                {selectedCount}
               </Button>
             )}
             {canRunCommands && (
               <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
                 <Terminal aria-hidden="true" />
-                Run a command{selectedCount}
+                {t("Run a command")}
+                {selectedCount}
               </Button>
             )}
             <ExportButton filter={filter} search={search || undefined} sort={sort} />
@@ -224,11 +227,11 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       />
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-background p-3 shadow-sm">
-        <SearchBox key={searchKey} initial={search} onSearch={runSearch} placeholder="Words, INC000123 or type:incident" />
+        <SearchBox key={searchKey} initial={search} onSearch={runSearch} placeholder={t("Words, INC000123 or type:incident")} />
         <div className="grid gap-1.5">
-          <Label htmlFor="view">View</Label>
+          <Label htmlFor="view">{t("View")}</Label>
           <Select id="view" value={viewId} onChange={(e) => apply(views.data?.find((v) => v.id === e.target.value))}>
-            <option value="">All work items</option>
+            <option value="">{t("All work items")}</option>
             {views.data?.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -239,26 +242,26 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         {!advanced && (
           <Button variant="outline" className="sm:hidden" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
             <SlidersHorizontal aria-hidden="true" />
-            Filters
+            {t("Filters")}
           </Button>
         )}
         {!advanced && (
           <div className={cn("contents", !filtersOpen && "max-sm:hidden")}>
             <div className="grid gap-1.5">
-              <Label htmlFor="state">State</Label>
+              <Label htmlFor="state">{t("State")}</Label>
               <Select id="state" value={criteria.stateCategory} onChange={(e) => update({ stateCategory: e.target.value })}>
-                <option value="">All</option>
+                <option value="">{t("All|filter")}</option>
                 {stateCategories.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {stateName(c)}
                   </option>
                 ))}
               </Select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="coreType">Type</Label>
+              <Label htmlFor="coreType">{t("Type")}</Label>
               <Select id="coreType" value={criteria.coreType} onChange={(e) => update({ coreType: e.target.value })}>
-                <option value="">All</option>
+                <option value="">{t("All|filter")}</option>
                 {coreTypeOptions.map((o) => (
                   <option key={o.key} value={o.key}>
                     {o.label}
@@ -267,9 +270,9 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
               </Select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="priority">Priority</Label>
+              <Label htmlFor="priority">{t("Priority")}</Label>
               <Select id="priority" value={criteria.priority} onChange={(e) => update({ priority: e.target.value })}>
-                <option value="">All</option>
+                <option value="">{t("All|filter")}</option>
                 {priorities.map((p) => (
                   <option key={p} value={p}>
                     P{p}
@@ -278,20 +281,20 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
               </Select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="assignee">Assigned to</Label>
+              <Label htmlFor="assignee">{t("Assigned to")}</Label>
               <Select id="assignee" value={criteria.assignee} onChange={(e) => update({ assignee: e.target.value as ViewCriteria["assignee"] })}>
-                <option value="">Anyone</option>
+                <option value="">{t("Anyone")}</option>
                 <option value="me" disabled={!meId}>
-                  Me
+                  {t("Me")}
                 </option>
-                <option value="unassigned">Nobody</option>
+                <option value="unassigned">{t("Nobody")}</option>
               </Select>
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="updated">Updated</Label>
+              <Label htmlFor="updated">{t("Updated")}</Label>
               <Select id="updated" value={criteria.updated} onChange={(e) => update({ updated: e.target.value })}>
-                <option value="">Any time</option>
+                <option value="">{t("Any time")}</option>
                 {updatedOptions.map((o) => (
                   <option key={o.key} value={o.key}>
                     {o.label}
@@ -303,9 +306,9 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         )}
 
         <div className="grid gap-1.5">
-          <Label htmlFor="group">Group by</Label>
+          <Label htmlFor="group">{t("Group by")}</Label>
           <Select id="group" value={group ?? ""} onChange={(e) => change({ group: (e.target.value || undefined) as GroupField | undefined })}>
-            <option value="">Nothing</option>
+            <option value="">{t("Nothing")}</option>
             {groupOptions.map((o) => (
               <option key={o.key} value={o.key}>
                 {o.label}
@@ -322,11 +325,11 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
             // A grouped list loads its items group by group, so there the usual types stand in for them.
             typeKeys={columnTypes.length > 0 ? columnTypes : coreTypeOptions.map((o) => o.key)}
             onChange={changeColumns}
-            note={selected ? `These are the columns of “${selected.name}”. Update the view to keep changes.` : address.columns ? "These columns came with the link. Reset them to see your own." : undefined}
+            note={selected ? t("These are the columns of “{name}”. Update the view to keep changes.", { name: selected.name }) : address.columns ? t("These columns came with the link. Reset them to see your own.") : undefined}
             error={chooseColumns.error?.message}
           />
           <Button variant="outline" aria-expanded={advanced} onClick={advanced ? showSimple : () => setBuilderOpenAt(builderKey)}>
-            {advanced ? "Simple filters" : "Advanced search"}
+            {advanced ? t("Simple filters") : t("Advanced search")}
           </Button>
           {naming ? (
             <form
@@ -337,31 +340,31 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
               }}
             >
               <div className="grid gap-1.5">
-                <Label htmlFor="viewName">View name</Label>
+                <Label htmlFor="viewName">{t("View name")}</Label>
                 <Input id="viewName" value={name} maxLength={viewNameMaxLength} required autoFocus onChange={(e) => setName(e.target.value)} />
               </div>
               <Button type="submit" disabled={saveView.isPending || name.trim() === ""}>
-                Save
+                {t("Save")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setNaming(false)}>
-                Cancel
+                {t("Cancel")}
               </Button>
             </form>
           ) : (
-            <DisclosureMenu label="View options" variant="outline">
+            <DisclosureMenu label={t("View options")} variant="outline">
               <button type="button" data-menu-item className={menuLink} onClick={() => setNaming(true)}>
-                Save as view
+                {t("Save as view")}
               </button>
               {selected && (
                 <button type="button" data-menu-item className={cn(menuLink, "text-destructive")} disabled={deleteView.isPending} onClick={() => void removeView(selected)}>
-                  Delete view
+                  {t("Delete view")}
                 </button>
               )}
             </DisclosureMenu>
           )}
           {selected && changed && !naming && (
             <Button variant="outline" disabled={saveView.isPending} onClick={() => saveView.mutate({ id: selected.id, body: { name: selected.name, ...layout } })}>
-              Update "{selected.name}"
+              {t('Update "{name}"', { name: selected.name })}
             </Button>
           )}
         </div>
@@ -370,12 +373,12 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
       <SearchTips family="WorkItem" />
 
       {!advanced && chips.length > 0 && (
-        <div role="group" aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t("Active filters")} className="flex flex-wrap items-center gap-2">
           {chips.map((chip) => (
             <button
               key={chip.label}
               type="button"
-              aria-label={`Remove filter ${chip.label}`}
+              aria-label={t("Remove filter {name}", { name: chip.label })}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-accent py-1 pr-2 pl-3 text-xs font-medium text-accent-foreground hover:bg-accent-foreground/15"
               onClick={chip.remove}
             >
@@ -384,7 +387,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
             </button>
           ))}
           <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Clear all
+            {t("Clear all")}
           </Button>
         </div>
       )}
@@ -393,8 +396,8 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
         <div className="grid gap-3 rounded-lg border p-4">
           <QueryBuilder key={builderKey} initial={savedFilter} onSearch={runFilter} />
           <p className="text-xs text-muted-foreground">
-            Saving a view or exporting uses the search you last ran.
-            {parsed === null && " Going back to the simple filters clears it, because they can't show it."}
+            {t("Saving a view or exporting uses the search you last ran.")}
+            {parsed === null && ` ${t("Going back to the simple filters clears it, because they can't show it.")}`}
           </p>
         </div>
       )}
@@ -431,12 +434,12 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
               action={
                 narrowed && (
                   <Button variant="outline" onClick={clearFilters}>
-                    Clear filters
+                    {t("Clear filters")}
                   </Button>
                 )
               }
             >
-              {search ? nothingMatches(search) : narrowed ? "No work items match these filters." : "No work items yet."}
+              {search ? nothingMatches(search) : narrowed ? t("No work items match these filters.") : t("No work items yet.")}
             </EmptyState>
           ) : (
             <WorkItemsTable
@@ -449,7 +452,7 @@ export function WorkItemsPage({ search: address, onSearchChange }: WorkItemsPage
           )}
           {query.hasNextPage && (
             <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-              {query.isFetchingNextPage ? "Loading…" : "Load more"}
+              {query.isFetchingNextPage ? t("Loading…") : t("Load more")}
             </Button>
           )}
         </div>

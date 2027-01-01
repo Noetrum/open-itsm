@@ -5,6 +5,7 @@ import { PersonFieldInput } from "@/forms/PersonFieldInput";
 import { toLocalInput } from "@/forms/localDateTime";
 import { useCanReadPeople } from "@/workItems/useCanReadPeople";
 import type { FieldChoice, WorkItemField } from "@/workItems/fieldCatalog";
+import { t } from "@/i18n/i18n";
 
 interface PatchValueInputProps {
   field: WorkItemField;
@@ -23,7 +24,7 @@ const orUnset = (value: string) => (value === "" ? undefined : value);
 /** Offers the choices, plus the value held when it's no longer among them. */
 function ChoiceOptions({ choices, held }: { choices: readonly FieldChoice[]; held: readonly string[] }): ReactNode {
   const unknown = held.filter((key) => key !== "" && !choices.some((c) => c.key === key));
-  return [...choices, ...unknown.map((key) => ({ key, label: `${key} (not offered)` }))].map((c) => (
+  return [...choices, ...unknown.map((key) => ({ key, label: t("{name} (not offered)", { name: key }) }))].map((c) => (
     <option key={c.key} value={c.key}>
       {c.label}
     </option>
@@ -33,17 +34,17 @@ function ChoiceOptions({ choices, held }: { choices: readonly FieldChoice[]; hel
 function GroupInput({ id, label, value, onChange }: { id: string; label: string; value: unknown; onChange: (value: unknown) => void }) {
   const canRead = useCanReadPeople();
   const groups = useGroups({ enabled: canRead });
-  if (!canRead || groups.isError) return <Input id={id} aria-label={label} value={text(value)} placeholder="Group id" onChange={(e) => onChange(orUnset(e.target.value.trim()))} />;
+  if (!canRead || groups.isError) return <Input id={id} aria-label={label} value={text(value)} placeholder={t("Group id")} onChange={(e) => onChange(orUnset(e.target.value.trim()))} />;
   return (
     <Select id={id} aria-label={label} value={text(value)} disabled={groups.isPending} onChange={(e) => onChange(orUnset(e.target.value))}>
-      <option value="">{groups.isPending ? "Loading…" : "Choose…"}</option>
+      <option value="">{groups.isPending ? t("Loading…") : t("Choose…")}</option>
       <ChoiceOptions choices={(groups.data ?? []).map((g) => ({ key: g.id, label: g.name }))} held={groups.isPending ? [] : [text(value)]} />
     </Select>
   );
 }
 
 function PersonInput({ id, label, value, onChange }: { id: string; label: string; value: unknown; onChange: (value: unknown) => void }) {
-  if (!useCanReadPeople()) return <Input id={id} aria-label={label} value={text(value)} placeholder="Person id" onChange={(e) => onChange(orUnset(e.target.value.trim()))} />;
+  if (!useCanReadPeople()) return <Input id={id} aria-label={label} value={text(value)} placeholder={t("Person id")} onChange={(e) => onChange(orUnset(e.target.value.trim()))} />;
   return (
     <div role="group" aria-label={label}>
       <PersonFieldInput id={id} value={value} invalid={false} disabled={false} onChange={(v) => onChange(v ?? undefined)} />
@@ -52,7 +53,7 @@ function PersonInput({ id, label, value, onChange }: { id: string; label: string
 }
 
 /** The value a command sets, with the input its field's type calls for. */
-export function PatchValueInput({ field, id, value, parentValue, onChange, label = `${field.label} value` }: PatchValueInputProps) {
+export function PatchValueInput({ field, id, value, parentValue, onChange, label = t("{name} value", { name: field.label }) }: PatchValueInputProps) {
   const common = { id, "aria-label": label };
   switch (field.kind) {
     case "choice": {
@@ -60,7 +61,7 @@ export function PatchValueInput({ field, id, value, parentValue, onChange, label
       const choices = field.parentPath && typeof parentValue === "string" ? field.choices.filter((c) => c.parentKey === parentValue) : field.choices;
       return (
         <Select {...common} value={text(value)} onChange={(e) => onChange(orUnset(e.target.value))}>
-          <option value="">Choose…</option>
+          <option value="">{t("Choose…")}</option>
           <ChoiceOptions choices={choices} held={[text(value)]} />
         </Select>
       );
@@ -68,7 +69,7 @@ export function PatchValueInput({ field, id, value, parentValue, onChange, label
     case "level":
       return (
         <Select {...common} value={typeof value === "number" ? String(value) : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}>
-          <option value="">Choose…</option>
+          <option value="">{t("Choose…")}</option>
           <ChoiceOptions choices={field.choices} held={typeof value === "number" ? [String(value)] : []} />
         </Select>
       );
@@ -83,9 +84,9 @@ export function PatchValueInput({ field, id, value, parentValue, onChange, label
     case "boolean":
       return (
         <Select {...common} value={typeof value === "boolean" ? String(value) : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value === "true")}>
-          <option value="">Choose…</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
+          <option value="">{t("Choose…")}</option>
+          <option value="true">{t("Yes")}</option>
+          <option value="false">{t("No")}</option>
         </Select>
       );
     case "number":

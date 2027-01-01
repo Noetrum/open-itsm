@@ -1,5 +1,6 @@
 import { locale, t } from "@/i18n/i18n";
 
+
 const coreLabels: Record<string, string> = {
   title: t("Title"),
   name: t("Name"),

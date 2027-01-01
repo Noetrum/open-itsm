@@ -1,15 +1,17 @@
+import { t } from "@/i18n/i18n";
+
 /** Columns the server can sort the work item list by (WorkItemSort.Fields). */
 export const sortableFields = ["number", "title", "typeKey", "priority", "updatedAt"] as const;
 export type SortField = (typeof sortableFields)[number];
 
 /** What the list can be grouped by (WorkItemService.GroupFields). */
 export const groupOptions = [
-  { key: "status", label: "Status" },
-  { key: "stateCategory", label: "State" },
-  { key: "priority", label: "Priority" },
-  { key: "typeKey", label: "Type" },
-  { key: "assignmentGroupId", label: "Group" },
-  { key: "assigneeId", label: "Assignee" },
+  { key: "status", label: t("Status") },
+  { key: "stateCategory", label: t("State") },
+  { key: "priority", label: t("Priority") },
+  { key: "typeKey", label: t("Type") },
+  { key: "assignmentGroupId", label: t("Group") },
+  { key: "assigneeId", label: t("Assignee") },
 ] as const;
 export type GroupField = (typeof groupOptions)[number]["key"];
 

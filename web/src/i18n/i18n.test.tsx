@@ -45,7 +45,7 @@ describe.each([
   it("fills in the same values as the English text", () => {
     const wrong = Object.entries(translation.messages).filter(([key, text]) => text.trim() === "" || placeholders(text).join() !== placeholders(key).join());
     expect(wrong).toEqual([]);
-    for (const forms of Object.values(translation.plurals)) expect(placeholders(forms.other)).toEqual(["count"]);
+    for (const [key, forms] of Object.entries(translation.plurals)) for (const text of [forms.one, forms.other]) expect(placeholders(text)).toEqual(placeholders(key));
     expect(Object.values(translation.shipped).filter((text) => text.trim() === "")).toEqual([]);
   });
 });
@@ -102,6 +102,13 @@ it("uses the language that was loaded", async () => {
   expect(known("Something nobody translated.")).toBe("Something nobody translated.");
   expect(locale()).toBe("de");
   expect(midSentence("Geplanter Beginn")).toBe("Geplanter Beginn");
+});
+
+it("fills in more than the count, and words the sentence by it", async () => {
+  const skipped = (count: number) => plural(count, "{items} was skipped.", "{items} were skipped.", { items: plural(count, "{count} work item", "{count} work items") });
+  expect([skipped(1), skipped(2)]).toEqual(["1 work item was skipped.", "2 work items were skipped."]);
+  await loadLanguage("es");
+  expect([skipped(1), skipped(2)]).toEqual(["Se ha omitido 1 ticket.", "Se han omitido 2 tickets."]);
 });
 
 it("leaves names an administrator chose alone, even unusual ones", async () => {
@@ -179,8 +186,8 @@ it("marks pages that are still in English", async () => {
   expect(pageLanguage("/reports")).toBeUndefined();
   await loadLanguage("de");
   expect(pageLanguage("/reports")).toBe("en");
-  expect(pageLanguage("/work-items")).toBe("en");
-  expect(["/portal", "/portal/new", "/approvals", "/work-items/1"].map(pageLanguage)).toEqual([undefined, undefined, undefined, undefined]);
+  expect(pageLanguage("/work-items/1/impact")).toBe("en");
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1"].map(pageLanguage)).toEqual([undefined, undefined, undefined, undefined, undefined]);
 });
 
 it("translates text made when a module loads", async () => {
