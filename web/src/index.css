@@ -62,12 +62,12 @@
   main:focus, h1[tabindex="-1"]:focus { outline: none; }
 }
 
-/* Lines between the values of components/ui/details.tsx, drawn by each on its bottom and right; the list's own border covers the outer ones. */
+/* Values of components/ui/details.tsx, each with a line under it. The last line is cut off, as nothing follows it. */
 @utility detail-list {
-  & > div { box-shadow: 1px 1px 0 0 var(--color-border); }
+  & > div { margin-bottom: -1px; }
   @media (width >= 40rem) {
     /* Alone on its line, at the end or above a wide one: it takes the whole line, with its label as wide as the others'. */
-    &:is(.sm\:grid-cols-2) > div:nth-child(odd):not(.col-span-full):is(:last-child, :has(+ .col-span-full)) { grid-column: 1 / -1; grid-template-columns: 1fr 4fr; }
+    &:is(.sm\:grid-cols-2) > div:nth-child(odd):not(.col-span-full):is(:last-child, :has(+ .col-span-full)) { grid-column: 1 / -1; grid-template-columns: calc((50% - 1rem - 0.75rem) * 0.4) 1fr; }
   }
 }
 
