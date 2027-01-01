@@ -1,4 +1,4 @@
-import { InMemoryWebStorage, UserManager, WebStorageStateStore } from "oidc-client-ts";
+import { InMemoryWebStorage, UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 import type { AppConfig } from "@/config";
 
 export const callbackPath = "/auth/callback";
@@ -32,6 +32,17 @@ export function initUserManager(config: AppConfig): UserManager {
 export function getUserManager(): UserManager {
   if (instance === undefined) throw new Error("Sign-in isn't initialized; call initUserManager first.");
   return instance;
+}
+
+let finishing: Promise<User> | undefined;
+
+/**
+ * Trades the code in the address for tokens, once per page load: the provider refuses a code it has seen before, and
+ * React runs effects twice in development.
+ */
+export function finishSignIn(): Promise<User> {
+  finishing ??= getUserManager().signinRedirectCallback();
+  return finishing;
 }
 
 export async function getAccessToken(): Promise<string | null> {
