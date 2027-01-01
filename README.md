@@ -10,6 +10,9 @@ app uses nothing that integrations can't.
 **Status:** early development. Phase 0 (the foundation) is complete and Phase 1 (Incident MVP) is in
 progress; see the [roadmap](docs/ROADMAP.md). Not ready for production use.
 
+**Help wanted:** most agents and integrations have never run against the real system, and the translations need a fluent reader. See
+[how to help test](docs/TESTING.md) and [how to improve a translation](CONTRIBUTING.md#improving-a-translation).
+
 ## What's here
 
 | Path | Contents |
