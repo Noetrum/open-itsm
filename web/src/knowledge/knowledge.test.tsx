@@ -79,6 +79,17 @@ describe("ArticleView", () => {
     expect(document.querySelector("img, script")).toBeNull();
     expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
   });
+
+  it("prints, saying so on paper when it isn't published", () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const { rerender } = render(<ArticleView article={article} />);
+    fireEvent.click(screen.getByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalledOnce();
+    expect(screen.getByText(/· Draft/)).toHaveClass("hidden", "print:inline");
+    rerender(<ArticleView article={{ ...article, status: "Published" }} />);
+    expect(screen.queryByText(/· Draft/)).not.toBeInTheDocument();
+    print.mockRestore();
+  });
 });
 
 describe("renderMarkdown", () => {
