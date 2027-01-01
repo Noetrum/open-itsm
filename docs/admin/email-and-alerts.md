@@ -29,6 +29,15 @@ without access to it. They never get internal notes and still can't open the tic
 People who chose to watch a ticket themselves still stop hearing about it when they lose access. Turning the setting off stops
 these messages at once.
 
+## Service announcements
+
+Announce outages, planned maintenance and other news under **Admin → Announcements**. They appear at the top of every page, outages
+first, for everyone or only for staff (people whose role reaches tickets beyond their own). No email is sent.
+
+Choose from when and until when to show each one. Without an end it stays until you choose **End now**. People can hide an
+announcement in their browser; it comes back if you change it. Writing them needs `announcements.manage`, which Service Desk
+Managers have. The audit log has every change, as `notifications.announcement`.
+
 ## Satisfaction ratings
 
 When an incident or request is resolved, its requester can rate how it was handled, from 1 to 5, and add a comment. The message

@@ -1,5 +1,10 @@
 {
   "POST /api/v1/alerts/{format}": "",
+  "GET /api/v1/announcements": "service_desk_manager system_administrator",
+  "POST /api/v1/announcements": "service_desk_manager system_administrator",
+  "GET /api/v1/announcements/current": "everyone",
+  "DELETE /api/v1/announcements/{id}": "service_desk_manager system_administrator",
+  "PUT /api/v1/announcements/{id}": "service_desk_manager system_administrator",
   "GET /api/v1/approval-policies": "approval_admin system_administrator",
   "POST /api/v1/approval-policies": "approval_admin system_administrator",
   "DELETE /api/v1/approval-policies/{key}": "approval_admin system_administrator",

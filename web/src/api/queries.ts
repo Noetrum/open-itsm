@@ -765,6 +765,50 @@ export function useSurveyResults(coreType: string, days: number) {
   });
 }
 
+export type Announcement = Schemas["AnnouncementDto"];
+export type ManagedAnnouncement = Schemas["ManagedAnnouncementDto"];
+export type SaveAnnouncementRequest = Schemas["SaveAnnouncementRequest"];
+
+/** What to show above every page. Checked again now and then, so an outage reaches people who leave the app open. */
+export function useCurrentAnnouncements() {
+  return useQuery({
+    queryKey: ["announcements", "current"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/announcements/current", { signal })),
+    refetchInterval: 2 * 60_000,
+  });
+}
+
+export function useAnnouncements() {
+  return useQuery({
+    queryKey: ["announcements", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/announcements", { signal })),
+  });
+}
+
+export function useSaveAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Announcement saved." },
+    mutationFn: async ({ request, existing }: { request: SaveAnnouncementRequest; existing?: { id: string; etag: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/announcements/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.etag } }, body: request }))
+        : unwrap(await api.POST("/api/v1/announcements", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["announcements"] }),
+  });
+}
+
+export function useDeleteAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Announcement deleted." },
+    mutationFn: async ({ id, etag }: { id: string; etag: string }) => {
+      const result = await api.DELETE("/api/v1/announcements/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["announcements"] }),
+  });
+}
+
 export type AppNotification = Schemas["NotificationDto"];
 export type NotificationKind = Schemas["NotificationKind"];
 

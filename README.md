@@ -1155,6 +1155,16 @@ the items resolved in it, and SLA results.
 - Open counts link to the items behind them for people whose `reports.read` and `workitems.read` both cover everything; for
   others the list could show a different set, so the counts are plain text.
 
+## Service announcements
+
+News for everyone, such as an outage, shown at the top of every page of the console and the portal.
+
+- `GET /api/v1/announcements/current` lists those meant for the caller now: outages first, then maintenance, then information,
+  at most 20. Ones for `Staff` are left out unless the caller's `workitems.read` reaches beyond their own tickets.
+- `announcements.manage` (Service Desk Managers) lists, creates, changes and deletes them at `/api/v1/announcements`.
+- `showFrom` defaults to now. Without `showUntil` an announcement stays until it's changed. Text is plain text.
+- The web app checks for new ones every two minutes, and remembers in the browser which ones someone hid, until they change.
+
 ## Notifications
 
 Work item events become notifications through the outbox, so a slow mail server never delays a

@@ -58,7 +58,7 @@ public static class BuiltInRoles
     public static readonly RoleDefinition ServiceDeskManager = Role(
         "service_desk_manager",
         "Service Desk Manager",
-        "Oversees all tickets, queues and SLAs.",
+        "Oversees all tickets, queues and SLAs, and writes service announcements.",
         isPrivileged: false,
         new(WorkItemsRead, Scope.All),
         new(WorkItemsUpdate, Scope.All),
@@ -76,6 +76,7 @@ public static class BuiltInRoles
         new(ReportsRead, Scope.All),
         new(QueuesManage),
         new(SlaManage),
+        new(AnnouncementsManage),
         new(KnowledgeDraft),
         new(CmdbRead),
         new(CmdbReadHistory));

@@ -9,6 +9,7 @@ vi.mock("@/auth/authContext", () => ({ useAuth: () => ({ state: { status: "signe
 vi.mock("@/theme/ThemeSelect", () => ({ ThemeSelect: () => null }));
 vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: [state.scope] })) } }),
+  useCurrentAnnouncements: () => ({ data: [] }),
   useMyApprovals: () => ({ data: Array.from({ length: state.approvals }, () => ({})) }),
   useUnreadNotificationCount: () => ({ data: 0 }),
 }));

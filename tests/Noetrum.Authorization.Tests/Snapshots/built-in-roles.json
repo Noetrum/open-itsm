@@ -71,6 +71,7 @@
     "Key": "service_desk_manager",
     "IsPrivileged": false,
     "Grants": [
+      "announcements.manage:All",
       "cmdb.read:All",
       "cmdb.read_history:All",
       "kb.draft:All",
@@ -201,6 +202,7 @@
     "IsPrivileged": true,
     "Grants": [
       "agents.enrol:All",
+      "announcements.manage:All",
       "approvals.manage:All",
       "audit.read:All",
       "automation.manage:All",

@@ -15,6 +15,8 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
 
     public DbSet<NotificationPreference> Preferences => Set<NotificationPreference>();
 
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
     protected override string Schema => SchemaName;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -50,6 +52,19 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             e.HasIndex(x => new { x.Status, x.NextAttemptAt });
             e.HasIndex(x => x.NotificationId).IsUnique();
             e.HasIndex(x => x.CreatedAt);
+        });
+
+        modelBuilder.Entity<Announcement>(a =>
+        {
+            a.ToTable("announcements");
+            a.HasKey(x => x.Id);
+            a.Property(x => x.Id).ValueGeneratedNever();
+            a.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32);
+            a.Property(x => x.Audience).HasConversion<string>().HasMaxLength(32);
+            a.Property(x => x.Title).HasMaxLength(Announcement.TitleMaxLength);
+            a.Property(x => x.Body).HasMaxLength(Announcement.BodyMaxLength);
+            a.Property(x => x.Version).IsRowVersion();
+            a.HasIndex(x => x.ShowFrom);
         });
 
         modelBuilder.Entity<NotificationPreference>(p =>

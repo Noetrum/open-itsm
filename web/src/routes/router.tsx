@@ -46,6 +46,7 @@ import {
   PortalPage,
   ListColumnsPage,
   SettingsPage,
+  AnnouncementsPage,
   NewSlaCalendarPage,
   SlaCalendarPage,
   SlaPage,
@@ -393,6 +394,8 @@ const automationRuleRoute = createRoute({
   },
 });
 
+const announcementsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/announcements", component: AnnouncementsPage });
+
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage });
 
 const slaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla", component: SlaPage });
@@ -528,6 +531,7 @@ export const router = createRouter({
     newValueListRoute,
     valueListRoute,
     settingsRoute,
+  announcementsRoute,
     slaRoute,
     newSlaCalendarRoute,
     slaCalendarRoute,

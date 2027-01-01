@@ -57,6 +57,8 @@ public sealed class CorePermissions : IPermissionSource
     public const string RolesAssign = "roles.assign";
     public const string RolesAssignPrivileged = "roles.assign_privileged";
 
+    public const string AnnouncementsManage = "announcements.manage";
+
     public const string AuditRead = "audit.read";
     public const string SystemManage = "system.manage";
 
@@ -111,6 +113,8 @@ public sealed class CorePermissions : IPermissionSource
         new(RolesManage, "Create and edit custom roles.", IsScoped: false, IsPrivileged: true),
         new(RolesAssign, "Assign non-privileged roles to people and groups.", IsScoped: false, IsPrivileged: true),
         new(RolesAssignPrivileged, "Assign privileged roles (Security Admin, System Administrator).", IsScoped: false, IsPrivileged: true),
+
+        new(AnnouncementsManage, "Write service announcements, such as outages, that everyone or all staff see at the top of every page.", IsScoped: false),
 
         new(AuditRead, "Read the audit log.", IsScoped: false),
         new(SystemManage, "Manage system settings.", IsScoped: false, IsPrivileged: true),
