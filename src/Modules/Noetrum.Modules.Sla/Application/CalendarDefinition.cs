@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Noetrum.Expressions;
 using Noetrum.Modules.Sla.Domain;
 
 namespace Noetrum.Modules.Sla.Application;
@@ -48,7 +49,7 @@ internal sealed record CalendarDefinition(string Name, string? Description, stri
     {
         yield return string.IsNullOrWhiteSpace(Name) ? ("name", "Name is required.") : Name.Length > 100 ? ("name", "Name must be at most 100 characters.") : null;
         yield return Description?.Length > 1000 ? ("description", "Description must be at most 1000 characters.") : null;
-        yield return IsIanaZone(TimeZone) ? null : ("timeZone", "Use an IANA time zone id this server knows, such as Europe/London, America/New_York or UTC.");
+        yield return LocalDays.IsIanaZone(TimeZone) ? null : ("timeZone", "Use an IANA time zone id this server knows, such as Europe/London, America/New_York or UTC.");
 
         if (AlwaysOpen)
         {
@@ -139,11 +140,6 @@ internal sealed record CalendarDefinition(string Name, string? Description, stri
         minutes = (hours * 60) + mins;
         return hours < 24 || (endOfDay && minutes == BusinessCalendar.MinutesPerDay);
     }
-
-    private static bool IsIanaZone(string id) =>
-        id.Length is > 0 and <= 64
-        && TimeZoneInfo.TryFindSystemTimeZoneById(id, out _)
-        && (id == "UTC" || TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out _));
 
     private static List<WorkingHoursDto> ReadHours(JsonNode hours) => hours.Deserialize<List<WorkingHoursDto>>(Json) ?? [];
 

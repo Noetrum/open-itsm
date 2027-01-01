@@ -27,6 +27,7 @@ export const helpTopics = {
   commands: "configuration.md#commands",
   metadataPackage: "configuration.md#moving-configuration-between-environments",
   automaticAssignment: "people-and-groups.md#automatic-assignment",
+  recurringTickets: "automation.md#recurring-tickets",
   announcements: "email-and-alerts.md#service-announcements",
   settings: "installation.md#settings-changed-in-the-app",
   emailIntake: "email-and-alerts.md#intake-log",

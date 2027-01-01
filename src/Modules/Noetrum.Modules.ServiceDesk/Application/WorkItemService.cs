@@ -48,7 +48,14 @@ public sealed partial class WorkItemService(
     public Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, CancellationToken cancellationToken) =>
         CreateAsync(request, externalRef: null, cancellationToken);
 
-    private async Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, CancellationToken cancellationToken)
+    private Task<WorkItemResult<VersionedWorkItem>> CreateAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, CancellationToken cancellationToken) =>
+        CreateAsCallerAsync(request, externalRef, checkOnly: false, cancellationToken);
+
+    /// <summary>Whether the caller could create this item now: what would be wrong, or null. Nothing is saved.</summary>
+    internal async Task<WorkItemError?> CheckNewAsync(CreateWorkItemRequest request, CancellationToken cancellationToken) =>
+        (await CreateAsCallerAsync(request, externalRef: null, checkOnly: true, cancellationToken)).Error;
+
+    private async Task<WorkItemResult<VersionedWorkItem>> CreateAsCallerAsync(CreateWorkItemRequest request, NewExternalRef? externalRef, bool checkOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var actor = await GetActorAsync(cancellationToken);
@@ -80,6 +87,7 @@ public sealed partial class WorkItemService(
                 ExternalRef = externalRef,
                 Itil = request.ItilValues(),
                 DefaultChannel = (await currentCaller.GetAsync(cancellationToken)).IsServicePrincipal ? "api" : null,
+                CheckOnly = checkOnly,
             },
             errors,
             cause: null,
@@ -163,6 +171,11 @@ public sealed partial class WorkItemService(
             return Invalid(ruleErrors);
         }
 
+        if (request.CheckOnly)
+        {
+            return await VersionedAsync(item, cancellationToken);
+        }
+
         db.WorkItems.Add(item);
         await teamAssigner.AssignAsync(item, cancellationToken);
         item.MarkAssigned(now);
@@ -176,6 +189,7 @@ public sealed partial class WorkItemService(
         }
 
         request.FulfilmentStep?.Start(item.Id, now);
+        request.OnSaving?.Invoke(item.Id);
         if (request.ExternalRef is { } externalRef)
         {
             // Saved with the item, so a concurrent upsert of the same id fails on the unique index instead of duplicating.
@@ -1136,6 +1150,12 @@ public sealed partial class WorkItemService(
 
         /// <summary>The tracked fulfilment step this task is for, saved with it.</summary>
         public FulfilmentStep? FulfilmentStep { get; init; }
+
+        /// <summary>Changes something else tracked by this context in the same save, once the item is known to be valid.</summary>
+        public Action<Guid>? OnSaving { get; init; }
+
+        /// <summary>Stops before saving, to find out whether it could be created.</summary>
+        public bool CheckOnly { get; init; }
 
         /// <summary>The catalog item being requested, with its answers, when it comes from the catalog.</summary>
         public NewCatalogRequest? Catalog { get; init; }

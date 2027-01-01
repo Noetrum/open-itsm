@@ -667,6 +667,18 @@ group's items longest ago) or `LeastOpen` (the fewest open items, in any group).
 - `PUT` and `DELETE /api/v1/me/assignment-pause` pause and resume it for yourself, with `until` for an end;
   `…/automatic-assignment/pauses/{personId}` does so for others.
 
+### Recurring tickets
+
+Work items created on a schedule, under `/api/v1/recurring-tickets` (`workitems.schedule`, which the Service Desk Manager role has).
+
+- `ticket` is the body for creating a work item, without dates. Saving runs the same checks as creating it, as the caller, so a
+  schedule can't hold anything its author couldn't create. `dueAfterDays` sets the due date of types that have one.
+- `recurrence` repeats every `every` `Day`s, `Week`s (on `weekdays`) or `Month`s (on `dayOfMonth`, or the `weekOfMonth`th weekday, -1 for
+  the last), at `time` in `timeZone`, from `startsOn` to `endsOn`. A time that clocks skip is the first one after it.
+- The item and the next turn are saved together, so several servers create it once. Missed turns are made up for by one item.
+  A turn that fails is reported in `lastProblem`, and the schedule goes on.
+- The audit log names `automation:recurring-tickets` as the actor and the requester is the creator, as for items automation creates.
+
 ## Self-service portal
 
 The web app has a portal at `/portal` for people raising requests. People whose only role is

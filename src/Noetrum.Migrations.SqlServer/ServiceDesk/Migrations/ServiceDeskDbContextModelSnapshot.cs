@@ -947,6 +947,102 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                     b.ToTable("notes", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.RecurringTicket", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DueAfterDays")
+                        .HasColumnType("int")
+                        .HasColumnName("due_after_days");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<string>("Recurrence")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("recurrence");
+
+                    b.Property<bool>("SkipWhileOpen")
+                        .HasColumnType("bit")
+                        .HasColumnName("skip_while_open");
+
+                    b.Property<string>("Ticket")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ticket");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recurring_tickets");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recurring_tickets_name");
+
+                    b.ToTable("recurring_tickets", "servicedesk");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.RecurringTicketState", b =>
+                {
+                    b.Property<byte[]>("RecurringTicketId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("recurring_ticket_id");
+
+                    b.Property<string>("LastProblem")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("last_problem")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("last_run_at");
+
+                    b.Property<byte[]>("LastWorkItemId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("last_work_item_id");
+
+                    b.Property<DateTimeOffset?>("NextRunAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("next_run_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("RecurringTicketId")
+                        .HasName("pk_recurring_ticket_states");
+
+                    b.HasIndex("NextRunAt")
+                        .HasDatabaseName("ix_recurring_ticket_states_next_run_at");
+
+                    b.ToTable("recurring_ticket_states", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SavedView", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -1789,6 +1885,16 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notes_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.RecurringTicketState", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.RecurringTicket", null)
+                        .WithOne()
+                        .HasForeignKey("Noetrum.Modules.ServiceDesk.Domain.RecurringTicketState", "RecurringTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurring_ticket_states_recurring_tickets_recurring_ticket_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SurveyAnswer", b =>

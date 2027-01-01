@@ -4,6 +4,7 @@ import type { SlaCalendar, SlaCalendarRequest } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { zoneSuggestions } from "@/lib/timeZones";
 import { buildCalendarRequest, days, officeHours, type HolidayRow, type HoursRow } from "./slaModel";
 
 interface Props {
@@ -11,15 +12,6 @@ interface Props {
   submitting: boolean;
   serverErrors: Readonly<Record<string, string>>;
   onSubmit: (request: SlaCalendarRequest) => void;
-}
-
-/** IANA zones the browser knows, as suggestions; any id the server knows is accepted. */
-function zoneSuggestions(): string[] {
-  try {
-    return Intl.supportedValuesOf("timeZone");
-  } catch {
-    return [];
-  }
 }
 
 export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Props) {

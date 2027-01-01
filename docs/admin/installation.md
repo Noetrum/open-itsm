@@ -211,6 +211,8 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | `Automation__MaxChainDepth` | `3` | Rules reacting to rules, at most this deep |
 | `Automation__RunScheduler` | `true` | Run scheduled rules from this process |
 | `Automation__SchedulerPollInterval` | `00:01:00` | How often due scheduled rules are looked for |
+| `RecurringTickets__RunScheduler` | `true` | Create [recurring tickets](automation.md#recurring-tickets) from this process |
+| `RecurringTickets__PollInterval` | `00:01:00` | How often due recurring tickets are looked for |
 | `Automation__MaxScheduledItemsPerRun` | `100` | Work items one scheduled run acts on |
 | `Automation__MaxScheduledCandidates` | `1000` | Matching items one scheduled run looks at |
 

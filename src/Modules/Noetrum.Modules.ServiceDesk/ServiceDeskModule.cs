@@ -54,6 +54,13 @@ public static class ServiceDeskModule
         services.TryAddScoped<IWorkItemWatchers>(sp => sp.GetRequiredService<WatcherService>());
         services.TryAddScoped<TeamAssigner>();
         services.TryAddScoped<TeamAssignmentService>();
+        services.TryAddScoped<RecurringTicketService>();
+        services.TryAddScoped<RecurringTicketRunner>();
+        services.AddOptions<RecurringTicketOptions>()
+            .BindConfiguration(RecurringTicketOptions.SectionName)
+            .Validate(o => o.IsValid(), "RecurringTickets:PollInterval must be 5 seconds to 1 hour.")
+            .ValidateOnStart();
+        services.AddHostedService<RecurringTicketScheduler>();
         services.TryAddScoped<SurveyService>();
         services.TryAddScoped<IWorkItemSurveys>(sp => sp.GetRequiredService<SurveyService>());
         services.TryAddScoped<ApprovalPolicyService>();
@@ -293,6 +300,33 @@ public static class ServiceDeskModule
             .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
                 + "items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
             .RequirePermission(CorePermissions.ReportsRead);
+
+        var recurring = api.MapGroup("/recurring-tickets").WithTags("Recurring tickets");
+
+        recurring.MapGet("/", RecurringTicketEndpoints.List)
+            .WithName("ListRecurringTickets")
+            .WithSummary("Work items that are created on a schedule, by name, with when each is next.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapPost("/", RecurringTicketEndpoints.Create)
+            .WithName("CreateRecurringTicket")
+            .WithSummary("Create a work item again and again, by day, week or month. You can schedule only what you could create yourself.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapGet("/{id:guid}", RecurringTicketEndpoints.Get)
+            .WithName("GetRecurringTicket")
+            .WithSummary("A recurring ticket, with the last work item it created and why it last created none.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapPut("/{id:guid}", RecurringTicketEndpoints.Update)
+            .WithName("UpdateRecurringTicket")
+            .WithSummary("Replace a recurring ticket. Needs If-Match with its etag.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
+
+        recurring.MapDelete("/{id:guid}", RecurringTicketEndpoints.Delete)
+            .WithName("DeleteRecurringTicket")
+            .WithSummary("Delete a recurring ticket. The work items it created stay. Needs If-Match with its etag.")
+            .RequirePermission(CorePermissions.WorkItemsSchedule);
 
         var teams = api.MapGroup("/automatic-assignment").WithTags("Automatic assignment");
 

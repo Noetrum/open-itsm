@@ -40,6 +40,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<AssignmentPause> AssignmentPauses => Set<AssignmentPause>();
 
+    public DbSet<RecurringTicket> RecurringTickets => Set<RecurringTicket>();
+
+    public DbSet<RecurringTicketState> RecurringTicketStates => Set<RecurringTicketState>();
+
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
 
     public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
@@ -212,6 +216,37 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             pause.ToTable("assignment_pauses");
             pause.HasKey(p => p.PersonId);
             pause.Property(p => p.PersonId).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<RecurringTicket>(recurring =>
+        {
+            recurring.ToTable("recurring_tickets");
+            recurring.HasKey(r => r.Id);
+            recurring.Property(r => r.Id).ValueGeneratedNever();
+            recurring.Property(r => r.Name).HasMaxLength(RecurringTicket.NameMaxLength);
+            recurring.Property(r => r.Ticket).HasJsonbConversion();
+            recurring.Property(r => r.Recurrence)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, StageJson),
+                    v => JsonSerializer.Deserialize<Recurrence>(v, StageJson)!,
+                    new ValueComparer<Recurrence>(
+                        (a, b) => JsonSerializer.Serialize(a, StageJson) == JsonSerializer.Serialize(b, StageJson),
+                        v => JsonSerializer.Serialize(v, StageJson).GetHashCode(StringComparison.Ordinal),
+                        v => v))
+                .HasColumnType("jsonb");
+            recurring.Property(r => r.Version).IsRowVersion();
+            recurring.HasIndex(r => r.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<RecurringTicketState>(state =>
+        {
+            state.ToTable("recurring_ticket_states");
+            state.HasKey(s => s.RecurringTicketId);
+            state.Property(s => s.RecurringTicketId).ValueGeneratedNever();
+            state.Property(s => s.LastProblem).HasMaxLength(RecurringTicketState.ProblemMaxLength);
+            state.Property(s => s.Version).IsRowVersion();
+            state.HasOne<RecurringTicket>().WithOne().HasForeignKey<RecurringTicketState>(s => s.RecurringTicketId).OnDelete(DeleteBehavior.Cascade);
+            state.HasIndex(s => s.NextRunAt);
         });
 
         modelBuilder.Entity<SurveyAnswer>(answer =>

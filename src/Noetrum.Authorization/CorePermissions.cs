@@ -20,6 +20,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsAssign = "workitems.assign";
     public const string WorkItemsDelete = "workitems.delete";
     public const string WorkItemsApprove = "workitems.approve";
+    public const string WorkItemsSchedule = "workitems.schedule";
     public const string WorkItemsEscalate = "workitems.escalate";
     public const string ApprovalsManage = "approvals.manage";
 
@@ -78,6 +79,7 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsDelete, "Delete work items.", IsScoped: true),
         new(WorkItemsApprove, "Approve or reject work items (such as changes) when named as an approver, and see what is being approved.", IsScoped: false),
         new(WorkItemsEscalate, "Send work items to another team's tracker, such as Jira, choosing the text that is sent.", IsScoped: true),
+        new(WorkItemsSchedule, "See and manage the work items created on a schedule. Only ones you could create yourself can be scheduled.", IsScoped: false),
         new(ApprovalsManage, "Manage approval policies: which changes and requests need approval, and the approval stages. Privileged because policies decide who gates them.", IsScoped: false, IsPrivileged: true),
 
         new(CatalogManage, "Manage service catalog items: what people can request, the questions asked and who handles it. Removing an item's approval also needs approvals.manage.", IsScoped: false),

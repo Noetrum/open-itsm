@@ -823,6 +823,48 @@ export function useChangeMyAssignmentPause() {
   });
 }
 
+export type RecurringTicket = Schemas["RecurringTicketDto"];
+export type Recurrence = Schemas["RecurrenceDto"];
+export type SaveRecurringTicketRequest = Schemas["SaveRecurringTicketRequest"];
+
+export function useRecurringTickets() {
+  return useQuery({
+    queryKey: ["recurring-tickets", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/recurring-tickets", { signal })),
+  });
+}
+
+export function useRecurringTicket(id: string) {
+  return useQuery({
+    queryKey: ["recurring-tickets", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/recurring-tickets/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useSaveRecurringTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Recurring ticket saved." },
+    mutationFn: async ({ request, existing }: { request: SaveRecurringTicketRequest; existing?: { id: string; etag: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/recurring-tickets/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.etag } }, body: request }))
+        : unwrap(await api.POST("/api/v1/recurring-tickets", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recurring-tickets"] }),
+  });
+}
+
+export function useDeleteRecurringTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Recurring ticket deleted." },
+    mutationFn: async ({ id, etag }: { id: string; etag: string }) => {
+      const result = await api.DELETE("/api/v1/recurring-tickets/{id}", { params: { path: { id }, header: { "If-Match": etag } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recurring-tickets", "all"] }),
+  });
+}
+
 export type Announcement = Schemas["AnnouncementDto"];
 export type ManagedAnnouncement = Schemas["ManagedAnnouncementDto"];
 export type SaveAnnouncementRequest = Schemas["SaveAnnouncementRequest"];
