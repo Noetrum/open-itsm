@@ -66,7 +66,7 @@ export function CatalogRequestPage({ itemKey }: { itemKey: string }) {
         )}
         {offer.data.needsApproval && <p className="mt-1 text-sm">This needs approval before work starts. You can follow it on your request.</p>}
       </div>
-      <Card onInput={() => setDirty(true)}>
+      <Card onChange={() => setDirty(true)}>
         {general && (
           <p role="alert" className="mb-4 text-sm text-destructive">
             {general}

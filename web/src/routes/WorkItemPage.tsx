@@ -193,7 +193,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-6">
           {editing && mayEdit && type.data && (
-            <Card onInput={() => setEdited(true)}>
+            <Card onChange={() => setEdited(true)}>
               <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={stopEditing} />
             </Card>
           )}
