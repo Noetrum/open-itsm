@@ -394,6 +394,9 @@ Decisions that are deferred, to be revisited:
 - **Code-level extensions.** Proposal: rules and automation only for now; a plugin model later.
 - **Agent updates.** The agent's packages are settled (deb, rpm and MSI, with a macOS pkg to come). How updates
   reach devices is still open.
+- **Dry runs for the other connectors.** The Entra and Intune connectors could log what they would change in Noetrum and send nothing, as the
+  inventory connectors do. Jira, Teams and Slack would also hold back the issues and messages they create. Not urgent: until then, they're
+  tested with a Noetrum installation made for it.
 
 ## Contributing
 
