@@ -1,0 +1,70 @@
+name: Container images
+
+# Nightly, and on pull requests that change how the images are built, to keep the others fast. CI already compiles and
+# tests the code inside them; the nightly run catches what only breaks in an image.
+on:
+  schedule:
+    - cron: "7 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/container-images.yml
+      - .dockerignore
+      - deploy/Dockerfile
+      - deploy/*.Dockerfile
+      - "src/**/*.csproj"
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
+      - web/package.json
+      - web/packages/*/package.json
+      - web/pnpm-lock.yaml
+      - web/pnpm-workspace.yaml
+      - web/vite.config.*
+
+# Least privilege: jobs only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: container-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container:
+    name: Container images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Lint Dockerfiles
+        run: |
+          for file in deploy/Dockerfile deploy/*.Dockerfile; do
+            echo "$file"
+            docker run --rm -i hadolint/hadolint:v2.17.0 < "$file"
+          done
+      - name: Build image
+        run: docker build -f deploy/Dockerfile -t noetrum-api:ci .
+      - name: Build AWS connector image
+        run: docker build -f deploy/aws-connector.Dockerfile -t noetrum-aws-connector:ci .
+      - name: Build GCP connector image
+        run: docker build -f deploy/gcp-connector.Dockerfile -t noetrum-gcp-connector:ci .
+      - name: Build Azure connector image
+        run: docker build -f deploy/azure-connector.Dockerfile -t noetrum-azure-connector:ci .
+      - name: Build Jamf connector image
+        run: docker build -f deploy/jamf-connector.Dockerfile -t noetrum-jamf-connector:ci .
+      - name: Build VMware connector image
+        run: docker build -f deploy/vmware-connector.Dockerfile -t noetrum-vmware-connector:ci .
+      - name: Build Teams and Slack connector image
+        run: docker build -f deploy/chat-connector.Dockerfile -t noetrum-chat-connector:ci .
+      - name: Build discovery collector image
+        run: docker build -f deploy/collector.Dockerfile -t noetrum-collector:ci .
+      - name: Build Entra connector image
+        run: docker build -f deploy/entra-connector.Dockerfile -t noetrum-entra-connector:ci .
+      - name: Build Intune connector image
+        run: docker build -f deploy/intune-connector.Dockerfile -t noetrum-intune-connector:ci .
+      - name: Build Jira connector image
+        run: docker build -f deploy/jira-connector.Dockerfile -t noetrum-jira-connector:ci .
