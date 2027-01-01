@@ -49,11 +49,23 @@
   *, ::before, ::after { border-color: var(--color-border); }
   /* A field's edge is what shows it's a field, so it has to stand out more than a card's. */
   input, select, textarea { border-color: var(--color-input); }
+  input:is([type="checkbox"], [type="radio"]) { width: 1rem; height: 1rem; flex-shrink: 0; accent-color: var(--color-primary); cursor: pointer; }
+  input:is([type="checkbox"], [type="radio"]):disabled { cursor: not-allowed; }
+  /* Keeps a field that's tabbed to clear of the form's buttons (forms/FormActions.tsx), which stay at the bottom. */
+  form:has(.form-actions) :is(input, select, textarea, button) { scroll-margin-bottom: 5rem; }
   ::placeholder { color: var(--color-muted-foreground); opacity: 1; }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
   .bg-nav :focus-visible { outline-color: var(--color-nav-foreground); }
   /* Focused by the app after navigation, to say where you are; not something to operate. */
   main:focus, h1[tabindex="-1"]:focus { outline: none; }
+}
+
+/* The arrow of components/ui/input.tsx's Select: one gray that stands out on both themes' surfaces. */
+@utility select-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a8194' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 1rem;
 }
 
 body {

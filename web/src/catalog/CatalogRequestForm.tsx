@@ -1,3 +1,5 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { invalidProps } from "@/forms/invalidProps";
 import { useState, type FormEvent } from "react";
 import type { CatalogOffer, SubmitCatalogRequest } from "@/api/catalog";
@@ -67,17 +69,17 @@ export function CatalogRequestForm({ offer, canReadPeople, submitting, serverErr
         <Textarea id="justification" value={justification} aria-required={offer.requiresJustification || undefined} {...invalidProps("justification", errors.businessJustification)} onChange={(e) => setJustification(e.target.value)} />
       </FormRow>
       {general.length > 0 && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {general.map(([path, message]) => (
             <p key={path}>{message}</p>
           ))}
-        </div>
+        </FormAlert>
       )}
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Sending…" : "Submit request"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

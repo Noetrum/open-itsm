@@ -1,3 +1,5 @@
+import { Users } from "lucide-react";
+import { FormSection } from "@/forms/FormSection";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
@@ -150,7 +152,9 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
               submitLabel="Save"
               onSubmit={submit}
             >
-              <AssignmentInput value={assignment} errors={errors} onChange={setAssignment} />
+              <FormSection title="Assignment" icon={Users}>
+                <AssignmentInput value={assignment} errors={errors} onChange={setAssignment} />
+              </FormSection>
               {hasDueDate && (
                 <FormRow id="recurring-due" label="Due after (days)" hint="Empty for no due date." message={errors.dueAfterDays}>
                   <Input id="recurring-due" type="number" min={0} max={365} value={dueAfterDays} onChange={(e) => setDueAfterDays(e.target.value)} {...invalidProps("recurring-due", errors.dueAfterDays)} />

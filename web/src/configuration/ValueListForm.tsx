@@ -1,3 +1,6 @@
+import { FileText, List } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useState, type FormEvent } from "react";
 import type { SaveValueList, ValueList } from "@/api/configuration";
 import { keyFromLabel } from "@/catalog/itemModel";
@@ -48,7 +51,7 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
 
   return (
     <form className="grid gap-4" noValidate onSubmit={submit}>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
         <FormRow id={`${id}-name`} label="Name" required message={messages.name}>
           <Input id={`${id}-name`} value={name} maxLength={listLimits.name} {...invalidProps(`${id}-name`, messages.name)} onChange={(e) => setName(e.target.value)} />
         </FormRow>
@@ -67,15 +70,14 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
             />
           </FormRow>
         </div>
-      </div>
+      </FormSection>
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={isStatusList} disabled={usedByLifecycle} onChange={(e) => setIsStatusList(e.target.checked)} />
         These values are statuses, for use in a lifecycle
       </label>
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-1.5 text-sm font-medium">Values</legend>
+      <FormSection title="Values" icon={List}>
         <p className="text-xs text-muted-foreground">
           Forms offer them in this order. A value&apos;s key is stored on records, so it&apos;s permanent once saved: rename a value by changing its label, and retire one you no longer want by
           unticking Active.
@@ -199,13 +201,13 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
             Add value
           </Button>
         </div>
-      </fieldset>
+      </FormSection>
 
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : existing ? "Save list" : "Create list"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

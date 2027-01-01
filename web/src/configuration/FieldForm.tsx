@@ -1,3 +1,6 @@
+import { Asterisk } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import type { ResolvedType } from "@/api/client";
 import type { AddFieldRequest, FieldDefinition, FieldType, TypeSummary } from "@/api/configuration";
@@ -126,8 +129,7 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
         </div>
       </div>
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-1.5 text-sm font-medium">Required</legend>
+      <FormSection title="Required" icon={Asterisk}>
         <div className="flex flex-wrap gap-4">
           {requirements.map((r) => (
             <label key={r.value} className="flex items-center gap-2 text-sm">
@@ -145,7 +147,7 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
           />
         )}
         <FieldError id={`${id}-required`} message={messages.requiredWhen} />
-      </fieldset>
+      </FormSection>
 
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <FormRow id={`${id}-order`} label="Order" hint="Lower comes first on forms, within the type's own fields." message={messages.sortOrder}>
@@ -157,14 +159,14 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
         </label>
       </div>
 
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : existing ? "Save field" : "Add field"}
         </Button>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

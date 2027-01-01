@@ -1,5 +1,8 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
+import { FormAlert } from "@/forms/FormAlert";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Rocket } from "lucide-react";
+import { CalendarClock, ClipboardList, FileText, Rocket } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
@@ -143,7 +146,7 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
       <PageHeader back={back} title={start ? `Edit ${start.name}` : "New release"} />
       <Card>
         <form noValidate aria-label="Release" className="grid gap-4" onSubmit={(e) => void submit(e)} onChange={() => setDirty(true)}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
             <FormRow id="release-name" label="Name" required message={errors.name}>
               <Input id="release-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} {...invalidProps("release-name", errors.name)} />
             </FormRow>
@@ -156,32 +159,38 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
                 ))}
               </Select>
             </FormRow>
+            <div className="sm:col-span-2">
+              <FormRow id="release-description" label="Description" message={errors.description}>
+                <Textarea id="release-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} {...invalidProps("release-description", errors.description)} />
+              </FormRow>
+            </div>
+          </FormSection>
+          <FormSection title="Planned window" icon={CalendarClock} className="sm:grid-cols-2">
             <FormRow id="release-start" label="Planned start" message={errors.plannedStartAt}>
               <Input id="release-start" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
             </FormRow>
             <FormRow id="release-end" label="Planned end" message={errors.plannedEndAt}>
               <Input id="release-end" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} {...invalidProps("release-end", errors.plannedEndAt)} />
             </FormRow>
-          </div>
-          <FormRow id="release-description" label="Description" message={errors.description}>
-            <Textarea id="release-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} {...invalidProps("release-description", errors.description)} />
-          </FormRow>
-          <FormRow id="release-plan" label="Plan" hint="The steps, how it's tested, and how to go back." message={errors.plan}>
-            <Textarea id="release-plan" rows={10} value={plan} maxLength={32000} onChange={(e) => setPlan(e.target.value)} {...invalidProps("release-plan", errors.plan)} />
-          </FormRow>
+          </FormSection>
+          <FormSection title="Rollout" icon={ClipboardList}>
+            <FormRow id="release-plan" label="Plan" hint="The steps, how it's tested, and how to go back." message={errors.plan}>
+              <Textarea id="release-plan" rows={10} value={plan} maxLength={32000} onChange={(e) => setPlan(e.target.value)} {...invalidProps("release-plan", errors.plan)} />
+            </FormRow>
+          </FormSection>
           {problem && (
-            <p role="alert" className="text-sm text-destructive">
+            <FormAlert>
               {problem}
-            </p>
+            </FormAlert>
           )}
-          <div className="flex gap-2">
+          <FormActions>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save release"}
             </Button>
             <Button variant="outline" disabled={save.isPending} onClick={onDone}>
               Cancel
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Card>
     </section>

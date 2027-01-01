@@ -1,3 +1,7 @@
+import { FileText } from "lucide-react";
+import { FormSection } from "./FormSection";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { invalidProps } from "./invalidProps";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -90,30 +94,32 @@ export function MetadataForm({
 
   return (
     <form noValidate onSubmit={handleSubmit} className="grid gap-5">
-      <FormRow id="title" label="Title" required message={messageFor("title")}>
-        <Input
-          id="title"
-          value={record.title}
-          maxLength={200}
-          aria-required
-          {...invalidProps("title", messageFor("title"))}
-          onChange={(e) => update("title", { title: e.target.value })}
-        />
-      </FormRow>
+      <FormSection title="Basics" icon={FileText}>
+        <FormRow id="title" label="Title" required message={messageFor("title")}>
+          <Input
+            id="title"
+            value={record.title}
+            maxLength={200}
+            aria-required
+            {...invalidProps("title", messageFor("title"))}
+            onChange={(e) => update("title", { title: e.target.value })}
+          />
+        </FormRow>
 
-      <FormRow id="description" label="Description" message={messageFor("description")}>
-        <Textarea id="description" {...invalidProps("description", messageFor("description"))} value={record.description} onChange={(e) => update("description", { description: e.target.value })} />
-      </FormRow>
+        <FormRow id="description" label="Description" message={messageFor("description")}>
+          <Textarea id="description" {...invalidProps("description", messageFor("description"))} value={record.description} onChange={(e) => update("description", { description: e.target.value })} />
+        </FormRow>
 
-      <FormRow id="priority" label="Priority" hint={priorityHint} message={messageFor("priority")}>
-        <Select id="priority" {...invalidProps("priority", messageFor("priority"))} value={record.priority ?? ""} onChange={(e) => update("priority", { priority: Number(e.target.value) })}>
-          {priorityChoices.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </Select>
-      </FormRow>
+        <FormRow id="priority" label="Priority" hint={priorityHint} message={messageFor("priority")}>
+          <Select id="priority" {...invalidProps("priority", messageFor("priority"))} value={record.priority ?? ""} onChange={(e) => update("priority", { priority: Number(e.target.value) })}>
+            {priorityChoices.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
+        </FormRow>
+      </FormSection>
 
       {coreFields.length > 0 && (
         <ItilFieldsInput
@@ -136,16 +142,16 @@ export function MetadataForm({
       {children}
 
       {recordError && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormAlert>
           {recordError}
-        </p>
+        </FormAlert>
       )}
 
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : submitLabel}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

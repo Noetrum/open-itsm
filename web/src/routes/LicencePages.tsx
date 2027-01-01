@@ -1,5 +1,8 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FileBadge } from "lucide-react";
+import { FileBadge, FileText, Package, Receipt } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
@@ -117,8 +120,7 @@ function ProductPicker({ chosen, onChange }: { chosen: readonly Product[]; onCha
   const software = useSoftwareList(q);
   const found = q === "" ? [] : (software.data?.pages[0]?.items.filter((s) => !chosen.some((c) => c.id === s.id)).slice(0, 10) ?? []);
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm font-medium">Programs it covers</legend>
+    <FormSection title="Programs it covers" icon={Package}>
       {chosen.length > 0 && (
         <ul className="grid gap-1">
           {chosen.map((p) => (
@@ -150,7 +152,7 @@ function ProductPicker({ chosen, onChange }: { chosen: readonly Product[]; onCha
           ))}
         </ul>
       )}
-    </fieldset>
+    </FormSection>
   );
 }
 
@@ -222,18 +224,33 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
       <PageHeader back={back} title={start ? `Edit ${start.name}` : "New licence"} />
       <Card>
         <form noValidate aria-label="Licence" className="grid gap-4" onSubmit={submit}>
-          <FormRow id="licence-name" label="Name" required message={errors.name}>
-            <Input
-              id="licence-name"
-              value={name}
-              maxLength={200}
-              onChange={(e) => {
-                setName(e.target.value);
-                setDirty(true);
-              }}
-              {...invalidProps("licence-name", errors.name)}
-            />
-          </FormRow>
+          <FormSection title="Basics" icon={FileText}>
+            <FormRow id="licence-name" label="Name" required message={errors.name}>
+              <Input
+                id="licence-name"
+                value={name}
+                maxLength={200}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setDirty(true);
+                }}
+                {...invalidProps("licence-name", errors.name)}
+              />
+            </FormRow>
+            <FormRow id="licence-notes" label="Notes" message={errors.notes}>
+              <Textarea
+                id="licence-notes"
+                rows={3}
+                value={notes}
+                maxLength={2000}
+                onChange={(e) => {
+                  setNotes(e.target.value);
+                  setDirty(true);
+                }}
+                {...invalidProps("licence-notes", errors.notes)}
+              />
+            </FormRow>
+          </FormSection>
           <ProductPicker
             chosen={products}
             onChange={(next) => {
@@ -246,8 +263,7 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
               {errors.products}
             </p>
           )}
-          <fieldset className="grid gap-3">
-            <legend className="mb-1 text-sm font-medium">Purchases</legend>
+          <FormSection title="Purchases" icon={Receipt}>
             {rows.map((row, i) => {
               const at = `purchases[${i}]`;
               const message = errors[`${at}.quantity`] ?? errors[`${at}.expiresOn`] ?? errors[`${at}.reference`] ?? errors[at];
@@ -291,33 +307,20 @@ function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
             >
               Add a purchase
             </Button>
-          </fieldset>
-          <FormRow id="licence-notes" label="Notes" message={errors.notes}>
-            <Textarea
-              id="licence-notes"
-              rows={3}
-              value={notes}
-              maxLength={2000}
-              onChange={(e) => {
-                setNotes(e.target.value);
-                setDirty(true);
-              }}
-              {...invalidProps("licence-notes", errors.notes)}
-            />
-          </FormRow>
+          </FormSection>
           {problem && (
-            <p role="alert" className="text-sm text-destructive">
+            <FormAlert>
               {problem}
-            </p>
+            </FormAlert>
           )}
-          <div className="flex gap-2">
+          <FormActions>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save licence"}
             </Button>
             <Button variant="outline" disabled={save.isPending} onClick={onDone}>
               Cancel
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Card>
     </section>

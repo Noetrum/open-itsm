@@ -1,4 +1,7 @@
-import { Megaphone } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
+import { FormAlert } from "@/forms/FormAlert";
+import { CalendarClock, Megaphone } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { announcementState, kindOf, kinds } from "@/announcements/announcementModel";
 import { ApiError } from "@/api/client";
@@ -57,50 +60,52 @@ function AnnouncementForm({ initial, onDone }: { initial?: ManagedAnnouncement; 
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-4" aria-label={initial ? `Edit ${initial.title}` : "New announcement"}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormRow id="announcement-kind" label="Kind" message={errors.kind}>
-          <Select id="announcement-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} {...invalidProps("announcement-kind", errors.kind)}>
-            {kinds.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </Select>
+      <FormSection title="Announcement" icon={Megaphone}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormRow id="announcement-kind" label="Kind" message={errors.kind}>
+            <Select id="announcement-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} {...invalidProps("announcement-kind", errors.kind)}>
+              {kinds.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </FormRow>
+          <FormRow id="announcement-audience" label="Who sees it" message={errors.audience}>
+            <Select id="announcement-audience" value={audience} onChange={(e) => setAudience(e.target.value as typeof audience)} {...invalidProps("announcement-audience", errors.audience)}>
+              <option value="Everyone">Everyone, also in the portal</option>
+              <option value="Staff">Staff only</option>
+            </Select>
+          </FormRow>
+        </div>
+        <FormRow id="announcement-title" label="Title" required message={errors.title}>
+          <Input id="announcement-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...invalidProps("announcement-title", errors.title)} />
         </FormRow>
-        <FormRow id="announcement-audience" label="Who sees it" message={errors.audience}>
-          <Select id="announcement-audience" value={audience} onChange={(e) => setAudience(e.target.value as typeof audience)} {...invalidProps("announcement-audience", errors.audience)}>
-            <option value="Everyone">Everyone, also in the portal</option>
-            <option value="Staff">Staff only</option>
-          </Select>
+        <FormRow id="announcement-body" label="Text" hint="What's affected, and when people can expect news. Plain text." message={errors.body}>
+          <Textarea id="announcement-body" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} {...invalidProps("announcement-body", errors.body)} />
         </FormRow>
-      </div>
-      <FormRow id="announcement-title" label="Title" required message={errors.title}>
-        <Input id="announcement-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...invalidProps("announcement-title", errors.title)} />
-      </FormRow>
-      <FormRow id="announcement-body" label="Text" hint="What's affected, and when people can expect news. Plain text." message={errors.body}>
-        <Textarea id="announcement-body" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} {...invalidProps("announcement-body", errors.body)} />
-      </FormRow>
-      <div className="grid gap-4 sm:grid-cols-2">
+      </FormSection>
+      <FormSection title="When it shows" icon={CalendarClock} className="sm:grid-cols-2">
         <FormRow id="announcement-from" label="Show from" hint="Empty is now." message={errors.showFrom}>
           <Input id="announcement-from" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} {...invalidProps("announcement-from", errors.showFrom)} />
         </FormRow>
         <FormRow id="announcement-until" label="Show until" hint="Empty is until you end it." message={errors.showUntil}>
           <Input id="announcement-until" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} {...invalidProps("announcement-until", errors.showUntil)} />
         </FormRow>
-      </div>
+      </FormSection>
       {problem && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormAlert>
           {problem}
-        </p>
+        </FormAlert>
       )}
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save"}
         </Button>
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
