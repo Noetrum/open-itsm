@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CiPage } from "@/routes/CmdbPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ unlink: vi.fn(), run: vi.fn(), runError: null as Error | null, commands: [{ key: "retire", name: "Retire" }], permissions: ["cmdb.read", "cmdb.manage", "cmdb.read_history"] }));
+const state = vi.hoisted(() => ({ unlink: vi.fn(), run: vi.fn(), runError: null as Error | null, rules: [] as object[], commands: [{ key: "retire", name: "Retire" }], permissions: ["cmdb.read", "cmdb.manage", "cmdb.read_history"] }));
 
 const item = {
   id: "ci-1",
@@ -32,7 +32,7 @@ vi.mock("@/api/queries", () => ({
   useRunCiCommand: () => ({ mutate: state.run, isPending: false, error: state.runError, variables: { key: "retire" } }),
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: ["All"] })) } }),
   useTypes: () => ({ data: [{ key: "server", name: "Server", family: "ConfigurationItem", isAbstract: false }] }),
-  useType: () => ({ data: { key: "server", fields: [{ key: "rack", label: "Rack", type: "Text", order: 1 }] } }),
+  useType: () => ({ data: { key: "server", fields: [{ key: "rack", label: "Rack", type: "Text", order: 1, options: [], choices: [] }, { key: "secret", label: "Secret", type: "Text", order: 2, options: [], choices: [] }], rules: state.rules } }),
   useConfigurationItem: () => ({ isPending: false, isError: false, data: { item, etag: '"5"' } }),
   useUpdateConfigurationItem: () => idle,
   useUnlinkConfigurationItem: () => ({ mutate: state.unlink, isPending: false, error: null }),
@@ -57,6 +57,28 @@ describe("CiPage", () => {
     const lines = screen.getAllByRole("listitem").map((l) => l.textContent);
     expect(lines).toContain("Rack: Z1 → Z2");
     expect(lines).toContain("Support group: — → Network");
+  });
+
+  it("shows every field of the edit form, also without a value, unless its rules hide it", async () => {
+    const { unmount } = await renderWithRouter(<CiPage id="ci-1" />);
+    await screen.findByRole("heading", { name: "web-01" });
+    const shown = () => screen.getAllByRole("term").map((t) => [t.textContent, t.nextElementSibling?.textContent]);
+    expect(shown()).toEqual([["Name", "web-01"], ["Status", "Active"], ["Support group", "—Not set"], ["Description", "—Not set"], ["Rack", "—Not set"], ["Secret", "—Not set"]]);
+    unmount();
+
+    state.rules = [{ ruleKey: "show_secret", declaredOn: "server", kind: "Visible", fieldKey: "secret", condition: { "==": [{ var: "ext.rack" }, "A1"] }, order: 1 }];
+    const again = await renderWithRouter(<CiPage id="ci-1" />);
+    await screen.findByRole("heading", { name: "web-01" });
+    expect(shown().map(([label]) => label)).not.toContain("Secret");
+    again.unmount();
+
+    // A value that's there isn't kept from view.
+    item.ext = { secret: "s3" };
+    await renderWithRouter(<CiPage id="ci-1" />);
+    await screen.findByRole("heading", { name: "web-01" });
+    expect(shown()).toContainEqual(["Secret", "s3"]);
+    item.ext = {};
+    state.rules = [];
   });
 
   it("runs a command with the item's ETag, and says why one was refused", async () => {
