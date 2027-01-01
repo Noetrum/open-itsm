@@ -102,3 +102,22 @@ body {
   & th, & td { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: left; }
   & hr { border-color: var(--color-border); }
 }
+
+/* A page with an element of this class prints only that element, in the light theme whatever the screen's. */
+@media print {
+  :root:has(.print-only-this) {
+    color-scheme: light !important;
+    & body { background: none; }
+    & body *:not(.print-only-this, .print-only-this *, :has(.print-only-this)) { display: none !important; }
+    /* What's around it: no room for the navigation, and no flex or grid, which browsers break badly across pages. */
+    & body *:has(.print-only-this) { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
+    & .print-only-this { display: block; & > * + * { margin-top: 0.75rem; } }
+  }
+  .article-body {
+    & h1, & h2, & h3, & h4, & h5, & h6 { break-after: avoid; }
+    & tr, & blockquote, & img { break-inside: avoid; }
+    /* Nothing scrolls on paper. */
+    & pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--color-border); }
+    & a[href^="http"]::after { content: " (" attr(href) ")"; overflow-wrap: anywhere; }
+  }
+}

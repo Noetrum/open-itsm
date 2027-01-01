@@ -108,6 +108,7 @@ export const de: Translation = {
     "Find an article": "Artikel suchen",
     "Words from the title or text": "Wörter aus Titel oder Text",
     "Searching…": "Suche läuft…",
+    Print: "Drucken",
     "No matching articles.": "Keine passenden Artikel.",
     Select: "Auswählen",
     "Articles that may help": "Artikel, die helfen könnten",

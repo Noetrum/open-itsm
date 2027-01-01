@@ -106,6 +106,7 @@ export const es = {
     "Find an article": "Buscar un artículo",
     "Words from the title or text": "Palabras del título o del texto",
     "Searching…": "Buscando…",
+    Print: "Imprimir",
     "No matching articles.": "Ningún artículo coincide.",
     Select: "Seleccionar",
     "Articles that may help": "Artículos que pueden ayudarle",

@@ -756,6 +756,8 @@ staff and a help search on the portal.
   `marked` and sanitizes the result with DOMPurify: HTML typed into an article shows as text, images
   aren't shown, and links only go to http(s) and mailto addresses. The API stores and returns the Markdown
   source.
+- **Print** on an article's page, or the browser's own print command, prints only the article, in light colors, with the
+  addresses of its links and of the page itself. One that isn't published says so on paper.
 - Statuses and audiences are code vocabularies that may grow. Treat an unknown status as not
   published and an unknown audience as restricted.
 - Articles have an optional category from the `knowledge_category` value list (`category` on create, update
