@@ -174,6 +174,18 @@ public sealed class PersonProvisionerTests
     }
 
     [Fact]
+    public async Task A_clock_set_back_does_not_keep_lost_groups()
+    {
+        await SignIn(Profile(groups: "idp-network"));
+        _time.AdjustTime(_time.GetUtcNow().AddHours(-1));
+
+        var person = await SignIn(Profile());
+
+        Assert.Empty(person!.GroupIds);
+        Assert.Empty(await Memberships());
+    }
+
+    [Fact]
     public async Task Group_overage_leaves_memberships_alone()
     {
         await SignIn(Profile(groups: ["idp-network"]), TimeSpan.Zero);
