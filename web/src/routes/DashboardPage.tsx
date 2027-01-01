@@ -167,7 +167,7 @@ export function DashboardPage() {
             <Tile label="Mean time to resolve" value={formatHours(report.data.meanHoursToResolve)} hint={`Of items resolved in ${days} days`} />
           </div>
           <Card className="grid gap-3">
-            <h2 className="font-semibold">Created and resolved per day (UTC)</h2>
+            <h2 className="font-semibold">Created and resolved per day</h2>
             <DailyChart daily={report.data.daily} />
           </Card>
           <div className="grid gap-4 md:grid-cols-2">
