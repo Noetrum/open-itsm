@@ -51,6 +51,10 @@ export const SoftwareListPage = page(() => import("./SoftwarePage"), "SoftwareLi
 export const LicencesPage = page(() => import("./LicencePages"), "LicencesPage");
 export const LicencePage = page(() => import("./LicencePages"), "LicencePage");
 export const NewLicencePage = page(() => import("./LicencePages"), "NewLicencePage");
+export const ContractsPage = page(() => import("./ContractPages"), "ContractsPage");
+export const ContractPage = page(() => import("./ContractPages"), "ContractPage");
+export const NewContractPage = page(() => import("./ContractPages"), "NewContractPage");
+export const SuppliersPage = page(() => import("./SuppliersPage"), "SuppliersPage");
 export const CiPage = page(() => import("./CmdbPage"), "CiPage");
 export const CmdbPage = page(() => import("./CmdbPage"), "CmdbPage");
 export const NewCiPage = page(() => import("./CmdbPage"), "NewCiPage");

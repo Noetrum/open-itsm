@@ -39,6 +39,7 @@ vi.mock("@/api/queries", () => ({
   useRelationships: () => ({ isPending: false, isError: false, data: [] }),
   useAddRelationship: () => idle,
   useRemoveRelationship: () => idle,
+  useItemAgreements: () => ({ isPending: true }),
   useItemWorkItems: () => ({ isPending: false, isError: false, data: [] }),
   useItemHistory: () => ({ isPending: false, isError: false, data: { entries: [{ id: "h1", kind: "Changed", occurredAt: "2026-12-02T00:00:00Z", actor: { kind: "Person", personId: "p1", displayName: "Nina Agent", automationRule: null }, note: null, changes: [
     { field: "ext.rack", old: "Z1", new: "Z2", oldDisplay: null, newDisplay: null, ruleKey: null },

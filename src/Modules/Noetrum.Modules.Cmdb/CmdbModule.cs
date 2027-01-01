@@ -35,6 +35,8 @@ public static class CmdbModule
         services.TryAddScoped<DiscoveryService>();
         services.TryAddScoped<SoftwareService>();
         services.TryAddScoped<LicenceService>();
+        services.TryAddScoped<SupplierService>();
+        services.TryAddScoped<AgreementService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleData>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleCommands>());
@@ -211,6 +213,56 @@ public static class CmdbModule
             .WithName("DeleteLicence")
             .WithSummary("Delete a licence and its purchases. Requires If-Match.")
             .RequirePermission(CorePermissions.LicencesManage);
+
+        cmdb.MapGet("/suppliers", AgreementEndpoints.ListSuppliers)
+            .WithName("ListSuppliers")
+            .WithSummary("Suppliers by name, with how many contracts and orders there are with each.")
+            .RequirePermission(CorePermissions.ContractsRead);
+
+        cmdb.MapPost("/suppliers", AgreementEndpoints.CreateSupplier)
+            .WithName("CreateSupplier")
+            .WithSummary("Add a supplier.")
+            .RequirePermission(CorePermissions.ContractsManage);
+
+        cmdb.MapPut("/suppliers/{id:guid}", AgreementEndpoints.UpdateSupplier)
+            .WithName("UpdateSupplier")
+            .WithSummary("Replace a supplier. Requires If-Match.")
+            .RequirePermission(CorePermissions.ContractsManage);
+
+        cmdb.MapDelete("/suppliers/{id:guid}", AgreementEndpoints.DeleteSupplier)
+            .WithName("DeleteSupplier")
+            .WithSummary("Delete a supplier without contracts or orders. Requires If-Match.")
+            .RequirePermission(CorePermissions.ContractsManage);
+
+        cmdb.MapGet("/agreements", AgreementEndpoints.List)
+            .WithName("ListAgreements")
+            .WithSummary("Contracts and orders: open ones first, by when they end, at most 200. q searches names, references and suppliers.")
+            .RequirePermission(CorePermissions.ContractsRead);
+
+        cmdb.MapPost("/agreements", AgreementEndpoints.Create)
+            .WithName("CreateAgreement")
+            .WithSummary("Record a contract or an order with the configuration items it's for.")
+            .RequirePermission(CorePermissions.ContractsManage);
+
+        cmdb.MapGet("/agreements/{id:guid}", AgreementEndpoints.Get)
+            .WithName("GetAgreement")
+            .WithSummary("A contract or order with the configuration items it's for.")
+            .RequirePermission(CorePermissions.ContractsRead);
+
+        cmdb.MapPut("/agreements/{id:guid}", AgreementEndpoints.Update)
+            .WithName("UpdateAgreement")
+            .WithSummary("Replace a contract or order with its items; its kind stays. Requires If-Match.")
+            .RequirePermission(CorePermissions.ContractsManage);
+
+        cmdb.MapDelete("/agreements/{id:guid}", AgreementEndpoints.Delete)
+            .WithName("DeleteAgreement")
+            .WithSummary("Delete a contract or order. Requires If-Match.")
+            .RequirePermission(CorePermissions.ContractsManage);
+
+        cmdb.MapGet("/items/{id:guid}/agreements", AgreementEndpoints.OfItem)
+            .WithName("ListConfigurationItemAgreements")
+            .WithSummary("The contracts and orders for a configuration item, open ones first.")
+            .RequirePermission(CorePermissions.ContractsRead);
 
         cmdb.MapGet("/software", SoftwareEndpoints.List)
             .WithName("ListSoftware")

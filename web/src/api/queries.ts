@@ -1801,6 +1801,93 @@ export function useDeleteLicence() {
   });
 }
 
+export type Supplier = Schemas["SupplierDto"];
+export type Agreement = Schemas["AgreementDto"];
+export type AgreementSummary = Schemas["AgreementSummary"];
+
+export function useSuppliers() {
+  return useQuery({
+    queryKey: ["cmdb", "suppliers"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/suppliers", { signal })),
+  });
+}
+
+/** Contracts and orders, those ending soonest first. */
+export function useAgreements({ q, kind }: { q: string; kind: Agreement["kind"] | undefined }) {
+  return useQuery({
+    queryKey: ["cmdb", "agreements", "list", q, kind ?? null],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/agreements", { params: { query: { q: q || undefined, kind } }, signal })),
+  });
+}
+
+export function useAgreement(id: string) {
+  return useQuery({
+    queryKey: ["cmdb", "agreements", "one", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/agreements/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+/** The contracts and orders for a configuration item. */
+export function useItemAgreements(itemId: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: ["cmdb", "agreements", "list", "of", itemId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/items/{id}/agreements", { params: { path: { id: itemId } }, signal })),
+  });
+}
+
+/** Creates a contract or order, or replaces the one given. */
+export function useSaveAgreement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Contract or order saved." },
+    mutationFn: async ({ request, existing }: { request: Schemas["SaveAgreementRequest"]; existing?: { id: string; version: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/cmdb/agreements/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.version } }, body: request }))
+        : unwrap(await api.POST("/api/v1/cmdb/agreements", { body: request })),
+    onSuccess: () => Promise.all(["agreements", "suppliers"].map((key) => queryClient.invalidateQueries({ queryKey: ["cmdb", key] }))),
+  });
+}
+
+export function useDeleteAgreement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Contract or order deleted." },
+    mutationFn: async ({ id, version }: { id: string; version: string }) => {
+      const result = await api.DELETE("/api/v1/cmdb/agreements/{id}", { params: { path: { id }, header: { "If-Match": version } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    // Not the one deleted, which its page would ask for again before it closes.
+    onSuccess: () => Promise.all([["cmdb", "agreements", "list"], ["cmdb", "suppliers"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  });
+}
+
+/** Creates a supplier, or replaces the one given. */
+export function useSaveSupplier() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Supplier saved." },
+    mutationFn: async ({ request, existing }: { request: Schemas["SaveSupplierRequest"]; existing?: { id: string; version: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/cmdb/suppliers/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.version } }, body: request }))
+        : unwrap(await api.POST("/api/v1/cmdb/suppliers", { body: request })),
+    onSuccess: () => Promise.all(["agreements", "suppliers"].map((key) => queryClient.invalidateQueries({ queryKey: ["cmdb", key] }))),
+  });
+}
+
+export function useDeleteSupplier() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Supplier deleted." },
+    mutationFn: async ({ id, version }: { id: string; version: string }) => {
+      const result = await api.DELETE("/api/v1/cmdb/suppliers/{id}", { params: { path: { id }, header: { "If-Match": version } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    // Not the one deleted, which its page would ask for again before it closes.
+    onSuccess: () => Promise.all([["cmdb", "agreements", "list"], ["cmdb", "suppliers"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  });
+}
+
 /** Software installed anywhere, by name. */
 export function useSoftwareList(q: string) {
   return useInfiniteQuery({

@@ -27,7 +27,4 @@ internal static class LicenceEndpoints
     public static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> Delete(
         Guid id, [FromHeader(Name = "If-Match")] string? ifMatch, LicenceService service, CancellationToken cancellationToken) =>
         await service.DeleteAsync(id, ifMatch, cancellationToken) is { } error ? ToProblem<NoContent>(error) : TypedResults.NoContent();
-
-    private static Results<Ok<T>, ValidationProblem, ProblemHttpResult> ToOk<T>(CmdbResult<T> result) =>
-        result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<T>>(result.Error);
 }

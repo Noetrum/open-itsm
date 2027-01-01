@@ -228,6 +228,21 @@ Service Desk Managers and Auditors can see them too (`licences.read`).
 - Licences are counted per device, not per user or processor core.
 - **Don't record licence keys**: everyone who can see licences would see them.
 
+### Contracts and orders
+
+**Configuration items → Contracts** records what was agreed with suppliers. CMDB Managers keep the records (`contracts.manage`); Service Desk
+Managers and Auditors can see them, including amounts (`contracts.read`).
+
+- Add the **supplier** first, with how to reach them. A supplier with contracts or orders can't be deleted.
+- A **contract** runs for a time, such as support or a lease. With a last day and a notice period, the list shows by when to give notice, and warns
+  60 days before.
+- An **order** is something bought once. The list shows when it's late.
+- Link the configuration items it's for. Each item's page then lists its contracts and orders.
+- Amounts are kept in the currency you enter, and aren't converted or added up.
+- Set a contract to **Ended** or an order to **Received** rather than deleting it, to keep the record.
+
+Noetrum doesn't send orders, and they don't go through approval.
+
 ### Identification rules
 
 When a sync sends an id it hasn't linked yet, **identification rules** (**Configuration items → Identification

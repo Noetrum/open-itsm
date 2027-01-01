@@ -85,7 +85,8 @@ public static class BuiltInRoles
         new(KnowledgeDraft),
         new(CmdbRead),
         new(CmdbReadHistory),
-        new(LicencesRead));
+        new(LicencesRead),
+        new(ContractsRead));
 
     public static readonly RoleDefinition ChangeApprover = Role(
         "change_approver",
@@ -113,7 +114,7 @@ public static class BuiltInRoles
     public static readonly RoleDefinition CmdbManager = Role(
         "cmdb_manager",
         "CMDB Manager",
-        "Maintains configuration items, their relationships and software licences, and looks up people (such as owners). Has no access to ticket data.",
+        "Maintains configuration items, their relationships, software licences and contracts, and looks up people (such as owners). Has no access to ticket data.",
         isPrivileged: false,
         new(CmdbRead),
         new(CmdbManage),
@@ -121,6 +122,8 @@ public static class BuiltInRoles
         new(CmdbReadHistory),
         new(LicencesRead),
         new(LicencesManage),
+        new(ContractsRead),
+        new(ContractsManage),
         new(PeopleRead));
 
     public static readonly RoleDefinition ConfigurationAdmin = Role(
@@ -192,6 +195,7 @@ public static class BuiltInRoles
         new(CmdbRead),
         new(CmdbReadHistory),
         new(LicencesRead),
+        new(ContractsRead),
         new(AuditRead));
 
     /// <summary>Break-glass role holding every core permission. Keep assignments rare, time-bound and monitored.</summary>

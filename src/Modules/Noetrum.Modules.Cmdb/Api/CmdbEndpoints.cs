@@ -268,6 +268,9 @@ internal static class CmdbEndpoints
             _ => TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError),
         };
 
+    internal static Results<Ok<T>, ValidationProblem, ProblemHttpResult> ToOk<T>(CmdbResult<T> result) =>
+        result.Value is { } value ? TypedResults.Ok(value) : ToProblem<Ok<T>>(result.Error);
+
     private static ProblemHttpResult Problem(int status, CmdbError error) =>
         TypedResults.Problem(statusCode: status, detail: error.Errors.Values.First()[0]);
 }
