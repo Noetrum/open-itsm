@@ -28,7 +28,7 @@ export const kindLabels: Record<string, string> = {
   package: "Package",
 };
 
-const sectionLabels = {
+export const sectionLabels = {
   valueLists: "value lists",
   types: "types",
   slaCalendars: "SLA calendars",
@@ -40,9 +40,11 @@ const sectionLabels = {
   automationRules: "automation rules",
 } satisfies Partial<Record<keyof ConfigurationPackage, string>>;
 
+export type Section = keyof typeof sectionLabels;
+
 /** The sections an export left out, because the person exporting can't manage them. */
 export function missingSections(pkg: ConfigurationPackage): string[] {
-  return (Object.keys(sectionLabels) as (keyof typeof sectionLabels)[]).filter((section) => !pkg[section]).map((section) => sectionLabels[section]);
+  return (Object.keys(sectionLabels) as Section[]).filter((section) => !pkg[section]).map((section) => sectionLabels[section]);
 }
 
 /** Reads a package file's text. Only the shape needed to send it is checked; the server checks the rest. */

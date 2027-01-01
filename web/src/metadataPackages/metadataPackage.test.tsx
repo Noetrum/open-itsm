@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConfigurationPackage, MetadataImportResult } from "@/api/queries";
+import { exportMetadataPackage, type ConfigurationPackage, type MetadataImportResult } from "@/api/queries";
+import { entriesOf, missingUses, refusedEntries, selectFrom } from "@/metadataPackages/packageSelection";
 import { canApply, missingSections, packageFileName, parsePackage } from "@/metadataPackages/packageModel";
 import { MetadataPackagePage } from "@/routes/MetadataPackagePage";
 
@@ -73,6 +74,52 @@ describe("missingSections", () => {
   });
 });
 
+const sample = {
+  formatVersion: 1,
+  valueLists: [{ key: "areas", name: "Areas" }, { key: "colors", name: "Colors" }],
+  types: [
+    { key: "incident", fields: [{ key: "area", listKey: "areas" }] },
+    { key: "fault", name: "Fault", parentKey: "incident" },
+  ],
+  slaCalendars: [{ key: "office", name: "Office hours" }],
+  slaPolicies: [
+    { key: "plain", name: "Plain", typeKey: "incident", calendarKey: "office" },
+    { key: "byarea", name: "By area", typeKey: "fault", calendarKey: "office", condition: { "==": [{ var: "ext.area" }, "x"] } },
+  ],
+  commands: null,
+} as unknown as ConfigurationPackage;
+const ids = (entries: { id: string }[]) => entries.map((e) => e.id);
+
+describe("package selection", () => {
+  it("keeps only what's chosen, and drops sections with nothing left", () => {
+    const all = new Set(ids(entriesOf(sample)));
+    expect(selectFrom(sample, all)).toBe(sample);
+    const some = selectFrom(sample, new Set(["types:fault", "slaCalendars:office"]));
+    expect(some).toMatchObject({ formatVersion: 1, valueLists: null, slaPolicies: null, commands: null });
+    expect(some.types?.map((t) => t.key)).toEqual(["fault"]);
+    expect(some.slaCalendars).toHaveLength(1);
+  });
+
+  it("finds what the chosen entries use, also through each other", () => {
+    expect(ids(missingUses(sample, new Set(["slaPolicies:byarea"])))).toEqual(["valueLists:areas", "types:incident", "types:fault", "slaCalendars:office"]);
+    // Built-in types exist everywhere, so one is only needed for a field the package adds.
+    expect(ids(missingUses(sample, new Set(["slaPolicies:plain"])))).toEqual(["slaCalendars:office"]);
+  });
+
+  it("copes with files that hold anything", () => {
+    const odd = { formatVersion: 1, types: "x", valueLists: [null, { name: "No key" }, { key: "a" }], commands: [{ key: "c", typeKey: 3 }] } as unknown as ConfigurationPackage;
+    expect(ids(entriesOf(odd))).toEqual(["valueLists:a", "commands:c"]);
+    expect(missingUses(odd, new Set(["commands:c"]))).toEqual([]);
+    // What can't be listed goes along for the server to refuse.
+    expect(selectFrom(odd, new Set())).toMatchObject({ types: "x", valueLists: [null, { name: "No key" }], commands: null });
+  });
+
+  it("counts a refused field for its type", () => {
+    expect([...refusedEntries(conflicting)]).toEqual(["types:incident"]);
+    expect(refusedEntries(created).size).toBe(0);
+  });
+});
+
 describe("MetadataPackagePage", () => {
   beforeEach(() => {
     state.calls = 0;
@@ -97,6 +144,47 @@ describe("MetadataPackagePage", () => {
     expect(state.save.mutate).toHaveBeenCalledWith({ pkg: { formatVersion: 1 }, dryRun: false, update: true });
   });
 
+  it("checks a changed selection again before it can be imported", async () => {
+    state.check = mutation(created);
+    render(<MetadataPackagePage />);
+    await choose(JSON.stringify(sample));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "All value lists" }));
+    expect(screen.queryByRole("button", { name: "Import" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check selection" }));
+    const pkg = { ...sample, valueLists: null };
+    expect(state.check.mutate).toHaveBeenLastCalledWith({ pkg, dryRun: true, update: false });
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(state.save.mutate).toHaveBeenCalledWith({ pkg, dryRun: false, update: false });
+  });
+
+  it("can leave out what can't be imported", async () => {
+    state.check = mutation(conflicting);
+    render(<MetadataPackagePage />);
+    await choose(JSON.stringify(sample));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave out what can't be imported" }));
+    const sent = state.check.mutate.mock.lastCall?.[0] as { pkg: ConfigurationPackage };
+    expect(sent.pkg.types?.map((t) => t.key)).toEqual(["fault"]);
+    expect(sent.pkg.valueLists).toHaveLength(2);
+  });
+
+  it("exports what's chosen, and offers what that uses", async () => {
+    vi.mocked(exportMetadataPackage).mockResolvedValue(sample);
+    const files: Blob[] = [];
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: (file: Blob) => (files.push(file), "blob:x"), revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    render(<MetadataPackagePage />);
+    await userEvent.click(screen.getByRole("button", { name: "Choose what to export" }));
+    expect(await screen.findByText(/Not listed: .*commands/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Select none" }));
+    expect(screen.getByRole("button", { name: "Download package" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Plain/, hidden: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Select these too" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download package" }));
+    const pkg = JSON.parse((await files[0]?.text()) ?? "") as ConfigurationPackage;
+    expect(ids(entriesOf(pkg))).toEqual(["slaCalendars:office", "slaPolicies:plain"]);
+    vi.restoreAllMocks();
+  });
+
   it("rejects files that aren't packages without sending them", async () => {
     render(<MetadataPackagePage />);
     await choose("not json");
@@ -117,7 +205,7 @@ describe("MetadataPackagePage", () => {
     state.check = mutation(conflicting);
     render(<MetadataPackagePage />);
     expect(screen.queryByRole("button", { name: "Import" })).not.toBeInTheDocument();
-    expect(screen.getByText("This package can't be imported. Fix the entries marked below.")).toBeInTheDocument();
+    expect(screen.getByText("This package can't be imported. Fix the entries marked below, or leave them out.")).toBeInTheDocument();
     expect(screen.getByText("Differs from this environment's: label.")).toBeInTheDocument();
   });
 });

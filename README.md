@@ -274,7 +274,7 @@ the same and links to work items, configuration items and articles.
 Configuration can be copied between environments, such as from test to production, or kept under version
 control. `GET /api/v1/metadata/package` exports it as one JSON document, and
 `POST /api/v1/metadata/package/import` imports one; add `?dryRun=true` to only see what would happen. The web
-app's **Packages** page does both. Both need `metadata.manage`, and each section the permission its own
+app's **Packages** page does both, and lets people choose the entries to include. Both need `metadata.manage`, and each section the permission its own
 endpoints need:
 
 | Section | Holds | Also needs |

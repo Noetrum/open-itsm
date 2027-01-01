@@ -187,8 +187,16 @@ with their fields, rules and lifecycles, SLA calendars and policies, approval po
 automation rules. An export holds what you have permission to manage, and the page says what it left out.
 Importing a section needs the same permission as editing it.
 
+You choose what goes in, both when you export and when you import. A type goes as a whole, with its fields, rules and lifecycle.
+
+- The page says when something you selected uses something you didn't, such as a policy's calendar, and can add it. It can't
+  see everything: a condition that depends on a status or on a setting elsewhere isn't noticed until the import is checked.
+- On import, **Leave out what can't be imported** takes out the entries that conflict or are invalid, so the rest can go in. After
+  any change to the selection, check it again.
+- Leaving something out never deletes it from the environment you import into.
+
 Imports are additive and all-or-nothing: anything new is added, values are added to existing lists, and if
-anything conflicts with what's already there or is invalid, nothing is imported and every problem is reported. The
+anything you selected conflicts with what's already there or is invalid, nothing is imported and every problem is reported. The
 page checks the package first and shows what would happen before you import it.
 
 Choose **Update existing definitions** when the target should match the package: entries that differ take
