@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMe, useTypes, useWorkItemReport, type WorkItemReport } from "@/api/queries";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
 import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, timerLabel, type OpenFilter } from "@/reports/reportModel";
 import { TimeSpent } from "@/time/TimeSpent";
@@ -37,7 +37,7 @@ function Breakdown({ title, counts, label, filterFor }: { title: string; counts:
   const max = Math.max(1, ...counts.map((c) => c.count));
   return (
     <Card className="grid content-start gap-3">
-      <h2 className="font-semibold">{title}</h2>
+      <CardTitle>{title}</CardTitle>
       {counts.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing open.</p>
       ) : (
@@ -70,7 +70,7 @@ function Breakdown({ title, counts, label, filterFor }: { title: string; counts:
 function SlaAttainment({ sla, days }: { sla: readonly SlaCounts[] | null; days: number }) {
   return (
     <Card className="grid content-start gap-3">
-      <h2 className="font-semibold">SLA targets met</h2>
+      <CardTitle>SLA targets met</CardTitle>
       <p className="text-xs text-muted-foreground">Items created in the last {days} days that have an SLA.</p>
       {sla === null ? (
         <p className="text-sm text-muted-foreground">Too many items to count. Choose a type or a shorter period.</p>
@@ -129,7 +129,7 @@ export function DashboardPage() {
           <p className="text-sm text-muted-foreground">Work items you can report on: your groups&apos; for team leads, everything for desk managers.</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             Type
             <Select value={coreType} onChange={(e) => setCoreType(e.target.value)}>
               {coreTypes.map((t) => (
@@ -139,7 +139,7 @@ export function DashboardPage() {
               ))}
             </Select>
           </label>
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             Period
             <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={7}>Last 7 days</option>
@@ -167,7 +167,7 @@ export function DashboardPage() {
             <Tile label="Mean time to resolve" value={formatHours(report.data.meanHoursToResolve)} hint={`Of items resolved in ${days} days`} />
           </div>
           <Card className="grid gap-3">
-            <h2 className="font-semibold">Created and resolved per day</h2>
+            <CardTitle>Created and resolved per day</CardTitle>
             <DailyChart daily={report.data.daily} />
           </Card>
           <div className="grid gap-4 md:grid-cols-2">

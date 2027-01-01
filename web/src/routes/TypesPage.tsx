@@ -1,3 +1,4 @@
+import { CardTitle } from "@/components/ui/card";
 import { Link } from "@tanstack/react-router";
 import { useCan } from "@/access/useCan";
 import type { TypeSummary } from "@/api/configuration";
@@ -43,7 +44,7 @@ export function TypesPage() {
           if (rows.length === 0) return null;
           return (
             <div key={family} className="grid gap-3">
-              <h2 className="font-semibold">{familyLabels[family]}</h2>
+              <CardTitle>{familyLabels[family]}</CardTitle>
               <Table aria-label={familyLabels[family]}>
                 <TableHeader>
                   <TableRow>

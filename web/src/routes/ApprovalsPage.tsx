@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CatalogAnswers } from "@/catalog/CatalogAnswers";
 import { useMe, useMyApprovals, type PendingApproval } from "@/api/queries";
 import { Card } from "@/components/ui/card";
+import { Detail, DetailList } from "@/components/ui/details";
 import { isStaff } from "@/portal/portalModel";
 import { ApprovalCard } from "@/workItems/ApprovalCard";
 import { PageTitle } from "@/components/ui/PageTitle";
@@ -11,20 +12,11 @@ import { locale, shipped, t } from "@/i18n/i18n";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
-
 function Plan({ label, text }: { label: string; text: string | null }) {
   if (!text) return null;
   return (
     <div className="grid gap-0.5">
-      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      <h3 className="text-xs font-semibold text-label">{label}</h3>
       <p className="whitespace-pre-wrap break-words text-sm">{text}</p>
     </div>
   );
@@ -34,10 +26,10 @@ function Plan({ label, text }: { label: string; text: string | null }) {
 function RequestDetails({ item }: { item: PendingApproval["item"] }) {
   return (
     <>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label={t("Requested by")}>{item.requester.displayName}</Field>
-        <Field label={t("For")}>{item.requestedFor?.displayName ?? item.requester.displayName}</Field>
-      </dl>
+      <DetailList className="sm:grid-cols-2">
+        <Detail label={t("Requested by")}>{item.requester.displayName}</Detail>
+        <Detail label={t("For")}>{item.requestedFor?.displayName ?? item.requester.displayName}</Detail>
+      </DetailList>
       {item.catalogRequest && <CatalogAnswers request={item.catalogRequest} />}
       {item.description && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
       <Plan label={t("Why they need it")} text={item.businessJustification} />
@@ -49,12 +41,12 @@ function ChangeDetails({ item }: { item: PendingApproval["item"] }) {
   const plannedWindow = item.plannedStartAt && item.plannedEndAt ? `${dateFormat.format(new Date(item.plannedStartAt))} – ${dateFormat.format(new Date(item.plannedEndAt))}` : t("Not planned");
   return (
     <>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label={t("Change type")}>{item.changeType ? shipped(item.changeType) : t("Not set")}</Field>
-        <Field label={t("Risk")}>{item.risk ?? t("Not set")}</Field>
-        <Field label={t("Impact")}>{item.impact ?? t("Not set")}</Field>
-        <Field label={t("Window")}>{plannedWindow}</Field>
-      </dl>
+      <DetailList className="sm:grid-cols-2">
+        <Detail label={t("Change type")}>{item.changeType ? shipped(item.changeType) : t("Not set")}</Detail>
+        <Detail label={t("Risk")}>{item.risk ?? t("Not set")}</Detail>
+        <Detail label={t("Impact")}>{item.impact ?? t("Not set")}</Detail>
+        <Detail label={t("Window")}>{plannedWindow}</Detail>
+      </DetailList>
       {item.description && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
       <Plan label={t("Implementation plan")} text={item.implementationPlan} />
       <Plan label={t("Backout plan")} text={item.backoutPlan} />

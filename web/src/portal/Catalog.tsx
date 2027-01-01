@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import type { CatalogSection } from "./portalModel";
 import { ChevronRight } from "lucide-react";
 import { shipped, t } from "@/i18n/i18n";
@@ -12,7 +12,7 @@ export function Catalog({ sections }: { sections: readonly CatalogSection[] }) {
       {sections.map((section) => (
         <Card key={section.title} className="grid content-start gap-3">
           <div>
-            <h2 className="font-semibold">{section.title}</h2>
+            <CardTitle>{section.title}</CardTitle>
             <p className="text-sm text-muted-foreground">{section.description}</p>
           </div>
           <ul className="grid gap-2">

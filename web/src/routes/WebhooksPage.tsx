@@ -16,7 +16,7 @@ import {
 } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -251,7 +251,7 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-medium">Settings</h2>
+        <CardTitle>Settings</CardTitle>
         {webhook.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}
         <span className="text-xs text-muted-foreground">
           for <code>{webhook.clientId}</code>
@@ -317,7 +317,7 @@ function Deliveries({ id }: { id: string }) {
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <h2 className="font-medium">Recent deliveries</h2>
+        <CardTitle>Recent deliveries</CardTitle>
         <div className="ml-auto grid gap-1.5">
           <Label htmlFor="delivery-status">Status</Label>
           <Select id="delivery-status" value={status} onChange={(e) => setStatus(e.target.value as WebhookDelivery["status"] | "")}>

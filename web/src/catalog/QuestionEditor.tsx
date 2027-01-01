@@ -45,7 +45,7 @@ function ShowWhenEditor({ row, above, onChange }: Pick<Props, "row" | "above" | 
       </div>
       {source && (
         <fieldset className="grid gap-1.5 sm:col-span-2">
-          <legend className="mb-1.5 text-sm font-medium">When the answer is any of</legend>
+          <legend className="mb-1.5 text-sm font-semibold text-label">When the answer is any of</legend>
           {known ? (
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {known.map((k) => (

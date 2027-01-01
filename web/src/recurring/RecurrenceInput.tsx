@@ -41,7 +41,7 @@ export function RecurrenceInput({ value, errors, onChange }: Props) {
 
       {value.unit === "Week" && (
         <fieldset className="grid gap-2" aria-describedby={error("weekdays") ? `${id}-weekdays-error` : undefined}>
-          <legend className="mb-1.5 text-sm font-medium">On</legend>
+          <legend className="mb-1.5 text-sm font-semibold text-label">On</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {weekdays.map((day) => (
               <label key={day} className="flex items-center gap-2 text-sm">

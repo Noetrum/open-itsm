@@ -15,9 +15,9 @@ interface FormSectionProps {
 /** A titled group of related fields: a tinted heading with an icon, and the fields under it. */
 export function FormSection({ title, icon: Icon, description, className, children }: FormSectionProps) {
   return (
-    <fieldset className="min-w-0 rounded-md border">
+    <fieldset className="min-w-0 rounded-md border border-primary/30 bg-muted/60">
       {/* Floated, because browsers draw a legend that isn't on top of the fieldset's border. */}
-      <legend className="float-left flex w-full items-center gap-2.5 rounded-t-md border-b bg-muted px-4 py-2.5 text-sm font-semibold">
+      <legend className="float-left flex w-full items-center gap-2.5 rounded-t-md border-b border-primary/30 bg-accent px-4 py-2.5 text-sm font-semibold text-label">
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground" aria-hidden="true">
           <Icon className="size-4" />
         </span>

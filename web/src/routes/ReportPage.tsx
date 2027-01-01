@@ -6,7 +6,7 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { useDeleteReport, useReportFigures, useReportPreview, useSavedReport, useSaveReport, type ReportDefinition, type SavedReport } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -33,7 +33,7 @@ function Preview({ definition }: { definition: ReportDefinition }) {
   const preview = useReportPreview(settled);
   return (
     <Card className="grid content-start gap-3">
-      <h2 className="font-semibold">Preview</h2>
+      <CardTitle>Preview</CardTitle>
       <p className="text-xs text-muted-foreground">{describeReport(definition)}</p>
       {preview.isError ? (
         <ErrorMessage onRetry={() => void preview.refetch()}>{Object.values(fieldErrors(preview.error))[0] ?? preview.error.message}</ErrorMessage>

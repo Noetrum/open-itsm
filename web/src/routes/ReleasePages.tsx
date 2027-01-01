@@ -9,7 +9,7 @@ import { fieldErrors } from "@/api/problems";
 import { useDeleteRelease, useMe, useRelease, useReleaseChange, useReleases, useSaveRelease, useWorkItems, type Release } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -213,7 +213,7 @@ function Changes({ release, canManage }: { release: Release; canManage: boolean 
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Changes</h2>
+        <CardTitle>Changes</CardTitle>
         {canManage && (
           <Button size="sm" variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>
             {adding ? "Done" : "Add"}
@@ -341,7 +341,7 @@ export function ReleasePage({ id }: { id: string }) {
       </p>
       <Changes release={r} canManage={canManage} />
       <Card className="grid gap-2">
-        <h2 className="font-semibold">Plan</h2>
+        <CardTitle>Plan</CardTitle>
         {r.plan ? <p className="text-sm whitespace-pre-wrap">{r.plan}</p> : <p className="text-sm text-muted-foreground">Not written yet.</p>}
       </Card>
     </section>

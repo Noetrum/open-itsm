@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useLinkConfigurationItem, useWorkItemConfigurationItems } from "@/api/queries";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { CiPicker } from "./CiPicker";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 
@@ -15,7 +15,7 @@ export function WorkItemCis({ workItemId, canEdit }: { workItemId: string; canEd
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="mr-auto font-semibold">Configuration items</h2>
+        <CardTitle className="mr-auto">Configuration items</CardTitle>
         {items.data && items.data.length > 0 && (
           <Link to="/work-items/$id/impact" params={{ id: workItemId }} className={buttonVariants({ size: "sm", variant: "outline" })}>
             Impact map

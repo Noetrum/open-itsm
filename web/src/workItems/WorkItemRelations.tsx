@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useChangeWorkItemRelation, useWorkItemRelations, useWorkItems, type WorkItemRelationKind } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { kindsFrom, relationPhrase } from "./relationModel";
@@ -34,7 +34,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Related work items</h2>
+        <CardTitle>Related work items</CardTitle>
         {canEdit && !adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
             Add

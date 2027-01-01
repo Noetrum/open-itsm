@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useSurveyResults, type WorkItemReport } from "@/api/queries";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { formatDateTime } from "@/lib/dates";
 import { scoreLabels, scoreText } from "./surveyModel";
@@ -14,7 +14,7 @@ export function Satisfaction({ satisfaction, coreType, days }: { satisfaction: W
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="grid content-start gap-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-semibold">Satisfaction</h2>
+          <CardTitle>Satisfaction</CardTitle>
           {satisfaction.average !== null && <span className="text-lg font-semibold tabular-nums">{satisfaction.average.toFixed(1)} of 5</span>}
         </div>
         <p className="text-xs text-muted-foreground">
@@ -45,7 +45,7 @@ function LatestRatings({ coreType, days }: { coreType: string; days: number }) {
   const results = useSurveyResults(coreType, days);
   return (
     <Card className="grid content-start gap-3">
-      <h2 className="font-semibold">Latest ratings</h2>
+      <CardTitle>Latest ratings</CardTitle>
       {results.isPending ? (
         <Loading />
       ) : results.isError ? (

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useItemSoftware } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorMessage } from "@/components/ui/states";
@@ -24,7 +24,7 @@ export function InstalledSoftware({ id }: { id: string }) {
   if (software.isError) {
     return (
       <Card className="grid gap-3">
-        <h2 className="font-semibold">Installed software</h2>
+        <CardTitle>Installed software</CardTitle>
         <ErrorMessage onRetry={() => void software.refetch()}>{software.error.message}</ErrorMessage>
       </Card>
     );
@@ -39,7 +39,7 @@ export function InstalledSoftware({ id }: { id: string }) {
   return (
     <Card className="grid gap-3">
       <div>
-        <h2 className="font-semibold">Installed software ({items.length})</h2>
+        <CardTitle>Installed software ({items.length})</CardTitle>
         <p className="text-sm text-muted-foreground">
           Reported by {source} on {dateFormat.format(new Date(reportedAt))}.
         </p>

@@ -19,7 +19,7 @@ import {
 } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isValidActionKey, parseCiPatch, parsePatch, workItemCommandError, workItemCommandLimits } from "@/workItemCommands/workItemCommandModel";
 import { PatchBuilder } from "@/workItemCommands/PatchBuilder";
@@ -46,7 +46,7 @@ function RolesField({ value, onChange }: { value: string[]; onChange: (roles: st
   const choices = [...known.map((r) => ({ key: r.key, label: r.name })), ...missing.map((key) => ({ key, label: `${key} (no longer exists)` }))];
   return (
     <fieldset className="grid gap-1.5 text-sm">
-      <legend className="mb-1.5">Roles</legend>
+      <legend className="mb-1.5 font-semibold text-label">Roles</legend>
       <p className="text-xs text-muted-foreground">
         {value.length === 0 ? "Everyone who can edit the item can run it. Tick roles to limit it to them." : "Only people with a ticked role see it and can run it."} Roles limit the command, not the
         edit: someone who can change an item can still make the same change by hand.
@@ -113,16 +113,16 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
     <form onSubmit={submit} className="grid gap-3" aria-label={initial ? `Edit ${initial.name}` : "New command"}>
       <div className="flex flex-wrap gap-3">
         {!initial && (
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             Key
             <Input value={key} onChange={(e) => setKey(e.target.value)} maxLength={63} />
           </label>
         )}
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-semibold text-label">
           Name
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={workItemCommandLimits.name} />
         </label>
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-semibold text-label">
           Type
           <Select value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
             {families
@@ -140,7 +140,7 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
               ))}
           </Select>
         </label>
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-semibold text-label">
           Order
           <Input className="w-24" type="number" min={0} max={10000} value={order} onChange={(e) => setOrder(Number(e.target.value))} />
         </label>
@@ -281,9 +281,9 @@ export function CommandsPage() {
       )}
       {lists.map(({ family, query }) => (
         <section key={family} aria-labelledby={`commands-${family}`} className="grid gap-2">
-          <h2 id={`commands-${family}`} className="font-semibold">
+          <CardTitle id={`commands-${family}`}>
             {familyLabels[family]}
-          </h2>
+          </CardTitle>
           {query.isPending ? (
             <Loading />
           ) : query.isError ? (

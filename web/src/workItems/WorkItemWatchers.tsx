@@ -2,7 +2,7 @@ import { Eye, EyeOff, X } from "lucide-react";
 import { fieldErrors } from "@/api/problems";
 import { useChangeWatcher, useWorkItemWatchers } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { PersonPicker } from "./PersonPicker";
@@ -21,7 +21,7 @@ export function WorkItemWatchers({ workItemId, portal }: { workItemId: string; p
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("Watchers")}</h2>
+        <CardTitle>{t("Watchers")}</CardTitle>
         {watchers.data && (
           <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ watch: !watching })}>
             {watching ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}

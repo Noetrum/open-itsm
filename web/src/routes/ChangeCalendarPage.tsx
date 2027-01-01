@@ -63,7 +63,7 @@ export function ChangeCalendarPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle>Change calendar</PageTitle>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             Show
             <Select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
               <option value={1}>1 week</option>

@@ -6,7 +6,7 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { useDeleteRecurringTicket, useRecurringTicket, useSaveRecurringTicket, useType, type RecurringTicket } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -111,7 +111,7 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
       )}
       <div className="grid gap-4" onChange={() => setDirty(true)}>
         <Card className="grid gap-4">
-          <h2 className="font-semibold">When</h2>
+          <CardTitle>When</CardTitle>
           <FormRow id="recurring-name" label="Name" required hint="For this list. Tickets get the title below." message={errors.name}>
             <Input id="recurring-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} {...invalidProps("recurring-name", errors.name)} />
           </FormRow>
@@ -126,7 +126,7 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
           </label>
         </Card>
         <Card className="grid gap-4">
-          <h2 className="font-semibold">Ticket</h2>
+          <CardTitle>Ticket</CardTitle>
           <FormRow id="recurring-type" label="Type" message={errors.typeKey}>
             <TypeSelect id="recurring-type" value={typeKey} onChange={setTypeKey} />
           </FormRow>

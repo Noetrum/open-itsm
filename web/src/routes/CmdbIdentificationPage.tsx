@@ -4,7 +4,7 @@ import { useDeleteIdentificationRules, useIdentificationRules, useMe, useSetIden
 import { canManageCmdb, checkIdentificationRules, identificationLimits } from "@/cmdb/cmdbModel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
@@ -54,7 +54,7 @@ function RulesEditor({ typeKey, effective, etag, fields, canManage }: { typeKey:
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-medium">Rules</h2>
+        <CardTitle>Rules</CardTitle>
         {declaredHere ? <Badge tone="success">Declared on this type</Badge> : effective.declaredOn ? <Badge>Inherited from {effective.declaredOn}</Badge> : <Badge>None</Badge>}
       </div>
       <p className="text-sm text-muted-foreground">

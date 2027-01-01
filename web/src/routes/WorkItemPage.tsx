@@ -6,7 +6,8 @@ import { ApiError, type ResolvedType, type WorkItem } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CatalogAnswers } from "@/catalog/CatalogAnswers";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Detail, DetailList } from "@/components/ui/details";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { WorkItemCis } from "@/cmdb/WorkItemCis";
 import { ChatPanel } from "@/chat/ChatPanel";
@@ -35,19 +36,9 @@ import { WorkItemArticles } from "@/knowledge/WorkItemArticles";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
 import { formatDateTime } from "@/lib/dates";
-import { cn } from "@/lib/utils";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { shipped, t } from "@/i18n/i18n";
 
-
-function Detail({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={cn("grid min-w-0 content-start gap-0.5", className)}>
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm break-words">{children}</dd>
-    </div>
-  );
-}
 
 function ItilValueText({ item, field, value }: { item: WorkItem; field: CoreField; value: ItilValue }) {
   if (field.path === "severity" && typeof value === "number") return <SeverityBadge severity={value} label={displayItil(field, value) ?? ""} />;
@@ -57,12 +48,12 @@ function ItilValueText({ item, field, value }: { item: WorkItem; field: CoreFiel
 }
 
 /** The built-in ITIL values, labelled from the type's lists; unset ones show as a dash. */
-function ItilDetails({ item, fields, className }: { item: WorkItem; fields: readonly CoreField[]; className?: string }) {
+function ItilDetails({ item, fields, wide }: { item: WorkItem; fields: readonly CoreField[]; wide?: boolean }) {
   const values = itilValuesOf(item);
   return (
     <>
       {fields.map((field) => (
-        <Detail key={field.path} label={shipped(field.label)} className={className}>
+        <Detail key={field.path} label={shipped(field.label)} wide={wide}>
           <ItilValueText item={item} field={field} value={values[field.path] ?? null} />
         </Detail>
       ))}
@@ -73,7 +64,7 @@ function ItilDetails({ item, fields, className }: { item: WorkItem; fields: read
 /** What a requester needs to follow their request; routing details stay in the console. */
 function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+    <DetailList>
       <Detail label={t("Status")}>
         <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
       </Detail>
@@ -81,13 +72,13 @@ function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | un
       <Detail label={t("Raised")}>{formatDateTime(item.createdAt)}</Detail>
       <Detail label={t("Updated")}>{formatDateTime(item.updatedAt)}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => portalPaths.includes(f.path))} />
-    </dl>
+    </DetailList>
   );
 }
 
 function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+    <DetailList>
       <Detail label={t("Status")}>
         <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
       </Detail>
@@ -108,7 +99,7 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
           </span>
         </Detail>
       ))}
-    </dl>
+    </DetailList>
   );
 }
 
@@ -207,18 +198,18 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           <ChatPanel workItemId={id} onDraftChange={setChatDraft} />
 
           <Card className="grid gap-4">
-            <h2 className="font-semibold">{t("Description")}</h2>
+            <CardTitle>{t("Description")}</CardTitle>
             {workItem.description ? <p className="text-sm break-words whitespace-pre-wrap">{workItem.description}</p> : <p className="text-sm text-muted-foreground">{t("No description.")}</p>}
             {longFields.length > 0 && (
-              <dl className="grid gap-4 border-t pt-4">
-                <ItilDetails item={workItem} fields={longFields} />
-              </dl>
+              <DetailList>
+                <ItilDetails item={workItem} fields={longFields} wide />
+              </DetailList>
             )}
           </Card>
 
           {workItem.catalogRequest && workItem.catalogRequest.answers.length > 0 && (
             <Card className="grid gap-3">
-              <h2 className="font-semibold">{t("Request details")}</h2>
+              <CardTitle>{t("Request details")}</CardTitle>
               <CatalogAnswers request={workItem.catalogRequest} />
             </Card>
           )}
@@ -231,7 +222,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">{t("Timeline")}</h2>
+              <CardTitle>{t("Timeline")}</CardTitle>
               {!portal && (
                 <div role="group" aria-label={t("Show on the timeline")} className="flex gap-0.5">
                   {timelineViews.map((view) => (
@@ -267,12 +258,12 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
         <div className="grid min-w-0 gap-6">
           <WorkItemSurvey workItemId={id} />
           <Card className="grid gap-4">
-            <h2 className="font-semibold">{t("Details")}</h2>
+            <CardTitle>{t("Details")}</CardTitle>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
           </Card>
           {!portal && sla.data && sla.data.timers.length > 0 && (
             <Card className="grid gap-3">
-              <h2 className="font-semibold">{t("SLA")}</h2>
+              <CardTitle>{t("SLA")}</CardTitle>
               <SlaTimers sla={sla.data} />
             </Card>
           )}

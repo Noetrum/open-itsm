@@ -3,7 +3,7 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { useArticleRevision, useArticleRevisions, useChangeRevision, useKnowledgeCategories, type Article } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ArticleForm } from "./ArticleForm";
 import { canChangeRevision, canPublishArticles, statusLabel } from "./knowledgeModel";
 import { MarkdownBody } from "@/markdown/MarkdownBody";
@@ -66,7 +66,7 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
   return (
     <Card className="grid gap-3 border-amber-300 bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/30">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Pending changes</h2>
+        <CardTitle>Pending changes</CardTitle>
         <span className="text-sm text-muted-foreground">
           Revision {revision.number} · {statusLabel(revision.status)} · by {revision.author.displayName} · readers still see the live version
         </span>

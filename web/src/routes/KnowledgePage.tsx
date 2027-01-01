@@ -60,7 +60,7 @@ export function KnowledgePage() {
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <SearchBox id="kb-search" onSearch={setQ} placeholder='Words, "a phrase" or -exclude' />
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-semibold text-label">
           Category
           <Select value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">Any</option>
@@ -72,7 +72,7 @@ export function KnowledgePage() {
           </Select>
         </label>
         {writer && (
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             Status
             <Select value={status} onChange={(e) => setStatus(e.target.value as ArticleStatus | "")}>
               {statuses.map((s) => (

@@ -37,7 +37,7 @@ import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
 import { canBulkUpdateCmdb, canManageCmdb, canReadCmdbHistory, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
 import { ciColumns, shownColumns } from "@/listColumns/listColumns";
 import { useResetKey } from "@/lib/useResetKey";
@@ -185,7 +185,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         />
         {!advanced && (
           <>
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-sm font-semibold text-label">
               Type
               <Select value={type ?? ""} onChange={(e) => change({ type: e.target.value })}>
                 <option value="">Any</option>
@@ -196,7 +196,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-sm font-semibold text-label">
               Status
               <Select value={status ?? ""} onChange={(e) => change({ status: ciStatuses.find((s) => s === e.target.value) })}>
                 <option value="">Any</option>
@@ -207,7 +207,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
                 ))}
               </Select>
             </label>
-            <label className="grid gap-1.5 text-sm font-medium">
+            <label className="grid gap-1.5 text-sm font-semibold text-label">
               Last synced
               <Select value={notSeen ?? ""} onChange={(e) => change({ notSeen: e.target.value === "" ? undefined : Number(e.target.value) })}>
                 <option value="">Any</option>
@@ -318,7 +318,7 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="mr-auto font-semibold">Relationships</h2>
+        <CardTitle className="mr-auto">Relationships</CardTitle>
         {relationships.data && relationships.data.length > 0 && (
           <Link to="/cmdb/$id/impact" params={{ id: item.id }} className={buttonVariants({ size: "sm", variant: "outline" })}>
             Impact map
@@ -357,7 +357,7 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
       )}
       {adding && (
         <div className="grid gap-2">
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             This item…
             <Select className="w-fit" value={kind} onChange={(e) => setKind(e.target.value as RelationshipKind)}>
               {relationshipKinds.map((k) => (
@@ -388,7 +388,7 @@ function LinkedWorkItems({ id }: { id: string }) {
   const workItems = useItemWorkItems(id);
   return (
     <Card className="grid gap-3">
-      <h2 className="font-semibold">Work items</h2>
+      <CardTitle>Work items</CardTitle>
       {workItems.isError ? (
         <ErrorMessage onRetry={() => void workItems.refetch()}>{workItems.error.message}</ErrorMessage>
       ) : workItems.isPending ? (
@@ -418,7 +418,7 @@ function ItemAgreements({ id }: { id: string }) {
   if (!enabled || agreements.isPending || (agreements.isSuccess && agreements.data.length === 0)) return null;
   return (
     <Card className="grid gap-3">
-      <h2 className="font-semibold">Contracts and orders</h2>
+      <CardTitle>Contracts and orders</CardTitle>
       {agreements.isError ? <ErrorMessage onRetry={() => void agreements.refetch()}>{agreements.error.message}</ErrorMessage> : <AgreementTable agreements={agreements.data} />}
     </Card>
   );

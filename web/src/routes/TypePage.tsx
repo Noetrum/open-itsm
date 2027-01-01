@@ -8,7 +8,7 @@ import { fieldErrors } from "@/api/problems";
 import { useType, useTypes } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { FieldForm } from "@/configuration/FieldForm";
 import { FieldsTable } from "@/configuration/FieldsTable";
 import { LifecycleSection } from "@/configuration/LifecycleSection";
@@ -58,7 +58,7 @@ function Warnings({ warnings }: { warnings: ResolvedType["warnings"] }) {
   if (warnings.length === 0) return null;
   return (
     <div className="grid gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-      <h2 className="font-medium">Worth checking</h2>
+      <CardTitle>Worth checking</CardTitle>
       <ul className="list-disc pl-5">
         {warnings.map((w, i) => (
           <li key={i}>{w.message}</li>
@@ -133,7 +133,7 @@ function Fields({ type }: { type: ResolvedType }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">Fields</h2>
+        <CardTitle>Fields</CardTitle>
         {canManage && open === undefined && (
           <Button size="sm" onClick={() => setOpen(true)}>
             Add field

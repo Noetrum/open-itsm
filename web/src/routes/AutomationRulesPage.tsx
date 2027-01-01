@@ -1,3 +1,4 @@
+import { CardTitle } from "@/components/ui/card";
 import { Link } from "@tanstack/react-router";
 import { useAutomationRules, useAutomationRuns } from "@/api/queries";
 import { RunsTable } from "@/automation/RunsTable";
@@ -63,7 +64,7 @@ export function AutomationRulesPage() {
       )}
 
       <div className="grid gap-3">
-        <h2 className="font-semibold">Recent runs</h2>
+        <CardTitle>Recent runs</CardTitle>
         {runs.isError ? (
           <ErrorMessage onRetry={() => void runs.refetch()}>{runs.error.message}</ErrorMessage>
         ) : (

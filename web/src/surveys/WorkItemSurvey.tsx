@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { fieldErrors } from "@/api/problems";
 import { useAnswerSurvey, useWorkItemSurvey, type WorkItemSurvey as Survey } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/dates";
@@ -80,7 +80,7 @@ export function WorkItemSurvey({ workItemId }: { workItemId: string }) {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-semibold">{t("Satisfaction")}</h2>
+      <CardTitle>{t("Satisfaction")}</CardTitle>
       {canAnswer && (!answer || changing) ? (
         <SurveyForm workItemId={workItemId} answer={answer} onDone={() => setChanging(false)} />
       ) : (

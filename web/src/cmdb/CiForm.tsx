@@ -92,7 +92,7 @@ export function CiForm({
     >
       <FormSection title="Basics" icon={FileText}>
         {!initial && (
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-semibold text-label">
             Type
             <Select
               value={typeKey}
@@ -139,7 +139,7 @@ export function CiForm({
           />
           <FieldError id="ci-description" message={errors.description} />
         </div>
-        <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-semibold text-label">
           Status
           <Select value={status} onChange={(e) => setStatus(e.target.value as CiStatus)}>
             {statuses.map((s) => (

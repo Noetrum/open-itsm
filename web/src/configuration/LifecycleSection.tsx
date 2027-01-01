@@ -6,7 +6,7 @@ import { useValueLists } from "@/api/catalog";
 import { useDeleteLifecycle, useLifecycle, useSetLifecycle } from "@/api/configuration";
 import { fieldErrors } from "@/api/problems";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { HelpLink } from "@/help/HelpLink";
 import { useTypeName } from "@/workItems/useTypeNames";
 import { LifecycleForm } from "./LifecycleForm";
@@ -44,9 +44,9 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">
+        <CardTitle>
           Lifecycle <HelpLink topic="lifecycles" />
-        </h2>
+        </CardTitle>
         {canManage && !editing && (
           <div className="flex gap-2">
             {isOwn && (

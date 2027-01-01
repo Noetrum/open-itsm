@@ -1,3 +1,4 @@
+import { CardTitle } from "@/components/ui/card";
 import { Link } from "@tanstack/react-router";
 import { useSlaCalendars, useSlaPolicies } from "@/api/queries";
 import { formatMinutes } from "@/sla/slaModel";
@@ -28,7 +29,7 @@ export function SlaPage() {
 
       <div className="grid gap-3">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="font-semibold">Policies</h2>
+          <CardTitle>Policies</CardTitle>
           <Link to="/sla/policies/new" className={linkButton}>
             New policy
           </Link>
@@ -76,7 +77,7 @@ export function SlaPage() {
 
       <div className="grid gap-3">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="font-semibold">Business-hours calendars</h2>
+          <CardTitle>Business-hours calendars</CardTitle>
           <Link to="/sla/calendars/new" className={linkButton}>
             New calendar
           </Link>

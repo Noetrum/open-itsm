@@ -6,7 +6,7 @@ import { fieldErrors } from "@/api/problems";
 import { useAddAllowedOrigin, useAllowedOrigins, useCreateIntegrationClient, useIntegrationClients, useRemoveAllowedOrigin } from "@/api/integrations";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -75,7 +75,7 @@ function OriginsCard() {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-medium">Allowed websites</h2>
+      <CardTitle>Allowed websites</CardTitle>
       <p className="text-sm text-muted-foreground">
         Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.
       </p>
