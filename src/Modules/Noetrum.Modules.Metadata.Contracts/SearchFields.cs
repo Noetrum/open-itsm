@@ -21,7 +21,8 @@ public static class SearchFieldLists
     /// field can't take over the name of one that every record has, but its <c>ext.</c> name always works.
     /// </summary>
     /// <param name="mayReadPeople">
-    /// Whether the caller may look people up. Without that, custom person fields show only an id, so they can't be searched by name.
+    /// Whether the caller may look people and groups up. Without that, custom person and group fields show only an id, so they can't be
+    /// searched by name.
     /// </param>
     public static IReadOnlyList<SearchField> With(this IReadOnlyList<SearchField> common, IReadOnlyList<SearchField> catalog, bool mayReadPeople)
     {
@@ -36,7 +37,7 @@ public static class SearchFieldLists
             .. catalog.Except(everywhere).Select(f => f with
             {
                 Names = [.. f.Names.Where(n => !reserved.Contains(SearchText.Normalize(n)))],
-                HidesNames = !mayReadPeople && f.Kind == SearchFieldKind.Person && f.Path.StartsWith(ExtensionPrefix, StringComparison.Ordinal),
+                HidesNames = !mayReadPeople && f.Kind is SearchFieldKind.Person or SearchFieldKind.Group && f.Path.StartsWith(ExtensionPrefix, StringComparison.Ordinal),
             }),
         ];
     }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Authorization;
 using Noetrum.Modules.ServiceDesk.Application;
 using Noetrum.Modules.ServiceDesk.Data;
+using Noetrum.Persistence;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -361,6 +362,41 @@ public sealed class WorkItemCommandRunsTests : IClassFixture<PostgresFixture>, I
         Assert.Equal((refused.Id, refused.Number), (skipped.Id, skipped.Number));
         Assert.Contains("try again", skipped.Reason, StringComparison.Ordinal);
         Assert.Equal((1, 0, 1), (await NoteCountAsync(DeskManager, first.Id), await NoteCountAsync(DeskManager, refused.Id), await NoteCountAsync(DeskManager, last.Id)));
+    }
+
+    [Fact]
+    public async Task A_deadlock_on_one_item_doesnt_hide_what_happened_to_the_others()
+    {
+        _postgres.SkipIfUnavailable();
+        Assert.SkipWhen(PostgresFixture.Provider == DatabaseProvider.SqlServer, "The trigger that stands in for a deadlock is PostgreSQL's.");
+        var type = await CreateTypeAsync();
+        var first = await CreateItemAsync(type, "First");
+        var unlucky = await CreateItemAsync(type, "Deadlocked");
+        var last = await CreateItemAsync(type, "Last");
+        using (var scope = _factory!.Services.CreateScope())
+        {
+            // EF Core wraps errors that may pass, unlike a broken constraint.
+            await scope.ServiceProvider.GetRequiredService<ServiceDeskDbContext>().Database.ExecuteSqlRawAsync("""
+                CREATE FUNCTION servicedesk.test_deadlock() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'deadlock' USING ERRCODE = '40P01'; END $$;
+                CREATE TRIGGER test_deadlock BEFORE UPDATE ON servicedesk.work_items FOR EACH ROW WHEN (OLD.title = 'Deadlocked') EXECUTE FUNCTION servicedesk.test_deadlock();
+                """, Ct);
+        }
+
+        var run = await ReadAsync<WorkItemCommandRunResult>(await DeskManager.PostAsync(
+            BulkUpdate, new { typeKey = type, workItemIds = new[] { first.Id, unlucky.Id, last.Id }, patch = new { priority = 1 }, note = "Once." }));
+        Assert.Equal((2, 1), (run.Applied, run.Skipped));
+        Assert.Equal(unlucky.Id, Assert.Single(run.Items, i => i.Outcome == WorkItemCommandOutcome.Skipped).Id);
+        Assert.Equal((1, 0, 1), (await NoteCountAsync(DeskManager, first.Id), await NoteCountAsync(DeskManager, unlucky.Id), await NoteCountAsync(DeskManager, last.Id)));
+    }
+
+    [Fact]
+    public async Task Text_the_database_cant_hold_is_a_bad_request_rather_than_a_run_of_skipped_items()
+    {
+        _postgres.SkipIfUnavailable();
+        var item = await CreateItemAsync("incident");
+        var response = await DeskManager.PostAsync(BulkUpdate, new { typeKey = "incident", workItemIds = new[] { item.Id }, patch = new { title = "a\0b" } });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("NUL", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
 
     [Fact]

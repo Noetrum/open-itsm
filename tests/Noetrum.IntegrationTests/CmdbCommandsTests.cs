@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Noetrum.Modules.Cmdb.Application;
+using Noetrum.Modules.Cmdb.Data;
 using Noetrum.Modules.Cmdb.Domain;
+using Noetrum.Persistence;
 using Noetrum.Testing;
 
 namespace Noetrum.IntegrationTests;
@@ -299,6 +303,33 @@ public sealed class CmdbCommandsTests : IClassFixture<PostgresFixture>, IDisposa
 
         Assert.True((await Root.SendIfMatchAsync(HttpMethod.Delete, setting, new { }, await EtagAsync())).IsSuccessStatusCode);
         Assert.Equal(2, (await RunOnManyAsync(Manager, command, items)).Applied);
+    }
+
+    [Fact]
+    public async Task A_deadlock_on_one_item_doesnt_hide_what_happened_to_the_others()
+    {
+        _postgres.SkipIfUnavailable();
+        Assert.SkipWhen(PostgresFixture.Provider == DatabaseProvider.SqlServer, "The trigger that stands in for a deadlock is PostgreSQL's.");
+        var type = await CreateTypeAsync();
+        var first = await CreateItemAsync(type, "first");
+        var unlucky = await CreateItemAsync(type, "deadlocked");
+        var last = await CreateItemAsync(type, "last");
+        using (var scope = _factory!.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CmdbDbContext>();
+            var table = db.Model.FindEntityType(typeof(ConfigurationItem))!.GetSchemaQualifiedTableName()!;
+            var sql = """
+                CREATE FUNCTION public.test_ci_deadlock() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'deadlock' USING ERRCODE = '40P01'; END $$;
+                CREATE TRIGGER test_ci_deadlock BEFORE UPDATE ON TABLE_NAME FOR EACH ROW WHEN (OLD.name = 'deadlocked') EXECUTE FUNCTION public.test_ci_deadlock();
+                """.Replace("TABLE_NAME", table, StringComparison.Ordinal);
+            await db.Database.ExecuteSqlRawAsync(sql, Ct);
+        }
+
+        var run = await ReadAsync<CiCommandRunResult>(await Manager.PostAsync(
+            $"{Items}/bulk-update", new { typeKey = type, itemIds = new[] { first.Id, unlucky.Id, last.Id }, patch = new { description = "Moved." } }));
+        Assert.Equal((2, 1), (run.Applied, run.Skipped));
+        Assert.Equal(unlucky.Id, Assert.Single(run.Items, i => i.Outcome == CiCommandOutcome.Skipped).Id);
+        Assert.Equal("Moved.", (await GetItemAsync(last.Id)).Description);
     }
 
     [Fact]

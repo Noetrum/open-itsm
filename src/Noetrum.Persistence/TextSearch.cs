@@ -6,6 +6,11 @@ using NpgsqlTypes;
 
 namespace Noetrum.Persistence;
 
+/// <param name="Wanted">Search text for the words it wants; null for none.</param>
+/// <param name="Unwanted">Search text that matches any of the words it excludes; null for none.</param>
+/// <param name="UnwantedWords">The excluded words by themselves, without the quoted ones, for what isn't in the text (an item's number).</param>
+public sealed record SearchAlternative(string? Wanted, string? Unwanted, IReadOnlyList<string> UnwantedWords);
+
 /// <summary>
 /// Full-text search with web search syntax (words, <c>"phrases"</c>, <c>or</c>, <c>-without</c>) over an entity's
 /// <see cref="Column"/>. Words aren't stemmed and none are ignored, so it works the same in every language.
@@ -51,14 +56,14 @@ public static class TextSearch
     }
 
     /// <summary>
-    /// The search's alternatives (what <c>or</c> separates), each as search text for the words it wants and search text that matches
-    /// any of the words it excludes; null for none. For searching records whose text is in several rows, where a row without an
+    /// The search's alternatives (what <c>or</c> separates). For searching records whose text is in several rows, where a row without an
     /// excluded word doesn't mean the record is without it.
     /// </summary>
-    public static IReadOnlyList<(string? Wanted, string? Unwanted)> Alternatives(string text)
+    public static IReadOnlyList<SearchAlternative> Alternatives(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return [.. Parse(text).Select(a => (Join(a.Wanted, " "), Join(a.Unwanted, " or ")))];
+        return [.. Parse(text).Select(a => new SearchAlternative(
+            Join(a.Wanted, " "), Join(a.Unwanted, " or "), [.. a.Unwanted.Where(t => !t.IsQuoted).Select(t => t.Text)]))];
 
         static string? Join(List<Term> terms, string separator) =>
             terms.Count == 0 ? null : string.Join(separator, terms.Select(t => t.IsQuoted || separator != " " ? $"\"{t.Text}\"" : t.Text));

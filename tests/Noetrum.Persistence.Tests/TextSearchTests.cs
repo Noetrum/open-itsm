@@ -32,8 +32,11 @@ public sealed class TextSearchTests
     [Fact]
     public void Alternatives_tell_wanted_and_excluded_words_apart()
     {
-        Assert.Equal([("vpn \"paper jam\"", "\"ink\" or \"red toner\"")], TextSearch.Alternatives("vpn -ink \"paper jam\" -\"red toner\""));
-        Assert.Equal([("vpn", null), (null, "\"ink\"")], TextSearch.Alternatives("vpn or -ink"));
+        Assert.Equal([("vpn \"paper jam\"", "\"ink\" or \"red toner\"", "ink")], Read("vpn -ink \"paper jam\" -\"red toner\""));
+        Assert.Equal([("vpn", null, ""), (null, "\"ink\" or \"INC-12\"", "ink,INC-12")], Read("vpn or -ink -INC-12"));
         Assert.Empty(TextSearch.Alternatives("&|!():* or -!"));
+
+        static IEnumerable<(string?, string?, string)> Read(string text) =>
+            TextSearch.Alternatives(text).Select(a => (a.Wanted, a.Unwanted, string.Join(',', a.UnwantedWords)));
     }
 }

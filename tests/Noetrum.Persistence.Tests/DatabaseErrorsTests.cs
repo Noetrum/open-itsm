@@ -47,6 +47,22 @@ public sealed class DatabaseErrorsTests
         Assert.Equal(expected, DatabaseErrors.IsUnusableText(new DbUpdateException("Save failed", Error(state))));
     }
 
+    [Fact]
+    public void A_failed_save_is_recognised_however_it_is_wrapped()
+    {
+        var deadlock = Error(PostgresErrorCodes.DeadlockDetected);
+        foreach (var failure in new Exception[] { deadlock, new DbUpdateException("Save failed", deadlock) })
+        {
+            Assert.True(DatabaseErrors.IsFailure(failure));
+            Assert.True(DatabaseErrors.IsFailure(new InvalidOperationException("Likely due to a transient failure", failure)));
+        }
+
+        Assert.False(DatabaseErrors.IsFailure(new InvalidOperationException("A mistake of ours")));
+        Assert.False(DatabaseErrors.IsFailure(new OperationCanceledException()));
+        Assert.False(DatabaseErrors.IsFailure(new DbUpdateException("Save failed", Error(PostgresErrorCodes.CharacterNotInRepertoire))));
+        Assert.False(DatabaseErrors.IsFailure(new DbUpdateException("Save failed", new UnusableTextException())));
+    }
+
     private static PostgresException Error(string state, string? constraint = null) =>
         new("Refused", "ERROR", "ERROR", state, constraintName: constraint);
 }

@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Noetrum.Authorization;
@@ -155,7 +154,7 @@ public sealed partial class CmdbService
                 name = item?.Name;
                 error = item is null ? CmdbError.NotFound : (await ApplyCommandAsync(item, command, ifMatch: null, cancellationToken)).Error;
             }
-            catch (Exception ex) when (ex is DbUpdateException or DbException)
+            catch (Exception ex) when (DatabaseErrors.IsFailure(ex))
             {
                 // Earlier items are already saved, so report this one rather than hiding which ones changed.
                 LogCommandItemFailed(logger, key, id, ex);

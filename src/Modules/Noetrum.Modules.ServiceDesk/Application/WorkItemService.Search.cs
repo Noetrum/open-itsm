@@ -17,6 +17,9 @@ public sealed partial class WorkItemService
 {
     public const int SearchMaxLength = 200;
 
+    /// <summary>The most alternatives ("a -b or c -d") in a search that excludes words, where each one is several full-text searches.</summary>
+    internal const int MaxExcludingAlternatives = 5;
+
     /// <summary>Only the caller's own (<c>watcher:me</c>): who else follows an item isn't for everyone who can read it.</summary>
     private static readonly SearchField WatcherField = new("watcher", SearchFieldKind.Person, "watcher", "watched by");
 
@@ -94,6 +97,7 @@ public sealed partial class WorkItemService
     /// <paramref name="text"/> in the title, description or notes, or by number. Internal notes count only
     /// on items where the caller may read internal notes, so a search can't reveal what they say.
     /// </summary>
+    /// <exception cref="JsonLogicException">The search would be too much work.</exception>
     private IQueryable<WorkItem> ApplySearch(IQueryable<WorkItem> items, Actor actor, string text)
     {
         var alternatives = TextSearch.Alternatives(text);
@@ -103,15 +107,27 @@ public sealed partial class WorkItemService
             return items.Where(w => matches.Contains(w.Id));
         }
 
+        if (alternatives.Count > MaxExcludingAlternatives)
+        {
+            throw new JsonLogicException($"A search that excludes words can have at most {MaxExcludingAlternatives} alternatives separated by 'or'.");
+        }
+
         // The item's own text and each note are searched by themselves. An excluded word may be in any of them, not just in the one
         // with the wanted words, so those items are taken out afterwards.
         IQueryable<Guid>? hits = null;
-        foreach (var (wanted, unwanted) in alternatives)
+        foreach (var (wanted, unwanted, unwantedWords) in alternatives)
         {
             var found = wanted is null ? db.WorkItems.Select(w => w.Id) : SearchHits(actor, wanted);
             if (unwanted is not null)
             {
                 found = found.Except(SearchHits(actor, unwanted));
+            }
+
+            // An item number finds its item, so it leaves it out too.
+            var numbers = unwantedWords.Select(ParseNumber).OfType<long>().ToList();
+            if (numbers.Count > 0)
+            {
+                found = found.Except(db.WorkItems.Where(w => numbers.Contains(w.Number)).Select(w => w.Id));
             }
 
             hits = hits is null ? found : hits.Union(found);

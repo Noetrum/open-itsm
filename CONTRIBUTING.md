@@ -38,6 +38,58 @@ dotnet format --verify-no-changes
 - Keep module boundaries: modules talk to each other through public contracts and domain events, never
   through another module's internals or DbContext.
 
+## Preventing defects we've had before
+
+Reviews of the search, bulk update and list features kept finding the same kinds of mistakes. Check a change against these rules
+before you open its pull request, and add a rule here when a review finds a new kind.
+
+**Limits and cost**
+
+- Limit the work a request can cause, not only the length of its text: how many items it names, and how many queries and subqueries
+  each one adds. The rate limit counts requests, not their cost.
+- Never act on a list that was cut short. Refuse the request, or say that it was cut.
+- Don't key a cache by text from a request. Use the value the lookup returned, and make sure the cache can't keep growing.
+- Lists don't send one request per row. Load what the rows need together.
+
+**Input**
+
+- Check enums from routes, queries and bodies with `Enum.IsDefined`. .NET accepts any number for them.
+- Parse JSON from outside with `AllowDuplicateProperties = false`, including query parameters and webhooks. Otherwise
+  `JsonNode.Parse` reports a repeated property only when the object is first used, as a server error.
+- Input that can't be used is a 400 that says why. A value that means nothing for a
+  field isn't ignored or answered with an empty list.
+- Compare ids as values. One id can be written in capitals, without hyphens or in braces.
+
+**Access**
+
+- A search or filter must not confirm what the caller may not read. If they see only an id, they can't search by the name behind it.
+  That goes for people, groups and anything else shown by id.
+
+**Failures**
+
+- A run over many records reports every one, even when one fails. Recognise failed saves with `DatabaseErrors.IsFailure`: EF Core
+  wraps deadlocks and timeouts in an `InvalidOperationException`, so catching `DbUpdateException` misses them.
+- Say "try again" only when that can work.
+- Test with a failure that may pass (a deadlock) as well as one that won't (a broken constraint).
+
+**Search**
+
+- Whatever finds a record, such as its number, also leaves it out when it's excluded.
+- An exact match must not hide others that count as the same value.
+- Test new combinations of conditions, words and exclusions on PostgreSQL and SQL Server.
+
+**One rule, one place**
+
+- Put a rule that several places need in one function, with a test for each case. When you fix a mistake, search for the same
+  pattern elsewhere and fix it there too.
+
+**Web app**
+
+- Don't let people change saved settings before they've loaded.
+- Reset state together with the input it belongs to.
+- A confirmation shows everything the action will do, including notes and who sees them.
+- When a limit disables a control, say which limit.
+
 ## Releasing the SDKs
 
 The C# client (`src/Noetrum.Client`) and the TypeScript client (`web/packages/client`) are released together. Pushing a

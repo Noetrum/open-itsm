@@ -205,6 +205,29 @@ public sealed class SearchTests : IClassFixture<PostgresFixture>, IDisposable
     }
 
     [Fact]
+    public async Task An_excluded_number_leaves_out_the_item_it_finds()
+    {
+        _postgres.SkipIfUnavailable();
+        var word = Word();
+        var one = await CreateAsync($"{word} one");
+        var two = await CreateAsync($"{word} two");
+
+        Assert.Equal([one.Id], await SearchAsync(DeskManager, one.Number));
+        Assert.Equal([two.Id], await SearchAsync(DeskManager, $"{word} -{one.Number}"));
+        Assert.Equal(Sorted(one.Id, two.Id), await SearchAsync(DeskManager, $"{word} -\"{one.Number}\""));
+    }
+
+    [Fact]
+    public async Task Alternatives_that_exclude_words_are_limited()
+    {
+        _postgres.SkipIfUnavailable();
+        string Of(int count, string alternative) => $"{WorkItems}?q={Uri.EscapeDataString(string.Join(" or ", Enumerable.Repeat(alternative, count)))}";
+        Assert.Equal(HttpStatusCode.OK, (await Alice.GetAsync(Of(5, "a -b"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Alice.GetAsync(Of(6, "a -b"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Alice.GetAsync(Of(30, "a"))).StatusCode);
+    }
+
+    [Fact]
     public async Task A_custom_person_field_doesnt_give_away_names_to_people_who_cant_look_them_up()
     {
         _postgres.SkipIfUnavailable();

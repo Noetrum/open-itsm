@@ -31,6 +31,10 @@ public sealed class SearchTextTests
         new("ext.server_site", SearchFieldKind.Text, "site"),
         new("ext.language", SearchFieldKind.Choice, ["language"], [new("c", "C"), new("cpp", "C++"), new("csharp", "C#")]),
         new("ext.approver", SearchFieldKind.Person, "approver") { HidesNames = true },
+        new("ext.reviewers", SearchFieldKind.Group, "reviewers") { HidesNames = true },
+
+        // Types that spell the same choice differently.
+        new("ext.phase", SearchFieldKind.Choice, ["phase"], [new("on_hold", "On hold"), new("onhold", "On-hold"), new("done", "Done")]),
     ];
 
     private static string Filter(string text, string zone = "UTC")
@@ -103,6 +107,9 @@ public sealed class SearchTextTests
     [InlineData("site:none", """{"and":[{"==":[{"var":"ext.laptop_site"},null]},{"==":[{"var":"ext.server_site"},null]}]}""")]
     [InlineData("site:*", """{"or":[{"!=":[{"var":"ext.laptop_site"},null]},{"!=":[{"var":"ext.server_site"},null]}]}""")]
     [InlineData("language:C", """{"in":[{"var":"ext.language"},["c"]]}""")]
+    [InlineData("phase:on_hold", """{"in":[{"var":"ext.phase"},["on_hold","onhold"]]}""")]
+    [InlineData("phase:On-hold", """{"in":[{"var":"ext.phase"},["on_hold","onhold"]]}""")]
+    [InlineData("reviewers:22222222-2222-2222-2222-222222222222", """{"in":[{"var":"ext.reviewers"},["22222222-2222-2222-2222-222222222222"]]}""")]
     [InlineData("language:c++", """{"in":[{"var":"ext.language"},["cpp"]]}""")]
     [InlineData("approver:me", """{"in":[{"var":"ext.approver"},["11111111-1111-1111-1111-111111111111"]]}""")]
     [InlineData("approver:22222222-2222-2222-2222-222222222222", """{"in":[{"var":"ext.approver"},["22222222-2222-2222-2222-222222222222"]]}""")]
@@ -168,6 +175,8 @@ public sealed class SearchTextTests
     [InlineData("assignee:an", "matches more than 2 names")]
     [InlineData("-assignee:an", "matches more than 2 names")]
     [InlineData("approver:ada", "can't look people up")]
+    [InlineData("reviewers:net", "can't look groups up")]
+    [InlineData("group:me", "write the group's name")]
     [InlineData("approver:\"me\"", "can't look people up")]
     public void A_value_that_doesnt_fit_is_explained(string text, string message) =>
         Assert.Contains(message, Assert.Throws<JsonLogicException>(() => Filter(text)).Message, StringComparison.Ordinal);
@@ -180,7 +189,7 @@ public sealed class SearchTextTests
         Assert.Contains("commas", Assert.Throws<JsonLogicException>(() => SearchText.Parse(text, Fields)).Message, StringComparison.Ordinal);
 
     [Fact]
-    public void Names_the_caller_may_not_see_arent_looked_up() => Assert.Empty(SearchText.Parse("approver:ada,me", Fields).People);
+    public void Names_the_caller_may_not_see_arent_looked_up() => Assert.Empty(SearchText.Parse("approver:ada,me", Fields).People.Concat(SearchText.Parse("reviewers:net", Fields).Groups));
 
     [Fact]
     public void Only_so_many_people_and_groups_can_be_named()
