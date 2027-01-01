@@ -31,6 +31,7 @@ import {
   CmdbIdentificationPage,
   CmdbPrecedencePage,
   CmdbImportPage,
+  CiImpactPage,
   CiPage,
   ContractPage,
   ContractsPage,
@@ -74,6 +75,7 @@ import {
   NewValueListPage,
   ValueListPage,
   ValueListsPage,
+  WorkItemImpactPage,
   WorkItemPage,
   WorkItemsPage,
 } from "./pages";
@@ -132,6 +134,19 @@ const workItemRoute = createRoute({
   component: function WorkItemRoute() {
     const { id } = workItemRoute.useParams();
     return <WorkItemPage id={id} />;
+  },
+});
+
+const workItemImpactRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/work-items/$id/impact",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/work-items" });
+  },
+  loader: () => WorkItemImpactPage.preload?.(),
+  component: function WorkItemImpactRoute() {
+    const { id } = workItemImpactRoute.useParams();
+    return <WorkItemImpactPage key={id} id={id} />;
   },
 });
 
@@ -296,6 +311,19 @@ const ciRoute = createRoute({
   component: function CiRoute() {
     const { id } = ciRoute.useParams();
     return <CiPage id={id} />;
+  },
+});
+
+const ciImpactRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/$id/impact",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb" });
+  },
+  loader: () => CiImpactPage.preload?.(),
+  component: function CiImpactRoute() {
+    const { id } = ciImpactRoute.useParams();
+    return <CiImpactPage key={id} id={id} />;
   },
 });
 
@@ -572,6 +600,7 @@ export const router = createRouter({
     workItemsRoute,
     newWorkItemRoute,
     workItemRoute,
+    workItemImpactRoute,
     portalRoute,
     portalNewRoute,
     portalRequestRoute,
@@ -588,6 +617,7 @@ export const router = createRouter({
     licencesRoute,
     newLicenceRoute,
     licenceRoute,
+    ciImpactRoute,
     newCiRoute,
     cmdbImportRoute,
     cmdbIdentificationRoute,

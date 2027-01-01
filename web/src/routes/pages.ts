@@ -55,6 +55,8 @@ export const ContractsPage = page(() => import("./ContractPages"), "ContractsPag
 export const ContractPage = page(() => import("./ContractPages"), "ContractPage");
 export const NewContractPage = page(() => import("./ContractPages"), "NewContractPage");
 export const SuppliersPage = page(() => import("./SuppliersPage"), "SuppliersPage");
+export const CiImpactPage = page(() => import("./ImpactPage"), "CiImpactPage");
+export const WorkItemImpactPage = page(() => import("./ImpactPage"), "WorkItemImpactPage");
 export const CiPage = page(() => import("./CmdbPage"), "CiPage");
 export const CmdbPage = page(() => import("./CmdbPage"), "CmdbPage");
 export const NewCiPage = page(() => import("./CmdbPage"), "NewCiPage");

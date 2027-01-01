@@ -41,6 +41,7 @@ public static class CmdbModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleLinks>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISampleDataLoader, CmdbSampleCommands>());
         services.TryAddScoped<WorkItemLinkService>();
+        services.TryAddScoped<CiImpactService>();
         return services;
     }
 
@@ -114,6 +115,12 @@ public static class CmdbModule
         cmdb.MapGet("/items/{id:guid}/relationships", CmdbEndpoints.ListRelationships)
             .WithName("ListConfigurationItemRelationships")
             .WithSummary("The item's relationships in both directions, with the item at the other end.")
+            .RequirePermission(CorePermissions.CmdbRead);
+
+        cmdb.MapGet("/items/{id:guid}/impact", CmdbEndpoints.GetItemImpact)
+            .WithName("GetConfigurationItemImpact")
+            .WithSummary("What an outage or change of the item affects, or what it needs (direction), followed through its relationships: up to 200 items and 10 steps. "
+                + "Retired items and ConnectedTo relationships aren't followed.")
             .RequirePermission(CorePermissions.CmdbRead);
 
         cmdb.MapPost("/items/{id:guid}/relationships", CmdbEndpoints.AddRelationship)
@@ -386,6 +393,10 @@ public static class CmdbModule
         workItem.MapGet("/", CmdbEndpoints.ListForWorkItem)
             .WithName("ListWorkItemConfigurationItems")
             .WithSummary("Configuration items the work item is about.");
+
+        workItem.MapGet("/impact", CmdbEndpoints.GetWorkItemImpact)
+            .WithName("GetWorkItemImpact")
+            .WithSummary("What an outage or change of the work item's configuration items affects, or what they need (direction). Retired items and ConnectedTo relationships aren't followed.");
 
         workItem.MapPut("/{itemId:guid}", CmdbEndpoints.Link)
             .WithName("LinkWorkItemConfigurationItem")

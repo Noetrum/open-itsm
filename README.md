@@ -800,6 +800,9 @@ the items they're about.
 - **Relationships.** Directed, and read "source kind target": `DependsOn`, `RunsOn`, `HostedOn`,
   `ConnectedTo`, `Contains`, `Uses`. Each item lists them in both directions. Duplicates, self
   links and new links to retired items are refused.
+- **Impact.** `GET /api/v1/cmdb/items/{id}/impact?direction=Affects` follows them from an item to everything an outage or change of it affects,
+  and `direction=Needs` to everything it needs; `/api/v1/work-items/{id}/configuration-items/impact` starts from a ticket's items. Up to 200 items and 10
+  steps (`isTruncated`). Retired items and `ConnectedTo` aren't followed ([guide](docs/admin/cmdb.md#impact-map)).
 - **Work items.**
   - `PUT /api/v1/work-items/{id}/configuration-items/{itemId}` links an item;
     `DELETE` on the same path removes the link.

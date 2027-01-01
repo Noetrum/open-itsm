@@ -317,7 +317,12 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Relationships</h2>
+        <h2 className="mr-auto font-semibold">Relationships</h2>
+        {relationships.data && relationships.data.length > 0 && (
+          <Link to="/cmdb/$id/impact" params={{ id: item.id }} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Impact map
+          </Link>
+        )}
         {canManage && item.status !== "Retired" && !adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
             Add

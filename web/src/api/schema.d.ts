@@ -664,6 +664,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cmdb/items/{id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an outage or change of the item affects, or what it needs (direction), followed through its relationships: up to 200 items and 10 steps. Retired items and ConnectedTo relationships aren't followed. */
+        get: operations["GetConfigurationItemImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cmdb/relationships/{relationshipId}": {
         parameters: {
             query?: never;
@@ -1216,6 +1233,23 @@ export interface paths {
         };
         /** Configuration items the work item is about. */
         get: operations["ListWorkItemConfigurationItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/work-items/{id}/configuration-items/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an outage or change of the work item's configuration items affects, or what they need (direction). Retired items and ConnectedTo relationships aren't followed. */
+        get: operations["GetWorkItemImpact"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5087,6 +5121,29 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
         };
+        /** @enum {unknown} */
+        ImpactDirection: "Affects" | "Needs";
+        ImpactDto: {
+            items: components["schemas"]["ImpactItemDto"][];
+            links: components["schemas"]["ImpactLinkDto"][];
+            isTruncated: boolean;
+        };
+        ImpactItemDto: {
+            /** Format: uuid */
+            id: string;
+            typeKey: string;
+            name: string;
+            status: components["schemas"]["CiStatus"];
+            /** Format: int32 */
+            step: number;
+        };
+        ImpactLinkDto: {
+            /** Format: uuid */
+            sourceId: string;
+            kind: components["schemas"]["RelationshipKind"];
+            /** Format: uuid */
+            targetId: string;
+        };
         ImportConfigurationItemsRequest: {
             rows: null | components["schemas"]["CreateConfigurationItemRequest"][];
             /** @default false */
@@ -8793,6 +8850,55 @@ export interface operations {
             };
         };
     };
+    GetConfigurationItemImpact: {
+        parameters: {
+            query?: {
+                direction?: components["schemas"]["ImpactDirection"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RemoveConfigurationItemRelationship: {
         parameters: {
             query?: never;
@@ -10713,6 +10819,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigurationItemSummaryDto"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemImpact: {
+        parameters: {
+            query?: {
+                direction?: components["schemas"]["ImpactDirection"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Not Found */

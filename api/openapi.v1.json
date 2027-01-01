@@ -2836,6 +2836,69 @@
         }
       }
     },
+    "/api/v1/cmdb/items/{id}/impact": {
+      "get": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "What an outage or change of the item affects, or what it needs (direction), followed through its relationships: up to 200 items and 10 steps. Retired items and ConnectedTo relationships aren\u0027t followed.",
+        "operationId": "GetConfigurationItemImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "default": "Affects",
+              "$ref": "#/components/schemas/ImpactDirection"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cmdb/relationships/{relationshipId}": {
       "delete": {
         "tags": [
@@ -5454,6 +5517,69 @@
                   "items": {
                     "$ref": "#/components/schemas/ConfigurationItemSummaryDto"
                   }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-items/{id}/configuration-items/impact": {
+      "get": {
+        "tags": [
+          "CMDB"
+        ],
+        "summary": "What an outage or change of the work item\u0027s configuration items affects, or what they need (direction). Retired items and ConnectedTo relationships aren\u0027t followed.",
+        "operationId": "GetWorkItemImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "default": "Affects",
+              "$ref": "#/components/schemas/ImpactDirection"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -23949,6 +24075,87 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "ImpactDirection": {
+        "enum": [
+          "Affects",
+          "Needs"
+        ]
+      },
+      "ImpactDto": {
+        "required": [
+          "items",
+          "links",
+          "isTruncated"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactItemDto"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactLinkDto"
+            }
+          },
+          "isTruncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ImpactItemDto": {
+        "required": [
+          "id",
+          "typeKey",
+          "name",
+          "status",
+          "step"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CiStatus"
+          },
+          "step": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ImpactLinkDto": {
+        "required": [
+          "sourceId",
+          "kind",
+          "targetId"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RelationshipKind"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
