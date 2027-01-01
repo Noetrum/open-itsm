@@ -1,3 +1,4 @@
+import { t } from "@/i18n/i18n";
 /** Text and what's selected in it; the edits below return the same after a toolbar button or shortcut. */
 export interface Selected {
   text: string;
@@ -86,10 +87,11 @@ export function toggleLines({ text, start, end }: Selected, style: LineStyle): E
 export function insertLink({ text, start, end }: Selected): Edit {
   const selected = text.slice(start, end);
   const address = "https://";
+  const placeholder = t("link text");
   if (/^(https?:\/\/|mailto:)\S+$/i.test(selected)) {
-    return { from: start, to: end, insert: `[link text](${selected})`, start: start + 1, end: start + 1 + "link text".length };
+    return { from: start, to: end, insert: `[${placeholder}](${selected})`, start: start + 1, end: start + 1 + placeholder.length };
   }
-  const label = selected === "" ? "link text" : selected;
+  const label = selected === "" ? placeholder : selected;
   const insert = `[${label}](${address})`;
   const at = start + label.length + 3;
   return selected === "" ? { from: start, to: end, insert, start: start + 1, end: start + 1 + label.length } : { from: start, to: end, insert, start: at, end: at + address.length };
@@ -106,7 +108,7 @@ function insertBlock({ text, start, end }: Selected, block: string, selectFrom: 
 }
 
 export function insertCodeBlock(value: Selected): Edit {
-  const code = value.text.slice(value.start, value.end).replace(/\n$/, "") || "code";
+  const code = value.text.slice(value.start, value.end).replace(/\n$/, "") || t("code");
   // Longer than any fence inside, so the block doesn't end early.
   const longest = Math.max(2, ...(code.match(/`{3,}/g) ?? []).map((f) => f.length));
   const fence = "`".repeat(longest + 1);
@@ -115,7 +117,8 @@ export function insertCodeBlock(value: Selected): Edit {
 
 export function insertTable(value: Selected): Edit {
   const at = { ...value, start: value.end };
-  return insertBlock(at, "| Column 1 | Column 2 |\n| --- | --- |\n| Text | Text |", 2, "Column 1".length);
+  const [first, second, cell] = [t("Column 1"), t("Column 2"), t("Text")] as const;
+  return insertBlock(at, `| ${first} | ${second} |\n| --- | --- |\n| ${cell} | ${cell} |`, 2, first.length);
 }
 
 /** What Enter does inside a list or quote: starts the next item, or ends the list on an empty one. Null means a plain new line. */

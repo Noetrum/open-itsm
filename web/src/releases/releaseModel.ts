@@ -39,8 +39,8 @@ export function formatWindow({ plannedStartAt, plannedEndAt }: Window): string {
 /** What doesn't fit between a change and its release, or null. */
 export function changeWarning(change: Window & { stateCategory: string }, release: Window & Pick<Release, "status">): string | null {
   const isOpen = change.stateCategory !== "Resolved" && change.stateCategory !== "Closed";
-  if (release.status === "Completed") return isOpen ? "Still open" : null;
+  if (release.status === "Completed") return isOpen ? t("Still open") : null;
   const before = release.plannedStartAt && change.plannedStartAt && Date.parse(change.plannedStartAt) < Date.parse(release.plannedStartAt);
   const after = release.plannedEndAt && change.plannedEndAt && Date.parse(change.plannedEndAt) > Date.parse(release.plannedEndAt);
-  return isOpen && (before || after) ? "Outside the release" : null;
+  return isOpen && (before || after) ? t("Outside the release") : null;
 }

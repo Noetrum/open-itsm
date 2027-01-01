@@ -53,5 +53,3 @@ export function overlapCounts(changes: readonly CalendarChange[]): Map<string, n
 export function spans(change: CalendarChange, day: Date): { fromEarlier: boolean; intoLater: boolean } {
   return { fromEarlier: change.start < day, intoLater: change.end > addDays(day, 1) };
 }
-
-export const riskLabels: Record<number, string> = { 1: "High", 2: "Medium", 3: "Low" };

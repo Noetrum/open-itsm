@@ -9,7 +9,7 @@ import { canChangeRevision, canPublishArticles, statusLabel } from "./knowledgeM
 import { MarkdownBody } from "@/markdown/MarkdownBody";
 import { ErrorMessage } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -17,7 +17,7 @@ const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", time
 
 function problem(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed these changes. Reload to see theirs, then try again.";
+  if (error.status === 412) return t("Someone else changed these changes. Reload to see theirs, then try again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -40,7 +40,7 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
       <div className="grid gap-2">
         <div>
           <Button variant="outline" disabled={change.isPending} onClick={() => change.mutate({ action: "start" })}>
-            Propose changes
+            {t("Propose changes")}
           </Button>
         </div>
         {error && (
@@ -52,7 +52,7 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
     );
   }
 
-  if (open.isPending) return <p className="text-sm text-muted-foreground">Loading changes…</p>;
+  if (open.isPending) return <p className="text-sm text-muted-foreground">{t("Loading changes…")}</p>;
   if (open.isError) {
     return (
       <ErrorMessage onRetry={() => void open.refetch()}>{open.error.message}</ErrorMessage>
@@ -66,30 +66,30 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
   return (
     <Card className="grid gap-3 border-amber-300 bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/30">
       <div className="flex flex-wrap items-center gap-2">
-        <CardTitle>Pending changes</CardTitle>
+        <CardTitle>{t("Pending changes")}</CardTitle>
         <span className="text-sm text-muted-foreground">
-          Revision {revision.number} · {statusLabel(revision.status)} · by {revision.author.displayName} · readers still see the live version
+          {t("Revision {number}", { number: revision.number })} · {statusLabel(revision.status)} · {t("by {name}", { name: revision.author.displayName })} · {t("readers still see the live version")}
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
         {mine && !editing && (
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            Edit changes
+            {t("Edit changes")}
           </Button>
         )}
         {mine && revision.status === "Draft" && (
           <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => act("submit")}>
-            Submit for review
+            {t("Submit for review")}
           </Button>
         )}
         {publisher && revision.status === "InReview" && (
           <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => act("return")}>
-            Return to draft
+            {t("Return to draft")}
           </Button>
         )}
         {publisher && (
           <Button size="sm" disabled={change.isPending} onClick={() => act("publish")}>
-            Publish changes
+            {t("Publish changes")}
           </Button>
         )}
         {mine && (
@@ -98,10 +98,10 @@ export function RevisionPanel({ article, me, myPersonId }: { article: Article; m
             variant="ghost"
             disabled={change.isPending}
             onClick={async () => {
-              if (await confirmAction({ title: `Discard revision ${revision.number}?`, action: "Discard revision" })) act("discard");
+              if (await confirmAction({ title: t("Discard revision {number}?", { number: revision.number }), action: t("Discard revision") })) act("discard");
             }}
           >
-            Discard
+            {t("Discard")}
           </Button>
         )}
       </div>
@@ -138,11 +138,11 @@ export function RevisionHistory({ articleId }: { articleId: string }) {
   if (published.length === 0) return null;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer text-muted-foreground">History ({published.length})</summary>
+      <summary className="cursor-pointer text-muted-foreground">{t("History ({count})", { count: published.length })}</summary>
       <ol className="mt-2 grid gap-1">
         {published.map((r) => (
           <li key={r.id}>
-            Revision {r.number}: {r.title} — published {r.publishedAt ? dateFormat.format(new Date(r.publishedAt)) : ""}, written by {r.author.displayName}
+            {t("Revision {number}: {title} — published {when}, written by {name}", { number: r.number, title: r.title, when: r.publishedAt ? dateFormat.format(new Date(r.publishedAt)) : "", name: r.author.displayName })}
           </li>
         ))}
       </ol>

@@ -24,11 +24,12 @@ import { canManageReleases, changeWarning, formatWindow, releaseStatuses, releas
 import { listError } from "@/search/searchText";
 import { SearchBox } from "@/workItems/SearchBox";
 import { StatusBadge } from "@/workItems/WorkItemBadges";
+import { plural, shipped, t } from "@/i18n/i18n";
 
 const backClass = "text-sm text-muted-foreground underline-offset-4 hover:underline";
 const back = (
   <Link to="/releases" className={backClass}>
-    ← Releases
+    ← {t("Releases")}
   </Link>
 );
 
@@ -40,19 +41,19 @@ export function ReleasesPage() {
       <PageHeader
         back={
           <Link to="/change-calendar" className={backClass}>
-            ← Change calendar
+            ← {t("Change calendar")}
           </Link>
         }
         title={
           <>
-            Releases <HelpLink topic="releases" />
+            {t("Releases")} <HelpLink topic="releases" />
           </>
         }
-        description="Changes that go out together."
+        description={t("Changes that go out together.")}
         actions={
           canManage && (
             <Link to="/releases/new" className={buttonVariants()}>
-              New release
+              {t("New release")}
             </Link>
           )
         }
@@ -62,16 +63,16 @@ export function ReleasesPage() {
       ) : releases.isError ? (
         <ErrorMessage onRetry={() => void releases.refetch()}>{releases.error.message}</ErrorMessage>
       ) : releases.data.items.length === 0 ? (
-        <EmptyState icon={Rocket}>No releases yet.</EmptyState>
+        <EmptyState icon={Rocket}>{t("No releases yet.")}</EmptyState>
       ) : (
         <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Planned</TableHead>
-                <TableHead>Changes</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Planned")}</TableHead>
+                <TableHead>{t("Changes")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -91,7 +92,7 @@ export function ReleasesPage() {
               ))}
             </TableBody>
           </Table>
-          {releases.data.isTruncated && <p className="text-sm text-muted-foreground">Only the first 200 are shown.</p>}
+          {releases.data.isTruncated && <p className="text-sm text-muted-foreground">{t("Only the first 200 are shown.")}</p>}
         </>
       )}
     </section>
@@ -114,7 +115,7 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
   const errors = fieldErrors(save.error);
   const problem =
     save.error instanceof ApiError && save.error.status === 412
-      ? "Someone else changed this release. Reload the page to see their change, then save again."
+      ? t("Someone else changed this release. Reload the page to see their change, then save again.")
       : save.error && Object.keys(errors).length === 0
         ? save.error.message
         : undefined;
@@ -123,8 +124,8 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
     e.preventDefault();
     const open = start?.changes.filter((c) => c.stateCategory !== "Resolved" && c.stateCategory !== "Closed").length ?? 0;
     if (status === "Completed" && start?.status !== "Completed" && open > 0) {
-      const description = `${open === 1 ? "1 change in it is" : `${open} changes in it are`} still open. Completing the release doesn't close them.`;
-      if (!(await confirmAction({ title: "Complete this release?", description, action: "Complete" }))) return;
+      const description = plural(open, "{count} change in it is still open. Completing the release doesn't close it.", "{count} changes in it are still open. Completing the release doesn't close them.");
+      if (!(await confirmAction({ title: t("Complete this release?"), description, action: t("Complete") }))) return;
     }
     save.mutate(
       {
@@ -143,14 +144,14 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
 
   return (
     <section className="mx-auto grid w-full max-w-3xl gap-4">
-      <PageHeader back={back} title={start ? `Edit ${start.name}` : "New release"} />
+      <PageHeader back={back} title={start ? t("Edit {name}", { name: start.name }) : t("New release")} />
       <Card>
-        <form noValidate aria-label="Release" className="grid gap-4" onSubmit={(e) => void submit(e)} onChange={() => setDirty(true)}>
-          <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
-            <FormRow id="release-name" label="Name" required message={errors.name}>
+        <form noValidate aria-label={t("Release")} className="grid gap-4" onSubmit={(e) => void submit(e)} onChange={() => setDirty(true)}>
+          <FormSection title={t("Basics")} icon={FileText} className="sm:grid-cols-2">
+            <FormRow id="release-name" label={t("Name")} required message={errors.name}>
               <Input id="release-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} {...invalidProps("release-name", errors.name)} />
             </FormRow>
-            <FormRow id="release-status" label="Status" message={errors.status}>
+            <FormRow id="release-status" label={t("Status")} message={errors.status}>
               <Select id="release-status" value={status} onChange={(e) => setStatus(e.target.value as Release["status"])}>
                 {releaseStatuses.map((s) => (
                   <option key={s} value={s}>
@@ -160,21 +161,21 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
               </Select>
             </FormRow>
             <div className="sm:col-span-2">
-              <FormRow id="release-description" label="Description" message={errors.description}>
+              <FormRow id="release-description" label={t("Description")} message={errors.description}>
                 <Textarea id="release-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} {...invalidProps("release-description", errors.description)} />
               </FormRow>
             </div>
           </FormSection>
-          <FormSection title="Planned window" icon={CalendarClock} className="sm:grid-cols-2">
-            <FormRow id="release-start" label="Planned start" message={errors.plannedStartAt}>
+          <FormSection title={t("Planned window")} icon={CalendarClock} className="sm:grid-cols-2">
+            <FormRow id="release-start" label={t("Planned start")} message={errors.plannedStartAt}>
               <Input id="release-start" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
             </FormRow>
-            <FormRow id="release-end" label="Planned end" message={errors.plannedEndAt}>
+            <FormRow id="release-end" label={t("Planned end")} message={errors.plannedEndAt}>
               <Input id="release-end" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} {...invalidProps("release-end", errors.plannedEndAt)} />
             </FormRow>
           </FormSection>
-          <FormSection title="Rollout" icon={ClipboardList}>
-            <FormRow id="release-plan" label="Plan" hint="The steps, how it's tested, and how to go back." message={errors.plan}>
+          <FormSection title={t("Rollout")} icon={ClipboardList}>
+            <FormRow id="release-plan" label={t("Plan")} hint={t("The steps, how it's tested, and how to go back.")} message={errors.plan}>
               <Textarea id="release-plan" rows={10} value={plan} maxLength={32000} onChange={(e) => setPlan(e.target.value)} {...invalidProps("release-plan", errors.plan)} />
             </FormRow>
           </FormSection>
@@ -185,10 +186,10 @@ function Editor({ start, onDone }: { start?: Release; onDone: () => void }) {
           )}
           <FormActions>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save release"}
+              {save.isPending ? t("Saving…") : t("Save release")}
             </Button>
             <Button variant="outline" disabled={save.isPending} onClick={onDone}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </FormActions>
         </form>
@@ -213,25 +214,25 @@ function Changes({ release, canManage }: { release: Release; canManage: boolean 
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <CardTitle>Changes</CardTitle>
+        <CardTitle>{t("Changes")}</CardTitle>
         {canManage && (
           <Button size="sm" variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {adding ? "Done" : "Add"}
+            {adding ? t("Done|adding") : t("Add")}
           </Button>
         )}
       </div>
       {release.changes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{release.hiddenChanges > 0 ? "None that you can see." : "None yet."}</p>
+        <p className="text-sm text-muted-foreground">{release.hiddenChanges > 0 ? t("None that you can see.") : t("None yet.")}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Change</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Planned</TableHead>
+              <TableHead>{shipped("Change")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Planned")}</TableHead>
               {canManage && (
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("Actions")}</span>
                 </TableHead>
               )}
             </TableRow>
@@ -254,8 +255,8 @@ function Changes({ release, canManage }: { release: Release; canManage: boolean 
                   </TableCell>
                   {canManage && (
                     <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" aria-label={`Remove ${c.number}`} disabled={change.isPending} onClick={() => change.mutate({ changeId: c.id, add: false })}>
-                        Remove
+                      <Button size="sm" variant="ghost" aria-label={t("Remove {name}|from a list", { name: c.number })} disabled={change.isPending} onClick={() => change.mutate({ changeId: c.id, add: false })}>
+                        {t("Remove")}
                       </Button>
                     </TableCell>
                   )}
@@ -267,19 +268,19 @@ function Changes({ release, canManage }: { release: Release; canManage: boolean 
       )}
       {release.hiddenChanges > 0 && (
         <p className="text-sm text-muted-foreground">
-          {release.hiddenChanges === 1 ? "1 other change isn't" : `${release.hiddenChanges} other changes aren't`} shown, because you can&apos;t open {release.hiddenChanges === 1 ? "it" : "them"}.
+          {plural(release.hiddenChanges, "{count} other change isn't shown, because you can't open it.", "{count} other changes aren't shown, because you can't open them.")}
         </p>
       )}
       {adding && (
         <div className="grid gap-3 rounded-md border p-3">
-          <SearchBox id="release-change-search" label="Find a change" placeholder="Number or words" onSearch={setQ} />
+          <SearchBox id="release-change-search" label={t("Find a change")} placeholder={t("Number or words")} onSearch={setQ} />
           {q !== "" &&
             (found.isError ? (
               <ErrorMessage onRetry={() => void found.refetch()}>{listError(found.error)}</ErrorMessage>
             ) : found.isPending ? (
-              <p className="text-sm text-muted-foreground">Searching…</p>
+              <p className="text-sm text-muted-foreground">{t("Searching…")}</p>
             ) : candidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No other changes match.</p>
+              <p className="text-sm text-muted-foreground">{t("No other changes match.")}</p>
             ) : (
               <ul className="grid gap-1">
                 {candidates.map((i) => (
@@ -288,8 +289,8 @@ function Changes({ release, canManage }: { release: Release; canManage: boolean 
                       <span className="mr-2 font-mono text-muted-foreground">{i.number}</span>
                       {i.title}
                     </span>
-                    <Button size="sm" variant="outline" aria-label={`Add ${i.number}`} disabled={change.isPending} onClick={() => change.mutate({ changeId: i.id, add: true })}>
-                      Add
+                    <Button size="sm" variant="outline" aria-label={t("Add {name}", { name: i.number })} disabled={change.isPending} onClick={() => change.mutate({ changeId: i.id, add: true })}>
+                      {t("Add")}
                     </Button>
                   </li>
                 ))}
@@ -313,7 +314,7 @@ export function ReleasePage({ id }: { id: string }) {
   const r = release.data;
   if (editing) return <Editor start={r} onDone={() => setEditing(false)} />;
   const askToDelete = async () => {
-    if (!(await confirmAction({ title: `Delete “${r.name}”?`, description: "Its changes stay as they are.", action: "Delete release" }))) return;
+    if (!(await confirmAction({ title: t("Delete “{name}”?", { name: r.name }), description: t("Its changes stay as they are."), action: t("Delete release") }))) return;
     remove.mutate({ id: r.id, version: r.version }, { onSuccess: () => void navigate({ to: "/releases" }) });
   };
   return (
@@ -326,10 +327,10 @@ export function ReleasePage({ id }: { id: string }) {
           canManage && (
             <>
               <Button variant="outline" onClick={() => setEditing(true)}>
-                Edit
+                {t("Edit")}
               </Button>
               <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
-                Delete
+                {t("Delete")}
               </Button>
             </>
           )
@@ -341,8 +342,8 @@ export function ReleasePage({ id }: { id: string }) {
       </p>
       <Changes release={r} canManage={canManage} />
       <Card className="grid gap-2">
-        <CardTitle>Plan</CardTitle>
-        {r.plan ? <p className="text-sm whitespace-pre-wrap">{r.plan}</p> : <p className="text-sm text-muted-foreground">Not written yet.</p>}
+        <CardTitle>{t("Plan")}</CardTitle>
+        {r.plan ? <p className="text-sm whitespace-pre-wrap">{r.plan}</p> : <p className="text-sm text-muted-foreground">{t("Not written yet.")}</p>}
       </Card>
     </section>
   );

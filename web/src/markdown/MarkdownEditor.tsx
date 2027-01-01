@@ -4,6 +4,7 @@ import { Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { MarkdownBody } from "./MarkdownBody";
 import { continueList, insertCodeBlock, insertLink, insertTable, toggleInline, toggleLines, type Edit, type Selected } from "./textEdits";
+import { t } from "@/i18n/i18n";
 
 interface Tool {
   name: string;
@@ -16,23 +17,23 @@ interface Tool {
 }
 
 const tools: readonly Tool[] = [
-  { name: "Heading", face: "H", className: "font-bold", edit: (s) => toggleLines(s, "heading") },
-  { name: "Bold", face: "B", className: "font-bold", shortcut: "b", edit: (s) => toggleInline(s, "**", "bold text") },
-  { name: "Italic", face: "I", className: "italic font-serif", shortcut: "i", edit: (s) => toggleInline(s, "*", "italic text") },
-  { name: "Strikethrough", face: "S", className: "line-through", edit: (s) => toggleInline(s, "~~", "struck text") },
-  { name: "Bullets", face: "Bullets", edit: (s) => toggleLines(s, "bullets") },
-  { name: "Numbered list", face: "Numbered", edit: (s) => toggleLines(s, "numbers") },
-  { name: "Quote", face: "❝", edit: (s) => toggleLines(s, "quote") },
-  { name: "Code", face: "<>", className: "font-mono", shortcut: "e", edit: (s) => toggleInline(s, "`", "code") },
-  { name: "Code block", face: "{ }", className: "font-mono", edit: insertCodeBlock },
-  { name: "Link", face: "Link", className: "underline", shortcut: "k", edit: insertLink },
-  { name: "Table", face: "Table", edit: insertTable },
+  { name: t("Heading"), face: "H", className: "font-bold", edit: (s) => toggleLines(s, "heading") },
+  { name: t("Bold"), face: "B", className: "font-bold", shortcut: "b", edit: (s) => toggleInline(s, "**", t("bold text")) },
+  { name: t("Italic"), face: "I", className: "italic font-serif", shortcut: "i", edit: (s) => toggleInline(s, "*", t("italic text")) },
+  { name: t("Strikethrough"), face: "S", className: "line-through", edit: (s) => toggleInline(s, "~~", t("struck text")) },
+  { name: t("Bullets"), face: t("Bullets"), edit: (s) => toggleLines(s, "bullets") },
+  { name: t("Numbered list"), face: t("Numbered"), edit: (s) => toggleLines(s, "numbers") },
+  { name: t("Quote"), face: "❝", edit: (s) => toggleLines(s, "quote") },
+  { name: t("Code"), face: "<>", className: "font-mono", shortcut: "e", edit: (s) => toggleInline(s, "`", t("code")) },
+  { name: t("Code block"), face: "{ }", className: "font-mono", edit: insertCodeBlock },
+  { name: t("Link"), face: t("Link"), className: "underline", shortcut: "k", edit: insertLink },
+  { name: t("Table"), face: t("Table"), edit: insertTable },
 ];
 
 const views = [
-  { key: "write", label: "Write" },
-  { key: "preview", label: "Preview" },
-  { key: "both", label: "Side by side" },
+  { key: "write", label: t("Write") },
+  { key: "preview", label: t("Preview") },
+  { key: "both", label: t("Side by side") },
 ] as const;
 
 type View = (typeof views)[number]["key"];
@@ -85,7 +86,7 @@ export function MarkdownEditor({ id, label, value, maxLength, onChange, ...aria 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-      const tool = tools.find((t) => t.shortcut === e.key.toLowerCase());
+      const tool = tools.find((tool) => tool.shortcut === e.key.toLowerCase());
       if (tool) {
         e.preventDefault();
         run(tool.edit);
@@ -107,7 +108,7 @@ export function MarkdownEditor({ id, label, value, maxLength, onChange, ...aria 
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div ref={toolbar} role="toolbar" aria-label={`${label} formatting`} aria-controls={id} className="flex flex-wrap gap-0.5" onKeyDown={onToolbarKeyDown}>
+        <div ref={toolbar} role="toolbar" aria-label={t("{name} formatting", { name: label })} aria-controls={id} className="flex flex-wrap gap-0.5" onKeyDown={onToolbarKeyDown}>
           {tools.map((tool, index) => (
             <Button
               key={tool.name}
@@ -115,7 +116,7 @@ export function MarkdownEditor({ id, label, value, maxLength, onChange, ...aria 
               variant="ghost"
               className={cn("min-w-8 px-2", tool.className)}
               aria-label={tool.name}
-              title={tool.shortcut ? `${tool.name} (Ctrl+${tool.shortcut.toUpperCase()})` : tool.name}
+              title={tool.shortcut ? `${tool.name} (${t("Ctrl|key")}+${tool.shortcut.toUpperCase()})` : tool.name}
               tabIndex={index === current ? 0 : -1}
               disabled={view === "preview"}
               onFocus={() => setCurrent(index)}
@@ -125,7 +126,7 @@ export function MarkdownEditor({ id, label, value, maxLength, onChange, ...aria 
             </Button>
           ))}
         </div>
-        <div role="group" aria-label={`${label} view`} className="flex gap-0.5">
+        <div role="group" aria-label={t("{name} view", { name: label })} className="flex gap-0.5">
           {views.map((v) => (
             <Button key={v.key} size="sm" variant={view === v.key ? "outline" : "ghost"} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
               {v.label}
@@ -147,9 +148,9 @@ export function MarkdownEditor({ id, label, value, maxLength, onChange, ...aria 
           {...aria}
         />
         {view !== "write" && (
-          <section aria-label={`${label} preview`} className="min-h-80 min-w-0 rounded-md border p-3">
+          <section aria-label={t("{name} preview", { name: label })} className="min-h-80 min-w-0 rounded-md border p-3">
             {value.trim() === "" ? (
-              <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>
+              <p className="text-sm text-muted-foreground">{t("Nothing to preview yet.")}</p>
             ) : (
               <MarkdownBody markdown={value} className="article-body break-words text-sm leading-relaxed" />
             )}
