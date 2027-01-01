@@ -71,6 +71,37 @@ internal static class ServiceDeskSettings
         Maximum: 90,
         Default: () => 14);
 
+    public const string ChatEnabled = "chat.enabled";
+
+    public static SystemSettingDefinition Chats { get; } = new(
+        ChatEnabled,
+        "Live chat",
+        "Lets requesters chat about their ticket with its team, for the teams that have it on and while someone there is available. Messages stay on the ticket. Turning this off stops new chats; open ones go on.",
+        Minimum: 0,
+        Maximum: 1,
+        Default: () => 0,
+        IsSwitch: true);
+
+    public const string ChatMinutesToAnswer = "chat.minutes_to_answer";
+
+    public static SystemSettingDefinition MinutesToAnswerChats { get; } = new(
+        ChatMinutesToAnswer,
+        "Minutes to answer a chat",
+        "How long a chat waits for an answer. After that it ends, the requester is told the team will reply on the ticket, and the team is notified.",
+        Minimum: 1,
+        Maximum: 60,
+        Default: () => 5);
+
+    public const string ChatsPerAgent = "chat.max_per_agent";
+
+    public static SystemSettingDefinition MaxChatsPerAgent { get; } = new(
+        ChatsPerAgent,
+        "Chats per person",
+        "How many chats one person can answer at the same time.",
+        Minimum: 1,
+        Maximum: 10,
+        Default: () => 3);
+
     public const string MaxAlertIncidentsPerHour = "alerts.max_incidents_per_hour";
 
     public static SystemSettingDefinition AlertIncidentsPerHour(IOptionsMonitor<AlertOptions> options) => new(

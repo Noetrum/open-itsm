@@ -8,14 +8,18 @@ namespace Noetrum.Modules.Notifications.Application;
 internal sealed record ItemFacts(Guid Id, string Number, string Title, Guid RequesterId, Guid? AssigneeId, Guid? GroupId, bool IsFulfilmentTask = false);
 
 /// <param name="IsPublic">Public notes reach the requester; internal ones never do.</param>
-internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string Body);
+/// <param name="InChat">It's a message of a live chat, which people hear about when that ends.</param>
+internal sealed record NoteFacts(Guid Id, bool IsPublic, Guid? AuthorId, string Body, bool InChat = false);
 
 /// <param name="ActorId">Who caused the event; they aren't notified about their own action.</param>
 /// <param name="StateCategory">The new state category, for state changes.</param>
 /// <param name="SlaTimer">For SLA events: <c>Response</c> or <c>Resolution</c>.</param>
 /// <param name="Automation">For an automation rule's Notify action: who to tell and what to say.</param>
 internal sealed record EventFacts(string Type, Guid? ActorId, IReadOnlyList<string> ChangedFields, string? StateCategory, NoteFacts? Note, string? SlaTimer = null,
-    AutomationNotice? Automation = null, ApprovalFacts? Approval = null, FileFacts? File = null, Guid? NewWatcherId = null);
+    AutomationNotice? Automation = null, ApprovalFacts? Approval = null, FileFacts? File = null, Guid? NewWatcherId = null, ChatFacts? Chat = null);
+
+/// <param name="Reason">Why it ended.</param>
+internal sealed record ChatFacts(string Reason, bool UnseenByRequester, bool UnseenByTeam);
 
 /// <param name="Status">The approval's status after the event.</param>
 /// <param name="ApproverIds">Who can decide the stage now open.</param>
@@ -43,6 +47,7 @@ internal sealed record NotificationPlan(IReadOnlyList<PlannedNotification> Peopl
 /// <item>Automation Notify: whichever of the requester, assignee and group members the rule chose.</item>
 /// <item>Approval: a stage's approvers when it opens; whoever asked, and the assignee, when it's approved, rejected, superseded or expired.</item>
 /// <item>Files: as for notes, except those that came with an email.</item>
+/// <item>A live chat: once, when it ends. The requester, and the assignee or group, if they have messages they haven't seen.</item>
 /// <item>Watchers: status changes, and notes and files they may see. Someone made a watcher by another person hears that too.</item>
 /// </list>
 /// Nobody is notified of their own action, and each person gets at most one notification per event.
@@ -84,7 +89,7 @@ internal static class NotificationPlanner
                 Add(item.RequesterId, NotificationKind.Resolved);
                 break;
 
-            case WorkItemEvents.NoteAdded when evt.Note is { } note:
+            case WorkItemEvents.NoteAdded when evt.Note is { InChat: false } note:
                 if (note.IsPublic)
                 {
                     Add(item.RequesterId, NotificationKind.Replied);
@@ -94,6 +99,19 @@ internal static class NotificationPlanner
                 if (item.AssigneeId is null && item.GroupId is not null && note.AuthorId == item.RequesterId)
                 {
                     groupKind = NotificationKind.NoteAdded;
+                }
+
+                break;
+
+            case WorkItemEvents.ChatEnded when evt.Chat is { } chat:
+                if (chat.UnseenByRequester)
+                {
+                    Add(item.RequesterId, NotificationKind.Replied);
+                }
+
+                if (chat.UnseenByTeam)
+                {
+                    Escalate(NotificationKind.NoteAdded);
                 }
 
                 break;
@@ -171,8 +189,9 @@ internal static class NotificationPlanner
         bool IsForWatcher(WatcherSnapshot watcher) => evt.Type switch
         {
             WorkItemEvents.StateChanged => true,
-            WorkItemEvents.NoteAdded => evt.Note is { } note && (note.IsPublic || watcher.ReadsInternal),
+            WorkItemEvents.NoteAdded => evt.Note is { InChat: false } note && (note.IsPublic || watcher.ReadsInternal),
             WorkItemEvents.AttachmentAdded => evt.File is { WithMessage: false } file && (file.IsPublic || watcher.ReadsInternal),
+            WorkItemEvents.ChatEnded => true,
             WorkItemEvents.WatcherAdded => watcher.PersonId == evt.NewWatcherId,
             _ => false,
         };

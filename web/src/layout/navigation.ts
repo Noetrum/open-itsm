@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   List,
   Megaphone,
+  MessagesSquare,
   LifeBuoy,
   Package,
   Server,
@@ -71,6 +72,7 @@ const adminSections = [
 const mainLinks = {
   workItems: { to: "/work-items", label: "Work items", icon: Ticket },
   approvals: { to: "/approvals", label: "Approvals", icon: ClipboardCheck },
+  chats: { to: "/chats", label: "Chats", icon: MessagesSquare },
   changes: { to: "/change-calendar", label: "Changes", icon: CalendarDays },
   knowledge: { to: "/knowledge", label: "Knowledge", icon: BookOpen },
   cmdb: { to: "/cmdb", label: "CMDB", icon: Server },
@@ -102,8 +104,14 @@ export interface Navigation {
   staff: boolean;
 }
 
+/** What live chat needs: whether it's on, and how many want attention. */
+export interface Chats {
+  isEnabled: boolean;
+  items: readonly { hasUnseen: boolean }[];
+}
+
 /** The links someone gets. Only hides them; the API enforces access. */
-export function navigationFor(me: Me, pendingApprovals: number): Navigation {
+export function navigationFor(me: Me, pendingApprovals: number, chats?: Chats): Navigation {
   const staff = isStaff(me);
   const holds = (permissions: readonly string[]) => me?.permissions.some((p) => permissions.includes(p.permission)) ?? false;
   const when = (shown: boolean, link: NavLink) => (shown ? [link] : []);
@@ -121,7 +129,7 @@ export function navigationFor(me: Me, pendingApprovals: number): Navigation {
     return { main: [{ title: "Main", links: [{ ...mainLinks.portal, label: "My requests" }, ...approvals] }], admin: [], portalOnly: true, staff };
   }
   const main = [
-    { title: "Work", links: [...when(staff, mainLinks.workItems), ...approvals, ...when(staff, mainLinks.changes)] },
+    { title: "Work", links: [...when(staff, mainLinks.workItems), ...when(chats?.isEnabled ?? false, { ...mainLinks.chats, count: chats?.items.filter((c) => c.hasUnseen).length }), ...approvals, ...when(staff, mainLinks.changes)] },
     { title: "Resources", links: [...knowledge, ...cmdb, { ...mainLinks.portal, label: staff ? "Portal" : "My requests" }] },
     { title: "Insights", links: insights },
   ].filter((s) => s.links.length > 0);

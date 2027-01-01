@@ -50,8 +50,17 @@ public sealed class Note
 
     public DateTimeOffset CreatedAt { get; private init; }
 
+    /// <summary>The chat it was a message in, if any.</summary>
+    public Guid? ChatId { get; private init; }
+
+    /// <summary>Its place in that chat, from 1 without gaps. Ids can't tell: two messages can be saved in another order than they were made.</summary>
+    public int? ChatSequence { get; private init; }
+
     public static Note ByPerson(Guid id, Guid workItemId, string body, NoteVisibility visibility, Guid authorId, DateTimeOffset now) =>
         new(id, workItemId, body, visibility, authorId, authorRule: null, now);
+
+    public static Note InChat(Guid id, Guid workItemId, string body, Guid authorId, Guid chatId, int sequence, DateTimeOffset now) =>
+        new(id, workItemId, body, NoteVisibility.Public, authorId, authorRule: null, now) { ChatId = chatId, ChatSequence = sequence };
 
     public static Note ByAutomation(Guid id, Guid workItemId, string body, NoteVisibility visibility, string ruleKey, DateTimeOffset now)
     {

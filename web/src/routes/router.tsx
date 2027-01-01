@@ -13,6 +13,7 @@ import {
   NewCatalogItemPage,
   CatalogRequestPage,
   ChangeCalendarPage,
+  ChatsPage,
   NewReleasePage,
   ReleasePage,
   ReleasesPage,
@@ -429,6 +430,7 @@ const webhookRoute = createRoute({
 
 const changeCalendarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change-calendar", component: ChangeCalendarPage });
 
+const chatsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/chats", component: ChatsPage });
 const releasesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/releases", component: ReleasesPage });
 const newReleaseRoute = createRoute({ getParentRoute: () => rootRoute, path: "/releases/new", component: NewReleasePage });
 
@@ -647,6 +649,7 @@ export const router = createRouter({
     notificationsRoute,
     approvalsRoute,
     changeCalendarRoute,
+    chatsRoute,
     releasesRoute,
     newReleaseRoute,
     releaseRoute,

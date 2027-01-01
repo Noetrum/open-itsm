@@ -197,6 +197,21 @@ public sealed class NotificationPlannerTests
     }
 
     [Fact]
+    public void A_live_chat_is_announced_once_when_it_ends_to_those_who_missed_something()
+    {
+        var message = new NoteFacts(Guid.NewGuid(), IsPublic: true, Requester, "Hello?", InChat: true);
+        var during = NotificationPlanner.Plan(Event(WorkItemEvents.NoteAdded, Requester, note: message), Item(group: Group), [Watcher]);
+        Assert.Empty(during.People);
+        Assert.Null(during.GroupKind);
+
+        static EventFacts Ended(bool requester, bool team) => Event(WorkItemEvents.ChatEnded, actor: null) with { Chat = new ChatFacts("Unanswered", requester, team) };
+        Assert.Equal(NotificationKind.NoteAdded, NotificationPlanner.Plan(Ended(false, true), Item(group: Group)).GroupKind);
+        Assert.Equal([(Agent, NotificationKind.NoteAdded)], People(NotificationPlanner.Plan(Ended(false, true), Item(assignee: Agent, group: Group))));
+        Assert.Equal([(Requester, NotificationKind.Replied), (Other, NotificationKind.Watching)], People(NotificationPlanner.Plan(Ended(true, false), Item(assignee: Agent), [Watcher])));
+        Assert.Empty(NotificationPlanner.Plan(Ended(false, false), Item(assignee: Agent)).People);
+    }
+
+    [Fact]
     public void A_requesters_reply_on_an_unassigned_item_reaches_the_group()
     {
         var note = new NoteFacts(Guid.NewGuid(), IsPublic: true, Requester, "Still broken");

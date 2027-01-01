@@ -118,6 +118,8 @@ internal sealed partial class ChannelRelay(
         {
             null => null,
             ChatEvent.Assigned when data!["changedFields"] is not JsonArray fields || !fields.Any(f => Text(f) == "assignmentGroupId") => null,
+            // A live chat would fill the channel, a post for each line.
+            ChatEvent.NoteAdded when Text(data!["chatId"]) is not null => null,
             _ => (kind.Value, id, Text(data!["status"])),
         };
     }

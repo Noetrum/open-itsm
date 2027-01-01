@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+import { chatInterval, mergeChat } from "@/chat/chatModel";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { createBatchLoader } from "./batchLoader";
 import { canonicalId } from "./canonicalId";
@@ -2250,5 +2252,103 @@ export function useReleaseChange(id: string) {
       if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["releases"] }),
+  });
+}
+
+export type WorkItemChat = Schemas["WorkItemChatDto"];
+export type MyChats = Schemas["MyChatsDto"];
+
+/** A work item's latest chat with all its messages. Asks only for those it doesn't have yet. */
+export function useWorkItemChat(id: string) {
+  const queryClient = useQueryClient();
+  const queryKey = ["chats", "work-item", id];
+  return useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const read = async (after: number) => unwrap(await api.GET("/api/v1/work-items/{id}/chat", { params: { path: { id }, query: { after } }, signal }));
+      const before = queryClient.getQueryData<WorkItemChat>(queryKey);
+      const { merged, complete } = mergeChat(before, await read(before?.messages.at(-1)?.sequence ?? 0));
+      return complete ? merged : read(0);
+    },
+    refetchInterval: (query) => chatInterval(query.state.data),
+    // Someone talking often looks something up in another tab.
+    refetchIntervalInBackground: true,
+  });
+}
+
+export type ChatAction = { action: "start" | "send"; body: string; idempotencyKey: string } | { action: "accept" } | { action: "end" };
+
+export function useChatAction(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: ChatAction) => {
+      const path = { id };
+      if (change.action === "accept") return void unwrap(await api.POST("/api/v1/work-items/{id}/chat/accept", { params: { path } }));
+      if (change.action === "end") {
+        const result = await api.POST("/api/v1/work-items/{id}/chat/end", { params: { path } });
+        if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+        return;
+      }
+      const options = { params: { path, header: { "Idempotency-Key": change.idempotencyKey } }, body: { body: change.body } };
+      unwrap(change.action === "start" ? await api.POST("/api/v1/work-items/{id}/chat", options) : await api.POST("/api/v1/work-items/{id}/chat/messages", options));
+    },
+    onSettled: (_data, _error, { action }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["chats"] }),
+        // Accepting can assign the ticket.
+        action === "accept" && queryClient.invalidateQueries({ queryKey: ["work-items"] }),
+      ]),
+  });
+}
+
+/** Says what someone has seen, and that they're still there. A failure needs no message: the next one follows soon. */
+export async function markChatSeen(id: string, sequence: number): Promise<void> {
+  await api.PUT("/api/v1/work-items/{id}/chat/seen", { params: { path: { id } }, body: { sequence } });
+}
+
+/** A chat's messages reach the timeline at once, but it's only read again when the chat is over. */
+export function useRefreshTimeline(id: string) {
+  const queryClient = useQueryClient();
+  return useCallback(() => queryClient.invalidateQueries({ queryKey: ["work-items", "timeline", id] }), [queryClient, id]);
+}
+
+export function useMyChats(enabled = true) {
+  return useQuery({
+    queryKey: ["chats", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/chats", { signal })),
+    enabled,
+    refetchInterval: (query) => (query.state.data?.availableUntil || query.state.data?.items.some((c) => c.status === "Active") ? 5_000 : 60_000),
+    refetchIntervalInBackground: true,
+  });
+}
+
+export function useChatAvailability() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (available: boolean) => {
+      const result = available ? await api.PUT("/api/v1/me/chat-availability") : await api.DELETE("/api/v1/me/chat-availability");
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chats", "mine"] }),
+  });
+}
+
+export function useChatTeams() {
+  return useQuery({
+    queryKey: ["chats", "teams"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/chat-teams", { signal })),
+  });
+}
+
+export function useSetChatTeam() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Live chat saved." },
+    mutationFn: async ({ groupId, isOn }: { groupId: string; isOn: boolean }) => {
+      const params = { path: { groupId } };
+      const result = isOn ? await api.PUT("/api/v1/chat-teams/{groupId}", { params }) : await api.DELETE("/api/v1/chat-teams/{groupId}", { params });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chats", "teams"] }),
   });
 }

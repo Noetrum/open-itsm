@@ -844,6 +844,9 @@ the items they're about.
     items not seen since then, so ones a discovery source stopped reporting can be reviewed and
     retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
     next sync; items made by people never do.
+- **Live chat.** A requester can chat with the team about their ticket ([guide](docs/admin/live-chat.md)). `/api/v1/work-items/{id}/chat` has the latest chat and
+  its messages after number `after`: poll it while a chat is open. Messages are public notes with a `chatId`, and `PUT .../chat/seen` says what someone has seen
+  and that they're still there. Answering needs `workitems.chat`; starting one, `workitems.comment` and being the requester.
 - **Releases.** `/api/v1/releases` groups changes, with a plan, a window and a state ([guide](docs/admin/change-approval.md#releases)). Changes are added and
   removed one at a time (`PUT` and `DELETE /api/v1/releases/{id}/changes/{changeId}`), and `hiddenChanges` counts those the caller can't read.
   `/api/v1/work-items/{id}/release` has the release a change is in. Reading needs `releases.read`, changes `releases.manage`.

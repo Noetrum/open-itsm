@@ -6,6 +6,7 @@ import { DisclosureMenu } from "@/components/DisclosureMenu";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ThemeSelect } from "@/theme/ThemeSelect";
+import { ChatAvailability } from "@/chat/ChatAvailability";
 import { MyAssignmentPause } from "@/assignment/MyAssignmentPause";
 import { Brand } from "./Brand";
 import { Count } from "./NavList";
@@ -42,6 +43,7 @@ function UserMenu({ name, isStaff, onSignOut }: { name: string; isStaff: boolean
         <span aria-hidden="true">Theme</span>
         <ThemeSelect />
       </div>
+      {isStaff && <ChatAvailability />}
       {isStaff && <MyAssignmentPause />}
       <Button variant="ghost" className="w-full justify-start px-3 font-normal" onClick={onSignOut}>
         <LogOut aria-hidden="true" />

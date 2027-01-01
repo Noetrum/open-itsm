@@ -30,6 +30,7 @@ export const CatalogRequestPage = page(() => import("./CatalogRequestPage"), "Ca
 export const ReleasesPage = page(() => import("./ReleasePages"), "ReleasesPage");
 export const NewReleasePage = page(() => import("./ReleasePages"), "NewReleasePage");
 export const ReleasePage = page(() => import("./ReleasePages"), "ReleasePage");
+export const ChatsPage = page(() => import("./ChatsPage"), "ChatsPage");
 export const ChangeCalendarPage = page(() => import("./ChangeCalendarPage"), "ChangeCalendarPage");
 export const AuditLogPage = page(() => import("./AuditLogPage"), "AuditLogPage");
 export const EmailIntakePage = page(() => import("./EmailIntakePage"), "EmailIntakePage");

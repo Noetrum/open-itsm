@@ -9,6 +9,7 @@ import { CatalogAnswers } from "@/catalog/CatalogAnswers";
 import { Card } from "@/components/ui/card";
 import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { WorkItemCis } from "@/cmdb/WorkItemCis";
+import { ChatPanel } from "@/chat/ChatPanel";
 import { SlaTimers } from "@/sla/SlaTimers";
 import { AddNoteForm } from "@/workItems/AddNoteForm";
 import { displayItil, itilValuesOf, portalPaths, type CoreField, type ItilValue } from "@/workItems/itilModel";
@@ -122,7 +123,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
   const [editing, setEditing] = useState(false);
   const [edited, setEdited] = useState(false);
   const [noteDraft, setNoteDraft] = useState(false);
-  useUnsavedWarning(edited || noteDraft);
+  const [chatDraft, setChatDraft] = useState(false);
+  useUnsavedWarning(edited || noteDraft || chatDraft);
   const [show, setShow] = useState<TimelineFilter>("All");
   const timeline = useTimeline(id, show);
   const sla = useWorkItemSla(id, { enabled: !portal });
@@ -200,6 +202,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
               <WorkItemEditor item={workItem} etag={etag} type={type.data} canReadPeople={canReadPeople} canAssign={capabilities.data?.canAssign ?? false} onDone={stopEditing} />
             </Card>
           )}
+
+          <ChatPanel workItemId={id} onDraftChange={setChatDraft} />
 
           <Card className="grid gap-4">
             <h2 className="font-semibold">Description</h2>

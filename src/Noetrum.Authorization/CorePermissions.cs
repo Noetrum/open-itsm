@@ -16,6 +16,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string WorkItemsComment = "workitems.comment";
     public const string WorkItemsAttach = "workitems.attach";
     public const string WorkItemsRemoveAttachments = "workitems.remove_attachments";
+    public const string WorkItemsChat = "workitems.chat";
     public const string WorkItemsLogTime = "workitems.log_time";
     public const string WorkItemsManageWatchers = "workitems.manage_watchers";
     public const string WorkItemsReadInternal = "workitems.read_internal";
@@ -85,6 +86,7 @@ public sealed class CorePermissions : IPermissionSource
         new(WorkItemsComment, "Add notes to work items. Internal notes also need workitems.read_internal.", IsScoped: true),
         new(WorkItemsAttach, "Add files to work items, and remove your own. Internal files also need workitems.read_internal.", IsScoped: true),
         new(WorkItemsRemoveAttachments, "Remove files other people added to work items.", IsScoped: true),
+        new(WorkItemsChat, "Answer live chats that requesters start on their work items. Also needs workitems.comment.", IsScoped: true),
         new(WorkItemsLogTime, "Log time you spent on work items, and remove your own entries. Seeing the time also needs workitems.read_internal.", IsScoped: true),
         new(WorkItemsManageWatchers, "Choose who else follows a work item and hears about it. Only people who can open it themselves can be added.", IsScoped: true),
         new(WorkItemsReadInternal, "See internal notes and the full change history of work items. Requesters see only public notes and status changes.", IsScoped: true),

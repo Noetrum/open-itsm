@@ -2,12 +2,14 @@ import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useRef } from "react";
 import { focusFirstError } from "@/a11y/focusFirstError";
 import { usePageAnnouncements } from "@/a11y/usePageAnnouncements";
-import { useMe, useMyApprovals } from "@/api/queries";
+import { useMe, useMyApprovals, useMyChats } from "@/api/queries";
 import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Toaster } from "@/components/ui/Toaster";
 import { Announcements } from "@/announcements/Announcements";
+import { ChatDuty } from "@/chat/ChatAvailability";
+import { canAnswerChats } from "@/chat/chatModel";
 import { Logo } from "@/layout/Brand";
 import { navigationFor } from "@/layout/navigation";
 import { Sidebar } from "@/layout/Sidebar";
@@ -54,7 +56,8 @@ function SignedOut({ error, onSignIn }: { error: string | undefined; onSignIn: (
 function SignedIn({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   const me = useMe();
   const approvals = useMyApprovals();
-  const navigation = me.isPending ? undefined : navigationFor(me.data, approvals.data?.length ?? 0);
+  const chats = useMyChats(canAnswerChats(me.data));
+  const navigation = me.isPending ? undefined : navigationFor(me.data, approvals.data?.length ?? 0, chats.data);
   const sidebar = navigation !== undefined && !navigation.portalOnly;
   return (
     <div className="flex min-h-screen">
@@ -72,6 +75,7 @@ function SignedIn({ userName, onSignOut }: { userName: string; onSignOut: () => 
         <Announcements />
         <Main wide={sidebar} />
       </div>
+      <ChatDuty />
       <ConfirmDialog />
       <Toaster />
     </div>
