@@ -1,3 +1,5 @@
+import { ciStatusName } from "@/workItems/fieldCatalog";
+import { stateName } from "./filters";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ApiError } from "@/api/client";
@@ -35,7 +37,7 @@ import { canReadLicences } from "@/cmdb/licenceModel";
 import { CiTable } from "@/cmdb/CiTable";
 import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
-import { canBulkUpdateCmdb, canManageCmdb, canReadCmdbHistory, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
+import { canBulkUpdateCmdb, canManageCmdb, canReadCmdbHistory, relationshipKindName, relationshipKinds, relationshipPhrase, sourceLabel } from "@/cmdb/cmdbModel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ColumnsMenu } from "@/listColumns/ColumnsMenu";
@@ -50,19 +52,19 @@ import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
 import { confirmAction } from "@/components/ui/confirm";
 import { Server } from "lucide-react";
-import { locale } from "@/i18n/i18n";
+import { locale, rich, shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
 function useCiTypes() {
   const types = useTypes();
-  return useMemo(() => (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), [types.data]);
+  return useMemo(() => (types.data ?? []).filter((type) => type.family === "ConfigurationItem"), [types.data]);
 }
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this item. Reload it to see their changes, then try again.";
+  if (error.status === 412) return t("Someone else changed this item. Reload it to see their changes, then try again.|configuration item");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -124,49 +126,49 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
   const [bulkOpen, setBulkOpen] = useState<{ on: string; what: "command" | "update" } | null>(null);
   const openBulk = bulkOpen?.on === listKey && (bulkOpen.what === "update" ? canBulkUpdate : canRunCommands) ? bulkOpen.what : null;
   const toggleBulk = (what: "command" | "update") => setBulkOpen(openBulk === what ? null : { on: listKey, what });
-  const selectedCount = ticked.length > 0 && ` (${ticked.length} selected)`;
+  const selectedCount = ticked.length > 0 && ` ${t("({count} selected)", { count: ticked.length })}`;
 
   return (
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
-        <PageTitle>Configuration items</PageTitle>
+        <PageTitle>{t("Configuration items")}</PageTitle>
         <div className="flex flex-wrap gap-2">
           <Link to="/cmdb/software" className={buttonVariants({ variant: "outline" })}>
-            Software
+            {t("Software")}
           </Link>
           {canReadLicences(me.data) && (
             <Link to="/cmdb/licences" className={buttonVariants({ variant: "outline" })}>
-              Licences
+              {t("Licences")}
             </Link>
           )}
           {canReadContracts(me.data) && (
             <Link to="/cmdb/contracts" className={buttonVariants({ variant: "outline" })}>
-              Contracts
+              {t("Contracts")}
             </Link>
           )}
           {canManage && (
             <>
               {canBulkUpdate && (
                 <Button variant="outline" aria-expanded={openBulk === "update"} onClick={() => toggleBulk("update")}>
-                  Bulk update{selectedCount}
+                  {t("Bulk update")}{selectedCount}
                 </Button>
               )}
               {canRunCommands && (
                 <Button variant="outline" aria-expanded={openBulk === "command"} onClick={() => toggleBulk("command")}>
-                  Run a command{selectedCount}
+                  {t("Run a command")}{selectedCount}
                 </Button>
               )}
               <Link to="/cmdb/import" className={buttonVariants({ variant: "outline" })}>
-                Import CSV
+                {t("Import CSV")}
               </Link>
               <Link to="/cmdb/identification" className={buttonVariants({ variant: "outline" })}>
-                Identification rules
+                {t("Identification rules")}
               </Link>
               <Link to="/cmdb/precedence" className={buttonVariants({ variant: "outline" })}>
-                Source precedence
+                {t("Source precedence")}
               </Link>
               <Link to="/cmdb/new" className={linkButton}>
-                New item
+                {t("New item")}
               </Link>
             </>
           )}
@@ -181,39 +183,39 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
             expectSearch(text);
             change({ q: text });
           }}
-          placeholder="Words or manufacturer:apple"
+          placeholder={t("Words or manufacturer:apple")}
         />
         {!advanced && (
           <>
             <label className="grid gap-1.5 text-sm font-semibold text-label">
-              Type
+              {t("Type")}
               <Select value={type ?? ""} onChange={(e) => change({ type: e.target.value })}>
-                <option value="">Any</option>
-                {types.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.name}
+                <option value="">{t("Any")}</option>
+                {types.map((type) => (
+                  <option key={type.key} value={type.key}>
+                    {shipped(type.name)}
                   </option>
                 ))}
               </Select>
             </label>
             <label className="grid gap-1.5 text-sm font-semibold text-label">
-              Status
+              {t("Status")}
               <Select value={status ?? ""} onChange={(e) => change({ status: ciStatuses.find((s) => s === e.target.value) })}>
-                <option value="">Any</option>
+                <option value="">{t("Any")}</option>
                 {ciStatuses.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {ciStatusName(s)}
                   </option>
                 ))}
               </Select>
             </label>
             <label className="grid gap-1.5 text-sm font-semibold text-label">
-              Last synced
+              {t("Last synced")}
               <Select value={notSeen ?? ""} onChange={(e) => change({ notSeen: e.target.value === "" ? undefined : Number(e.target.value) })}>
-                <option value="">Any</option>
+                <option value="">{t("Any")}</option>
                 {staleOptions.map((days) => (
                   <option key={days} value={days}>
-                    Not seen for {days} days
+                    {t("Not seen for {count} days", { count: days })}
                   </option>
                 ))}
               </Select>
@@ -222,10 +224,10 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
         )}
         <label className="flex h-9 items-center gap-2 text-sm">
           <input type="checkbox" checked={expiring} onChange={(e) => change({ expiring: e.target.checked || undefined })} />
-          Expiring soon
+          {t("Expiring soon")}
         </label>
         <Button variant="outline" aria-expanded={advanced} disabled={!advanced && allTypes.data === undefined} onClick={toggleAdvanced}>
-          {advanced ? "Simple filters" : "Advanced search"}
+          {advanced ? t("Simple filters") : t("Advanced search")}
         </Button>
         <ColumnsMenu
           saved={chosenColumns}
@@ -240,7 +242,7 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
       {advanced && (
         <div className="grid gap-3 rounded-lg border p-4">
           <QueryBuilder key={builderKey} family="ConfigurationItem" initial={filter ?? "true"} onSearch={runFilter} />
-          <p className="text-xs text-muted-foreground">Going back to the simple filters clears these conditions.</p>
+          <p className="text-xs text-muted-foreground">{t("Going back to the simple filters clears these conditions.")}</p>
         </div>
       )}
       {openBulk && (
@@ -259,13 +261,13 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
       ) : items.isPending ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState icon={Server}>{q ? nothingMatches(q) : "No configuration items found."}</EmptyState>
+        <EmptyState icon={Server}>{q ? nothingMatches(q) : t("No configuration items found.")}</EmptyState>
       ) : (
         <>
           <CiTable items={rows} columns={columns} selection={canBulkUpdate || canRunCommands ? { ids: tickedIds, onChange: (ids) => setTicks({ on: listKey, ids }) } : undefined} />
           {items.hasNextPage && (
             <Button variant="outline" onClick={() => void items.fetchNextPage()} disabled={items.isFetchingNextPage}>
-              {items.isFetchingNextPage ? "Loading…" : "Load more"}
+              {items.isFetchingNextPage ? t("Loading…") : t("Load more")}
             </Button>
           )}
         </>
@@ -276,11 +278,11 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
 
 export function NewCiPage() {
   const navigate = useNavigate();
-  const types = useCiTypes().filter((t) => !t.isAbstract);
+  const types = useCiTypes().filter((type) => !type.isAbstract);
   const create = useCreateConfigurationItem();
   return (
     <section className="mx-auto grid max-w-3xl gap-4">
-      <PageTitle>New configuration item</PageTitle>
+      <PageTitle>{t("New configuration item")}</PageTitle>
       {generalError(create.error) && (
         <p role="alert" className="text-sm text-destructive">
           {generalError(create.error)}
@@ -318,15 +320,15 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <CardTitle className="mr-auto">Relationships</CardTitle>
+        <CardTitle className="mr-auto">{t("Relationships")}</CardTitle>
         {relationships.data && relationships.data.length > 0 && (
           <Link to="/cmdb/$id/impact" params={{ id: item.id }} className={buttonVariants({ size: "sm", variant: "outline" })}>
-            Impact map
+            {t("Impact map")}
           </Link>
         )}
         {canManage && item.status !== "Retired" && !adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            Add
+            {t("Add")}
           </Button>
         )}
       </div>
@@ -335,20 +337,23 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
       ) : relationships.isPending ? (
         <Loading />
       ) : relationships.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No relationships.</p>
+        <p className="text-sm text-muted-foreground">{t("No relationships.")}</p>
       ) : (
         <ul className="grid gap-1">
           {relationships.data.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
-              <span>
-                <span className="text-muted-foreground">{relationshipPhrase(r.kind, r.direction)}</span>{" "}
-                <Link to="/cmdb/$id" params={{ id: r.other.id }} className="underline-offset-4 hover:underline">
-                  {r.other.name}
-                </Link>
+              <span className="text-muted-foreground">
+                {relationshipPhrase(
+                  r.kind,
+                  r.direction,
+                  <Link to="/cmdb/$id" params={{ id: r.other.id }} className="text-foreground underline-offset-4 hover:underline">
+                    {r.other.name}
+                  </Link>,
+                )}
               </span>
               {canManage && (
                 <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>
-                  Remove
+                  {t("Remove")}
                 </Button>
               )}
             </li>
@@ -358,11 +363,11 @@ function Relationships({ item, canManage }: { item: ConfigurationItem; canManage
       {adding && (
         <div className="grid gap-2">
           <label className="grid gap-1.5 text-sm font-semibold text-label">
-            This item…
+            {t("This item…")}
             <Select className="w-fit" value={kind} onChange={(e) => setKind(e.target.value as RelationshipKind)}>
               {relationshipKinds.map((k) => (
                 <option key={k} value={k}>
-                  {relationshipPhrase(k, "Outgoing")}
+                  {relationshipKindName(k)}
                 </option>
               ))}
             </Select>
@@ -388,13 +393,13 @@ function LinkedWorkItems({ id }: { id: string }) {
   const workItems = useItemWorkItems(id);
   return (
     <Card className="grid gap-3">
-      <CardTitle>Work items</CardTitle>
+      <CardTitle>{t("Work items")}</CardTitle>
       {workItems.isError ? (
         <ErrorMessage onRetry={() => void workItems.refetch()}>{workItems.error.message}</ErrorMessage>
       ) : workItems.isPending ? (
         <Loading />
       ) : workItems.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No work items you can see are linked.</p>
+        <p className="text-sm text-muted-foreground">{t("No work items you can see are linked.")}</p>
       ) : (
         <ul className="grid gap-1">
           {workItems.data.map((w) => (
@@ -402,7 +407,7 @@ function LinkedWorkItems({ id }: { id: string }) {
               <Link to="/work-items/$id" params={{ id: w.id }} className="underline-offset-4 hover:underline">
                 {w.number} {w.title}
               </Link>{" "}
-              <span className="text-xs text-muted-foreground">({w.stateCategory})</span>
+              <span className="text-xs text-muted-foreground">({stateName(w.stateCategory)})</span>
             </li>
           ))}
         </ul>
@@ -418,7 +423,7 @@ function ItemAgreements({ id }: { id: string }) {
   if (!enabled || agreements.isPending || (agreements.isSuccess && agreements.data.length === 0)) return null;
   return (
     <Card className="grid gap-3">
-      <CardTitle>Contracts and orders</CardTitle>
+      <CardTitle>{t("Contracts and orders")}</CardTitle>
       {agreements.isError ? <ErrorMessage onRetry={() => void agreements.refetch()}>{agreements.error.message}</ErrorMessage> : <AgreementTable agreements={agreements.data} />}
     </Card>
   );
@@ -439,17 +444,17 @@ export function CiPage({ id }: { id: string }) {
   if (item.isError) {
     return (
       <p role="alert" className="text-destructive">
-        {item.error instanceof ApiError && item.error.status === 404 ? "This configuration item doesn't exist." : item.error.message}
+        {item.error instanceof ApiError && item.error.status === 404 ? t("This configuration item doesn't exist.") : item.error.message}
       </p>
     );
   }
 
   const { item: current, etag } = item.data;
-  const typeName = types.find((t) => t.key === current.typeKey)?.name ?? current.typeKey;
+  const typeName = shipped(types.find((type) => type.key === current.typeKey)?.name ?? current.typeKey);
   // Who set a field is only worth saying when it isn't the same for all of them.
-  const coreSetBy = [["name", "Name"], ["description", "Description"], ["status", "Status"], ["ownerGroupId", "Support group"]]
+  const coreSetBy = [["name", t("Name")], ["description", t("Description")], ["status", t("Status")], ["ownerGroupId", t("Support group")]]
     .filter(([key]) => current.fieldSources[key])
-    .map(([key, label]) => `${label} set by ${sourceLabel(current.fieldSources[key])}`)
+    .map(([key, label]) => t("{field} set by {source}", { field: label, source: sourceLabel(current.fieldSources[key]) }))
     .join(", ");
   const mixedSources = new Set(Object.values(current.fieldSources)).size > 1;
 
@@ -458,30 +463,31 @@ export function CiPage({ id }: { id: string }) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">
-            {typeName} · {current.status}
-            {current.ownerGroup ? ` · supported by ${current.ownerGroup.name}` : ""}
+            {typeName} · {ciStatusName(current.status)}
+            {current.ownerGroup ? ` · ${t("supported by {name}", { name: current.ownerGroup.name })}` : ""}
           </p>
           <PageTitle>{current.name}</PageTitle>
           {current.sources.map((source) => (
             <p key={source.source} className="text-sm text-muted-foreground">
-              Synced by {source.source} as {source.externalId}
-              {source.lastSeenAt ? `, last seen ${dateFormat.format(new Date(source.lastSeenAt))}` : ""}.
-              {source.missingSince && ` It has been missing there since ${dateFormat.format(new Date(source.missingSince))}.`}
+              {source.lastSeenAt
+                ? t("Synced by {source} as {id}, last seen {when}.", { source: source.source, id: source.externalId, when: dateFormat.format(new Date(source.lastSeenAt)) })
+                : t("Synced by {source} as {id}.", { source: source.source, id: source.externalId })}
+              {source.missingSince && ` ${t("It has been missing there since {when}.", { when: dateFormat.format(new Date(source.missingSince)) })}`}
               {canManage && (
                 <>
                   {" "}
                   <button
                     type="button"
-                    aria-label={current.sources.length > 1 ? `Unlink ${source.source}` : undefined}
+                    aria-label={current.sources.length > 1 ? t("Unlink {name}", { name: source.source }) : undefined}
                     className="underline underline-offset-4 disabled:opacity-50"
                     disabled={unlink.isPending}
                     onClick={async () => {
-                      if (await confirmAction({ title: `Stop ${source.source} syncing this item?`, description: `Its next sync of ${source.externalId} creates or links another item.`, action: "Unlink" })) {
+                      if (await confirmAction({ title: t("Stop {source} syncing this item?", { source: source.source }), description: t("Its next sync of {id} creates or links another item.", { id: source.externalId }), action: t("Unlink") })) {
                         unlink.mutate({ id: current.id, source: source.source, etag });
                       }
                     }}
                   >
-                    Unlink
+                    {t("Unlink")}
                   </button>
                 </>
               )}
@@ -489,11 +495,13 @@ export function CiPage({ id }: { id: string }) {
           ))}
           {current.sources.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              A sync can replace changes made here, unless the type&apos;s{" "}
-              <Link to="/cmdb/precedence" className="underline underline-offset-4">
-                source precedence
-              </Link>{" "}
-              puts people first.
+              {rich("A sync can replace changes made here, unless the type's {link} puts people first.", {
+                link: (
+                  <Link to="/cmdb/precedence" className="underline underline-offset-4">
+                    {t("source precedence")}
+                  </Link>
+                ),
+              })}
               {mixedSources && ` ${coreSetBy}.`}
             </p>
           )}
@@ -503,7 +511,7 @@ export function CiPage({ id }: { id: string }) {
         </div>
         {canManage && !editing && (
           <Button variant="outline" onClick={() => setEditing({ item: current, etag })}>
-            Edit
+            {t("Edit")}
           </Button>
         )}
       </div>
@@ -538,7 +546,7 @@ export function CiPage({ id }: { id: string }) {
       ) : (
         <Card className="grid gap-3">
           <CiFields item={current} type={type.data} showSources={mixedSources} />
-          {type.isError && <ErrorMessage onRetry={() => void type.refetch()}>This type&apos;s other fields couldn&apos;t be loaded: {type.error.message}</ErrorMessage>}
+          {type.isError && <ErrorMessage onRetry={() => void type.refetch()}>{t("This type's other fields couldn't be loaded: {problem}", { problem: type.error.message })}</ErrorMessage>}
         </Card>
       )}
       <Relationships item={current} canManage={canManage} />

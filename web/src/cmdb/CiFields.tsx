@@ -1,3 +1,4 @@
+import { ciStatusName } from "@/workItems/fieldCatalog";
 import { useMemo } from "react";
 import type { ConfigurationItem } from "@/api/queries";
 import { Detail, DetailList } from "@/components/ui/details";
@@ -5,13 +6,14 @@ import { extensionDisplay } from "@/forms/extensionDisplay";
 import { ExtensionValue } from "@/forms/ExtensionValue";
 import { evaluateRecord, type Field, type Rule } from "@/forms/formRules";
 import { ciRecord, sourceLabel } from "./cmdbModel";
+import { t } from "@/i18n/i18n";
 
 const none: readonly never[] = [];
 
 const notSet = (
   <>
     <span aria-hidden="true">—</span>
-    <span className="sr-only">Not set</span>
+    <span className="sr-only">{t("Not set")}</span>
   </>
 );
 
@@ -26,10 +28,10 @@ export function CiFields({ item, type, showSources }: { item: ConfigurationItem;
 
   return (
     <DetailList className="sm:grid-cols-2">
-      <Detail label="Name">{item.name}</Detail>
-      <Detail label="Status">{item.status}</Detail>
-      <Detail label="Support group">{item.ownerGroup?.name ?? notSet}</Detail>
-      <Detail label="Description" wide>
+      <Detail label={t("Name")}>{item.name}</Detail>
+      <Detail label={t("Status")}>{ciStatusName(item.status)}</Detail>
+      <Detail label={t("Support group")}>{item.ownerGroup?.name ?? notSet}</Detail>
+      <Detail label={t("Description")} wide>
         {item.description || notSet}
       </Detail>
       {extensionDisplay(fields, item.ext ?? null, (f) => !hidden.has(f.key)).map((value) => (
@@ -40,7 +42,7 @@ export function CiFields({ item, type, showSources }: { item: ConfigurationItem;
             <>
               <ExtensionValue value={value} />
               {showSources && item.fieldSources[`ext.${value.key}`] && (
-                <span className="block text-xs text-muted-foreground">Set by {sourceLabel(item.fieldSources[`ext.${value.key}`])}</span>
+                <span className="block text-xs text-muted-foreground">{t("Set by {source}", { source: sourceLabel(item.fieldSources[`ext.${value.key}`]) })}</span>
               )}
             </>
           )}

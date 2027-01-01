@@ -1,5 +1,5 @@
 import { createDefaultEvaluator, deepEquals, JsonLogicError, type EvaluationContext, type JsonLogicEvaluator } from "@noetrum/expressions";
-import { t } from "@/i18n/i18n";
+import { shipped, t } from "@/i18n/i18n";
 
 /**
  * The TypeScript twin of the server's `RuleEngine` (src/Modules/Noetrum.Modules.Metadata/Rules).
@@ -276,7 +276,7 @@ export function prepareRecord(
   // 6. Required, validation rules and allowed options on the final record.
   for (const field of fields) {
     if (isEmpty(ext()[field.key]) && isRequired(evaluator, field, context)) {
-      errors.push({ path: `ext.${field.key}`, code: "required", message: t("{field} is required.", { field: field.label ?? field.key }), ruleKey: null });
+      errors.push({ path: `ext.${field.key}`, code: "required", message: t("{field} is required.", { field: shipped(field.label ?? field.key) }), ruleKey: null });
     }
   }
   for (const rule of ordered(rules, "Validation")) {

@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
+import { t } from "@/i18n/i18n";
 
 function SupplierForm({ start, onDone }: { start?: Supplier; onDone: () => void }) {
   const save = useSaveSupplier();
@@ -30,7 +31,7 @@ function SupplierForm({ start, onDone }: { start?: Supplier; onDone: () => void 
   const errors = fieldErrors(save.error);
   const problem =
     save.error instanceof ApiError && save.error.status === 412
-      ? "Someone else changed this supplier. Reload the page to see their change, then save again."
+      ? t("Someone else changed this supplier. Reload the page to see their change, then save again.")
       : save.error && Object.keys(errors).length === 0
         ? save.error.message
         : undefined;
@@ -40,15 +41,15 @@ function SupplierForm({ start, onDone }: { start?: Supplier; onDone: () => void 
   };
   return (
     <Card>
-      <form noValidate aria-label="Supplier" className="grid gap-4" onSubmit={submit} onChange={() => setDirty(true)}>
-        <CardTitle>{start ? `Edit ${start.name}` : "New supplier"}</CardTitle>
-        <FormRow id="supplier-name" label="Name" required message={errors.name}>
+      <form noValidate aria-label={t("Supplier")} className="grid gap-4" onSubmit={submit} onChange={() => setDirty(true)}>
+        <CardTitle>{start ? t("Edit {name}", { name: start.name }) : t("New supplier")}</CardTitle>
+        <FormRow id="supplier-name" label={t("Name")} required message={errors.name}>
           <Input id="supplier-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} {...invalidProps("supplier-name", errors.name)} />
         </FormRow>
-        <FormRow id="supplier-contact" label="How to reach them" message={errors.contact}>
-          <Textarea id="supplier-contact" rows={3} placeholder="Support number, customer portal, account manager" value={contact} maxLength={1000} onChange={(e) => setContact(e.target.value)} {...invalidProps("supplier-contact", errors.contact)} />
+        <FormRow id="supplier-contact" label={t("How to reach them")} message={errors.contact}>
+          <Textarea id="supplier-contact" rows={3} placeholder={t("Support number, customer portal, account manager")} value={contact} maxLength={1000} onChange={(e) => setContact(e.target.value)} {...invalidProps("supplier-contact", errors.contact)} />
         </FormRow>
-        <FormRow id="supplier-notes" label="Notes" message={errors.notes}>
+        <FormRow id="supplier-notes" label={t("Notes")} message={errors.notes}>
           <Textarea id="supplier-notes" rows={2} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} {...invalidProps("supplier-notes", errors.notes)} />
         </FormRow>
         {problem && (
@@ -58,10 +59,10 @@ function SupplierForm({ start, onDone }: { start?: Supplier; onDone: () => void 
         )}
         <FormActions>
           <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save supplier"}
+            {save.isPending ? t("Saving…") : t("Save supplier")}
           </Button>
           <Button variant="outline" disabled={save.isPending} onClick={onDone}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </FormActions>
       </form>
@@ -75,18 +76,18 @@ export function SuppliersPage() {
   const canManage = canManageContracts(useMe().data);
   const [editing, setEditing] = useState<Supplier | "new" | null>(null);
   const askToDelete = async (s: Supplier) => {
-    if (await confirmAction({ title: `Delete “${s.name}”?`, description: "There are no contracts or orders with this supplier.", action: "Delete supplier" })) remove.mutate({ id: s.id, version: s.version });
+    if (await confirmAction({ title: t("Delete “{name}”?", { name: s.name }), description: t("There are no contracts or orders with this supplier."), action: t("Delete supplier") })) remove.mutate({ id: s.id, version: s.version });
   };
   return (
     <section className="grid gap-4">
       <PageHeader
         back={
           <Link to="/cmdb/contracts" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Contracts and orders
+            ← {t("Contracts and orders")}
           </Link>
         }
-        title="Suppliers"
-        actions={canManage && editing === null && <Button onClick={() => setEditing("new")}>New supplier</Button>}
+        title={t("Suppliers")}
+        actions={canManage && editing === null && <Button onClick={() => setEditing("new")}>{t("New supplier")}</Button>}
       />
       {editing !== null && <SupplierForm key={editing === "new" ? "new" : editing.id} {...(editing !== "new" && { start: editing })} onDone={() => setEditing(null)} />}
       {remove.error && <ErrorMessage>{remove.error.message}</ErrorMessage>}
@@ -95,17 +96,17 @@ export function SuppliersPage() {
       ) : suppliers.isError ? (
         <ErrorMessage onRetry={() => void suppliers.refetch()}>{suppliers.error.message}</ErrorMessage>
       ) : suppliers.data.length === 0 ? (
-        <EmptyState icon={Building2}>No suppliers yet.</EmptyState>
+        <EmptyState icon={Building2}>{t("No suppliers yet.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>How to reach them</TableHead>
-              <TableHead>Contracts and orders</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("How to reach them")}</TableHead>
+              <TableHead>{t("Contracts and orders")}</TableHead>
               {canManage && (
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("Actions")}</span>
                 </TableHead>
               )}
             </TableRow>
@@ -121,12 +122,12 @@ export function SuppliersPage() {
                 <TableCell>{s.agreements}</TableCell>
                 {canManage && (
                   <TableCell>
-                    <Button size="sm" variant="ghost" aria-label={`Edit ${s.name}`} disabled={editing !== null} onClick={() => setEditing(s)}>
-                      Edit
+                    <Button size="sm" variant="ghost" aria-label={t("Edit {name}", { name: s.name })} disabled={editing !== null} onClick={() => setEditing(s)}>
+                      {t("Edit")}
                     </Button>
                     {s.agreements === 0 && (
-                      <Button size="sm" variant="ghost" aria-label={`Delete ${s.name}`} disabled={remove.isPending} onClick={() => void askToDelete(s)}>
-                        Delete
+                      <Button size="sm" variant="ghost" aria-label={t("Delete {name}", { name: s.name })} disabled={remove.isPending} onClick={() => void askToDelete(s)}>
+                        {t("Delete")}
                       </Button>
                     )}
                   </TableCell>

@@ -1,3 +1,4 @@
+import { ciStatusName } from "@/workItems/fieldCatalog";
 import { Link } from "@tanstack/react-router";
 import { AppWindow } from "lucide-react";
 import { useState } from "react";
@@ -11,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { HelpLink } from "@/help/HelpLink";
 import { SearchBox } from "@/workItems/SearchBox";
 import { useTypeName } from "@/workItems/useTypeNames";
-import { locale } from "@/i18n/i18n";
+import { locale, plural, t } from "@/i18n/i18n";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
@@ -19,7 +20,7 @@ function LoadMore({ query }: { query: { hasNextPage: boolean; isFetchingNextPage
   if (!query.hasNextPage) return null;
   return (
     <Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-      {query.isFetchingNextPage ? "Loading…" : "Load more"}
+      {query.isFetchingNextPage ? t("Loading…") : t("Load more")}
     </Button>
   );
 }
@@ -40,27 +41,27 @@ export function SoftwareListPage({ q, onSearch }: { q: string; onSearch: (q: str
   return (
     <section className="grid gap-4">
       <div>
-        <BackLink to="/cmdb">Configuration items</BackLink>
-        <PageTitle className="mt-1">Installed software</PageTitle>
+        <BackLink to="/cmdb">{t("Configuration items")}</BackLink>
+        <PageTitle className="mt-1">{t("Installed software")}</PageTitle>
         <p className="text-sm text-muted-foreground">
-          What device agents and collectors found on configuration items that aren&apos;t retired. <HelpLink topic="cmdbSoftware" />
+          {t("What device agents and collectors found on configuration items that aren't retired.")} <HelpLink topic="cmdbSoftware" />
         </p>
       </div>
-      <SearchBox id="software-search" initial={q} onSearch={onSearch} placeholder="Name or publisher" />
+      <SearchBox id="software-search" initial={q} onSearch={onSearch} placeholder={t("Name or publisher")} />
       {software.isError ? (
         <ErrorMessage onRetry={() => void software.refetch()}>{software.error.message}</ErrorMessage>
       ) : software.isPending ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState icon={AppWindow}>{q ? "No software matches." : "No device has reported its software yet."}</EmptyState>
+        <EmptyState icon={AppWindow}>{q ? t("No software matches.") : t("No device has reported its software yet.")}</EmptyState>
       ) : (
         <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Publisher</TableHead>
-                <TableHead>Installed on</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Publisher")}</TableHead>
+                <TableHead>{t("Installed on")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -72,7 +73,7 @@ export function SoftwareListPage({ q, onSearch }: { q: string; onSearch: (q: str
                     </Link>
                   </TableCell>
                   <TableCell>{s.publisher ?? "—"}</TableCell>
-                  <TableCell>{s.devices === 1 ? "1 device" : `${s.devices} devices`}</TableCell>
+                  <TableCell>{plural(s.devices, "{count} device", "{count} devices")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -94,7 +95,7 @@ export function SoftwarePage({ id }: { id: string }) {
 
   if (software.isPending) return <Loading />;
   if (software.isError) {
-    return <ErrorMessage>{software.error instanceof ApiError && software.error.status === 404 ? "This software doesn't exist." : software.error.message}</ErrorMessage>;
+    return <ErrorMessage>{software.error instanceof ApiError && software.error.status === 404 ? t("This software doesn't exist.") : software.error.message}</ErrorMessage>;
   }
 
   const { name, publisher, devices, versions } = software.data;
@@ -103,21 +104,21 @@ export function SoftwarePage({ id }: { id: string }) {
   return (
     <section className="grid gap-4">
       <div>
-        <BackLink to="/cmdb/software">Installed software</BackLink>
+        <BackLink to="/cmdb/software">{t("Installed software")}</BackLink>
         <PageTitle className="mt-1">{name}</PageTitle>
         <p className="text-sm text-muted-foreground">
-          {publisher ? `${publisher} · ` : ""}on {devices === 1 ? "1 device" : `${devices} devices`}
+          {publisher ? `${publisher} · ` : ""}{plural(devices, "on {count} device", "on {count} devices")}
         </p>
       </div>
       {versions.length > 0 && (
         <label className="grid w-fit gap-1.5 text-sm font-semibold text-label">
-          Version
+          {t("Version")}
           {/* The prefix keeps an unknown version apart from any. */}
           <Select value={version === undefined ? "" : `v${version}`} onChange={(e) => setVersion(e.target.value === "" ? undefined : e.target.value.slice(1))}>
-            <option value="">Any</option>
+            <option value="">{t("Any")}</option>
             {versions.map((v) => (
               <option key={v.version ?? ""} value={`v${v.version ?? ""}`}>
-                {v.version ?? "Unknown"} ({v.devices})
+                {v.version ?? t("Unknown|version")} ({v.devices})
               </option>
             ))}
           </Select>
@@ -128,17 +129,17 @@ export function SoftwarePage({ id }: { id: string }) {
       ) : items.isPending ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState icon={AppWindow}>No device has it any more.</EmptyState>
+        <EmptyState icon={AppWindow}>{t("No device has it any more.")}</EmptyState>
       ) : (
         <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Device</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Version</TableHead>
-                <TableHead>First seen</TableHead>
+                <TableHead>{t("Device")}</TableHead>
+                <TableHead>{t("Type")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Version")}</TableHead>
+                <TableHead>{t("First seen")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -150,7 +151,7 @@ export function SoftwarePage({ id }: { id: string }) {
                     </Link>
                   </TableCell>
                   <TableCell>{typeName(d.typeKey)}</TableCell>
-                  <TableCell>{d.status}</TableCell>
+                  <TableCell>{ciStatusName(d.status)}</TableCell>
                   <TableCell>{d.version ?? "—"}</TableCell>
                   <TableCell>{dateFormat.format(new Date(d.firstSeenAt))}</TableCell>
                 </TableRow>

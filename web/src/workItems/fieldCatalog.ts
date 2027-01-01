@@ -81,9 +81,9 @@ export function editableFields(type: Pick<ResolvedType, "lifecycle" | "coreField
   const extension = type.fields.map(
     (f): WorkItemField => ({
       path: `ext.${f.key}`,
-      label: f.label,
+      label: shipped(f.label),
       kind: extKinds[f.type],
-      choices: f.choices.length > 0 ? offered(f.choices).map((c) => ({ key: c.key, label: c.label })) : f.options.map((o) => ({ key: o, label: o })),
+      choices: f.choices.length > 0 ? offered(named(f.choices)).map((c) => ({ key: c.key, label: c.label })) : f.options.map((o) => ({ key: o, label: o })),
       maxLength: f.maxLength ?? undefined,
       clearable: true,
     }),

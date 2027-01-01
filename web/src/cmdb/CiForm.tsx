@@ -1,3 +1,4 @@
+import { ciStatusName } from "@/workItems/fieldCatalog";
 import { FileText } from "lucide-react";
 import { FormSection } from "@/forms/FormSection";
 import { FormActions } from "@/forms/FormActions";
@@ -12,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { ExtensionFields } from "@/forms/ExtensionFields";
 import { evaluateRecord, type Field, type Rule } from "@/forms/formRules";
 import { ciLimits, ciRecord, extensionValues } from "./cmdbModel";
+import { shipped, t } from "@/i18n/i18n";
 
 export interface CiFormValues {
   typeKey: string;
@@ -64,7 +66,7 @@ export function CiForm({
   // Server errors show until their field changes; local checks show once the user has tried to save.
   const errors: Record<string, string> = Object.fromEntries(Object.entries(serverErrors).filter(([path]) => !edited.has(path)));
   if (attempted) Object.assign(errors, evaluation.errors);
-  if (attempted && name.trim() === "") errors.name = "A name is required.";
+  if (attempted && name.trim() === "") errors.name = t("A name is required.");
   const messageFor = (path: string) => errors[path];
 
   const touch = (path: string) => setEdited((current) => new Set(current).add(path));
@@ -90,10 +92,10 @@ export function CiForm({
         });
       }}
     >
-      <FormSection title="Basics" icon={FileText}>
+      <FormSection title={t("Basics")} icon={FileText}>
         {!initial && (
           <label className="grid gap-1.5 text-sm font-semibold text-label">
-            Type
+            {t("Type")}
             <Select
               value={typeKey}
               onChange={(e) => {
@@ -102,9 +104,9 @@ export function CiForm({
                 setExt({});
               }}
             >
-              {types.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.name}
+              {types.map((type) => (
+                <option key={type.key} value={type.key}>
+                  {shipped(type.name)}
                 </option>
               ))}
             </Select>
@@ -112,7 +114,7 @@ export function CiForm({
           </label>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="ci-name">Name</Label>
+          <Label htmlFor="ci-name">{t("Name")}</Label>
           <Input
             id="ci-name"
             value={name}
@@ -126,7 +128,7 @@ export function CiForm({
           <FieldError id="ci-name" message={errors.name} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="ci-description">Description (optional)</Label>
+          <Label htmlFor="ci-description">{t("Description (optional)")}</Label>
           <Textarea
             id="ci-description"
             {...invalidProps("ci-description", errors.description)}
@@ -140,11 +142,11 @@ export function CiForm({
           <FieldError id="ci-description" message={errors.description} />
         </div>
         <label className="grid gap-1.5 text-sm font-semibold text-label">
-          Status
+          {t("Status")}
           <Select value={status} onChange={(e) => setStatus(e.target.value as CiStatus)}>
             {statuses.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {ciStatusName(s)}
               </option>
             ))}
           </Select>
@@ -152,10 +154,10 @@ export function CiForm({
       </FormSection>
 
       {type.isPending && typeKey !== "" ? (
-        <p className="text-sm text-muted-foreground">Loading fields…</p>
+        <p className="text-sm text-muted-foreground">{t("Loading fields…")}</p>
       ) : type.isError ? (
         <p role="alert" className="text-sm text-destructive">
-          This type&apos;s fields couldn&apos;t be loaded: {type.error.message}
+          {t("This type's fields couldn't be loaded: {problem}", { problem: type.error.message })}
         </p>
       ) : (
         <ExtensionFields
@@ -181,7 +183,7 @@ export function CiForm({
       )}
       <FormActions>
         <Button type="submit" disabled={submitting || typeKey === "" || type.isPending || type.isError}>
-          {submitting ? "Saving…" : "Save"}
+          {submitting ? t("Saving…") : t("Save")}
         </Button>
       </FormActions>
     </form>

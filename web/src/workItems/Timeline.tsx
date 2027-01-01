@@ -1,3 +1,4 @@
+import { ciStatusName } from "./fieldCatalog";
 import { CirclePlus, Lock, MessageSquare, Pencil, type LucideIcon } from "lucide-react";
 import type { TimelineEntry } from "@/api/queries";
 import { ExtensionValue } from "@/forms/ExtensionValue";
@@ -22,11 +23,13 @@ type Change = TimelineEntry["changes"][number];
 
 const extensionField = (path: string, fields: readonly Field[]) => fields.find((f) => path === `ext.${f.key}`);
 
-const labelOf = (path: string, core: CoreField | undefined, fields: readonly Field[]) => (core && shipped(core.label)) ?? extensionField(path, fields)?.label ?? fieldLabel(path, {});
+const labelOf = (path: string, core: CoreField | undefined, fields: readonly Field[]) => (core && shipped(core.label)) ?? shipped(extensionField(path, fields)?.label ?? fieldLabel(path, {}));
 
 function ChangedValue({ path, value, display, core, fields }: { path: string; value: unknown; display: string | null; core: CoreField | undefined; fields: readonly Field[] }) {
   if (display !== null) return <>{path === "status" ? shipped(display) : display}</>;
   if (core) return <>{displayItil(core, value, (iso) => dateFormat.format(new Date(iso))) ?? "—"}</>;
+  // Only configuration items have statuses the server sends no name for.
+  if (path === "status" && typeof value === "string") return <>{ciStatusName(value)}</>;
   const field = extensionField(path, fields);
   const [shown] = field ? extensionDisplay([field], { [field.key]: value }) : [];
   return shown ? <ExtensionValue value={shown} /> : <>{displayValue(value, null)}</>;

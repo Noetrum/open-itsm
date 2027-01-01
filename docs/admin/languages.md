@@ -22,13 +22,15 @@ The translation is being built in parts. So far it covers:
 - notifications, emails, approvals, the navigation and the account menu
 - ticket lists, with their filters, advanced search, columns, bulk updates and commands
 - tickets, with everything agents see and do on them
+- the CMDB: configuration items, impact maps, installed software, licences, contracts, orders and suppliers
 
-The CMDB, knowledge, reports and the administration pages are still in English, apart from parts they share with tickets. So are the
+Knowledge, reports and the administration pages are still in English, apart from parts they share with tickets. That includes the CMDB's
+own administration: CSV import, identification rules and source precedence. Also in English are the
 explanations the server gives when it refuses something. What's typed in a search box is the same in every language, such as
 `type:incident` or `assignee:me`.
 
 ## Names you can change
 
-Types, statuses, categories and ITIL fields have names that you can change. The ones Noetrum ships with, such as "In progress", are
-shown translated on tickets and ticket lists, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
+Types, statuses, categories, ITIL fields and the fields of configuration items have names that you can change. The ones Noetrum ships with, such as "In progress", are
+shown translated on tickets, configuration items and their lists, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
 articles and announcements are also shown as written, so write them in the language most of your people read.

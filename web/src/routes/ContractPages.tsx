@@ -8,7 +8,7 @@ import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
 import { useAgreement, useAgreements, useDeleteAgreement, useMe, useSaveAgreement, useSuppliers, type Agreement } from "@/api/queries";
 import { AgreementTable } from "@/cmdb/AgreementTable";
-import { canManageContracts, formatAmount, kinds, statuses, statusLabel } from "@/cmdb/agreementModel";
+import { canManageContracts, formatAmount, kindLabel, kinds, statuses, statusLabel } from "@/cmdb/agreementModel";
 import { CiPicker } from "@/cmdb/CiPicker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -23,11 +23,12 @@ import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
 import { HelpLink } from "@/help/HelpLink";
 import { formatDay } from "@/lib/dates";
 import { SearchBox } from "@/workItems/SearchBox";
+import { rich, t } from "@/i18n/i18n";
 
 const backClass = "text-sm text-muted-foreground underline-offset-4 hover:underline";
 const back = (
   <Link to="/cmdb/contracts" className={backClass}>
-    ← Contracts and orders
+    ← {t("Contracts and orders")}
   </Link>
 );
 
@@ -41,35 +42,35 @@ export function ContractsPage() {
       <PageHeader
         back={
           <Link to="/cmdb" className={backClass}>
-            ← Configuration items
+            ← {t("Configuration items")}
           </Link>
         }
         title={
           <>
-            Contracts and orders <HelpLink topic="contracts" />
+            {t("Contracts and orders")} <HelpLink topic="contracts" />
           </>
         }
-        description="What was agreed with suppliers, and the configuration items it's for."
+        description={t("What was agreed with suppliers, and the configuration items it's for.")}
         actions={
           <>
             <Link to="/cmdb/suppliers" className={buttonVariants({ variant: "outline" })}>
-              Suppliers
+              {t("Suppliers")}
             </Link>
             {canManage && (
               <Link to="/cmdb/contracts/new" className={buttonVariants()}>
-                New contract or order
+                {t("New contract or order")}
               </Link>
             )}
           </>
         }
       />
       <div className="flex flex-wrap items-end gap-3">
-        <SearchBox id="contract-search" initial="" onSearch={setQ} placeholder="Name, number or supplier" />
-        <Select aria-label="Kind" className="w-fit" value={kind} onChange={(e) => setKind(e.target.value as Agreement["kind"] | "")}>
-          <option value="">Contracts and orders</option>
+        <SearchBox id="contract-search" initial="" onSearch={setQ} placeholder={t("Name, number or supplier")} />
+        <Select aria-label={t("Kind|contract or order")} className="w-fit" value={kind} onChange={(e) => setKind(e.target.value as Agreement["kind"] | "")}>
+          <option value="">{t("Contracts and orders")}</option>
           {kinds.map((k) => (
             <option key={k.key} value={k.key}>
-              {k.label}s only
+              {k.only}
             </option>
           ))}
         </Select>
@@ -79,11 +80,11 @@ export function ContractsPage() {
       ) : agreements.isError ? (
         <ErrorMessage onRetry={() => void agreements.refetch()}>{agreements.error.message}</ErrorMessage>
       ) : agreements.data.items.length === 0 ? (
-        <EmptyState icon={FileText}>{q || kind ? "Nothing matches." : "No contracts or orders recorded yet."}</EmptyState>
+        <EmptyState icon={FileText}>{q || kind ? t("Nothing matches.") : t("No contracts or orders recorded yet.")}</EmptyState>
       ) : (
         <>
           <AgreementTable agreements={agreements.data.items} />
-          {agreements.data.isTruncated && <p className="text-sm text-muted-foreground">These are the first 200. Search to find the others.</p>}
+          {agreements.data.isTruncated && <p className="text-sm text-muted-foreground">{t("These are the first 200. Search to find the others.")}</p>}
         </>
       )}
     </section>
@@ -144,7 +145,7 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
   const errors = fieldErrors(save.error);
   const problem =
     save.error instanceof ApiError && save.error.status === 412
-      ? "Someone else changed this. Reload the page to see their change, then save again."
+      ? t("Someone else changed this. Reload the page to see their change, then save again.")
       : save.error && Object.keys(errors).length === 0
         ? save.error.message
         : undefined;
@@ -181,12 +182,12 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
 
   return (
     <section className="mx-auto grid w-full max-w-3xl gap-4">
-      <PageHeader back={back} title={start ? `Edit ${start.name}` : "New contract or order"} />
+      <PageHeader back={back} title={start ? t("Edit {name}", { name: start.name }) : t("New contract or order")} />
       <Card className="grid gap-4">
-        <form id="agreement-form" noValidate aria-label="Contract or order" className="grid gap-4" onSubmit={submit}>
-          <FormSection title="Basics" icon={FileText}>
+        <form id="agreement-form" noValidate aria-label={t("Contract or order")} className="grid gap-4" onSubmit={submit}>
+          <FormSection title={t("Basics")} icon={FileText}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormRow id="agreement-kind" label="Kind" message={errors.kind}>
+              <FormRow id="agreement-kind" label={t("Kind|contract or order")} message={errors.kind}>
                 <Select id="agreement-kind" disabled={existing !== undefined} value={form.kind} onChange={(e) => set({ kind: e.target.value as Form["kind"] })}>
                   {kinds.map((k) => (
                     <option key={k.key} value={k.key}>
@@ -195,7 +196,7 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
                   ))}
                 </Select>
               </FormRow>
-              <FormRow id="agreement-status" label="Status" message={errors.status}>
+              <FormRow id="agreement-status" label={t("Status")} message={errors.status}>
                 <Select id="agreement-status" value={form.status} onChange={(e) => set({ status: e.target.value as Form["status"] })}>
                   {statuses.map((s) => (
                     <option key={s} value={s}>
@@ -204,12 +205,12 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
                   ))}
                 </Select>
               </FormRow>
-              <FormRow id="agreement-name" label="Name" required message={errors.name}>
+              <FormRow id="agreement-name" label={t("Name")} required message={errors.name}>
                 <Input id="agreement-name" value={form.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} {...invalidProps("agreement-name", errors.name)} />
               </FormRow>
-              <FormRow id="agreement-supplier" label="Supplier" required message={errors.supplierId}>
+              <FormRow id="agreement-supplier" label={t("Supplier")} required message={errors.supplierId}>
                 <Select id="agreement-supplier" value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })} {...invalidProps("agreement-supplier", errors.supplierId)}>
-                  <option value="">Choose…</option>
+                  <option value="">{t("Choose…")}</option>
                   {suppliers.data?.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -218,63 +219,65 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
                 </Select>
               </FormRow>
               <div className="sm:col-span-2">
-                <FormRow id="agreement-notes" label="Notes" message={errors.notes}>
+                <FormRow id="agreement-notes" label={t("Notes")} message={errors.notes}>
                   <Textarea id="agreement-notes" rows={3} value={form.notes} maxLength={4000} onChange={(e) => set({ notes: e.target.value })} {...invalidProps("agreement-notes", errors.notes)} />
                 </FormRow>
               </div>
             </div>
             {suppliers.data?.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                There are no suppliers yet.{" "}
-                <Link to="/cmdb/suppliers" className="text-primary underline-offset-4 hover:underline">
-                  Add one first
-                </Link>
-                .
+                {rich("There are no suppliers yet. {link}.", {
+                  link: (
+                    <Link to="/cmdb/suppliers" className="text-primary underline-offset-4 hover:underline">
+                      {t("Add one first")}
+                    </Link>
+                  ),
+                })}
               </p>
             )}
             {suppliers.isError && <ErrorMessage onRetry={() => void suppliers.refetch()}>{suppliers.error.message}</ErrorMessage>}
           </FormSection>
-          <FormSection title="Terms" icon={CalendarDays} className="sm:grid-cols-2">
-            <FormRow id="agreement-reference" label="Number" message={errors.reference}>
+          <FormSection title={t("Terms")} icon={CalendarDays} className="sm:grid-cols-2">
+            <FormRow id="agreement-reference" label={t("Number")} message={errors.reference}>
               <Input id="agreement-reference" value={form.reference} maxLength={200} onChange={(e) => set({ reference: e.target.value })} {...invalidProps("agreement-reference", errors.reference)} />
             </FormRow>
             {isContract && (
-              <FormRow id="agreement-notice" label="Notice period in days" message={errors.noticeDays}>
+              <FormRow id="agreement-notice" label={t("Notice period in days")} message={errors.noticeDays}>
                 <Input id="agreement-notice" type="number" min={0} value={form.noticeDays} onChange={(e) => set({ noticeDays: e.target.value })} {...invalidProps("agreement-notice", errors.noticeDays)} />
               </FormRow>
             )}
-            <FormRow id="agreement-start" label={isContract ? "First day" : "Ordered on"} message={errors.startsOn}>
+            <FormRow id="agreement-start" label={isContract ? t("First day") : t("Ordered on")} message={errors.startsOn}>
               <Input id="agreement-start" type="date" value={form.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
             </FormRow>
-            <FormRow id="agreement-end" label={isContract ? "Last day" : "Expected on"} message={errors.endsOn}>
+            <FormRow id="agreement-end" label={isContract ? t("Last day") : t("Expected on")} message={errors.endsOn}>
               <Input id="agreement-end" type="date" value={form.endsOn} onChange={(e) => set({ endsOn: e.target.value })} {...invalidProps("agreement-end", errors.endsOn)} />
             </FormRow>
           </FormSection>
-          <FormSection title="Cost" icon={Banknote} className="sm:grid-cols-3">
-            <FormRow id="agreement-amount" label="Amount" message={errors["amount.value"]}>
+          <FormSection title={t("Cost")} icon={Banknote} className="sm:grid-cols-3">
+            <FormRow id="agreement-amount" label={t("Amount")} message={errors["amount.value"]}>
               <Input id="agreement-amount" type="number" min={0} step="0.01" value={form.amount} onChange={(e) => set({ amount: e.target.value })} {...invalidProps("agreement-amount", errors["amount.value"])} />
             </FormRow>
-            <FormRow id="agreement-currency" label="Currency" message={errors["amount.currency"]}>
+            <FormRow id="agreement-currency" label={t("Currency")} message={errors["amount.currency"]}>
               <Input id="agreement-currency" placeholder="EUR" maxLength={3} value={form.currency} onChange={(e) => set({ currency: e.target.value })} {...invalidProps("agreement-currency", errors["amount.currency"])} />
             </FormRow>
-            <FormRow id="agreement-per" label="Paid" message={errors["amount.per"]}>
+            <FormRow id="agreement-per" label={t("Paid")} message={errors["amount.per"]}>
               <Select id="agreement-per" value={form.per} onChange={(e) => set({ per: e.target.value as Form["per"] })}>
-                <option value="Once">Once</option>
-                <option value="Month">Every month</option>
-                <option value="Year">Every year</option>
+                <option value="Once">{t("Once")}</option>
+                <option value="Month">{t("Every month")}</option>
+                <option value="Year">{t("Every year")}</option>
               </Select>
             </FormRow>
           </FormSection>
         </form>
         {/* Outside the form: the picker has a search form of its own. */}
-        <FormSection title="Configuration items it's for" icon={Server}>
+        <FormSection title={t("Configuration items it's for")} icon={Server}>
           {items.length > 0 && (
             <ul className="grid gap-1">
               {items.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-2 text-sm">
                   {i.name}
-                  <Button size="sm" variant="ghost" aria-label={`Remove ${i.name}`} onClick={() => changeItems(items.filter((x) => x !== i))}>
-                    Remove
+                  <Button size="sm" variant="ghost" aria-label={t("Remove {name}|from a list", { name: i.name })} onClick={() => changeItems(items.filter((x) => x !== i))}>
+                    {t("Remove")}
                   </Button>
                 </li>
               ))}
@@ -294,10 +297,10 @@ function Editor({ start, onDone }: { start?: Agreement; onDone: () => void }) {
         )}
         <FormActions>
           <Button type="submit" form="agreement-form" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
+            {save.isPending ? t("Saving…") : t("Save")}
           </Button>
           <Button variant="outline" disabled={save.isPending} onClick={onDone}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </FormActions>
       </Card>
@@ -321,33 +324,33 @@ export function ContractPage({ id }: { id: string }) {
   const a = agreement.data;
   if (editing) return <Editor start={a} onDone={() => setEditing(false)} />;
   const askToDelete = async () => {
-    if (!(await confirmAction({ title: `Delete “${a.name}”?`, description: "To keep it as a record, set its status instead.", action: "Delete" }))) return;
+    if (!(await confirmAction({ title: t("Delete “{name}”?", { name: a.name }), description: t("To keep it as a record, set its status instead."), action: t("Delete") }))) return;
     remove.mutate({ id: a.id, version: a.version }, { onSuccess: () => void navigate({ to: "/cmdb/contracts" }) });
   };
   const isContract = a.kind === "Contract";
   const facts: [string, string][] = [
-    ["Supplier", a.supplier.name],
-    ["Status", statusLabel(a.kind, a.status)],
-    ["Number", a.reference ?? "—"],
-    [isContract ? "First day" : "Ordered on", a.startsOn ? formatDay(a.startsOn) : "—"],
-    [isContract ? "Last day" : "Expected on", a.endsOn ? formatDay(a.endsOn) : "—"],
-    ...(isContract ? [["Give notice by", a.noticeBy ? formatDay(a.noticeBy) : "—"] as [string, string]] : []),
-    ["Amount", formatAmount(a.amount)],
+    [t("Supplier"), a.supplier.name],
+    [t("Status"), statusLabel(a.kind, a.status)],
+    [t("Number"), a.reference ?? "—"],
+    [isContract ? t("First day") : t("Ordered on"), a.startsOn ? formatDay(a.startsOn) : "—"],
+    [isContract ? t("Last day") : t("Expected on"), a.endsOn ? formatDay(a.endsOn) : "—"],
+    ...(isContract ? [[t("Give notice by"), a.noticeBy ? formatDay(a.noticeBy) : "—"] as [string, string]] : []),
+    [t("Amount"), formatAmount(a.amount)],
   ];
   return (
     <section className="grid gap-4">
       <PageHeader
         back={back}
         title={a.name}
-        description={a.kind}
+        description={kindLabel(a.kind)}
         actions={
           canManage && (
             <>
               <Button variant="outline" onClick={() => setEditing(true)}>
-                Edit
+                {t("Edit")}
               </Button>
               <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
-                Delete
+                {t("Delete")}
               </Button>
             </>
           )
@@ -365,9 +368,9 @@ export function ContractPage({ id }: { id: string }) {
           </DetailList>
         </Card>
         <Card className="grid gap-3">
-          <CardTitle>Configuration items</CardTitle>
+          <CardTitle>{t("Configuration items")}</CardTitle>
           {a.items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None linked.</p>
+            <p className="text-sm text-muted-foreground">{t("None linked.")}</p>
           ) : (
             <ul className="grid gap-1 text-sm">
               {a.items.map((i) => (
@@ -383,7 +386,7 @@ export function ContractPage({ id }: { id: string }) {
       </div>
       {a.notes && (
         <Card className="grid gap-2">
-          <CardTitle>Notes</CardTitle>
+          <CardTitle>{t("Notes")}</CardTitle>
           <p className="text-sm whitespace-pre-wrap">{a.notes}</p>
         </Card>
       )}
