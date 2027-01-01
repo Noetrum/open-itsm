@@ -6,6 +6,7 @@ import { DisclosureMenu } from "@/components/DisclosureMenu";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ThemeSelect } from "@/theme/ThemeSelect";
+import { MyAssignmentPause } from "@/assignment/MyAssignmentPause";
 import { Brand } from "./Brand";
 import { Count } from "./NavList";
 import { NavDrawer } from "./Sidebar";
@@ -22,7 +23,7 @@ function NotificationsLink() {
   );
 }
 
-function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) {
+function UserMenu({ name, isStaff, onSignOut }: { name: string; isStaff: boolean; onSignOut: () => void }) {
   return (
     <DisclosureMenu
       variant="ghost"
@@ -41,6 +42,7 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
         <span aria-hidden="true">Theme</span>
         <ThemeSelect />
       </div>
+      {isStaff && <MyAssignmentPause />}
       <Button variant="ghost" className="w-full justify-start px-3 font-normal" onClick={onSignOut}>
         <LogOut aria-hidden="true" />
         Sign out
@@ -86,7 +88,7 @@ export function TopBar({ navigation, userName, onSignOut }: TopBarProps) {
         )}
         <div className="ml-auto flex items-center gap-1">
           <NotificationsLink />
-          <UserMenu name={userName} onSignOut={onSignOut} />
+          <UserMenu name={userName} isStaff={navigation?.staff ?? false} onSignOut={onSignOut} />
         </div>
       </div>
       {drawer && sidebar && <NavDrawer navigation={navigation} onClose={close} />}

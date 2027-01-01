@@ -52,6 +52,8 @@ public static class ServiceDeskModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, FulfilmentOutboxHandler>());
         services.TryAddScoped<WatcherService>();
         services.TryAddScoped<IWorkItemWatchers>(sp => sp.GetRequiredService<WatcherService>());
+        services.TryAddScoped<TeamAssigner>();
+        services.TryAddScoped<TeamAssignmentService>();
         services.TryAddScoped<SurveyService>();
         services.TryAddScoped<IWorkItemSurveys>(sp => sp.GetRequiredService<SurveyService>());
         services.TryAddScoped<ApprovalPolicyService>();
@@ -291,6 +293,51 @@ public static class ServiceDeskModule
             .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
                 + "items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
             .RequirePermission(CorePermissions.ReportsRead);
+
+        var teams = api.MapGroup("/automatic-assignment").WithTags("Automatic assignment");
+
+        teams.MapGet("/", TeamAssignmentEndpoints.List)
+            .WithName("ListAutomaticAssignment")
+            .WithSummary("The groups whose work items are assigned to their members automatically, and how.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapPut("/{groupId:guid}", TeamAssignmentEndpoints.Set)
+            .WithName("SetAutomaticAssignment")
+            .WithSummary("Choose how a group's new work items find an assignee: not (Off), InTurn, or LeastOpen.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapGet("/{groupId:guid}/members", TeamAssignmentEndpoints.ListMembers)
+            .WithName("ListAutomaticAssignmentMembers")
+            .WithSummary("The group's members, their open work items, and whether each can be assigned some automatically.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapPut("/pauses/{personId:guid}", TeamAssignmentEndpoints.Pause)
+            .WithName("PauseAutomaticAssignment")
+            .WithSummary("Stop assigning work items to someone automatically, in every group, until a time or until it's ended.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        teams.MapDelete("/pauses/{personId:guid}", TeamAssignmentEndpoints.Resume)
+            .WithName("ResumeAutomaticAssignment")
+            .WithSummary("Assign work items to someone automatically again.")
+            .RequirePermission(CorePermissions.QueuesManage);
+
+        api.MapGet("/me/assignment-pause", TeamAssignmentEndpoints.GetMine)
+            .WithTags("Automatic assignment")
+            .WithName("GetMyAssignmentPause")
+            .WithSummary("Whether you've paused being assigned work items automatically.")
+            .AllowAnyAuthenticatedUser();
+
+        api.MapPut("/me/assignment-pause", TeamAssignmentEndpoints.PauseMine)
+            .WithTags("Automatic assignment")
+            .WithName("PauseMyAssignment")
+            .WithSummary("Stop being assigned work items automatically, until a time or until you end it. People can still assign you some.")
+            .AllowAnyAuthenticatedUser();
+
+        api.MapDelete("/me/assignment-pause", TeamAssignmentEndpoints.ResumeMine)
+            .WithTags("Automatic assignment")
+            .WithName("ResumeMyAssignment")
+            .WithSummary("Be assigned work items automatically again.")
+            .AllowAnyAuthenticatedUser();
 
         var commands = api.MapGroup("/commands").WithTags("Commands");
 

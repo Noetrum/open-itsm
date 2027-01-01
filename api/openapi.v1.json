@@ -670,6 +670,125 @@
         }
       }
     },
+    "/api/v1/me/assignment-pause": {
+      "get": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "Whether you\u0027ve paused being assigned work items automatically.",
+        "operationId": "GetMyAssignmentPause",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPauseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "Stop being assigned work items automatically, until a time or until you end it. People can still assign you some.",
+        "operationId": "PauseMyAssignment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPauseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "Be assigned work items automatically again.",
+        "operationId": "ResumeMyAssignment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPauseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/types/{typeKey}/commands": {
       "get": {
         "tags": [
@@ -12654,6 +12773,269 @@
         }
       }
     },
+    "/api/v1/automatic-assignment": {
+      "get": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "The groups whose work items are assigned to their members automatically, and how.",
+        "operationId": "ListAutomaticAssignment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeamAssignmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/automatic-assignment/{groupId}": {
+      "put": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "Choose how a group\u0027s new work items find an assignee: not (Off), InTurn, or LeastOpen.",
+        "operationId": "SetAutomaticAssignment",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTeamAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamAssignmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/automatic-assignment/{groupId}/members": {
+      "get": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "The group\u0027s members, their open work items, and whether each can be assigned some automatically.",
+        "operationId": "ListAutomaticAssignmentMembers",
+        "parameters": [
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeamMemberDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/automatic-assignment/pauses/{personId}": {
+      "put": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "Stop assigning work items to someone automatically, in every group, until a time or until it\u0027s ended.",
+        "operationId": "PauseAutomaticAssignment",
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPauseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Automatic assignment"
+        ],
+        "summary": "Assign work items to someone automatically again.",
+        "operationId": "ResumeAutomaticAssignment",
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPauseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands": {
       "get": {
         "tags": [
@@ -16592,6 +16974,32 @@
           },
           "stateCategory": {
             "type": "string"
+          }
+        }
+      },
+      "AssignmentMode": {
+        "enum": [
+          "Off",
+          "InTurn",
+          "LeastOpen"
+        ]
+      },
+      "AssignmentPauseDto": {
+        "required": [
+          "isPaused",
+          "until"
+        ],
+        "type": "object",
+        "properties": {
+          "isPaused": {
+            "type": "boolean"
+          },
+          "until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -22294,6 +22702,18 @@
           }
         }
       },
+      "PauseAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "PendingApprovalDto": {
         "required": [
           "approval",
@@ -23919,6 +24339,17 @@
           }
         }
       },
+      "SetTeamAssignmentRequest": {
+        "required": [
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/AssignmentMode"
+          }
+        }
+      },
       "SlaCalendarDto": {
         "required": [
           "key",
@@ -24542,6 +24973,50 @@
           },
           "etag": {
             "type": "string"
+          }
+        }
+      },
+      "TeamAssignmentDto": {
+        "required": [
+          "group",
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/GroupRefDto"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AssignmentMode"
+          }
+        }
+      },
+      "TeamMemberDto": {
+        "required": [
+          "personId",
+          "displayName",
+          "canWork",
+          "pause",
+          "openItems"
+        ],
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "canWork": {
+            "type": "boolean"
+          },
+          "pause": {
+            "$ref": "#/components/schemas/AssignmentPauseDto"
+          },
+          "openItems": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -26760,6 +27235,9 @@
     },
     {
       "name": "Reports"
+    },
+    {
+      "name": "Automatic assignment"
     },
     {
       "name": "Commands"

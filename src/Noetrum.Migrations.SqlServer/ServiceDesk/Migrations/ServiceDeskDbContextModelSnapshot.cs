@@ -373,6 +373,26 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.AssignmentPause", b =>
+                {
+                    b.Property<byte[]>("PersonId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("person_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("Until")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("until");
+
+                    b.HasKey("PersonId")
+                        .HasName("pk_assignment_pauses");
+
+                    b.ToTable("assignment_pauses", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Attachment", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -1037,6 +1057,28 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                     b.ToTable("survey_answers", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.TeamAssignment", b =>
+                {
+                    b.Property<byte[]>("GroupId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("mode");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GroupId")
+                        .HasName("pk_team_assignments");
+
+                    b.ToTable("team_assignments", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -1080,6 +1122,10 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                     b.Property<byte[]>("Id")
                         .HasColumnType("binary(16)")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("assigned_at");
 
                     b.Property<byte[]>("AssigneeId")
                         .HasColumnType("binary(16)")
@@ -1336,6 +1382,9 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
 
                     b.HasIndex("StateCategory", "CoreTypeKey")
                         .HasDatabaseName("ix_work_items_state_category_core_type_key");
+
+                    b.HasIndex("AssignmentGroupId", "AssigneeId", "AssignedAt")
+                        .HasDatabaseName("ix_work_items_assignment_group_id_assignee_id_assigned_at");
 
                     b.ToTable("work_items", "servicedesk");
                 });

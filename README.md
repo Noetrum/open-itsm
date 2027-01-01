@@ -654,6 +654,19 @@ Requesters can rate how their incident or request was handled, from 1 (very diss
 - `GET /api/v1/reports/satisfaction?days=30&coreType=incident&maxScore=2` (`reports.read`) lists the newest 50 answers, and the
   [report](#reports) has their average and how many there are of each score.
 
+### Automatic assignment
+
+A group can give its new work items to its members instead of leaving them in its queue: `InTurn` (whoever was assigned one of the
+group's items longest ago) or `LeastOpen` (the fewest open items, in any group).
+
+- It runs in the same save that creates an item for the group, or routes one to it, without an assignee, so events and
+  notifications name the assignee. The audit log and timeline attribute the change to `automatic-assignment`.
+- Members need `workitems.update` beyond their own items, and never get an item they requested. Without a suitable member, the item
+  waits in the queue. Groups of more than 200 active members aren't assigned automatically.
+- `queues.manage` sets it with `PUT /api/v1/automatic-assignment/{groupId}`, and `GET …/{groupId}/members` shows who takes part.
+- `PUT` and `DELETE /api/v1/me/assignment-pause` pause and resume it for yourself, with `until` for an end;
+  `…/automatic-assignment/pauses/{personId}` does so for others.
+
 ## Self-service portal
 
 The web app has a portal at `/portal` for people raising requests. People whose only role is

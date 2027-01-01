@@ -11,7 +11,7 @@ function Page() {
   return (
     <>
       <button onClick={() => setOpen(true)}>Menu</button>
-      {open && <NavDrawer navigation={{ main: [{ title: "Main", links: [{ to: "/portal", label: "Portal", icon: LifeBuoy }] }], admin: [], portalOnly: false }} onClose={() => setOpen(false)} />}
+      {open && <NavDrawer navigation={{ main: [{ title: "Main", links: [{ to: "/portal", label: "Portal", icon: LifeBuoy }] }], admin: [], portalOnly: false, staff: false }} onClose={() => setOpen(false)} />}
     </>
   );
 }

@@ -61,6 +61,7 @@ export const PortalArticlePage = page(() => import("./PortalArticlePage"), "Port
 export const PortalPage = page(() => import("./PortalPage"), "PortalPage");
 export const ListColumnsPage = page(() => import("./ListColumnsPage"), "ListColumnsPage");
 export const AnnouncementsPage = page(() => import("./AnnouncementsPage"), "AnnouncementsPage");
+export const AutomaticAssignmentPage = page(() => import("./AutomaticAssignmentPage"), "AutomaticAssignmentPage");
 export const SettingsPage = page(() => import("./SettingsPage"), "SettingsPage");
 export const NewSlaCalendarPage = page(() => import("./SlaCalendarPage"), "NewSlaCalendarPage");
 export const SlaCalendarPage = page(() => import("./SlaCalendarPage"), "SlaCalendarPage");

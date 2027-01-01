@@ -353,7 +353,7 @@ What people expect of a service desk from the first day, in the order planned.
   who can open the ticket, unless an administrator allows others. New files notify people too.
 - **Satisfaction surveys** (built) when a ticket is resolved, with the results on the dashboard.
 - **Service announcements** (built) in the portal and console, such as outages and planned maintenance.
-- **Automatic assignment** within a team, in turn or by open work.
+- **Automatic assignment** (built) within a team, in turn or by open work.
 - **Recurring tickets** on a schedule, such as monthly checks.
 - **Time tracking** on tickets, with totals for reporting.
 - **Undo for bulk updates** of tickets and configuration items. Each run is kept as one transaction, with the values it

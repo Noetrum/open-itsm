@@ -765,6 +765,64 @@ export function useSurveyResults(coreType: string, days: number) {
   });
 }
 
+export type AssignmentMode = Schemas["AssignmentMode"];
+export type TeamMember = Schemas["TeamMemberDto"];
+
+export function useAutomaticAssignment() {
+  return useQuery({
+    queryKey: ["automatic-assignment", "teams"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/automatic-assignment", { signal })),
+  });
+}
+
+export function useSetAutomaticAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Automatic assignment saved." },
+    mutationFn: async ({ groupId, mode }: { groupId: string; mode: AssignmentMode }) =>
+      unwrap(await api.PUT("/api/v1/automatic-assignment/{groupId}", { params: { path: { groupId } }, body: { mode } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["automatic-assignment"] }),
+  });
+}
+
+export function useAssignmentMembers(groupId: string) {
+  return useQuery({
+    queryKey: ["automatic-assignment", "members", groupId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/automatic-assignment/{groupId}/members", { params: { path: { groupId } }, signal })),
+  });
+}
+
+/** Pauses or resumes automatic assignment for someone; pausing lasts until it's resumed. */
+export function usePauseAssignment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ personId, pause }: { personId: string; pause: boolean }) => {
+      const params = { path: { personId } };
+      return unwrap(
+        pause ? await api.PUT("/api/v1/automatic-assignment/pauses/{personId}", { params, body: {} }) : await api.DELETE("/api/v1/automatic-assignment/pauses/{personId}", { params }),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["automatic-assignment"] }),
+  });
+}
+
+export function useMyAssignmentPause() {
+  return useQuery({
+    queryKey: ["automatic-assignment", "mine"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/assignment-pause", { signal })),
+  });
+}
+
+/** Undefined ends the pause; null pauses until it's ended. */
+export function useChangeMyAssignmentPause() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (until: string | null | undefined) =>
+      unwrap(until === undefined ? await api.DELETE("/api/v1/me/assignment-pause") : await api.PUT("/api/v1/me/assignment-pause", { body: { until } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["automatic-assignment"] }),
+  });
+}
+
 export type Announcement = Schemas["AnnouncementDto"];
 export type ManagedAnnouncement = Schemas["ManagedAnnouncementDto"];
 export type SaveAnnouncementRequest = Schemas["SaveAnnouncementRequest"];

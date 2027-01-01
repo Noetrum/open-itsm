@@ -54,6 +54,23 @@ Linking is the easier option at scale: your existing joiner/mover/leaver process
 Groups larger than `Notifications__MaxGroupRecipients` (default 50) aren't emailed member by member when a ticket is
 routed to them. For big teams, rely on queues and saved views instead of notifications.
 
+## Automatic assignment
+
+A team's new tickets normally wait in its queue until someone takes them. Under **Admin → Assignment** (needs `queues.manage`, which
+Service Desk Managers and Configuration Admins have), a team can hand them out instead:
+
+- **In turn**: to the member who got one of the team's tickets longest ago.
+- **To whoever has the fewest open tickets**, counting those of other teams too.
+
+It applies when a ticket is created for the team, or routed to it, without an assignee, whether a person, a rule or an email did that.
+Tickets already waiting stay where they are, and so does one that someone puts back in the queue. The timeline shows that the
+assignee was chosen automatically.
+
+Members take part when their role lets them work on tickets (such as Agent) and they haven't paused it. **Members** shows who does.
+Everyone on staff can pause it for themselves in the account menu, until tomorrow, for a week or until they turn it on, and you can
+pause it for others, for example when someone is ill. People who are paused can still be assigned tickets by hand. Nobody is
+given a ticket they requested. When nobody can take a ticket, it waits in the queue. Teams of more than 200 people can't use this.
+
 ## Approver groups
 
 Approval stages name their approvers by group (see [Change approval](change-approval.md)). Two conventions are set

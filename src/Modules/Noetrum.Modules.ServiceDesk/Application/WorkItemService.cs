@@ -28,6 +28,7 @@ public sealed partial class WorkItemService(
     IDirectory directory,
     ITypeSchemaService schemas,
     ApprovalStarter approvals,
+    TeamAssigner teamAssigner,
     IValueListReader valueLists,
     ISearchFieldCatalog searchFields,
     ISystemSettings settings,
@@ -163,6 +164,8 @@ public sealed partial class WorkItemService(
         }
 
         db.WorkItems.Add(item);
+        await teamAssigner.AssignAsync(item, cancellationToken);
+        item.MarkAssigned(now);
         if (request.Catalog is { } catalog)
         {
             db.CatalogRequests.Add(new CatalogRequest(item.Id, catalog.Item.Id, catalog.Item.Key, catalog.Item.Name, catalog.Policy?.Id, catalog.Answers, now));
@@ -527,10 +530,20 @@ public sealed partial class WorkItemService(
             return Invalid(ruleErrors);
         }
 
+        if (item.AssignmentGroupId != db.Entry(item).Property(w => w.AssignmentGroupId).OriginalValue)
+        {
+            await teamAssigner.AssignAsync(item, cancellationToken);
+        }
+
         // Entry() runs change detection again, so the event lists rule-made changes too.
         entry = db.Entry(item);
         var modified = entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         item.Touch(now);
+        if (entry.Property(w => w.AssigneeId).IsModified)
+        {
+            item.MarkAssigned(now);
+        }
+
         db.EnqueueEvent(WorkItemEvents.Updated,
             new WorkItemEvents.UpdatedPayload(item.Id, item.TypeKey, [.. modified.Select(JsonNamingPolicy.CamelCase.ConvertName)], cause, actor?.PersonId), now);
         if (item.Status != previousStatus)

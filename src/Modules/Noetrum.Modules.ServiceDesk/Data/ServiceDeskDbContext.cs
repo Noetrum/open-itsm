@@ -36,6 +36,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Watcher> Watchers => Set<Watcher>();
 
+    public DbSet<TeamAssignment> TeamAssignments => Set<TeamAssignment>();
+
+    public DbSet<AssignmentPause> AssignmentPauses => Set<AssignmentPause>();
+
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
 
     public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
@@ -106,6 +110,9 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             item.HasIndex(w => w.CreatedById);
             item.HasIndex(w => w.AssigneeId);
             item.HasIndex(w => w.AssignmentGroupId);
+
+            // Automatic assignment asks when each member of a team last got one of its items.
+            item.HasIndex(w => new { w.AssignmentGroupId, w.AssigneeId, w.AssignedAt });
 
             // Dashboards count open items by state and type, and items created or resolved in a window.
             item.HasIndex(w => new { w.StateCategory, w.CoreTypeKey });
@@ -190,6 +197,21 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             watcher.HasIndex(w => new { w.WorkItemId, w.PersonId }).IsUnique();
             watcher.HasIndex(w => new { w.PersonId, w.WorkItemId });
             watcher.HasOne<WorkItem>().WithMany().HasForeignKey(w => w.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TeamAssignment>(team =>
+        {
+            team.ToTable("team_assignments");
+            team.HasKey(t => t.GroupId);
+            team.Property(t => t.GroupId).ValueGeneratedNever();
+            team.Property(t => t.Mode).HasConversion<string>().HasMaxLength(32);
+        });
+
+        modelBuilder.Entity<AssignmentPause>(pause =>
+        {
+            pause.ToTable("assignment_pauses");
+            pause.HasKey(p => p.PersonId);
+            pause.Property(p => p.PersonId).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<SurveyAnswer>(answer =>
