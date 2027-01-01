@@ -14,7 +14,7 @@ public sealed partial class WorkItemService
     /// <summary>Filter fields the list can be grouped by.</summary>
     public static readonly IReadOnlyList<string> GroupFields = ["assigneeId", "assignmentGroupId", "priority", "stateCategory", "status", "typeKey"];
 
-    private sealed record GroupRow(string? Value, string Label, int Count, StateCategory? StateCategory, string Order);
+    internal sealed record GroupRow(string? Value, string Label, int Count, StateCategory? StateCategory, string Order);
 
     /// <summary>
     /// How many of the items the list would return fall under each value of a field. Counts cover only what the caller
@@ -35,7 +35,25 @@ public sealed partial class WorkItemService
             return invalid!;
         }
 
-        var rows = by switch
+        var rows = await CountGroupsAsync(items, by, cancellationToken);
+
+        // The biggest groups are kept when there are too many to show, then all are put in reading order.
+        var shown = InReadingOrder(rows.OrderByDescending(r => r.Count).ThenBy(r => r.Value, StringComparer.Ordinal).Take(MaxGroups))
+            .Select(r => new WorkItemGroupDto(r.Value, r.Label, r.Count, r.StateCategory, FilterFor(by, r.Value)))
+            .ToList();
+        LogGrouped(logger, by, rows.Count);
+        return new WorkItemGroups(by, rows.Sum(r => r.Count), rows.Count, shown);
+    }
+
+    internal static IEnumerable<GroupRow> InReadingOrder(IEnumerable<GroupRow> rows) =>
+        rows.OrderBy(r => r.Value is not null)
+            .ThenBy(r => r.Order, StringComparer.Ordinal)
+            .ThenBy(r => r.Label, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.Value, StringComparer.Ordinal);
+
+    /// <summary>How many of the items have each value of one of <see cref="GroupFields"/>, in no order.</summary>
+    internal async Task<List<GroupRow>> CountGroupsAsync(IQueryable<WorkItem> items, string by, CancellationToken cancellationToken) =>
+        by switch
         {
             "assigneeId" => await GroupByAssigneeAsync(items, cancellationToken),
             "assignmentGroupId" => await GroupByTeamAsync(items, cancellationToken),
@@ -47,21 +65,9 @@ public sealed partial class WorkItemService
             _ => await GroupByTypeAsync(items, cancellationToken),
         };
 
-        // The biggest groups are kept when there are too many to show, then all are put in reading order.
-        var shown = rows.OrderByDescending(r => r.Count).ThenBy(r => r.Value, StringComparer.Ordinal).Take(MaxGroups)
-            .OrderBy(r => r.Value is not null)
-            .ThenBy(r => r.Order, StringComparer.Ordinal)
-            .ThenBy(r => r.Label, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(r => r.Value, StringComparer.Ordinal)
-            .Select(r => new WorkItemGroupDto(r.Value, r.Label, r.Count, r.StateCategory, FilterFor(by, r.Value)))
-            .ToList();
-        LogGrouped(logger, by, rows.Count);
-        return new WorkItemGroups(by, rows.Sum(r => r.Count), rows.Count, shown);
-    }
-
     private static string Position(StateCategory category) => ((int)category).ToString("D2", CultureInfo.InvariantCulture);
 
-    private static string FilterFor(string by, string? value)
+    internal static string FilterFor(string by, string? value)
     {
         JsonNode? operand = by == "priority" ? int.Parse(value!, CultureInfo.InvariantCulture) : value;
         return new JsonObject { ["=="] = new JsonArray(new JsonObject { ["var"] = by }, operand) }.ToJsonString();

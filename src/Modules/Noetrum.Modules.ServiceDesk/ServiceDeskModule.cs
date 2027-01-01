@@ -20,7 +20,7 @@ using Noetrum.SharedKernel.Outbox;
 namespace Noetrum.Modules.ServiceDesk;
 
 /// <summary>The work item family: incidents, requests, problems, changes, tasks and admin-derived types.</summary>
-public static class ServiceDeskModule
+public static partial class ServiceDeskModule
 {
     public const string MergePatchContentType = "application/merge-patch+json";
 
@@ -69,6 +69,10 @@ public static class ServiceDeskModule
         services.TryAddScoped<WorkItemCommandService>();
         services.TryAddScoped<WorkItemCommandRunner>();
         services.TryAddScoped<WorkItemReportService>();
+        services.TryAddScoped<ReportFigureService>();
+        services.TryAddScoped<ReportSharing>();
+        services.TryAddScoped<SavedReportService>();
+        services.TryAddScoped<DashboardService>();
         services.AddOptions<AlertOptions>()
             .BindConfiguration(AlertOptions.SectionName)
             .Validate(o => o.IsValid(), "Alerts:MaxIncidentsPerHour must be 0 (off) to 1000.")
@@ -316,6 +320,8 @@ public static class ServiceDeskModule
             .WithSummary("Dashboard counts over the work items within the caller's reports.read scope: open items by state, priority and type, "
                 + "items created and resolved per day (in the time zone the X-Time-Zone header names, else UTC) over the last `days` (1-90, default 30), and the mean time to resolve. Optionally one core type.")
             .RequirePermission(CorePermissions.ReportsRead);
+
+        MapSavedReports(api);
 
         var recurring = api.MapGroup("/recurring-tickets").WithTags("Recurring tickets");
 

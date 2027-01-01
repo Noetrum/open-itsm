@@ -45,6 +45,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<RecurringTicketState> RecurringTicketStates => Set<RecurringTicketState>();
 
+    public DbSet<SavedReport> SavedReports => Set<SavedReport>();
+
+    public DbSet<Dashboard> Dashboards => Set<Dashboard>();
+
     public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
 
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
@@ -251,6 +255,40 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             state.Property(s => s.Version).IsRowVersion();
             state.HasOne<RecurringTicket>().WithOne().HasForeignKey<RecurringTicketState>(s => s.RecurringTicketId).OnDelete(DeleteBehavior.Cascade);
             state.HasIndex(s => s.NextRunAt);
+        });
+
+        modelBuilder.Entity<SavedReport>(report =>
+        {
+            report.ToTable("saved_reports");
+            report.HasKey(r => r.Id);
+            report.Property(r => r.Id).ValueGeneratedNever();
+            report.Property(r => r.Name).HasMaxLength(SavedReport.NameMaxLength);
+            report.Property(r => r.Description).HasMaxLength(SavedReport.DescriptionMaxLength);
+
+            // A record of plain values, so it compares and copies itself.
+            report.Property(r => r.Definition)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<ReportDefinition>(v, StageJson)!)
+                .HasColumnType("jsonb");
+            report.PrimitiveCollection(r => r.Roles).HasDefaultValueSql("'{}'");
+            report.Property(r => r.Version).IsRowVersion();
+            report.HasIndex(r => r.OwnerId);
+            report.HasIndex(r => r.IsShared);
+        });
+
+        modelBuilder.Entity<Dashboard>(dashboard =>
+        {
+            dashboard.ToTable("dashboards");
+            dashboard.HasKey(d => d.Id);
+            dashboard.Property(d => d.Id).ValueGeneratedNever();
+            dashboard.Property(d => d.Name).HasMaxLength(SavedReport.NameMaxLength);
+            dashboard.Property(d => d.Description).HasMaxLength(SavedReport.DescriptionMaxLength);
+            dashboard.Property(d => d.Tiles)
+                .HasConversion(v => JsonSerializer.Serialize(v, StageJson), v => JsonSerializer.Deserialize<List<DashboardTile>>(v, StageJson) ?? new List<DashboardTile>(), JsonComparer<DashboardTile>())
+                .HasColumnType("jsonb");
+            dashboard.PrimitiveCollection(d => d.Roles).HasDefaultValueSql("'{}'");
+            dashboard.Property(d => d.Version).IsRowVersion();
+            dashboard.HasIndex(d => d.OwnerId);
+            dashboard.HasIndex(d => d.IsShared);
         });
 
         modelBuilder.Entity<TimeEntry>(entry =>

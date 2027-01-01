@@ -45,6 +45,7 @@ public sealed class CorePermissions : IPermissionSource
     public const string GroupsManage = "groups.manage";
 
     public const string ReportsRead = "reports.read";
+    public const string ReportsShare = "reports.share";
 
     public const string MetadataManage = "metadata.manage";
     public const string RulesManage = "rules.manage";
@@ -106,6 +107,7 @@ public sealed class CorePermissions : IPermissionSource
         new(GroupsManage, "Create groups and manage membership.", IsScoped: false, IsPrivileged: true),
 
         new(ReportsRead, "Run reports and dashboards.", IsScoped: true),
+        new(ReportsShare, "Share saved reports and dashboards, and change or delete shared ones. Shows nobody more tickets than they can see. Also needs reports.read.", IsScoped: false),
 
         new(MetadataManage, "Manage types, fields, forms and lifecycles.", IsScoped: false),
         new(RulesManage, "Manage form and validation rules on types.", IsScoped: false),
