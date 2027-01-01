@@ -1,3 +1,7 @@
+import { FileText, Filter } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import type { ResolvedType } from "@/api/client";
 import type { SlaCalendar, SlaPolicy, SlaPolicyRequest } from "@/api/queries";
@@ -50,7 +54,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-key`}>Key</Label>
           <Input id={`${id}-key`} value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="p1_incidents" />
@@ -100,10 +104,9 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
           <Label htmlFor={`${id}-description`}>Description</Label>
           <Textarea id={`${id}-description`} className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
-      </div>
+      </FormSection>
 
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Only for items where</legend>
+      <FormSection title="Only for items where" icon={Filter}>
         <p className="text-xs text-muted-foreground">Checked once, when an item is created. Leave empty to apply to every item of the type.</p>
         <ConditionBuilder
           key={type?.key ?? "none"}
@@ -114,7 +117,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
             setConditionValid(valid);
           }}
         />
-      </fieldset>
+      </FormSection>
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
@@ -122,7 +125,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
       </label>
 
       {(localError || serverMessages.length > 0) && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {localError && <p>{localError}</p>}
           {serverMessages.map(([path, message]) => (
             <p key={path}>
@@ -130,14 +133,14 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
               {message}
             </p>
           ))}
-        </div>
+        </FormAlert>
       )}
 
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : initial ? "Save policy" : "Create policy"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

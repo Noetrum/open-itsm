@@ -1,3 +1,7 @@
+import { FileText, ListChecks } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useState, type FormEvent } from "react";
 import { usePerson, type ApprovalPolicy, type ApprovalPolicyRequest, type ApproverSource } from "@/api/queries";
 import { Button } from "@/components/ui/button";
@@ -172,7 +176,7 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-name`}>Name</Label>
           <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Normal change" />
@@ -205,14 +209,13 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
           <Label htmlFor={`${id}-description`}>Description</Label>
           <Textarea id={`${id}-description`} className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
-      </div>
+      </FormSection>
 
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Stages</legend>
+      <FormSection title="Stages" icon={ListChecks}>
         <p className="text-xs text-muted-foreground">
           Approval goes through the stages in order. Any one approver approves a stage; a single rejection rejects the request. Nobody approves more than one stage of a request.
         </p>
-        <ol className="grid gap-3">
+        <ol className="grid gap-3 empty:hidden">
           {stages.map((row, index) => (
             <StageEditor
               // Positions identify rows while editing; keys are user-editable and may briefly collide.
@@ -233,7 +236,7 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
             Add stage
           </Button>
         </div>
-      </fieldset>
+      </FormSection>
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
@@ -241,7 +244,7 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
       </label>
 
       {(localError || serverMessages.length > 0) && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {localError && <p>{localError}</p>}
           {serverMessages.map(([path, message]) => (
             <p key={path}>
@@ -249,14 +252,14 @@ export function PolicyForm({ initial, changeTypes, groups, canReadPeople, submit
               {message}
             </p>
           ))}
-        </div>
+        </FormAlert>
       )}
 
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : initial ? "Save policy" : "Create policy"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

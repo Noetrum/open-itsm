@@ -1,3 +1,6 @@
+import { FileText, PenLine, Users } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
 import { FieldError } from "@/forms/FieldError";
 import { invalidProps } from "@/forms/invalidProps";
 import { useState } from "react";
@@ -35,7 +38,7 @@ export function ArticleForm({
 
   return (
     <form
-      className="grid gap-4 p-4"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         // "" means no category: on an edit it clears the one held.
@@ -45,38 +48,41 @@ export function ArticleForm({
         if (Object.keys(found).length === 0) onSubmit(request);
       }}
     >
-      <div className="grid gap-1.5">
-        <Label htmlFor="article-title">Title</Label>
-        <Input id="article-title" value={title} maxLength={articleLimits.title} onChange={(e) => setTitle(e.target.value)} {...invalidProps("article-title", shown.title)} />
-        <FieldError id="article-title" message={shown.title} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="article-summary">Summary (optional)</Label>
-        <Input id="article-summary" value={summary} maxLength={articleLimits.summary} onChange={(e) => setSummary(e.target.value)} {...invalidProps("article-summary", shown.summary)} />
-        <FieldError id="article-summary" message={shown.summary} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="article-category">Category</Label>
-        <Select id="article-category" {...invalidProps("article-category", shown.category)} value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">None</option>
-          {offered.map((c) => (
-            <option key={c.key} value={c.key}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-        <FieldError id="article-category" message={shown.category} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="article-body">Body</Label>
-        <MarkdownEditor id="article-body" label="Body" value={body} maxLength={articleLimits.body} onChange={setBody} {...invalidProps("article-body", shown.body, "article-body-hint")} />
-        <p id="article-body-hint" className="text-xs text-muted-foreground">
-          Formatted with Markdown. Use the buttons, or Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+K for bold, italic, code and links. HTML shows as text; images aren&apos;t shown.
-        </p>
-        <FieldError id="article-body" message={shown.body} />
-      </div>
-      <fieldset className="grid gap-1.5">
-        <legend className="text-sm font-medium">Audience</legend>
+      <FormSection title="Basics" icon={FileText}>
+        <div className="grid gap-1.5">
+          <Label htmlFor="article-title">Title</Label>
+          <Input id="article-title" value={title} maxLength={articleLimits.title} onChange={(e) => setTitle(e.target.value)} {...invalidProps("article-title", shown.title)} />
+          <FieldError id="article-title" message={shown.title} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="article-summary">Summary (optional)</Label>
+          <Input id="article-summary" value={summary} maxLength={articleLimits.summary} onChange={(e) => setSummary(e.target.value)} {...invalidProps("article-summary", shown.summary)} />
+          <FieldError id="article-summary" message={shown.summary} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="article-category">Category</Label>
+          <Select id="article-category" {...invalidProps("article-category", shown.category)} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">None</option>
+            {offered.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </Select>
+          <FieldError id="article-category" message={shown.category} />
+        </div>
+      </FormSection>
+      <FormSection title="Content" icon={PenLine}>
+        <div className="grid gap-1.5">
+          <Label htmlFor="article-body">Body</Label>
+          <MarkdownEditor id="article-body" label="Body" value={body} maxLength={articleLimits.body} onChange={setBody} {...invalidProps("article-body", shown.body, "article-body-hint")} />
+          <p id="article-body-hint" className="text-xs text-muted-foreground">
+            Formatted with Markdown. Use the buttons, or Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+K for bold, italic, code and links. HTML shows as text; images aren&apos;t shown.
+          </p>
+          <FieldError id="article-body" message={shown.body} />
+        </div>
+      </FormSection>
+      <FormSection title="Audience" icon={Users}>
         <label className="flex items-center gap-2 text-sm">
           <input type="radio" name="audience" checked={audience === "Internal"} onChange={() => setAudience("Internal")} />
           Staff only
@@ -85,12 +91,12 @@ export function ArticleForm({
           <input type="radio" name="audience" checked={audience === "Public"} onChange={() => setAudience("Public")} />
           Everyone, including the self-service portal (once published)
         </label>
-      </fieldset>
-      <div>
+      </FormSection>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : "Save"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

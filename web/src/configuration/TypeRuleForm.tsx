@@ -1,3 +1,6 @@
+import { Filter, List } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import type { ResolvedType } from "@/api/client";
 import type { AddRuleRequest, RuleKind } from "@/api/configuration";
@@ -103,8 +106,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
           </FormRow>
         </div>
 
-        <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">{kind === "Validation" ? "The record must meet" : needsCondition(kind) ? "Show it when" : "Only when"}</legend>
+        <FormSection title={kind === "Validation" ? "The record must meet" : needsCondition(kind) ? "Show it when" : "Only when"} icon={Filter}>
           <ConditionBuilder
             fields={conditionFields}
             initial={input.condition}
@@ -112,7 +114,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
             onChange={(condition, conditionValid) => set({ condition, conditionValid })}
           />
           <FieldError id={`${id}-condition`} message={messages.condition} />
-        </fieldset>
+        </FormSection>
 
         {kind === "Validation" && (
           <FormRow id={`${id}-message`} label="Message" required message={messages.message}>
@@ -130,8 +132,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
           <RuleValueInput key={field.key} type={type} fieldKey={field.key} value={input.value} message={messages.value} onChange={(value, valueError) => set({ value, valueError })} />
         )}
         {kind === "AllowedOptions" && field && (
-          <fieldset className="grid gap-2">
-            <legend className="mb-1.5 text-sm font-medium">Options to accept</legend>
+          <FormSection title="Options to accept" icon={List}>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {options.map((o) => (
                 <label key={o.key} className="flex items-center gap-2 text-sm">
@@ -145,7 +146,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
               ))}
             </div>
             <FieldError id={`${id}-options`} message={messages.allowedOptions} />
-          </fieldset>
+          </FormSection>
         )}
         {kind === "SetFields" && (
           <div>
@@ -154,14 +155,14 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
           </div>
         )}
 
-        <div className="flex gap-2">
+        <FormActions>
           <Button type="submit" disabled={submitting}>
             {submitting ? "Saving…" : "Save rule"}
           </Button>
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
-        </div>
+        </FormActions>
       </form>
       <RuleDryRun type={type} draft={"rule" in built ? built.rule : undefined} />
     </div>

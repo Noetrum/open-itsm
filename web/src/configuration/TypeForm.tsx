@@ -1,3 +1,4 @@
+import { FormActions } from "@/forms/FormActions";
 import { useId, useState, type FormEvent } from "react";
 import type { CreateTypeRequest, TypeDefinition, TypeSummary, UpdateTypeRequest } from "@/api/configuration";
 import { keyFromLabel } from "@/catalog/itemModel";
@@ -70,11 +71,11 @@ export function TypeForm({ types, parentKey, submitting, serverErrors, onSubmit 
         <input type="checkbox" checked={isAbstract} onChange={(e) => setIsAbstract(e.target.checked)} />
         Only groups other types: nobody can create records of it
       </label>
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : "Create type"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -123,14 +124,14 @@ export function EditTypeForm({ type, submitting, serverErrors, onSubmit, onCance
           Only groups other types. Once unticked and saved, this can&apos;t be turned back on.
         </label>
       )}
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : "Save type"}
         </Button>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

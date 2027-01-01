@@ -1,3 +1,5 @@
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
 import {
@@ -26,7 +28,7 @@ import { PatchSummary } from "@/workItemCommands/PatchSummary";
 import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
-import { Input, Select } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { Terminal } from "lucide-react";
 
 
@@ -160,8 +162,8 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
         <div className="flex flex-wrap gap-3">
           <label className="grid min-w-72 flex-1 gap-1.5 text-sm">
             Note (optional)
-            <textarea
-              className="min-h-20 rounded-md border bg-background p-2 text-sm"
+            <Textarea
+              className="min-h-20"
               value={noteTemplate}
               onChange={(e) => setNoteTemplate(e.target.value)}
               maxLength={workItemCommandLimits.note}
@@ -183,18 +185,18 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
       )}
       <RolesField value={roles} onChange={setRoles} />
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <FormAlert>
           {message}
-        </p>
+        </FormAlert>
       )}
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save"}
         </Button>
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -1,3 +1,7 @@
+import { CalendarDays, Clock, FileText } from "lucide-react";
+import { FormActions } from "@/forms/FormActions";
+import { FormAlert } from "@/forms/FormAlert";
+import { FormSection } from "@/forms/FormSection";
 import { useId, useState, type FormEvent } from "react";
 import type { Schemas } from "@/api/client";
 import type { SlaCalendar, SlaCalendarRequest } from "@/api/queries";
@@ -41,7 +45,7 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-key`}>Key</Label>
           <Input id={`${id}-key`} value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="uk_office" />
@@ -67,12 +71,11 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
           <Label htmlFor={`${id}-description`}>Description</Label>
           <Textarea id={`${id}-description`} className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
-      </div>
+      </FormSection>
 
       {!alwaysOpen && (
         <>
-          <fieldset className="grid gap-2">
-            <legend className="text-sm font-medium">Working hours</legend>
+          <FormSection title="Working hours" icon={Clock}>
             <p className="text-xs text-muted-foreground">Local times, HH:mm; 24:00 is the end of the day. Split overnight hours into two rows.</p>
             {hours.map((row, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
@@ -99,10 +102,9 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
                 Monday to Friday, 09:00-17:00
               </Button>
             </div>
-          </fieldset>
+          </FormSection>
 
-          <fieldset className="grid gap-2">
-            <legend className="text-sm font-medium">Holidays</legend>
+          <FormSection title="Holidays" icon={CalendarDays}>
             {holidays.map((row, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
                 <Input aria-label={`Holiday date ${i + 1}`} type="date" className="w-44" value={row.date} onChange={(e) => updateHoliday(i, { date: e.target.value })} />
@@ -117,12 +119,12 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
                 Add holiday
               </Button>
             </div>
-          </fieldset>
+          </FormSection>
         </>
       )}
 
       {(localError || serverMessages.length > 0) && (
-        <div role="alert" className="grid gap-1 text-sm text-destructive">
+        <FormAlert>
           {localError && <p>{localError}</p>}
           {serverMessages.map(([path, message]) => (
             <p key={path}>
@@ -130,14 +132,14 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
               {message}
             </p>
           ))}
-        </div>
+        </FormAlert>
       )}
 
-      <div>
+      <FormActions>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Saving…" : initial ? "Save calendar" : "Create calendar"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
