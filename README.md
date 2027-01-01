@@ -1203,6 +1203,18 @@ the items resolved in it, and SLA results.
 - Open counts link to the items behind them for people whose `reports.read` and `workitems.read` both cover everything; for
   others the list could show a different set, so the counts are plain text.
 
+### Saved reports and dashboards
+
+People with `reports.read` can put reports together and save them ([guide](docs/admin/reporting.md)).
+
+- `/api/v1/saved-reports` lists, creates, updates and deletes them; updates and deletes need `If-Match`. A definition has a `measure`
+  (`Tickets`, `HoursToResolve`, `TimeSpent`, `Rating`), a `filter` ([JSON Logic](#filters)), the last `days` (or `null`), `groupBy` or `interval`
+  (`Day`, `Week`, `Month`), `splitBy` and a `form`.
+- `GET /api/v1/saved-reports/{id}/figures` works out its figures, and `POST /api/v1/saved-reports/preview` those of an unsaved definition.
+- Figures cover only the tickets within both the caller's `reports.read` and `workitems.read` scopes, whoever owns the report.
+- `/api/v1/dashboards` has ordered sets of up to 12 reports. A report the caller can't see is a tile without a `report`.
+- Both are private unless shared with everyone or with roles, which needs `reports.share`. Others' private ones are "not found".
+
 ## Service announcements
 
 News for everyone, such as an outage, shown at the top of every page of the console and the portal.

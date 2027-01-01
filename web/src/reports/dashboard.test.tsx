@@ -56,7 +56,7 @@ vi.mock("@/api/queries", () => ({
 describe("report model", () => {
   it("formats durations and rounds axes", () => {
     expect([formatHours(null), formatHours(0.5), formatHours(30.5), formatHours(72)]).toEqual(["—", "30 min", "30.5 h", "3.0 days"]);
-    expect([niceMax(0), niceMax(3), niceMax(7), niceMax(13), niceMax(250)]).toEqual([1, 5, 10, 20, 500]);
+    expect([niceMax(0), niceMax(3), niceMax(7), niceMax(13), niceMax(250)]).toEqual([1, 4, 8, 20, 400]);
     expect(countLabel("state", "Open", new Map())).toBe("In progress");
     expect(countLabel("type", "incident", new Map([["incident", "Incident"]]))).toBe("Incident");
     expect(countLabel("type", "odd", new Map())).toBe("odd");

@@ -29,7 +29,7 @@ in each admin page's header).
 | [Discovery collector](collector.md) | Finding network devices, Linux and Windows computers on your own network |
 | [Teams and Slack connector](chat-connector.md) | Posting ticket news to Microsoft Teams and Slack channels |
 | [Jira connector](jira-connector.md) | Sending tickets to other teams' Jira projects and following the issues |
-| [Reports in Excel and Power BI](reporting.md) | The OData feed of work items |
+| [Reports](reporting.md) | Reports and dashboards people put together, and the OData feed for Excel and Power BI |
 | [Accessibility and themes](accessibility.md) | What the web app supports, contrast, the light and dark themes |
 | [Operations](operations.md) | Health checks, logging, background workers, retention, backups, upgrades |
 

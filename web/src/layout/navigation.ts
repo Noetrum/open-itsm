@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarDays,
   CalendarSync,
+  ChartColumn,
   ClipboardCheck,
   Columns3,
   FileClock,
@@ -75,6 +76,7 @@ const mainLinks = {
   cmdb: { to: "/cmdb", label: "CMDB", icon: Server },
   portal: { to: "/portal", label: "Portal", icon: LifeBuoy },
   dashboard: { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  reports: { to: "/reports", label: "Reports", icon: ChartColumn },
 } as const;
 
 type AdminLink = (typeof adminSections)[number]["links"][number];
@@ -109,18 +111,19 @@ export function navigationFor(me: Me, pendingApprovals: number): Navigation {
   const approvals = when(canApprove(me) || pendingApprovals > 0, { ...mainLinks.approvals, count: pendingApprovals });
   const knowledge = when(staff || canWriteArticles(me), mainLinks.knowledge);
   const cmdb = when(canReadCmdb(me), mainLinks.cmdb);
-  const dashboard = when(holds(["reports.read"]), mainLinks.dashboard);
+  const reporting = holds(["reports.read"]);
+  const insights = [...when(reporting, mainLinks.dashboard), ...when(reporting, mainLinks.reports)];
   const admin = adminSections
     .map((s) => ({ title: s.title, links: s.links.filter((l) => holds(l.permissions)) }))
     .filter((s) => s.links.length > 0);
 
-  if (!staff && knowledge.length + cmdb.length + dashboard.length + admin.length === 0) {
+  if (!staff && knowledge.length + cmdb.length + insights.length + admin.length === 0) {
     return { main: [{ title: "Main", links: [{ ...mainLinks.portal, label: "My requests" }, ...approvals] }], admin: [], portalOnly: true, staff };
   }
   const main = [
     { title: "Work", links: [...when(staff, mainLinks.workItems), ...approvals, ...when(staff, mainLinks.changes)] },
     { title: "Resources", links: [...knowledge, ...cmdb, { ...mainLinks.portal, label: staff ? "Portal" : "My requests" }] },
-    { title: "Insights", links: dashboard },
+    { title: "Insights", links: insights },
   ].filter((s) => s.links.length > 0);
   return { main, admin, portalOnly: false, staff };
 }

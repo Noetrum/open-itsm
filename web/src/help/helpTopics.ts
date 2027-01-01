@@ -31,6 +31,7 @@ export const helpTopics = {
   recurringTickets: "automation.md#recurring-tickets",
   announcements: "email-and-alerts.md#service-announcements",
   settings: "installation.md#settings-changed-in-the-app",
+  savedReports: "reporting.md#reports-and-dashboards-you-put-together",
   emailIntake: "email-and-alerts.md#intake-log",
 } as const;
 

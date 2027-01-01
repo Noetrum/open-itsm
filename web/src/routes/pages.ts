@@ -67,6 +67,11 @@ export const NewRecurringTicketPage = page(() => import("./RecurringTicketPage")
 export const RecurringTicketPage = page(() => import("./RecurringTicketPage"), "RecurringTicketPage");
 export const AnnouncementsPage = page(() => import("./AnnouncementsPage"), "AnnouncementsPage");
 export const AutomaticAssignmentPage = page(() => import("./AutomaticAssignmentPage"), "AutomaticAssignmentPage");
+export const ReportsPage = page(() => import("./ReportsPage"), "ReportsPage");
+export const NewReportPage = page(() => import("./ReportPage"), "NewReportPage");
+export const ReportPage = page(() => import("./ReportPage"), "ReportPage");
+export const NewDashboardPage = page(() => import("./SavedDashboardPage"), "NewDashboardPage");
+export const SavedDashboardPage = page(() => import("./SavedDashboardPage"), "SavedDashboardPage");
 export const SettingsPage = page(() => import("./SettingsPage"), "SettingsPage");
 export const NewSlaCalendarPage = page(() => import("./SlaCalendarPage"), "NewSlaCalendarPage");
 export const SlaCalendarPage = page(() => import("./SlaCalendarPage"), "SlaCalendarPage");

@@ -906,6 +906,118 @@ export function useDeleteRecurringTicket() {
   });
 }
 
+export type SavedReport = Schemas["SavedReportDto"];
+export type ReportDefinition = Schemas["ReportDefinition"];
+export type ReportFigures = Schemas["ReportFigures"];
+export type ReportSharing = Schemas["ReportSharingDto"];
+export type SavedDashboard = Schemas["DashboardDto"];
+
+/** Your saved reports and those shared with you (needs reports.read). */
+export function useSavedReports() {
+  return useQuery({
+    queryKey: ["saved-reports", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/saved-reports", { signal })),
+  });
+}
+
+export function useSavedReport(id: string) {
+  return useQuery({
+    queryKey: ["saved-reports", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/saved-reports/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+/** What a saved report shows you now. */
+export function useReportFigures(id: string) {
+  return useQuery({
+    queryKey: ["saved-reports", id, "figures"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/saved-reports/{id}/figures", { params: { path: { id } }, signal })),
+  });
+}
+
+/** What a report would show, before it's saved. */
+export function useReportPreview(definition: ReportDefinition | undefined) {
+  return useQuery({
+    queryKey: ["report-preview", definition],
+    enabled: definition !== undefined,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.POST("/api/v1/saved-reports/preview", { body: definition as ReportDefinition, signal })),
+  });
+}
+
+export function useSaveReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Report saved." },
+    mutationFn: async ({ request, existing }: { request: Schemas["SaveReportRequest"]; existing?: { id: string; version: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/saved-reports/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.version } }, body: request }))
+        : unwrap(await api.POST("/api/v1/saved-reports", { body: request })),
+    // Dashboards carry the reports they show.
+    onSuccess: () => Promise.all(["saved-reports", "dashboards"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
+  });
+}
+
+export function useDeleteReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Report deleted." },
+    mutationFn: async ({ id, version }: { id: string; version: string }) => {
+      const result = await api.DELETE("/api/v1/saved-reports/{id}", { params: { path: { id }, header: { "If-Match": version } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => Promise.all([["saved-reports", "all"], ["dashboards"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  });
+}
+
+/** The roles a report or dashboard can be shared with (needs reports.share). */
+export function useReportRoles({ enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: ["report-roles"],
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/report-roles", { signal })),
+  });
+}
+
+/** Your dashboards and those shared with you (needs reports.read). */
+export function useSavedDashboards() {
+  return useQuery({
+    queryKey: ["dashboards", "all"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/dashboards", { signal })),
+  });
+}
+
+export function useSavedDashboard(id: string) {
+  return useQuery({
+    queryKey: ["dashboards", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/dashboards/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useSaveDashboard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Dashboard saved." },
+    mutationFn: async ({ request, existing }: { request: Schemas["SaveDashboardRequest"]; existing?: { id: string; version: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/dashboards/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.version } }, body: request }))
+        : unwrap(await api.POST("/api/v1/dashboards", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["dashboards"] }),
+  });
+}
+
+export function useDeleteDashboard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Dashboard deleted." },
+    mutationFn: async ({ id, version }: { id: string; version: string }) => {
+      const result = await api.DELETE("/api/v1/dashboards/{id}", { params: { path: { id }, header: { "If-Match": version } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["dashboards", "all"] }),
+  });
+}
+
 export type Announcement = Schemas["AnnouncementDto"];
 export type ManagedAnnouncement = Schemas["ManagedAnnouncementDto"];
 export type SaveAnnouncementRequest = Schemas["SaveAnnouncementRequest"];

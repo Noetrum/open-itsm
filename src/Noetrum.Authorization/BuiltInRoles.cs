@@ -77,6 +77,7 @@ public static class BuiltInRoles
         new(WorkItemsApprove),
         new(PeopleRead),
         new(ReportsRead, Scope.All),
+        new(ReportsShare),
         new(QueuesManage),
         new(SlaManage),
         new(WorkItemsSchedule),

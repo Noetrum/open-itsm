@@ -363,9 +363,9 @@ What people expect of a service desk from the first day, in the order planned.
 
 ### Phase 8: Larger features
 
-Each needs a design of its own before work starts, and the order isn't settled. The report builder is the likely first.
+Each needs a design of its own before work starts, and the order isn't settled.
 
-- **Report and dashboard builder:** reports people put together, save and share, beyond the fixed dashboard.
+- **Report and dashboard builder** (built): reports people put together, save and share, beyond the fixed dashboard.
 - **Visual workflow designer** for approvals, tasks and automation that don't fit a simple list of steps.
 - **CMDB impact map** (built): relationships drawn as a map, showing what an outage or a change affects.
 - **Release management:** releases that group changes, with their plan and state.
