@@ -49,6 +49,10 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Dashboard> Dashboards => Set<Dashboard>();
 
+    public DbSet<Release> Releases => Set<Release>();
+
+    public DbSet<ReleaseChange> ReleaseChanges => Set<ReleaseChange>();
+
     public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
 
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
@@ -289,6 +293,29 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             dashboard.Property(d => d.Version).IsRowVersion();
             dashboard.HasIndex(d => d.OwnerId);
             dashboard.HasIndex(d => d.IsShared);
+        });
+
+        modelBuilder.Entity<Release>(release =>
+        {
+            release.ToTable("releases");
+            release.HasKey(r => r.Id);
+            release.Property(r => r.Id).ValueGeneratedNever();
+            release.Property(r => r.Name).HasMaxLength(Release.NameMaxLength);
+            release.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            release.Property(r => r.Description).HasMaxLength(Release.DescriptionMaxLength);
+            release.Property(r => r.Plan).HasMaxLength(Release.PlanMaxLength);
+            release.Property(r => r.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<ReleaseChange>(change =>
+        {
+            change.ToTable("release_changes");
+            change.HasKey(c => c.Id);
+            change.Property(c => c.Id).ValueGeneratedNever();
+            change.HasIndex(c => c.ReleaseId);
+            change.HasIndex(c => c.WorkItemId).IsUnique();
+            change.HasOne<Release>().WithMany().HasForeignKey(c => c.ReleaseId).OnDelete(DeleteBehavior.Cascade);
+            change.HasOne<WorkItem>().WithMany().HasForeignKey(c => c.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<TimeEntry>(entry =>

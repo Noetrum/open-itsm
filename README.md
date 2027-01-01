@@ -844,6 +844,9 @@ the items they're about.
     items not seen since then, so ones a discovery source stopped reporting can be reviewed and
     retired rather than deleted. Items synced before this was added have no `lastSeenAt` until their
     next sync; items made by people never do.
+- **Releases.** `/api/v1/releases` groups changes, with a plan, a window and a state ([guide](docs/admin/change-approval.md#releases)). Changes are added and
+  removed one at a time (`PUT` and `DELETE /api/v1/releases/{id}/changes/{changeId}`), and `hiddenChanges` counts those the caller can't read.
+  `/api/v1/work-items/{id}/release` has the release a change is in. Reading needs `releases.read`, changes `releases.manage`.
 - **Discovery.** Collectors and device agents need only `cmdb.discover`, and only integrations can use it:
   - `POST /api/v1/discovery/devices` with `{"devices": [{"externalId", "typeKey", "name", "serialNumber", ...}]}` reports up
     to 100 devices as they are now. `typeKey` is a concrete type derived from `hardware`. The other facts are `manufacturer`,

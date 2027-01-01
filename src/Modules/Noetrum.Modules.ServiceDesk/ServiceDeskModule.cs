@@ -73,6 +73,7 @@ public static partial class ServiceDeskModule
         services.TryAddScoped<ReportSharing>();
         services.TryAddScoped<SavedReportService>();
         services.TryAddScoped<DashboardService>();
+        services.TryAddScoped<ReleaseService>();
         services.AddOptions<AlertOptions>()
             .BindConfiguration(AlertOptions.SectionName)
             .Validate(o => o.IsValid(), "Alerts:MaxIncidentsPerHour must be 0 (off) to 1000.")
@@ -322,6 +323,7 @@ public static partial class ServiceDeskModule
             .RequirePermission(CorePermissions.ReportsRead);
 
         MapSavedReports(api);
+        MapReleases(api);
 
         var recurring = api.MapGroup("/recurring-tickets").WithTags("Recurring tickets");
 

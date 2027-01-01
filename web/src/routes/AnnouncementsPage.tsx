@@ -14,7 +14,7 @@ import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
-import { toLocalInput } from "@/forms/localDateTime";
+import { fromLocalInput, toLocalInput } from "@/forms/localDateTime";
 import { HelpLink } from "@/help/HelpLink";
 import { formatDateTime } from "@/lib/dates";
 
@@ -23,11 +23,6 @@ function problemOf(error: Error | null): string | undefined {
   if (error instanceof ApiError && error.status === 412) return "Someone else changed this announcement. Close this form and open it again to see their change.";
   return error.message;
 }
-
-const toInstant = (local: string) => (local === "" ? null : new Date(local).toISOString());
-
-/** Keeps the seconds of a time the form shows only to the minute, unless it was changed. */
-const unlessChanged = (local: string, original: string | null | undefined) => (original && local === toLocalInput(original) ? original : toInstant(local));
 
 function AnnouncementForm({ initial, onDone }: { initial?: ManagedAnnouncement; onDone: () => void }) {
   // The version shown when the form opened: a refetch mustn't pair these values with a newer one.
@@ -51,8 +46,8 @@ function AnnouncementForm({ initial, onDone }: { initial?: ManagedAnnouncement; 
           audience,
           title,
           body: body.trim() === "" ? null : body,
-          showFrom: unlessChanged(from, initial?.showFrom),
-          showUntil: unlessChanged(until, initial?.showUntil),
+          showFrom: fromLocalInput(from, initial?.showFrom),
+          showUntil: fromLocalInput(until, initial?.showUntil),
         },
         existing,
       },

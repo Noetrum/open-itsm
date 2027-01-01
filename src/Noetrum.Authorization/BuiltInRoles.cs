@@ -48,7 +48,8 @@ public static class BuiltInRoles
         new(PeopleRead),
         new(KnowledgeDraft),
         new(CmdbRead),
-        new(CmdbReadHistory));
+        new(CmdbReadHistory),
+        new(ReleasesRead));
 
     public static readonly RoleDefinition TeamLead = Role(
         "team_lead",
@@ -86,7 +87,9 @@ public static class BuiltInRoles
         new(CmdbRead),
         new(CmdbReadHistory),
         new(LicencesRead),
-        new(ContractsRead));
+        new(ContractsRead),
+        new(ReleasesRead),
+        new(ReleasesManage));
 
     public static readonly RoleDefinition ChangeApprover = Role(
         "change_approver",
@@ -196,6 +199,7 @@ public static class BuiltInRoles
         new(CmdbReadHistory),
         new(LicencesRead),
         new(ContractsRead),
+        new(ReleasesRead),
         new(AuditRead));
 
     /// <summary>Break-glass role holding every core permission. Keep assignments rare, time-bound and monitored.</summary>

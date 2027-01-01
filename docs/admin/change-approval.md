@@ -56,3 +56,15 @@ unapproved (fail closed); see [Approver groups](people-and-groups.md#approver-gr
 
 The **Change calendar** shows changes by their planned window and flags overlaps. Anyone who can create work items can raise one there with
 **New change**, or from **New** on the work items page, which lists every type they can create, including your own.
+
+## Releases
+
+A release groups changes that go out together. Open **Changes**, then **Releases**. Each has a status, a planned window and a plan: the
+steps, how it's tested and how to go back.
+
+- Seeing releases needs `releases.read`, which Agents, Team Leads, Service Desk Managers and Auditors have. Creating and changing them needs
+  `releases.manage`, which Service Desk Managers have.
+- A change is in one release at most, and a release has up to 200 changes. Only changes can be added, not other tickets.
+- A release doesn't give access to its changes. Everyone sees the ones they can open, and how many others there are.
+- Changes planned outside the release's window are marked, and so are those still open once it's completed.
+- Moving a release to another status does nothing to its changes: each still needs its own approval. Deleting a release keeps them too.

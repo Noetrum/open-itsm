@@ -22,6 +22,8 @@ mono_crash.*
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+# This one is the release management feature, not build output.
+!web/src/releases/
 
 [Dd]ebug/x64/
 [Dd]ebugPublic/x64/

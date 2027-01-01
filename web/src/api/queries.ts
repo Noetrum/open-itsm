@@ -2188,3 +2188,67 @@ export function useIntakeMessages(outcome: IntakeOutcome | undefined) {
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }
+
+export type Release = Schemas["ReleaseDto"];
+export type SaveReleaseRequest = Schemas["SaveReleaseRequest"];
+
+export function useReleases() {
+  return useQuery({
+    queryKey: ["releases", "list"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/releases", { signal })),
+  });
+}
+
+export function useRelease(id: string) {
+  return useQuery({
+    queryKey: ["releases", "item", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/releases/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+/** The release a change is in, if any. */
+export function useWorkItemRelease(workItemId: string) {
+  return useQuery({
+    queryKey: ["releases", "of", workItemId],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/release", { params: { path: { id: workItemId } }, signal })),
+  });
+}
+
+/** Adds a release, or replaces one. A stale version fails with 412. */
+export function useSaveRelease() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Release saved." },
+    mutationFn: async ({ request, existing }: { request: SaveReleaseRequest; existing?: { id: string; version: string } }) =>
+      existing
+        ? unwrap(await api.PUT("/api/v1/releases/{id}", { params: { path: { id: existing.id }, header: { "If-Match": existing.version } }, body: request }))
+        : unwrap(await api.POST("/api/v1/releases", { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["releases"] }),
+  });
+}
+
+export function useDeleteRelease() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Release deleted." },
+    mutationFn: async ({ id, version }: { id: string; version: string }) => {
+      const result = await api.DELETE("/api/v1/releases/{id}", { params: { path: { id }, header: { "If-Match": version } } });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["releases", "list"] }),
+  });
+}
+
+/** Puts a change in a release, or takes it out. */
+export function useReleaseChange(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Changes updated." },
+    mutationFn: async ({ changeId, add }: { changeId: string; add: boolean }) => {
+      const params = { path: { id, changeId } };
+      const result = add ? await api.PUT("/api/v1/releases/{id}/changes/{changeId}", { params }) : await api.DELETE("/api/v1/releases/{id}/changes/{changeId}", { params });
+      if (!result.response.ok) throw new ApiError(result.response.status, result.error as Problem | undefined);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["releases"] }),
+  });
+}

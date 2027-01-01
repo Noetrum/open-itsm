@@ -11,6 +11,8 @@ export const entityTypes = [
   "servicedesk.recurring_ticket",
   "servicedesk.saved_report",
   "servicedesk.dashboard",
+  "servicedesk.release",
+  "servicedesk.release_change",
   "servicedesk.team_assignment",
   "servicedesk.assignment_pause",
   "servicedesk.work_item_relation",

@@ -19,6 +19,8 @@ import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemAttachments } from "@/workItems/WorkItemAttachments";
 import { WatchingWithoutAccess, WorkItemWatchers } from "@/workItems/WorkItemWatchers";
+import { canReadReleases } from "@/releases/releaseModel";
+import { WorkItemRelease } from "@/releases/WorkItemRelease";
 import { WorkItemTime } from "@/time/WorkItemTime";
 import { WorkItemSurvey } from "@/surveys/WorkItemSurvey";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
@@ -272,6 +274,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           {!portal && <WorkItemTime workItemId={id} />}
           <WorkItemWatchers workItemId={id} portal={portal} />
           {!portal && <WorkItemRelations workItemId={id} coreTypeKey={workItem.coreTypeKey} canEdit={canUpdate} />}
+          {!portal && workItem.coreTypeKey === "change" && canReadReleases(me.data) && <WorkItemRelease workItemId={id} />}
           {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
           {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
           {!portal && permissions.includes("workitems.read_internal") && <WorkItemEscalations item={workItem} canEscalate={capabilities.data?.canEscalate ?? false} />}
