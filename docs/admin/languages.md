@@ -27,6 +27,9 @@ The CMDB, knowledge, reports and the administration pages are still in English, 
 explanations the server gives when it refuses something. What's typed in a search box is the same in every language, such as
 `type:incident` or `assignee:me`.
 
+The Spanish, German and French texts haven't been checked by a fluent speaker yet. Corrections are welcome: see
+[Improving a translation](../../CONTRIBUTING.md#improving-a-translation).
+
 ## Names you can change
 
 Types, statuses, categories and ITIL fields have names that you can change. The ones Noetrum ships with, such as "In progress", are

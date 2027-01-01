@@ -10,6 +10,25 @@ copyright in your work, and there's nothing to sign.
 
 If you're contributing as part of your job, make sure your employer allows it.
 
+## Ways to help without writing C#
+
+- **Test an agent or integration.** Most have never run against the real system. [Help test agents and integrations](docs/TESTING.md) says
+  what's needed and how to do it safely.
+- **Improve a translation.** See below.
+
+### Improving a translation
+
+The Spanish, German and French texts haven't been checked by a fluent speaker yet. Corrections are welcome, however small; if you'd rather
+not open a pull request, open an issue with the text and your suggestion.
+
+- The web app's texts are in `web/src/i18n/es.ts`, `de.ts` and `fr.ts`, after their English text. Change only the translation, and keep
+  placeholders such as `{count}`.
+- Notifications and emails are in `src/Modules/Noetrum.Modules.Notifications/Application/Words/`.
+- Address people formally: *usted*, *Sie*, *vous*. French has a no-break space before `: ; ? ! »` and after `«`.
+- Use one word for one thing. A work item is a *ticket* in all three languages. A configuration item is an *elemento de configuración*,
+  *Konfigurationselement* or *élément de configuration*.
+- To check a change to the web app, run `pnpm typecheck` and `pnpm test` in `web/`.
+
 ## Prerequisites
 
 - .NET SDK 10.0 (pinned in [`global.json`](global.json))
