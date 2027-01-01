@@ -858,6 +858,12 @@ the items they're about.
   - `POST /api/v1/discovery/devices/software` with `{"externalId", "software": [{"name", "version", "publisher"}]}` replaces the list of
     what's installed on one device the caller reported before, up to 10,000 entries. Send all of it each time. People read it at
     `/api/v1/cmdb/items/{id}/software`, and by program at `/api/v1/cmdb/software`, with `cmdb.read`.
+  - `/api/v1/cmdb/licences` records [licences](docs/admin/cmdb.md#software-licences): the software each covers and its purchases. It answers with how many
+    devices they're good for today (`owned`, `null` for any number), how many have the software (`used`) and the `shortfall`. Reading needs
+    `licences.read`, changes `licences.manage` and `If-Match`. A program can be covered by one licence.
+  - `/api/v1/cmdb/suppliers` and `/api/v1/cmdb/agreements` record suppliers, and [contracts and orders](docs/admin/cmdb.md#contracts-and-orders) with the
+    configuration items they're for; `/api/v1/cmdb/items/{id}/agreements` lists an item's. Reading needs `contracts.read`, changes
+    `contracts.manage` and, for updates and deletes, `If-Match`.
 - **Device agents.** Agents share their fleet's integration client, which holds `agents.enrol` and `cmdb.discover`:
   - `POST /api/v1/discovery/agents` with `{"externalId", "name"}` enrols a device. The caller's key must hold `agents.enrol` and
     nothing else. The answer has the device's own key once (`na_<prefix>_<secret>`) and its expiry.

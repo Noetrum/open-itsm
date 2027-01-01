@@ -33,6 +33,13 @@ import {
   CmdbImportPage,
   CiImpactPage,
   CiPage,
+  ContractPage,
+  ContractsPage,
+  NewContractPage,
+  SuppliersPage,
+  LicencePage,
+  LicencesPage,
+  NewLicencePage,
   CmdbPage,
   SoftwareListPage,
   SoftwarePage,
@@ -244,6 +251,39 @@ const softwareListRoute = createRoute({
   component: function SoftwareListRoute() {
     const navigate = softwareListRoute.useNavigate();
     return <SoftwareListPage q={softwareListRoute.useSearch().q ?? ""} onSearch={(q) => void navigate({ search: q ? { q } : {}, replace: true, resetScroll: false })} />;
+  },
+});
+
+const licencesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/licences", component: LicencesPage });
+const newLicenceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/licences/new", component: NewLicencePage });
+
+const licenceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/licences/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb/licences" });
+  },
+  loader: () => LicencePage.preload?.(),
+  component: function LicenceRoute() {
+    const { id } = licenceRoute.useParams();
+    return <LicencePage key={id} id={id} />;
+  },
+});
+
+const contractsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/contracts", component: ContractsPage });
+const newContractRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/contracts/new", component: NewContractPage });
+const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/suppliers", component: SuppliersPage });
+
+const contractRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/contracts/$id",
+  beforeLoad: ({ params }) => {
+    if (!uuidPattern.test(params.id)) throw redirect({ to: "/cmdb/contracts" });
+  },
+  loader: () => ContractPage.preload?.(),
+  component: function ContractRoute() {
+    const { id } = contractRoute.useParams();
+    return <ContractPage key={id} id={id} />;
   },
 });
 
@@ -570,6 +610,13 @@ export const router = createRouter({
     newArticleRoute,
     articleRoute,
     cmdbRoute,
+    contractsRoute,
+    newContractRoute,
+    contractRoute,
+    suppliersRoute,
+    licencesRoute,
+    newLicenceRoute,
+    licenceRoute,
     ciImpactRoute,
     newCiRoute,
     cmdbImportRoute,

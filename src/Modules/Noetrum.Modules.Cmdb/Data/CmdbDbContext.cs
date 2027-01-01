@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Noetrum.Modules.Cmdb.Domain;
 using Noetrum.Persistence;
@@ -34,7 +36,90 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
 
     public DbSet<SoftwareInventory> SoftwareInventories => Set<SoftwareInventory>();
 
+    public DbSet<SoftwareLicence> Licences => Set<SoftwareLicence>();
+
+    public DbSet<LicensedProduct> LicensedProducts => Set<LicensedProduct>();
+
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<Agreement> Agreements => Set<Agreement>();
+
+    public DbSet<AgreementItem> AgreementItems => Set<AgreementItem>();
+
     protected override string Schema => SchemaName;
+
+    private static void ConfigureLicences(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SoftwareLicence>(l =>
+        {
+            l.ToTable("licences");
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Id).ValueGeneratedNever();
+            l.Property(x => x.Name).HasMaxLength(SoftwareLicence.NameMaxLength);
+            l.Property(x => x.Notes).HasMaxLength(SoftwareLicence.NotesMaxLength);
+            l.Property(x => x.Purchases)
+                .HasConversion(v => JsonSerializer.Serialize(v, JsonSerializerOptions.Web), v => JsonSerializer.Deserialize<List<LicencePurchase>>(v, JsonSerializerOptions.Web) ?? new List<LicencePurchase>(),
+                    new ValueComparer<List<LicencePurchase>>((a, b) => a != null && b != null && a.SequenceEqual(b), v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)), v => v.ToList()))
+                .HasColumnType("jsonb");
+            l.Property(x => x.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<LicensedProduct>(p =>
+        {
+            p.ToTable("licensed_products");
+            p.HasKey(x => x.Id);
+            p.Property(x => x.Id).ValueGeneratedNever();
+            p.HasIndex(x => x.TitleId).IsUnique();
+            p.HasIndex(x => x.LicenceId);
+            p.HasOne<SoftwareLicence>().WithMany().HasForeignKey(x => x.LicenceId).OnDelete(DeleteBehavior.Cascade);
+            p.HasOne<SoftwareTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureAgreements(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Supplier>(s =>
+        {
+            s.ToTable("suppliers");
+            s.HasKey(x => x.Id);
+            s.Property(x => x.Id).ValueGeneratedNever();
+            s.Property(x => x.Name).HasMaxLength(Supplier.NameMaxLength);
+            s.Property(x => x.Contact).HasMaxLength(Supplier.ContactMaxLength);
+            s.Property(x => x.Notes).HasMaxLength(Supplier.NotesMaxLength);
+            s.Property(x => x.Version).IsRowVersion();
+            s.HasIndex(x => x.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<Agreement>(a =>
+        {
+            a.ToTable("agreements");
+            a.HasKey(x => x.Id);
+            a.Property(x => x.Id).ValueGeneratedNever();
+            a.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            a.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            a.Property(x => x.AmountPer).HasConversion<string>().HasMaxLength(16);
+            a.Property(x => x.Name).HasMaxLength(Agreement.NameMaxLength);
+            a.Property(x => x.Reference).HasMaxLength(Agreement.ReferenceMaxLength);
+            a.Property(x => x.Notes).HasMaxLength(Agreement.NotesMaxLength);
+            a.Property(x => x.Amount).HasPrecision(18, 2);
+            a.Property(x => x.Currency).HasMaxLength(3);
+            a.Property(x => x.Version).IsRowVersion();
+            a.HasIndex(x => x.SupplierId);
+            a.HasIndex(x => new { x.Status, x.EndsOn });
+            a.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AgreementItem>(l =>
+        {
+            l.ToTable("agreement_items");
+            l.HasKey(x => x.Id);
+            l.Property(x => x.Id).ValueGeneratedNever();
+            l.HasIndex(x => new { x.AgreementId, x.ItemId }).IsUnique();
+            l.HasIndex(x => x.ItemId);
+            l.HasOne<Agreement>().WithMany().HasForeignKey(x => x.AgreementId).OnDelete(DeleteBehavior.Cascade);
+            l.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -182,6 +267,9 @@ public sealed class CmdbDbContext(DbContextOptions<CmdbDbContext> options) : Mod
             i.Property(x => x.Source).HasMaxLength(ConfigurationItem.ExternalSourceMaxLength);
             i.HasOne<ConfigurationItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        ConfigureLicences(modelBuilder);
+        ConfigureAgreements(modelBuilder);
 
         // Search vectors exist only in Postgres; unit tests use the in-memory provider.
         if (Database.IsNpgsql())

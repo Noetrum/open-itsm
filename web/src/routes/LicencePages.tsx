@@ -1,0 +1,428 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { FileBadge } from "lucide-react";
+import { useState } from "react";
+import { ApiError } from "@/api/client";
+import { fieldErrors } from "@/api/problems";
+import { useDeleteLicence, useLicence, useLicences, useMe, useSaveLicence, useSoftwareList, type Licence, type LicencePurchase } from "@/api/queries";
+import { canManageLicences, ownedLabel, summarizeLicence } from "@/cmdb/licenceModel";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirmAction } from "@/components/ui/confirm";
+import { Input, Textarea } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FormRow } from "@/forms/FormRow";
+import { invalidProps } from "@/forms/invalidProps";
+import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
+import { HelpLink } from "@/help/HelpLink";
+import { formatDay } from "@/lib/dates";
+import { useSettled } from "@/lib/useSettled";
+import { SearchBox } from "@/workItems/SearchBox";
+
+const backClass = "text-sm text-muted-foreground underline-offset-4 hover:underline";
+const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
+const maxPurchases = 50;
+
+const back = (
+  <Link to="/cmdb/licences" className={backClass}>
+    ← Licences
+  </Link>
+);
+
+function Standing({ licence }: { licence: Pick<Licence, "owned" | "used" | "shortfall"> }) {
+  const { tone, label } = summarizeLicence(licence);
+  return <Badge tone={tone}>{label}</Badge>;
+}
+
+/** What's owned compared with what's installed. */
+export function LicencesPage() {
+  const licences = useLicences();
+  const canManage = canManageLicences(useMe().data);
+  const [q, setQ] = useState("");
+  const shown = licences.data?.filter((l) => l.name.toLowerCase().includes(q.trim().toLowerCase())) ?? [];
+  const short = licences.data?.filter((l) => l.shortfall > 0).length ?? 0;
+  return (
+    <section className="grid gap-4">
+      <PageHeader
+        back={
+          <Link to="/cmdb" className={backClass}>
+            ← Configuration items
+          </Link>
+        }
+        title={
+          <>
+            Software licences <HelpLink topic="licences" />
+          </>
+        }
+        description="What was bought, compared with the devices that have the software."
+        actions={
+          canManage && (
+            <Link to="/cmdb/licences/new" className={buttonVariants()}>
+              New licence
+            </Link>
+          )
+        }
+      />
+      <SearchBox id="licence-search" initial="" onSearch={setQ} placeholder="Name" />
+      {licences.isPending ? (
+        <Loading />
+      ) : licences.isError ? (
+        <ErrorMessage onRetry={() => void licences.refetch()}>{licences.error.message}</ErrorMessage>
+      ) : shown.length === 0 ? (
+        <EmptyState icon={FileBadge}>{q ? "No licence matches." : "No licences recorded yet."}</EmptyState>
+      ) : (
+        <>
+          {short > 0 && <p className="text-sm">{short === 1 ? "1 licence is" : `${short} licences are`} used on more devices than were paid for.</p>}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Used</TableHead>
+                <TableHead>Owned</TableHead>
+                <TableHead>Standing</TableHead>
+                <TableHead>Next end</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell>
+                    <Link to="/cmdb/licences/$id" params={{ id: l.id }} className={linkClass}>
+                      {l.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="tabular-nums">{l.used}</TableCell>
+                  <TableCell className="tabular-nums">{ownedLabel(l.owned)}</TableCell>
+                  <TableCell>
+                    <Standing licence={l} />
+                  </TableCell>
+                  <TableCell>{l.expiresOn ? formatDay(l.expiresOn) : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
+    </section>
+  );
+}
+
+type Product = Pick<Licence["products"][number], "id" | "name" | "publisher">;
+
+function ProductPicker({ chosen, onChange }: { chosen: readonly Product[]; onChange: (products: readonly Product[]) => void }) {
+  const [text, setText] = useState("");
+  const q = useSettled(text.trim());
+  const software = useSoftwareList(q);
+  const found = q === "" ? [] : (software.data?.pages[0]?.items.filter((s) => !chosen.some((c) => c.id === s.id)).slice(0, 10) ?? []);
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm font-medium">Programs it covers</legend>
+      {chosen.length > 0 && (
+        <ul className="grid gap-1">
+          {chosen.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                {p.name} {p.publisher && <span className="text-xs text-muted-foreground">({p.publisher})</span>}
+              </span>
+              <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => onChange(chosen.filter((c) => c !== p))}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Input aria-label="Find a program" placeholder="Find installed software by name or publisher" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
+      {software.isError && q !== "" && <ErrorMessage onRetry={() => void software.refetch()}>{software.error.message}</ErrorMessage>}
+      {q !== "" && software.isSuccess && found.length === 0 && <p className="text-sm text-muted-foreground">No other installed software matches.</p>}
+      {found.length > 0 && (
+        <ul className="grid gap-1" aria-label="Found software">
+          {found.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                {s.name} <span className="text-xs text-muted-foreground">({[s.publisher, s.devices === 1 ? "1 device" : `${s.devices} devices`].filter(Boolean).join(", ")})</span>
+              </span>
+              <Button size="sm" variant="outline" aria-label={`Add ${s.name}`} onClick={() => onChange([...chosen, s])}>
+                Add
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  );
+}
+
+interface PurchaseRow {
+  key: number;
+  /** Empty for any number of devices. */
+  quantity: string;
+  startsOn: string;
+  expiresOn: string;
+  reference: string;
+}
+
+const toRow = (p: LicencePurchase, key: number): PurchaseRow => ({
+  key,
+  quantity: p.quantity?.toString() ?? "",
+  startsOn: p.startsOn ?? "",
+  expiresOn: p.expiresOn ?? "",
+  reference: p.reference ?? "",
+});
+
+const toPurchase = (r: PurchaseRow): LicencePurchase => ({
+  quantity: r.quantity === "" ? null : Number(r.quantity),
+  startsOn: r.startsOn || null,
+  expiresOn: r.expiresOn || null,
+  reference: r.reference.trim() || null,
+});
+
+function Editor({ start, onDone }: { start?: Licence; onDone: () => void }) {
+  const navigate = useNavigate();
+  const save = useSaveLicence();
+  // The version shown when the form opened: a refetch mustn't pair these values with a newer one.
+  const [existing] = useState(start && { id: start.id, version: start.version });
+  const [name, setName] = useState(start?.name ?? "");
+  const [notes, setNotes] = useState(start?.notes ?? "");
+  const [products, setProducts] = useState<readonly Product[]>(start?.products ?? []);
+  const [rows, setRows] = useState<readonly PurchaseRow[]>(() => (start ? start.purchases.map(toRow) : [toRow({ quantity: 1, startsOn: null, expiresOn: null, reference: null }, 0)]));
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
+
+  const errors = fieldErrors(save.error);
+  const problem =
+    save.error instanceof ApiError && save.error.status === 412
+      ? "Someone else changed this licence. Reload the page to see their change, then save again."
+      : save.error && Object.keys(errors).length === 0
+        ? save.error.message
+        : undefined;
+  const changeRows = (next: readonly PurchaseRow[]) => {
+    setRows(next);
+    setDirty(true);
+  };
+  const changeRow = (row: PurchaseRow, part: Partial<PurchaseRow>) => changeRows(rows.map((r) => (r === row ? { ...r, ...part } : r)));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save.mutate(
+      { request: { name, notes: notes.trim() || null, products: products.map((p) => p.id), purchases: rows.map(toPurchase) }, ...(existing && { existing }) },
+      {
+        onSuccess: (saved) => {
+          setDirty(false);
+          if (existing) onDone();
+          else void navigate({ to: "/cmdb/licences/$id", params: { id: saved.id }, ignoreBlocker: true });
+        },
+      },
+    );
+  };
+
+  return (
+    <section className="mx-auto grid w-full max-w-4xl gap-4">
+      <PageHeader back={back} title={start ? `Edit ${start.name}` : "New licence"} />
+      <Card>
+        <form noValidate aria-label="Licence" className="grid gap-4" onSubmit={submit}>
+          <FormRow id="licence-name" label="Name" required message={errors.name}>
+            <Input
+              id="licence-name"
+              value={name}
+              maxLength={200}
+              onChange={(e) => {
+                setName(e.target.value);
+                setDirty(true);
+              }}
+              {...invalidProps("licence-name", errors.name)}
+            />
+          </FormRow>
+          <ProductPicker
+            chosen={products}
+            onChange={(next) => {
+              setProducts(next);
+              setDirty(true);
+            }}
+          />
+          {errors.products && (
+            <p role="alert" className="text-sm text-destructive">
+              {errors.products}
+            </p>
+          )}
+          <fieldset className="grid gap-3">
+            <legend className="mb-1 text-sm font-medium">Purchases</legend>
+            {rows.map((row, i) => {
+              const at = `purchases[${i}]`;
+              const message = errors[`${at}.quantity`] ?? errors[`${at}.expiresOn`] ?? errors[`${at}.reference`] ?? errors[at];
+              const label = `Purchase ${i + 1}`;
+              return (
+                <div key={row.key} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-[8rem_10rem_10rem_1fr_auto]">
+                  <label className="grid content-start gap-1 text-xs text-muted-foreground">
+                    Devices
+                    <Input aria-label={`${label} devices`} type="number" min={1} placeholder="Any" value={row.quantity} onChange={(e) => changeRow(row, { quantity: e.target.value })} />
+                  </label>
+                  <label className="grid content-start gap-1 text-xs text-muted-foreground">
+                    From
+                    <Input aria-label={`${label} from`} type="date" value={row.startsOn} onChange={(e) => changeRow(row, { startsOn: e.target.value })} />
+                  </label>
+                  <label className="grid content-start gap-1 text-xs text-muted-foreground">
+                    Until
+                    <Input aria-label={`${label} until`} type="date" value={row.expiresOn} onChange={(e) => changeRow(row, { expiresOn: e.target.value })} />
+                  </label>
+                  <label className="grid content-start gap-1 text-xs text-muted-foreground">
+                    Order or agreement
+                    <Input aria-label={`${label} reference`} value={row.reference} maxLength={200} onChange={(e) => changeRow(row, { reference: e.target.value })} />
+                  </label>
+                  <Button size="sm" variant="ghost" className="self-end" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => changeRows(rows.filter((r) => r !== row))}>
+                    Remove
+                  </Button>
+                  {message && (
+                    <p role="alert" className="text-sm text-destructive sm:col-span-full">
+                      {message}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p className="text-xs text-muted-foreground">Leave the number of devices empty for a site licence. Don&apos;t record licence keys here.</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-fit"
+              disabled={rows.length >= maxPurchases}
+              onClick={() => changeRows([...rows, toRow({ quantity: 1, startsOn: null, expiresOn: null, reference: null }, Math.max(-1, ...rows.map((r) => r.key)) + 1)])}
+            >
+              Add a purchase
+            </Button>
+          </fieldset>
+          <FormRow id="licence-notes" label="Notes" message={errors.notes}>
+            <Textarea
+              id="licence-notes"
+              rows={3}
+              value={notes}
+              maxLength={2000}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                setDirty(true);
+              }}
+              {...invalidProps("licence-notes", errors.notes)}
+            />
+          </FormRow>
+          {problem && (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={save.isPending}>
+              {save.isPending ? "Saving…" : "Save licence"}
+            </Button>
+            <Button variant="outline" disabled={save.isPending} onClick={onDone}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </section>
+  );
+}
+
+export function NewLicencePage() {
+  const navigate = useNavigate();
+  return <Editor onDone={() => void navigate({ to: "/cmdb/licences" })} />;
+}
+
+export function LicencePage({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const licence = useLicence(id);
+  const remove = useDeleteLicence();
+  const canManage = canManageLicences(useMe().data);
+  const [editing, setEditing] = useState(false);
+  if (licence.isPending) return <Loading />;
+  if (licence.isError) return <ErrorMessage onRetry={() => void licence.refetch()}>{licence.error.message}</ErrorMessage>;
+  const l = licence.data;
+  if (editing) return <Editor start={l} onDone={() => setEditing(false)} />;
+  const askToDelete = async () => {
+    if (!(await confirmAction({ title: `Delete “${l.name}”?`, description: "Its purchases are deleted with it. The software stays on the devices.", action: "Delete licence" }))) return;
+    remove.mutate({ id: l.id, version: l.version }, { onSuccess: () => void navigate({ to: "/cmdb/licences" }) });
+  };
+  return (
+    <section className="grid gap-4">
+      <PageHeader
+        back={back}
+        title={l.name}
+        actions={
+          canManage && (
+            <>
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
+                Delete
+              </Button>
+            </>
+          )
+        }
+      />
+      {remove.error && <ErrorMessage>{remove.error.message}</ErrorMessage>}
+      <Card className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        <p className="text-sm text-muted-foreground">
+          <span className="block text-2xl font-semibold text-foreground">{l.used}</span> devices use it
+        </p>
+        <p className="text-sm text-muted-foreground">
+          <span className="block text-2xl font-semibold text-foreground">{ownedLabel(l.owned)}</span> owned today
+        </p>
+        <Standing licence={l} />
+      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card className="grid gap-3">
+          <h2 className="font-semibold">Programs it covers</h2>
+          {l.products.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None yet, so nothing is counted.</p>
+          ) : (
+            <ul className="grid gap-1 text-sm">
+              {l.products.map((p) => (
+                <li key={p.id} className="flex justify-between gap-2">
+                  <Link to="/cmdb/software/$id" params={{ id: p.id }} className={linkClass}>
+                    {p.name}
+                  </Link>
+                  <span className="text-muted-foreground">{p.devices === 1 ? "1 device" : `${p.devices} devices`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card className="grid gap-3">
+          <h2 className="font-semibold">Purchases</h2>
+          {l.purchases.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None recorded.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Devices</TableHead>
+                  <TableHead>From</TableHead>
+                  <TableHead>Until</TableHead>
+                  <TableHead>Order or agreement</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {l.purchases.map((p, i) => (
+                  <TableRow key={i}>
+                    <TableCell>{ownedLabel(p.quantity)}</TableCell>
+                    <TableCell>{p.startsOn ? formatDay(p.startsOn) : "—"}</TableCell>
+                    <TableCell>{p.expiresOn ? formatDay(p.expiresOn) : "—"}</TableCell>
+                    <TableCell>{p.reference ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </div>
+      {l.notes && (
+        <Card className="grid gap-2">
+          <h2 className="font-semibold">Notes</h2>
+          <p className="text-sm whitespace-pre-wrap">{l.notes}</p>
+        </Card>
+      )}
+    </section>
+  );
+}

@@ -23,6 +23,133 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.Agreement", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("AmountPer")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasColumnName("amount_per");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("currency")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("notes")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int?>("NoticeDays")
+                        .HasColumnType("int")
+                        .HasColumnName("notice_days");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("reference")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly?>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasColumnName("status");
+
+                    b.Property<byte[]>("SupplierId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agreements");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_agreements_supplier_id");
+
+                    b.HasIndex("Status", "EndsOn")
+                        .HasDatabaseName("ix_agreements_status_ends_on");
+
+                    b.ToTable("agreements", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.AgreementItem", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("AgreementId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("agreement_id");
+
+                    b.Property<byte[]>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agreement_items");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("ix_agreement_items_item_id");
+
+                    b.HasIndex("AgreementId", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agreement_items_agreement_id_item_id");
+
+                    b.ToTable("agreement_items", "cmdb");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.CiCommand", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -422,6 +549,35 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                     b.ToTable("item_sources", "cmdb");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.LicensedProduct", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("LicenceId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("licence_id");
+
+                    b.Property<byte[]>("TitleId")
+                        .IsRequired()
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("title_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_licensed_products");
+
+                    b.HasIndex("LicenceId")
+                        .HasDatabaseName("ix_licensed_products_licence_id");
+
+                    b.HasIndex("TitleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_licensed_products_title_id");
+
+                    b.ToTable("licensed_products", "cmdb");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareInventory", b =>
                 {
                     b.Property<byte[]>("ItemId")
@@ -443,6 +599,51 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         .HasName("pk_software_inventories");
 
                     b.ToTable("software_inventories", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareLicence", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("notes")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Purchases")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("purchases");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_licences");
+
+                    b.ToTable("licences", "cmdb");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareTitle", b =>
@@ -523,6 +724,56 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         .HasDatabaseName("ix_source_precedence_type_key");
 
                     b.ToTable("source_precedence", "cmdb");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.Supplier", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("contact")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name")
+                        .UseCollation("Latin1_General_100_CS_AS_KS_WS_SC");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("notes")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_suppliers");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_suppliers_name");
+
+                    b.ToTable("suppliers", "cmdb");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.WorkItemLink", b =>
@@ -774,6 +1025,33 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.Agreement", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_agreements_suppliers_supplier_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.AgreementItem", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.Agreement", null)
+                        .WithMany()
+                        .HasForeignKey("AgreementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agreement_items_agreements_agreement_id");
+
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_agreement_items_configuration_items_item_id");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.CiRelationship", b =>
                 {
                     b.HasOne("Noetrum.Modules.Cmdb.Domain.ConfigurationItem", null)
@@ -826,6 +1104,23 @@ namespace Noetrum.Migrations.SqlServer.Cmdb.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_item_sources_configuration_items_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.LicensedProduct", b =>
+                {
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.SoftwareLicence", null)
+                        .WithMany()
+                        .HasForeignKey("LicenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_licensed_products_licences_licence_id");
+
+                    b.HasOne("Noetrum.Modules.Cmdb.Domain.SoftwareTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_licensed_products_software_titles_title_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.Cmdb.Domain.SoftwareInventory", b =>

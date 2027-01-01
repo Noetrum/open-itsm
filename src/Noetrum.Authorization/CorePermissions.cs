@@ -38,6 +38,10 @@ public sealed class CorePermissions : IPermissionSource
     public const string CmdbUndoAny = "cmdb.undo_any";
     public const string CmdbReadHistory = "cmdb.read_history";
     public const string CmdbDiscover = "cmdb.discover";
+    public const string LicencesRead = "licences.read";
+    public const string LicencesManage = "licences.manage";
+    public const string ContractsRead = "contracts.read";
+    public const string ContractsManage = "contracts.manage";
     public const string AgentsEnrol = "agents.enrol";
 
     public const string PeopleRead = "people.read";
@@ -100,6 +104,10 @@ public sealed class CorePermissions : IPermissionSource
         new(CmdbUndoAny, "Undo other people's bulk updates of configuration items, not only your own. Also needs cmdb.bulk_update.", IsScoped: false),
         new(CmdbReadHistory, "See who changed which fields of a configuration item, with the old and new values. Also needs cmdb.read.", IsScoped: false),
         new(CmdbDiscover, "Integrations only: report discovered devices, the software on them, and which of them are gone. Gives no access to other configuration items.", IsScoped: false),
+        new(LicencesRead, "See software licences, their purchases, and how many devices use them.", IsScoped: false),
+        new(LicencesManage, "Record, change and delete software licences and their purchases. Also needs licences.read.", IsScoped: false),
+        new(ContractsRead, "See suppliers, and contracts and orders with their amounts.", IsScoped: false),
+        new(ContractsManage, "Record, change and delete suppliers, contracts and orders. Also needs contracts.read.", IsScoped: false),
         new(AgentsEnrol, "Integrations only: enrol device agents, each with a key that reports only its own device. For enrolment keys, which must hold nothing else.", IsScoped: false),
 
         new(PeopleRead, "Look up people in the directory (limited fields).", IsScoped: false),

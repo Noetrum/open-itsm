@@ -8,6 +8,7 @@ import {
   useConfigurationItem,
   useConfigurationItems,
   useCreateConfigurationItem,
+  useItemAgreements,
   useItemWorkItems,
   useListColumns,
   useMe,
@@ -22,12 +23,15 @@ import {
   type ConfigurationItem,
   type RelationshipKind,
 } from "@/api/queries";
+import { AgreementTable } from "@/cmdb/AgreementTable";
+import { canReadContracts } from "@/cmdb/agreementModel";
 import { CiBulkCommands } from "@/cmdb/CiBulkCommands";
 import { CiFields } from "@/cmdb/CiFields";
 import { CiCommands } from "@/cmdb/CiCommands";
 import { CiForm } from "@/cmdb/CiForm";
 import { ciStatuses, staleOptions, toAdvanced, type CiListSearch } from "@/cmdb/ciListSearch";
 import { CiPicker } from "@/cmdb/CiPicker";
+import { canReadLicences } from "@/cmdb/licenceModel";
 import { CiTable } from "@/cmdb/CiTable";
 import { ItemHistory } from "@/cmdb/ItemHistory";
 import { InstalledSoftware } from "@/cmdb/InstalledSoftware";
@@ -129,6 +133,16 @@ export function CmdbPage({ search, onSearchChange }: CmdbPageProps) {
           <Link to="/cmdb/software" className={buttonVariants({ variant: "outline" })}>
             Software
           </Link>
+          {canReadLicences(me.data) && (
+            <Link to="/cmdb/licences" className={buttonVariants({ variant: "outline" })}>
+              Licences
+            </Link>
+          )}
+          {canReadContracts(me.data) && (
+            <Link to="/cmdb/contracts" className={buttonVariants({ variant: "outline" })}>
+              Contracts
+            </Link>
+          )}
           {canManage && (
             <>
               {canBulkUpdate && (
@@ -396,6 +410,19 @@ function LinkedWorkItems({ id }: { id: string }) {
   );
 }
 
+/** Shown only when there are any, to people who may see them. */
+function ItemAgreements({ id }: { id: string }) {
+  const enabled = canReadContracts(useMe().data);
+  const agreements = useItemAgreements(id, { enabled });
+  if (!enabled || agreements.isPending || (agreements.isSuccess && agreements.data.length === 0)) return null;
+  return (
+    <Card className="grid gap-3">
+      <h2 className="font-semibold">Contracts and orders</h2>
+      {agreements.isError ? <ErrorMessage onRetry={() => void agreements.refetch()}>{agreements.error.message}</ErrorMessage> : <AgreementTable agreements={agreements.data} />}
+    </Card>
+  );
+}
+
 export function CiPage({ id }: { id: string }) {
   const me = useMe();
   const types = useCiTypes();
@@ -514,6 +541,7 @@ export function CiPage({ id }: { id: string }) {
         </Card>
       )}
       <Relationships item={current} canManage={canManage} />
+      <ItemAgreements id={id} />
       <InstalledSoftware id={id} />
       <LinkedWorkItems id={id} />
       {canReadCmdbHistory(me.data) && <ItemHistory id={id} fields={type.data?.fields ?? []} />}
