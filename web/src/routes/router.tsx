@@ -47,9 +47,14 @@ import {
   ListColumnsPage,
   SettingsPage,
   AnnouncementsPage,
+  NewDashboardPage,
   NewRecurringTicketPage,
+  NewReportPage,
   RecurringTicketPage,
   RecurringTicketsPage,
+  ReportPage,
+  ReportsPage,
+  SavedDashboardPage,
   AutomaticAssignmentPage,
   NewSlaCalendarPage,
   SlaCalendarPage,
@@ -417,6 +422,34 @@ const recurringTicketRoute = createRoute({
 
 const automaticAssignmentRoute = createRoute({ getParentRoute: () => rootRoute, path: "/automatic-assignment", component: AutomaticAssignmentPage });
 
+const reportsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reports", component: ReportsPage });
+
+const newReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reports/new", component: NewReportPage });
+
+const reportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reports/$id",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => ReportPage.preload?.(),
+  component: function ReportRoute() {
+    const { id } = reportRoute.useParams();
+    return <ReportPage key={id} id={id} />;
+  },
+});
+
+const newDashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dashboards/new", component: NewDashboardPage });
+
+const savedDashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/dashboards/$id",
+  // Fetches the page's code while the route loads, rather than after it renders.
+  loader: () => SavedDashboardPage.preload?.(),
+  component: function SavedDashboardRoute() {
+    const { id } = savedDashboardRoute.useParams();
+    return <SavedDashboardPage key={id} id={id} />;
+  },
+});
+
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage });
 
 const slaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sla", component: SlaPage });
@@ -555,6 +588,11 @@ export const router = createRouter({
   announcementsRoute,
   recurringTicketsRoute,
   newRecurringTicketRoute,
+  reportsRoute,
+  newReportRoute,
+  reportRoute,
+  newDashboardRoute,
+  savedDashboardRoute,
   recurringTicketRoute,
   automaticAssignmentRoute,
     slaRoute,

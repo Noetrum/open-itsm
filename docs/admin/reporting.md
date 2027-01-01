@@ -1,7 +1,39 @@
-# Reports in Excel and Power BI
+# Reports
+
+The **Dashboard** shows fixed figures. People with `reports.read` can also [put their own together](#reports-and-dashboards-you-put-together)
+in the web app, or [use Excel and Power BI](#reports-in-excel-and-power-bi).
+
+## Reports and dashboards you put together
+
+At **Reports**, choose **New report**, then:
+
+- **Show**: the number of tickets, the mean time to resolve, the time spent or the mean rating.
+- **By**: a field such as team or type, or days, weeks or months. Counts can be split by a second field.
+- **Period**: how far back to look, and for counts whether tickets were created or resolved in it.
+- **Which tickets**: the same conditions as in the ticket list.
+
+The preview follows each change. A saved report always shows current figures. **New dashboard** puts up to 12 saved reports on one page.
+
+Only counts can be by assignee. Time to resolve, time spent and ratings never are, so they can't be used to compare people.
+
+A chart shows the 20 largest values of a field and the 5 largest of a split; the rest of a split is added up as **Other**.
+
+### Sharing
+
+Reports and dashboards are private at first. Service Desk Managers and System Administrators (`reports.share`) can share
+theirs with everyone who can see reports, or with some roles.
+
+- Sharing doesn't give access to tickets. Everyone sees figures over only the tickets they can both report on and read, so two
+  people can see different numbers in the same report.
+- **The name, description and conditions are shared as they are.** Keep confidential details out of them.
+- Sharing a dashboard doesn't share the reports on it. People see only those that are shared with them too.
+- Private ones can be changed and deleted only by their owner; shared ones by anyone with `reports.share`. Everyone who sees a report can
+  make a copy of it.
+
+## Reports in Excel and Power BI
 
 Noetrum has a read-only [OData](https://www.odata.org/) feed of work items, for your own reports in Excel, Power BI and other tools that
-read OData v4. The **Dashboard** in the web app needs none of this.
+read OData v4. Reports in the web app need none of this.
 
 The feed's address is `https://<your Noetrum>/api/v1/odata`. It has one table, **WorkItems**, with a row for each ticket:
 number, title, type, status, state, priority, group, assignee, requester, the dates, and the built-in fields such as
@@ -10,7 +42,7 @@ category, impact and resolution code.
 Descriptions, notes, plans and custom fields aren't in it, because reports are often shared more widely than the tickets
 behind them. **It does have titles and people's names**: remove those columns from a report that doesn't need them.
 
-## Set it up
+### Set it up
 
 1. At **Integrations**, register a client for reporting (API key only) and grant it `workitems.read` and nothing else. **It reads
    every ticket**, so give the key only to people who may see them all.
@@ -24,7 +56,7 @@ ask which address the password is for: choose the feed's.
 The password only works at the feed's address. Everywhere else a key is sent as `Authorization: Bearer nk_...`, which
 the feed takes as well. A report published to the Power BI service needs an on-premises data gateway for Basic sign-in.
 
-## Large reports
+### Large reports
 
 Filter early, in the query editor, so Noetrum only sends what the report needs. It handles:
 

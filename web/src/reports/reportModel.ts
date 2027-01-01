@@ -8,11 +8,11 @@ export function formatHours(hours: number | null | undefined): string {
   return `${(hours / 24).toFixed(1)} days`;
 }
 
-/** A round axis maximum at or above `value` (1, 2, 5 × 10ⁿ), so the top gridline reads cleanly. */
+/** A round axis maximum at or above `value` (1, 2, 4, 5, 6, 8 × 10ⁿ), so the top gridline reads cleanly. */
 export function niceMax(value: number): number {
   if (value <= 0) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 5, 10].find((m) => m * magnitude >= value) ?? 10;
+  const step = [1, 2, 4, 5, 6, 8, 10].find((m) => m * magnitude >= value) ?? 10;
   return step * magnitude;
 }
 
