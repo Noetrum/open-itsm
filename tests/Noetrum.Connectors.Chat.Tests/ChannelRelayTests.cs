@@ -112,6 +112,17 @@ public sealed class ChannelRelayTests : IDisposable
     }
 
     [Fact]
+    public async Task Messages_of_a_live_chat_are_left_out()
+    {
+        _channel.Events.Add(ChatEvent.NoteAdded);
+        await RunAsync();
+        Raise("workitem.note_added", "In a chat", new { chatId = Guid.NewGuid() });
+        Raise("workitem.note_added", "A reply", new { chatId = (Guid?)null });
+        Assert.Equal(1, await RunAsync());
+        Assert.EndsWith("A reply", Assert.Single(Posted), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Long_backlogs_are_read_page_by_page()
     {
         await RunAsync();

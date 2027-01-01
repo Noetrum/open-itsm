@@ -29,6 +29,7 @@ export const helpTopics = {
   rules: "configuration.md#rules",
   commands: "configuration.md#commands",
   metadataPackage: "configuration.md#moving-configuration-between-environments",
+  liveChat: "live-chat.md",
   automaticAssignment: "people-and-groups.md#automatic-assignment",
   recurringTickets: "automation.md#recurring-tickets",
   announcements: "email-and-alerts.md#service-announcements",

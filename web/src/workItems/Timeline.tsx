@@ -91,7 +91,7 @@ function Entry({ entry, fields, coreFields }: { entry: TimelineEntry } & Labels)
         <div className={internal ? "rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-700/60 dark:bg-amber-950/40" : "rounded-md border border-border bg-background p-3 shadow-xs"}>
         <div className="mb-1 flex flex-wrap items-center gap-2 text-sm">
           {who}
-          <span className="text-muted-foreground">{internal ? "added an internal note" : "replied"}</span>
+          <span className="text-muted-foreground">{internal ? "added an internal note" : entry.note.chatId ? "said in a live chat" : "replied"}</span>
           <span className="ml-auto text-xs text-muted-foreground">{when}</span>
         </div>
         {/* Rendered as text: note bodies are never interpreted as HTML or markdown. */}

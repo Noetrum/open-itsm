@@ -5,7 +5,7 @@ import { AutomaticAssignmentPage } from "@/routes/AutomaticAssignmentPage";
 import { MyAssignmentPause } from "./MyAssignmentPause";
 import { startOfDayIn } from "./startOfDay";
 
-const { change, pause, save, state } = vi.hoisted(() => ({ change: vi.fn(), pause: vi.fn(), save: vi.fn(), state: { mine: { isPaused: false, until: null as string | null } } }));
+const { change, pause, save, setChat, state } = vi.hoisted(() => ({ change: vi.fn(), pause: vi.fn(), save: vi.fn(), setChat: vi.fn(), state: { mine: { isPaused: false, until: null as string | null } } }));
 
 const member = (personId: string, displayName: string, canWork: boolean, isPaused: boolean) => ({ personId, displayName, canWork, pause: { isPaused, until: null }, openItems: 2 });
 
@@ -15,6 +15,8 @@ vi.mock("@/api/queries", () => ({
   useGroups: () => ({ data: [{ id: "g-1", name: "Network" }, { id: "g-2", name: "Desk" }], error: null }),
   useAutomaticAssignment: () => ({ data: [{ group: { id: "g-1" }, mode: "InTurn" }], error: null }),
   useSetAutomaticAssignment: () => ({ mutate: save, isPending: false, error: null }),
+  useChatTeams: () => ({ data: [{ id: "g-2" }], error: null }),
+  useSetChatTeam: () => ({ mutate: setChat, isPending: false, error: null }),
   useAssignmentMembers: () => ({ isPending: false, isError: false, data: [member("p-1", "Ann", true, false), member("p-2", "Bo", true, true), member("p-3", "Cy", false, false)] }),
   usePauseAssignment: () => ({ mutate: pause, isPending: false, error: null }),
 }));
@@ -52,6 +54,10 @@ describe("AutomaticAssignmentPage", () => {
     expect(screen.getByLabelText("Assign Network's tickets")).toHaveDisplayValue("In turn");
     await userEvent.selectOptions(screen.getByLabelText("Assign Desk's tickets"), "LeastOpen");
     expect(save).toHaveBeenLastCalledWith({ groupId: "g-2", mode: "LeastOpen" });
+
+    expect(screen.getByRole("checkbox", { name: "Live chat with Desk" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Live chat with Network" }));
+    expect(setChat).toHaveBeenCalledWith({ groupId: "g-1", isOn: true });
 
     await userEvent.click(screen.getByRole("button", { name: "Members of Network" }));
     expect(screen.getByText("Can't work on tickets")).toBeInTheDocument();

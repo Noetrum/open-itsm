@@ -25,7 +25,7 @@ Built-in roles can't be changed. To adjust one, clone it into a custom role.
 | Role | Key | For | Privileged |
 | --- | --- | --- | --- |
 | Self-Service User | `self_service` | Everyone: raise requests, follow and comment on their own tickets, read knowledge | |
-| Agent | `agent` | Work tickets assigned to them or their groups, and [escalate them](jira-connector.md); draft knowledge; read the CMDB and its history; see [releases](change-approval.md#releases) | |
+| Agent | `agent` | Work tickets assigned to them or their groups, [escalate them](jira-connector.md) and answer [live chats](live-chat.md); draft knowledge; read the CMDB and its history; see [releases](change-approval.md#releases) | |
 | Team Lead | `team_lead` | Agent, plus assigning within their groups, group reports, approving, [bulk updates](configuration.md#commands) | |
 | Service Desk Manager | `service_desk_manager` | All tickets, queues and SLAs, reports and [sharing them](reporting.md#sharing), bulk updates, [releases](change-approval.md#releases); sees software licences and contracts | |
 | Change Approver | `change_approver` | Decide approvals they're named on (such as CAB members); no other ticket access | |

@@ -373,7 +373,7 @@ Each needs a design of its own before work starts, and the order isn't settled.
 - **Contracts and purchasing** (built): suppliers, contracts and orders, linked to configuration items.
 - **Translations** of the web app, the portal and notifications.
 - **Mobile app** for agents, approvers and requesters.
-- **Live chat** between requesters and agents, kept on the ticket.
+- **Live chat** (built) between requesters and agents, kept on the ticket.
 
 ### Phase 9: Importers from other ITSM tools
 

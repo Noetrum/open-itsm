@@ -13,6 +13,7 @@ in each admin page's header).
 | [Types, fields and rules](configuration.md) | Work item and CI types, fields, value lists, lifecycles, rules, commands, configuration packages |
 | [Service levels](service-levels.md) | Business-hours calendars and SLA policies |
 | [Service catalog](service-catalog.md) | What people can request, the questions asked, approval of requests |
+| [Live chat](live-chat.md) | Letting requesters talk with the team about their ticket |
 | [Change approval](change-approval.md) | Approval policies, stages, reminders and expiry |
 | [Automation](automation.md) | After-save and scheduled rules, the run log, safety limits |
 | [Configuration management (CMDB)](cmdb.md) | Configuration items, relationships, import, identification rules, source precedence |

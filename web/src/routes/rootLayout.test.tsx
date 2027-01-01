@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { RootLayout } from "./RootLayout";
 
-const state = vi.hoisted(() => ({ permissions: [] as string[], scope: "All", approvals: 0 }));
+const state = vi.hoisted(() => ({ permissions: [] as string[], scope: "All", approvals: 0, chats: undefined as object | undefined }));
 vi.mock("@/auth/authContext", () => ({ useAuth: () => ({ state: { status: "signedIn", user: { profile: { name: "Ada" } } }, signIn: vi.fn(), signOut: vi.fn() }) }));
 vi.mock("@/assignment/MyAssignmentPause", () => ({ MyAssignmentPause: () => null }));
 vi.mock("@/theme/ThemeSelect", () => ({ ThemeSelect: () => null }));
@@ -12,8 +12,23 @@ vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: state.permissions.map((permission) => ({ permission, scopes: [state.scope] })) } }),
   useCurrentAnnouncements: () => ({ data: [] }),
   useMyApprovals: () => ({ data: Array.from({ length: state.approvals }, () => ({})) }),
+  useMyChats: () => ({ data: state.chats }),
+  useChatAvailability: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+  markChatSeen: vi.fn(),
   useUnreadNotificationCount: () => ({ data: 0 }),
 }));
+
+it("links to chats, with how many want attention, once live chat is on", async () => {
+  state.permissions = ["workitems.read", "workitems.chat"];
+  const { unmount } = renderWithRouter(<RootLayout />);
+  await screen.findByRole("link", { name: "Work items" });
+  expect(screen.queryByRole("link", { name: /^Chats/ })).not.toBeInTheDocument();
+  unmount();
+  state.chats = { isEnabled: true, availableUntil: null, items: [{ hasUnseen: true, status: "Waiting" }, { hasUnseen: false, status: "Active" }] };
+  renderWithRouter(<RootLayout />);
+  expect(await screen.findByRole("link", { name: /^Chats/ })).toHaveTextContent("1");
+  state.chats = undefined;
+});
 
 describe("the admin menu", () => {
   it("lists only the pages someone may use, grouped, and folds away", async () => {

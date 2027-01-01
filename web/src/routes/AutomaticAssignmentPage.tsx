@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAssignmentMembers, useAutomaticAssignment, useGroups, usePauseAssignment, useSetAutomaticAssignment, type AssignmentMode, type TeamMember } from "@/api/queries";
+import { useAssignmentMembers, useAutomaticAssignment, useChatTeams, useGroups, usePauseAssignment, useSetAutomaticAssignment, useSetChatTeam, type AssignmentMode, type TeamMember } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
@@ -67,8 +67,10 @@ export function AutomaticAssignmentPage() {
   const groups = useGroups();
   const teams = useAutomaticAssignment();
   const save = useSetAutomaticAssignment();
+  const chatTeams = useChatTeams();
+  const setChat = useSetChatTeam();
   const [open, setOpen] = useState<string | null>(null);
-  const failed = groups.error ?? teams.error;
+  const failed = groups.error ?? teams.error ?? chatTeams.error;
   const modeOf = (id: string) => teams.data?.find((t) => t.group.id === id)?.mode ?? "Off";
 
   return (
@@ -81,14 +83,14 @@ export function AutomaticAssignmentPage() {
           Gives tickets that reach a team without an assignee to one of its members. People can pause this for themselves in the account menu.
         </p>
       </div>
-      {save.error && (
+      {(save.error ?? setChat.error) && (
         <p role="alert" className="text-sm text-destructive">
-          {save.error.message}
+          {(save.error ?? setChat.error)?.message}
         </p>
       )}
       {failed ? (
-        <ErrorMessage onRetry={() => void Promise.all([groups.refetch(), teams.refetch()])}>{failed.message}</ErrorMessage>
-      ) : !groups.data || !teams.data ? (
+        <ErrorMessage onRetry={() => void Promise.all([groups.refetch(), teams.refetch(), chatTeams.refetch()])}>{failed.message}</ErrorMessage>
+      ) : !groups.data || !teams.data || !chatTeams.data ? (
         <Loading />
       ) : (
         <Table>
@@ -96,6 +98,9 @@ export function AutomaticAssignmentPage() {
             <TableRow>
               <TableHead>Team</TableHead>
               <TableHead>New tickets go to members</TableHead>
+              <TableHead>
+                Live chat <HelpLink topic="liveChat" />
+              </TableHead>
               <TableHead>
                 <span className="sr-only">Members</span>
               </TableHead>
@@ -120,6 +125,16 @@ export function AutomaticAssignmentPage() {
                     ))}
                   </Select>
                   {open === g.id && <Members groupId={g.id} />}
+                </TableCell>
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    aria-label={`Live chat with ${g.name}`}
+                    checked={chatTeams.data.some((t) => t.id === g.id)}
+                    disabled={setChat.isPending}
+                    onChange={(e) => setChat.mutate({ groupId: g.id, isOn: e.target.checked })}
+                  />
                 </TableCell>
                 <TableCell>
                   <Button size="sm" variant="outline" aria-expanded={open === g.id} aria-label={`Members of ${g.name}`} onClick={() => setOpen(open === g.id ? null : g.id)}>

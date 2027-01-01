@@ -31,6 +31,7 @@ instances). Where several instances run the same worker, each piece of work is c
 | Outbox dispatcher | `Outbox__Enabled` | Delivers internal events (notifications, automation, SLA, the event feed) after each save |
 | Automation scheduler | `Automation__RunScheduler` | Runs scheduled rules |
 | Recurring tickets | `RecurringTickets__RunScheduler` | Creates tickets on their schedule |
+| Live chat | `LiveChat__RunSweeper` | Ends chats nobody answered or someone left |
 | SLA worker | `Sla__RunWorker` | Raises SLA warnings and breaches |
 | Approval reminders | `Approvals__RunReminders` | Reminds approvers and expires stale approvals |
 | Expiry reminders | `Cmdb__RunExpiryReminders` | Reminds owners before certificates, warranties and support run out |

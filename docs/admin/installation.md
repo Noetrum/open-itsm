@@ -143,6 +143,9 @@ People with `system.manage` can change some limits and choices under **Admin →
 | Megabytes per attachment | `attachments.max_megabytes` | 10 | 1 to 25 |
 | Attachments per work item | `attachments.max_per_item` | 20 | 0 (off) to 200 |
 | [Watchers who can't open the ticket](email-and-alerts.md#outgoing-email) | `watchers.allow_without_access` | Off (0) | Off (0) or on (1) |
+| [Live chat](live-chat.md) | `chat.enabled` | Off (0) | Off (0) or on (1) |
+| [Minutes to answer a chat](live-chat.md#limits) | `chat.minutes_to_answer` | 5 | 1 to 60 |
+| [Chats per person](live-chat.md#limits) | `chat.max_per_agent` | 3 | 1 to 10 |
 | [Days to rate a resolved ticket](email-and-alerts.md#satisfaction-ratings) | `surveys.days_to_answer` | 14 | 0 (off) to 90 |
 | Incidents per alert per hour | `alerts.max_incidents_per_hour` | `Alerts__MaxIncidentsPerHour`, or 3 | 0 (off) to 1,000 |
 
@@ -213,6 +216,8 @@ See [Identity and sign-in](identity.md) for how these fit together.
 | `Automation__SchedulerPollInterval` | `00:01:00` | How often due scheduled rules are looked for |
 | `RecurringTickets__RunScheduler` | `true` | Create [recurring tickets](automation.md#recurring-tickets) from this process |
 | `RecurringTickets__PollInterval` | `00:01:00` | How often due recurring tickets are looked for |
+| `LiveChat__RunSweeper` | `true` | End [live chats](live-chat.md) that nobody answered or someone left, from this process |
+| `LiveChat__PollInterval` | `00:00:15` | How often those are looked for |
 | `Automation__MaxScheduledItemsPerRun` | `100` | Work items one scheduled run acts on |
 | `Automation__MaxScheduledCandidates` | `1000` | Matching items one scheduled run looks at |
 
