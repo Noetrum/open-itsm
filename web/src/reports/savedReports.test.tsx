@@ -6,7 +6,7 @@ import { NewReportPage, ReportPage } from "@/routes/ReportPage";
 import { SavedDashboardPage } from "@/routes/SavedDashboardPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { ReportChart } from "./ReportChart";
-import { axisMax, describeReport, fits, newReport, settle } from "./savedReportModel";
+import { axisMax, categoryColors, describeReport, slicesOf, fits, newReport, settle } from "./savedReportModel";
 
 const { saveReport, saveDashboard, state } = vi.hoisted(() => ({
   saveReport: vi.fn<(change: { request: { name: string; definition: ReportDefinition }; existing?: object }, options?: { onSuccess: (saved: { id: string }) => void }) => void>(),
@@ -86,13 +86,69 @@ describe("settle", () => {
     expect(settle({ ...newReport, days: 365, interval: "Day" }).interval).toBe("Week");
   });
   it("turns lines into bars when it's no longer over time", () => expect(settle({ ...newReport, form: "Lines" }).form).toBe("Bars"));
+  it("turns a chart into bars when its form no longer makes sense", () => {
+    const pie = settle({ ...newReport, form: "Pie" });
+    expect(pie.form).toBe("Pie");
+    expect(settle({ ...pie, splitBy: "priority" }).form).toBe("Bars");
+    expect(settle({ ...pie, measure: "Rating" }).form).toBe("Bars");
+    expect(settle({ ...pie, interval: "Week" }).form).toBe("Bars");
+    expect(settle({ ...newReport, form: "Columns", splitBy: "priority" }).form).toBe("Columns");
+    expect(settle({ ...newReport, form: "Columns", interval: "Week" }).form).toBe("Bars");
+  });
   it("knows what fits", () => expect([fits(90, "Day"), fits(365, "Week"), fits(730, "Week")]).toEqual([false, true, false]));
 });
 
 it("puts a report in words", () => expect(describeReport({ ...newReport, splitBy: "priority" })).toBe("Number of tickets by team and priority, last 30 days"));
 it("always shows ratings out of five", () => expect(axisMax("Rating", 2)).toBe(5));
 
+const countsBy = (counts: Record<string, number>, other = 0, none = 0) =>
+  ({
+    ...figures,
+    total: Object.values(counts).reduce((a, b) => a + b, other + none),
+    categories: [
+      ...Object.keys(counts).map((key) => ({ key, label: key, isOther: false, filter: null })),
+      { key: null, label: "No group", isOther: false, filter: null },
+      { key: null, label: "Other", isOther: true, filter: null },
+    ],
+    series: [series("Tickets", [...Object.values(counts), none, other])],
+  }) as unknown as ReportFigures;
+const ten = { a: 1, b: 20, c: 30, d: 40, e: 50, f: 60, g: 70, h: 80, i: 90, j: 2 };
+
+describe("chart colors", () => {
+  it("go to the largest values, in reading order, and no two share one", () => {
+    const colors = categoryColors(countsBy(ten, 5, 5), "assignmentGroupId").map((c) => c.bg);
+    expect(colors.slice(1, 9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `bg-series-${n}`));
+    expect([colors[0], colors[9]]).toEqual([colors[11], colors[11]]);
+    expect(colors[10]).not.toBe(colors[11]);
+  });
+
+  it("stay the same for a priority or state, whatever else is shown", () => {
+    expect(categoryColors(countsBy({ "1": 1, "3": 5 }), "priority").slice(0, 2).map((c) => c.bg)).toEqual(["bg-rank-1", "bg-rank-3"]);
+    expect(categoryColors(countsBy({ Pending: 5 }), "stateCategory")[0]?.bg).toBe("bg-series-3");
+  });
+
+  it("put what has none in one slice, and the slices make a whole", () => {
+    const slices = slicesOf(countsBy(ten, 5, 0), "assignmentGroupId");
+    expect(slices).toHaveLength(9);
+    expect(slices.at(-1)).toMatchObject({ value: 8, category: { label: "Other", filter: null } });
+    expect(slices.reduce((sum, s) => sum + s.share, 0)).toBeCloseTo(1);
+  });
+});
+
 describe("ReportChart", () => {
+  it("shows a pie with each value's figure and share", async () => {
+    await renderWithRouter(<ReportChart label="By team" definition={{ ...newReport, form: "Pie" }} figures={figures} />);
+    expect(await screen.findByRole("img", { name: "By team" })).toBeVisible();
+    expect(within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem").map((i) => i.textContent)).toEqual(["Operations1280%", "Network320%"]);
+    await userEvent.click(screen.getByRole("button", { name: "Show table" }));
+    expect(screen.getByRole("row", { name: /Operations/ })).toBeVisible();
+  });
+
+  it("shows vertical bars with their names and figures", async () => {
+    await renderWithRouter(<ReportChart label="By team" definition={{ ...newReport, form: "Columns" }} figures={figures} />);
+    expect((await screen.findAllByRole("listitem")).map((i) => i.textContent)).toEqual(["12Operations", "3Network"]);
+  });
+
   it("names each series and switches to a table with totals", async () => {
     const split = { ...figures, series: [series("High", [8, 1]), series("Other", [4, 2], true)] } as unknown as ReportFigures;
     await renderWithRouter(<ReportChart label="By team" definition={{ ...newReport, splitBy: "priority" }} figures={split} />);
@@ -117,6 +173,7 @@ describe("the report editor", () => {
   it("offers only choices that go together, and saves them", async () => {
     await renderWithRouter(<NewReportPage />);
     await userEvent.type(await screen.findByLabelText(/^Name/), "Ratings");
+    expect(within(screen.getByLabelText("As")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Horizontal bars", "Vertical bars", "Pie", "Table"]);
     await userEvent.selectOptions(screen.getByLabelText("By"), "Assignee");
     await userEvent.selectOptions(screen.getByLabelText("Show"), "Mean rating");
     expect(within(screen.getByLabelText("By")).queryByRole("option", { name: "Assignee" })).not.toBeInTheDocument();

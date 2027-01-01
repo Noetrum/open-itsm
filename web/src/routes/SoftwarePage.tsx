@@ -1,4 +1,4 @@
-import { ciStatusName } from "@/workItems/fieldCatalog";
+import { CiStatusBadge } from "@/cmdb/CiStatusBadge";
 import { Link } from "@tanstack/react-router";
 import { AppWindow } from "lucide-react";
 import { useState } from "react";
@@ -151,7 +151,9 @@ export function SoftwarePage({ id }: { id: string }) {
                     </Link>
                   </TableCell>
                   <TableCell>{typeName(d.typeKey)}</TableCell>
-                  <TableCell>{ciStatusName(d.status)}</TableCell>
+                  <TableCell>
+                    <CiStatusBadge status={d.status} />
+                  </TableCell>
                   <TableCell>{d.version ?? "—"}</TableCell>
                   <TableCell>{dateFormat.format(new Date(d.firstSeenAt))}</TableCell>
                 </TableRow>

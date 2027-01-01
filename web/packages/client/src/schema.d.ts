@@ -6079,7 +6079,7 @@ export interface components {
             leftOut: number;
         };
         /** @enum {unknown} */
-        ReportForm: "Bars" | "Lines" | "Number" | "Table";
+        ReportForm: "Bars" | "Lines" | "Number" | "Table" | "Columns" | "Pie";
         /** @enum {unknown} */
         ReportInterval: "Day" | "Week" | "Month";
         ReportIssueRequest: {

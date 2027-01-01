@@ -1,4 +1,4 @@
-import { ciStatusName } from "@/workItems/fieldCatalog";
+import { CiStatusBadge } from "./CiStatusBadge";
 import { useMemo } from "react";
 import type { ConfigurationItem } from "@/api/queries";
 import { Detail, DetailList } from "@/components/ui/details";
@@ -29,7 +29,9 @@ export function CiFields({ item, type, showSources }: { item: ConfigurationItem;
   return (
     <DetailList className="sm:grid-cols-2">
       <Detail label={t("Name")}>{item.name}</Detail>
-      <Detail label={t("Status")}>{ciStatusName(item.status)}</Detail>
+      <Detail label={t("Status")}>
+        <CiStatusBadge status={item.status} />
+      </Detail>
       <Detail label={t("Support group")}>{item.ownerGroup?.name ?? notSet}</Detail>
       <Detail label={t("Description")} wide>
         {item.description || notSet}

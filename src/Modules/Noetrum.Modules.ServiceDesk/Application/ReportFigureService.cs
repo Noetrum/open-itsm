@@ -56,6 +56,9 @@ public sealed partial class ReportFigureService(
         _ => [Team, "priority", "typeKey"],
     };
 
+    /// <summary>Whether the figures of each group make up the total. Means don't.</summary>
+    private static bool AddsUp(ReportMeasure measure) => measure is ReportMeasure.Tickets or ReportMeasure.TimeSpent;
+
     private sealed record Period(DateOnly? From, DateOnly To, DateTimeOffset? Start, TimeZoneInfo Zone);
 
     private sealed record Bucket(DateOnly First, DateOnly Next);
@@ -127,6 +130,14 @@ public sealed partial class ReportFigureService(
         else if (report.Form == ReportForm.Lines && report.Interval is null)
         {
             errors["definition.form"] = ["Lines are for figures over time."];
+        }
+        else if (report.Form == ReportForm.Columns && report.Interval is not null)
+        {
+            errors["definition.form"] = ["Columns are for figures by field. Use bars over time."];
+        }
+        else if (report.Form == ReportForm.Pie && (report.Interval is not null || report.SplitBy is not null || !AddsUp(report.Measure)))
+        {
+            errors["definition.form"] = ["A pie shows the parts of a whole: the number of tickets or the time spent, by one field."];
         }
 
         return errors;

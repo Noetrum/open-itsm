@@ -38,10 +38,17 @@ public enum ReportInterval
 [JsonConverter(typeof(JsonStringEnumConverter<ReportForm>))]
 public enum ReportForm
 {
+    /// <summary>A bar for each value of a field, or upright ones over time.</summary>
     Bars,
     Lines,
     Number,
     Table,
+
+    /// <summary>An upright bar for each value of a field.</summary>
+    Columns,
+
+    /// <summary>The share of each value of a field, for measures that add up.</summary>
+    Pie,
 }
 
 /// <summary>What a report counts and how it's shown. It holds no figures: those are worked out for whoever opens it, over what they can see.</summary>

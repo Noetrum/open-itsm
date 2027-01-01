@@ -152,6 +152,10 @@ public sealed class SavedReportsTests : IClassFixture<PostgresFixture>, IDisposa
             (fine with { Form = ReportForm.Number }, "definition.form"),
             (fine with { Form = ReportForm.Lines }, "definition.form"),
             (fine with { GroupBy = null }, "definition.form"),
+            (Count("true", interval: ReportInterval.Week, days: 30) with { Form = ReportForm.Columns }, "definition.form"),
+            (Count("true", interval: ReportInterval.Week, days: 30) with { Form = ReportForm.Pie }, "definition.form"),
+            (fine with { Form = ReportForm.Pie, SplitBy = "typeKey" }, "definition.form"),
+            (fine with { Form = ReportForm.Pie, Measure = ReportMeasure.Rating }, "definition.form"),
             (fine with { SplitBy = "priority" }, "definition.splitBy"),
             (fine with { Days = 0 }, "definition.days"),
             (Count("true", interval: ReportInterval.Day), "definition.days"),
@@ -167,6 +171,9 @@ public sealed class SavedReportsTests : IClassFixture<PostgresFixture>, IDisposa
         }
 
         await RunAsync(Manager, fine with { Filter = assignee });
+        await RunAsync(Manager, fine with { Form = ReportForm.Columns, SplitBy = "typeKey" });
+        await RunAsync(Manager, fine with { Form = ReportForm.Pie });
+        await RunAsync(Manager, fine with { Form = ReportForm.Pie, Measure = ReportMeasure.TimeSpent, GroupBy = "typeKey" });
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync($"{Reports}/preview", fine)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.GetAsync(Reports)).StatusCode);
     }

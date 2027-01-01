@@ -16,6 +16,18 @@ export function statusTone(stateCategory: string): BadgeTone {
   }
 }
 
+/** An item in use is fine; one that's off needs a look, unless it's gone for good. */
+export function ciStatusTone(status: string): BadgeTone {
+  switch (status) {
+    case "Active":
+      return "success";
+    case "Inactive":
+      return "warning";
+    default:
+      return "neutral";
+  }
+}
+
 /** Priority 1 is the most urgent; unknown values stay neutral. */
 export function priorityTone(priority: number): BadgeTone {
   return (["danger", "caution", "warning", "info", "neutral"] as const)[priority - 1] ?? "neutral";

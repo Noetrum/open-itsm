@@ -1226,7 +1226,8 @@ People with `reports.read` can put reports together and save them ([guide](docs/
 
 - `/api/v1/saved-reports` lists, creates, updates and deletes them; updates and deletes need `If-Match`. A definition has a `measure`
   (`Tickets`, `HoursToResolve`, `TimeSpent`, `Rating`), a `filter` ([JSON Logic](#filters)), the last `days` (or `null`), `groupBy` or `interval`
-  (`Day`, `Week`, `Month`), `splitBy` and a `form`.
+  (`Day`, `Week`, `Month`), `splitBy` and a `form`: `Bars`, `Columns` (by field), `Pie` (by field, for `Tickets` and `TimeSpent` without
+  `splitBy`), `Lines` (over time), `Table` or `Number`.
 - `GET /api/v1/saved-reports/{id}/figures` works out its figures, and `POST /api/v1/saved-reports/preview` those of an unsaved definition.
 - Figures cover only the tickets within both the caller's `reports.read` and `workitems.read` scopes, whoever owns the report.
 - `/api/v1/dashboards` has ordered sets of up to 12 reports. A report the caller can't see is a tile without a `report`.
