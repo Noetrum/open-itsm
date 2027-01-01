@@ -356,6 +356,7 @@ What people expect of a service desk from the first day, in the order planned.
 - **Automatic assignment** (built) within a team, in turn or by open work.
 - **Recurring tickets** (built) on a schedule, such as monthly checks.
 - **Time tracking** (built) on tickets, with totals for reporting.
+- **All fields on a configuration item's page:** it shows every field its edit page has, also those without a value.
 - **Undo for bulk updates** of tickets and configuration items. Each run is kept as one transaction, with the values it
   replaced. People with the bulk update permission can undo their own, and administrators anyone's. Values that
   have changed again since are left as they are and listed as skipped. Saved commands run on many items can be undone too.
