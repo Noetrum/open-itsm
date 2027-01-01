@@ -36,6 +36,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Watcher> Watchers => Set<Watcher>();
 
+    public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
+
     public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
 
     public DbSet<ApprovalPolicy> ApprovalPolicies => Set<ApprovalPolicy>();
@@ -188,6 +190,17 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             watcher.HasIndex(w => new { w.WorkItemId, w.PersonId }).IsUnique();
             watcher.HasIndex(w => new { w.PersonId, w.WorkItemId });
             watcher.HasOne<WorkItem>().WithMany().HasForeignKey(w => w.WorkItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SurveyAnswer>(answer =>
+        {
+            answer.ToTable("survey_answers");
+            answer.HasKey(a => a.Id);
+            answer.Property(a => a.Id).ValueGeneratedNever();
+            answer.Property(a => a.Comment).HasMaxLength(SurveyAnswer.CommentMaxLength);
+            answer.HasIndex(a => a.WorkItemId).IsUnique();
+            answer.HasIndex(a => a.AnsweredAt);
+            answer.HasOne<WorkItem>().WithMany().HasForeignKey(a => a.WorkItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AttachmentContent>(content =>

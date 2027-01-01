@@ -25,6 +25,11 @@ public sealed record ReportDay(DateOnly Date, int Created, int Resolved);
 /// <param name="AttainmentPercent">Met in time out of those decided (met in time or missed); null when none are.</param>
 public sealed record ReportSla(string Timer, int MetInTime, int Missed, int InProgress, int Overdue, double? AttainmentPercent);
 
+/// <summary>How requesters rated the way their items were handled.</summary>
+/// <param name="Average">The mean score, 1 (very dissatisfied) to 5 (very satisfied); null without answers.</param>
+/// <param name="Scores">Answers by score, every score from 1 to 5.</param>
+public sealed record ReportSatisfaction(int Answers, double? Average, IReadOnlyList<ReportCount> Scores);
+
 /// <summary>Counts over the work items the caller may report on (their <c>reports.read</c> scope).</summary>
 /// <param name="Open">Items not resolved or closed.</param>
 /// <param name="OpenByState">Open items by state category (New, Open, Pending).</param>
@@ -34,6 +39,7 @@ public sealed record ReportSla(string Timer, int MetInTime, int Missed, int InPr
 /// <param name="MeanOpenAgeHours">Average age in hours of the open items; null if none.</param>
 /// <param name="Sla">SLA results of the items created in the window; null when there are too many to count.</param>
 /// <param name="OpenSla">SLA state of the open items (how many are overdue); null when there are too many to count.</param>
+/// <param name="Satisfaction">The ratings requesters gave, or last changed, in the window.</param>
 public sealed record WorkItemReport(
     DateOnly From,
     DateOnly To,
@@ -47,7 +53,8 @@ public sealed record WorkItemReport(
     IReadOnlyList<ReportCount> OpenByAge,
     double? MeanOpenAgeHours,
     IReadOnlyList<ReportSla>? Sla,
-    IReadOnlyList<ReportSla>? OpenSla);
+    IReadOnlyList<ReportSla>? OpenSla,
+    ReportSatisfaction Satisfaction);
 
 /// <summary>
 /// Dashboard figures. Only counts leave the database, never items, and only over the items within the caller's
@@ -140,9 +147,27 @@ public sealed partial class WorkItemReportService(
             ages,
             meanAge is { } age ? Math.Round(age, 1) : null,
             sla,
-            openSla);
+            openSla,
+            await SatisfactionAsync(items, start, cancellationToken));
         LogReport(logger, coreType ?? "(all)", window, report.Open);
         return report;
+    }
+
+    private async Task<ReportSatisfaction> SatisfactionAsync(IQueryable<WorkItem> items, DateTimeOffset start, CancellationToken cancellationToken)
+    {
+        var counts = await db.SurveyAnswers.AsNoTracking()
+            .Where(a => a.AnsweredAt >= start && items.Any(w => w.Id == a.WorkItemId))
+            .GroupBy(a => a.Score)
+            .Select(g => new { Score = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Score, g => g.Count, cancellationToken);
+        var answers = counts.Values.Sum();
+        return new ReportSatisfaction(
+            answers,
+            answers == 0 ? null : Math.Round(counts.Sum(c => (double)c.Key * c.Value) / answers, 1),
+            [
+                .. Enumerable.Range(SurveyAnswer.MinScore, SurveyAnswer.MaxScore - SurveyAnswer.MinScore + 1)
+                    .Select(s => new ReportCount(s.ToString(System.Globalization.CultureInfo.InvariantCulture), counts.GetValueOrDefault(s))),
+            ]);
     }
 
     private static Dictionary<DateOnly, int> ByDay(IEnumerable<MomentCount> counts, TimeZoneInfo zone) =>

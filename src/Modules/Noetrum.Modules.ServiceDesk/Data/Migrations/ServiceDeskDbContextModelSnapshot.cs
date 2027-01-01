@@ -929,6 +929,46 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                     b.ToTable("saved_views", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SurveyAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_item_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_survey_answers");
+
+                    b.HasIndex("AnsweredAt")
+                        .HasDatabaseName("ix_survey_answers_answered_at");
+
+                    b.HasIndex("WorkItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_survey_answers_work_item_id");
+
+                    b.ToTable("survey_answers", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1597,6 +1637,16 @@ namespace Noetrum.Modules.ServiceDesk.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notes_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.SurveyAnswer", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_survey_answers_work_items_work_item_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Watcher", b =>

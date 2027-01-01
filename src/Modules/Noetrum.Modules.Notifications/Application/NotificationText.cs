@@ -11,6 +11,9 @@ internal sealed record WatchedChange(string EventType, string? StatusLabel);
 /// <summary>The words of notifications and emails. Everything is plain text; nothing is ever rendered as HTML.</summary>
 internal static class NotificationText
 {
+    /// <summary>Asked of requesters whose item was resolved, when they can rate it.</summary>
+    public const string RatingRequest = "How did we do? You can rate how this was handled on its page.";
+
     public static string Summary(
         NotificationKind kind, ItemFacts item, string actorName, string? groupName, bool publicNote, string? slaTimer = null, string? ruleName = null, string? approvalStatus = null, WatchedChange? watched = null) => kind switch
         {

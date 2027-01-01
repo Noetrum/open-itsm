@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/satisfaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest 50 ratings and comments requesters gave, on items within your reports.read scope whose internal notes you may read. */
+        get: operations["ListSurveyAnswers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/work-items": {
         parameters: {
             query?: never;
@@ -2325,6 +2342,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work-items/{id}/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requester's rating of how the item was handled, and whether you can give it now. Shown to the requester and with workitems.read_internal. */
+        get: operations["GetWorkItemSurvey"];
+        /** Rate how your resolved incident or request was handled, from 1 to 5, or change your rating. Only its requester can. */
+        put: operations["AnswerWorkItemSurvey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{id}/external-refs": {
         parameters: {
             query?: never;
@@ -3162,6 +3197,11 @@ export interface components {
             description: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        AnswerSurveyRequest: {
+            /** Format: int32 */
+            score: number;
+            comment?: null | string;
         };
         ApiKeyDto: {
             /** Format: uuid */
@@ -4861,6 +4901,13 @@ export interface components {
             alreadyMissing: number;
             failed: components["schemas"]["MissingItemFailure"][];
         };
+        ReportSatisfaction: {
+            /** Format: int32 */
+            answers: number;
+            /** Format: double */
+            average: null | number;
+            scores: components["schemas"]["ReportCount"][];
+        };
         ReportSla: {
             timer: string;
             /** Format: int32 */
@@ -5161,6 +5208,30 @@ export interface components {
             /** Format: uuid */
             requestedForId?: null | string;
             businessJustification?: null | string;
+        };
+        SurveyAnswerDto: {
+            /** Format: int32 */
+            score: number;
+            comment: null | string;
+            /** Format: date-time */
+            answeredAt: string;
+        };
+        SurveyDto: {
+            canAnswer: boolean;
+            /** Format: date-time */
+            answerUntil: null | string;
+            answer: null | components["schemas"]["SurveyAnswerDto"];
+        };
+        SurveyResultDto: {
+            /** Format: uuid */
+            workItemId: string;
+            number: string;
+            title: string;
+            /** Format: int32 */
+            score: number;
+            comment: null | string;
+            /** Format: date-time */
+            answeredAt: string;
         };
         SyncedItemDto: {
             /** Format: uuid */
@@ -5702,6 +5773,7 @@ export interface components {
             meanOpenAgeHours: null | number;
             sla: null | components["schemas"]["ReportSla"][];
             openSla: null | components["schemas"]["ReportSla"][];
+            satisfaction: components["schemas"]["ReportSatisfaction"];
         };
         WorkItemSlaDto: {
             /** Format: uuid */
@@ -6049,6 +6121,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertIngestResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSurveyAnswers: {
+        parameters: {
+            query?: {
+                coreType?: string;
+                days?: number;
+                maxScore?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyResultDto"][];
                 };
             };
             /** @description Bad Request */
@@ -13564,6 +13678,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchersDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkItemSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AnswerWorkItemSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerSurveyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyDto"];
                 };
             };
             /** @description Bad Request */

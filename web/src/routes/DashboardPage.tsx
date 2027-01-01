@@ -3,6 +3,7 @@ import { useMe, useTypes, useWorkItemReport, type WorkItemReport } from "@/api/q
 import { Card } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
 import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, timerLabel, type OpenFilter } from "@/reports/reportModel";
+import { Satisfaction } from "@/surveys/Satisfaction";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
@@ -172,6 +173,7 @@ export function DashboardPage() {
             <SlaAttainment sla={report.data.sla} days={days} />
             <Breakdown title="Open by age" counts={report.data.openByAge} label={(k) => countLabel("age", k, typeNames)} />
           </div>
+          <Satisfaction satisfaction={report.data.satisfaction} coreType={coreType} days={days} />
           <div className="grid gap-4 md:grid-cols-3">
             <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} filterFor={(k) => filterFor({ state: k })} />
             <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} filterFor={(k) => filterFor({ priority: k })} />

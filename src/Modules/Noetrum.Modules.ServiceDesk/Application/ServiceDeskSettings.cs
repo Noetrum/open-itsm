@@ -61,6 +61,16 @@ internal static class ServiceDeskSettings
         Default: () => 0,
         IsSwitch: true);
 
+    public const string SurveyDays = "surveys.days_to_answer";
+
+    public static SystemSettingDefinition DaysToAnswerSurveys { get; } = new(
+        SurveyDays,
+        "Days to rate a resolved ticket",
+        "How long requesters can rate how their incident or request was handled, counted from when it was resolved. They're asked in the message that it was resolved. 0 turns ratings off; those already given stay.",
+        Minimum: 0,
+        Maximum: 90,
+        Default: () => 14);
+
     public const string MaxAlertIncidentsPerHour = "alerts.max_incidents_per_hour";
 
     public static SystemSettingDefinition AlertIncidentsPerHour(IOptionsMonitor<AlertOptions> options) => new(

@@ -18,6 +18,7 @@ namespace Noetrum.Modules.Notifications.Application;
 internal sealed partial class NotificationOutboxHandler(
     IWorkItemReader workItems,
     IWorkItemWatchers watchers,
+    IWorkItemSurveys surveys,
     ITypeSchemaService schemas,
     IDirectory directory,
     NotificationDelivery delivery,
@@ -87,6 +88,7 @@ internal sealed partial class NotificationOutboxHandler(
 
         // Text shown with the notification: a public note's words, or an automation rule's message. Internal notes never.
         var shownText = publicNote ? evt.Note!.Body : evt.Automation?.Message;
+        var asksForRating = planned.Exists(p => p.Kind == NotificationKind.Resolved) && await surveys.IsWaitingAsync(item.Id, cancellationToken);
         await delivery.DeliverAsync(
             message,
             planned,
@@ -94,7 +96,8 @@ internal sealed partial class NotificationOutboxHandler(
             (id, recipient, actorName, now) => new Notification(id, recipient.RecipientId, recipient.Kind, item.Id, item.Number,
                 NotificationText.Summary(recipient.Kind, item, byRule ? "Automation" : actorName, groupName, publicNote || evt.File?.IsPublic == true, evt.SlaTimer, evt.Automation?.RuleName, evt.Approval?.Status, watched),
                 NotificationText.Truncate(item.Title, Notification.ItemTitleMaxLength),
-                shownText is null ? null : NotificationText.Excerpt(shownText),
+                asksForRating && recipient.Kind == NotificationKind.Resolved ? NotificationText.RatingRequest
+                    : shownText is null ? null : NotificationText.Excerpt(shownText),
                 message.Id, now),
             shownText,
             mergeRepeats: evt.File is not null,

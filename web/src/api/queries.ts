@@ -735,6 +735,36 @@ export function useChangeWatcher(id: string) {
   });
 }
 
+export type WorkItemSurvey = Schemas["SurveyDto"];
+
+export function useWorkItemSurvey(id: string) {
+  return useQuery({
+    queryKey: ["work-items", "survey", id],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/survey", { params: { path: { id } }, signal })),
+  });
+}
+
+export function useAnswerSurvey(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Thanks for your feedback." },
+    mutationFn: async (body: Schemas["AnswerSurveyRequest"]) => unwrap(await api.PUT("/api/v1/work-items/{id}/survey", { params: { path: { id } }, body })),
+    onSuccess: (survey) => queryClient.setQueryData(["work-items", "survey", id], survey),
+  });
+}
+
+export type SurveyResult = Schemas["SurveyResultDto"];
+
+/** The newest ratings requesters gave, on items the caller may report on and read internal notes of. */
+export function useSurveyResults(coreType: string, days: number) {
+  return useQuery({
+    queryKey: ["reports", "satisfaction", { coreType, days }],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/reports/satisfaction", { params: { query: { coreType: coreType || undefined, days } }, signal })),
+    staleTime: 60_000,
+  });
+}
+
 export type AppNotification = Schemas["NotificationDto"];
 export type NotificationKind = Schemas["NotificationKind"];
 

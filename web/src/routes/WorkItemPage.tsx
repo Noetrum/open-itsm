@@ -19,6 +19,7 @@ import { WorkItemCommands } from "@/workItems/WorkItemCommands";
 import { WorkItemApprovals } from "@/workItems/WorkItemApprovals";
 import { WorkItemAttachments } from "@/workItems/WorkItemAttachments";
 import { WatchingWithoutAccess, WorkItemWatchers } from "@/workItems/WorkItemWatchers";
+import { WorkItemSurvey } from "@/surveys/WorkItemSurvey";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
@@ -256,6 +257,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
         </div>
 
         <div className="grid min-w-0 gap-6">
+          <WorkItemSurvey workItemId={id} />
           <Card className="grid gap-4">
             <h2 className="font-semibold">Details</h2>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}

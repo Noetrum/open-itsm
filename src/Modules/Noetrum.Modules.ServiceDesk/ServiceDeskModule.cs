@@ -32,6 +32,7 @@ public static class ServiceDeskModule
         services.AddSingleton(ServiceDeskSettings.AttachmentMegabytes);
         services.AddSingleton(ServiceDeskSettings.AttachmentsPerItem);
         services.AddSingleton(ServiceDeskSettings.AllowWatchersWithoutAccess);
+        services.AddSingleton(ServiceDeskSettings.DaysToAnswerSurveys);
         services.TryAddScoped<IAttachmentStore, DatabaseAttachmentStore>();
         services.AddOptions<AttachmentOptions>()
             .BindConfiguration(AttachmentOptions.SectionName)
@@ -51,6 +52,8 @@ public static class ServiceDeskModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IOutboxHandler, FulfilmentOutboxHandler>());
         services.TryAddScoped<WatcherService>();
         services.TryAddScoped<IWorkItemWatchers>(sp => sp.GetRequiredService<WatcherService>());
+        services.TryAddScoped<SurveyService>();
+        services.TryAddScoped<IWorkItemSurveys>(sp => sp.GetRequiredService<SurveyService>());
         services.TryAddScoped<ApprovalPolicyService>();
         services.TryAddScoped<SavedViewService>();
         services.TryAddScoped<WorkItemCommandService>();
@@ -186,6 +189,16 @@ public static class ServiceDeskModule
             .WithSummary("Stop someone from following an item.")
             .RequirePermission(CorePermissions.WorkItemsManageWatchers);
 
+        items.MapGet("/{id:guid}/survey", SurveyEndpoints.Get)
+            .WithName("GetWorkItemSurvey")
+            .WithSummary("The requester's rating of how the item was handled, and whether you can give it now. Shown to the requester and with workitems.read_internal.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
+        items.MapPut("/{id:guid}/survey", SurveyEndpoints.Answer)
+            .WithName("AnswerWorkItemSurvey")
+            .WithSummary("Rate how your resolved incident or request was handled, from 1 to 5, or change your rating. Only its requester can.")
+            .RequirePermission(CorePermissions.WorkItemsRead);
+
         items.MapGet("/{id:guid}/external-refs", TypeItemEndpoints.ListExternalRefs)
             .WithName("ListWorkItemExternalRefs")
             .WithSummary("Ids of this work item in other systems, by the integration that linked them.")
@@ -265,6 +278,12 @@ public static class ServiceDeskModule
             .RequirePermission(CorePermissions.WorkItemsRead);
 
         api.MapODataEndpoints();
+
+        api.MapGet("/reports/satisfaction", SurveyEndpoints.List)
+            .WithTags("Reports")
+            .WithName("ListSurveyAnswers")
+            .WithSummary("The newest 50 ratings and comments requesters gave, on items within your reports.read scope whose internal notes you may read.")
+            .RequirePermission(CorePermissions.ReportsRead);
 
         api.MapGet("/reports/work-items", ReportEndpoints.Summary)
             .WithTags("Reports")

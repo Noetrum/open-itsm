@@ -168,6 +168,20 @@ public sealed record WorkItemQuery(
 /// <param name="CanAddWithoutAccess">Those others may be people who can't open the item.</param>
 public sealed record WatchersDto(bool Watching, IReadOnlyList<PersonRefDto>? People, bool CanManage, bool CanAddWithoutAccess);
 
+/// <param name="Score">1 (very dissatisfied) to 5 (very satisfied).</param>
+public sealed record SurveyAnswerDto(int Score, string? Comment, DateTimeOffset AnsweredAt);
+
+/// <param name="CanAnswer">The caller is the requester and can rate the item now, or change their rating.</param>
+/// <param name="AnswerUntil">Until when they can.</param>
+/// <param name="Answer">For the requester and those with <c>workitems.read_internal</c> on the item; null when there is none or it isn't shown.</param>
+public sealed record SurveyDto(bool CanAnswer, DateTimeOffset? AnswerUntil, SurveyAnswerDto? Answer);
+
+/// <param name="Score">1 (very dissatisfied) to 5 (very satisfied).</param>
+/// <param name="Comment">At most 2,000 characters.</param>
+public sealed record AnswerSurveyRequest(int Score, string? Comment = null);
+
+public sealed record SurveyResultDto(Guid WorkItemId, string Number, string Title, int Score, string? Comment, DateTimeOffset AnsweredAt);
+
 /// <param name="By">The field the items are grouped by.</param>
 /// <param name="Total">Every matching item, including those in groups left out.</param>
 /// <param name="GroupCount">How many groups there are. Only the 100 largest are returned.</param>

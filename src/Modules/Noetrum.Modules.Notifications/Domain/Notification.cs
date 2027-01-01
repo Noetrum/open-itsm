@@ -101,7 +101,7 @@ public sealed class Notification
 
     public string ItemTitle { get; private init; }
 
-    /// <summary>The start of a public note; never set for internal notes.</summary>
+    /// <summary>The start of a public note, or a question to the recipient; never set for internal notes.</summary>
     public string? Excerpt { get; private init; }
 
     public Guid SourceEventId { get; private init; }

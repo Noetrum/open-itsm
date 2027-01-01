@@ -543,6 +543,75 @@
         }
       }
     },
+    "/api/v1/reports/satisfaction": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The newest 50 ratings and comments requesters gave, on items within your reports.read scope whose internal notes you may read.",
+        "operationId": "ListSurveyAnswers",
+        "parameters": [
+          {
+            "name": "coreType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "maxScore",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SurveyResultDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/work-items": {
       "get": {
         "tags": [
@@ -11053,6 +11122,118 @@
         }
       }
     },
+    "/api/v1/work-items/{id}/survey": {
+      "get": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "The requester\u0027s rating of how the item was handled, and whether you can give it now. Shown to the requester and with workitems.read_internal.",
+        "operationId": "GetWorkItemSurvey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Work items"
+        ],
+        "summary": "Rate how your resolved incident or request was handled, from 1 to 5, or change your rating. Only its requester can.",
+        "operationId": "AnswerWorkItemSurvey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSurveyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{id}/external-refs": {
       "get": {
         "tags": [
@@ -15299,6 +15480,24 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AnswerSurveyRequest": {
+        "required": [
+          "score"
+        ],
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -22441,6 +22640,33 @@
           }
         }
       },
+      "ReportSatisfaction": {
+        "required": [
+          "answers",
+          "average",
+          "scores"
+        ],
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "average": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCount"
+            }
+          }
+        }
+      },
       "ReportSla": {
         "required": [
           "timer",
@@ -23709,6 +23935,97 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SurveyAnswerDto": {
+        "required": [
+          "score",
+          "comment",
+          "answeredAt"
+        ],
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SurveyDto": {
+        "required": [
+          "canAnswer",
+          "answerUntil",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "canAnswer": {
+            "type": "boolean"
+          },
+          "answerUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "answer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SurveyAnswerDto"
+              }
+            ]
+          }
+        }
+      },
+      "SurveyResultDto": {
+        "required": [
+          "workItemId",
+          "number",
+          "title",
+          "score",
+          "comment",
+          "answeredAt"
+        ],
+        "type": "object",
+        "properties": {
+          "workItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -25881,7 +26198,8 @@
           "openByAge",
           "meanOpenAgeHours",
           "sla",
-          "openSla"
+          "openSla",
+          "satisfaction"
         ],
         "type": "object",
         "properties": {
@@ -25962,6 +26280,9 @@
             "items": {
               "$ref": "#/components/schemas/ReportSla"
             }
+          },
+          "satisfaction": {
+            "$ref": "#/components/schemas/ReportSatisfaction"
           }
         }
       },

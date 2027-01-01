@@ -39,7 +39,7 @@ internal sealed partial class NotificationDelivery(
 
     /// <param name="actorId">Whose name <paramref name="build"/> gets; "Someone" when unknown.</param>
     /// <param name="build">Makes one recipient's notification from its id, the plan, the actor's name and the time.</param>
-    /// <param name="emailText">Longer text for the email, or null.</param>
+    /// <param name="emailText">Longer text for the email; null for the notification's excerpt, if any.</param>
     /// <param name="mergeRepeats">Skip people who got the same words minutes ago and haven't read them, as when several files are added at once.</param>
     public async Task DeliverAsync(
         OutboxMessage message, IReadOnlyList<PlannedNotification> plan, Guid? actorId,
@@ -87,7 +87,7 @@ internal sealed partial class NotificationDelivery(
                 && !(muted.TryGetValue(recipient.RecipientId, out var kinds) && kinds.Contains(recipient.Kind)))
             {
                 db.Emails.Add(new EmailMessage(OrderedIds.Next(now), notification.Id, recipient.RecipientId, address,
-                    NotificationText.Subject(notification), NotificationText.EmailBody(notification, baseUrl, emailText), now));
+                    NotificationText.Subject(notification), NotificationText.EmailBody(notification, baseUrl, emailText ?? notification.Excerpt), now));
                 emails++;
             }
         }

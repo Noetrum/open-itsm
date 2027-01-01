@@ -639,6 +639,21 @@ People aren't signed in when they're notified, so each sign-in records which of 
 (`Security:GroupRoleMappings`). Until someone next signs in, those are taken to be unchanged, as their group memberships are.
 Someone who gets all their access from such a group and hasn't signed in since upgrading can't be added until they do.
 
+### Satisfaction surveys
+
+Requesters can rate how their incident or request was handled, from 1 (very dissatisfied) to 5 (very satisfied), with a comment.
+
+- `GET /api/v1/work-items/{id}/survey` says whether you can answer, until when, and what was answered. `PUT` answers, or
+  changes the answer. An item has one answer.
+- Only the requester can answer, and not when they're also the assignee. They can for 14 days after the item was resolved (the
+  `surveys.days_to_answer` [setting](#system-settings); 0 turns ratings off). Reopening the item closes the survey until it's resolved again.
+- They're asked in the `Resolved` [notification](#notifications), so there's no extra email, and only until they've answered.
+- The answer is shown to the requester and to people with `workitems.read_internal` on the item. Others who can open it, such as
+  the person a request is for, don't see it.
+- Tasks, problems and changes have no survey. Types derived from incidents and requests do.
+- `GET /api/v1/reports/satisfaction?days=30&coreType=incident&maxScore=2` (`reports.read`) lists the newest 50 answers, and the
+  [report](#reports) has their average and how many there are of each score.
+
 ## Self-service portal
 
 The web app has a portal at `/portal` for people raising requests. People whose only role is
@@ -1132,6 +1147,7 @@ the items resolved in it, and SLA results.
 - SLA figures are left out (`null`) when more than 50,000 items are in scope; choose a type or a shorter
   window.
 
+- `satisfaction` has the number of [ratings](#satisfaction-surveys) given in the window, their average and a count per score.
 - Only counts are returned, never items, and only over the items within the caller's `reports.read`
   scope: their groups' items for Team Leads, everything for Service Desk Managers.
 - The web **Dashboard** shows them as headline numbers (open, overdue, mean age, resolved, mean time to
