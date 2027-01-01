@@ -1,4 +1,5 @@
 import type { WorkItemChat } from "@/api/queries";
+import { t } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -24,8 +25,8 @@ export function mergeChat(before: WorkItemChat | undefined, now: WorkItemChat): 
 }
 
 export function endText(chat: NonNullable<WorkItemChat["chat"]>): string {
-  if (chat.endReason === "Unanswered") return chat.isRequester ? "Nobody could answer in time. Your messages are on the ticket, and the team will reply there." : "Nobody answered this chat in time.";
-  if (chat.endReason === "RequesterLeft") return chat.isRequester ? "The chat ended because this page lost its connection for a while." : "The requester left the chat.";
-  if (chat.endReason === "TicketClosed") return "The chat ended because the ticket was closed.";
-  return "The chat has ended. Its messages are on the timeline.";
+  if (chat.endReason === "Unanswered") return chat.isRequester ? t("Nobody could answer in time. Your messages are on the ticket, and the team will reply there.") : t("Nobody answered this chat in time.");
+  if (chat.endReason === "RequesterLeft") return chat.isRequester ? t("The chat ended because this page lost its connection for a while.") : t("The requester left the chat.");
+  if (chat.endReason === "TicketClosed") return t("The chat ended because the ticket was closed.");
+  return t("The chat has ended. Its messages are on the timeline.");
 }

@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { t } from "@/i18n/i18n";
 
 export type TypeSummary = Schemas["TypeSummaryDto"];
 type Me = Schemas["MeResponse"];
@@ -10,8 +11,8 @@ export interface CatalogSection {
 }
 
 const sections: readonly { root: string; title: string; description: string }[] = [
-  { root: "incident", title: "Report an issue", description: "Something is broken or not working as it should." },
-  { root: "service_request", title: "Request something", description: "Ask for access, equipment or a service." },
+  { root: "incident", title: t("Report an issue"), description: t("Something is broken or not working as it should.") },
+  { root: "service_request", title: t("Request something"), description: t("Ask for access, equipment or a service.") },
 ];
 
 function descendsFrom(byKey: ReadonlyMap<string, TypeSummary>, type: TypeSummary, root: string): boolean {

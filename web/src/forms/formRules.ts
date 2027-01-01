@@ -1,6 +1,7 @@
 import { createDefaultEvaluator, deepEquals, type JsonLogicEvaluator } from "@noetrum/expressions";
 import type { Schemas } from "@/api/client";
 import { evaluateFormState, isEmpty, prepareRecord, type JsonRecord } from "./ruleEngine";
+import { t } from "@/i18n/i18n";
 
 export type Field = Schemas["FieldDto"];
 export type Rule = Schemas["RuleDto"];
@@ -46,7 +47,7 @@ export function evaluateForm(
 ): FormEvaluation {
   const result = evaluateRecord(fields, rules, { ...record }, null, evaluator);
   if (record.title.trim().length > 0) return result;
-  return { ...result, errors: { ...result.errors, title: "Title is required." } };
+  return { ...result, errors: { ...result.errors, title: t("Title is required.") } };
 }
 
 /**

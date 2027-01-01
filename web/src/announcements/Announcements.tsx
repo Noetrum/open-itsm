@@ -4,6 +4,7 @@ import { useCurrentAnnouncements } from "@/api/queries";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { hiddenKey, kindOf, readHidden, writeHidden } from "./announcementModel";
+import { t } from "@/i18n/i18n";
 
 const looks = {
   Outage: { icon: OctagonAlert, className: "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" },
@@ -25,7 +26,7 @@ export function Announcements() {
   };
 
   return (
-    <section aria-label="Announcements" className="grid gap-2 px-4 pt-4 sm:px-6">
+    <section aria-label={t("Announcements")} className="grid gap-2 px-4 pt-4 sm:px-6">
       {shown.map((a) => {
         const { icon: Icon, className } = looks[a.kind as keyof typeof looks] ?? looks.Information;
         return (
@@ -36,9 +37,9 @@ export function Announcements() {
                 <span className="sr-only">{kindOf(a.kind).label}:</span> {a.title}
               </h2>
               {a.body && <p className="break-words whitespace-pre-wrap">{a.body}</p>}
-              <p className="text-xs">Since {formatDateTime(a.showFrom)}</p>
+              <p className="text-xs">{t("Since {when}", { when: formatDateTime(a.showFrom) })}</p>
             </div>
-            <button type="button" aria-label={`Hide ${a.title}`} className="rounded p-1 hover:bg-black/10 focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => hide(hiddenKey(a))}>
+            <button type="button" aria-label={t("Hide {name}", { name: a.title })} className="rounded p-1 hover:bg-black/10 focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => hide(hiddenKey(a))}>
               <X aria-hidden="true" className="size-4" />
             </button>
           </article>

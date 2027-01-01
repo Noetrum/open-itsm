@@ -371,7 +371,8 @@ Each needs a design of its own before work starts, and the order isn't settled.
 - **Release management** (built): releases that group changes, with their plan and state.
 - **Software licences** (built): entitlements compared with the software that discovery finds installed.
 - **Contracts and purchasing** (built): suppliers, contracts and orders, linked to configuration items.
-- **Translations** of the web app, the portal and notifications.
+- **Translations** into Spanish, German and French. The portal and everything requesters and approvers see in the web app are built;
+  notifications and email come next, then the agent pages, then the administration pages.
 - **Mobile app** for agents, approvers and requesters.
 - **Live chat** (built) between requesters and agents, kept on the ticket.
 

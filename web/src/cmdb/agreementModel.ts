@@ -1,4 +1,5 @@
 import type { Agreement, AgreementSummary } from "@/api/queries";
+import { locale } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -23,7 +24,7 @@ const per: Record<string, string> = { Once: "", Month: " a month", Year: " a yea
 /** "€1,200.00 a year". A currency the browser doesn't know is shown by its code. */
 export function formatAmount(amount: Agreement["amount"]): string {
   if (!amount) return "—";
-  return `${new Intl.NumberFormat(undefined, { style: "currency", currency: amount.currency }).format(Number(amount.value))}${per[amount.per ?? "Once"] ?? ""}`;
+  return `${new Intl.NumberFormat(locale(), { style: "currency", currency: amount.currency }).format(Number(amount.value))}${per[amount.per ?? "Once"] ?? ""}`;
 }
 
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;

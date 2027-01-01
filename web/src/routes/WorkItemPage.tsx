@@ -37,6 +37,7 @@ import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { shipped, t } from "@/i18n/i18n";
 
 
 function Detail({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
@@ -61,7 +62,7 @@ function ItilDetails({ item, fields, className }: { item: WorkItem; fields: read
   return (
     <>
       {fields.map((field) => (
-        <Detail key={field.path} label={field.label} className={className}>
+        <Detail key={field.path} label={shipped(field.label)} className={className}>
           <ItilValueText item={item} field={field} value={values[field.path] ?? null} />
         </Detail>
       ))}
@@ -73,12 +74,12 @@ function ItilDetails({ item, fields, className }: { item: WorkItem; fields: read
 function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-      <Detail label="Status">
+      <Detail label={t("Status")}>
         <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
       </Detail>
-      <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
-      <Detail label="Raised">{formatDateTime(item.createdAt)}</Detail>
-      <Detail label="Updated">{formatDateTime(item.updatedAt)}</Detail>
+      <Detail label={t("Type")}>{shipped(type?.name ?? item.typeKey)}</Detail>
+      <Detail label={t("Raised")}>{formatDateTime(item.createdAt)}</Detail>
+      <Detail label={t("Updated")}>{formatDateTime(item.updatedAt)}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => portalPaths.includes(f.path))} />
     </dl>
   );
@@ -87,18 +88,18 @@ function PortalSummary({ item, type }: { item: WorkItem; type: ResolvedType | un
 function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefined }) {
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-      <Detail label="Status">
+      <Detail label={t("Status")}>
         <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
       </Detail>
-      <Detail label="Priority">
+      <Detail label={t("Priority")}>
         <PriorityBadge priority={item.priority} />
       </Detail>
-      <Detail label="Requester">{item.requester.displayName}</Detail>
-      <Detail label="Created">{formatDateTime(item.createdAt)}</Detail>
-      <Detail label="Assignment group">{item.assignmentGroup?.name ?? "—"}</Detail>
-      <Detail label="Assignee">{item.assignee?.displayName ?? "—"}</Detail>
-      <Detail label="Type">{type?.name ?? item.typeKey}</Detail>
-      <Detail label="Updated">{formatDateTime(item.updatedAt)}</Detail>
+      <Detail label={t("Requester")}>{item.requester.displayName}</Detail>
+      <Detail label={t("Created")}>{formatDateTime(item.createdAt)}</Detail>
+      <Detail label={t("Assignment group")}>{item.assignmentGroup?.name ?? "—"}</Detail>
+      <Detail label={t("Assignee")}>{item.assignee?.displayName ?? "—"}</Detail>
+      <Detail label={t("Type")}>{shipped(type?.name ?? item.typeKey)}</Detail>
+      <Detail label={t("Updated")}>{formatDateTime(item.updatedAt)}</Detail>
       <ItilDetails item={item} fields={(type?.coreFields ?? []).filter((f) => f.kind !== "LongText")} />
       {extensionDisplay(type?.fields ?? [], item.ext).map((v) => (
         <Detail key={`ext-${v.key}`} label={v.label}>
@@ -112,9 +113,9 @@ function Summary({ item, type }: { item: WorkItem; type: ResolvedType | undefine
 }
 
 const timelineViews: { show: TimelineFilter; label: string }[] = [
-  { show: "All", label: "All" },
-  { show: "Notes", label: "Notes" },
-  { show: "Changes", label: "History" },
+  { show: "All", label: t("All|timeline") },
+  { show: "Notes", label: t("Notes") },
+  { show: "Changes", label: t("History") },
 ];
 
 /** A work item with its timeline. The portal variant is the requester's view: plainer, and without SLA details. */
@@ -165,11 +166,11 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           back={
             portal ? (
               <Link to="/portal" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-                ← My requests
+                {t("← My requests")}
               </Link>
             ) : (
               <Link to="/work-items" search={lastListSearch()} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-                ← Work items
+                {t("← Work items")}
               </Link>
             )
           }
@@ -179,7 +180,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
               <span className="min-w-0 break-words">{workItem.title}</span>
               <StatusBadge label={workItem.statusLabel} stateCategory={workItem.stateCategory} />
               {!portal && <PriorityBadge priority={workItem.priority} />}
-              {workItem.itil.majorIncident && <Badge tone="danger">Major incident</Badge>}
+              {workItem.itil.majorIncident && <Badge tone="danger">{t("Major incident")}</Badge>}
             </>
           }
           actions={
@@ -187,7 +188,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
             !editing && (
               <Button variant="outline" onClick={() => setEditing(true)}>
                 <Pencil aria-hidden="true" />
-                Edit
+                {t("Edit")}
               </Button>
             )
           }
@@ -206,8 +207,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           <ChatPanel workItemId={id} onDraftChange={setChatDraft} />
 
           <Card className="grid gap-4">
-            <h2 className="font-semibold">Description</h2>
-            {workItem.description ? <p className="text-sm break-words whitespace-pre-wrap">{workItem.description}</p> : <p className="text-sm text-muted-foreground">No description.</p>}
+            <h2 className="font-semibold">{t("Description")}</h2>
+            {workItem.description ? <p className="text-sm break-words whitespace-pre-wrap">{workItem.description}</p> : <p className="text-sm text-muted-foreground">{t("No description.")}</p>}
             {longFields.length > 0 && (
               <dl className="grid gap-4 border-t pt-4">
                 <ItilDetails item={workItem} fields={longFields} />
@@ -217,7 +218,7 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
           {workItem.catalogRequest && workItem.catalogRequest.answers.length > 0 && (
             <Card className="grid gap-3">
-              <h2 className="font-semibold">Request details</h2>
+              <h2 className="font-semibold">{t("Request details")}</h2>
               <CatalogAnswers request={workItem.catalogRequest} />
             </Card>
           )}
@@ -230,9 +231,9 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
 
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Timeline</h2>
+              <h2 className="font-semibold">{t("Timeline")}</h2>
               {!portal && (
-                <div role="group" aria-label="Show on the timeline" className="flex gap-0.5">
+                <div role="group" aria-label={t("Show on the timeline")} className="flex gap-0.5">
                   {timelineViews.map((view) => (
                     <Button key={view.show} size="sm" variant={show === view.show ? "outline" : "ghost"} aria-pressed={show === view.show} onClick={() => setShow(view.show)}>
                       {view.label}
@@ -252,10 +253,10 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
               <Loading />
             ) : (
               <>
-                <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} fields={type.data?.fields ?? []} coreFields={type.data?.coreFields} empty={show === "Notes" ? "No notes yet." : undefined} />
+                <Timeline entries={timeline.data.pages.flatMap((p) => p.items)} fields={type.data?.fields ?? []} coreFields={type.data?.coreFields} empty={show === "Notes" ? t("No notes yet.") : undefined} />
                 {timeline.hasNextPage && (
                   <Button variant="outline" onClick={() => void timeline.fetchNextPage()} disabled={timeline.isFetchingNextPage}>
-                    {timeline.isFetchingNextPage ? "Loading…" : "Load older"}
+                    {timeline.isFetchingNextPage ? t("Loading…") : t("Load older")}
                   </Button>
                 )}
               </>
@@ -266,12 +267,12 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
         <div className="grid min-w-0 gap-6">
           <WorkItemSurvey workItemId={id} />
           <Card className="grid gap-4">
-            <h2 className="font-semibold">Details</h2>
+            <h2 className="font-semibold">{t("Details")}</h2>
             {portal ? <PortalSummary item={workItem} type={type.data} /> : <Summary item={workItem} type={type.data} />}
           </Card>
           {!portal && sla.data && sla.data.timers.length > 0 && (
             <Card className="grid gap-3">
-              <h2 className="font-semibold">SLA</h2>
+              <h2 className="font-semibold">{t("SLA")}</h2>
               <SlaTimers sla={sla.data} />
             </Card>
           )}

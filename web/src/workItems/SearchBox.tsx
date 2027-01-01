@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n/i18n";
 
 /** Server limit on search text (WorkItemService.SearchMaxLength). */
 export const searchMaxLength = 200;
@@ -11,8 +12,8 @@ export function SearchBox({
   onSearch,
   initial = "",
   id = "search",
-  label = "Search",
-  placeholder = 'Words, "a phrase", -exclude or INC000123',
+  label = t("Search"),
+  placeholder = t('Words, "a phrase", -exclude or INC000123'),
 }: {
   onSearch: (text: string) => void;
   id?: string;
@@ -46,7 +47,7 @@ export function SearchBox({
         />
       </div>
       <Button type="submit" variant="outline">
-        Search
+        {t("Search")}
       </Button>
     </form>
   );

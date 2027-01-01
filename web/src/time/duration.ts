@@ -1,3 +1,5 @@
+import { locale } from "@/i18n/i18n";
+
 const maxMinutes = 24 * 60;
 
 /** Reads what people type for a duration: "90", "1h 30m", "1:30", "1.5h" or "45m". Undefined when it isn't one from a minute to a day. */
@@ -17,5 +19,5 @@ export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) return `${rest} min`;
-  return rest === 0 ? `${hours.toLocaleString()} h` : `${hours.toLocaleString()} h ${rest} min`;
+  return rest === 0 ? `${hours.toLocaleString(locale())} h` : `${hours.toLocaleString(locale())} h ${rest} min`;
 }

@@ -1,5 +1,6 @@
 import type { Release } from "@/api/queries";
 import type { BadgeTone } from "@/components/ui/badge";
+import { locale } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -19,7 +20,7 @@ interface Window {
   plannedEndAt: string | null;
 }
 
-const format = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const format = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 export function formatWindow({ plannedStartAt, plannedEndAt }: Window): string {
   if (plannedStartAt && plannedEndAt) return format.formatRange(new Date(plannedStartAt), new Date(plannedEndAt));

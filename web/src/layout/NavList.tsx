@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Navigation, NavLink, NavSection } from "./navigation";
+import { t } from "@/i18n/i18n";
 
 const item =
   "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-nav-foreground/85 transition-colors hover:bg-white/10 hover:text-nav-foreground [&_svg]:size-4 [&_svg]:shrink-0";
@@ -26,7 +27,7 @@ function Item({ link, compact }: { link: NavLink; compact: boolean }) {
       >
         <Icon aria-hidden="true" />
         <span className={compact ? "sr-only" : "min-w-0 truncate"}>{link.label}</span>
-        {(link.count ?? 0) > 0 && <Count count={link.count ?? 0} label="waiting" className={compact ? "absolute top-0 right-0" : "ml-auto"} />}
+        {(link.count ?? 0) > 0 && <Count count={link.count ?? 0} label={t("waiting")} className={compact ? "absolute top-0 right-0" : "ml-auto"} />}
       </Link>
     </li>
   );
@@ -56,14 +57,14 @@ export function NavList({ navigation, compact = false }: { navigation: Navigatio
   const open = chosen ?? onAdminPage;
 
   return (
-    <nav aria-label="Main" className="grid content-start gap-5 px-3 py-4">
+    <nav aria-label={t("Main")} className="grid content-start gap-5 px-3 py-4">
       {navigation.main.map((s) => (
         <Section key={s.title} section={s} compact={compact} />
       ))}
       {navigation.admin.length > 0 && (
         <div className="grid gap-3 border-t border-white/15 pt-4">
           <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} className={cn(item, "w-full cursor-pointer", compact && "justify-center gap-1 px-0 text-xs")} onClick={() => setChosen(!open)}>
-            <span>Admin</span>
+            <span>{t("Admin")}</span>
             <ChevronDown aria-hidden="true" className={cn("transition-transform", !compact && "ml-auto", open && "rotate-180")} />
           </button>
           {open && (

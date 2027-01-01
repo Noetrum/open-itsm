@@ -16,8 +16,9 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
 import { ShieldCheck } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 function ErrorText({ error }: { error: Error | null }) {
   if (!error) return null;

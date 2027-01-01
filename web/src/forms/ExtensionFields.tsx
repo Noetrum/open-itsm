@@ -3,6 +3,7 @@ import { FormSection } from "./FormSection";
 import type { Field, FormEvaluation } from "./formRules";
 import { FieldInput } from "./FieldInput";
 import { FormRow } from "./FormRow";
+import { t } from "@/i18n/i18n";
 
 interface ExtensionFieldsProps {
   fields: readonly Field[];
@@ -19,7 +20,7 @@ export function ExtensionFields({ fields, evaluation, messageFor, onChange }: Ex
   const shown = fields.filter((field) => !evaluation.hidden.has(field.key));
   if (shown.length === 0) return null;
   return (
-    <FormSection title="More details" icon={ListPlus} className="sm:grid-cols-2">
+    <FormSection title={t("More details")} icon={ListPlus} className="sm:grid-cols-2">
       {shown.map((field) => {
         const id = `ext-${field.key}`;
         const message = messageFor(`ext.${field.key}`);

@@ -26,8 +26,9 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
 import { Send, Webhook as WebhookIcon } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const timeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 function ErrorText({ error }: { error: Error | null }) {
   if (!error) return null;

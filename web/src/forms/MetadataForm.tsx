@@ -13,6 +13,7 @@ import { priorityChoices } from "@/workItems/priority";
 import { ItilFieldsInput } from "@/workItems/ItilFieldsInput";
 import { orderErrors, type CoreField, type ItilValues } from "@/workItems/itilModel";
 import type { PickedPerson } from "@/workItems/PersonPicker";
+import { t } from "@/i18n/i18n";
 
 interface MetadataFormProps {
   typeKey: string;
@@ -52,7 +53,7 @@ export function MetadataForm({
   priorityHint,
   initial,
   children,
-  submitLabel = "Create",
+  submitLabel = t("Create"),
   onSubmit,
 }: MetadataFormProps) {
   const [record, setRecord] = useState<FormRecord>(initial?.record ?? { typeKey, title: "", description: "", priority: 3, ext: {} });
@@ -94,8 +95,8 @@ export function MetadataForm({
 
   return (
     <form noValidate onSubmit={handleSubmit} className="grid gap-5">
-      <FormSection title="Basics" icon={FileText}>
-        <FormRow id="title" label="Title" required message={messageFor("title")}>
+      <FormSection title={t("Basics")} icon={FileText}>
+        <FormRow id="title" label={t("Title")} required message={messageFor("title")}>
           <Input
             id="title"
             value={record.title}
@@ -106,11 +107,11 @@ export function MetadataForm({
           />
         </FormRow>
 
-        <FormRow id="description" label="Description" message={messageFor("description")}>
+        <FormRow id="description" label={t("Description")} message={messageFor("description")}>
           <Textarea id="description" {...invalidProps("description", messageFor("description"))} value={record.description} onChange={(e) => update("description", { description: e.target.value })} />
         </FormRow>
 
-        <FormRow id="priority" label="Priority" hint={priorityHint} message={messageFor("priority")}>
+        <FormRow id="priority" label={t("Priority")} hint={priorityHint} message={messageFor("priority")}>
           <Select id="priority" {...invalidProps("priority", messageFor("priority"))} value={record.priority ?? ""} onChange={(e) => update("priority", { priority: Number(e.target.value) })}>
             {priorityChoices.map((p) => (
               <option key={p.value} value={p.value}>
@@ -149,7 +150,7 @@ export function MetadataForm({
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : submitLabel}
+          {submitting ? t("Saving…") : submitLabel}
         </Button>
       </FormActions>
     </form>

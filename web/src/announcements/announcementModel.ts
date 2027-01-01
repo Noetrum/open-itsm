@@ -1,12 +1,13 @@
 import type { ManagedAnnouncement } from "@/api/queries";
 import type { BadgeTone } from "@/components/ui/badge";
+import { t } from "@/i18n/i18n";
 
 type Kind = ManagedAnnouncement["kind"];
 
 export const kinds: readonly { value: Kind; label: string; tone: BadgeTone }[] = [
-  { value: "Outage", label: "Outage", tone: "danger" },
-  { value: "Maintenance", label: "Maintenance", tone: "warning" },
-  { value: "Information", label: "Information", tone: "info" },
+  { value: "Outage", label: t("Outage"), tone: "danger" },
+  { value: "Maintenance", label: t("Maintenance"), tone: "warning" },
+  { value: "Information", label: t("Information"), tone: "info" },
 ];
 
 /** Unknown kinds, which a newer server may send, look like information. */

@@ -4,10 +4,11 @@ import { StatusBadge } from "@/workItems/WorkItemBadges";
 import { EmptyState } from "@/components/ui/states";
 import { Inbox } from "lucide-react";
 import { RelativeTime } from "@/lib/RelativeTime";
+import { rich, t } from "@/i18n/i18n";
 
 /** The requester's items, newest first, with their status in words. Titles render as text, never HTML. */
 export function MyRequests({ items }: { items: readonly WorkItem[] }) {
-  if (items.length === 0) return <EmptyState icon={Inbox}>You haven&apos;t raised any requests yet.</EmptyState>;
+  if (items.length === 0) return <EmptyState icon={Inbox}>{t("You haven't raised any requests yet.")}</EmptyState>;
   return (
     <ul className="divide-y divide-border rounded-md border border-border bg-background shadow-sm">
       {items.map((item) => (
@@ -19,7 +20,7 @@ export function MyRequests({ items }: { items: readonly WorkItem[] }) {
           <span className="ml-auto">
             <StatusBadge label={item.statusLabel} stateCategory={item.stateCategory} />
           </span>
-          <span className="text-xs text-muted-foreground">Updated <RelativeTime iso={item.updatedAt} /></span>
+          <span className="text-xs text-muted-foreground">{rich("Updated {when}", { when: <RelativeTime iso={item.updatedAt} /> })}</span>
         </li>
       ))}
     </ul>

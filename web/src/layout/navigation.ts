@@ -32,54 +32,55 @@ import { canReadCmdb } from "@/cmdb/cmdbModel";
 import { canWriteArticles } from "@/knowledge/knowledgeModel";
 import { isStaff } from "@/portal/portalModel";
 import { canApprove } from "@/workItems/approvalModel";
+import { t } from "@/i18n/i18n";
 
 type Me = ReturnType<typeof useMe>["data"];
 
 /** The pages people set the service desk up with, each needing one of its permissions. */
 const adminSections = [
   {
-    title: "Process",
+    title: t("Process"),
     links: [
-      { to: "/automation", label: "Automation", icon: Workflow, permissions: ["automation.manage"] },
-      { to: "/commands", label: "Commands", icon: Terminal, permissions: ["metadata.manage"] },
-      { to: "/automatic-assignment", label: "Assignment", icon: UserCheck, permissions: ["queues.manage"] },
-      { to: "/recurring-tickets", label: "Recurring tickets", icon: CalendarSync, permissions: ["workitems.schedule"] },
-      { to: "/sla", label: "SLAs", icon: Gauge, permissions: ["sla.manage"] },
-      { to: "/approval-policies", label: "Approval policies", icon: Stamp, permissions: ["approvals.manage"] },
-      { to: "/announcements", label: "Announcements", icon: Megaphone, permissions: ["announcements.manage"] },
-      { to: "/catalog-items", label: "Catalog", icon: ShoppingBag, permissions: ["catalog.manage"] },
+      { to: "/automation", label: t("Automation"), icon: Workflow, permissions: ["automation.manage"] },
+      { to: "/commands", label: t("Commands"), icon: Terminal, permissions: ["metadata.manage"] },
+      { to: "/automatic-assignment", label: t("Assignment"), icon: UserCheck, permissions: ["queues.manage"] },
+      { to: "/recurring-tickets", label: t("Recurring tickets"), icon: CalendarSync, permissions: ["workitems.schedule"] },
+      { to: "/sla", label: t("SLAs"), icon: Gauge, permissions: ["sla.manage"] },
+      { to: "/approval-policies", label: t("Approval policies"), icon: Stamp, permissions: ["approvals.manage"] },
+      { to: "/announcements", label: t("Announcements"), icon: Megaphone, permissions: ["announcements.manage"] },
+      { to: "/catalog-items", label: t("Catalog"), icon: ShoppingBag, permissions: ["catalog.manage"] },
     ],
   },
   {
-    title: "Data",
+    title: t("Data"),
     links: [
-      { to: "/types", label: "Types and fields", icon: Shapes, permissions: ["metadata.manage", "rules.manage"] },
-      { to: "/lists", label: "Value lists", icon: List, permissions: ["metadata.manage"] },
-      { to: "/list-columns", label: "List columns", icon: Columns3, permissions: ["metadata.manage"] },
+      { to: "/types", label: t("Types and fields"), icon: Shapes, permissions: ["metadata.manage", "rules.manage"] },
+      { to: "/lists", label: t("Value lists"), icon: List, permissions: ["metadata.manage"] },
+      { to: "/list-columns", label: t("List columns"), icon: Columns3, permissions: ["metadata.manage"] },
     ],
   },
   {
-    title: "System",
+    title: t("System"),
     links: [
-      { to: "/roles", label: "Roles", icon: ShieldCheck, permissions: ["roles.read"] },
-      { to: "/integrations", label: "Integrations", icon: Blocks, permissions: ["integrations.manage"] },
-      { to: "/metadata-package", label: "Packages", icon: Package, permissions: ["metadata.manage"] },
-      { to: "/settings", label: "Settings", icon: Settings, permissions: ["system.manage"] },
-      { to: "/audit", label: "Audit", icon: FileClock, permissions: ["audit.read"] },
+      { to: "/roles", label: t("Roles"), icon: ShieldCheck, permissions: ["roles.read"] },
+      { to: "/integrations", label: t("Integrations"), icon: Blocks, permissions: ["integrations.manage"] },
+      { to: "/metadata-package", label: t("Packages"), icon: Package, permissions: ["metadata.manage"] },
+      { to: "/settings", label: t("Settings"), icon: Settings, permissions: ["system.manage"] },
+      { to: "/audit", label: t("Audit"), icon: FileClock, permissions: ["audit.read"] },
     ],
   },
 ] as const;
 
 const mainLinks = {
-  workItems: { to: "/work-items", label: "Work items", icon: Ticket },
-  approvals: { to: "/approvals", label: "Approvals", icon: ClipboardCheck },
-  chats: { to: "/chats", label: "Chats", icon: MessagesSquare },
-  changes: { to: "/change-calendar", label: "Changes", icon: CalendarDays },
-  knowledge: { to: "/knowledge", label: "Knowledge", icon: BookOpen },
-  cmdb: { to: "/cmdb", label: "CMDB", icon: Server },
-  portal: { to: "/portal", label: "Portal", icon: LifeBuoy },
-  dashboard: { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  reports: { to: "/reports", label: "Reports", icon: ChartColumn },
+  workItems: { to: "/work-items", label: t("Work items"), icon: Ticket },
+  approvals: { to: "/approvals", label: t("Approvals"), icon: ClipboardCheck },
+  chats: { to: "/chats", label: t("Chats"), icon: MessagesSquare },
+  changes: { to: "/change-calendar", label: t("Changes"), icon: CalendarDays },
+  knowledge: { to: "/knowledge", label: t("Knowledge"), icon: BookOpen },
+  cmdb: { to: "/cmdb", label: t("CMDB"), icon: Server },
+  portal: { to: "/portal", label: t("Portal"), icon: LifeBuoy },
+  dashboard: { to: "/dashboard", label: t("Dashboard"), icon: LayoutDashboard },
+  reports: { to: "/reports", label: t("Reports"), icon: ChartColumn },
 } as const;
 
 type AdminLink = (typeof adminSections)[number]["links"][number];
@@ -127,12 +128,12 @@ export function navigationFor(me: Me, pendingApprovals: number, chats?: Chats): 
     .filter((s) => s.links.length > 0);
 
   if (!staff && knowledge.length + cmdb.length + insights.length + admin.length === 0) {
-    return { main: [{ title: "Main", links: [{ ...mainLinks.portal, label: "My requests" }, ...approvals] }], admin: [], portalOnly: true, staff };
+    return { main: [{ title: t("Main"), links: [{ ...mainLinks.portal, label: t("My requests") }, ...approvals] }], admin: [], portalOnly: true, staff };
   }
   const main = [
-    { title: "Work", links: [...when(staff, mainLinks.workItems), ...when(chats?.isEnabled ?? false, { ...mainLinks.chats, count: chats && waitingChats(chats) }), ...approvals, ...when(staff, mainLinks.changes)] },
-    { title: "Resources", links: [...knowledge, ...cmdb, { ...mainLinks.portal, label: staff ? "Portal" : "My requests" }] },
-    { title: "Insights", links: insights },
+    { title: t("Work"), links: [...when(staff, mainLinks.workItems), ...when(chats?.isEnabled ?? false, { ...mainLinks.chats, count: chats && waitingChats(chats) }), ...approvals, ...when(staff, mainLinks.changes)] },
+    { title: t("Resources"), links: [...knowledge, ...cmdb, { ...mainLinks.portal, label: staff ? t("Portal") : t("My requests") }] },
+    { title: t("Insights"), links: insights },
   ].filter((s) => s.links.length > 0);
   return { main, admin, portalOnly: false, staff };
 }

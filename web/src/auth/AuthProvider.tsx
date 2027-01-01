@@ -4,6 +4,7 @@ import { AuthContext, type AuthState } from "./authContext";
 import { safeReturnPath } from "./returnPath";
 import { hasSessionHint, setSessionHint } from "./sessionHint";
 import { callbackPath, getUserManager } from "./userManager";
+import { t } from "@/i18n/i18n";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
@@ -24,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           set({ status: "signedIn", user });
         } catch (error) {
           window.history.replaceState(null, "", "/");
-          set({ status: "signedOut", error: error instanceof Error ? error.message : "Sign-in failed." });
+          set({ status: "signedOut", error: error instanceof Error ? error.message : t("Sign-in failed.") });
         }
         return;
       }

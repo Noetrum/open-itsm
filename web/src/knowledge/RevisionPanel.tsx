@@ -9,10 +9,11 @@ import { canChangeRevision, canPublishArticles, statusLabel } from "./knowledgeM
 import { MarkdownBody } from "@/markdown/MarkdownBody";
 import { ErrorMessage } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { locale } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 function problem(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;

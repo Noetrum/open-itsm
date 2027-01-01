@@ -62,6 +62,8 @@ dotnet test --project tests/<Project> --no-build --filter-class "*.<Class>"   # 
 - **SQL, or anything only one database has**: put both variants in `src/Noetrum.Persistence/` (`DatabaseLocks`, `LockedRows`,
   `TextSearch`, `SqlServerModel`...), not in a module, and run the tests on both (`NOETRUM_TEST_SQLSERVER`).
 - **Expressions or rules**: update the shared cases in `spec/`.
+- **Text in the web app that's already translated** (`web/src/i18n/`): write it as `t("English text")`, or `plural` and `rich`, and add it to `es.ts`,
+  `de.ts` and `fr.ts`; the type check finds missing ones. Show names from the configuration with `shipped()`.
 - **Anything people see**: update the page in `docs/admin/`, and `docs/ROADMAP.md` when it finishes an item.
 
 ## Rules that are easy to miss

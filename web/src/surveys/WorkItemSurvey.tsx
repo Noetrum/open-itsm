@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/dates";
 import { scoreLabels, scoreText } from "./surveyModel";
+import { t } from "@/i18n/i18n";
 
 const scores = [1, 2, 3, 4, 5];
 
@@ -24,9 +25,9 @@ function SurveyForm({ workItemId, answer, onDone }: { workItemId: string; answer
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-3" aria-label="Rate this ticket">
+    <form onSubmit={submit} className="grid gap-3" aria-label={t("Rate this ticket")}>
       <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm">How satisfied are you with how this was handled?</legend>
+        <legend className="mb-2 text-sm">{t("How satisfied are you with how this was handled?")}</legend>
         <div className="flex gap-1">
           {scores.map((option) => (
             <label
@@ -45,10 +46,10 @@ function SurveyForm({ workItemId, answer, onDone }: { workItemId: string; answer
         </div>
       </fieldset>
       <div className="grid gap-1.5">
-        <Label htmlFor="survey-comment">Comment (optional)</Label>
+        <Label htmlFor="survey-comment">{t("Comment (optional)")}</Label>
         <Textarea id="survey-comment" rows={3} maxLength={2000} value={comment} aria-describedby="survey-audience" onChange={(event) => setComment(event.target.value)} />
         <p id="survey-audience" className="text-xs text-muted-foreground">
-          The staff who handle this ticket can see your rating and comment.
+          {t("The staff who handle this ticket can see your rating and comment.")}
         </p>
       </div>
       {error && (
@@ -58,11 +59,11 @@ function SurveyForm({ workItemId, answer, onDone }: { workItemId: string; answer
       )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={score === undefined || send.isPending}>
-          {send.isPending ? "Sending…" : "Send"}
+          {send.isPending ? t("Sending…") : t("Send")}
         </Button>
         {answer && (
           <Button type="button" size="sm" variant="outline" onClick={onDone}>
-            Cancel
+            {t("Cancel")}
           </Button>
         )}
       </div>
@@ -79,7 +80,7 @@ export function WorkItemSurvey({ workItemId }: { workItemId: string }) {
 
   return (
     <Card className="grid gap-3">
-      <h2 className="font-semibold">Satisfaction</h2>
+      <h2 className="font-semibold">{t("Satisfaction")}</h2>
       {canAnswer && (!answer || changing) ? (
         <SurveyForm workItemId={workItemId} answer={answer} onDone={() => setChanging(false)} />
       ) : (
@@ -88,12 +89,13 @@ export function WorkItemSurvey({ workItemId }: { workItemId: string }) {
             <p className="text-sm font-medium">{scoreText(answer.score)}</p>
             {answer.comment && <p className="text-sm break-words whitespace-pre-wrap">{answer.comment}</p>}
             <p className="text-xs text-muted-foreground">
-              Rated {formatDateTime(answer.answeredAt)}
-              {canAnswer && answerUntil && `. You can change it until ${formatDateTime(answerUntil)}.`}
+              {canAnswer && answerUntil
+                ? t("Rated {when}. You can change it until {until}.", { when: formatDateTime(answer.answeredAt), until: formatDateTime(answerUntil) })
+                : t("Rated {when}", { when: formatDateTime(answer.answeredAt) })}
             </p>
             {canAnswer && (
               <Button size="sm" variant="outline" className="w-fit" onClick={() => setChanging(true)}>
-                Change
+                {t("Change")}
               </Button>
             )}
           </>

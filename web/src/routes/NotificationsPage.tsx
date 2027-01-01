@@ -11,6 +11,7 @@ import { EmailPreferences } from "@/notifications/EmailPreferences";
 import { NotificationList } from "@/notifications/NotificationList";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 export function NotificationsPage() {
   const notifications = useNotifications();
@@ -23,10 +24,10 @@ export function NotificationsPage() {
   return (
     <section className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="grid content-start gap-3">
-        <div className="flex items-end justify-between gap-4">
-          <PageTitle>Notifications</PageTitle>
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <PageTitle>{t("Notifications")}</PageTitle>
           <Button variant="outline" size="sm" disabled={unread === 0 || markAll.isPending} onClick={() => markAll.mutate()}>
-            Mark all read
+            {t("Mark all read")}
           </Button>
         </div>
         {notifications.isPending ? (
@@ -43,7 +44,7 @@ export function NotificationsPage() {
             />
             {notifications.hasNextPage && (
               <Button variant="outline" onClick={() => void notifications.fetchNextPage()} disabled={notifications.isFetchingNextPage}>
-                {notifications.isFetchingNextPage ? "Loading…" : "Load older"}
+                {notifications.isFetchingNextPage ? t("Loading…") : t("Load older")}
               </Button>
             )}
           </>
@@ -52,7 +53,7 @@ export function NotificationsPage() {
 
       <Card className="h-fit">
         {preferences.data && !preferences.data.emailAvailable ? (
-          <p className="text-sm text-muted-foreground">This installation doesn't send email yet; notifications appear here.</p>
+          <p className="text-sm text-muted-foreground">{t("This installation doesn't send email yet; notifications appear here.")}</p>
         ) : preferences.data ? (
           <>
             <EmailPreferences

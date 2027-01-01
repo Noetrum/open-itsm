@@ -3,6 +3,7 @@ import { usePeopleSearch } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorMessage } from "@/components/ui/states";
+import { t } from "@/i18n/i18n";
 
 export interface PickedPerson {
   id: string;
@@ -32,7 +33,7 @@ export function PersonPicker({ id, value, invalid = false, describedBy, onChange
       <div className="flex items-center gap-2 text-sm">
         <span id={id}>{value.displayName}</span>
         <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-          Change
+          {t("Change")}
         </Button>
       </div>
     );
@@ -54,30 +55,30 @@ export function PersonPicker({ id, value, invalid = false, describedBy, onChange
           type="search"
           value={draft}
           maxLength={200}
-          placeholder="Name"
+          placeholder={t("Name")}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
         />
         <Button variant="outline" onClick={run}>
-          Find
+          {t("Find")}
         </Button>
       </div>
       {search !== "" &&
         (found.isError ? (
           <ErrorMessage onRetry={() => void found.refetch()}>{found.error.message}</ErrorMessage>
         ) : found.isPending ? (
-          <p className="text-sm text-muted-foreground">Searching…</p>
+          <p className="text-sm text-muted-foreground">{t("Searching…")}</p>
         ) : people.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No matching people.</p>
+          <p className="text-sm text-muted-foreground">{t("No matching people.")}</p>
         ) : (
           <ul className="grid gap-1">
             {people.map((person) => (
               <li key={person.id} className="flex items-center justify-between gap-2 text-sm">
                 <span>{person.displayName}</span>
                 <Button size="sm" variant="outline" onClick={() => onChange({ id: person.id, displayName: person.displayName })}>
-                  Select
+                  {t("Select")}
                 </Button>
               </li>
             ))}

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { canAnswerChats } from "./chatModel";
 import { ChatSoundSwitch } from "./ChatSoundSwitch";
 import { useAgentChatAlerts } from "./useChatAlerts";
+import { t } from "@/i18n/i18n";
 
 /** Turns answering chats on and off. Nothing when chat is off or someone may not answer any. */
 export function ChatAvailability() {
@@ -14,9 +15,9 @@ export function ChatAvailability() {
   return (
     <div className="grid gap-1 px-3 py-2 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <span>Live chat</span>
+        <span>{t("Live chat")}</span>
         <Button size="sm" variant="outline" aria-pressed={available} disabled={change.isPending} onClick={() => change.mutate(!available)}>
-          {available ? "Available" : "Not available"}
+          {available ? t("Available") : t("Not available")}
         </Button>
       </div>
       <div className="flex justify-end">

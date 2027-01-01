@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { WorkItemReport } from "@/api/queries";
 import { niceMax } from "@/reports/reportModel";
+import { locale } from "@/i18n/i18n";
 
 type Day = WorkItemReport["daily"][number];
 
 const height = 160;
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
-const fullFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric", timeZone: "UTC" });
+const fullFormat = new Intl.DateTimeFormat(locale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 // The server sends calendar days, so they're shown as they are, whatever the time zone.
 const asDate = (d: Day) => new Date(`${d.date}T00:00:00Z`);
 

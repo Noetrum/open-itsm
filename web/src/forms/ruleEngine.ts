@@ -1,4 +1,5 @@
 import { createDefaultEvaluator, deepEquals, JsonLogicError, type EvaluationContext, type JsonLogicEvaluator } from "@noetrum/expressions";
+import { t } from "@/i18n/i18n";
 
 /**
  * The TypeScript twin of the server's `RuleEngine` (src/Modules/Noetrum.Modules.Metadata/Rules).
@@ -232,7 +233,7 @@ export function prepareRecord(
   const before = previous ? extOf(previous) : null;
   for (const key of [...readOnlyFields(evaluator, rules, { data: seen })].sort()) {
     const changed = previous === null ? !isEmpty(ext()[key]) : !deepEquals(ext()[key] ?? null, before?.[key] ?? null);
-    if (changed) errors.push({ path: `ext.${key}`, code: "read_only", message: `${labelOf(fields, key)} can't be changed.`, ruleKey: null });
+    if (changed) errors.push({ path: `ext.${key}`, code: "read_only", message: t("{field} can't be changed.", { field: labelOf(fields, key) }), ruleKey: null });
   }
 
   // 2. Defaults, on create only.
@@ -275,7 +276,7 @@ export function prepareRecord(
   // 6. Required, validation rules and allowed options on the final record.
   for (const field of fields) {
     if (isEmpty(ext()[field.key]) && isRequired(evaluator, field, context)) {
-      errors.push({ path: `ext.${field.key}`, code: "required", message: `${field.label ?? field.key} is required.`, ruleKey: null });
+      errors.push({ path: `ext.${field.key}`, code: "required", message: t("{field} is required.", { field: field.label ?? field.key }), ruleKey: null });
     }
   }
   for (const rule of ordered(rules, "Validation")) {
@@ -296,7 +297,7 @@ export function prepareRecord(
       errors.push({
         path: `ext.${key}`,
         code: "option_not_allowed",
-        message: options.length === 0 ? `${label} has no allowed options right now.` : `${label} must be one of: ${options.join(", ")}.`,
+        message: options.length === 0 ? t("{field} has no allowed options right now.", { field: label }) : t("{field} must be one of: {options}.", { field: label, options: options.join(", ") }),
         ruleKey: null,
       });
     }

@@ -2,6 +2,7 @@ import type { CatalogOfferQuestion } from "@/api/catalog";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { PersonPicker } from "@/workItems/PersonPicker";
 import type { Draft } from "./catalogModel";
+import { t } from "@/i18n/i18n";
 
 interface QuestionInputProps {
   id: string;
@@ -27,10 +28,10 @@ export function QuestionInput({ id, question, value, invalid, canReadPeople, onC
       return <Input {...common} type="date" value={text} onChange={(e) => onChange(e.target.value)} />;
     case "YesNo":
     case "Choice": {
-      const options = question.type === "YesNo" ? [{ value: "true", label: "Yes" }, { value: "false", label: "No" }] : question.options;
+      const options = question.type === "YesNo" ? [{ value: "true", label: t("Yes") }, { value: "false", label: t("No") }] : question.options;
       return (
         <Select {...common} value={text} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{t("Choose…")}</option>
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -68,7 +69,7 @@ export function QuestionInput({ id, question, value, invalid, canReadPeople, onC
           />
         );
       }
-      return <Input {...common} value={text} maxLength={200} placeholder="Their name" onChange={(e) => onChange(e.target.value)} />;
+      return <Input {...common} value={text} maxLength={200} placeholder={t("Their name")} onChange={(e) => onChange(e.target.value)} />;
     default:
       return <Input {...common} value={text} maxLength={200} onChange={(e) => onChange(e.target.value)} />;
   }

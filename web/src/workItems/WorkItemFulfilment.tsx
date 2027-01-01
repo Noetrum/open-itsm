@@ -3,12 +3,13 @@ import { useFulfilment, type Fulfilment, type FulfilmentStepStatus } from "@/api
 import { CatalogAnswers } from "@/catalog/CatalogAnswers";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { t } from "@/i18n/i18n";
 
 const states: Record<FulfilmentStepStatus, { label: string; tone: BadgeTone }> = {
-  Waiting: { label: "Not started", tone: "neutral" },
-  Open: { label: "In progress", tone: "info" },
-  Done: { label: "Done", tone: "success" },
-  Cancelled: { label: "Cancelled", tone: "neutral" },
+  Waiting: { label: t("Not started"), tone: "neutral" },
+  Open: { label: t("In progress"), tone: "info" },
+  Done: { label: t("Done"), tone: "success" },
+  Cancelled: { label: t("Cancelled"), tone: "neutral" },
 };
 
 const linkStyle = "font-mono text-primary underline-offset-4 hover:underline";
@@ -32,7 +33,7 @@ function Steps({ steps, currentId, portal }: { steps: Fulfilment["steps"]; curre
             )}
             {!portal && details && <span className="text-muted-foreground">{details}</span>}
             {!portal && step.problem && (
-              <p className="basis-full pl-7 text-destructive">Its task couldn&apos;t be created: {step.problem} Correct that, then save the request to try again.</p>
+              <p className="basis-full pl-7 text-destructive">{t("Its task couldn't be created: {problem} Correct that, then save the request to try again.", { problem: step.problem })}</p>
             )}
           </li>
         );
@@ -50,7 +51,7 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
   if (fulfilment.isError) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        The tasks couldn&apos;t be loaded: {fulfilment.error.message}
+        {t("The tasks couldn't be loaded: {problem}", { problem: fulfilment.error.message })}
       </p>
     );
   }
@@ -66,7 +67,7 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
       {isTask && (
         <Card className="grid gap-3">
           <h2 className="flex flex-wrap items-center gap-2 font-semibold">
-            <span>Part of</span>
+            <span>{t("Part of")}</span>
             {request.canRead ? (
               <Link to={portal ? "/portal/requests/$id" : "/work-items/$id"} params={{ id: request.id }} className={linkStyle}>
                 {request.number}
@@ -77,8 +78,9 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
             <span>{request.title}</span>
           </h2>
           <p className="text-sm text-muted-foreground">
-            Requested by {request.requester.displayName}
-            {request.requestedFor && request.requestedFor.id !== request.requester.id && ` for ${request.requestedFor.displayName}`}
+            {request.requestedFor && request.requestedFor.id !== request.requester.id
+              ? t("Requested by {name} for {other}", { name: request.requester.displayName, other: request.requestedFor.displayName })
+              : t("Requested by {name}", { name: request.requester.displayName })}
           </p>
           {request.businessJustification && <p className="whitespace-pre-wrap text-sm">{request.businessJustification}</p>}
           <CatalogAnswers request={request.catalogRequest} />
@@ -86,9 +88,9 @@ export function WorkItemFulfilment({ workItemId, portal = false }: { workItemId:
       )}
       <Card className="grid gap-3">
         <h2 className="flex flex-wrap items-center gap-2 font-semibold">
-          Tasks
+          {t("Tasks")}
           <span className="text-sm font-normal text-muted-foreground">
-            {done} of {steps.length} done
+            {t("{done} of {total} done", { done, total: steps.length })}
           </span>
         </h2>
         <Steps steps={steps} currentId={workItemId} portal={portal} />

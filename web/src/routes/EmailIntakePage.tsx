@@ -11,8 +11,9 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
 import { Mail } from "lucide-react";
+import { locale } from "@/i18n/i18n";
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const timeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 const outcomes: readonly IntakeOutcome[] = ["Created", "Replied", "Ignored", "Rejected", "Failed"];
 

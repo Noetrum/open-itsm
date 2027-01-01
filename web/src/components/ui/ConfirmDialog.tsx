@@ -2,6 +2,7 @@ import { useId, useSyncExternalStore } from "react";
 import { Button } from "./button";
 import { pendingConfirm, subscribeConfirm, type PendingConfirm } from "./confirm";
 import { useModalDialog } from "./useModalDialog";
+import { t } from "@/i18n/i18n";
 
 function Dialog({ request }: { request: PendingConfirm }) {
   const id = useId();
@@ -32,7 +33,7 @@ function Dialog({ request }: { request: PendingConfirm }) {
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         {/* First, so it starts with the focus. */}
         <Button variant="outline" onClick={() => request.resolve(false)}>
-          {request.cancel ?? "Cancel"}
+          {request.cancel ?? t("Cancel")}
         </Button>
         <Button variant={request.destructive === false ? "default" : "destructive"} onClick={() => request.resolve(true)}>
           {request.action}

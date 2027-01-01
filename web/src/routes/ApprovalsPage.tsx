@@ -7,8 +7,9 @@ import { ApprovalCard } from "@/workItems/ApprovalCard";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { CircleCheck } from "lucide-react";
+import { locale, shipped, t } from "@/i18n/i18n";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -34,30 +35,30 @@ function RequestDetails({ item }: { item: PendingApproval["item"] }) {
   return (
     <>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label="Requested by">{item.requester.displayName}</Field>
-        <Field label="For">{item.requestedFor?.displayName ?? item.requester.displayName}</Field>
+        <Field label={t("Requested by")}>{item.requester.displayName}</Field>
+        <Field label={t("For")}>{item.requestedFor?.displayName ?? item.requester.displayName}</Field>
       </dl>
       {item.catalogRequest && <CatalogAnswers request={item.catalogRequest} />}
       {item.description && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
-      <Plan label="Why they need it" text={item.businessJustification} />
+      <Plan label={t("Why they need it")} text={item.businessJustification} />
     </>
   );
 }
 
 function ChangeDetails({ item }: { item: PendingApproval["item"] }) {
-  const plannedWindow = item.plannedStartAt && item.plannedEndAt ? `${dateFormat.format(new Date(item.plannedStartAt))} – ${dateFormat.format(new Date(item.plannedEndAt))}` : "Not planned";
+  const plannedWindow = item.plannedStartAt && item.plannedEndAt ? `${dateFormat.format(new Date(item.plannedStartAt))} – ${dateFormat.format(new Date(item.plannedEndAt))}` : t("Not planned");
   return (
     <>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label="Change type">{item.changeType ?? "Not set"}</Field>
-        <Field label="Risk">{item.risk ?? "Not set"}</Field>
-        <Field label="Impact">{item.impact ?? "Not set"}</Field>
-        <Field label="Window">{plannedWindow}</Field>
+        <Field label={t("Change type")}>{item.changeType ? shipped(item.changeType) : t("Not set")}</Field>
+        <Field label={t("Risk")}>{item.risk ?? t("Not set")}</Field>
+        <Field label={t("Impact")}>{item.impact ?? t("Not set")}</Field>
+        <Field label={t("Window")}>{plannedWindow}</Field>
       </dl>
       {item.description && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
-      <Plan label="Implementation plan" text={item.implementationPlan} />
-      <Plan label="Backout plan" text={item.backoutPlan} />
-      <Plan label="Test plan" text={item.testPlan} />
+      <Plan label={t("Implementation plan")} text={item.implementationPlan} />
+      <Plan label={t("Backout plan")} text={item.backoutPlan} />
+      <Plan label={t("Test plan")} text={item.testPlan} />
     </>
   );
 }
@@ -90,13 +91,13 @@ export function ApprovalsPage() {
 
   return (
     <section className="grid gap-4">
-      <PageTitle>Approvals</PageTitle>
+      <PageTitle>{t("Approvals")}</PageTitle>
       {pending.isError ? (
         <ErrorMessage onRetry={() => void pending.refetch()}>{pending.error.message}</ErrorMessage>
       ) : pending.isPending ? (
         <Loading />
       ) : pending.data.length === 0 ? (
-        <EmptyState icon={CircleCheck}>Nothing is waiting for your decision.</EmptyState>
+        <EmptyState icon={CircleCheck}>{t("Nothing is waiting for your decision.")}</EmptyState>
       ) : (
         pending.data.map((p) => <PendingItem key={p.approval.id} pending={p} canOpen={isStaff(me.data)} />)
       )}

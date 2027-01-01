@@ -32,6 +32,7 @@ in each admin page's header).
 | [Jira connector](jira-connector.md) | Sending tickets to other teams' Jira projects and following the issues |
 | [Reports](reporting.md) | Reports and dashboards people put together, and the OData feed for Excel and Power BI |
 | [Accessibility and themes](accessibility.md) | What the web app supports, contrast, the light and dark themes |
+| [Languages](languages.md) | The languages of the web app, and what is translated so far |
 | [Operations](operations.md) | Health checks, logging, background workers, retention, backups, upgrades |
 
 ## Principles you'll meet everywhere

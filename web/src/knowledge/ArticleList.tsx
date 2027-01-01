@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { audienceLabel, statusLabel, statusTone } from "./knowledgeModel";
 import { EmptyState } from "@/components/ui/states";
 import { BookOpen } from "lucide-react";
+import { shipped, t } from "@/i18n/i18n";
 
 /** Articles as cards with their summaries. In the portal they link to the portal's article page. */
 export function ArticleList({
@@ -18,7 +19,7 @@ export function ArticleList({
   /** Labels of knowledge categories by key; categories show when given. */
   categoryLabels?: ReadonlyMap<string, string>;
 }) {
-  if (articles.length === 0) return <EmptyState icon={BookOpen}>No articles found.</EmptyState>;
+  if (articles.length === 0) return <EmptyState icon={BookOpen}>{t("No articles found.")}</EmptyState>;
   return (
     <ul className="grid gap-3 md:grid-cols-2">
       {articles.map((a) => (
@@ -32,7 +33,7 @@ export function ArticleList({
           </Link>
           {a.summary && <p className="text-sm text-muted-foreground">{a.summary}</p>}
           <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground empty:hidden">
-            {categoryLabels && a.category && <Badge tone="accent">{categoryLabels.get(a.category) ?? a.category}</Badge>}
+            {categoryLabels && a.category && <Badge tone="accent">{shipped(categoryLabels.get(a.category) ?? a.category)}</Badge>}
             {showState && (
               <>
                 <Badge tone={statusTone(a.status)}>{statusLabel(a.status)}</Badge>

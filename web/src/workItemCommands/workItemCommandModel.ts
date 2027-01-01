@@ -1,5 +1,6 @@
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
+import { locale } from "@/i18n/i18n";
 
 /** Server limits (WorkItemCommand.*, and WorkItemCommandService.BulkUpdatePatchMaxLength for `bulkPatch`). */
 export const workItemCommandLimits = { name: 100, patch: 4096, bulkPatch: 64_000, note: 4000 } as const;
@@ -30,7 +31,7 @@ export function parsePatch(text: string, { hasNote = false, withText = false, ma
   const blocked = withText ? [] : keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
-  if (JSON.stringify(value).length > maxLength) return { error: `That's too much text: at most ${maxLength.toLocaleString()} characters of JSON.` };
+  if (JSON.stringify(value).length > maxLength) return { error: `That's too much text: at most ${maxLength.toLocaleString(locale())} characters of JSON.` };
   return { patch: value as Record<string, unknown> };
 }
 
