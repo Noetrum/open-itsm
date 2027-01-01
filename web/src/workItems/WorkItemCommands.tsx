@@ -3,6 +3,7 @@ import { useRunWorkItemCommand, useWorkItemCommandsForType, type WorkItemCommand
 import { Button } from "@/components/ui/button";
 import { CommandNoteField } from "@/workItemCommands/CommandNoteField";
 import { workItemCommandError } from "@/workItemCommands/workItemCommandModel";
+import { t } from "@/i18n/i18n";
 
 type Failure = { action: WorkItemCommand; message: string };
 
@@ -25,7 +26,7 @@ export function WorkItemCommands({ workItemId, typeKey, etag }: { workItemId: st
       { key: action.key, etag, note: note.trim() === "" ? null : note.trim() },
       {
         onSuccess: () => setDrafting(null),
-        onError: (error) => setFailure({ action, message: `“${action.name}” wasn't applied. ${workItemCommandError(error)}` }),
+        onError: (error) => setFailure({ action, message: t("“{name}” wasn't applied. {problem}", { name: action.name, problem: workItemCommandError(error) }) }),
       },
     );
   };
@@ -37,17 +38,17 @@ export function WorkItemCommands({ workItemId, typeKey, etag }: { workItemId: st
 
   return (
     <div className="grid gap-2">
-      <div role="group" aria-label="Commands" className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Commands</span>
+      <div role="group" aria-label={t("Commands")} className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">{t("Commands")}</span>
         {actions.data.map((action) => (
           <Button key={action.key} variant="outline" size="sm" disabled={busy || drafting !== null} onClick={() => click(action)}>
-            {busy && command.variables.key === action.key ? "Applying…" : action.name}
+            {busy && command.variables.key === action.key ? t("Applying…") : action.name}
           </Button>
         ))}
       </div>
       {drafting && (
         <form
-          aria-label={`Note for ${drafting.action.name}`}
+          aria-label={t("Note for {name}", { name: drafting.action.name })}
           className="grid gap-2 rounded-md border p-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -57,10 +58,10 @@ export function WorkItemCommands({ workItemId, typeKey, etag }: { workItemId: st
           <CommandNoteField command={drafting.action} value={drafting.note} onChange={(note) => setDrafting({ ...drafting, note })} />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={busy}>
-              {busy ? "Applying…" : `Apply “${drafting.action.name}”`}
+              {busy ? t("Applying…") : t("Apply “{name}”", { name: drafting.action.name })}
             </Button>
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setDrafting(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </div>
         </form>

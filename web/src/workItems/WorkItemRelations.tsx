@@ -10,6 +10,7 @@ import { listError } from "@/search/searchText";
 import { SearchBox } from "./SearchBox";
 import { StatusBadge } from "./WorkItemBadges";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { shipped, t } from "@/i18n/i18n";
 
 interface WorkItemRelationsProps {
   workItemId: string;
@@ -34,10 +35,10 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <CardTitle>Related work items</CardTitle>
+        <CardTitle>{t("Related work items")}</CardTitle>
         {canEdit && !adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            Add
+            {t("Add")}
           </Button>
         )}
       </div>
@@ -46,7 +47,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
       ) : relations.isPending ? (
         <Loading />
       ) : relations.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None.</p>
+        <p className="text-sm text-muted-foreground">{t("None.")}</p>
       ) : (
         <ul className="grid gap-3">
           {relations.data.map((relation) => (
@@ -57,15 +58,15 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
               </Link>
               <span className="min-w-0 break-words">{relation.other.title}</span>
               <StatusBadge label={relation.other.statusLabel} stateCategory={relation.other.stateCategory} />
-              {relation.other.knownError && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">Known error</span>}
+              {relation.other.knownError && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">{shipped("Known error")}</span>}
               {canEdit && (
                 <Button size="sm" variant="ghost" className="ml-auto" disabled={change.isPending} onClick={() => change.mutate({ relationId: relation.id })}>
-                  Remove
+                  {t("Remove")}
                 </Button>
               )}
               {relation.other.workaround && (
                 <p className="basis-full whitespace-pre-wrap text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">Workaround:</span> {relation.other.workaround}
+                  <span className="font-medium text-foreground">{t("Workaround:")}</span> {relation.other.workaround}
                 </p>
               )}
             </li>
@@ -75,7 +76,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
       {adding && (
         <div className="grid gap-3 rounded-md border border-border p-3">
           <div className="grid gap-1.5 sm:max-w-xs">
-            <Label htmlFor={`relation-kind-${workItemId}`}>Relation</Label>
+            <Label htmlFor={`relation-kind-${workItemId}`}>{t("Relation")}</Label>
             <Select id={`relation-kind-${workItemId}`} value={kind} onChange={(e) => setKind(kinds.find((k) => k.kind === e.target.value)?.kind ?? kind)}>
               {kinds.map((k) => (
                 <option key={k.kind} value={k.kind}>
@@ -84,14 +85,14 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
               ))}
             </Select>
           </div>
-          <SearchBox id={`relation-search-${workItemId}`} label="Find a work item" placeholder="Number or words" onSearch={setQ} />
+          <SearchBox id={`relation-search-${workItemId}`} label={t("Find a work item")} placeholder={t("Number or words")} onSearch={setQ} />
           {q !== "" &&
             (found.isError ? (
               <ErrorMessage onRetry={() => void found.refetch()}>{listError(found.error)}</ErrorMessage>
             ) : found.isPending ? (
-              <p className="text-sm text-muted-foreground">Searching…</p>
+              <p className="text-sm text-muted-foreground">{t("Searching…")}</p>
             ) : candidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No matching work items.</p>
+              <p className="text-sm text-muted-foreground">{t("No matching work items.")}</p>
             ) : (
               <ul className="grid gap-1">
                 {candidates.map((item) => (
@@ -106,7 +107,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
                       disabled={change.isPending}
                       onClick={() => change.mutate({ kind, targetId: item.id }, { onSuccess: () => setAdding(false) })}
                     >
-                      Select
+                      {t("Select")}
                     </Button>
                   </li>
                 ))}
@@ -114,7 +115,7 @@ export function WorkItemRelations({ workItemId, coreTypeKey, canEdit }: WorkItem
             ))}
           <div>
             <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </div>
         </div>

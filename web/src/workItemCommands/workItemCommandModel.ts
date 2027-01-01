@@ -1,6 +1,6 @@
 import { ApiError } from "@/api/client";
 import { fieldErrors } from "@/api/problems";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 /** Server limits (WorkItemCommand.*, and WorkItemCommandService.BulkUpdatePatchMaxLength for `bulkPatch`). */
 export const workItemCommandLimits = { name: 100, patch: 4096, bulkPatch: 64_000, note: 4000 } as const;
@@ -23,15 +23,15 @@ export function parsePatch(text: string, { hasNote = false, withText = false, ma
   try {
     value = JSON.parse(text);
   } catch {
-    return { error: "Enter valid JSON, such as {\"priority\": 1}." };
+    return { error: t("Enter valid JSON, such as {example}.", { example: '{"priority": 1}' }) };
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: "Enter a JSON object of fields to set." };
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: t("Enter a JSON object of fields to set.") };
   const keys = Object.keys(value);
   if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the command a note." };
   const blocked = withText ? [] : keys.filter((k) => forbidden.has(k));
   if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
-  if (JSON.stringify(value).length > maxLength) return { error: `That's too much text: at most ${maxLength.toLocaleString(locale())} characters of JSON.` };
+  if (JSON.stringify(value).length > maxLength) return { error: t("That's too much text: at most {max} characters of JSON.", { max: maxLength.toLocaleString(locale()) }) };
   return { patch: value as Record<string, unknown> };
 }
 
@@ -50,8 +50,8 @@ export function parseCiPatch(text: string): { patch: Record<string, unknown> } |
 
 /** Why applying failed, in words: the command's values are checked against this item like any edit. */
 export function workItemCommandError(error: unknown): string {
-  if (error instanceof ApiError && error.status === 412) return "Someone else changed this item. Reload it, then try again.";
+  if (error instanceof ApiError && error.status === 412) return t("Someone else changed this item. Reload it, then try again.");
   const fields = Object.entries(fieldErrors(error)).map(([path, message]) => (path ? `${path}: ${message}` : message));
   if (fields.length > 0) return fields.join(" ");
-  return error instanceof Error ? error.message : "The command couldn't be applied.";
+  return error instanceof Error ? error.message : t("The command couldn't be applied.");
 }

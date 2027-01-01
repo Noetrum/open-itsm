@@ -20,7 +20,7 @@ export interface Translation {
 
 /** The names in `{braces}` in a text. */
 type Names<S extends string> = S extends `${string}{${infer N}}${infer Rest}` ? N | Names<Rest> : never;
-type Values<S extends string, V> = [Names<S>] extends [never] ? [] : [values: Readonly<Record<Names<S>, V>>];
+type Values<S extends string, V, Given extends string = never> = [Exclude<Names<S>, Given>] extends [never] ? [] : [values: Readonly<Record<Exclude<Names<S>, Given>, V>>];
 
 let current: Language = "en";
 let translation: Translation | undefined;
@@ -69,11 +69,11 @@ export function rich<K extends Message>(key: K, ...[values]: Values<K, ReactNode
   return parts.map((part, i) => createElement(Fragment, { key: i }, i % 2 === 1 ? filled[part] : part));
 }
 
-/** Text that depends on how many there are, which `{count}` shows: `plural(n, "{count} file", "{count} files")`. */
-export function plural<K extends Plural>(count: number, one: string, other: K): string {
+/** Text that depends on how many there are, which `{count}` shows: `plural(n, "{count} file", "{count} files")`. Anything else in it is filled in from `values`. */
+export function plural<K extends Plural>(count: number, one: string, other: K, ...[values]: Values<K, string | number, "count">): string {
   const forms = translation && Object.hasOwn(translation.plurals, other) ? translation.plurals[other] : { one, other };
   // Spanish and French also have a form for millions, which reads the same as "other" in these texts.
-  return fill(rules.select(count) === "one" ? forms.one : forms.other, { count: count.toLocaleString(locale()) });
+  return fill(rules.select(count) === "one" ? forms.one : forms.other, { ...values, count: count.toLocaleString(locale()) });
 }
 
 /** A label as it reads inside a sentence: German keeps its nouns' capitals. */

@@ -1,6 +1,7 @@
 import { useTypes } from "@/api/queries";
 import { Select } from "@/components/ui/input";
 import { creatableTypes } from "./creatableTypes";
+import { shipped, t } from "@/i18n/i18n";
 
 interface TypeSelectProps {
   id: string;
@@ -17,11 +18,11 @@ export function TypeSelect({ id, value, onChange, includeAbstract = false }: Typ
   const offered = [...(includeAbstract ? all.filter((t) => t.family === "WorkItem" && t.isAbstract) : []), ...creatableTypes(all)];
   return (
     <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-      {value === "" && <option value="">Choose…</option>}
+      {value === "" && <option value="">{t("Choose…")}</option>}
       {value !== "" && !offered.some((t) => t.key === value) && <option value={value}>{value}</option>}
       {offered.map((t) => (
         <option key={t.key} value={t.key}>
-          {t.name}
+          {shipped(t.name)}
         </option>
       ))}
     </Select>

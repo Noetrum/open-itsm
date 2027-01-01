@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { useBulkUpdateWorkItems, useMyWorkItemCommands, usePreviewWorkItemBulkUpdate, usePreviewWorkItemCommand, useRunWorkItemCommandOnMany, useTypes, useUndoWorkItemBulkRun, useWorkItemBulkRuns } from "@/api/queries";
 import { BulkCommandPanel } from "@/workItemCommands/BulkCommandPanel";
+import { t } from "@/i18n/i18n";
 
 interface BulkCommandsProps {
   /** Whether they may undo, which takes the bulk update permission. */
@@ -33,8 +34,7 @@ export function BulkCommands({ canUndo, updateType, filter, search, ...panel }: 
   return (
     <BulkCommandPanel
       {...panel}
-      noun="work item"
-      plural="work items"
+      family="WorkItem"
       commands={commands.data}
       update={updating ? { types: (types.data ?? []).filter((t) => t.family === "WorkItem"), initialType: updateType, withNote: true } : undefined}
       preview={{
@@ -79,7 +79,7 @@ const labelled = (result: Schemas["WorkItemCommandRunResult"]) => ({
         {i.number}
       </Link>
     ) : (
-      "A work item you can't open"
+      t("A work item you can't open")
     ),
   })),
 });

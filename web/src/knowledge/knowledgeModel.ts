@@ -1,5 +1,6 @@
 import type { Article, ArticleRequest, ArticleRevision, ArticleStatus } from "@/api/queries";
 import type { BadgeTone } from "@/components/ui/badge";
+import { t } from "@/i18n/i18n";
 
 type Me = { permissions: readonly { permission: string }[] } | undefined;
 
@@ -48,7 +49,7 @@ export function validateArticle(request: ArticleRequest): Record<string, string>
 
 /** Label for a status, tolerating values added later. */
 export function statusLabel(status: string): string {
-  const labels: Record<string, string> = { Draft: "Draft", InReview: "In review", Published: "Published", Retired: "Retired" };
+  const labels: Record<string, string> = { Draft: t("Draft|article"), InReview: t("In review|article"), Published: t("Published|article"), Retired: t("Retired|article") };
   return labels[status] ?? status;
 }
 

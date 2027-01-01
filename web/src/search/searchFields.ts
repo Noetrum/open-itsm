@@ -1,6 +1,7 @@
 import type { ResolvedType, Schemas } from "@/api/client";
-import { stateCategories } from "@/routes/filters";
+import { stateCategories, stateName } from "@/routes/filters";
 import { ciFields, editableFields, type WorkItemField } from "@/workItems/fieldCatalog";
+import { shipped, t } from "@/i18n/i18n";
 
 type TypeSummary = Schemas["TypeSummaryDto"];
 
@@ -12,26 +13,26 @@ export interface SearchField extends WorkItemField {
   section: string;
 }
 
-const common = "All work items";
+const common = t("All work items");
 const field = (path: string, label: string, kind: WorkItemField["kind"], clearable = false, choices: WorkItemField["choices"] = [], section = common): SearchField => ({ path, label, kind, choices, clearable, section });
 
-const commonCi = "All configuration items";
+const commonCi = t("All configuration items");
 const ciField = (path: string, label: string, kind: WorkItemField["kind"], clearable = false) => field(path, label, kind, clearable, [], commonCi);
 
 /** Every field of a configuration item type, or only what they all share when no type is chosen. */
 export function ciSearchFields(type: Pick<ResolvedType, "fields"> | undefined): SearchField[] {
   const custom = type === undefined ? [] : editableFields({ family: "ConfigurationItem", lifecycle: null, coreFields: [], fields: type.fields }, { includeRetired: true });
   return [
-    ciField("name", "Name", "text"),
-    ciField("description", "Description", "longText", true),
+    ciField("name", t("Name"), "text"),
+    ciField("description", t("Description"), "longText", true),
     ...ciFields.map((f) => ({ ...f, section: commonCi })),
-    ciField("createdAt", "Created", "dateTime"),
-    ciField("updatedAt", "Updated", "dateTime"),
-    ciField("externalSource", "First synced by (client id)", "text", true),
-    ciField("externalId", "External id", "text", true),
-    ciField("lastSeenAt", "Last synced", "dateTime", true),
-    ciField("missingSince", "Missing since", "dateTime", true),
-    ...custom.filter((f) => f.path.startsWith("ext.")).map((f) => ({ ...f, section: "Type fields" })),
+    ciField("createdAt", t("Created"), "dateTime"),
+    ciField("updatedAt", t("Updated"), "dateTime"),
+    ciField("externalSource", t("First synced by (client id)"), "text", true),
+    ciField("externalId", t("External id"), "text", true),
+    ciField("lastSeenAt", t("Last synced"), "dateTime", true),
+    ciField("missingSince", t("Missing since"), "dateTime", true),
+    ...custom.filter((f) => f.path.startsWith("ext.")).map((f) => ({ ...f, section: t("Type fields") })),
   ];
 }
 
@@ -40,20 +41,20 @@ export function searchFields(type: Pick<ResolvedType, "name" | "lifecycle" | "co
   const own = editableFields(type ?? { lifecycle: null, coreFields: [], fields: [] }, { includeRetired: true });
   const shared = own.filter((f) => ["priority", "assignmentGroupId", "assigneeId"].includes(f.path)).map((f) => ({ ...f, section: common }));
   return [
-    field("title", "Title", "text"),
-    field("description", "Description", "longText", true),
-    field("number", "Number (digits only)", "wholeNumber"),
-    field("stateCategory", "State", "choice", false, stateCategories.map((c) => ({ key: c, label: c }))),
+    field("title", t("Title"), "text"),
+    field("description", t("Description"), "longText", true),
+    field("number", t("Number (digits only)"), "wholeNumber"),
+    field("stateCategory", t("State"), "choice", false, stateCategories.map((c) => ({ key: c, label: stateName(c) }))),
     ...shared,
-    field("requesterId", "Requester", "person"),
-    field("createdById", "Created by", "person"),
-    field("createdAt", "Created", "dateTime"),
-    field("updatedAt", "Updated", "dateTime"),
-    field("resolvedAt", "Resolved", "dateTime", true),
-    field("closedAt", "Closed", "dateTime", true),
+    field("requesterId", t("Requester"), "person"),
+    field("createdById", t("Created by"), "person"),
+    field("createdAt", t("Created"), "dateTime"),
+    field("updatedAt", t("Updated"), "dateTime"),
+    field("resolvedAt", t("Resolved"), "dateTime", true),
+    field("closedAt", t("Closed"), "dateTime", true),
     ...(type === undefined
       ? []
-      : own.filter((f) => !shared.some((s) => s.path === f.path)).map((f) => ({ ...f, section: f.path.startsWith("ext.") ? "Custom fields" : type.name }))),
+      : own.filter((f) => !shared.some((s) => s.path === f.path)).map((f) => ({ ...f, section: f.path.startsWith("ext.") ? t("Custom fields") : shipped(type.name) }))),
   ];
 }
 

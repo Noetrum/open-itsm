@@ -1,4 +1,5 @@
 import type { ResolvedType } from "@/api/client";
+import { shipped, t } from "@/i18n/i18n";
 
 /** A column people can choose, keyed by the path of the field it shows. */
 export interface ListColumn {
@@ -23,41 +24,41 @@ export const maxColumns = 30;
 const builtIn = (section: string, columns: Readonly<Record<string, string>>): ListColumn[] => Object.entries(columns).map(([key, label]) => ({ key, label, section }));
 
 export const workItemColumns: ListColumnSet = {
-  builtIn: builtIn("All work items", {
-    number: "Number",
-    title: "Title",
-    typeKey: "Type",
-    status: "Status",
-    priority: "Priority",
-    sla: "SLA",
-    assignmentGroupId: "Group",
-    assigneeId: "Assignee",
-    updatedAt: "Updated",
-    stateCategory: "State",
-    requesterId: "Requester",
-    createdById: "Created by",
-    createdAt: "Created",
-    resolvedAt: "Resolved",
-    closedAt: "Closed",
-    description: "Description",
+  builtIn: builtIn(t("All work items"), {
+    number: t("Number"),
+    title: t("Title"),
+    typeKey: t("Type"),
+    status: t("Status"),
+    priority: t("Priority"),
+    sla: t("SLA"),
+    assignmentGroupId: t("Group"),
+    assigneeId: t("Assignee"),
+    updatedAt: t("Updated"),
+    stateCategory: t("State"),
+    requesterId: t("Requester"),
+    createdById: t("Created by"),
+    createdAt: t("Created"),
+    resolvedAt: t("Resolved"),
+    closedAt: t("Closed"),
+    description: t("Description"),
   }),
   defaults: ["number", "title", "typeKey", "status", "priority", "sla", "assignmentGroupId", "assigneeId", "updatedAt"],
   locked: "number",
 };
 
 export const ciColumns: ListColumnSet = {
-  builtIn: builtIn("All configuration items", {
-    name: "Name",
-    typeKey: "Type",
-    status: "Status",
-    updatedAt: "Updated",
-    lastSeenAt: "Last synced",
-    ownerGroupId: "Support group",
-    description: "Description",
-    createdAt: "Created",
-    externalSource: "First synced by",
-    externalId: "External id",
-    missingSince: "Missing since",
+  builtIn: builtIn(t("All configuration items"), {
+    name: t("Name"),
+    typeKey: t("Type"),
+    status: t("Status"),
+    updatedAt: t("Updated"),
+    lastSeenAt: t("Last synced"),
+    ownerGroupId: t("Support group"),
+    description: t("Description"),
+    createdAt: t("Created"),
+    externalSource: t("First synced by"),
+    externalId: t("External id"),
+    missingSince: t("Missing since"),
   }),
   defaults: ["name", "typeKey", "status", "updatedAt", "lastSeenAt"],
   locked: "name",
@@ -68,8 +69,8 @@ export function fieldColumns(types: readonly Pick<ResolvedType, "coreFields" | "
   const columns = new Map<string, ListColumn>();
   const add = (column: ListColumn) => columns.has(column.key) || columns.set(column.key, column);
   for (const type of types) {
-    for (const f of type.coreFields) add({ key: f.path, label: f.label, section: "Type fields" });
-    for (const f of type.fields) add({ key: `ext.${f.key}`, label: f.label, section: "Custom fields" });
+    for (const f of type.coreFields) add({ key: f.path, label: shipped(f.label), section: t("Type fields") });
+    for (const f of type.fields) add({ key: `ext.${f.key}`, label: f.label, section: t("Custom fields") });
   }
   return [...columns.values()];
 }

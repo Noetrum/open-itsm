@@ -18,11 +18,12 @@ import { ItilFieldsInput } from "./ItilFieldsInput";
 import { itilPatch, itilValuesOf, missingToResolve, orderErrors, statusOptions, type ItilValues } from "./itilModel";
 import { priorityChoices } from "./priority";
 import type { PickedPerson } from "./PersonPicker";
+import { shipped, t } from "@/i18n/i18n";
 
 
 function updateError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this item. Reload it to see their changes, then try again.";
+  if (error.status === 412) return t("Someone else changed this item. Reload it to see their changes, then try again.");
   return Object.keys(fieldErrors(error)).length > 0 ? undefined : error.message;
 }
 
@@ -103,7 +104,7 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
     const problems = {
       ...evaluation.errors,
       ...orderErrors(type.coreFields, itil),
-      ...Object.fromEntries(missing.map((f) => [f.path, `${f.label} is required to resolve.`])),
+      ...Object.fromEntries(missing.map((f) => [f.path, t("{field} is required to resolve.", { field: shipped(f.label) })])),
     };
     if (Object.keys(problems).length > 0) {
       setLocalErrors(problems);
@@ -142,21 +143,21 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
   const otherErrors = Object.entries(errors).filter(([path]) => !inline.has(path));
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-4" aria-label="Edit work item">
-      <FormSection title="Progress" icon={CircleDot} className="sm:grid-cols-2">
+    <form noValidate onSubmit={submit} className="grid gap-4" aria-label={t("Edit work item")}>
+      <FormSection title={t("Progress")} icon={CircleDot} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor="edit-status">Status</Label>
+          <Label htmlFor="edit-status">{t("Status")}</Label>
           <Select id="edit-status" value={status} {...invalidProps("edit-status", errors.status)} onChange={(e) => setStatus(e.target.value)}>
             {options.map((o) => (
               <option key={o.key} value={o.key}>
-                {o.label}
+                {shipped(o.label)}
               </option>
             ))}
           </Select>
           <FieldError id="edit-status" message={errors.status} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="edit-priority">Priority</Label>
+          <Label htmlFor="edit-priority">{t("Priority")}</Label>
           <Select id="edit-priority" value={priority} {...invalidProps("edit-priority", errors.priority)} onChange={(e) => setPriority(Number(e.target.value))}>
             {priorityChoices.map((p) => (
               <option key={p.value} value={p.value}>
@@ -170,7 +171,7 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
 
       {/* Choosing groups and members needs the directory; without it, assignment is shown in the summary only. */}
       {canAssign && canReadPeople && (
-        <FormSection title="Assignment" icon={Users}>
+        <FormSection title={t("Assignment")} icon={Users}>
           <AssignmentInput value={assignment} onChange={setAssignment} errors={errors} />
         </FormSection>
       )}
@@ -209,14 +210,14 @@ export function WorkItemEditor({ item: current, etag: currentEtag, type, canRead
           {general}
         </FormAlert>
       )}
-      {nothingChanged && <p className="text-sm text-muted-foreground">Nothing has changed.</p>}
+      {nothingChanged && <p className="text-sm text-muted-foreground">{t("Nothing has changed.")}</p>}
 
       <FormActions>
         <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? "Saving…" : "Save"}
+          {update.isPending ? t("Saving…") : t("Save")}
         </Button>
         <Button variant="outline" onClick={onDone} disabled={update.isPending}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </FormActions>
     </form>

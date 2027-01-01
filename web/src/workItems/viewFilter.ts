@@ -1,4 +1,5 @@
 import { stateCategories } from "@/routes/filters";
+import { t } from "@/i18n/i18n";
 
 /** What the work item list can be narrowed by from the page. Empty strings mean "any". */
 export type ViewCriteria = {
@@ -13,17 +14,17 @@ export const emptyCriteria: ViewCriteria = { stateCategory: "", priority: "", co
 
 /** When items last changed, relative to now: the server resolves "ago" each time the list runs. */
 export const updatedOptions = [
-  { key: "day", label: "In the last day", condition: { ">=": [{ var: "updatedAt" }, { ago: [1, "days"] }] } },
-  { key: "week", label: "In the last week", condition: { ">=": [{ var: "updatedAt" }, { ago: [7, "days"] }] } },
-  { key: "stale3", label: "Not for 3 days", condition: { "<": [{ var: "updatedAt" }, { ago: [3, "days"] }] } },
-  { key: "stale7", label: "Not for a week", condition: { "<": [{ var: "updatedAt" }, { ago: [7, "days"] }] } },
+  { key: "day", label: t("In the last day"), condition: { ">=": [{ var: "updatedAt" }, { ago: [1, "days"] }] } },
+  { key: "week", label: t("In the last week"), condition: { ">=": [{ var: "updatedAt" }, { ago: [7, "days"] }] } },
+  { key: "stale3", label: t("Not for 3 days"), condition: { "<": [{ var: "updatedAt" }, { ago: [3, "days"] }] } },
+  { key: "stale7", label: t("Not for a week"), condition: { "<": [{ var: "updatedAt" }, { ago: [7, "days"] }] } },
 ] as const;
 
 export const coreTypeOptions = [
-  { key: "incident", label: "Incidents" },
-  { key: "service_request", label: "Service requests" },
-  { key: "problem", label: "Problems" },
-  { key: "change", label: "Changes" },
+  { key: "incident", label: t("Incidents") },
+  { key: "service_request", label: t("Service requests") },
+  { key: "problem", label: t("Problems") },
+  { key: "change", label: t("Changes") },
 ] as const;
 
 export const priorities = ["1", "2", "3", "4", "5"] as const;

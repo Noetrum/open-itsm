@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage } from "@/components/ui/states";
 import { formatWindow, releaseTone, statusName } from "./releaseModel";
+import { t } from "@/i18n/i18n";
 
 /** The release a change goes out with. Nothing when it isn't in one. */
 export function WorkItemRelease({ workItemId }: { workItemId: string }) {
@@ -12,7 +13,7 @@ export function WorkItemRelease({ workItemId }: { workItemId: string }) {
   if (!found.isError && !release) return null;
   return (
     <Card className="grid gap-2">
-      <CardTitle>Release</CardTitle>
+      <CardTitle>{t("Release")}</CardTitle>
       {release ? (
         <p className="text-sm">
           <Link to="/releases/$id" params={{ id: release.id }} className="text-primary underline-offset-4 hover:underline">

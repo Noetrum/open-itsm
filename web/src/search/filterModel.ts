@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { WorkItemField, WorkItemFieldKind } from "@/workItems/fieldCatalog";
 import { withDerived } from "./searchFields";
+import { t } from "@/i18n/i18n";
 
 type TypeSummary = Schemas["TypeSummaryDto"];
 
@@ -57,25 +58,25 @@ export const group = (combinator: Combinator, children: FilterNode[] = []): Grou
 const raw = (json: unknown): RawNode => ({ id: ++lastId, kind: "raw", json });
 
 export const operatorLabels: Readonly<Record<SearchOperator, string>> = {
-  "==": "is",
-  "!=": "is not",
-  ">": "is more than",
-  ">=": "is at least",
-  "<": "is less than",
-  "<=": "is at most",
-  contains: "contains",
-  not_contains: "doesn't contain",
-  in: "is any of",
-  not_in: "is none of",
-  has_any: "includes any of",
-  has_none: "includes none of",
-  last: "is in the last",
-  older: "is longer ago than",
-  next: "is in the next",
-  empty: "is empty",
-  not_empty: "is not empty",
+  "==": t("is|condition"),
+  "!=": t("is not|condition"),
+  ">": t("is more than|condition"),
+  ">=": t("is at least|condition"),
+  "<": t("is less than|condition"),
+  "<=": t("is at most|condition"),
+  contains: t("contains|condition"),
+  not_contains: t("doesn't contain|condition"),
+  in: t("is any of|condition"),
+  not_in: t("is none of|condition"),
+  has_any: t("includes any of|condition"),
+  has_none: t("includes none of|condition"),
+  last: t("is in the last|condition"),
+  older: t("is longer ago than|condition"),
+  next: t("is in the next|condition"),
+  empty: t("is empty|condition"),
+  not_empty: t("is not empty|condition"),
 };
-const timeLabels: Partial<Record<SearchOperator, string>> = { "<": "is before", ">=": "is on or after" };
+const timeLabels: Partial<Record<SearchOperator, string>> = { "<": t("is before|condition"), ">=": t("is on or after|condition") };
 
 export const operatorLabel = (operator: SearchOperator, kind: WorkItemFieldKind) =>
   (kind === "date" || kind === "dateTime" ? timeLabels[operator] : undefined) ?? operatorLabels[operator];

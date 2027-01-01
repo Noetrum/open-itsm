@@ -1,4 +1,5 @@
 import type { ResolvedType } from "@/api/client";
+import { shipped, t } from "@/i18n/i18n";
 
 export type WorkItemFieldKind = "text" | "longText" | "number" | "wholeNumber" | "level" | "boolean" | "date" | "dateTime" | "choice" | "multiChoice" | "person" | "group" | "reference";
 
@@ -42,19 +43,31 @@ const extKinds = {
 
 const priorityChoices = [1, 2, 3, 4, 5].map((p) => ({ key: String(p), label: `P${p}` }));
 
+const ciStatuses = [
+  { key: "Active", label: t("Active|configuration item") },
+  { key: "Inactive", label: t("Inactive|configuration item") },
+  { key: "Retired", label: t("Retired|configuration item") },
+] as const satisfies readonly FieldChoice[];
+
+/** A configuration item's status as people read it. Unknown ones are shown as they are. */
+export const ciStatusName = (status: string): string => ciStatuses.find((s) => s.key === status)?.label ?? status;
+
 /** What every configuration item has, whatever its type. */
 export const ciFields: readonly WorkItemField[] = [
-  { path: "status", label: "Status", kind: "choice", choices: ["Active", "Inactive", "Retired"].map((s) => ({ key: s, label: s })), clearable: false },
-  { path: "ownerGroupId", label: "Support group", kind: "group", choices: [], clearable: true },
+  { path: "status", label: t("Status"), kind: "choice", choices: ciStatuses, clearable: false },
+  { path: "ownerGroupId", label: t("Support group"), kind: "group", choices: [], clearable: true },
 ];
 
 /** What people wrote on an item, which a bulk update can replace but a saved command can't. */
 export const textFields = (type: { family?: ResolvedType["family"] }): WorkItemField[] => [
   type.family === "ConfigurationItem"
-    ? { path: "name", label: "Name", kind: "text", choices: [], clearable: false }
-    : { path: "title", label: "Title", kind: "text", choices: [], clearable: false },
-  { path: "description", label: "Description", kind: "longText", choices: [], clearable: true },
+    ? { path: "name", label: t("Name"), kind: "text", choices: [], clearable: false }
+    : { path: "title", label: t("Title"), kind: "text", choices: [], clearable: false },
+  { path: "description", label: t("Description"), kind: "longText", choices: [], clearable: true },
 ];
+
+/** Choices by the names shown in the chosen language, for lists the product ships with. */
+const named = <T extends { label: string }>(choices: readonly T[]): T[] => choices.map((c) => ({ ...c, label: shipped(c.label) }));
 
 interface FieldOptions {
   /** Also offers retired statuses and choices, which older items may still hold. */
@@ -64,7 +77,7 @@ interface FieldOptions {
 /** The fields people set on a type's items, apart from the title or name and the description they wrote. */
 export function editableFields(type: Pick<ResolvedType, "lifecycle" | "coreFields" | "fields"> & { family?: ResolvedType["family"] }, { includeRetired = false }: FieldOptions = {}): WorkItemField[] {
   const offered = <T extends { label: string; isActive: boolean }>(choices: readonly T[]): T[] =>
-    includeRetired ? choices.map((c) => (c.isActive ? c : { ...c, label: `${c.label} (retired)` })) : choices.filter((c) => c.isActive);
+    includeRetired ? choices.map((c) => (c.isActive ? c : { ...c, label: t("{name} (retired)", { name: c.label }) })) : choices.filter((c) => c.isActive);
   const extension = type.fields.map(
     (f): WorkItemField => ({
       path: `ext.${f.key}`,
@@ -79,23 +92,23 @@ export function editableFields(type: Pick<ResolvedType, "lifecycle" | "coreField
   return [
     {
       path: "status",
-      label: "Status",
+      label: t("Status"),
       kind: "choice",
-      choices: offered(type.lifecycle?.statuses ?? []).map((s) => ({ key: s.key, label: s.label })),
+      choices: offered(named(type.lifecycle?.statuses ?? [])).map((s) => ({ key: s.key, label: s.label })),
       clearable: false,
     },
-    { path: "priority", label: "Priority", kind: "level", choices: priorityChoices, clearable: false },
-    { path: "assignmentGroupId", label: "Assignment group", kind: "group", choices: [], clearable: true },
-    { path: "assigneeId", label: "Assignee", kind: "person", choices: [], clearable: true },
+    { path: "priority", label: t("Priority"), kind: "level", choices: priorityChoices, clearable: false },
+    { path: "assignmentGroupId", label: t("Assignment group"), kind: "group", choices: [], clearable: true },
+    { path: "assigneeId", label: t("Assignee"), kind: "person", choices: [], clearable: true },
     ...type.coreFields.map(
       (f): WorkItemField => ({
         path: f.path,
-        label: f.label,
+        label: shipped(f.label),
         kind: coreKinds[f.kind],
         choices:
           f.kind === "Level"
-            ? f.levels.map((l) => ({ key: String(l.value), label: `${l.value} – ${l.label}` }))
-            : offered(f.choices).map((c) => ({ key: c.key, label: c.label, parentKey: c.parentKey })),
+            ? f.levels.map((l) => ({ key: String(l.value), label: `${l.value} – ${shipped(l.label)}` }))
+            : offered(named(f.choices)).map((c) => ({ key: c.key, label: c.label, parentKey: c.parentKey })),
         parentPath: f.parentPath ?? undefined,
         maxLength: f.maxLength ?? undefined,
         clearable: true,

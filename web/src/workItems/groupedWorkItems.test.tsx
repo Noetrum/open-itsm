@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadLanguage } from "@/i18n/i18n";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { GroupedWorkItems } from "./GroupedWorkItems";
 import { rememberOpenGroups } from "./listSearch";
@@ -63,6 +64,18 @@ describe("GroupedWorkItems", () => {
     expect(screen.getByRole("link", { name: "INC-3" })).toBeInTheDocument();
     expect(JSON.parse(state.listed.at(-1) ?? "")).toEqual({ and: [true, { "==": [{ var: "assigneeId" }, "ann"] }] });
     expect(screen.queryByRole("link", { name: "INC-1" })).not.toBeInTheDocument();
+  });
+
+  it("names the group without a value in the chosen language, and people as they are", async () => {
+    await loadLanguage("de");
+    try {
+      await renderWithRouter(<List />);
+      expect(await screen.findByText("3 Tickets in 2 Gruppen.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Nicht zugewiesen 2 Tickets$/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Ann 1 Ticket$/ })).toBeInTheDocument();
+    } finally {
+      await loadLanguage("en");
+    }
   });
 
   it("ticks one group without losing the ticks in another", async () => {

@@ -5,6 +5,9 @@ import { useCanReadPeople } from "@/workItems/useCanReadPeople";
 import type { FieldChoice } from "@/workItems/fieldCatalog";
 import { isSpan, takesList, takesNoValue, takesSpan, timeUnits, type ConditionNode, type Span } from "./filterModel";
 import type { SearchField } from "./searchFields";
+import { t } from "@/i18n/i18n";
+
+const unitNames: Readonly<Record<Span["unit"], string>> = { minutes: t("minutes"), hours: t("hours"), days: t("days"), weeks: t("weeks") };
 
 interface FilterValueInputProps {
   field: SearchField;
@@ -18,7 +21,7 @@ interface FilterValueInputProps {
 /** Tick boxes for an "any of" list. Values that are no longer offered stay ticked until someone clears them. */
 function ChoiceList({ label, choices, value, numeric, onChange }: { label: string; choices: readonly FieldChoice[]; value: unknown; numeric: boolean; onChange: (value: unknown) => void }) {
   const held = Array.isArray(value) ? value.map(String) : [];
-  const gone = held.filter((key) => !choices.some((c) => c.key === key)).map((key) => ({ key, label: `${key} (not offered)` }));
+  const gone = held.filter((key) => !choices.some((c) => c.key === key)).map((key) => ({ key, label: t("{name} (not offered)", { name: key }) }));
   const toggle = (key: string, on: boolean) => {
     const next = on ? [...held, key] : held.filter((k) => k !== key);
     onChange(next.length === 0 ? undefined : numeric ? next.map(Number) : next);
@@ -44,9 +47,9 @@ function GroupList({ id, label, value, onChange }: { id: string; label: string; 
       const ids = text.split(",").map((part) => part.trim());
       return ids.every((part) => part === "") ? undefined : ids;
     };
-    return <Input id={id} aria-label={label} placeholder="Group ids, separated by commas" value={Array.isArray(value) ? value.join(", ") : ""} onChange={(e) => onChange(typed(e.target.value))} />;
+    return <Input id={id} aria-label={label} placeholder={t("Group ids, separated by commas")} value={Array.isArray(value) ? value.join(", ") : ""} onChange={(e) => onChange(typed(e.target.value))} />;
   }
-  if (groups.isPending) return <p className="py-2 text-muted-foreground">Loading groups…</p>;
+  if (groups.isPending) return <p className="py-2 text-muted-foreground">{t("Loading groups…")}</p>;
   return <ChoiceList label={label} choices={groups.data.map((g) => ({ key: g.id, label: g.name }))} value={value} numeric={false} onChange={onChange} />;
 }
 
@@ -64,9 +67,11 @@ function SpanInput({ id, label, value, onChange }: { id: string; label: string; 
         value={span.amount ?? ""}
         onChange={(e) => onChange({ unit: span.unit, amount: e.target.value === "" ? undefined : e.target.valueAsNumber })}
       />
-      <Select aria-label={`${label} unit`} className="w-32" value={span.unit} onChange={(e) => onChange({ ...span, unit: e.target.value as Span["unit"] })}>
+      <Select aria-label={t("{name} unit", { name: label })} className="w-32" value={span.unit} onChange={(e) => onChange({ ...span, unit: e.target.value as Span["unit"] })}>
         {timeUnits.map((unit) => (
-          <option key={unit}>{unit}</option>
+          <option key={unit} value={unit}>
+            {unitNames[unit]}
+          </option>
         ))}
       </Select>
     </div>

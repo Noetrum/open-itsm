@@ -7,16 +7,16 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorMessage } from "@/components/ui/states";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 const titleMaxLength = 200;
 const descriptionMaxLength = 20_000;
 
 const statusText: Record<string, { label: string; tone: BadgeTone }> = {
-  Pending: { label: "Waiting to be sent", tone: "info" },
-  Failed: { label: "Not accepted", tone: "danger" },
-  Cancelled: { label: "Withdrawn", tone: "neutral" },
+  Pending: { label: t("Waiting to be sent"), tone: "info" },
+  Failed: { label: t("Not accepted"), tone: "danger" },
+  Cancelled: { label: t("Withdrawn"), tone: "neutral" },
 };
 
 const issueTones: Record<string, BadgeTone> = { ToDo: "neutral", InProgress: "info", Done: "success", Missing: "warning" };
@@ -24,7 +24,7 @@ const issueTones: Record<string, BadgeTone> = { ToDo: "neutral", InProgress: "in
 function EscalationStatus({ escalation }: { escalation: Escalation }) {
   const { issue, status } = escalation;
   if (!issue) return <Badge tone={statusText[status]?.tone}>{statusText[status]?.label ?? status}</Badge>;
-  return <Badge tone={issueTones[issue.state]}>{issue.state === "Missing" ? `No longer found (was ${issue.status})` : issue.status}</Badge>;
+  return <Badge tone={issueTones[issue.state]}>{issue.state === "Missing" ? t("No longer found (was {status})", { status: issue.status }) : issue.status}</Badge>;
 }
 
 interface WorkItemEscalationsProps {
@@ -48,17 +48,17 @@ export function WorkItemEscalations({ item, canEscalate }: WorkItemEscalationsPr
   return (
     <Card className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <CardTitle>Escalations</CardTitle>
+        <CardTitle>{t("Escalations")}</CardTitle>
         {canSend && !sending && (
           <Button size="sm" variant="outline" onClick={() => setSending(true)}>
-            Escalate
+            {t("Escalate")}
           </Button>
         )}
       </div>
       {escalations.isError ? (
         <ErrorMessage onRetry={() => void escalations.refetch()}>{escalations.error.message}</ErrorMessage>
       ) : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Not sent to another team.</p>
+        <p className="text-sm text-muted-foreground">{t("Not sent to another team.")}</p>
       ) : (
         <ul className="grid gap-3">
           {list.map((escalation) => (
@@ -67,21 +67,21 @@ export function WorkItemEscalations({ item, canEscalate }: WorkItemEscalationsPr
                 {escalation.issue && (
                   <a href={escalation.issue.url} target="_blank" rel="noopener noreferrer" className="font-mono text-primary underline-offset-4 hover:underline">
                     {escalation.issue.key}
-                    <span className="sr-only"> (opens in a new tab)</span>
+                    <span className="sr-only"> {t("(opens in a new tab)")}</span>
                   </a>
                 )}
                 <span className="font-medium">{escalation.destination}</span>
                 <EscalationStatus escalation={escalation} />
                 {canEscalate && escalation.status === "Pending" && (
                   <Button size="sm" variant="ghost" className="ml-auto" disabled={cancel.isPending} onClick={() => cancel.mutate(escalation.id)}>
-                    Withdraw
+                    {t("Withdraw")}
                   </Button>
                 )}
               </div>
               {escalation.problem && <p className="break-words text-destructive">{escalation.problem}</p>}
               <details>
                 <summary className="cursor-pointer text-xs text-muted-foreground">
-                  Sent by {escalation.requestedBy}, {dateFormat.format(new Date(escalation.requestedAt))}
+                  {t("Sent by {name}, {when}", { name: escalation.requestedBy, when: dateFormat.format(new Date(escalation.requestedAt)) })}
                 </summary>
                 <p className="mt-1 font-medium">{escalation.title}</p>
                 {escalation.description && <p className="break-words whitespace-pre-wrap">{escalation.description}</p>}
@@ -112,12 +112,12 @@ function EscalateForm({ item, destinations, onDone }: { item: WorkItemEscalation
   return (
     <form onSubmit={submit} className="grid gap-3 rounded-md border border-border p-3">
       <p id="escalate-hint" className="text-sm text-muted-foreground">
-        The other team sees only this text, with the ticket&apos;s number and a link. Take out anything they shouldn&apos;t know.
+        {t("The other team sees only this text, with the ticket's number and a link. Take out anything they shouldn't know.")}
       </p>
       <div className="grid gap-1.5 sm:max-w-xs">
-        <Label htmlFor="escalate-destination">Send to</Label>
+        <Label htmlFor="escalate-destination">{t("Send to")}</Label>
         <Select id="escalate-destination" required value={destinationId} onChange={(e) => setDestinationId(e.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{t("Choose…")}</option>
           {destinations.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -126,11 +126,11 @@ function EscalateForm({ item, destinations, onDone }: { item: WorkItemEscalation
         </Select>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="escalate-title">Title</Label>
+        <Label htmlFor="escalate-title">{t("Title")}</Label>
         <Input id="escalate-title" required maxLength={titleMaxLength} aria-describedby="escalate-hint" value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="escalate-description">Description</Label>
+        <Label htmlFor="escalate-description">{t("Description")}</Label>
         <Textarea id="escalate-description" maxLength={descriptionMaxLength} aria-describedby="escalate-hint" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       {escalate.isError && (
@@ -138,10 +138,10 @@ function EscalateForm({ item, destinations, onDone }: { item: WorkItemEscalation
       )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={escalate.isPending}>
-          {escalate.isPending ? "Sending…" : "Send"}
+          {escalate.isPending ? t("Sending…") : t("Send")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </div>
     </form>

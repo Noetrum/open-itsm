@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { SlaCalendarRequest, SlaPolicyRequest, SlaTimer } from "@/api/queries";
 import type { Condition } from "@/automation/ConditionBuilder";
+import { t } from "@/i18n/i18n";
 
 // Matches the server: 2-63 characters.
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
@@ -31,16 +32,21 @@ export function formatMinutes(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
+const kindNames: Readonly<Record<string, string>> = { Response: t("Response|SLA"), Resolution: t("Resolution|SLA") };
+
+/** What a timer measures. Unknown kinds (the list may grow) are shown by their key. */
+export const kindName = (kind: string): string => kindNames[kind] ?? kind;
+
 /** How a timer is doing, in a word. Unknown statuses (the list may grow) are shown as they are. */
 export function timerState(timer: Pick<SlaTimer, "status" | "isBreached">): { label: string; tone: "ok" | "warn" | "bad" | "done" } {
-  if (timer.isBreached) return { label: timer.status === "Met" ? "Met late" : "Breached", tone: "bad" };
+  if (timer.isBreached) return { label: timer.status === "Met" ? t("Met late") : t("Breached"), tone: "bad" };
   switch (timer.status) {
     case "Met":
-      return { label: "Met", tone: "done" };
+      return { label: t("Met"), tone: "done" };
     case "Paused":
-      return { label: "Paused", tone: "warn" };
+      return { label: t("Paused"), tone: "warn" };
     case "Running":
-      return { label: "On track", tone: "ok" };
+      return { label: t("On track"), tone: "ok" };
     default:
       return { label: String(timer.status), tone: "ok" };
   }
@@ -64,9 +70,10 @@ const closeShare = 0.75;
 export function timerSummary(timer: SlaTimer): { label: string; tone: "ok" | "warn" | "bad" | "done" } {
   const { label, tone } = timerState(timer);
   if (timer.status === "Met") return { label, tone };
-  if (timer.isBreached) return { label: `${timer.kind}: over by ${formatMinutes(timer.remainingMinutes)}`, tone };
-  const left = `${timer.kind}: ${formatMinutes(timer.remainingMinutes)} left`;
-  if (timer.status === "Paused") return { label: `${left}, paused`, tone: "done" };
+  const values = { timer: kindName(timer.kind), time: formatMinutes(timer.remainingMinutes) };
+  if (timer.isBreached) return { label: t("{timer}: over by {time}", values), tone };
+  const left = t("{timer}: {time} left", values);
+  if (timer.status === "Paused") return { label: t("{time}, paused", { time: left }), tone: "done" };
   return { label: left, tone: timer.elapsedMinutes >= timer.targetMinutes * closeShare ? "warn" : tone };
 }
 
