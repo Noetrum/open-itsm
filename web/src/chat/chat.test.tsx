@@ -1,9 +1,11 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { cloneElement, useState, type ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkItemChat } from "@/api/queries";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { ChatAvailability, ChatDuty } from "./ChatAvailability";
+import { chatSoundKey, playChatSound } from "./chatSound";
 import { chatInterval, mergeChat } from "./chatModel";
 import { ChatPanel } from "./ChatPanel";
 
@@ -105,15 +107,99 @@ it("keeps people available and in their chats while the app is open", async () =
   }
 });
 
-/** Renders the panel so that a test can change the chat under it. */
-async function renderPanel() {
-  const { useState } = await import("react");
+describe("alerts", () => {
+  const notes = vi.fn();
+  const waiting = (workItemId: string) => ({ workItemId, status: "Waiting", waitingSince: "2027-01-01T10:00:00Z", hasUnseen: true });
+  const visibility = (value: DocumentVisibilityState) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(value);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+  const played = () => notes.mock.calls.length / 2;
+
+  beforeEach(() => {
+    localStorage.clear();
+    const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+    const node = { connect: () => node, frequency: {}, gain: param, start: notes, stop: vi.fn() };
+    vi.stubGlobal("AudioContext", class { state = "running"; currentTime = 0; destination = {}; createOscillator = () => node; createGain = () => node; });
+    Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: true }, configurable: true });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, "userActivation");
+  });
+
+  it("counts waiting chats in the title and plays only for a new one while available", async () => {
+    state.mine = { isEnabled: true, availableUntil: "2027-01-01T10:03:00Z", items: [waiting("w-1")] };
+    const { rerender } = await renderAgain(<ChatDuty />);
+    await waitFor(() => expect(document.title).toBe("(1) Noetrum"));
+    expect(played()).toBe(0);
+
+    state.mine = { isEnabled: true, availableUntil: "2027-01-01T10:03:00Z", items: [waiting("w-1"), waiting("w-2")] };
+    rerender();
+    expect(document.title).toBe("(2) Noetrum");
+    expect(played()).toBe(1);
+
+    localStorage.clear();
+    state.mine = { isEnabled: true, availableUntil: null, items: [waiting("w-1"), waiting("w-2"), waiting("w-3")] };
+    rerender();
+    expect(document.title).toBe("(3) Noetrum");
+    expect(played()).toBe(1);
+  });
+
+  it("tells a requester about messages that came while they were in another tab", async () => {
+    const { rerender } = await renderPanel();
+    await screen.findByRole("log");
+    state.chat = { ...talking, messages: [...talking.messages, message(3)] };
+    rerender();
+    expect(played()).toBe(0);
+
+    visibility("hidden");
+    state.chat = { ...talking, messages: [...talking.messages, message(3), message(4, true), message(5)] };
+    rerender();
+    expect(document.title).toBe("(1) Noetrum");
+    expect(played()).toBe(1);
+
+    visibility("visible");
+    expect(document.title).toBe("Noetrum");
+    expect(played()).toBe(1);
+  });
+
+  it("plays once for all open tabs, and not when it's off or the page hasn't been used", () => {
+    playChatSound(100_000);
+    playChatSound(103_000);
+    expect(played()).toBe(1);
+    playChatSound(107_000);
+    expect(played()).toBe(2);
+    Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: false }, configurable: true });
+    playChatSound(200_000);
+    Object.defineProperty(navigator, "userActivation", { value: { hasBeenActive: true }, configurable: true });
+    localStorage.setItem(chatSoundKey, "off");
+    playChatSound(300_000);
+    expect(played()).toBe(2);
+  });
+
+  it("is turned off for this browser", async () => {
+    await renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Sound on" }));
+    expect(localStorage.getItem(chatSoundKey)).toBe("off");
+    await userEvent.click(screen.getByRole("button", { name: "Sound off" }));
+    expect(localStorage.getItem(chatSoundKey)).toBeNull();
+    expect(played()).toBe(1);
+  });
+});
+
+const renderPanel = () => renderAgain(<ChatPanel workItemId="w-1" />);
+
+/** Renders something so that a test can change the data under it. */
+async function renderAgain(element: ReactElement) {
   let again = () => {};
   function Host() {
     const [, set] = useState(0);
     again = () => set((n) => n + 1);
-    return <ChatPanel workItemId="w-1" />;
+    return cloneElement(element);
   }
-  renderWithRouter(<Host />);
+  await renderWithRouter(<Host />);
   return { rerender: () => act(() => again()) };
 }

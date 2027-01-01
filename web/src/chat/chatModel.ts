@@ -5,6 +5,9 @@ type Me = { permissions: readonly { permission: string }[] } | undefined;
 /** Only hides controls; the API enforces access. */
 export const canAnswerChats = (me: Me) => me?.permissions.some((p) => p.permission === "workitems.chat") ?? false;
 
+/** How many chats want attention: those nobody answers yet, which are always unseen, and one's own with new messages. */
+export const waitingChats = (mine: { items: readonly { hasUnseen: boolean }[] }) => mine.items.filter((c) => c.hasUnseen).length;
+
 /** How often to ask for news, in milliseconds: often while talking, now and then to notice that a chat can start. */
 export function chatInterval(data: WorkItemChat | undefined): number {
   const chat = data?.chat;

@@ -1,3 +1,4 @@
+import { waitingChats } from "@/chat/chatModel";
 import {
   Blocks,
   BookOpen,
@@ -129,7 +130,7 @@ export function navigationFor(me: Me, pendingApprovals: number, chats?: Chats): 
     return { main: [{ title: "Main", links: [{ ...mainLinks.portal, label: "My requests" }, ...approvals] }], admin: [], portalOnly: true, staff };
   }
   const main = [
-    { title: "Work", links: [...when(staff, mainLinks.workItems), ...when(chats?.isEnabled ?? false, { ...mainLinks.chats, count: chats?.items.filter((c) => c.hasUnseen).length }), ...approvals, ...when(staff, mainLinks.changes)] },
+    { title: "Work", links: [...when(staff, mainLinks.workItems), ...when(chats?.isEnabled ?? false, { ...mainLinks.chats, count: chats && waitingChats(chats) }), ...approvals, ...when(staff, mainLinks.changes)] },
     { title: "Resources", links: [...knowledge, ...cmdb, { ...mainLinks.portal, label: staff ? "Portal" : "My requests" }] },
     { title: "Insights", links: insights },
   ].filter((s) => s.links.length > 0);

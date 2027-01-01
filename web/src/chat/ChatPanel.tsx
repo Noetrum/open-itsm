@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { endText } from "./chatModel";
+import { ChatSoundSwitch } from "./ChatSoundSwitch";
+import { useRequesterChatAlerts } from "./useChatAlerts";
 
 const stillHere = 30_000;
 
@@ -64,6 +66,7 @@ export function ChatPanel({ workItemId, onDraftChange }: { workItemId: string; o
   const chat = query.data?.chat ?? null;
   const isOpen = chat !== null && chat.status !== "Ended";
   const takesPart = isOpen && (chat.isRequester || chat.isAgent);
+  useRequesterChatAlerts(query.data);
   usePresence(workItemId, takesPart, query.data?.messages.at(-1)?.sequence ?? 0);
 
   // One that ended while it was on screen stays there; older ones are on the timeline.
@@ -109,9 +112,12 @@ export function ChatPanel({ workItemId, onDraftChange }: { workItemId: string; o
           </Button>
         )}
         {takesPart && (
-          <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ action: "end" })}>
-            End chat
-          </Button>
+          <div className="flex items-center gap-2">
+            <ChatSoundSwitch />
+            <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ action: "end" })}>
+              End chat
+            </Button>
+          </div>
         )}
         {!isOpen && canStart && !writing && (
           <Button size="sm" variant="outline" onClick={() => setWriting(true)}>

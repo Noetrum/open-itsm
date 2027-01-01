@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { markChatSeen, useChatAvailability, useMe, useMyChats } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { canAnswerChats } from "./chatModel";
+import { ChatSoundSwitch } from "./ChatSoundSwitch";
+import { useAgentChatAlerts } from "./useChatAlerts";
 
 /** Turns answering chats on and off. Nothing when chat is off or someone may not answer any. */
 export function ChatAvailability() {
@@ -17,6 +19,9 @@ export function ChatAvailability() {
           {available ? "Available" : "Not available"}
         </Button>
       </div>
+      <div className="flex justify-end">
+        <ChatSoundSwitch />
+      </div>
       {change.error && (
         <p role="alert" className="text-xs text-destructive">
           {change.error.message}
@@ -29,12 +34,13 @@ export function ChatAvailability() {
 const renewEvery = 60_000;
 
 /**
- * Keeps someone available, and in the chats they're answering, for as long as the app is open on any page. Both end by
+ * Alerts someone to chats, and keeps them available and in the chats they're answering, for as long as the app is open on any page. Both end by
  * themselves a few minutes after this stops.
  */
 export function ChatDuty() {
   const mine = useMyChats(canAnswerChats(useMe().data));
   const { mutate } = useChatAvailability();
+  useAgentChatAlerts(mine.data);
   const available = mine.data?.isEnabled === true && mine.data.availableUntil !== null;
   const answering = (mine.data?.items ?? [])
     .filter((c) => c.status === "Active")
