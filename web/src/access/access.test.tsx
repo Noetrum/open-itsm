@@ -10,7 +10,7 @@ import { renderWithRouter } from "@/test/renderWithRouter";
 
 type Call = { mutate: ReturnType<typeof vi.fn>; isPending: boolean; error: null };
 
-const state = vi.hoisted(() => ({ permissions: [] as string[], calls: {} as Record<string, Call>, role: null as unknown }));
+const state = vi.hoisted(() => ({ permissions: [] as string[], calls: {} as Record<string, Call>, role: null as unknown, filters: [] as object[] }));
 
 function call(name: string): Call {
   state.calls[name] ??= { mutate: vi.fn(), isPending: false, error: null };
@@ -48,7 +48,7 @@ vi.mock("@/api/access", () => ({
   useCreateRole: () => call("create"),
   useUpdateRole: () => call("update"),
   useDeleteRole: () => call("delete"),
-  useRoleAssignments: () => ({
+  useRoleAssignments: (filter: object) => (state.filters.push(filter), {
     isPending: false,
     isError: false,
     data: [
@@ -158,6 +158,15 @@ describe("RoleAssignmentsPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
     expect(call("revoke").mutate).toHaveBeenCalledWith("a1");
+  });
+
+  it("filters by role and group", async () => {
+    state.permissions = ["roles.read"];
+    await renderWithRouter(<RoleAssignmentsPage />);
+    await userEvent.selectOptions(await screen.findByLabelText("Held by group"), "Night shift");
+    await userEvent.selectOptions(screen.getByLabelText("Role"), "Night desk");
+    expect(state.filters.at(-1)).toEqual({ roleKey: "night_desk", groupId: "g1", personId: undefined, includeExpired: undefined });
+    expect(screen.getByLabelText("Held by person")).toBeInTheDocument();
   });
 
   it("lists assignments without changing them for readers", async () => {

@@ -77,6 +77,9 @@ without an expiry, the edit is refused until those are reassigned with an expiry
 roles). Assigning to a Noetrum group grants the role to its current and future members. Expired assignments stop
 applying immediately and stay listed (with *include expired*) for the record.
 
+To review access, filter the list by role, group or person. With `roles.read`, a person's page also lists the roles they hold themselves and through their
+groups, and a group's page lists the group's. Roles that sign-in groups get from the server's configuration aren't in any of these.
+
 ## Audit log
 
 Every change to records and configuration is written to the audit log in the same transaction as the change: who

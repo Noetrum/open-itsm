@@ -9,9 +9,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
-import { Select } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Mail } from "lucide-react";
 import { locale } from "@/i18n/i18n";
+import { useSettled } from "@/lib/useSettled";
 
 const timeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
@@ -22,7 +23,9 @@ const tones: Partial<Record<string, "success" | "warning" | "danger">> = { Creat
 /** What became of each message email intake read, so admins can answer "why didn't my email become a ticket?". */
 export function EmailIntakePage() {
   const [outcome, setOutcome] = useState<IntakeOutcome | "">("");
-  const log = useIntakeMessages(outcome || undefined);
+  const [typed, setTyped] = useState("");
+  const mailbox = useSettled(typed.trim());
+  const log = useIntakeMessages({ outcome: outcome || undefined, mailbox: mailbox || undefined });
   const messages = log.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -36,16 +39,23 @@ export function EmailIntakePage() {
           Audit log
         </Link>
       </div>
-      <Card className="grid gap-1.5 sm:max-w-xs">
-        <Label htmlFor="intake-outcome">Outcome</Label>
-        <Select id="intake-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as IntakeOutcome | "")}>
-          <option value="">Any</option>
-          {outcomes.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </Select>
+      <Card className="grid gap-3 sm:max-w-xl sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="intake-outcome">Outcome</Label>
+          <Select id="intake-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as IntakeOutcome | "")}>
+            <option value="">Any</option>
+            {outcomes.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="intake-mailbox">Mailbox</Label>
+          <Input id="intake-mailbox" value={typed} placeholder="Any" aria-describedby="intake-mailbox-hint" onChange={(e) => setTyped(e.target.value)} />
+          <p id="intake-mailbox-hint" className="text-xs text-muted-foreground">Its whole key, as in the Mailbox column.</p>
+        </div>
       </Card>
       {log.isError ? (
         <ErrorMessage onRetry={() => void log.refetch()}>{log.error.message}</ErrorMessage>

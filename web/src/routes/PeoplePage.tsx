@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { HeldRoles } from "@/access/HeldRoles";
 import { useSetManager } from "@/api/access";
 import { fieldErrors } from "@/api/problems";
 import { useMe, usePeopleSearch, usePerson } from "@/api/queries";
@@ -141,6 +142,7 @@ export function PersonPage({ id }: { id: string }) {
           </ul>
         )}
       </Card>
+      <HeldRoles personId={id} groupIds={groups.map((g) => g.id)} />
     </section>
   );
 }

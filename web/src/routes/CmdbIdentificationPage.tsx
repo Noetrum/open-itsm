@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useDeleteIdentificationRules, useIdentificationRules, useMe, useSetIdentificationRules, useType, useTypes, type IdentificationRules } from "@/api/queries";
+import { useDeclaredIdentificationRules, useDeleteIdentificationRules, useIdentificationRules, useMe, useSetIdentificationRules, useType, useTypes, type IdentificationRules } from "@/api/queries";
 import { canManageCmdb, checkIdentificationRules, identificationLimits } from "@/cmdb/cmdbModel";
+import { DeclaredTypes } from "@/cmdb/DeclaredTypes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -146,6 +147,7 @@ export function CmdbIdentificationPage() {
   const types = useTypes();
   const ciTypes = useMemo(() => (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), [types.data]);
   const [picked, setPicked] = useState("");
+  const declared = useDeclaredIdentificationRules();
   const typeKey = picked || ciTypes[0]?.key || "";
   const type = useType(typeKey);
   const rules = useIdentificationRules(typeKey);
@@ -176,6 +178,8 @@ export function CmdbIdentificationPage() {
         </Select>
         <p className="text-xs text-muted-foreground">Types derived from this one use its rules until they declare their own.</p>
       </Card>
+      <DeclaredTypes label="Types with their own rules" typeKeys={declared.data?.map((d) => d.typeKey)} types={ciTypes} selected={typeKey} onPick={setPicked} />
+      {declared.isError && <ErrorText error={declared.error} />}
       {types.isError && <ErrorText error={types.error} />}
       {rules.isError && <ErrorText error={rules.error} />}
       {type.isError && <ErrorText error={type.error} />}

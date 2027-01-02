@@ -12,7 +12,7 @@ import { Workflow } from "lucide-react";
 
 export function AutomationRulesPage() {
   const rules = useAutomationRules();
-  const runs = useAutomationRuns(undefined);
+  const runs = useAutomationRuns({});
   const typeName = useTypeName();
 
   return (

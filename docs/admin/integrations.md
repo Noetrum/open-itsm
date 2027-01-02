@@ -103,4 +103,5 @@ rather poll than receive webhooks. Start from 0 and pass the last sequence numbe
 
 `GET /api/v1/openapi/types.json` describes `/api/v1/types/{key}/items` with this installation's own types, fields,
 choices and statuses, so client generators get exact models. Integrations can also link work items and CIs to
-their own ids (`.../external/{externalId}`), which makes syncs idempotent.
+their own ids (`.../external/{externalId}`), which makes syncs idempotent. A ticket's page shows agents these ids
+under **Ids in other systems**.

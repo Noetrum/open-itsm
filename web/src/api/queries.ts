@@ -167,13 +167,22 @@ export function useAutomationRule(key: string) {
   });
 }
 
-export function useAutomationRuns(ruleKey: string | undefined) {
+/** The automation run log, newest first, of one rule or one ticket if given (needs automation.manage). */
+export function useAutomationRuns({ ruleKey, workItemId }: { ruleKey?: string; workItemId?: string }) {
   return useInfiniteQuery({
-    queryKey: ["automation", "runs", { ruleKey }],
+    queryKey: ["automation", "runs", { ruleKey, workItemId }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/automation/runs", { params: { query: { ruleKey, before: pageParam, limit: 25 } }, signal })),
+      unwrap(await api.GET("/api/v1/automation/runs", { params: { query: { ruleKey, workItemId, before: pageParam, limit: 25 } }, signal })),
     getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+/** A ticket's ids in other systems, by the integration that linked them. */
+export function useExternalRefs(workItemId: string) {
+  return useQuery({
+    queryKey: ["work-items", workItemId, "external-refs"],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/work-items/{id}/external-refs", { params: { path: { id: workItemId } }, signal })),
   });
 }
 
@@ -799,11 +808,11 @@ export function useAnswerSurvey(id: string) {
 export type SurveyResult = Schemas["SurveyResultDto"];
 
 /** The newest ratings requesters gave, on items the caller may report on and read internal notes of. */
-export function useSurveyResults(coreType: string, days: number) {
+export function useSurveyResults(coreType: string, days: number, maxScore?: number) {
   return useQuery({
-    queryKey: ["reports", "satisfaction", { coreType, days }],
+    queryKey: ["reports", "satisfaction", { coreType, days, maxScore }],
     queryFn: async ({ signal }) =>
-      unwrap(await api.GET("/api/v1/reports/satisfaction", { params: { query: { coreType: coreType || undefined, days } }, signal })),
+      unwrap(await api.GET("/api/v1/reports/satisfaction", { params: { query: { coreType: coreType || undefined, days, maxScore } }, signal })),
     staleTime: 60_000,
   });
 }
@@ -1864,10 +1873,10 @@ export function useSuppliers() {
 }
 
 /** Contracts and orders, those ending soonest first. */
-export function useAgreements({ q, kind }: { q: string; kind: Agreement["kind"] | undefined }) {
+export function useAgreements({ q, kind, supplierId }: { q: string; kind: Agreement["kind"] | undefined; supplierId?: string }) {
   return useQuery({
-    queryKey: ["cmdb", "agreements", "list", q, kind ?? null],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/agreements", { params: { query: { q: q || undefined, kind } }, signal })),
+    queryKey: ["cmdb", "agreements", "list", q, kind ?? null, supplierId ?? null],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/agreements", { params: { query: { q: q || undefined, kind, supplierId } }, signal })),
   });
 }
 
@@ -2124,6 +2133,14 @@ export function useIdentificationRules(typeKey: string) {
   });
 }
 
+/** The types with identification rules of their own. */
+export function useDeclaredIdentificationRules() {
+  return useQuery({
+    queryKey: ["cmdb", "identification", { declared: true }],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/identification-rules", { signal })),
+  });
+}
+
 /** Declares or replaces (with the ETag) a type's identification rules (needs cmdb.manage). */
 export function useSetIdentificationRules(typeKey: string) {
   const queryClient = useQueryClient();
@@ -2165,6 +2182,14 @@ export function useSourcePrecedence(typeKey: string) {
       const result = await api.GET("/api/v1/cmdb/source-precedence/{typeKey}", { params: { path: { typeKey } }, signal });
       return { precedence: unwrap(result), etag: result.response.headers.get("ETag") ?? undefined };
     },
+  });
+}
+
+/** The types with an order of precedence of their own. */
+export function useDeclaredSourcePrecedence() {
+  return useQuery({
+    queryKey: ["cmdb", "precedence", { declared: true }],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/cmdb/source-precedence", { signal })),
   });
 }
 
@@ -2210,12 +2235,12 @@ export type IntakeMessage = Schemas["IntakeMessageDto"];
 export type IntakeOutcome = IntakeMessage["outcome"];
 
 /** The email intake processing log, newest first (audit.read). */
-export function useIntakeMessages(outcome: IntakeOutcome | undefined) {
+export function useIntakeMessages({ outcome, mailbox }: { outcome?: IntakeOutcome; mailbox?: string }) {
   return useInfiniteQuery({
-    queryKey: ["email-intake", "messages", { outcome }],
+    queryKey: ["email-intake", "messages", { outcome, mailbox }],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) =>
-      unwrap(await api.GET("/api/v1/email-intake/messages", { params: { query: { outcome, before: pageParam } }, signal })),
+      unwrap(await api.GET("/api/v1/email-intake/messages", { params: { query: { outcome, mailbox, before: pageParam } }, signal })),
     getNextPageParam: (page) => page.nextBefore ?? undefined,
   });
 }

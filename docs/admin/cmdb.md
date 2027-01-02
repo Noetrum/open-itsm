@@ -245,7 +245,8 @@ Service Desk Managers and Auditors can see them too (`licences.read`).
 **Configuration items → Contracts** records what was agreed with suppliers. CMDB Managers keep the records (`contracts.manage`); Service Desk
 Managers and Auditors can see them, including amounts (`contracts.read`).
 
-- Add the **supplier** first, with how to reach them. A supplier with contracts or orders can't be deleted.
+- Add the **supplier** first, with how to reach them. A supplier with contracts or orders can't be deleted;
+  the number of them in the list of suppliers leads to them.
 - A **contract** runs for a time, such as support or a lease. With a last day and a notice period, the list shows by when to give notice, and warns
   60 days before.
 - An **order** is something bought once. The list shows when it's late.
@@ -262,7 +263,7 @@ rules**, `cmdb.manage`) decide whether an existing item is the same thing, so it
 tool aren't duplicated. A good starting point for hardware is serial number, then MAC address, then asset tag. A type
 has up to five rules, each of one to three fields (name or extension fields such as
 serial number or MAC address), tried in order. Values are compared ignoring case and surrounding spaces. Derived
-types inherit their ancestors' rules.
+types inherit their ancestors' rules. The page lists the types that have rules of their own.
 
 - A rule matching exactly one unlinked item of the same type links it to the integration and replaces it.
 - A rule matching several items, or an item already linked to another integration, is refused (409) for a person to
@@ -277,7 +278,7 @@ use **Unlink** next to that integration on the item.
 When several systems know the same devices, an order of precedence (**Configuration items → Source precedence**,
 `cmdb.manage`) lets them share one item and decides whose values win. It belongs to a type, lists up to ten sources
 with the highest first, and derived types inherit it until they have their own. A source is an integration, by client id,
-or **People**.
+or **People**. The page lists the types that have an order of their own.
 
 - **Sharing:** an integration joins an item that others already sync only when an identification rule matches it and the
   order names that integration and all the others. Otherwise it's refused as before.

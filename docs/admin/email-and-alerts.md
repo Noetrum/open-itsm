@@ -45,7 +45,7 @@ that it was resolved asks them to, so no extra email is sent. They rate it on th
 days. Change that under **Admin → Settings**, **Days to rate a resolved ticket**; 0 turns ratings off.
 
 The staff who can read the ticket's internal notes see the rating and comment on its page. The **Dashboard** shows the average,
-how many there were of each score, and the latest comments, over the tickets each person can report on.
+how many there were of each score, and the latest comments, over the tickets each person can report on. The comments can be narrowed to low ratings (1 and 2).
 
 ## Email intake
 
@@ -125,7 +125,7 @@ EmailIntake__Mailboxes__1__SenderVerification__AuthServId=mx.example.com
 
 **Email intake log** (Security Admin, `audit.read`) shows each processed message, what it became (created, replied,
 ignored, rejected, failed) and why. It holds senders and subjects, so it is deleted after `EmailIntake__Retention`
-(default 30 days).
+(default 30 days). Narrow it by outcome or by mailbox key.
 
 ## Monitoring alerts
 

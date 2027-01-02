@@ -35,7 +35,7 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
   const save = useSaveAutomationRule();
   const remove = useDeleteAutomationRule();
   const test = useTestAutomationRule();
-  const runs = useAutomationRuns(existing?.rule.key);
+  const runs = useAutomationRuns({ ruleKey: existing?.rule.key });
 
   const general = conflictMessage(save.error) ?? conflictMessage(remove.error);
 

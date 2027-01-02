@@ -18,6 +18,7 @@ vi.mock("@/api/queries", () => ({
   useTypes: () => ({ data: [{ key: "laptop", name: "Laptop", family: "ConfigurationItem", isAbstract: false }, { key: "incident", name: "Incident", family: "WorkItem", isAbstract: false }] }),
   useCiSources: () => ({ data: ["intune", "scanner"] }),
   useSourcePrecedence: () => ({ isError: false, data: { precedence: state.precedence, etag: state.etag } }),
+  useDeclaredSourcePrecedence: () => ({ isError: false, data: [] }),
   useSetSourcePrecedence: () => ({ mutate: state.save, isPending: false, error: null }),
   useDeleteSourcePrecedence: () => ({ mutate: state.remove, isPending: false, error: null }),
 }));
@@ -29,6 +30,11 @@ describe("source precedence", () => {
     state.etag = undefined;
     state.save.mockReset();
     state.remove.mockReset();
+  });
+
+  it("says when no type has an order of its own", async () => {
+    await renderWithRouter(<CmdbPrecedencePage />);
+    expect(await screen.findByRole("group", { name: "Types with their own order" })).toHaveTextContent("none yet");
   });
 
   it("orders integrations and people, giving the type an order of its own", async () => {

@@ -75,6 +75,10 @@ Noetrum seeds lists for the built-in fields (incident and request categories and
 resolution codes, ...). Edit their values to match your organisation; the lists themselves can't be deleted while
 fields use them.
 
+**Change key** on a list's page gives one of your lists another key, for example when an upgrade brings a built-in list with the same one.
+Fields and lifecycles that use the list move with it, and records don't change. Integrations and saved packages that name the old key have
+to be updated. Lists behind built-in fields keep their keys.
+
 ## List columns
 
 **List columns** sets which columns the Work items and Configuration items lists show, and in which order, for everyone who

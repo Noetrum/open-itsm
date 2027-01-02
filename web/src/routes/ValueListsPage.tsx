@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
 import { useValueLists } from "@/api/catalog";
 import { useDeleteValueList, useSaveValueList, useValueList, type ValueList } from "@/api/configuration";
@@ -6,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { RenameListForm } from "@/configuration/RenameListForm";
 import { saveError } from "@/configuration/saveError";
 import { ValueListForm } from "@/configuration/ValueListForm";
 import { HelpLink } from "@/help/HelpLink";
@@ -92,6 +94,7 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
   const navigate = useNavigate();
   const save = useSaveValueList();
   const remove = useDeleteValueList();
+  const [renaming, setRenaming] = useState(false);
   const general = saveError(save.error, "list") ?? saveError(remove.error, "list");
   const list = existing?.list;
 
@@ -102,18 +105,25 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
           {list ? list.name : "New value list"}
           {list?.isCore && <Badge>Built in</Badge>}
         </PageTitle>
-        {list && !list.isCore && list.usedBy.length === 0 && (
-          <Button
-            variant="destructive-outline"
-            disabled={remove.isPending}
-            onClick={async () => {
-              if (!(await confirmAction({ title: `Delete the list '${list.name}' and its values?`, action: "Delete list" }))) return;
-              remove.mutate({ key: list.key, etag: existing?.etag }, { onSuccess: () => void navigate({ to: "/lists" }) });
-            }}
-          >
-            Delete
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {list && !list.isCore && !renaming && (
+            <Button variant="outline" onClick={() => setRenaming(true)}>
+              Change key
+            </Button>
+          )}
+          {list && !list.isCore && list.usedBy.length === 0 && (
+            <Button
+              variant="destructive-outline"
+              disabled={remove.isPending}
+              onClick={async () => {
+                if (!(await confirmAction({ title: `Delete the list '${list.name}' and its values?`, action: "Delete list" }))) return;
+                remove.mutate({ key: list.key, etag: existing?.etag }, { onSuccess: () => void navigate({ to: "/lists" }) });
+              }}
+            >
+              Delete
+            </Button>
+          )}
+        </div>
       </div>
       {general && (
         <p role="alert" className="text-sm text-destructive">
@@ -121,6 +131,7 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
         </p>
       )}
       {list && list.usedBy.length > 0 && <p className="text-sm text-muted-foreground">Used by: {list.usedBy.join(", ")}. A list in use can&apos;t be deleted.</p>}
+      {list && renaming && <RenameListForm list={list} etag={existing?.etag} onClose={() => setRenaming(false)} />}
       {list?.isCore ? (
         <>
           <p className="text-sm text-muted-foreground">This list comes with Noetrum and can&apos;t be changed. For different statuses, create your own list and use it in a type&apos;s lifecycle.</p>

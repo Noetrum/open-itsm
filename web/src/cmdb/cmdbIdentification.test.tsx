@@ -1,5 +1,5 @@
 import * as confirms from "@/components/ui/confirm";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkIdentificationRules } from "@/cmdb/cmdbModel";
@@ -19,6 +19,7 @@ vi.mock("@/api/queries", () => ({
   useTypes: () => ({ data: [{ key: "laptop", name: "Laptop", family: "ConfigurationItem", isAbstract: false }, { key: "incident", name: "Incident", family: "WorkItem", isAbstract: false }] }),
   useType: () => ({ data: { key: "laptop", fields: [{ key: "serial", label: "Serial number", type: "Text" }, { key: "mac", label: "MAC address", type: "Text" }, { key: "managed", label: "Managed", type: "Boolean" }] } }),
   useIdentificationRules: () => ({ isError: false, data: { rules: state.rules, etag: state.etag } }),
+  useDeclaredIdentificationRules: () => ({ isError: false, data: [{ typeKey: "laptop" }, { typeKey: "gone" }] }),
   useSetIdentificationRules: () => ({ mutate: state.save, isPending: false, error: null }),
   useDeleteIdentificationRules: () => ({ mutate: state.remove, isPending: false, error: null }),
 }));
@@ -38,6 +39,14 @@ describe("identification rules", () => {
     expect(checkIdentificationRules([["serial", "serial"]])).toMatch(/twice/);
     expect(checkIdentificationRules([["mac", "name"], ["name", "mac"]])).toMatch(/repeats/);
     expect(checkIdentificationRules(Array.from({ length: 6 }, (_, i) => [`f${i}`]))).toMatch(/at most 5/);
+  });
+
+  it("lists the types with rules of their own", async () => {
+    await renderWithRouter(<CmdbIdentificationPage />);
+    const group = await screen.findByRole("group", { name: "Types with their own rules" });
+    expect(within(group).getByRole("button", { name: "Laptop" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(group).getByRole("button", { name: "gone" }));
+    expect(within(group).getByRole("button", { name: "gone" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("gives a type its own rules instead of inherited ones, without an ETag", async () => {
