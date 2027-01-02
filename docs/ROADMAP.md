@@ -376,6 +376,9 @@ Each needs a design of its own before work starts, and the order isn't settled.
 - **Translations** into Spanish, German and French. The portal and everything requesters and approvers see in the web app are built, and so are
   notifications and email, ticket lists, tickets, the CMDB, knowledge, releases, the change calendar, the dashboard and reports. The server's
   explanations when it refuses something come next, then the administration pages.
+- **Access log**: when each person signed in and from which IP address, for administrators and auditors. People sign in at the identity
+  provider, so Noetrum records the first request of each sign-in, and attempts that fail there stay in the provider's own log. It needs
+  a permission of its own, a limit on how long entries are kept, and the real address behind a reverse proxy.
 - **Mobile app** for agents, approvers and requesters.
 - **Live chat** (built) between requesters and agents, kept on the ticket.
 
