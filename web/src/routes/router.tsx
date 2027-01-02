@@ -275,7 +275,16 @@ const licenceRoute = createRoute({
   },
 });
 
-const contractsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/contracts", component: ContractsPage });
+const contractsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/cmdb/contracts",
+  validateSearch: (search: Record<string, unknown>): { supplier?: string } => (typeof search.supplier === "string" && uuidPattern.test(search.supplier) ? { supplier: search.supplier } : {}),
+  loader: () => ContractsPage.preload?.(),
+  component: function ContractsRoute() {
+    const navigate = contractsRoute.useNavigate();
+    return <ContractsPage supplier={contractsRoute.useSearch().supplier} onSupplierChange={(supplier) => void navigate({ search: supplier ? { supplier } : {}, replace: true, resetScroll: false })} />;
+  },
+});
 const newContractRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/contracts/new", component: NewContractPage });
 const suppliersRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cmdb/suppliers", component: SuppliersPage });
 

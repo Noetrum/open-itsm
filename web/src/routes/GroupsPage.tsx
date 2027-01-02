@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
+import { HeldRoles } from "@/access/HeldRoles";
 import { useGroups, useMe } from "@/api/queries";
 import { useChangeGroupMember, useCreateGroup, useGroupDetail } from "@/api/access";
 import { Badge } from "@/components/ui/badge";
@@ -191,6 +192,7 @@ export function GroupPage({ id }: { id: string }) {
           <ErrorText error={change.error} />
         </Card>
       )}
+      <HeldRoles groupIds={[id]} />
     </section>
   );
 }

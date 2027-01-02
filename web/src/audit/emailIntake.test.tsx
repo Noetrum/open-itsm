@@ -1,14 +1,14 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EmailIntakePage } from "@/routes/EmailIntakePage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 
-const state = vi.hoisted(() => ({ outcomes: [] as unknown[] }));
+const state = vi.hoisted(() => ({ filters: [] as unknown[] }));
 
 vi.mock("@/api/queries", () => ({
-  useIntakeMessages: (outcome: unknown) => {
-    state.outcomes.push(outcome);
+  useIntakeMessages: (filter: unknown) => {
+    state.filters.push(filter);
     return {
       isPending: false,
       isError: false,
@@ -29,7 +29,7 @@ vi.mock("@/api/queries", () => ({
 }));
 
 describe("EmailIntakePage", () => {
-  it("shows what each message became and filters by outcome", async () => {
+  it("shows what each message became and filters by outcome and mailbox", async () => {
     await renderWithRouter(<EmailIntakePage />);
     expect(await screen.findByText("Printer jammed")).toBeInTheDocument();
     expect(screen.getByText("Unknown sender.")).toBeInTheDocument();
@@ -37,6 +37,8 @@ describe("EmailIntakePage", () => {
     expect(screen.getAllByRole("link", { name: "Open the item" })).toHaveLength(1);
 
     await userEvent.selectOptions(screen.getByLabelText("Outcome"), "Rejected");
-    expect(state.outcomes.at(-1)).toBe("Rejected");
+    expect(state.filters.at(-1)).toEqual({ outcome: "Rejected", mailbox: undefined });
+    await userEvent.type(screen.getByLabelText("Mailbox"), " desk ");
+    await waitFor(() => expect(state.filters.at(-1)).toEqual({ outcome: "Rejected", mailbox: "desk" }));
   });
 });

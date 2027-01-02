@@ -119,7 +119,15 @@ export function SuppliersPage() {
                   {s.notes && <span className="block text-xs whitespace-pre-wrap text-muted-foreground">{s.notes}</span>}
                 </TableCell>
                 <TableCell className="whitespace-pre-wrap">{s.contact ?? "—"}</TableCell>
-                <TableCell>{s.agreements}</TableCell>
+                <TableCell>
+                  {s.agreements === 0 ? (
+                    0
+                  ) : (
+                    <Link to="/cmdb/contracts" search={{ supplier: s.id }} aria-label={t("Contracts and orders with {name}", { name: s.name })} className="text-primary underline-offset-4 hover:underline">
+                      {s.agreements}
+                    </Link>
+                  )}
+                </TableCell>
                 {canManage && (
                   <TableCell>
                     <Button size="sm" variant="ghost" aria-label={t("Edit {name}", { name: s.name })} disabled={editing !== null} onClick={() => setEditing(s)}>

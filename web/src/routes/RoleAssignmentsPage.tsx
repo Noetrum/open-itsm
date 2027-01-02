@@ -142,7 +142,10 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
   const roles = useRoles();
   const [roleKey, setRoleKey] = useState(role);
   const [includeExpired, setIncludeExpired] = useState(false);
-  const assignments = useRoleAssignments({ roleKey: roleKey || undefined, includeExpired: includeExpired || undefined });
+  const groups = useGroups();
+  const [groupId, setGroupId] = useState("");
+  const [person, setPerson] = useState<PickedPerson | null>(null);
+  const assignments = useRoleAssignments({ roleKey: roleKey || undefined, personId: person?.id, groupId: groupId || undefined, includeExpired: includeExpired || undefined });
   const revoke = useRevokeRoleAssignment();
 
   return (
@@ -166,6 +169,36 @@ export function RoleAssignmentsPage({ role = "" }: { role?: string }) {
               </option>
             ))}
           </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="filter-group">Held by group</Label>
+          <Select
+            id="filter-group"
+            value={groupId}
+            onChange={(e) => {
+              setGroupId(e.target.value);
+              // An assignment is for one or the other.
+              setPerson(null);
+            }}
+          >
+            <option value="">Any</option>
+            {(groups.data ?? []).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="filter-person">Held by person</Label>
+          <PersonPicker
+            id="filter-person"
+            value={person}
+            onChange={(picked) => {
+              setPerson(picked);
+              setGroupId("");
+            }}
+          />
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={includeExpired} onChange={(e) => setIncludeExpired(e.target.checked)} />

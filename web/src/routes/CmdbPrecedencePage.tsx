@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useCiSources, useDeleteSourcePrecedence, useMe, useSetSourcePrecedence, useSourcePrecedence, useTypes, type SourcePrecedence } from "@/api/queries";
+import { useCiSources, useDeclaredSourcePrecedence, useDeleteSourcePrecedence, useMe, useSetSourcePrecedence, useSourcePrecedence, useTypes, type SourcePrecedence } from "@/api/queries";
 import { canManageCmdb, precedenceLimit, sourceLabel } from "@/cmdb/cmdbModel";
+import { DeclaredTypes } from "@/cmdb/DeclaredTypes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -135,6 +136,7 @@ export function CmdbPrecedencePage() {
   const types = useTypes();
   const ciTypes = useMemo(() => (types.data ?? []).filter((t) => t.family === "ConfigurationItem"), [types.data]);
   const [picked, setPicked] = useState("");
+  const declared = useDeclaredSourcePrecedence();
   const typeKey = picked || ciTypes[0]?.key || "";
   const order = useSourcePrecedence(typeKey);
   const known = useCiSources();
@@ -158,6 +160,8 @@ export function CmdbPrecedencePage() {
         </Select>
         <p className="text-xs text-muted-foreground">Types derived from this one use its order until they declare their own.</p>
       </Card>
+      <DeclaredTypes label="Types with their own order" typeKeys={declared.data?.map((d) => d.typeKey)} types={ciTypes} selected={typeKey} onPick={setPicked} />
+      {declared.isError && <ErrorText error={declared.error} />}
       {types.isError && <ErrorText error={types.error} />}
       {order.isError && <ErrorText error={order.error} />}
       {order.data && (

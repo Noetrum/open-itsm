@@ -40,6 +40,21 @@ export function useSaveValueList() {
   });
 }
 
+/** Changes a list's key; fields and lifecycles that use it move with it. */
+export function useRenameValueList() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Key changed." },
+    mutationFn: async ({ key, newKey, etag }: { key: string; newKey: string; etag: string | undefined }) =>
+      unwrap(await api.POST("/api/v1/lists/{key}/rename", { params: { path: { key }, header: { "If-Match": etag } }, body: { key: newKey } })),
+    // Not the list under its old key: the page shows it until it's left, and it isn't there any more.
+    onSuccess: (_, { key }) => {
+      void queryClient.invalidateQueries({ queryKey: ["lists"], predicate: (query) => query.queryKey.at(-1) !== key });
+      void queryClient.invalidateQueries({ queryKey: ["types"] });
+    },
+  });
+}
+
 export function useDeleteValueList() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/states";
@@ -34,7 +35,11 @@ export function RunsTable({ runs, showRule = true }: { runs: readonly Run[]; sho
             <TableCell className="whitespace-nowrap">{new Date(run.startedAt).toLocaleString(locale())}</TableCell>
             {showRule && <TableCell>{run.ruleKey}</TableCell>}
             <TableCell>{run.eventType}</TableCell>
-            <TableCell className="font-mono text-xs">{run.workItemId}</TableCell>
+            <TableCell>
+              <Link to="/work-items/$id" params={{ id: run.workItemId }} className="text-primary underline-offset-4 hover:underline">
+                Open<span className="sr-only"> work item {run.workItemId}</span>
+              </Link>
+            </TableCell>
             <TableCell>{run.depth}</TableCell>
             {/* Unknown statuses (the set may grow) render as plain text. */}
             <TableCell className={statusClass[run.status] ?? ""}>{run.status}</TableCell>

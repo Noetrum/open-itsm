@@ -32,10 +32,12 @@ const back = (
   </Link>
 );
 
-export function ContractsPage() {
+/** `supplier` is the one it starts with; the address names it. */
+export function ContractsPage({ supplier = "", onSupplierChange }: { supplier?: string; onSupplierChange: (supplier: string) => void }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Agreement["kind"] | "">("");
-  const agreements = useAgreements({ q, kind: kind || undefined });
+  const agreements = useAgreements({ q, kind: kind || undefined, supplierId: supplier || undefined });
+  const suppliers = useSuppliers();
   const canManage = canManageContracts(useMe().data);
   return (
     <section className="grid gap-4">
@@ -74,13 +76,21 @@ export function ContractsPage() {
             </option>
           ))}
         </Select>
+        <Select aria-label={t("Supplier")} className="w-fit" value={supplier} onChange={(e) => onSupplierChange(e.target.value)}>
+          <option value="">{t("Any supplier")}</option>
+          {suppliers.data?.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
       </div>
       {agreements.isPending ? (
         <Loading />
       ) : agreements.isError ? (
         <ErrorMessage onRetry={() => void agreements.refetch()}>{agreements.error.message}</ErrorMessage>
       ) : agreements.data.items.length === 0 ? (
-        <EmptyState icon={FileText}>{q || kind ? t("Nothing matches.") : t("No contracts or orders recorded yet.")}</EmptyState>
+        <EmptyState icon={FileText}>{q || kind || supplier ? t("Nothing matches.") : t("No contracts or orders recorded yet.")}</EmptyState>
       ) : (
         <>
           <AgreementTable agreements={agreements.data.items} />

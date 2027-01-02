@@ -26,6 +26,8 @@ import { WorkItemRelease } from "@/releases/WorkItemRelease";
 import { WorkItemTime } from "@/time/WorkItemTime";
 import { WorkItemSurvey } from "@/surveys/WorkItemSurvey";
 import { WorkItemEscalations } from "@/workItems/WorkItemEscalations";
+import { WorkItemAutomation } from "@/workItems/WorkItemAutomation";
+import { WorkItemExternalRefs } from "@/workItems/WorkItemExternalRefs";
 import { WorkItemFulfilment } from "@/workItems/WorkItemFulfilment";
 import { WorkItemRelations } from "@/workItems/WorkItemRelations";
 import { Timeline } from "@/workItems/Timeline";
@@ -274,6 +276,8 @@ export function WorkItemPage({ id, portal = false }: { id: string; portal?: bool
           {!portal && canReadCmdb(me.data) && <WorkItemCis workItemId={id} canEdit={canUpdate} />}
           {canReadArticles(me.data) && <WorkItemArticles workItemId={id} canEdit={canUpdate} portal={portal} />}
           {!portal && permissions.includes("workitems.read_internal") && <WorkItemEscalations item={workItem} canEscalate={capabilities.data?.canEscalate ?? false} />}
+          {!portal && <WorkItemExternalRefs workItemId={id} />}
+          {!portal && permissions.includes("automation.manage") && <WorkItemAutomation workItemId={id} />}
         </div>
       </div>
     </section>

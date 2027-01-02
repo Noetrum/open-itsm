@@ -1,11 +1,16 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useSurveyResults, type WorkItemReport } from "@/api/queries";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { formatDateTime } from "@/lib/dates";
 import { scoreLabels, scoreText } from "./surveyModel";
 
 const shown = 5;
+
+/** Dissatisfied or worse. */
+const lowScore = 2;
 
 /** How requesters rated resolved tickets: the average, answers per score, and the newest comments. */
 export function Satisfaction({ satisfaction, coreType, days }: { satisfaction: WorkItemReport["satisfaction"]; coreType: string; days: number }) {
@@ -42,16 +47,23 @@ export function Satisfaction({ satisfaction, coreType, days }: { satisfaction: W
 }
 
 function LatestRatings({ coreType, days }: { coreType: string; days: number }) {
-  const results = useSurveyResults(coreType, days);
+  const [onlyLow, setOnlyLow] = useState(false);
+  const results = useSurveyResults(coreType, days, onlyLow ? lowScore : undefined);
   return (
     <Card className="grid content-start gap-3">
-      <CardTitle>Latest ratings</CardTitle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle>Latest ratings</CardTitle>
+        <Select aria-label="Which ratings" className="w-fit" value={onlyLow ? "low" : ""} onChange={(e) => setOnlyLow(e.target.value === "low")}>
+          <option value="">All ratings</option>
+          <option value="low">Only low ones (1 and 2)</option>
+        </Select>
+      </div>
       {results.isPending ? (
         <Loading />
       ) : results.isError ? (
         <ErrorMessage onRetry={() => void results.refetch()}>{results.error.message}</ErrorMessage>
       ) : results.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No ratings on tickets you can open.</p>
+        <p className="text-sm text-muted-foreground">{onlyLow ? "No low ratings on tickets you can open." : "No ratings on tickets you can open."}</p>
       ) : (
         <ul className="grid gap-3">
           {results.data.slice(0, shown).map((r) => (

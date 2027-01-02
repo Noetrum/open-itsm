@@ -71,3 +71,5 @@ ticket makes up for the turns it missed. Automation rules, approvals and automat
 The **Automation** pages show the run log (`GET /api/v1/automation/runs`): every run, newest first, for all rules or
 one rule, with its outcome (succeeded, failed, or skipped by the chain limit) and the work items it acted on. Every rule-made change also appears on the
 ticket's timeline, tagged with the rule.
+
+People with `automation.manage` also see the runs for a single ticket on its page, under **Automation runs**.

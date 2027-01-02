@@ -63,7 +63,7 @@ export function useDeleteRole(key: string) {
   });
 }
 
-export type AssignmentFilter = { roleKey?: string; includeExpired?: boolean };
+export type AssignmentFilter = { roleKey?: string; personId?: string; groupId?: string; includeExpired?: boolean };
 
 export function useRoleAssignments(filter: AssignmentFilter) {
   return useQuery({

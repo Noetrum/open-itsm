@@ -2,13 +2,14 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agreement, AgreementSummary } from "@/api/queries";
-import { ContractPage, NewContractPage } from "@/routes/ContractPages";
+import { ContractPage, ContractsPage, NewContractPage } from "@/routes/ContractPages";
 import { SuppliersPage } from "@/routes/SuppliersPage";
 import { renderWithRouter } from "@/test/renderWithRouter";
 import { AgreementTable } from "./AgreementTable";
 import { dateWarning, formatAmount, statusLabel } from "./agreementModel";
 
-const { save, saveSupplier, state } = vi.hoisted(() => ({
+const { listed, save, saveSupplier, state } = vi.hoisted(() => ({
+  listed: vi.fn<(filter: object) => void>(),
   save: vi.fn<(change: { request: object; existing?: object }) => void>(),
   saveSupplier: vi.fn<(change: { request: object; existing?: object }) => void>(),
   state: { permissions: [] as { permission: string }[] },
@@ -35,7 +36,7 @@ const loaded = <T,>(data: T) => ({ isPending: false, isError: false, isSuccess: 
 vi.mock("@/api/queries", () => ({
   useMe: () => ({ data: { permissions: state.permissions } }),
   useAgreement: () => loaded(support),
-  useAgreements: () => loaded({ items: [support], isTruncated: false }),
+  useAgreements: (filter: object) => (listed(filter), loaded({ items: [support], isTruncated: false })),
   useSaveAgreement: () => ({ mutate: save, isPending: false, error: null }),
   useDeleteAgreement: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   useSuppliers: () =>
@@ -101,7 +102,24 @@ describe("the editor", () => {
   });
 });
 
+describe("ContractsPage", () => {
+  it("narrows the list to a supplier", async () => {
+    const change = vi.fn();
+    await renderWithRouter(<ContractsPage supplier="s-1" onSupplierChange={change} />);
+    expect(await screen.findByLabelText("Supplier")).toHaveDisplayValue("Contoso");
+    expect(listed).toHaveBeenLastCalledWith(expect.objectContaining({ supplierId: "s-1" }));
+    await userEvent.selectOptions(screen.getByLabelText("Supplier"), "Any supplier");
+    expect(change).toHaveBeenCalledWith("");
+  });
+});
+
 describe("SuppliersPage", () => {
+  it("leads from a supplier to what was agreed with it", async () => {
+    await renderWithRouter(<SuppliersPage />);
+    expect(await screen.findByRole("link", { name: "Contracts and orders with Contoso" })).toHaveAttribute("href", "/cmdb/contracts?supplier=s-1");
+    expect(screen.queryByRole("link", { name: /Fabrikam/ })).not.toBeInTheDocument();
+  });
+
   it("offers to delete only suppliers nothing was agreed with", async () => {
     await renderWithRouter(<SuppliersPage />);
     expect(await screen.findByRole("button", { name: "Delete Fabrikam" })).toBeVisible();
