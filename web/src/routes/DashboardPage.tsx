@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMe, useTypes, useWorkItemReport, type WorkItemReport } from "@/api/queries";
 import { Card, CardTitle } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
+import { HomePageButton } from "@/reports/HomePageButton";
 import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, timerLabel, type OpenFilter } from "@/reports/reportModel";
 import { TimeSpent } from "@/time/TimeSpent";
 import { Satisfaction } from "@/surveys/Satisfaction";
@@ -128,7 +129,8 @@ export function DashboardPage() {
           <PageTitle>Dashboard</PageTitle>
           <p className="text-sm text-muted-foreground">Work items you can report on: your groups&apos; for team leads, everything for desk managers.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <HomePageButton page="Overview" dashboardId={null} />
           <label className="grid gap-1.5 text-sm font-semibold text-label">
             Type
             <Select value={coreType} onChange={(e) => setCoreType(e.target.value)}>

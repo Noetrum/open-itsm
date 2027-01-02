@@ -1070,6 +1070,25 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                     b.ToTable("fulfilment_steps", "servicedesk");
                 });
 
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.HomePage", b =>
+                {
+                    b.Property<byte[]>("PersonId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("person_id");
+
+                    b.Property<byte[]>("DashboardId")
+                        .HasColumnType("binary(16)")
+                        .HasColumnName("dashboard_id");
+
+                    b.HasKey("PersonId")
+                        .HasName("pk_home_pages");
+
+                    b.HasIndex("DashboardId")
+                        .HasDatabaseName("ix_home_pages_dashboard_id");
+
+                    b.ToTable("home_pages", "servicedesk");
+                });
+
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Note", b =>
                 {
                     b.Property<byte[]>("Id")
@@ -2354,6 +2373,15 @@ namespace Noetrum.Migrations.SqlServer.ServiceDesk.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_fulfilment_steps_work_items_work_item_id");
+                });
+
+            modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.HomePage", b =>
+                {
+                    b.HasOne("Noetrum.Modules.ServiceDesk.Domain.Dashboard", null)
+                        .WithMany()
+                        .HasForeignKey("DashboardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_home_pages_dashboards_dashboard_id");
                 });
 
             modelBuilder.Entity("Noetrum.Modules.ServiceDesk.Domain.Note", b =>

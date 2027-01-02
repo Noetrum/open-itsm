@@ -56,6 +56,8 @@ const figures: ReportFigures = {
 
 const loaded = <T,>(data: T) => ({ isPending: false, isError: false, isPlaceholderData: false, error: null, data });
 vi.mock("@/api/queries", () => ({
+  useHomePage: () => ({ data: undefined }),
+  useSetHomePage: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   useMe: () => ({ data: { permissions: state.permissions } }),
   useMyPerson: () => ({ data: undefined }),
   useReportRoles: () => loaded([{ key: "agent", name: "Agent" }]),

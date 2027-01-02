@@ -3133,6 +3133,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/home-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The dashboard you chose to open Noetrum with. Default when there's none, or you can't see it any more. */
+        get: operations["GetMyHomePage"];
+        /** Open Noetrum with the built-in dashboard, a saved one you can see, or the usual start page. */
+        put: operations["SetMyHomePage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/releases": {
         parameters: {
             query?: never;
@@ -5381,6 +5399,13 @@ export interface components {
             date: string;
             name?: null | string;
         };
+        HomePageDto: {
+            page: components["schemas"]["HomePageKind"];
+            /** Format: uuid */
+            dashboardId: null | string;
+        };
+        /** @enum {unknown} */
+        HomePageKind: "Default" | "Overview" | "Dashboard";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -6402,6 +6427,11 @@ export interface components {
         };
         SetClientPermissionsRequest: {
             permissions: null | string[];
+        };
+        SetHomePageRequest: {
+            page: components["schemas"]["HomePageKind"];
+            /** Format: uuid */
+            dashboardId?: null | string;
         };
         SetIdentificationRulesRequest: {
             rules: null | string[][];
@@ -17932,6 +17962,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyHomePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomePageDto"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetMyHomePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetHomePageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomePageDto"];
+                };
             };
             /** @description Bad Request */
             400: {
