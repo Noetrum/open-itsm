@@ -3,7 +3,7 @@ import { useMe, useTypes, useWorkItemReport, type WorkItemReport } from "@/api/q
 import { Card, CardTitle } from "@/components/ui/card";
 import { DailyChart } from "@/reports/DailyChart";
 import { HomePageButton } from "@/reports/HomePageButton";
-import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, timerLabel, type OpenFilter } from "@/reports/reportModel";
+import { countLabel, formatHours, formatPercent, listMatchesReport, openItemsFilter, lastDays, timerLabel, type OpenFilter } from "@/reports/reportModel";
 import { TimeSpent } from "@/time/TimeSpent";
 import { Satisfaction } from "@/surveys/Satisfaction";
 import { PageTitle } from "@/components/ui/PageTitle";
@@ -11,6 +11,7 @@ import { ErrorMessage, Loading } from "@/components/ui/states";
 import { Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
+import { t } from "@/i18n/i18n";
 
 type Count = WorkItemReport["openByState"][number];
 type SlaCounts = NonNullable<WorkItemReport["sla"]>[number];
@@ -21,7 +22,7 @@ function Tile({ label, value, hint, filter }: { label: string; value: string; hi
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="text-3xl font-semibold tabular-nums">
         {filter ? (
-          <Link to="/work-items" search={{ filter }} aria-label={`${label}: ${value}, show them`} className="after:absolute after:inset-0">
+          <Link to="/work-items" search={{ filter }} aria-label={t("{label}: {value}, show them", { label, value })} className="after:absolute after:inset-0">
             {value}
           </Link>
         ) : (
@@ -40,7 +41,7 @@ function Breakdown({ title, counts, label, filterFor }: { title: string; counts:
     <Card className="grid content-start gap-3">
       <CardTitle>{title}</CardTitle>
       {counts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing open.</p>
+        <p className="text-sm text-muted-foreground">{t("Nothing open.")}</p>
       ) : (
         <ul className="grid gap-2">
           {counts.map((c) => {
@@ -48,11 +49,11 @@ function Breakdown({ title, counts, label, filterFor }: { title: string; counts:
             return (
               <li key={c.key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
                 {filter ? (
-                  <Link to="/work-items" search={{ filter }} className="truncate text-primary underline-offset-4 hover:underline">
+                  <Link to="/work-items" search={{ filter }} title={label(c.key)} className="truncate text-primary underline-offset-4 hover:underline">
                     {label(c.key)}
                   </Link>
                 ) : (
-                  <span className="truncate">{label(c.key)}</span>
+                  <span className="truncate" title={label(c.key)}>{label(c.key)}</span>
                 )}
                 <span className="h-2.5 rounded-r bg-muted">
                   <span className="block h-full rounded-r bg-series-1" style={{ width: `${(c.count / max) * 100}%` }} />
@@ -71,12 +72,12 @@ function Breakdown({ title, counts, label, filterFor }: { title: string; counts:
 function SlaAttainment({ sla, days }: { sla: readonly SlaCounts[] | null; days: number }) {
   return (
     <Card className="grid content-start gap-3">
-      <CardTitle>SLA targets met</CardTitle>
-      <p className="text-xs text-muted-foreground">Items created in the last {days} days that have an SLA.</p>
+      <CardTitle>{t("SLA targets met")}</CardTitle>
+      <p className="text-xs text-muted-foreground">{t("Items created in the last {days} days that have an SLA.", { days })}</p>
       {sla === null ? (
-        <p className="text-sm text-muted-foreground">Too many items to count. Choose a type or a shorter period.</p>
+        <p className="text-sm text-muted-foreground">{t("Too many items to count. Choose a type or a shorter period.")}</p>
       ) : sla.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No items with an SLA in this period.</p>
+        <p className="text-sm text-muted-foreground">{t("No items with an SLA in this period.")}</p>
       ) : (
         <ul className="grid gap-3">
           {sla.map((s) => (
@@ -89,7 +90,7 @@ function SlaAttainment({ sla, days }: { sla: readonly SlaCounts[] | null; days: 
                 <span className="block h-full rounded-r bg-series-1" style={{ width: `${s.attainmentPercent ?? 0}%` }} />
               </span>
               <span className="text-xs text-muted-foreground">
-                {s.metInTime} in time, {s.missed} missed, {s.inProgress} in progress
+                {t("{met} in time, {missed} missed, {running} in progress", { met: s.metInTime, missed: s.missed, running: s.inProgress })}
               </span>
             </li>
           ))}
@@ -104,11 +105,11 @@ function overdue(openSla: readonly SlaCounts[] | null, timer: string): number | 
 }
 
 const coreTypes = [
-  { key: "", label: "All types" },
-  { key: "incident", label: "Incidents" },
-  { key: "service_request", label: "Service requests" },
-  { key: "problem", label: "Problems" },
-  { key: "change", label: "Changes" },
+  { key: "", label: t("All types") },
+  { key: "incident", label: t("Incidents") },
+  { key: "service_request", label: t("Service requests") },
+  { key: "problem", label: t("Problems") },
+  { key: "change", label: t("Changes") },
 ];
 
 /** Counts within the reader's reports.read scope: open work and its age, SLA results, flow per day, and time to resolve. */
@@ -120,33 +121,35 @@ export function DashboardPage() {
   const me = useMe();
   // Undefined where the list could show a different set of items than the ones counted.
   const filterFor = (narrow: OpenFilter = {}) => (listMatchesReport(me.data) ? openItemsFilter({ coreType, ...narrow }) : undefined);
-  const typeNames = useMemo(() => new Map((types.data ?? []).map((t) => [t.key, t.name])), [types.data]);
+  const typeNames = useMemo(() => new Map((types.data ?? []).map((type) => [type.key, type.name])), [types.data]);
 
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <PageTitle>Dashboard</PageTitle>
-          <p className="text-sm text-muted-foreground">Work items you can report on: your groups&apos; for team leads, everything for desk managers.</p>
+          <PageTitle>{t("Dashboard")}</PageTitle>
+          <p className="text-sm text-muted-foreground">{t("Work items you can report on: your groups' for team leads, everything for desk managers.")}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <HomePageButton page="Overview" dashboardId={null} />
           <label className="grid gap-1.5 text-sm font-semibold text-label">
-            Type
+            {t("Type")}
             <Select value={coreType} onChange={(e) => setCoreType(e.target.value)}>
-              {coreTypes.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.label}
+              {coreTypes.map((type) => (
+                <option key={type.key} value={type.key}>
+                  {type.label}
                 </option>
               ))}
             </Select>
           </label>
           <label className="grid gap-1.5 text-sm font-semibold text-label">
-            Period
+            {t("Period")}
             <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
+              {[7, 30, 90].map((count) => (
+                <option key={count} value={count}>
+                  {lastDays(count)}
+                </option>
+              ))}
             </Select>
           </label>
         </div>
@@ -158,30 +161,30 @@ export function DashboardPage() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <Tile label="Open" value={String(report.data.open)} hint="Not yet resolved or closed" filter={filterFor()} />
+            <Tile label={t("Open|tickets")} value={String(report.data.open)} hint={t("Not yet resolved or closed")} filter={filterFor()} />
             <Tile
-              label="Overdue"
+              label={t("Overdue|tickets")}
               value={String(overdue(report.data.openSla, "Resolution") ?? "—")}
-              hint={`Open past the resolution target; ${overdue(report.data.openSla, "Response") ?? "—"} past the response target`}
+              hint={t("Open past the resolution target; {count} past the response target", { count: overdue(report.data.openSla, "Response") ?? "—" })}
             />
-            <Tile label="Mean age of open items" value={formatHours(report.data.meanOpenAgeHours)} />
-            <Tile label={`Resolved in ${days} days`} value={String(report.data.resolved)} />
-            <Tile label="Mean time to resolve" value={formatHours(report.data.meanHoursToResolve)} hint={`Of items resolved in ${days} days`} />
+            <Tile label={t("Mean age of open items")} value={formatHours(report.data.meanOpenAgeHours)} />
+            <Tile label={t("Resolved in {days} days", { days })} value={String(report.data.resolved)} />
+            <Tile label={t("Mean time to resolve")} value={formatHours(report.data.meanHoursToResolve)} hint={t("Of items resolved in {days} days", { days })} />
           </div>
           <Card className="grid gap-3">
-            <CardTitle>Created and resolved per day</CardTitle>
+            <CardTitle>{t("Created and resolved per day")}</CardTitle>
             <DailyChart daily={report.data.daily} />
           </Card>
           <div className="grid gap-4 md:grid-cols-2">
             <SlaAttainment sla={report.data.sla} days={days} />
-            <Breakdown title="Open by age" counts={report.data.openByAge} label={(k) => countLabel("age", k, typeNames)} />
+            <Breakdown title={t("Open by age")} counts={report.data.openByAge} label={(k) => countLabel("age", k, typeNames)} />
           </div>
           <TimeSpent time={report.data.time} days={days} typeLabel={(k) => countLabel("type", k, typeNames)} />
           <Satisfaction satisfaction={report.data.satisfaction} coreType={coreType} days={days} />
           <div className="grid gap-4 md:grid-cols-3">
-            <Breakdown title="Open by state" counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} filterFor={(k) => filterFor({ state: k })} />
-            <Breakdown title="Open by priority" counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} filterFor={(k) => filterFor({ priority: k })} />
-            <Breakdown title="Open by type" counts={report.data.openByCoreType} label={(k) => countLabel("type", k, typeNames)} filterFor={(k) => filterFor({ coreType: k })} />
+            <Breakdown title={t("Open by state")} counts={report.data.openByState} label={(k) => countLabel("state", k, typeNames)} filterFor={(k) => filterFor({ state: k })} />
+            <Breakdown title={t("Open by priority")} counts={report.data.openByPriority} label={(k) => countLabel("priority", k, typeNames)} filterFor={(k) => filterFor({ priority: k })} />
+            <Breakdown title={t("Open by type")} counts={report.data.openByCoreType} label={(k) => countLabel("type", k, typeNames)} filterFor={(k) => filterFor({ coreType: k })} />
           </div>
         </>
       )}

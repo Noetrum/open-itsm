@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReportFigures } from "@/api/queries";
+import { plural, t } from "@/i18n/i18n";
 import { cn } from "@/lib/utils";
 import { Tooltip, type ReportChartProps } from "./ChartParts";
 import { FieldBars, FieldColumns } from "./FieldBars";
 import { PieChart } from "./PieChart";
-import { axisMax, categoryLabel, colorOf, formatFigure, partsOf, totalAt } from "./savedReportModel";
+import { axisMax, categoryLabel, colorOf, formatFigure, partsOf, totalAt, withLabels } from "./savedReportModel";
 
 const height = 180;
 
 function Legend({ figures, lines }: { figures: ReportFigures; lines: boolean }) {
   if (figures.series.length < 2) return <span />;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Legend">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t("Legend")}>
       {figures.series.map((s, i) => (
         <li key={s.key ?? s.label} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={cn("inline-block rounded-sm", lines ? "h-0.5 w-4" : "size-2.5", colorOf(s, i).bg)} /> {s.label}
@@ -24,12 +25,12 @@ function Legend({ figures, lines }: { figures: ReportFigures; lines: boolean }) 
 function FigureTable({ label, definition, figures }: ReportChartProps) {
   const split = figures.series.length > 1;
   return (
-    <div className="max-h-80 overflow-auto" tabIndex={0} role="group" aria-label={`${label}, table`}>
+    <div className="max-h-80 overflow-auto" tabIndex={0} role="group" aria-label={t("{name}, table", { name: label })}>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-1 font-medium">
-              <span className="sr-only">Shown by</span>
+              <span className="sr-only">{t("Shown by")}</span>
             </th>
             {figures.series.map((s) => (
               <th key={s.key ?? s.label} scope="col" className="py-1 pl-3 text-right font-medium">
@@ -38,7 +39,7 @@ function FigureTable({ label, definition, figures }: ReportChartProps) {
             ))}
             {split && (
               <th scope="col" className="py-1 pl-3 text-right font-medium">
-                Total
+                {t("Total")}
               </th>
             )}
           </tr>
@@ -146,10 +147,11 @@ function OverTime({ label, definition, figures }: ReportChartProps) {
 }
 
 /** A report's figures in the form it asks for. Charts can be switched to a table with the same figures. */
-export function ReportChart({ label, definition, figures }: ReportChartProps) {
+export function ReportChart({ label, definition, figures: sent }: ReportChartProps) {
+  const figures = useMemo(() => withLabels(definition, sent), [definition, sent]);
   const [asTable, setAsTable] = useState(false);
   if (definition.form === "Number") return <p className="text-4xl font-semibold">{formatFigure(definition.measure, figures.total)}</p>;
-  if (figures.categories.length === 0 || (figures.total ?? 0) === 0) return <p className="text-sm text-muted-foreground">Nothing to show for this period.</p>;
+  if (figures.categories.length === 0 || (figures.total ?? 0) === 0) return <p className="text-sm text-muted-foreground">{t("Nothing to show for this period.")}</p>;
   const always = definition.form === "Table";
   return (
     <div className="grid gap-3">
@@ -157,7 +159,7 @@ export function ReportChart({ label, definition, figures }: ReportChartProps) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <Legend figures={figures} lines={definition.form === "Lines" && !asTable} />
           <button type="button" className="text-sm text-primary underline-offset-4 hover:underline" onClick={() => setAsTable(!asTable)}>
-            {asTable ? "Show chart" : "Show table"}
+            {asTable ? t("Show chart") : t("Show table")}
           </button>
         </div>
       )}
@@ -172,7 +174,7 @@ export function ReportChart({ label, definition, figures }: ReportChartProps) {
       ) : (
         <FieldBars definition={definition} figures={figures} />
       )}
-      {figures.leftOut > 0 && <p className="text-xs text-muted-foreground">{figures.leftOut} more with fewer tickets aren&apos;t shown.</p>}
+      {figures.leftOut > 0 && <p className="text-xs text-muted-foreground">{plural(figures.leftOut, "{count} more with fewer tickets isn't shown.", "{count} more with fewer tickets aren't shown.")}</p>}
     </div>
   );
 }

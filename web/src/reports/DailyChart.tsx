@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { WorkItemReport } from "@/api/queries";
 import { niceMax } from "@/reports/reportModel";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 type Day = WorkItemReport["daily"][number];
 
@@ -27,16 +27,16 @@ export function DailyChart({ daily }: { daily: readonly Day[] }) {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ul className="flex gap-4 text-sm" aria-label="Legend">
+        <ul className="flex gap-4 text-sm" aria-label={t("Legend")}>
           <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-2.5 rounded-sm bg-series-1" /> Created
+            <span aria-hidden className="inline-block size-2.5 rounded-sm bg-series-1" /> {t("Created|tickets")}
           </li>
           <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-2.5 rounded-sm bg-series-2" /> Resolved
+            <span aria-hidden className="inline-block size-2.5 rounded-sm bg-series-2" /> {t("Resolved|tickets")}
           </li>
         </ul>
         <button type="button" className="text-sm text-primary underline-offset-4 hover:underline" onClick={() => setAsTable(!asTable)}>
-          {asTable ? "Show chart" : "Show table"}
+          {asTable ? t("Show chart") : t("Show table")}
         </button>
       </div>
       {asTable ? (
@@ -44,9 +44,9 @@ export function DailyChart({ daily }: { daily: readonly Day[] }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted-foreground">
-                <th className="py-1 font-medium">Day</th>
-                <th className="py-1 text-right font-medium">Created</th>
-                <th className="py-1 text-right font-medium">Resolved</th>
+                <th className="py-1 font-medium">{t("Day")}</th>
+                <th className="py-1 text-right font-medium">{t("Created|tickets")}</th>
+                <th className="py-1 text-right font-medium">{t("Resolved|tickets")}</th>
               </tr>
             </thead>
             <tbody className="tabular-nums">
@@ -67,7 +67,7 @@ export function DailyChart({ daily }: { daily: readonly Day[] }) {
               <span>{max}</span>
               <span>0</span>
             </div>
-            <svg role="img" aria-label="Work items created and resolved per day" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="w-full" style={{ height }} onMouseLeave={() => setHover(null)}>
+            <svg role="img" aria-label={t("Work items created and resolved per day")} viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="w-full" style={{ height }} onMouseLeave={() => setHover(null)}>
               <line x1={0} x2={100} y1={0} y2={0} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
               <line x1={0} x2={100} y1={height / 2} y2={height / 2} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="2 3" />
               {daily.map((d, i) => {
@@ -99,8 +99,12 @@ export function DailyChart({ daily }: { daily: readonly Day[] }) {
               style={{ left: `calc(2rem + ${Math.min(slot * hover, 70)}%)` }}
             >
               <p className="font-medium">{fullFormat.format(asDate(shown))}</p>
-              <p className="tabular-nums">Created {shown.created}</p>
-              <p className="tabular-nums">Resolved {shown.resolved}</p>
+              <p className="tabular-nums">
+                {t("Created|tickets")} {shown.created}
+              </p>
+              <p className="tabular-nums">
+                {t("Resolved|tickets")} {shown.resolved}
+              </p>
             </div>
           )}
         </div>

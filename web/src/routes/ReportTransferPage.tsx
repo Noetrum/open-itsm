@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormRow } from "@/forms/FormRow";
 import { toLocalInput } from "@/forms/localDateTime";
 import { HelpLink } from "@/help/HelpLink";
+import { t } from "@/i18n/i18n";
 import { saveBlob } from "@/lib/saveBlob";
 import { canImport, describeCounts, entriesOf, entryId, exportLevels, isRefused, maxReportFileBytes, outcomeLabels, parseReportFile, selectFrom } from "@/reports/reportFileModel";
 import { describeSharing } from "@/reports/savedReportModel";
@@ -35,14 +36,14 @@ function ExportCard() {
       const file = await exportReports(level);
       const entries = entriesOf(file);
       if (entries.length === 0) {
-        setResult({ text: "There's nothing to export at this level." });
+        setResult({ text: t("There's nothing to export at this level.") });
         return;
       }
       saveBlob(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), `noetrum-reports-${toLocalInput(new Date().toISOString()).slice(0, 10)}.json`);
       const missing = (file.dashboards ?? []).reduce((sum, d) => sum + (d.missingReports ?? 0), 0);
-      setResult({ text: `Downloaded ${describeCounts(entries)}.${missing > 0 ? ` Left out of dashboards, because they're shared less widely or you can't see them: ${missing}.` : ""}` });
+      setResult({ text: [t("Downloaded {what}.", { what: describeCounts(entries) }), missing > 0 && t("Left out of dashboards, because they're shared less widely or you can't see them: {count}.", { count: missing })].filter(Boolean).join(" ") });
     } catch (error) {
-      setResult({ error: errorText(error) ?? "The export failed." });
+      setResult({ error: errorText(error) ?? t("The export failed.") });
     } finally {
       setIsExporting(false);
     }
@@ -50,11 +51,11 @@ function ExportCard() {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>Export</CardTitle>
+      <CardTitle>{t("Export")}</CardTitle>
       <p className="max-w-prose text-sm text-muted-foreground">
-        The file has no figures. It does have names, descriptions and conditions as they are, and conditions can name people and teams: check it before you pass it on.
+        {t("The file has no figures. It does have names, descriptions and conditions as they are, and conditions can name people and teams: check it before you pass it on.")}
       </p>
-      <FormRow id="export-level" label="Which reports and dashboards">
+      <FormRow id="export-level" label={t("Which reports and dashboards")}>
         <Select id="export-level" value={level} onChange={(e) => setLevel(e.target.value as ReportExportLevel)}>
           {exportLevels.map((l) => (
             <option key={l.key} value={l.key}>
@@ -65,7 +66,7 @@ function ExportCard() {
       </FormRow>
       <div>
         <Button disabled={isExporting} onClick={() => void run()}>
-          {isExporting ? "Exporting…" : "Download"}
+          {isExporting ? t("Exporting…") : t("Download")}
         </Button>
       </div>
       {result &&
@@ -83,7 +84,7 @@ function ExportCard() {
 function Result({ item, done }: { item: ReportImportItem; done: boolean }) {
   return (
     <>
-      <span className={isRefused(item) ? "text-destructive" : undefined}>{done && item.outcome === "Created" ? "Added" : outcomeLabels[item.outcome]}</span>
+      <span className={isRefused(item) ? "text-destructive" : undefined}>{done && item.outcome === "Created" ? t("Added") : outcomeLabels[item.outcome]}</span>
       {item.messages.map((message) => (
         <span key={message} className="block text-xs text-muted-foreground">
           {message}
@@ -121,7 +122,7 @@ function ImportCard() {
     check.reset();
     save.reset();
     if (given.size > maxReportFileBytes) {
-      setProblem("The file is larger than 1 MB.");
+      setProblem(t("The file is larger than 1 MB."));
       return;
     }
     const parsed = parseReportFile(await given.text());
@@ -131,7 +132,7 @@ function ImportCard() {
     }
     const entries = entriesOf(parsed.file);
     if (entries.length === 0) {
-      setProblem("The file has no reports or dashboards.");
+      setProblem(t("The file has no reports or dashboards."));
       return;
     }
     setFile(parsed.file);
@@ -147,19 +148,19 @@ function ImportCard() {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>Import</CardTitle>
+      <CardTitle>{t("Import")}</CardTitle>
       <p className="max-w-prose text-sm text-muted-foreground">
-        What you import becomes yours. Nothing that exists is changed, and what you already have is skipped. The file is checked first. Teams and people it names have to exist here.
+        {t("What you import becomes yours. Nothing that exists is changed, and what you already have is skipped. The file is checked first. Teams and people it names have to exist here.")}
       </p>
       {canShare && (
-        <FormRow id="import-sharing" label="Who sees them">
+        <FormRow id="import-sharing" label={t("Who sees them")}>
           <Select id="import-sharing" value={sharing} disabled={isBusy || done} onChange={(e) => (file ? runCheck(file, chosen, e.target.value as ReportImportSharing) : setSharing(e.target.value as ReportImportSharing))}>
-            <option value="Private">Only me</option>
-            <option value="AsFile">As in the file</option>
+            <option value="Private">{t("Only me")}</option>
+            <option value="AsFile">{t("As in the file")}</option>
           </Select>
         </FormRow>
       )}
-      <FormRow id="report-file" label="File">
+      <FormRow id="report-file" label={t("File")}>
         <input
           id="report-file"
           type="file"
@@ -179,10 +180,10 @@ function ImportCard() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Import</TableHead>
-                <TableHead>Kind</TableHead>
-                <TableHead>Who sees it</TableHead>
-                <TableHead>Result</TableHead>
+                <TableHead>{t("Import")}</TableHead>
+                <TableHead>{t("Kind")}</TableHead>
+                <TableHead>{t("Who sees it")}</TableHead>
+                <TableHead>{t("Result")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -207,10 +208,10 @@ function ImportCard() {
                         <span className="min-w-0 break-words">{entry.name}</span>
                       </label>
                     </TableCell>
-                    <TableCell>{entry.kind === "report" ? "Report" : "Dashboard"}</TableCell>
+                    <TableCell>{entry.kind === "report" ? t("Report") : t("Dashboard")}</TableCell>
                     <TableCell>{item && !isRefused(item) && <Badge tone={item.sharing.audience === "Private" ? "neutral" : "info"}>{describeSharing(item.sharing, roleNames)}</Badge>}</TableCell>
                     <TableCell>
-                      {item ? <Result item={item} done={done} /> : <span className="text-muted-foreground">{!chosen.has(entry.id) ? "Left out" : check.isPending ? "Checking…" : "Not checked"}</span>}
+                      {item ? <Result item={item} done={done} /> : <span className="text-muted-foreground">{!chosen.has(entry.id) ? t("Left out") : check.isPending ? t("Checking…") : t("Not checked")}</span>}
                     </TableCell>
                   </TableRow>
                 );
@@ -219,9 +220,9 @@ function ImportCard() {
           </Table>
           {done ? (
             <p role="status" className="text-sm">
-              Imported {describeCounts(report?.items.filter((item) => item.outcome === "Created") ?? [])}.{" "}
+              {t("Imported {what}.", { what: describeCounts(report?.items.filter((item) => item.outcome === "Created") ?? []) })}{" "}
               <Link to="/reports" className="text-primary underline-offset-4 hover:underline">
-                Go to reports
+                {t("Go to reports")}
               </Link>
             </p>
           ) : (
@@ -230,21 +231,21 @@ function ImportCard() {
                 disabled={isBusy || !check.data || !canImport(check.data) || save.data !== undefined}
                 onClick={() => save.mutate({ file: selectFrom(file, chosen), dryRun: false, sharing })}
               >
-                {save.isPending ? "Importing…" : "Import"}
+                {save.isPending ? t("Importing…") : t("Import")}
               </Button>
               {refused.size > 0 && (
                 <>
                   <Button variant="outline" disabled={isBusy} onClick={() => runCheck(file, new Set([...chosen].filter((id) => !refused.has(id))), sharing)}>
-                    Leave out what can&apos;t be added
+                    {t("Leave out what can't be added")}
                   </Button>
                   <p role="alert" className="text-sm">
-                    {save.data ? "Nothing was imported: something changed since the check." : "Nothing is imported while something you selected can't be added."}
+                    {save.data ? t("Nothing was imported: something changed since the check.") : t("Nothing is imported while something you selected can't be added.")}
                   </p>
                 </>
               )}
               {check.data && refused.size === 0 && !canImport(check.data) && (
                 <p role="status" className="text-sm">
-                  You already have everything you selected.
+                  {t("You already have everything you selected.")}
                 </p>
               )}
             </div>
@@ -262,15 +263,15 @@ export function ReportTransferPage() {
       <PageHeader
         back={
           <Link to="/reports" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Reports
+            {t("← Reports")}
           </Link>
         }
         title={
           <>
-            Export and import reports <HelpLink topic="reportTransfer" />
+            {t("Export and import reports")} <HelpLink topic="reportTransfer" />
           </>
         }
-        description="Copy saved reports and dashboards to another environment as a file."
+        description={t("Copy saved reports and dashboards to another environment as a file.")}
       />
       <ExportCard />
       <ImportCard />

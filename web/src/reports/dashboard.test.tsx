@@ -59,7 +59,7 @@ describe("report model", () => {
   it("formats durations and rounds axes", () => {
     expect([formatHours(null), formatHours(0.5), formatHours(30.5), formatHours(72)]).toEqual(["—", "30 min", "30.5 h", "3.0 days"]);
     expect([niceMax(0), niceMax(3), niceMax(7), niceMax(13), niceMax(250)]).toEqual([1, 4, 8, 20, 400]);
-    expect(countLabel("state", "Open", new Map())).toBe("In progress");
+    expect(countLabel("state", "Active", new Map())).toBe("Active");
     expect(countLabel("type", "incident", new Map([["incident", "Incident"]]))).toBe("Incident");
     expect(countLabel("type", "odd", new Map())).toBe("odd");
     expect([countLabel("age", "7to30d", new Map()), countLabel("age", "odd", new Map())]).toEqual(["7–30 days", "odd"]);

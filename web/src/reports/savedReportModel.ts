@@ -1,27 +1,38 @@
 import type { ReportDefinition, ReportFigures, ReportSharing } from "@/api/queries";
 import { formatDay } from "@/lib/dates";
 import { formatDuration } from "@/time/duration";
-import { formatHours, niceMax } from "./reportModel";
-import { locale } from "@/i18n/i18n";
+import { stateName } from "@/routes/filters";
+import { formatHours, lastDays, niceMax, oneDecimal } from "./reportModel";
+import { locale, plural, shipped, t } from "@/i18n/i18n";
 
 export type Measure = ReportDefinition["measure"];
 export type Interval = NonNullable<ReportDefinition["interval"]>;
 export type Category = ReportFigures["categories"][number];
 
 export const measures: readonly { key: Measure; label: string }[] = [
-  { key: "Tickets", label: "Number of tickets" },
-  { key: "HoursToResolve", label: "Mean time to resolve" },
-  { key: "TimeSpent", label: "Time spent" },
-  { key: "Rating", label: "Mean rating" },
+  { key: "Tickets", label: t("Number of tickets") },
+  { key: "HoursToResolve", label: t("Mean time to resolve") },
+  { key: "TimeSpent", label: t("Time spent") },
+  { key: "Rating", label: t("Mean rating") },
 ];
 
 const fieldLabels: Record<string, string> = {
-  assignmentGroupId: "Team",
-  assigneeId: "Assignee",
-  priority: "Priority",
-  stateCategory: "State",
-  status: "Status",
-  typeKey: "Type",
+  assignmentGroupId: t("Team"),
+  assigneeId: t("Assignee"),
+  priority: t("Priority"),
+  stateCategory: t("State"),
+  status: t("Status"),
+  typeKey: t("Type"),
+};
+
+/** The fields as they read after "by" in a sentence. */
+const fieldsInSentence: Record<string, string> = {
+  assignmentGroupId: t("team|by"),
+  assigneeId: t("assignee|by"),
+  priority: t("priority|by"),
+  stateCategory: t("state|by"),
+  status: t("status|by"),
+  typeKey: t("type|by"),
 };
 
 /** What each measure can be broken down by, as the server allows it: only counts can be by person. */
@@ -35,14 +46,16 @@ const fieldsOf: Record<Measure, readonly string[]> = {
 export const fieldsFor = (measure: Measure) => fieldsOf[measure].map((key) => ({ key, label: fieldLabels[key] ?? key }));
 
 export const intervals: readonly Interval[] = ["Day", "Week", "Month"];
+export const intervalLabels: Record<Interval, string> = { Day: t("Day"), Week: t("Week"), Month: t("Month") };
+const intervalsInSentence: Record<Interval, string> = { Day: t("day|by"), Week: t("week|by"), Month: t("month|by") };
 
-export const periods: readonly { days: number; label: string }[] = [
-  { days: 7, label: "Last 7 days" },
-  { days: 30, label: "Last 30 days" },
-  { days: 90, label: "Last 90 days" },
-  { days: 180, label: "Last 6 months" },
-  { days: 365, label: "Last 12 months" },
-  { days: 730, label: "Last 2 years" },
+const lastDaysInSentence = (days: number) => plural(days, "last {count} day", "last {count} days");
+
+export const periods: readonly { days: number; label: string; inSentence: string }[] = [
+  ...[7, 30, 90].map((days) => ({ days, label: lastDays(days), inSentence: lastDaysInSentence(days) })),
+  { days: 180, label: t("Last 6 months"), inSentence: t("last 6 months") },
+  { days: 365, label: t("Last 12 months"), inSentence: t("last 12 months") },
+  { days: 730, label: t("Last 2 years"), inSentence: t("last 2 years") },
 ];
 
 const daysIn: Record<Interval, number> = { Day: 1, Week: 7, Month: 30 };
@@ -55,17 +68,17 @@ export const fits = (days: number, interval: Interval) => Math.floor(days / days
 export function formsFor(report: ReportDefinition): readonly { key: ReportDefinition["form"]; label: string }[] {
   if (report.interval) {
     return [
-      { key: "Bars", label: "Bars" },
-      { key: "Lines", label: "Lines" },
-      { key: "Table", label: "Table" },
+      { key: "Bars", label: t("Bars") },
+      { key: "Lines", label: t("Lines") },
+      { key: "Table", label: t("Table") },
     ];
   }
   const canBePie = !report.splitBy && (report.measure === "Tickets" || report.measure === "TimeSpent");
   return [
-    { key: "Bars", label: "Horizontal bars" },
-    { key: "Columns", label: "Vertical bars" },
-    ...(canBePie ? [{ key: "Pie", label: "Pie" } as const] : []),
-    { key: "Table", label: "Table" },
+    { key: "Bars", label: t("Horizontal bars") },
+    { key: "Columns", label: t("Vertical bars") },
+    ...(canBePie ? [{ key: "Pie", label: t("Pie") } as const] : []),
+    { key: "Table", label: t("Table") },
   ];
 }
 
@@ -89,12 +102,33 @@ export function settle(report: ReportDefinition): ReportDefinition {
 
 export const newReport: ReportDefinition = { measure: "Tickets", filter: "true", days: 30, on: "Created", groupBy: "assignmentGroupId", interval: null, splitBy: null, form: "Bars" };
 
+/** What the one series is called when there's no split. */
+const seriesNames: Record<Measure, string> = { Tickets: t("Tickets"), HoursToResolve: t("Hours to resolve"), TimeSpent: t("Time spent"), Rating: t("Rating") };
+
+/** The server names values in English, and the rest as it's configured. */
+function valueLabel(field: string, { key, label, isOther }: { key: string | null; label: string; isOther: boolean }): string {
+  if (isOther) return t("Other");
+  if (field === "stateCategory") return stateName(key ?? label);
+  if (field === "status" || field === "typeKey") return shipped(label);
+  if (key !== null) return label;
+  return field === "assigneeId" ? t("Unassigned") : t("No group");
+}
+
+/** The figures with their names in the chosen language. */
+export function withLabels({ measure, groupBy, splitBy }: ReportDefinition, figures: ReportFigures): ReportFigures {
+  return {
+    ...figures,
+    categories: groupBy ? figures.categories.map((c) => ({ ...c, label: valueLabel(groupBy, c) })) : figures.categories,
+    series: figures.series.map((s) => ({ ...s, label: splitBy ? valueLabel(splitBy, s) : seriesNames[measure] })),
+  };
+}
+
 /** A figure as people read it, such as "12", "3.1 days", "1 h 30 min" or "4.3". */
 export function formatFigure(measure: Measure, value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
   if (measure === "HoursToResolve") return formatHours(value);
   if (measure === "TimeSpent") return formatDuration(Math.round(value));
-  if (measure === "Rating") return value.toFixed(1);
+  if (measure === "Rating") return oneDecimal(value);
   return value.toLocaleString(locale());
 }
 
@@ -114,21 +148,22 @@ export function categoryLabel(category: Category, interval: ReportDefinition["in
   if (!interval || category.key === null) return category.label;
   if (interval === "Month") return monthFormat.format(new Date(`${category.key}T00:00:00Z`));
   if (short) return dayFormat.format(new Date(`${category.key}T00:00:00Z`));
-  return interval === "Week" ? `Week of ${formatDay(category.key)}` : formatDay(category.key);
+  return interval === "Week" ? t("Week of {day}", { day: formatDay(category.key) }) : formatDay(category.key);
 }
 
 /** "Number of tickets by team, last 30 days". */
 export function describeReport(report: ReportDefinition): string {
   const what = measures.find((m) => m.key === report.measure)?.label ?? report.measure;
-  const field = (key: string) => (fieldLabels[key] ?? key).toLowerCase();
-  const by = [report.interval?.toLowerCase(), report.groupBy && field(report.groupBy), report.splitBy && field(report.splitBy)].filter(Boolean).join(" and ");
-  const when = report.days === null ? "any time" : (periods.find((p) => p.days === report.days)?.label.toLowerCase() ?? `last ${report.days} days`);
-  return `${what}${by && ` by ${by}`}, ${when}`;
+  const inSentence = (key: string) => fieldsInSentence[key] ?? key;
+  const field = report.interval ? intervalsInSentence[report.interval] : report.groupBy && inSentence(report.groupBy);
+  const when = report.days === null ? t("any time") : (periods.find((p) => p.days === report.days)?.inSentence ?? lastDaysInSentence(report.days));
+  if (!field) return t("{measure}, {when}", { measure: what, when });
+  return report.splitBy ? t("{measure} by {field} and {other}, {when}", { measure: what, field, other: inSentence(report.splitBy), when }) : t("{measure} by {field}, {when}", { measure: what, field, when });
 }
 
 export function describeSharing({ audience, roles }: ReportSharing, roleNames: ReadonlyMap<string, string>): string {
-  if (audience === "Private") return "Only you";
-  if (audience === "Everyone") return "Everyone with reports";
+  if (audience === "Private") return t("Only you");
+  if (audience === "Everyone") return t("Everyone with reports");
   return roles.map((r) => roleNames.get(r) ?? r).join(", ");
 }
 
@@ -214,7 +249,7 @@ export function slicesOf(figures: ReportFigures, groupBy: ReportDefinition["grou
   const rest = all.filter((s) => s.color === otherColor);
   const shown = all.filter((s) => s.color !== otherColor);
   if (rest.length === 1) shown.push(...rest);
-  else if (rest.length > 1) shown.push({ category: { key: null, label: "Other", isOther: true, filter: null }, color: otherColor, value: rest.reduce((sum, s) => sum + s.value, 0) });
+  else if (rest.length > 1) shown.push({ category: { key: null, label: t("Other"), isOther: true, filter: null }, color: otherColor, value: rest.reduce((sum, s) => sum + s.value, 0) });
   const whole = shown.reduce((sum, s) => sum + s.value, 0);
   let start = 0;
   return shown.map((s) => {
