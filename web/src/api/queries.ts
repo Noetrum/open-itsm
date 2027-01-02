@@ -1020,6 +1020,26 @@ export function useDeleteDashboard() {
   });
 }
 
+export type HomePage = Schemas["HomePageDto"];
+
+/** The dashboard you chose to open Noetrum with (needs reports.read). */
+export function useHomePage({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["home-page"],
+    enabled,
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/me/home-page", { signal })),
+  });
+}
+
+export function useSetHomePage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { success: "Home page changed." },
+    mutationFn: async (home: HomePage) => unwrap(await api.PUT("/api/v1/me/home-page", { body: home })),
+    onSuccess: (data) => queryClient.setQueryData(["home-page"], data),
+  });
+}
+
 export type Announcement = Schemas["AnnouncementDto"];
 export type ManagedAnnouncement = Schemas["ManagedAnnouncementDto"];
 export type SaveAnnouncementRequest = Schemas["SaveAnnouncementRequest"];

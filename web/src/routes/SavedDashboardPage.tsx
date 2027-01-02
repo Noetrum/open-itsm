@@ -16,6 +16,7 @@ import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { useUnsavedWarning } from "@/forms/useUnsavedWarning";
+import { HomePageButton } from "@/reports/HomePageButton";
 import { ReportCard } from "@/reports/ReportCard";
 import { SharingInput } from "@/reports/SharingInput";
 
@@ -197,16 +198,19 @@ export function SavedDashboardPage({ id }: { id: string }) {
         title={d.name}
         description={d.description}
         actions={
-          d.canEdit && (
-            <>
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
-                Delete
-              </Button>
-            </>
-          )
+          <>
+            <HomePageButton page="Dashboard" dashboardId={d.id} />
+            {d.canEdit && (
+              <>
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+                <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
+                  Delete
+                </Button>
+              </>
+            )}
+          </>
         }
       />
       {remove.error && <ErrorMessage>{remove.error.message}</ErrorMessage>}

@@ -23,6 +23,12 @@ A chart shows the 20 largest values of a field and the 5 largest of a split; the
 In charts by a field, the 8 largest values each have a color and smaller ones are gray; a pie adds those up as **Other**. Priorities and states
 always have the same color. A team or type can get another one when the figures change, so go by its name.
 
+### Your home page
+
+**Use as home page**, on the **Dashboard** and on every saved one, opens Noetrum with that dashboard. The Noetrum name and icon at the top lead to it too.
+Everyone who can see reports chooses for themselves, and **Stop using as home page** brings back the usual start page. That also shows
+when the chosen dashboard is deleted or no longer shared with them.
+
 ### Sharing
 
 Reports and dashboards are private at first. Service Desk Managers and System Administrators (`reports.share`) can share

@@ -255,4 +255,49 @@ public sealed class SavedReportsTests : IClassFixture<PostgresFixture>, IDisposa
         Assert.Equal(HttpStatusCode.NotFound, (await Manager.GetAsync($"{Dashboards}/{mine.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await team.Lead.SendIfMatchAsync(HttpMethod.Delete, $"{Dashboards}/{mine.Id}", null, mine.Version)).StatusCode);
     }
+
+    [Fact]
+    public async Task People_open_with_a_dashboard_of_their_choice_while_they_can_see_it()
+    {
+        _postgres.SkipIfUnavailable();
+        const string Home = "/api/v1/me/home-page";
+        var usual = new HomePageDto(HomePageKind.Default, null);
+        var lead = (await TeamAsync()).Lead;
+        object Board(string audience) => new { name = "Start here", sharing = new { audience, roles = Array.Empty<string>() } };
+        async Task<DashboardDto> ShareAsync(DashboardDto board, string audience) =>
+            await ReadAsync<DashboardDto>(await Manager.SendIfMatchAsync(HttpMethod.Put, $"{Dashboards}/{board.Id}", Board(audience), board.Version));
+        Task<HttpResponseMessage> SetAsync(HomePageKind page, Guid? dashboardId = null) => lead.PutAsync(Home, new { page, dashboardId });
+
+        Assert.Equal(usual, await lead.GetJsonAsync<HomePageDto>(Home));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.GetAsync(Home)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PutAsync(Home, new { page = "Overview" })).StatusCode);
+
+        // Nobody can find out about a private dashboard by choosing it.
+        var board = await ReadAsync<DashboardDto>(await Manager.PostAsync(Dashboards, Board("Private")), HttpStatusCode.Created);
+        foreach (var (page, id) in new (HomePageKind, Guid?)[] { (HomePageKind.Dashboard, board.Id), (HomePageKind.Dashboard, null), (HomePageKind.Overview, board.Id) })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await SetAsync(page, id)).StatusCode);
+        }
+
+        await ReadAsync<HomePageDto>(await SetAsync(HomePageKind.Overview));
+        Assert.Equal(new HomePageDto(HomePageKind.Overview, null), await lead.GetJsonAsync<HomePageDto>(Home));
+
+        board = await ShareAsync(board, "Everyone");
+        var chosen = new HomePageDto(HomePageKind.Dashboard, board.Id);
+        Assert.Equal(chosen, await ReadAsync<HomePageDto>(await SetAsync(HomePageKind.Dashboard, board.Id)));
+        Assert.Equal(chosen, await lead.GetJsonAsync<HomePageDto>(Home));
+        Assert.Equal(usual, await Manager.GetJsonAsync<HomePageDto>(Home));
+
+        board = await ShareAsync(board, "Private");
+        Assert.Equal(usual, await lead.GetJsonAsync<HomePageDto>(Home));
+        board = await ShareAsync(board, "Everyone");
+        Assert.Equal(chosen, await lead.GetJsonAsync<HomePageDto>(Home));
+
+        Assert.Equal(usual, await ReadAsync<HomePageDto>(await SetAsync(HomePageKind.Default)));
+        Assert.Equal(usual, await lead.GetJsonAsync<HomePageDto>(Home));
+
+        await ReadAsync<HomePageDto>(await SetAsync(HomePageKind.Dashboard, board.Id));
+        Assert.Equal(HttpStatusCode.NoContent, (await Manager.SendIfMatchAsync(HttpMethod.Delete, $"{Dashboards}/{board.Id}", null, board.Version)).StatusCode);
+        Assert.Equal(usual, await lead.GetJsonAsync<HomePageDto>(Home));
+    }
 }

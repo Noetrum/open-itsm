@@ -76,6 +76,7 @@ public static partial class ServiceDeskModule
         services.TryAddScoped<ReportSharing>();
         services.TryAddScoped<SavedReportService>();
         services.TryAddScoped<DashboardService>();
+        services.TryAddScoped<HomePageService>();
         services.TryAddScoped<ReleaseService>();
         services.TryAddScoped<ChatService>();
         services.TryAddScoped<ChatSweeper>();

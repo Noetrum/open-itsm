@@ -49,6 +49,8 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
 
     public DbSet<Dashboard> Dashboards => Set<Dashboard>();
 
+    public DbSet<HomePage> HomePages => Set<HomePage>();
+
     public DbSet<Chat> Chats => Set<Chat>();
 
     public DbSet<ChatTeam> ChatTeams => Set<ChatTeam>();
@@ -303,6 +305,14 @@ public sealed class ServiceDeskDbContext(DbContextOptions<ServiceDeskDbContext> 
             dashboard.Property(d => d.Version).IsRowVersion();
             dashboard.HasIndex(d => d.OwnerId);
             dashboard.HasIndex(d => d.IsShared);
+        });
+
+        modelBuilder.Entity<HomePage>(home =>
+        {
+            home.ToTable("home_pages");
+            home.HasKey(h => h.PersonId);
+            home.Property(h => h.PersonId).ValueGeneratedNever();
+            home.HasOne<Dashboard>().WithMany().HasForeignKey(h => h.DashboardId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Chat>(chat =>

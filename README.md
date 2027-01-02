@@ -1232,6 +1232,8 @@ People with `reports.read` can put reports together and save them ([guide](docs/
 - Figures cover only the tickets within both the caller's `reports.read` and `workitems.read` scopes, whoever owns the report.
 - `/api/v1/dashboards` has ordered sets of up to 12 reports. A report the caller can't see is a tile without a `report`.
 - Both are private unless shared with everyone or with roles, which needs `reports.share`. Others' private ones are "not found".
+- `GET` and `PUT /api/v1/me/home-page` hold the caller's home page: `Overview` (the built-in dashboard), `Dashboard` with a `dashboardId`, or
+  `Default`. One the caller can't see any more reads as `Default`.
 
 ## Service announcements
 

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChartColumn, LayoutDashboard } from "lucide-react";
-import { useMe, useReportRoles, useSavedDashboards, useSavedReports, type ReportSharing } from "@/api/queries";
+import { useHomePage, useMe, useReportRoles, useSavedDashboards, useSavedReports, type ReportSharing } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -27,6 +27,7 @@ const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
 export function ReportsPage() {
   const reports = useSavedReports();
   const dashboards = useSavedDashboards();
+  const homeId = useHomePage().data?.dashboardId;
   const canShare = useMe().data?.permissions.some((p) => p.permission === "reports.share") ?? false;
   const roles = useReportRoles({ enabled: canShare });
   const roleNames = new Map(roles.data?.map((r) => [r.key, r.name]));
@@ -78,6 +79,11 @@ export function ReportsPage() {
                     <Link to="/dashboards/$id" params={{ id: d.id }} className={linkClass}>
                       {d.name}
                     </Link>
+                    {d.id === homeId && (
+                      <Badge tone="neutral" className="ml-2">
+                        Home page
+                      </Badge>
+                    )}
                     {d.description && <span className="block text-xs text-muted-foreground">{d.description}</span>}
                   </TableCell>
                   <TableCell>{d.tiles.length}</TableCell>

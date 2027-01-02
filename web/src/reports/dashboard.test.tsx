@@ -8,6 +8,8 @@ import { DashboardPage } from "@/routes/DashboardPage";
 const state = vi.hoisted(() => ({ calls: [] as { coreType: string; days: number }[], readScope: "All" }));
 
 vi.mock("@/api/queries", () => ({
+  useHomePage: () => ({ data: undefined }),
+  useSetHomePage: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   useSurveyResults: () => ({
     isPending: false,
     isError: false,

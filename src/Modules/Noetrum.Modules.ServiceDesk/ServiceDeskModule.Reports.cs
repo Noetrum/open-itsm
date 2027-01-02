@@ -80,5 +80,17 @@ public static partial class ServiceDeskModule
             .WithName("DeleteDashboard")
             .WithSummary("Delete a dashboard: your own, or with reports.share any shared one. Its reports stay. Requires If-Match.")
             .RequirePermission(CorePermissions.ReportsRead);
+
+        var home = api.MapGroup("/me/home-page").WithTags("Reports");
+
+        home.MapGet("/", HomePageEndpoints.Get)
+            .WithName("GetMyHomePage")
+            .WithSummary("The dashboard you chose to open Noetrum with. Default when there's none, or you can't see it any more.")
+            .RequirePermission(CorePermissions.ReportsRead);
+
+        home.MapPut("/", HomePageEndpoints.Set)
+            .WithName("SetMyHomePage")
+            .WithSummary("Open Noetrum with the built-in dashboard, a saved one you can see, or the usual start page.")
+            .RequirePermission(CorePermissions.ReportsRead);
     }
 }
