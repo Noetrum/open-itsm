@@ -5,28 +5,30 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fieldTypeLabel } from "./typeModel";
+import { locale, rich, shipped, t } from "@/i18n/i18n";
 
 const link = "underline underline-offset-4";
 
 const coreKindLabels: Readonly<Record<string, string>> = {
-  Choice: "One choice",
-  Level: "Level",
-  Boolean: "Yes or no",
-  LongText: "Long text",
-  Person: "Person",
-  DateTime: "Date and time",
+  Choice: t("One choice"),
+  Level: t("Level"),
+  Boolean: t("Yes or no"),
+  LongText: t("Long text"),
+  Person: t("Person"),
+  DateTime: t("Date and time"),
 };
 
-function ListLink({ listKey }: { listKey: string }) {
-  return (
-    <>
-      {" "}
-      from{" "}
+/** What a field holds, with the list its values come from. */
+function Holds({ kind, listKey }: { kind: string; listKey?: string | null }) {
+  if (!listKey) return kind;
+  return rich("{kind} from {list}", {
+    kind,
+    list: (
       <Link to="/lists/$key" params={{ key: listKey }} className={link}>
         {listKey}
       </Link>
-    </>
-  );
+    ),
+  });
 }
 
 interface Row {
@@ -45,20 +47,19 @@ function customField(type: ResolvedType, field: ResolvedType["fields"][number], 
   return {
     isOwn: own,
     path: field.key,
-    label: field.label,
-    description: field.description,
+    label: shipped(field.label),
+    description: field.description && shipped(field.description),
     holds: (
       <>
-        {fieldTypeLabel(field.type)}
-        {field.listKey && <ListLink listKey={field.listKey} />}
-        {field.options.length > 0 && `: ${field.options.join(", ")}`}
-        {field.referenceTypeKey && `: ${typeName(field.referenceTypeKey)}`}
-        {field.maxLength && `, up to ${field.maxLength} characters`}
+        <Holds kind={fieldTypeLabel(field.type)} listKey={field.listKey} />
+        {field.options.length > 0 && t(": {values}", { values: field.options.join(", ") })}
+        {field.referenceTypeKey && t(": {values}", { values: typeName(field.referenceTypeKey) })}
+        {field.maxLength && t(", up to {maxLength} characters", { maxLength: field.maxLength.toLocaleString(locale()) })}
       </>
     ),
-    required: field.isRequired ? "Always" : field.requiredWhen ? "Sometimes" : "—",
+    required: field.isRequired ? t("Always") : field.requiredWhen ? t("Sometimes") : "—",
     from: own ? (
-      <Badge tone="accent">This type</Badge>
+      <Badge tone="accent">{t("This type")}</Badge>
     ) : (
       <Link to="/types/$key" params={{ key: field.declaredOn }} className={link}>
         {typeName(field.declaredOn)}
@@ -73,30 +74,25 @@ export function FieldsTable({ type, typeName, onEdit }: { type: ResolvedType; ty
     ...type.coreFields.map((f): Row => ({
       isOwn: false,
       path: f.path,
-      label: f.label,
-      holds: (
-        <>
-          {coreKindLabels[f.kind] ?? f.kind}
-          {f.listKey && <ListLink listKey={f.listKey} />}
-        </>
-      ),
-      required: f.requiredToResolve ? "To resolve" : "—",
-      from: <Badge>Built in</Badge>,
+      label: shipped(f.label),
+      holds: <Holds kind={coreKindLabels[f.kind] ?? f.kind} listKey={f.listKey} />,
+      required: f.requiredToResolve ? t("To resolve") : "—",
+      from: <Badge>{t("Built in")}</Badge>,
     })),
     ...type.fields.map((f) => customField(type, f, typeName)),
   ];
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No fields besides the ones every record has.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{t("No fields besides the ones every record has.")}</p>;
   return (
-    <Table aria-label="Fields">
+    <Table aria-label={t("Fields")}>
       <TableHeader>
         <TableRow>
-          <TableHead>Field</TableHead>
-          <TableHead>Holds</TableHead>
-          <TableHead>Required</TableHead>
-          <TableHead>From</TableHead>
+          <TableHead>{t("Field")}</TableHead>
+          <TableHead>{t("Holds")}</TableHead>
+          <TableHead>{t("Required|field")}</TableHead>
+          <TableHead>{t("From|origin")}</TableHead>
           {onEdit && (
             <TableHead>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t("Actions")}</span>
             </TableHead>
           )}
         </TableRow>
@@ -115,8 +111,8 @@ export function FieldsTable({ type, typeName, onEdit }: { type: ResolvedType; ty
             {onEdit && (
               <TableCell className="text-right">
                 {row.isOwn && (
-                  <Button size="sm" variant="ghost" aria-label={`Edit ${row.label}`} onClick={() => onEdit(row.path)}>
-                    Edit
+                  <Button size="sm" variant="ghost" aria-label={t("Edit {label}", { label: row.label })} onClick={() => onEdit(row.path)}>
+                    {t("Edit")}
                   </Button>
                 )}
               </TableCell>

@@ -9,6 +9,7 @@ import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { buildLifecycle, lifecycleAdvice, lifecycleErrors, startable, toggleTransition, type Status, type Transitions } from "./lifecycleModel";
 import { TransitionsTable } from "./TransitionsTable";
+import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
   /** The lifecycle to start from: the type's own, or the inherited one it would replace. */
@@ -46,35 +47,35 @@ export function LifecycleForm({ initial, lists, submitting, serverErrors, onSubm
   };
 
   return (
-    <form className="grid gap-4" noValidate onSubmit={submit} aria-label="Lifecycle">
+    <form className="grid gap-4" noValidate onSubmit={submit} aria-label={t("Lifecycle")}>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <FormRow id={`${id}-list`} label="Statuses from" required hint="A value list whose values each have a state. Make one under Admin → Value lists." message={listMessage}>
+        <FormRow id={`${id}-list`} label={t("Statuses from")} required hint={t("A value list whose values each have a state. Make one under Admin → Value lists.")} message={listMessage}>
           <Select id={`${id}-list`} value={listKey} {...invalidProps(`${id}-list`, listMessage)} onChange={(e) => setListKey(e.target.value)}>
             {!lists.some((l) => l.key === listKey) && <option value={listKey}>{listKey}</option>}
             {lists.map((l) => (
               <option key={l.key} value={l.key}>
-                {l.name}
+                {shipped(l.name)}
               </option>
             ))}
           </Select>
         </FormRow>
         {usable && (
-          <FormRow id={`${id}-initial`} label="New records start as" required message={messages.initialStatus}>
+          <FormRow id={`${id}-initial`} label={t("New records start as")} required message={messages.initialStatus}>
             <Select id={`${id}-initial`} value={initialStatus} {...invalidProps(`${id}-initial`, messages.initialStatus)} onChange={(e) => setInitialStatus(e.target.value)}>
-              {!startable(statuses).some((s) => s.key === initialStatus) && <option value={initialStatus}>Choose…</option>}
+              {!startable(statuses).some((s) => s.key === initialStatus) && <option value={initialStatus}>{t("Choose…")}</option>}
               {startable(statuses).map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.label}
+                  {shipped(s.label)}
                 </option>
               ))}
             </Select>
           </FormRow>
         )}
       </div>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">{loading ? "Loading…" : ""}</p>
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">{loading ? t("Loading…") : ""}</p>
       {usable && (
-        <FormSection title="Allowed moves" icon={Workflow}>
-          <p className="text-xs text-muted-foreground">Tick the statuses each status may move to. One with nothing ticked is final.</p>
+        <FormSection title={t("Allowed moves")} icon={Workflow}>
+          <p className="text-xs text-muted-foreground">{t("Tick the statuses each status may move to. One with nothing ticked is final.")}</p>
           <TransitionsTable statuses={statuses} transitions={transitions} onChange={(from, to, allowed) => setTransitions((t) => toggleTransition(t, from, to, allowed))} />
           {messages.transitions && (
             <p role="alert" className="text-sm text-destructive">
@@ -90,10 +91,10 @@ export function LifecycleForm({ initial, lists, submitting, serverErrors, onSubm
       )}
       <FormActions>
         <Button type="submit" disabled={submitting || !usable}>
-          {submitting ? "Saving…" : "Save lifecycle"}
+          {submitting ? t("Saving…") : t("Save lifecycle")}
         </Button>
         <Button variant="outline" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </FormActions>
     </form>

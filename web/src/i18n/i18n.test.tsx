@@ -96,6 +96,16 @@ it("loads the language before anything that has text", () => {
   expect(withText).toEqual([]);
 });
 
+it("translates what the pages for types and lists say when a change worked, and the lists the product ships with", () => {
+  const toasts = [...readFileSync("src/api/configuration.ts", "utf8").matchAll(/success: "([^"]+)"/g)].map((m) => m[1] ?? "");
+  expect(toasts.length).toBeGreaterThan(9);
+  expect([...toasts, "Columns saved for everyone."].filter((text) => !Object.hasOwn(es.messages, text))).toEqual([]);
+  const seeds = ["ItilListSeed", "BuiltInCiFields"].map((f) => readFileSync(`../src/Modules/Noetrum.Modules.Metadata/Data/${f}.cs`, "utf8")).join("\n");
+  const lists = [...seeds.matchAll(/new\((?:Keys\.|ReservedLists\.)?\w+, "([^"]+)", "([^"]+)",\s/g)].flatMap((m) => [m[1] ?? "", m[2] ?? ""]);
+  expect(lists.length).toBeGreaterThan(30);
+  expect(lists.filter((name) => !Object.hasOwn(es.shipped, name))).toEqual([]);
+});
+
 it("is English without a translation", () => {
   expect(t("My requests")).toBe("My requests");
   expect(t("All|timeline")).toBe("All");
@@ -194,11 +204,11 @@ describe("the choice of language", () => {
 });
 
 it("marks pages that are still in English", async () => {
-  expect(pageLanguage("/types")).toBeUndefined();
+  expect(pageLanguage("/roles")).toBeUndefined();
   await loadLanguage("de");
-  expect(pageLanguage("/types")).toBe("en");
+  expect(pageLanguage("/roles")).toBe("en");
   expect(["/cmdb/import", "/cmdb/identification", "/cmdb/precedence"].map(pageLanguage)).toEqual(["en", "en", "en"]);
-  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new", "/automation/new", "/commands", "/sla/policies/p1", "/approval-policies", "/catalog-items/new", "/recurring-tickets/1", "/announcements", "/automatic-assignment"].map(pageLanguage).filter(Boolean)).toEqual([]);
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new", "/automation/new", "/commands", "/sla/policies/p1", "/approval-policies", "/catalog-items/new", "/recurring-tickets/1", "/announcements", "/automatic-assignment", "/types/incident", "/lists/new", "/list-columns", "/metadata-package"].map(pageLanguage).filter(Boolean)).toEqual([]);
 });
 
 it("says how a ticket recurs, and what started an automation rule", async () => {

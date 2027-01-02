@@ -3,14 +3,15 @@ import type { AddFieldRequest, FieldDefinition, FieldType, TypeSummary } from "@
 import { builderFields, type BuilderField } from "@/automation/conditionModel";
 import { ciFields } from "@/workItems/fieldCatalog";
 import { isKey, keyRule } from "./keys";
+import { locale, shipped, t } from "@/i18n/i18n";
 
 export const typeLimits = { name: 100, description: 1000 } as const;
 export const fieldLimits = { label: 100, description: 1000, options: 500, option: 100, maxLength: 100_000 } as const;
 
 export const familyLabels: Readonly<Record<TypeSummary["family"], string>> = {
-  WorkItem: "Work items",
-  ConfigurationItem: "Configuration items",
-  Record: "Records",
+  WorkItem: t("Work items"),
+  ConfigurationItem: t("Configuration items"),
+  Record: t("Records|family"),
 };
 
 export interface TypeRow {
@@ -29,24 +30,24 @@ export function typeTree(types: readonly TypeSummary[], family: TypeSummary["fam
       ? []
       : members
           .filter((t) => (parent === null ? !t.parentKey || !keys.has(t.parentKey) : t.parentKey === parent))
-          .sort((a, b) => a.name.localeCompare(b.name))
+          .sort((a, b) => shipped(a.name).localeCompare(shipped(b.name), locale()))
           .flatMap((type) => [{ type, depth }, ...under(type.key, depth + 1)]);
   return under(null, 0);
 }
 
 export const fieldTypeLabels: Readonly<Record<FieldType, string>> = {
-  Text: "Text",
-  LongText: "Long text",
-  WholeNumber: "Whole number",
-  Number: "Number",
-  Boolean: "Yes or no",
-  Date: "Date",
-  DateTime: "Date and time",
-  Choice: "One choice",
-  MultiChoice: "Several choices",
-  Person: "Person",
-  Group: "Group",
-  Reference: "Another record",
+  Text: t("Text"),
+  LongText: t("Long text"),
+  WholeNumber: t("Whole number"),
+  Number: t("Number|value"),
+  Boolean: t("Yes or no"),
+  Date: t("Date"),
+  DateTime: t("Date and time"),
+  Choice: t("One choice"),
+  MultiChoice: t("Several choices"),
+  Person: t("Person"),
+  Group: t("Group"),
+  Reference: t("Another record"),
 };
 
 /** Names a type of field; the API may gain ones this version doesn't know. */
@@ -102,31 +103,31 @@ export const toFieldInput = (field: FieldDefinition): FieldInputValues => ({
  */
 export function buildField(input: FieldInputValues, saved?: FieldDefinition): { request: AddFieldRequest } | { errors: Record<string, string> } {
   const errors: Record<string, string> = {};
-  if (input.label.trim() === "") errors.label = "Enter a label.";
+  if (input.label.trim() === "") errors.label = t("Enter a label.");
   if (!isKey(input.key)) errors.key = keyRule;
   const options = input.options.split("\n").map((o) => o.trim()).filter(Boolean);
   if (isChoice(input.type) && input.listKey === "") {
-    if (options.length === 0) errors.options = "Enter at least one option.";
-    else if (options.length > fieldLimits.options) errors.options = `Enter at most ${fieldLimits.options} options.`;
-    else if (new Set(options).size !== options.length) errors.options = "Each option may appear once.";
-    else if (options.some((o) => o.length > fieldLimits.option)) errors.options = `Options can have at most ${fieldLimits.option} characters.`;
+    if (options.length === 0) errors.options = t("Enter at least one option.");
+    else if (options.length > fieldLimits.options) errors.options = t("Enter at most {max} options.", { max: fieldLimits.options });
+    else if (new Set(options).size !== options.length) errors.options = t("Each option may appear once.");
+    else if (options.some((o) => o.length > fieldLimits.option)) errors.options = t("Options can have at most {max} characters.", { max: fieldLimits.option });
   }
-  if (input.type === "Reference" && input.referenceTypeKey === "") errors.referenceTypeKey = "Choose a type.";
+  if (input.type === "Reference" && input.referenceTypeKey === "") errors.referenceTypeKey = t("Choose a type.");
   const maxLength = input.maxLength.trim() === "" ? null : Number(input.maxLength);
   if (isText(input.type) && maxLength !== null && (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > fieldLimits.maxLength)) {
-    errors.maxLength = `Enter a whole number from 1 to ${fieldLimits.maxLength}.`;
+    errors.maxLength = t("Enter a whole number from 1 to {max}.", { max: fieldLimits.maxLength.toLocaleString(locale()) });
   }
   if (saved) {
     const removed = saved.options.filter((o) => !options.includes(o));
-    if (removed.length > 0) errors.options = `Records may use these options, so keep them: ${removed.join(", ")}.`;
+    if (removed.length > 0) errors.options = t("Records may use these options, so keep them: {options}.", { options: removed.join(", ") });
     const longest = saved.maxLength ?? usualMaxLength(saved.type);
-    if (isText(input.type) && !errors.maxLength && (maxLength ?? usualMaxLength(input.type)) < longest) errors.maxLength = `Records may hold longer text, so this can't go below ${longest}.`;
+    if (isText(input.type) && !errors.maxLength && (maxLength ?? usualMaxLength(input.type)) < longest) errors.maxLength = t("Records may hold longer text, so this can't go below {min}.", { min: longest.toLocaleString(locale()) });
   }
   const sortOrder = Number(input.sortOrder.trim() || "0");
-  if (!Number.isInteger(sortOrder)) errors.sortOrder = "Enter a whole number.";
+  if (!Number.isInteger(sortOrder)) errors.sortOrder = t("Enter a whole number.");
   if (input.requirement === "when") {
-    if (!input.conditionValid) errors.requiredWhen = "The condition isn't valid JSON.";
-    else if (input.requiredWhen === null) errors.requiredWhen = "Add a condition, or choose another option.";
+    if (!input.conditionValid) errors.requiredWhen = t("The condition isn't valid JSON.");
+    else if (input.requiredWhen === null) errors.requiredWhen = t("Add a condition, or choose another option.");
   }
   if (Object.keys(errors).length > 0) return { errors };
   return {
@@ -149,7 +150,7 @@ export function buildField(input: FieldInputValues, saved?: FieldDefinition): { 
 
 /** What a type's own conditions (required when, rules) can test: the record alone, with no event as in automation. */
 export function recordConditionFields(type: Pick<ResolvedType, "family" | "fields" | "coreFields" | "lifecycle">): BuilderField[] {
-  const statuses = (type.lifecycle?.statuses ?? []).map((s) => ({ key: s.key, label: s.label }));
+  const statuses = (type.lifecycle?.statuses ?? []).map((s) => ({ key: s.key, label: shipped(s.label) }));
   const all = builderFields(type.fields, statuses, type.coreFields)
     .filter((f) => !f.path.startsWith("event."))
     .map((f) => ({ ...f, trackedChange: false }));
@@ -157,8 +158,8 @@ export function recordConditionFields(type: Pick<ResolvedType, "family" | "field
   const own = all.filter((f) => f.path.startsWith("ext."));
   if (type.family !== "ConfigurationItem") return own;
   return [
-    { path: "name", label: "Name", kind: "text", trackedChange: false },
-    { path: "description", label: "Description", kind: "text", trackedChange: false },
+    { path: "name", label: t("Name"), kind: "text", trackedChange: false },
+    { path: "description", label: t("Description"), kind: "text", trackedChange: false },
     ...ciFields.map((f): BuilderField => ({ path: f.path, label: f.label, kind: f.kind === "group" ? "group" : "choice", choices: f.choices, trackedChange: false })),
     ...own,
   ];

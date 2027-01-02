@@ -8,6 +8,7 @@ import { invalidProps } from "@/forms/invalidProps";
 import { canEditValue } from "@/workItemCommands/patchRows";
 import { PatchValueInput } from "@/workItemCommands/PatchValueInput";
 import { editableFields } from "@/workItems/fieldCatalog";
+import { t } from "@/i18n/i18n";
 
 interface Props {
   type: ResolvedType;
@@ -31,23 +32,23 @@ export function RuleValueInput({ type, fieldKey, value, message, onChange }: Pro
     try {
       onChange(JSON.parse(text));
     } catch {
-      onChange(undefined, "This isn't valid JSON.");
+      onChange(undefined, t("This isn't valid JSON."));
     }
   };
 
   if (!field) return null;
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={`${id}-value`}>{formula ? "Value (JSON Logic formula)" : "Value"}</Label>
+      <Label htmlFor={`${id}-value`}>{formula ? t("Value (JSON Logic formula)") : t("Value")}</Label>
       {formula ? (
         <>
           <Textarea id={`${id}-value`} className="font-mono text-xs" value={json} {...invalidProps(`${id}-value`, message, `${id}-hint`)} onChange={(e) => changeJson(e.target.value)} />
           <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-            Worked out from the record, for example {'{"if": [{"==": [{"var": "priority"}, 1]}, 4, 24]}'}.
+            {t("Worked out from the record, for example {example}.", { example: '{"if": [{"==": [{"var": "priority"}, 1]}, 4, 24]}' })}
           </p>
         </>
       ) : (
-        <PatchValueInput field={field} id={`${id}-value`} label="Value" value={value} parentValue={undefined} onChange={(v) => onChange(v)} />
+        <PatchValueInput field={field} id={`${id}-value`} label={t("Value")} value={value} parentValue={undefined} onChange={(v) => onChange(v)} />
       )}
       <FieldError id={`${id}-value`} message={message} />
       <div>
@@ -61,7 +62,7 @@ export function RuleValueInput({ type, fieldKey, value, message, onChange }: Pro
               setFormula(false);
             }}
           >
-            Choose a value
+            {t("Choose a value")}
           </Button>
         ) : (
           <Button
@@ -72,7 +73,7 @@ export function RuleValueInput({ type, fieldKey, value, message, onChange }: Pro
               setFormula(true);
             }}
           >
-            Use a formula
+            {t("Use a formula")}
           </Button>
         )}
       </div>

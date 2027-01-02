@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import type { ConfigurationPackage } from "@/api/queries";
 import { Button } from "@/components/ui/button";
-import { sectionLabels, type Section } from "./packageModel";
+import { sectionLabels, wholeSectionLabels, type Section } from "./packageModel";
 import { entriesOf, missingUses, type PackageEntry } from "./packageSelection";
+import { shipped, t } from "@/i18n/i18n";
 
 interface PackagePickerProps {
   pkg: ConfigurationPackage;
@@ -35,16 +36,16 @@ export function PackagePicker({ pkg, chosen, onChange, missingNote, disabled = f
   if (entries.length === 0) return null;
   return (
     <fieldset className="grid gap-2" disabled={disabled}>
-      <legend className="sr-only">What to include</legend>
+      <legend className="sr-only">{t("What to include")}</legend>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span role="status">
-          {entries.filter((entry) => chosen.has(entry.id)).length} of {entries.length} selected
+          {t("{n} of {total} selected", { n: entries.filter((entry) => chosen.has(entry.id)).length, total: entries.length })}
         </span>
         <Button type="button" variant="outline" size="sm" onClick={() => set(entries, true)}>
-          Select all
+          {t("Select all")}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={() => set(entries, false)}>
-          Select none
+          {t("Select none")}
         </Button>
       </div>
       <ul className="divide-y rounded-md border">
@@ -55,7 +56,7 @@ export function PackagePicker({ pkg, chosen, onChange, missingNote, disabled = f
               <input
                 type="checkbox"
                 className="mt-0.5"
-                aria-label={`All ${sectionLabels[section]}`}
+                aria-label={wholeSectionLabels[section]}
                 checked={count === items.length}
                 ref={(box) => {
                   if (box) box.indeterminate = count > 0 && count < items.length;
@@ -66,7 +67,7 @@ export function PackagePicker({ pkg, chosen, onChange, missingNote, disabled = f
                 <summary className="cursor-pointer">
                   {label}{" "}
                   <span className="text-muted-foreground">
-                    ({count} of {items.length})
+                    {t("({n} of {total})", { n: count, total: items.length })}
                   </span>
                 </summary>
                 <ul className="grid gap-1 py-2 sm:grid-cols-2">
@@ -75,7 +76,7 @@ export function PackagePicker({ pkg, chosen, onChange, missingNote, disabled = f
                       <label className="flex items-start gap-2">
                         <input type="checkbox" className="mt-0.5" checked={chosen.has(entry.id)} onChange={(e) => set([entry], e.target.checked)} />
                         <span className="min-w-0 break-words">
-                          {entry.name}
+                          {shipped(entry.name)}
                           {entry.name !== entry.key && <code className="block text-xs break-all text-muted-foreground">{entry.key}</code>}
                         </span>
                       </label>
@@ -90,10 +91,10 @@ export function PackagePicker({ pkg, chosen, onChange, missingNote, disabled = f
       {missing.length > 0 && (
         <div role="status" className="grid justify-items-start gap-2 rounded-md border px-3 py-2 text-sm">
           <p>
-            What you selected also uses {missing.map((entry) => entry.name).join(", ")}. {missingNote}
+            {t("What you selected also uses {names}.", { names: missing.map((entry) => shipped(entry.name)).join(", ") })} {missingNote}
           </p>
           <Button type="button" variant="outline" size="sm" onClick={() => set(missing, true)}>
-            Select these too
+            {t("Select these too")}
           </Button>
         </div>
       )}

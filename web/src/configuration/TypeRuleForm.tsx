@@ -15,6 +15,7 @@ import { RuleDryRun } from "./RuleDryRun";
 import { buildRule, fieldsFor, hasValue, needsCondition, ruleKinds, ruleLimits, setFieldsDialect, toRuleInput, type Rule, type RuleInput } from "./ruleModel";
 import { RuleValueInput } from "./RuleValueInput";
 import { recordConditionFields } from "./typeModel";
+import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
   type: ResolvedType;
@@ -39,7 +40,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
   const set = (change: Partial<RuleInput>) => setInput((current) => ({ ...current, ...change }));
   const fields = fieldsFor(kind, type);
   const field = fields.find((f) => f.key === input.fieldKey);
-  const options = field ? (field.choices.length > 0 ? field.choices.map((c) => ({ key: c.key, label: c.isActive ? c.label : `${c.label} (retired)` })) : field.options.map((o) => ({ key: o, label: o }))) : [];
+  const options = field ? (field.choices.length > 0 ? field.choices.map((c) => ({ key: c.key, label: c.isActive ? shipped(c.label) : t("{label} (retired)", { label: shipped(c.label) }) })) : field.options.map((o) => ({ key: o, label: o }))) : [];
   // Another field's value or options would mean nothing for this one.
   const setField = (fieldKey: string) => set({ fieldKey, value: undefined, valueError: undefined, allowedOptions: [] });
 
@@ -51,9 +52,9 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
 
   return (
     <div className="grid gap-6">
-      <form className="grid gap-4" noValidate onSubmit={submit} aria-label="Rule">
+      <form className="grid gap-4" noValidate onSubmit={submit} aria-label={t("Rule")}>
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          <FormRow id={`${id}-kind`} label="What it does" hint={ruleKinds[kind].effect} message={messages.kind}>
+          <FormRow id={`${id}-kind`} label={t("What it does")} hint={ruleKinds[kind].effect} message={messages.kind}>
             <Select
               id={`${id}-kind`}
               value={kind}
@@ -72,7 +73,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
               ))}
             </Select>
           </FormRow>
-          <FormRow id={`${id}-key`} label="Key" required hint={initial ? undefined : "Permanent. Shown in the audit log next to what the rule changed."} message={messages.ruleKey}>
+          <FormRow id={`${id}-key`} label={t("Key")} required hint={initial ? undefined : t("Permanent. Shown in the audit log next to what the rule changed.")} message={messages.ruleKey}>
             <Input
               id={`${id}-key`}
               value={input.ruleKey}
@@ -86,27 +87,27 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
           {kind !== "SetFields" && (
             <FormRow
               id={`${id}-field`}
-              label={kind === "Validation" ? "Show the message at" : "Field"}
+              label={kind === "Validation" ? t("Show the message at") : t("Field")}
               required={kind !== "Validation"}
-              hint={fields.length === 0 && kind !== "Validation" ? "The type has no fields this kind of rule can be about. Add one first." : undefined}
+              hint={fields.length === 0 && kind !== "Validation" ? t("The type has no fields this kind of rule can be about. Add one first.") : undefined}
               message={messages.fieldKey}
             >
               <Select id={`${id}-field`} value={input.fieldKey} {...invalidProps(`${id}-field`, messages.fieldKey)} onChange={(e) => setField(e.target.value)}>
-                <option value="">{kind === "Validation" ? "The whole form" : "Choose…"}</option>
+                <option value="">{kind === "Validation" ? t("The whole form") : t("Choose…")}</option>
                 {fields.map((f) => (
                   <option key={f.key} value={f.key}>
-                    {f.label}
+                    {shipped(f.label)}
                   </option>
                 ))}
               </Select>
             </FormRow>
           )}
-          <FormRow id={`${id}-order`} label="Order" hint="Rules of the same kind run from the lowest number up." message={messages.priority}>
+          <FormRow id={`${id}-order`} label={t("Order|sequence")} hint={t("Rules of the same kind run from the lowest number up.")} message={messages.priority}>
             <Input id={`${id}-order`} type="number" value={input.priority} {...invalidProps(`${id}-order`, messages.priority)} onChange={(e) => set({ priority: e.target.value })} />
           </FormRow>
         </div>
 
-        <FormSection title={kind === "Validation" ? "The record must meet" : needsCondition(kind) ? "Show it when" : "Only when"} icon={Filter}>
+        <FormSection title={kind === "Validation" ? t("The record must meet") : needsCondition(kind) ? t("Show it when") : t("Only when")} icon={Filter}>
           <ConditionBuilder
             fields={conditionFields}
             initial={input.condition}
@@ -117,12 +118,12 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
         </FormSection>
 
         {kind === "Validation" && (
-          <FormRow id={`${id}-message`} label="Message" required message={messages.message}>
+          <FormRow id={`${id}-message`} label={t("Message")} required message={messages.message}>
             <Input
               id={`${id}-message`}
               value={input.message}
               maxLength={ruleLimits.message}
-              placeholder="VIP tickets need a site."
+              placeholder={t("VIP tickets need a site.")}
               {...invalidProps(`${id}-message`, messages.message)}
               onChange={(e) => set({ message: e.target.value })}
             />
@@ -132,7 +133,7 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
           <RuleValueInput key={field.key} type={type} fieldKey={field.key} value={input.value} message={messages.value} onChange={(value, valueError) => set({ value, valueError })} />
         )}
         {kind === "AllowedOptions" && field && (
-          <FormSection title="Options to accept" icon={List}>
+          <FormSection title={t("Options to accept")} icon={List}>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {options.map((o) => (
                 <label key={o.key} className="flex items-center gap-2 text-sm">
@@ -157,10 +158,10 @@ export function TypeRuleForm({ type, initial, submitting, serverErrors, onSubmit
 
         <FormActions>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : "Save rule"}
+            {submitting ? t("Saving…") : t("Save rule")}
           </Button>
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </FormActions>
       </form>

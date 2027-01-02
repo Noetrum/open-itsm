@@ -1,4 +1,5 @@
 import { locale, refusalTexts, shipped, shippedInside } from "../i18n";
+import { describeUse } from "@/configuration/listUses";
 import { weekdayName } from "@/lib/dates";
 import type { es } from "./es";
 
@@ -31,6 +32,9 @@ const values: Readonly<Record<string, (value: string, texts: Readonly<Record<str
   other: byKey,
   statuses: byKeys,
   weekday: weekdayName,
+  uses: (value) => value.split(", ").map(describeUse).join(", "),
+  // What differs in a package: "label of x", or the name of a property, which stays as it is in the file.
+  changes: (value, texts) => value.split(", ").map((change) => one(change, texts) ?? change).join(", "),
   // A whole explanation, such as why an action failed.
   explanation: (value, texts) => explain(value, texts) ?? value,
   state: (value, texts) => (Object.hasOwn(texts, value) ? (texts[value] ?? value) : value),

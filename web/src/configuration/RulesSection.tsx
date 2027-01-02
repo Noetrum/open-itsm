@@ -15,6 +15,7 @@ import { saveError } from "./saveError";
 import { TypeRuleForm } from "./TypeRuleForm";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { shipped, t } from "@/i18n/i18n";
 
 /** What's open: a new rule, one of the type's own, or an override of an inherited one. */
 type Editing = { mode: "new" } | { mode: "own"; rule: Rule } | { mode: "override"; rule: Rule };
@@ -30,7 +31,7 @@ function Editor({ type, editing, onClose }: { type: ResolvedType; editing: Editi
       <ErrorMessage onRetry={() => void existing.refetch()}>{existing.error.message}</ErrorMessage>
     );
   }
-  const title = editing.mode === "new" ? "New rule" : editing.mode === "own" ? "Edit rule" : `Override for ${type.name}`;
+  const title = editing.mode === "new" ? t("New rule") : editing.mode === "own" ? t("Edit rule") : t("Override for {type}", { type: shipped(type.name) });
   // From the same read as the ETag, so what's edited is what the ETag stands for.
   const initial = editing.mode === "new" ? undefined : existing.data ? { ...editing.rule, ...existing.data.rule } : editing.rule;
   return (
@@ -76,11 +77,11 @@ export function RulesSection({ type }: { type: ResolvedType }) {
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
         <CardTitle>
-          Rules <HelpLink topic="rules" />
+          {t("Rules")} <HelpLink topic="rules" />
         </CardTitle>
         {canManage && !editing && (
           <Button size="sm" onClick={() => start({ mode: "new" })}>
-            Add rule
+            {t("Add rule")}
           </Button>
         )}
       </div>
@@ -91,18 +92,18 @@ export function RulesSection({ type }: { type: ResolvedType }) {
       )}
       {editing && <Editor type={type} editing={editing} onClose={() => setEditing(undefined)} />}
       {type.rules.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No rules.</p>
+        <p className="text-sm text-muted-foreground">{t("No rules.")}</p>
       ) : (
-        <Table aria-label="Rules">
+        <Table aria-label={t("Rules")}>
           <TableHeader>
             <TableRow>
-              <TableHead>Rule</TableHead>
-              <TableHead>What it does</TableHead>
-              <TableHead>Order</TableHead>
-              <TableHead>From</TableHead>
+              <TableHead>{t("Rule")}</TableHead>
+              <TableHead>{t("What it does")}</TableHead>
+              <TableHead>{t("Order|sequence")}</TableHead>
+              <TableHead>{t("From|origin")}</TableHead>
               {canManage && (
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("Actions")}</span>
                 </TableHead>
               )}
             </TableRow>
@@ -117,13 +118,13 @@ export function RulesSection({ type }: { type: ResolvedType }) {
                     <div className="font-medium">{ruleKindLabel(rule.kind)}</div>
                     <div className="text-muted-foreground">
                       {describeRule(rule, type)}
-                      {rule.condition && rule.kind !== "Validation" && ", with conditions"}
+                      {rule.condition && rule.kind !== "Validation" && t(", with conditions")}
                     </div>
                   </TableCell>
                   <TableCell>{rule.priority}</TableCell>
                   <TableCell>
                     {isOwn ? (
-                      <Badge tone="accent">This type</Badge>
+                      <Badge tone="accent">{t("This type")}</Badge>
                     ) : (
                       <Link to="/types/$key" params={{ key: rule.declaredOn }} className="underline underline-offset-4">
                         {typeName(rule.declaredOn)}
@@ -132,34 +133,34 @@ export function RulesSection({ type }: { type: ResolvedType }) {
                   </TableCell>
                   {canManage && (
                     <TableCell className="text-right whitespace-nowrap">
-                      <Button size="sm" variant="ghost" disabled={busy || editing !== undefined} aria-label={`${isOwn ? "Edit" : "Override"} ${rule.ruleKey}`} onClick={() => start({ mode: isOwn ? "own" : "override", rule })}>
-                        {isOwn ? "Edit" : "Override"}
+                      <Button size="sm" variant="ghost" disabled={busy || editing !== undefined} aria-label={isOwn ? t("Edit {label}", { label: rule.ruleKey }) : t("Override {ruleKey}", { ruleKey: rule.ruleKey })} onClick={() => start({ mode: isOwn ? "own" : "override", rule })}>
+                        {isOwn ? t("Edit") : t("Override")}
                       </Button>
                       {isOwn ? (
                         <Button
                           size="sm"
                           variant="ghost"
                           disabled={busy || editing !== undefined}
-                          aria-label={`Delete ${rule.ruleKey}`}
+                          aria-label={t("Delete {ruleKey}", { ruleKey: rule.ruleKey })}
                           onClick={async () => {
                             save.reset();
-                            if (await confirmAction({ title: `Delete the rule '${rule.ruleKey}'?`, description: "If it replaced an inherited rule, that one applies again.", action: "Delete rule" })) remove.mutate(rule.ruleKey);
+                            if (await confirmAction({ title: t("Delete the rule '{ruleKey}'?", { ruleKey: rule.ruleKey }), description: t("If it replaced an inherited rule, that one applies again."), action: t("Delete rule") })) remove.mutate(rule.ruleKey);
                           }}
                         >
-                          Delete
+                          {t("Delete")}
                         </Button>
                       ) : (
                         <Button
                           size="sm"
                           variant="ghost"
                           disabled={busy || editing !== undefined}
-                          aria-label={`Switch off ${rule.ruleKey}`}
+                          aria-label={t("Switch off {ruleKey}", { ruleKey: rule.ruleKey })}
                           onClick={() => {
                             remove.reset();
                             save.mutate({ rule: switchOff(rule) });
                           }}
                         >
-                          Switch off
+                          {t("Switch off")}
                         </Button>
                       )}
                     </TableCell>
@@ -172,7 +173,7 @@ export function RulesSection({ type }: { type: ResolvedType }) {
       )}
       {off.length > 0 && (
         <div className="grid gap-1.5 text-sm">
-          <h3 className="font-medium">Switched off for this type and the ones derived from it</h3>
+          <h3 className="font-medium">{t("Switched off for this type and the ones derived from it")}</h3>
           <ul className="grid gap-1">
             {off.map((rule) => (
               <li key={rule.ruleKey} className="flex items-center gap-2">
@@ -182,13 +183,13 @@ export function RulesSection({ type }: { type: ResolvedType }) {
                   size="sm"
                   variant="ghost"
                   disabled={busy || editing !== undefined}
-                  aria-label={`Switch on ${rule.ruleKey}`}
+                  aria-label={t("Switch on {ruleKey}", { ruleKey: rule.ruleKey })}
                   onClick={() => {
                     save.reset();
                     remove.mutate(rule.ruleKey);
                   }}
                 >
-                  Switch on
+                  {t("Switch on")}
                 </Button>
               </li>
             ))}

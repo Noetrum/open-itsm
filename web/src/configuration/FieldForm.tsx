@@ -13,6 +13,7 @@ import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { TypeOptions } from "./TypeOptions";
 import { buildField, fieldLimits, fieldTypeLabels, isChoice, isText, recordConditionFields, toFieldInput, type FieldInputValues, type Requirement } from "./typeModel";
+import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
   type: ResolvedType;
@@ -27,9 +28,9 @@ interface Props {
 }
 
 const requirements: readonly { value: Requirement; label: string }[] = [
-  { value: "never", label: "Optional" },
-  { value: "always", label: "Always required" },
-  { value: "when", label: "Required when…" },
+  { value: "never", label: t("Optional") },
+  { value: "always", label: t("Always required") },
+  { value: "when", label: t("Required when…") },
 ];
 
 const blank: Omit<FieldInputValues, "key"> = {
@@ -67,15 +68,15 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
   };
 
   return (
-    <form className="grid gap-4" noValidate onSubmit={submit} aria-label={existing ? "Edit field" : "New field"}>
+    <form className="grid gap-4" noValidate onSubmit={submit} aria-label={existing ? t("Edit field") : t("New field")}>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <FormRow id={`${id}-label`} label="Label" required message={messages.label}>
-          <Input id={`${id}-label`} value={input.label} maxLength={fieldLimits.label} placeholder="Cost centre" {...invalidProps(`${id}-label`, messages.label)} onChange={(e) => set({ label: e.target.value })} />
+        <FormRow id={`${id}-label`} label={t("Label")} required message={messages.label}>
+          <Input id={`${id}-label`} value={input.label} maxLength={fieldLimits.label} placeholder={t("Cost centre")} {...invalidProps(`${id}-label`, messages.label)} onChange={(e) => set({ label: e.target.value })} />
         </FormRow>
-        <FormRow id={`${id}-key`} label="Key" required hint={existing ? undefined : "Permanent: records store the field's value under it."} message={messages.key}>
+        <FormRow id={`${id}-key`} label={t("Key")} required hint={existing ? undefined : t("Permanent: records store the field's value under it.")} message={messages.key}>
           <Input id={`${id}-key`} value={key} disabled={existing !== undefined} className="font-mono" {...invalidProps(`${id}-key`, messages.key)} onChange={(e) => setTypedKey(e.target.value)} />
         </FormRow>
-        <FormRow id={`${id}-type`} label="Holds" required hint={existing ? undefined : "Can't change once the field is saved."} message={messages.type}>
+        <FormRow id={`${id}-type`} label={t("Holds")} required hint={existing ? undefined : t("Can't change once the field is saved.")} message={messages.type}>
           <Select id={`${id}-type`} value={input.type} disabled={existing !== undefined} {...invalidProps(`${id}-type`, messages.type)} onChange={(e) => set({ type: e.target.value as FieldType })}>
             {Object.entries(fieldTypeLabels).map(([value, label]) => (
               <option key={value} value={value}>
@@ -85,25 +86,25 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
           </Select>
         </FormRow>
         {isText(input.type) && (
-          <FormRow id={`${id}-max`} label="Longest text allowed" hint={`In characters. Leave empty for the usual limit.${existing ? " It can grow but not shrink." : ""}`} message={messages.maxLength}>
+          <FormRow id={`${id}-max`} label={t("Longest text allowed")} hint={existing ? t("In characters. Leave empty for the usual limit. It can grow but not shrink.") : t("In characters. Leave empty for the usual limit.")} message={messages.maxLength}>
             <Input id={`${id}-max`} type="number" min={1} max={fieldLimits.maxLength} value={input.maxLength} {...invalidProps(`${id}-max`, messages.maxLength)} onChange={(e) => set({ maxLength: e.target.value })} />
           </FormRow>
         )}
         {input.type === "Reference" && (
-          <FormRow id={`${id}-reference`} label="Records of type" required message={messages.referenceTypeKey}>
+          <FormRow id={`${id}-reference`} label={t("Records of type")} required message={messages.referenceTypeKey}>
             <Select id={`${id}-reference`} value={input.referenceTypeKey} disabled={existing !== undefined} {...invalidProps(`${id}-reference`, messages.referenceTypeKey)} onChange={(e) => set({ referenceTypeKey: e.target.value })}>
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               <TypeOptions types={types} />
             </Select>
           </FormRow>
         )}
         {isChoice(input.type) && (
-          <FormRow id={`${id}-list`} label="Options from" hint={existing ? undefined : "Values of a list can be renamed and retired later; options typed here can only be added to."} message={messages.listKey}>
+          <FormRow id={`${id}-list`} label={t("Options from")} hint={existing ? undefined : t("Values of a list can be renamed and retired later; options typed here can only be added to.")} message={messages.listKey}>
             <Select id={`${id}-list`} value={input.listKey} disabled={existing !== undefined} {...invalidProps(`${id}-list`, messages.listKey)} onChange={(e) => set({ listKey: e.target.value })}>
-              <option value="">Typed here</option>
+              <option value="">{t("Typed here")}</option>
               {lists.map((l) => (
                 <option key={l.key} value={l.key}>
-                  List: {l.name}
+                  {t("List: {name}", { name: shipped(l.name) })}
                 </option>
               ))}
             </Select>
@@ -111,13 +112,13 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
         )}
         {isChoice(input.type) && input.listKey === "" && (
           <div className="sm:col-span-2">
-            <FormRow id={`${id}-options`} label="Options, one per line" required hint={existing ? "Add or reorder options. Ones already there stay, because records may use them." : undefined} message={messages.options}>
+            <FormRow id={`${id}-options`} label={t("Options, one per line")} required hint={existing ? t("Add or reorder options. Ones already there stay, because records may use them.") : undefined} message={messages.options}>
               <Textarea id={`${id}-options`} value={input.options} {...invalidProps(`${id}-options`, messages.options)} onChange={(e) => set({ options: e.target.value })} />
             </FormRow>
           </div>
         )}
         <div className="sm:col-span-2">
-          <FormRow id={`${id}-description`} label="Help text" hint="Shown under the field on forms." message={messages.description}>
+          <FormRow id={`${id}-description`} label={t("Help text")} hint={t("Shown under the field on forms.")} message={messages.description}>
             <Input
               id={`${id}-description`}
               value={input.description}
@@ -129,7 +130,7 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
         </div>
       </div>
 
-      <FormSection title="Required" icon={Asterisk}>
+      <FormSection title={t("Required|field")} icon={Asterisk}>
         <div className="flex flex-wrap gap-4">
           {requirements.map((r) => (
             <label key={r.value} className="flex items-center gap-2 text-sm">
@@ -142,7 +143,7 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
           <ConditionBuilder
             fields={conditionFields}
             initial={input.requiredWhen}
-            emptyText="Add the conditions under which people must fill in this field."
+            emptyText={t("Add the conditions under which people must fill in this field.")}
             onChange={(requiredWhen, conditionValid) => set({ requiredWhen, conditionValid })}
           />
         )}
@@ -150,21 +151,21 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
       </FormSection>
 
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <FormRow id={`${id}-order`} label="Order" hint="Lower comes first on forms, within the type's own fields." message={messages.sortOrder}>
+        <FormRow id={`${id}-order`} label={t("Order|sequence")} hint={t("Lower comes first on forms, within the type's own fields.")} message={messages.sortOrder}>
           <Input id={`${id}-order`} type="number" value={input.sortOrder} {...invalidProps(`${id}-order`, messages.sortOrder)} onChange={(e) => set({ sortOrder: e.target.value })} />
         </FormRow>
         <label className="flex items-center gap-2 text-sm sm:pt-8">
           <input type="checkbox" checked={input.isIndexed} onChange={(e) => set({ isIndexed: e.target.checked })} />
-          People often look records up by this field
+          {t("People often look records up by this field")}
         </label>
       </div>
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : existing ? "Save field" : "Add field"}
+          {submitting ? t("Saving…") : existing ? t("Save field") : t("Add field")}
         </Button>
         <Button variant="outline" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </FormActions>
     </form>

@@ -1,44 +1,58 @@
 import type { ConfigurationPackage, MetadataImportResult } from "@/api/queries";
+import { t } from "@/i18n/i18n";
 
 export const maxPackageBytes = 5 * 1024 * 1024;
 
 type Outcome = MetadataImportResult["items"][number]["outcome"];
 
 export const outcomeLabels: Record<Outcome, string> = {
-  Created: "Will be added",
-  Updated: "Will be changed",
-  Unchanged: "Already the same",
-  Conflict: "Differs here; not overwritten",
-  Invalid: "Invalid",
+  Created: t("Will be added"),
+  Updated: t("Will be changed"),
+  Unchanged: t("Already the same"),
+  Conflict: t("Differs here; not overwritten"),
+  Invalid: t("Invalid"),
 };
 
 export const kindLabels: Record<string, string> = {
-  valueList: "Value list",
-  type: "Type",
-  field: "Field",
-  rule: "Rule",
-  lifecycle: "Lifecycle",
-  slaCalendar: "SLA calendar",
-  slaPolicy: "SLA policy",
-  approvalPolicy: "Approval policy",
-  catalogItem: "Catalog item",
-  command: "Command",
-  cmdbCommand: "Configuration item command",
-  automationRule: "Automation rule",
-  package: "Package",
+  valueList: t("Value list"),
+  type: t("Type"),
+  field: t("Field"),
+  rule: t("Rule"),
+  lifecycle: t("Lifecycle"),
+  slaCalendar: t("SLA calendar"),
+  slaPolicy: t("SLA policy"),
+  approvalPolicy: t("Approval policy"),
+  catalogItem: t("Catalog item"),
+  command: t("Command"),
+  cmdbCommand: t("Configuration item command"),
+  automationRule: t("Automation rule"),
+  package: t("Package"),
 };
 
 export const sectionLabels = {
-  valueLists: "value lists",
-  types: "types",
-  slaCalendars: "SLA calendars",
-  slaPolicies: "SLA policies",
-  approvalPolicies: "approval policies",
-  catalogItems: "catalog items",
-  commands: "commands",
-  cmdbCommands: "configuration item commands",
-  automationRules: "automation rules",
+  valueLists: t("value lists"),
+  types: t("types"),
+  slaCalendars: t("SLA calendars"),
+  slaPolicies: t("SLA policies"),
+  approvalPolicies: t("approval policies"),
+  catalogItems: t("catalog items"),
+  commands: t("commands"),
+  cmdbCommands: t("configuration item commands"),
+  automationRules: t("automation rules"),
 } satisfies Partial<Record<keyof ConfigurationPackage, string>>;
+
+/** What ticking a whole section is called. */
+export const wholeSectionLabels: Readonly<Record<keyof typeof sectionLabels, string>> = {
+  valueLists: t("All value lists"),
+  types: t("All types"),
+  slaCalendars: t("All SLA calendars"),
+  slaPolicies: t("All SLA policies"),
+  approvalPolicies: t("All approval policies"),
+  catalogItems: t("All catalog items"),
+  commands: t("All commands"),
+  cmdbCommands: t("All configuration item commands"),
+  automationRules: t("All automation rules"),
+};
 
 export type Section = keyof typeof sectionLabels;
 
@@ -53,10 +67,10 @@ export function parsePackage(text: string): { pkg: ConfigurationPackage } | { er
   try {
     value = JSON.parse(text);
   } catch {
-    return { error: "The file isn't valid JSON." };
+    return { error: t("The file isn't valid JSON.") };
   }
   if (typeof value !== "object" || value === null || Array.isArray(value) || typeof (value as { formatVersion?: unknown }).formatVersion !== "number") {
-    return { error: "The file isn't a configuration package: it has no formatVersion." };
+    return { error: t("The file isn't a configuration package: it has no formatVersion.") };
   }
   return { pkg: value as ConfigurationPackage };
 }

@@ -7,13 +7,12 @@ export const covered: readonly string[] = [
   "Noetrum.Expressions/Queries/SearchText.cs",
   "Noetrum.Host/DuplicatePropertyExceptionHandler.cs",
   "Noetrum.Host/UnusableTextExceptionHandler.cs",
-  "Noetrum.Host/ConfigurationPackages/PackageReferences.cs",
+  "Noetrum.Host/ConfigurationPackages/",
   "Noetrum.Host/ReportFiles/",
   "Noetrum.Modules.Automation/",
   "Noetrum.Modules.Cmdb/",
   "Noetrum.Modules.Knowledge/",
-  "Noetrum.Modules.Metadata/Rules/",
-  "Noetrum.Modules.Metadata/Validation/",
+  "Noetrum.Modules.Metadata/",
   "Noetrum.Modules.Notifications/Api/NotificationEndpoints.cs",
   "Noetrum.Modules.Notifications/Application/AnnouncementService.cs",
   "Noetrum.Modules.People.Contracts/",
@@ -33,8 +32,6 @@ export const notCovered: readonly string[] = [
   "Noetrum.Modules.Access/",
   "Noetrum.Modules.EmailIntake/",
   "Noetrum.Modules.Integrations/",
-  "Noetrum.Modules.Metadata/Application/",
-  "Noetrum.Modules.Metadata/Domain/",
   "Noetrum.Modules.Notifications/Application/",
   "Noetrum.Modules.People/Application/",
   "Noetrum.Modules.Settings/",
@@ -60,8 +57,6 @@ export const notCovered: readonly string[] = [
 /** In covered files, but only administrators meet them, on pages that are still in English. */
 export const administrators: readonly string[] = [
   "This request already succeeded. Its response held a secret, which is shown only once and isn't stored. If you didn't receive it, revoke or rotate it and use a new Idempotency-Key.",
-  "No webhook named '{}' accepts automation calls here. Create it and subscribe it to automation.webhook first.",
-  "Several webhooks here are named '{}'. Rename them so the name is unique.",
   "The highest score must be from {} to {}.",
 ];
 
@@ -150,6 +145,39 @@ export const clients: readonly string[] = [
   "Choose information, maintenance or outage.",
   "Choose everyone or staff.",
   "Send the announcement's etag in If-Match.",
+  "The initial status '{}' is in the {} category; new records must start open.",
+  "'{}' is not a value of '{}'.",
+  "'{}' moves to '{}', which is not a value of '{}'.",
+  "'{}' can't move to itself.",
+  "'{}' lists '{}' more than once.",
+  "Only work item types have lifecycles; '{}' is a {} type.",
+  "Unknown rule kind.",
+  "{} rules need a condition.",
+  "Only validation rules have a message.",
+  "Only default and calculated rules have a value.",
+  "Only set-fields rules have assignments.",
+  "Only allowed-options rules have allowed options.",
+  "Set-fields rules name their targets in assignments, not fieldKey.",
+  "{} rules need a fieldKey.",
+  "{} rules need a value.",
+  "Allowed-options rules apply to choice fields only.",
+  "List at least one option, each once.",
+  "Only choice fields can use a value list.",
+  "Use either options or listKey, not both.",
+  "Choice fields need a listKey or between 1 and {} options.",
+  "Only choice fields can have options.",
+  "Reference fields need an existing referenceTypeKey.",
+  "Only reference fields can have a referenceTypeKey.",
+  "Only text fields can have a maxLength.",
+  "maxLength must be between 1 and {}.",
+  "Use either isRequired or requiredWhen, not both.",
+  "Sections are {}.",
+  "Mode must be 'add' or 'update'.",
+  // What a built-in list is for; its page shows it through shipped().
+  "Statuses of the default work item lifecycle.",
+  // Found when the server starts, for its log.
+  "Value list '{}' shadows a built-in list with the same key.",
+  "Type '{}' shadows a built-in type with the same key.",
 ];
 
 /** Texts with parts that are sentences or words of their own, with what the server makes of them. */
@@ -227,16 +255,20 @@ export const composed: Readonly<Record<string, readonly string[]>> = {
   "'{}' is a date: write it as 2026-12-31, today, 7d (the last 7 days) or +7d (the next 7 days), not '{}'. {}": [
     `'due' is a date: write it as 2026-12-31, today, 7d (the last 7 days) or +7d (the next 7 days), not 'x'. To search for the words themselves, put them in quotes: "due:…".`,
   ],
+  "'{}' {} but rule '{}' can hide it, so users may be unable to submit the form. Add a default, or make sure the field is visible whenever it is required.": [
+    "'Site' is required but rule 'vip' can hide it, so users may be unable to submit the form. Add a default, or make sure the field is visible whenever it is required.",
+    "'Site' can be required but rule 'vip' can hide it, so users may be unable to submit the form. Add a default, or make sure the field is visible whenever it is required.",
+  ],
   "{} (set by rule '{}')": [
     "Title is required. (set by rule 'vip')",
   ],
 };
 
 /** Texts that end with an explanation of their own, so they don't read as a whole sentence in the code. */
-export const introductions: readonly string[] = ["Action {} failed: {}", "The condition failed: {}"];
+export const introductions: readonly string[] = ["Action {} failed: {}", "The condition failed: {}", "The lifecycle of '{}' uses this list: {}"];
 
 /** What ASP.NET Core calls a refusal that has no explanation. */
 export const fromAspNet: readonly string[] = ["Forbidden", "Unauthorized", "Not Found", "Bad Request", "Conflict", "Too Many Requests", "An error occurred while processing your request.", "One or more validation errors occurred."];
 
-/** Words that are filled in as a `{state}`. */
-export const words: readonly string[] = ["Draft", "InReview", "Published", "Retired", "approved", "rejected", "cancelled", "superseded", "expired"];
+/** Words that are filled in as a `{state}`, such as an article's or a kind of rule, or as one of several `{changes}`. */
+export const words: readonly string[] = ["Draft", "InReview", "Published", "Retired", "approved", "rejected", "cancelled", "superseded", "expired", "Validation", "Default", "Calculated", "ReadOnly", "Visible", "AllowedOptions", "SetFields", "label of {key}", "new value {key}"];

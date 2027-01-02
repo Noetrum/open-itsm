@@ -9,6 +9,7 @@ import { invalidProps } from "@/forms/invalidProps";
 import { isKey, keyRule } from "./keys";
 import { TypeOptions } from "./TypeOptions";
 import { typeLimits } from "./typeModel";
+import { t } from "@/i18n/i18n";
 
 interface Props {
   types: readonly TypeSummary[];
@@ -30,9 +31,9 @@ export function TypeForm({ types, parentKey, submitting, serverErrors, onSubmit 
 
   const key = typedKey ?? keyFromLabel(name);
   const errors: Record<string, string> = {};
-  if (name.trim() === "") errors.name = "Enter a name.";
+  if (name.trim() === "") errors.name = t("Enter a name.");
   if (!isKey(key)) errors.key = keyRule;
-  if (parent === "") errors.parentKey = "Choose a type.";
+  if (parent === "") errors.parentKey = t("Choose a type.");
   const messages: Readonly<Record<string, string>> = attempted && Object.keys(errors).length > 0 ? errors : serverErrors;
 
   const submit = (e: FormEvent) => {
@@ -43,21 +44,21 @@ export function TypeForm({ types, parentKey, submitting, serverErrors, onSubmit 
 
   return (
     <form className="grid gap-4" noValidate onSubmit={submit}>
-      <FormRow id={`${id}-parent`} label="Derived from" required hint="The new type gets this type's fields, rules and lifecycle, and is treated like it in SLAs, approvals and reports." message={messages.parentKey}>
+      <FormRow id={`${id}-parent`} label={t("Derived from")} required hint={t("The new type gets this type's fields, rules and lifecycle, and is treated like it in SLAs, approvals and reports.")} message={messages.parentKey}>
         <Select id={`${id}-parent`} value={parent} {...invalidProps(`${id}-parent`, messages.parentKey)} onChange={(e) => setParent(e.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{t("Choose…")}</option>
           <TypeOptions types={types} />
         </Select>
       </FormRow>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <FormRow id={`${id}-name`} label="Name" required message={messages.name}>
-          <Input id={`${id}-name`} value={name} maxLength={typeLimits.name} placeholder="Hardware request" {...invalidProps(`${id}-name`, messages.name)} onChange={(e) => setName(e.target.value)} />
+        <FormRow id={`${id}-name`} label={t("Name")} required message={messages.name}>
+          <Input id={`${id}-name`} value={name} maxLength={typeLimits.name} placeholder={t("Hardware request")} {...invalidProps(`${id}-name`, messages.name)} onChange={(e) => setName(e.target.value)} />
         </FormRow>
-        <FormRow id={`${id}-key`} label="Key" required hint="Permanent: records and integrations refer to the type by it." message={messages.key}>
+        <FormRow id={`${id}-key`} label={t("Key")} required hint={t("Permanent: records and integrations refer to the type by it.")} message={messages.key}>
           <Input id={`${id}-key`} value={key} className="font-mono" {...invalidProps(`${id}-key`, messages.key)} onChange={(e) => setTypedKey(e.target.value)} />
         </FormRow>
       </div>
-      <FormRow id={`${id}-description`} label="Description" message={messages.description}>
+      <FormRow id={`${id}-description`} label={t("Description")} message={messages.description}>
         <Textarea
           id={`${id}-description`}
           className="min-h-16"
@@ -69,11 +70,11 @@ export function TypeForm({ types, parentKey, submitting, serverErrors, onSubmit 
       </FormRow>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={isAbstract} onChange={(e) => setIsAbstract(e.target.checked)} />
-        Only groups other types: nobody can create records of it
+        {t("Only groups other types: nobody can create records of it")}
       </label>
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : "Create type"}
+          {submitting ? t("Saving…") : t("Create type")}
         </Button>
       </FormActions>
     </form>
@@ -95,7 +96,7 @@ export function EditTypeForm({ type, submitting, serverErrors, onSubmit, onCance
   const [description, setDescription] = useState(type.description ?? "");
   const [isAbstract, setIsAbstract] = useState(type.isAbstract);
   const [attempted, setAttempted] = useState(false);
-  const nameMessage = attempted && name.trim() === "" ? "Enter a name." : serverErrors.name;
+  const nameMessage = attempted && name.trim() === "" ? t("Enter a name.") : serverErrors.name;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -104,11 +105,11 @@ export function EditTypeForm({ type, submitting, serverErrors, onSubmit, onCance
   };
 
   return (
-    <form className="grid gap-4" noValidate onSubmit={submit} aria-label="Edit type">
-      <FormRow id={`${id}-name`} label="Name" required message={nameMessage}>
+    <form className="grid gap-4" noValidate onSubmit={submit} aria-label={t("Edit type")}>
+      <FormRow id={`${id}-name`} label={t("Name")} required message={nameMessage}>
         <Input id={`${id}-name`} value={name} maxLength={typeLimits.name} {...invalidProps(`${id}-name`, nameMessage)} onChange={(e) => setName(e.target.value)} />
       </FormRow>
-      <FormRow id={`${id}-description`} label="Description" message={serverErrors.description}>
+      <FormRow id={`${id}-description`} label={t("Description")} message={serverErrors.description}>
         <Textarea
           id={`${id}-description`}
           className="min-h-16"
@@ -121,15 +122,15 @@ export function EditTypeForm({ type, submitting, serverErrors, onSubmit, onCance
       {type.isAbstract && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isAbstract} onChange={(e) => setIsAbstract(e.target.checked)} />
-          Only groups other types. Once unticked and saved, this can&apos;t be turned back on.
+          {t("Only groups other types. Once unticked and saved, this can't be turned back on.")}
         </label>
       )}
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : "Save type"}
+          {submitting ? t("Saving…") : t("Save type")}
         </Button>
         <Button variant="outline" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </FormActions>
     </form>

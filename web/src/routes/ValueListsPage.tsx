@@ -7,13 +7,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { describeUse } from "@/configuration/listUses";
 import { RenameListForm } from "@/configuration/RenameListForm";
 import { saveError } from "@/configuration/saveError";
 import { ValueListForm } from "@/configuration/ValueListForm";
+import { stateName } from "./filters";
 import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { locale, shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 
@@ -24,12 +27,12 @@ export function ValueListsPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <PageTitle>
-            Value lists <HelpLink topic="valueLists" />
+            {t("Value lists")} <HelpLink topic="valueLists" />
           </PageTitle>
-          <p className="text-sm text-muted-foreground">The choices behind categories, resolution codes, statuses and your own choice fields.</p>
+          <p className="text-sm text-muted-foreground">{t("The choices behind categories, resolution codes, statuses and your own choice fields.")}</p>
         </div>
         <Link to="/lists/new" className={linkButton}>
-          New list
+          {t("New list")}
         </Link>
       </div>
       {lists.isPending ? (
@@ -40,23 +43,23 @@ export function ValueListsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>List</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead>Values</TableHead>
+              <TableHead>{t("List")}</TableHead>
+              <TableHead>{t("Description")}</TableHead>
+              <TableHead>{t("Values")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {[...lists.data]
-              .sort((a, b) => a.name.localeCompare(b.name))
+              .sort((a, b) => shipped(a.name).localeCompare(shipped(b.name), locale()))
               .map((list) => (
                 <TableRow key={list.key}>
                   <TableCell>
                     <Link to="/lists/$key" params={{ key: list.key }} className="font-medium underline-offset-4 hover:underline">
-                      {list.name}
+                      {shipped(list.name)}
                     </Link>
                     <div className="font-mono text-xs text-muted-foreground">{list.key}</div>
                   </TableCell>
-                  <TableCell>{list.description ?? "—"}</TableCell>
+                  <TableCell>{list.description ? shipped(list.description) : "—"}</TableCell>
                   <TableCell>{list.valueCount}</TableCell>
                 </TableRow>
               ))}
@@ -72,17 +75,17 @@ function BuiltInValues({ list }: { list: ValueList }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Label</TableHead>
-          <TableHead>Key</TableHead>
-          <TableHead>State</TableHead>
+          <TableHead>{t("Label")}</TableHead>
+          <TableHead>{t("Key")}</TableHead>
+          <TableHead>{t("State")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {list.values.map((v) => (
           <TableRow key={v.key}>
-            <TableCell>{v.label}</TableCell>
+            <TableCell>{shipped(v.label)}</TableCell>
             <TableCell className="font-mono text-xs">{v.key}</TableCell>
-            <TableCell>{v.stateCategory ?? "—"}</TableCell>
+            <TableCell>{v.stateCategory ? stateName(v.stateCategory) : "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -102,13 +105,13 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
         <PageTitle>
-          {list ? list.name : "New value list"}
-          {list?.isCore && <Badge>Built in</Badge>}
+          {list ? shipped(list.name) : t("New value list")}
+          {list?.isCore && <Badge>{t("Built in")}</Badge>}
         </PageTitle>
         <div className="flex flex-wrap gap-2">
           {list && !list.isCore && !renaming && (
             <Button variant="outline" onClick={() => setRenaming(true)}>
-              Change key
+              {t("Change key")}
             </Button>
           )}
           {list && !list.isCore && list.usedBy.length === 0 && (
@@ -116,11 +119,11 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
               variant="destructive-outline"
               disabled={remove.isPending}
               onClick={async () => {
-                if (!(await confirmAction({ title: `Delete the list '${list.name}' and its values?`, action: "Delete list" }))) return;
+                if (!(await confirmAction({ title: t("Delete the list '{name}' and its values?", { name: shipped(list.name) }), action: t("Delete list") }))) return;
                 remove.mutate({ key: list.key, etag: existing?.etag }, { onSuccess: () => void navigate({ to: "/lists" }) });
               }}
             >
-              Delete
+              {t("Delete")}
             </Button>
           )}
         </div>
@@ -130,11 +133,11 @@ function Editor({ existing, parent }: { existing?: { list: ValueList; etag: stri
           {general}
         </p>
       )}
-      {list && list.usedBy.length > 0 && <p className="text-sm text-muted-foreground">Used by: {list.usedBy.join(", ")}. A list in use can&apos;t be deleted.</p>}
+      {list && list.usedBy.length > 0 && <p className="text-sm text-muted-foreground">{t("Used by: {uses}. A list in use can't be deleted.", { uses: list.usedBy.map(describeUse).join(", ") })}</p>}
       {list && renaming && <RenameListForm list={list} etag={existing?.etag} onClose={() => setRenaming(false)} />}
       {list?.isCore ? (
         <>
-          <p className="text-sm text-muted-foreground">This list comes with Noetrum and can&apos;t be changed. For different statuses, create your own list and use it in a type&apos;s lifecycle.</p>
+          <p className="text-sm text-muted-foreground">{t("This list comes with Noetrum and can't be changed. For different statuses, create your own list and use it in a type's lifecycle.")}</p>
           <BuiltInValues list={list} />
         </>
       ) : (
