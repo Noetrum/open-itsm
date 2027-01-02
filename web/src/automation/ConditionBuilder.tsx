@@ -14,6 +14,7 @@ import {
   type ConditionOperator,
   type ConditionRow,
 } from "./conditionModel";
+import { t } from "@/i18n/i18n";
 
 export type Condition = Record<string, unknown> | null;
 
@@ -33,7 +34,7 @@ interface Props {
  * Edits a rule condition as rows of field / operator / value joined by AND or OR, with a JSON view for
  * anything more complex. The server validates the condition again on save.
  */
-export function ConditionBuilder({ fields, initial, onChange, emptyText = "No conditions: the rule applies to every matching event." }: Props) {
+export function ConditionBuilder({ fields, initial, onChange, emptyText = t("No conditions: the rule applies to every matching event.") }: Props) {
   const id = useId();
   const parsed = fromJsonLogic(initial, fields);
   const [mode, setMode] = useState<"visual" | "json">(parsed === undefined ? "json" : "visual");
@@ -63,10 +64,10 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
     if (text.trim() === "") return { ok: true, value: null };
     try {
       const value: unknown = JSON.parse(text);
-      if (typeof value !== "object" || value === null || Array.isArray(value)) return { ok: false, error: "A condition must be a JSON object." };
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return { ok: false, error: t("A condition must be a JSON object.") };
       return { ok: true, value: value as Record<string, unknown> };
     } catch {
-      return { ok: false, error: "This isn't valid JSON." };
+      return { ok: false, error: t("This isn't valid JSON.") };
     }
   };
 
@@ -97,12 +98,12 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
     return (
       <div className="grid gap-2">
         <Textarea
-          aria-label="Condition (JSON Logic)"
+          aria-label={t("Condition (JSON Logic)")}
           aria-invalid={jsonError !== undefined}
           className="font-mono text-xs"
           value={json}
           onChange={(e) => changeJson(e.target.value)}
-          placeholder='{"<=": [{"var": "priority"}, 2]}'
+          placeholder={'{"<=": [{"var": "priority"}, 2]}'}
         />
         {jsonError && (
           <p role="alert" className="text-sm text-destructive">
@@ -111,10 +112,10 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
         )}
         <div className="flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={showVisual} disabled={visualFromJson === undefined}>
-            Edit visually
+            {t("Edit visually")}
           </Button>
           {visualFromJson === undefined && result.ok && (
-            <span className="text-xs text-muted-foreground">This condition is too complex for the visual editor.</span>
+            <span className="text-xs text-muted-foreground">{t("This condition is too complex for the visual editor.")}</span>
           )}
         </div>
       </div>
@@ -126,10 +127,10 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
       {model.rows.length === 0 && <p className="text-sm text-muted-foreground">{emptyText}</p>}
       {model.rows.length > 1 && (
         <div className="flex items-center gap-2 text-sm">
-          <label htmlFor={`${id}-combinator`}>Match</label>
+          <label htmlFor={`${id}-combinator`}>{t("Match")}</label>
           <Select id={`${id}-combinator`} className="w-auto" value={model.combinator} onChange={(e) => update({ ...model, combinator: e.target.value as Combinator })}>
-            <option value="and">all of these</option>
-            <option value="or">any of these</option>
+            <option value="and">{t("all of these")}</option>
+            <option value="or">{t("any of these")}</option>
           </Select>
         </div>
       )}
@@ -138,7 +139,7 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
         const n = index + 1;
         return (
           <div key={index} className="flex flex-wrap items-center gap-2">
-            <Select aria-label={`Condition ${n} field`} className="w-56" value={row.path} onChange={(e) => updateRow(index, { path: e.target.value })}>
+            <Select aria-label={t("Condition {n} field", { n })} className="w-56" value={row.path} onChange={(e) => updateRow(index, { path: e.target.value })}>
               {field === undefined && <option value={row.path}>{row.path}</option>}
               {fields.map((f) => (
                 <option key={f.path} value={f.path}>
@@ -147,7 +148,7 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
               ))}
             </Select>
             <Select
-              aria-label={`Condition ${n} operator`}
+              aria-label={t("Condition {n} operator", { n })}
               className="w-40"
               value={row.operator}
               onChange={(e) => updateRow(index, { operator: e.target.value as ConditionOperator })}
@@ -164,21 +165,21 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
                   <PatchValueInput
                     field={{ path: field.path, label: field.label, kind: field.kind, choices: [], clearable: true }}
                     id={`${id}-value-${n}`}
-                    label={`Condition ${n} value`}
+                    label={t("Condition {n} value", { n })}
                     value={row.value}
                     parentValue={undefined}
                     onChange={(value) => updateRow(index, { value: typeof value === "string" ? value : "" })}
                   />
                 </div>
               ) : field?.kind === "boolean" ? (
-                <Select aria-label={`Condition ${n} value`} className="w-48" value={row.value} onChange={(e) => updateRow(index, { value: e.target.value })}>
-                  <option value="">(choose)</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
+                <Select aria-label={t("Condition {n} value", { n })} className="w-48" value={row.value} onChange={(e) => updateRow(index, { value: e.target.value })}>
+                  <option value="">{t("(choose)")}</option>
+                  <option value="true">{t("Yes")}</option>
+                  <option value="false">{t("No")}</option>
                 </Select>
               ) : field?.choices && field.choices.length > 0 ? (
-                <Select aria-label={`Condition ${n} value`} className="w-48" value={row.value} onChange={(e) => updateRow(index, { value: e.target.value })}>
-                  <option value="">(choose)</option>
+                <Select aria-label={t("Condition {n} value", { n })} className="w-48" value={row.value} onChange={(e) => updateRow(index, { value: e.target.value })}>
+                  <option value="">{t("(choose)")}</option>
                   {field.choices.map((c) => (
                     <option key={c.key} value={c.key}>
                       {c.label}
@@ -187,29 +188,29 @@ export function ConditionBuilder({ fields, initial, onChange, emptyText = "No co
                 </Select>
               ) : (
                 <Input
-                  aria-label={`Condition ${n} value`}
+                  aria-label={t("Condition {n} value", { n })}
                   className="w-48"
                   type={field?.kind === "number" ? "number" : "text"}
                   value={row.value}
                   onChange={(e) => updateRow(index, { value: e.target.value })}
                 />
               ))}
-            <Button variant="ghost" size="sm" aria-label={`Remove condition ${n}`} onClick={() => update({ ...model, rows: model.rows.filter((_, i) => i !== index) })}>
-              Remove
+            <Button variant="ghost" size="sm" aria-label={t("Remove condition {n}", { n })} onClick={() => update({ ...model, rows: model.rows.filter((_, i) => i !== index) })}>
+              {t("Remove")}
             </Button>
           </div>
         );
       })}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           size="sm"
           onClick={() => update({ ...model, rows: [...model.rows, { path: fields[0]?.path ?? "title", operator: "==", value: "" }] })}
         >
-          Add condition
+          {t("Add condition")}
         </Button>
         <Button variant="ghost" size="sm" onClick={showJson}>
-          Edit as JSON
+          {t("Edit as JSON")}
         </Button>
       </div>
     </div>

@@ -8,10 +8,11 @@ import { CalendarForm } from "@/sla/CalendarForm";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { t } from "@/i18n/i18n";
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this calendar. Reload it to see their changes, then save again.";
+  if (error.status === 412) return t("Someone else changed this calendar. Reload it to see their changes, then save again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -24,17 +25,17 @@ function Editor({ existing }: { existing?: { calendar: SlaCalendar; etag: string
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <PageTitle>{existing ? existing.calendar.name : "New calendar"}</PageTitle>
+        <PageTitle>{existing ? existing.calendar.name : t("New calendar")}</PageTitle>
         {existing && (
           <Button
             variant="destructive-outline"
             disabled={remove.isPending}
             onClick={async () => {
-              if (!(await confirmAction({ title: `Delete calendar '${existing.calendar.key}'?`, description: "Calendars used by policies or timers can't be deleted.", action: "Delete calendar" }))) return;
+              if (!(await confirmAction({ title: t("Delete calendar '{key}'?", { key: existing.calendar.key }), description: t("Calendars used by policies or timers can't be deleted."), action: t("Delete calendar") }))) return;
               remove.mutate({ key: existing.calendar.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/sla" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>

@@ -24,10 +24,11 @@ import { AssignmentInput, type Assignment } from "@/workItems/AssignmentInput";
 import { createFormFields, type ItilValues } from "@/workItems/itilModel";
 import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { TypeSelect } from "@/workItems/TypeSelect";
+import { t } from "@/i18n/i18n";
 
 function problemOf(error: Error | null): string | undefined {
   if (error === null) return undefined;
-  if (error instanceof ApiError && error.status === 412) return "Someone else changed this recurring ticket. Reload the page to see their change, then save again.";
+  if (error instanceof ApiError && error.status === 412) return t("Someone else changed this recurring ticket. Reload the page to see their change, then save again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : fieldErrors(error).ticket;
 }
 
@@ -82,7 +83,7 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
     );
 
   const askToDelete = async () => {
-    if (!version || !(await confirmAction({ title: `Delete “${existing?.name}”?`, description: "No more tickets are created. Those it created stay.", action: "Delete recurring ticket" }))) return;
+    if (!version || !(await confirmAction({ title: t("Delete “{name}”?", { name: existing?.name ?? "" }), description: t("No more tickets are created. Those it created stay."), action: t("Delete recurring ticket") }))) return;
     remove.mutate(version, { onSuccess: () => void navigate({ to: "/recurring-tickets", ignoreBlocker: true }) });
   };
 
@@ -91,19 +92,19 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
       <PageHeader
         back={
           <Link to="/recurring-tickets" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Recurring tickets
+            {t("← Recurring tickets")}
           </Link>
         }
-        title={existing?.name ?? "New recurring ticket"}
+        title={existing?.name ?? t("New recurring ticket")}
         actions={
           existing && (
             <Button variant="destructive-outline" disabled={remove.isPending} onClick={() => void askToDelete()}>
-              Delete
+              {t("Delete")}
             </Button>
           )
         }
       />
-      {existing?.nextRunAt && <p className="text-sm text-muted-foreground">Next ticket: {formatDateTime(existing.nextRunAt)}</p>}
+      {existing?.nextRunAt && <p className="text-sm text-muted-foreground">{t("Next ticket: {time}", { time: formatDateTime(existing.nextRunAt) })}</p>}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
@@ -111,26 +112,26 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
       )}
       <div className="grid gap-4" onChange={() => setDirty(true)}>
         <Card className="grid gap-4">
-          <CardTitle>When</CardTitle>
-          <FormRow id="recurring-name" label="Name" required hint="For this list. Tickets get the title below." message={errors.name}>
+          <CardTitle>{t("When")}</CardTitle>
+          <FormRow id="recurring-name" label={t("Name")} required hint={t("For this list. Tickets get the title below.")} message={errors.name}>
             <Input id="recurring-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} {...invalidProps("recurring-name", errors.name)} />
           </FormRow>
           <RecurrenceInput value={recurrence} errors={errors} onChange={setRecurrence} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={skipWhileOpen} onChange={(e) => setSkipWhileOpen(e.target.checked)} />
-            Create none while the last one is still open
+            {t("Create none while the last one is still open")}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
-            On
+            {t("On|enabled")}
           </label>
         </Card>
         <Card className="grid gap-4">
-          <CardTitle>Ticket</CardTitle>
-          <FormRow id="recurring-type" label="Type" message={errors.typeKey}>
+          <CardTitle>{t("Ticket")}</CardTitle>
+          <FormRow id="recurring-type" label={t("Type")} message={errors.typeKey}>
             <TypeSelect id="recurring-type" value={typeKey} onChange={setTypeKey} />
           </FormRow>
-          <FormRow id="recurring-requester" label="Requester" hint="You, when left empty." message={errors.requesterId}>
+          <FormRow id="recurring-requester" label={t("Requester")} hint={t("You, when left empty.")} message={errors.requesterId}>
             <PersonPicker id="recurring-requester" value={requester} invalid={errors.requesterId !== undefined} onChange={setRequester} />
           </FormRow>
           {type.isPending ? (
@@ -149,14 +150,14 @@ function Editor({ existing }: { existing?: RecurringTicket }) {
               initial={start?.record.typeKey === type.data.key ? start : undefined}
               submitting={save.isPending}
               serverErrors={errors}
-              submitLabel="Save"
+              submitLabel={t("Save")}
               onSubmit={submit}
             >
-              <FormSection title="Assignment" icon={Users}>
+              <FormSection title={t("Assignment")} icon={Users}>
                 <AssignmentInput value={assignment} errors={errors} onChange={setAssignment} />
               </FormSection>
               {hasDueDate && (
-                <FormRow id="recurring-due" label="Due after (days)" hint="Empty for no due date." message={errors.dueAfterDays}>
+                <FormRow id="recurring-due" label={t("Due after (days)")} hint={t("Empty for no due date.")} message={errors.dueAfterDays}>
                   <Input id="recurring-due" type="number" min={0} max={365} value={dueAfterDays} onChange={(e) => setDueAfterDays(e.target.value)} {...invalidProps("recurring-due", errors.dueAfterDays)} />
                 </FormRow>
               )}

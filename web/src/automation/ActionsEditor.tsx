@@ -7,6 +7,7 @@ import { PatchValueInput } from "@/workItemCommands/PatchValueInput";
 import { TypeSelect } from "@/workItems/TypeSelect";
 import { ruleAssignments } from "./assignmentFields";
 import { actionKinds, emptyDraft, fromDraft, notifyRecipients, type ActionDraft, type ActionKind, type WebhookTarget } from "./actionModel";
+import { t } from "@/i18n/i18n";
 
 interface Props {
   drafts: readonly ActionDraft[];
@@ -20,8 +21,8 @@ interface Props {
 
 const maxActions = 10;
 
-const groupField = { path: "assignmentGroupId", label: "Assignment group", kind: "group", choices: [], clearable: true } as const;
-const personField = { path: "assigneeId", label: "Assignee", kind: "person", choices: [], clearable: true } as const;
+const groupField = { path: "assignmentGroupId", label: t("Assignment group"), kind: "group", choices: [], clearable: true } as const;
+const personField = { path: "assigneeId", label: t("Assignee"), kind: "person", choices: [], clearable: true } as const;
 
 let lastKey = 0;
 
@@ -44,17 +45,17 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
 
   return (
     <div className="grid gap-3">
-      {drafts.length === 0 && <p className="text-sm text-muted-foreground">Add at least one action.</p>}
+      {drafts.length === 0 && <p className="text-sm text-muted-foreground">{t("Add at least one action.")}</p>}
       {drafts.map((draft, index) => {
         const n = index + 1;
         const id = `action-${n}`;
         const result = fromDraft(draft);
         return (
           <fieldset key={keys[index]} className="grid gap-3 rounded-md border border-border p-3">
-            <legend className="px-1 text-sm font-semibold text-label">Action {n}</legend>
+            <legend className="px-1 text-sm font-semibold text-label">{t("Action {n}", { n })}</legend>
             <div className="flex flex-wrap items-center gap-2">
               <Select
-                aria-label={`Action ${n} kind`}
+                aria-label={t("Action {n} kind", { n })}
                 className="w-48"
                 value={draft.kind}
                 onChange={(e) => set(index, { ...emptyDraft(e.target.value as ActionKind) })}
@@ -65,18 +66,18 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
                   </option>
                 ))}
               </Select>
-              <Button variant="ghost" size="sm" aria-label={`Move action ${n} up`} disabled={index === 0} onClick={() => move(index, -1)}>
+              <Button variant="ghost" size="sm" aria-label={t("Move action {n} up", { n })} disabled={index === 0} onClick={() => move(index, -1)}>
                 ↑
               </Button>
-              <Button variant="ghost" size="sm" aria-label={`Move action ${n} down`} disabled={index === drafts.length - 1} onClick={() => move(index, 1)}>
+              <Button variant="ghost" size="sm" aria-label={t("Move action {n} down", { n })} disabled={index === drafts.length - 1} onClick={() => move(index, 1)}>
                 ↓
               </Button>
-              <Button variant="ghost" size="sm" aria-label={`Remove action ${n}`} onClick={() => {
+              <Button variant="ghost" size="sm" aria-label={t("Remove action {n}", { n })} onClick={() => {
                   setKeys(keys.filter((_, i) => i !== index));
                   onChange(drafts.filter((_, i) => i !== index));
                 }}
               >
-                Remove
+                {t("Remove")}
               </Button>
             </div>
 
@@ -92,22 +93,22 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
             {draft.kind === "Assign" && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-group`}>Assignment group</Label>
-                  <PatchValueInput field={groupField} id={`${id}-group`} label="Assignment group" value={draft.assignmentGroupId} parentValue={undefined} onChange={(value) => set(index, { assignmentGroupId: idText(value) })} />
+                  <Label htmlFor={`${id}-group`}>{t("Assignment group")}</Label>
+                  <PatchValueInput field={groupField} id={`${id}-group`} label={t("Assignment group")} value={draft.assignmentGroupId} parentValue={undefined} onChange={(value) => set(index, { assignmentGroupId: idText(value) })} />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-assignee`}>Assignee (optional)</Label>
-                  <PatchValueInput field={personField} id={`${id}-assignee`} label="Assignee" value={draft.assigneeId} parentValue={undefined} onChange={(value) => set(index, { assigneeId: idText(value) })} />
+                  <Label htmlFor={`${id}-assignee`}>{t("Assignee (optional)")}</Label>
+                  <PatchValueInput field={personField} id={`${id}-assignee`} label={t("Assignee")} value={draft.assigneeId} parentValue={undefined} onChange={(value) => set(index, { assigneeId: idText(value) })} />
                 </div>
               </div>
             )}
 
             {draft.kind === "SetStatus" && (
               <div className="grid gap-1.5">
-                <Label htmlFor={`${id}-status`}>Status</Label>
+                <Label htmlFor={`${id}-status`}>{t("Status")}</Label>
                 {statuses.length > 0 ? (
                   <Select id={`${id}-status`} value={draft.status} onChange={(e) => set(index, { status: e.target.value })}>
-                    <option value="">(choose)</option>
+                    <option value="">{t("(choose)")}</option>
                     {statuses.map((s) => (
                       <option key={s.key} value={s.key}>
                         {s.label}
@@ -117,39 +118,39 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
                 ) : (
                   <Input id={`${id}-status`} value={draft.status} onChange={(e) => set(index, { status: e.target.value })} />
                 )}
-                <p className="text-xs text-muted-foreground">The type&apos;s lifecycle must allow the move, or the run fails.</p>
+                <p className="text-xs text-muted-foreground">{t("The type's lifecycle must allow the move, or the run fails.")}</p>
               </div>
             )}
 
             {draft.kind === "CreateWorkItem" && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-type`}>Type</Label>
+                  <Label htmlFor={`${id}-type`}>{t("Type")}</Label>
                   <TypeSelect id={`${id}-type`} value={draft.typeKey} onChange={(typeKey) => set(index, { typeKey })} />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-priority`}>Priority</Label>
+                  <Label htmlFor={`${id}-priority`}>{t("Priority")}</Label>
                   <Input id={`${id}-priority`} type="number" min={1} max={5} value={draft.priority} onChange={(e) => set(index, { priority: e.target.value })} />
                 </div>
                 <div className="grid gap-1.5 sm:col-span-2">
-                  <Label htmlFor={`${id}-title`}>Title</Label>
+                  <Label htmlFor={`${id}-title`}>{t("Title")}</Label>
                   <Input
                     id={`${id}-title`}
                     value={draft.title}
                     onChange={(e) => set(index, { title: e.target.value })}
-                    placeholder='Review or {"cat": ["Review: ", {"var": "number"}]}'
+                    placeholder={t("{text} or {expression}", { text: t("Review"), expression: '{"cat": ["Review: ", {"var": "number"}]}' })}
                   />
                 </div>
                 <div className="grid gap-1.5 sm:col-span-2">
-                  <Label htmlFor={`${id}-description`}>Description</Label>
+                  <Label htmlFor={`${id}-description`}>{t("Description")}</Label>
                   <Input id={`${id}-description`} value={draft.description} onChange={(e) => set(index, { description: e.target.value })} />
                 </div>
                 <div className="grid gap-1.5 sm:col-span-2">
-                  <Label htmlFor={`${id}-ext`}>Extension fields</Label>
+                  <Label htmlFor={`${id}-ext`}>{t("Extension fields")}</Label>
                   <Textarea id={`${id}-ext`} className="font-mono text-xs" value={draft.ext} onChange={(e) => set(index, { ext: e.target.value })} placeholder="{}" />
                 </div>
                 <p className="text-xs text-muted-foreground sm:col-span-2">
-                  The new item has the same requester. Text starting with {"{"} is read as a JSON Logic expression.
+                  {t("The new item has the same requester. Text starting with {brace} is read as a JSON Logic expression.", { brace: "{" })}
                 </p>
               </div>
             )}
@@ -157,20 +158,20 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
             {draft.kind === "AddNote" && (
               <div className="grid gap-3">
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-visibility`}>Visibility</Label>
+                  <Label htmlFor={`${id}-visibility`}>{t("Visibility")}</Label>
                   <Select id={`${id}-visibility`} className="w-48" value={draft.visibility} onChange={(e) => set(index, { visibility: e.target.value })}>
-                    <option value="">(choose)</option>
-                    <option value="Internal">Internal (staff only)</option>
-                    <option value="Public">Public (the requester sees it)</option>
+                    <option value="">{t("(choose)")}</option>
+                    <option value="Internal">{t("Internal (staff only)")}</option>
+                    <option value="Public">{t("Public (the requester sees it)")}</option>
                   </Select>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-body`}>Note</Label>
+                  <Label htmlFor={`${id}-body`}>{t("Note")}</Label>
                   <Textarea
                     id={`${id}-body`}
                     value={draft.body}
                     onChange={(e) => set(index, { body: e.target.value })}
-                    placeholder='We have your request or {"cat": ["Escalated: ", {"var": "title"}]}'
+                    placeholder={t("{text} or {expression}", { text: t("We have your request"), expression: '{"cat": ["Escalated: ", {"var": "title"}]}' })}
                   />
                 </div>
               </div>
@@ -179,7 +180,7 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
             {draft.kind === "Notify" && (
               <div className="grid gap-3">
                 <fieldset className="grid gap-1.5">
-                  <legend className="text-sm font-semibold text-label">Recipients</legend>
+                  <legend className="text-sm font-semibold text-label">{t("Recipients")}</legend>
                   <div className="flex flex-wrap gap-4">
                     {notifyRecipients.map((r) => (
                       <label key={r.value} className="flex items-center gap-2 text-sm">
@@ -196,27 +197,26 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
                   </div>
                 </fieldset>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`${id}-message`}>Message</Label>
+                  <Label htmlFor={`${id}-message`}>{t("Message")}</Label>
                   <Textarea id={`${id}-message`} value={draft.message} onChange={(e) => set(index, { message: e.target.value })} />
-                  <p className="text-xs text-muted-foreground">Plain text, sent in the app and by email. Text starting with {"{"} is read as a JSON Logic expression.</p>
+                  <p className="text-xs text-muted-foreground">{t("Plain text, sent in the app and by email. Text starting with {brace} is read as a JSON Logic expression.", { brace: "{" })}</p>
                 </div>
               </div>
             )}
 
             {draft.kind === "CallWebhook" && (
               <div className="grid gap-1.5">
-                <Label htmlFor={`${id}-webhook`}>Webhook</Label>
+                <Label htmlFor={`${id}-webhook`}>{t("Webhook")}</Label>
                 <Select id={`${id}-webhook`} value={draft.webhookId} onChange={(e) => set(index, { webhookId: e.target.value })}>
-                  <option value="">(choose)</option>
-                  {webhookTargets.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.isActive ? t.name : `${t.name} (inactive)`}
+                  <option value="">{t("(choose)")}</option>
+                  {webhookTargets.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.isActive ? w.name : t("{name} (inactive)", { name: w.name })}
                     </option>
                   ))}
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Sends a signed automation.webhook event with the item&apos;s id and type. Only webhooks whose owners subscribed them to
-                  automation.webhook are listed.
+                  {t("Sends a signed automation.webhook event with the item's id and type. Only webhooks whose owners subscribed them to automation.webhook are listed.")}
                 </p>
               </div>
             )}
@@ -235,7 +235,7 @@ export function ActionsEditor({ drafts, typeKey, statuses, webhookTargets = [], 
             onChange([...drafts, emptyDraft("SetFields")]);
           }}
         >
-          Add action
+          {t("Add action")}
         </Button>
       </div>
     </div>

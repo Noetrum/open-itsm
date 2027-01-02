@@ -30,12 +30,12 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Terminal } from "lucide-react";
-
+import { locale, shipped, t } from "@/i18n/i18n";
 
 /** Commands for work items and for configuration items are kept apart, so a key alone doesn't tell which one is meant. */
 type Family = "WorkItem" | "ConfigurationItem";
 
-const familyLabels: Readonly<Record<Family, string>> = { WorkItem: "Work items", ConfigurationItem: "Configuration items" };
+const familyLabels: Readonly<Record<Family, string>> = { WorkItem: t("Work items"), ConfigurationItem: t("Configuration items") };
 const families: readonly Family[] = ["WorkItem", "ConfigurationItem"];
 
 /** Tick boxes for the roles a command is limited to. Roles that no longer exist stay listed, so they can be unticked. */
@@ -43,13 +43,13 @@ function RolesField({ value, onChange }: { value: string[]; onChange: (roles: st
   const roles = useWorkItemCommandRoles();
   const known = roles.data ?? [];
   const missing = roles.data ? value.filter((key) => !known.some((r) => r.key === key)) : [];
-  const choices = [...known.map((r) => ({ key: r.key, label: r.name })), ...missing.map((key) => ({ key, label: `${key} (no longer exists)` }))];
+  const choices = [...known.map((r) => ({ key: r.key, label: r.name })), ...missing.map((key) => ({ key, label: t("{key} (no longer exists)", { key }) }))];
   return (
     <fieldset className="grid gap-1.5 text-sm">
-      <legend className="mb-1.5 font-semibold text-label">Roles</legend>
+      <legend className="mb-1.5 font-semibold text-label">{t("Roles")}</legend>
       <p className="text-xs text-muted-foreground">
-        {value.length === 0 ? "Everyone who can edit the item can run it. Tick roles to limit it to them." : "Only people with a ticked role see it and can run it."} Roles limit the command, not the
-        edit: someone who can change an item can still make the same change by hand.
+        {value.length === 0 ? t("Everyone who can edit the item can run it. Tick roles to limit it to them.") : t("Only people with a ticked role see it and can run it.")}{" "}
+        {t("Roles limit the command, not the edit: someone who can change an item can still make the same change by hand.")}
       </p>
       {roles.isPending && <Loading />}
       {roles.isError && <ErrorMessage onRetry={() => void roles.refetch()}>{roles.error.message}</ErrorMessage>}
@@ -96,12 +96,12 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const note = isCi ? "" : noteTemplate.trim();
-    if (note.length > workItemCommandLimits.note) return setProblem(`The note can be at most ${workItemCommandLimits.note} characters.`);
-    if (incomplete !== null) return setProblem(`Choose a value for ${incomplete}, or remove it.`);
+    if (note.length > workItemCommandLimits.note) return setProblem(t("The note can be at most {max} characters.", { max: workItemCommandLimits.note.toLocaleString(locale()) }));
+    if (incomplete !== null) return setProblem(t("Choose a value for {field}, or remove it.", { field: incomplete }));
     const parsed = isCi ? parseCiPatch(patchText) : parsePatch(patchText, { hasNote: note !== "" });
     if ("error" in parsed) return setProblem(parsed.error);
-    if (!initial && !isValidActionKey(key)) return setProblem("The key is 2 to 63 lowercase letters, digits and underscores, starting with a letter.");
-    if (name.trim() === "") return setProblem("A name is required.");
+    if (!initial && !isValidActionKey(key)) return setProblem(t("The key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter."));
+    if (name.trim() === "") return setProblem(t("A name is required."));
     setProblem(null);
     const request = { key, name: name.trim(), typeKey, patch: parsed.patch, order, isActive, roles };
     const existing = initial ? { etag } : undefined;
@@ -110,20 +110,20 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-3" aria-label={initial ? `Edit ${initial.name}` : "New command"}>
+    <form onSubmit={submit} className="grid gap-3" aria-label={initial ? t("Edit {name}", { name: initial.name }) : t("New command")}>
       <div className="flex flex-wrap gap-3">
         {!initial && (
           <label className="grid gap-1.5 text-sm font-semibold text-label">
-            Key
+            {t("Key")}
             <Input value={key} onChange={(e) => setKey(e.target.value)} maxLength={63} />
           </label>
         )}
         <label className="grid gap-1.5 text-sm font-semibold text-label">
-          Name
+          {t("Name")}
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={workItemCommandLimits.name} />
         </label>
         <label className="grid gap-1.5 text-sm font-semibold text-label">
-          Type
+          {t("Type")}
           <Select value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
             {families
               .filter((f) => fixedFamily === undefined || f === fixedFamily)
@@ -133,7 +133,7 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
                     .filter((t) => t.family === f)
                     .map((t) => (
                       <option key={t.key} value={t.key}>
-                        {t.name}
+                        {shipped(t.name)}
                       </option>
                     ))}
                 </optgroup>
@@ -141,12 +141,12 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
           </Select>
         </label>
         <label className="grid gap-1.5 text-sm font-semibold text-label">
-          Order
+          {t("Order|sequence")}
           <Input className="w-24" type="number" min={0} max={10000} value={order} onChange={(e) => setOrder(Number(e.target.value))} />
         </label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-          Active
+          {t("Active")}
         </label>
       </div>
       <PatchBuilder
@@ -161,24 +161,23 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
       {!isCi && (
         <div className="flex flex-wrap gap-3">
           <label className="grid min-w-72 flex-1 gap-1.5 text-sm">
-            Note (optional)
+            {t("Note (optional)")}
             <Textarea
               className="min-h-20"
               value={noteTemplate}
               onChange={(e) => setNoteTemplate(e.target.value)}
               maxLength={workItemCommandLimits.note}
-              placeholder="Waiting on the vendor; next update by Friday."
+              placeholder={t("Waiting on the vendor; next update by Friday.")}
             />
             <span className="text-xs text-muted-foreground">
-              Offered when someone runs the command; they can edit or clear it. It&apos;s posted as their note, so they need permission to add notes (and, for internal
-              notes, to read them).
+              {t("Offered when someone runs the command; they can edit or clear it. It's posted as their note, so they need permission to add notes (and, for internal notes, to read them).")}
             </span>
           </label>
           <label className="grid h-fit gap-1.5 text-sm">
-            Note visibility
+            {t("Note visibility")}
             <Select value={noteVisibility} onChange={(e) => setNoteVisibility(e.target.value as NoteVisibility)}>
-              <option value="Internal">Internal</option>
-              <option value="Public">Public (the requester sees it)</option>
+              <option value="Internal">{t("Internal")}</option>
+              <option value="Public">{t("Public (the requester sees it)")}</option>
             </Select>
           </label>
         </div>
@@ -191,10 +190,10 @@ function CommandForm({ family: fixedFamily, initial, etag: shownEtag, onDone }: 
       )}
       <FormActions>
         <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? t("Saving…") : t("Save")}
         </Button>
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </FormActions>
     </form>
@@ -229,7 +228,7 @@ function EditCommand({ actionKey, onDone, family, action, remove }: EditCommandP
       <CommandForm family={family} initial={action.data.action} etag={action.data.etag} onDone={onDone} />
       <div>
         <Button variant="outline" disabled={remove.isPending} onClick={() => remove.mutate({ key: actionKey, etag: action.data.etag }, { onSuccess: onDone })}>
-          Delete
+          {t("Delete")}
         </Button>
         {remove.isError && (
           <p role="alert" className="mt-2 text-sm text-destructive">
@@ -246,7 +245,7 @@ export function CommandsPage() {
   const workItemCommands = useWorkItemCommands();
   const ciCommands = useCiCommands();
   const types = useTypes().data ?? [];
-  const typeNames = new Map(types.map((t) => [t.key, t.name]));
+  const typeNames = new Map(types.map((t) => [t.key, shipped(t.name)]));
   const roles = useWorkItemCommandRoles();
   const roleNames = new Map(roles.data?.map((r) => [r.key, r.name]));
   const [editing, setEditing] = useState<{ family: Family; key: string } | "new" | null>(null);
@@ -260,13 +259,12 @@ export function CommandsPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <PageTitle>Commands <HelpLink topic="commands" /></PageTitle>
+          <PageTitle>{t("Commands")} <HelpLink topic="commands" /></PageTitle>
           <p className="text-sm text-muted-foreground">
-            One-click edits on work items or configuration items of a type and the types derived from it. They&apos;re applied as the person clicking, so they never let anyone
-            change more than they could by editing.
+            {t("One-click edits on work items or configuration items of a type and the types derived from it. They're applied as the person clicking, so they never let anyone change more than they could by editing.")}
           </p>
         </div>
-        {editing === null && <Button className="shrink-0" onClick={() => setEditing("new")}>New command</Button>}
+        {editing === null && <Button className="shrink-0" onClick={() => setEditing("new")}>{t("New command")}</Button>}
       </div>
       {editing !== null && (
         <Card>
@@ -289,32 +287,32 @@ export function CommandsPage() {
           ) : query.isError ? (
             <ErrorMessage>{query.error.message}</ErrorMessage>
           ) : query.data.length === 0 ? (
-            <EmptyState icon={Terminal}>No commands yet.</EmptyState>
+            <EmptyState icon={Terminal}>{t("No commands yet.")}</EmptyState>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Sets</TableHead>
-                  <TableHead>Roles</TableHead>
-                  <TableHead>Order</TableHead>
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                  <TableHead>{t("Name")}</TableHead>
+                  <TableHead>{t("Type")}</TableHead>
+                  <TableHead>{t("Sets")}</TableHead>
+                  <TableHead>{t("Roles")}</TableHead>
+                  <TableHead>{t("Order|sequence")}</TableHead>
+                  <TableHead><span className="sr-only">{t("Actions")}</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {query.data.map((a) => (
                   <TableRow key={a.key}>
                     <TableCell>
-                      <span className="font-medium">{a.name}</span> {!a.isActive && <Badge>Inactive</Badge>}
+                      <span className="font-medium">{a.name}</span> {!a.isActive && <Badge>{t("Inactive")}</Badge>}
                     </TableCell>
                     <TableCell>{typeNames.get(a.typeKey) ?? a.typeKey}</TableCell>
                     <TableCell className="max-w-md truncate"><PatchSummary typeKey={a.typeKey} patch={a.patch} /></TableCell>
-                    <TableCell>{a.roles.length === 0 ? "Everyone" : a.roles.map((r) => roleNames.get(r) ?? r).join(", ")}</TableCell>
+                    <TableCell>{a.roles.length === 0 ? t("Everyone") : a.roles.map((r) => roleNames.get(r) ?? r).join(", ")}</TableCell>
                     <TableCell>{a.order}</TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" disabled={editing !== null} onClick={() => setEditing({ family, key: a.key })} aria-label={`Edit ${a.name}`}>
-                        Edit
+                      <Button variant="outline" size="sm" disabled={editing !== null} onClick={() => setEditing({ family, key: a.key })} aria-label={t("Edit {name}", { name: a.name })}>
+                        {t("Edit")}
                       </Button>
                     </TableCell>
                   </TableRow>

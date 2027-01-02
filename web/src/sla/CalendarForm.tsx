@@ -1,3 +1,4 @@
+import { weekdayName } from "@/lib/dates";
 import { CalendarDays, Clock, FileText } from "lucide-react";
 import { FormActions } from "@/forms/FormActions";
 import { FormAlert } from "@/forms/FormAlert";
@@ -10,6 +11,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { zoneSuggestions } from "@/lib/timeZones";
 import { buildCalendarRequest, days, officeHours, type HolidayRow, type HoursRow } from "./slaModel";
+import { t } from "@/i18n/i18n";
 
 interface Props {
   initial?: SlaCalendar;
@@ -45,17 +47,17 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
-      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
+      <FormSection title={t("Basics")} icon={FileText} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-key`}>Key</Label>
+          <Label htmlFor={`${id}-key`}>{t("Key")}</Label>
           <Input id={`${id}-key`} value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="uk_office" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Label htmlFor={`${id}-name`}>{t("Name")}</Label>
           <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-zone`}>Time zone</Label>
+          <Label htmlFor={`${id}-zone`}>{t("Time zone")}</Label>
           <Input id={`${id}-zone`} list={`${id}-zones`} value={timeZone} onChange={(e) => setTimeZone(e.target.value)} placeholder="Europe/London" />
           <datalist id={`${id}-zones`}>
             {zoneSuggestions().map((zone) => (
@@ -65,58 +67,58 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
         </div>
         <label className="flex items-center gap-2 self-end text-sm">
           <input type="checkbox" checked={alwaysOpen} onChange={(e) => setAlwaysOpen(e.target.checked)} />
-          24x7 (every minute counts, no holidays)
+          {t("24x7 (every minute counts, no holidays)")}
         </label>
         <div className="grid gap-1.5 sm:col-span-2">
-          <Label htmlFor={`${id}-description`}>Description</Label>
+          <Label htmlFor={`${id}-description`}>{t("Description")}</Label>
           <Textarea id={`${id}-description`} className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
       </FormSection>
 
       {!alwaysOpen && (
         <>
-          <FormSection title="Working hours" icon={Clock}>
-            <p className="text-xs text-muted-foreground">Local times, HH:mm; 24:00 is the end of the day. Split overnight hours into two rows.</p>
+          <FormSection title={t("Working hours")} icon={Clock}>
+            <p className="text-xs text-muted-foreground">{t("Local times, HH:mm; 24:00 is the end of the day. Split overnight hours into two rows.")}</p>
             {hours.map((row, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
-                <Select aria-label={`Day ${i + 1}`} className="w-40" value={row.day} onChange={(e) => updateHours(i, { day: e.target.value as Schemas["DayOfWeek"] })}>
+                <Select aria-label={t("Day {n}", { n: i + 1 })} className="w-40" value={row.day} onChange={(e) => updateHours(i, { day: e.target.value as Schemas["DayOfWeek"] })}>
                   {days.map((day) => (
                     <option key={day} value={day}>
-                      {day}
+                      {weekdayName(day)}
                     </option>
                   ))}
                 </Select>
-                <Input aria-label={`Start ${i + 1}`} className="w-24" value={row.start} onChange={(e) => updateHours(i, { start: e.target.value })} placeholder="09:00" />
-                <span className="text-sm text-muted-foreground">to</span>
-                <Input aria-label={`End ${i + 1}`} className="w-24" value={row.end} onChange={(e) => updateHours(i, { end: e.target.value })} placeholder="17:00" />
+                <Input aria-label={t("Start {n}", { n: i + 1 })} className="w-24" value={row.start} onChange={(e) => updateHours(i, { start: e.target.value })} placeholder="09:00" />
+                <span className="text-sm text-muted-foreground">{t("to|times")}</span>
+                <Input aria-label={t("End {n}", { n: i + 1 })} className="w-24" value={row.end} onChange={(e) => updateHours(i, { end: e.target.value })} placeholder="17:00" />
                 <Button variant="ghost" size="sm" onClick={() => setHours((rows) => rows.filter((_, j) => j !== i))}>
-                  Remove
+                  {t("Remove")}
                 </Button>
               </div>
             ))}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => setHours((rows) => [...rows, { day: "Monday", start: "09:00", end: "17:00" }])}>
-                Add hours
+                {t("Add hours")}
               </Button>
               <Button variant="outline" size="sm" onClick={() => setHours(officeHours)}>
-                Monday to Friday, 09:00-17:00
+                {t("Monday to Friday, 09:00-17:00")}
               </Button>
             </div>
           </FormSection>
 
-          <FormSection title="Holidays" icon={CalendarDays}>
+          <FormSection title={t("Holidays")} icon={CalendarDays}>
             {holidays.map((row, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
-                <Input aria-label={`Holiday date ${i + 1}`} type="date" className="w-44" value={row.date} onChange={(e) => updateHoliday(i, { date: e.target.value })} />
-                <Input aria-label={`Holiday name ${i + 1}`} className="w-64" value={row.name} onChange={(e) => updateHoliday(i, { name: e.target.value })} placeholder="New Year's Day" />
+                <Input aria-label={t("Holiday date {n}", { n: i + 1 })} type="date" className="w-44" value={row.date} onChange={(e) => updateHoliday(i, { date: e.target.value })} />
+                <Input aria-label={t("Holiday name {n}", { n: i + 1 })} className="w-64" value={row.name} onChange={(e) => updateHoliday(i, { name: e.target.value })} placeholder={t("New Year's Day")} />
                 <Button variant="ghost" size="sm" onClick={() => setHolidays((rows) => rows.filter((_, j) => j !== i))}>
-                  Remove
+                  {t("Remove")}
                 </Button>
               </div>
             ))}
             <div>
               <Button variant="outline" size="sm" onClick={() => setHolidays((rows) => [...rows, { date: "", name: "" }])}>
-                Add holiday
+                {t("Add holiday")}
               </Button>
             </div>
           </FormSection>
@@ -137,7 +139,7 @@ export function CalendarForm({ initial, submitting, serverErrors, onSubmit }: Pr
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : initial ? "Save calendar" : "Create calendar"}
+          {submitting ? t("Saving…") : initial ? t("Save calendar") : t("Create calendar")}
         </Button>
       </FormActions>
     </form>

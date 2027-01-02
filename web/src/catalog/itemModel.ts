@@ -1,4 +1,5 @@
 import type { CatalogItem, CatalogQuestion, CatalogQuestionType, SaveCatalogItem } from "@/api/catalog";
+import { t } from "@/i18n/i18n";
 
 // Matches the server: 2-63 lowercase letters, digits and underscores, starting with a letter.
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
@@ -6,14 +7,14 @@ const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 export const itemLimits = { name: 100, summary: 200, description: 4000, questions: 30, label: 200, help: 500, options: 100, tasks: 20, taskTitle: 150 } as const;
 
 export const questionTypes: readonly { value: CatalogQuestionType; label: string }[] = [
-  { value: "Text", label: "Short text" },
-  { value: "LongText", label: "Long text" },
-  { value: "Choice", label: "One choice" },
-  { value: "MultiChoice", label: "Several choices" },
-  { value: "YesNo", label: "Yes or no" },
-  { value: "WholeNumber", label: "Whole number" },
-  { value: "Date", label: "Date" },
-  { value: "Person", label: "Person" },
+  { value: "Text", label: t("Short text") },
+  { value: "LongText", label: t("Long text") },
+  { value: "Choice", label: t("One choice") },
+  { value: "MultiChoice", label: t("Several choices") },
+  { value: "YesNo", label: t("Yes or no") },
+  { value: "WholeNumber", label: t("Whole number") },
+  { value: "Date", label: t("Date") },
+  { value: "Person", label: t("Person") },
 ];
 
 /** A question as the form edits it: every type's input is kept, so switching type back and forth loses nothing. */
@@ -72,7 +73,7 @@ export function lines(text: string): string[] {
 
 /** Answers another question can depend on; null when they come from a value list and so aren't known here. */
 export function knownAnswers(row: QuestionRow): { value: string; label: string }[] | null {
-  if (row.type === "YesNo") return [{ value: "true", label: "Yes" }, { value: "false", label: "No" }];
+  if (row.type === "YesNo") return [{ value: "true", label: t("Yes") }, { value: "false", label: t("No") }];
   return row.listKey === "" ? lines(row.options).map((o) => ({ value: o, label: o })) : null;
 }
 
@@ -150,22 +151,22 @@ export function rowKey(row: QuestionRow): string {
 }
 
 function questionError(row: QuestionRow, index: number, rows: readonly QuestionRow[]): string | null {
-  const at = `Question ${index + 1}`;
-  if (row.label.trim() === "") return `${at}: write the question.`;
-  if (!keyPattern.test(rowKey(row))) return `${at}: the key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.`;
-  if (rows.findIndex((r) => rowKey(r) === rowKey(row)) !== index) return `${at}: another question already has the key '${rowKey(row)}'.`;
+  const position = index + 1;
+  if (row.label.trim() === "") return t("Question {position}: write the question.", { position });
+  if (!keyPattern.test(rowKey(row))) return t("Question {position}: the key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.", { position });
+  if (rows.findIndex((r) => rowKey(r) === rowKey(row)) !== index) return t("Question {position}: another question already has the key '{key}'.", { position, key: rowKey(row) });
   if (hasOptions(row.type) && row.listKey === "") {
     const options = lines(row.options);
-    if (options.length === 0) return `${at}: give at least one option, or choose a value list.`;
-    if (options.length > itemLimits.options) return `${at}: at most ${itemLimits.options} options.`;
-    if (new Set(options).size !== options.length) return `${at}: each option may appear once.`;
+    if (options.length === 0) return t("Question {position}: give at least one option, or choose a value list.", { position });
+    if (options.length > itemLimits.options) return t("Question {position}: at most {max} options.", { position, max: itemLimits.options });
+    if (new Set(options).size !== options.length) return t("Question {position}: each option may appear once.", { position });
   }
   if (row.dependsOn !== null) {
     const on = rows.findIndex((r) => r.id === row.dependsOn);
     const source = rows[on];
-    if (!source || on >= index) return `${at}: it can only depend on a question above it.`;
-    if (source.type !== "YesNo" && !hasOptions(source.type)) return `${at}: it can only depend on a yes or no or choice question.`;
-    if (chosenAnswers(row, source).length === 0) return `${at}: choose which answers to '${source.label.trim()}' show it.`;
+    if (!source || on >= index) return t("Question {position}: it can only depend on a question above it.", { position });
+    if (source.type !== "YesNo" && !hasOptions(source.type)) return t("Question {position}: it can only depend on a yes or no or choice question.", { position });
+    if (chosenAnswers(row, source).length === 0) return t("Question {position}: choose which answers to '{question}' show it.", { position, question: source.label.trim() });
   }
   return null;
 }
@@ -195,16 +196,16 @@ function toQuestion(row: QuestionRow, rows: readonly QuestionRow[]): CatalogQues
 
 /** The item to save, or the first problem to fix. Mirrors the server's checks; the server has the last word. */
 export function buildItem(input: ItemInput): { key: string; item: SaveCatalogItem } | { error: string } {
-  if (!keyPattern.test(input.key)) return { error: "The key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter." };
-  if (input.name.trim() === "") return { error: "Give the item a name." };
-  if (input.questions.length > itemLimits.questions) return { error: `An item can ask at most ${itemLimits.questions} questions.` };
+  if (!keyPattern.test(input.key)) return { error: t("The key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.") };
+  if (input.name.trim() === "") return { error: t("Give the item a name.") };
+  if (input.questions.length > itemLimits.questions) return { error: t("An item can ask at most {max} questions.", { max: itemLimits.questions }) };
   for (const [i, row] of input.questions.entries()) {
     const problem = questionError(row, i, input.questions);
     if (problem) return { error: problem };
   }
-  if (input.tasks.length > itemLimits.tasks) return { error: `An item can have at most ${itemLimits.tasks} tasks.` };
+  if (input.tasks.length > itemLimits.tasks) return { error: t("An item can have at most {max} tasks.", { max: itemLimits.tasks }) };
   const untitled = input.tasks.findIndex((t) => t.title.trim() === "");
-  if (untitled >= 0) return { error: `Task ${untitled + 1}: say what has to be done.` };
+  if (untitled >= 0) return { error: t("Task {position}: say what has to be done.", { position: untitled + 1 }) };
   return {
     key: input.key,
     item: {
@@ -229,5 +230,7 @@ export function buildItem(input: ItemInput): { key: string; item: SaveCatalogIte
 /** `questions[2]` as people count: "Question 3". Tasks likewise. */
 export function describePath(path: string): string {
   const row = /^(?:item\.)?(questions|tasks)\[(\d+)\]/.exec(path);
-  return row ? `${row[1] === "tasks" ? "Task" : "Question"} ${Number(row[2]) + 1}: ` : "";
+  if (!row) return "";
+  const position = Number(row[2]) + 1;
+  return `${row[1] === "tasks" ? t("Task {position}", { position }) : t("Question {position}", { position })}: `;
 }

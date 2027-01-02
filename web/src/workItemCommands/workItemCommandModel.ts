@@ -9,6 +9,8 @@ const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
 export const isValidActionKey = (key: string) => keyPattern.test(key);
 
+const eitherOf = new Intl.ListFormat(locale(), { type: "disjunction" });
+
 /** Fields people wrote, which a command may not overwrite (the server enforces the full list). */
 const forbidden = new Set(["title", "description"]);
 
@@ -27,9 +29,9 @@ export function parsePatch(text: string, { hasNote = false, withText = false, ma
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: t("Enter a JSON object of fields to set.") };
   const keys = Object.keys(value);
-  if (keys.length === 0 && !hasNote) return { error: "Set at least one field, or give the command a note." };
+  if (keys.length === 0 && !hasNote) return { error: t("Set at least one field, or give the command a note.") };
   const blocked = withText ? [] : keys.filter((k) => forbidden.has(k));
-  if (blocked.length > 0) return { error: `A command can't set ${blocked.join(" or ")}.` };
+  if (blocked.length > 0) return { error: t("A command can't set {fields}.", { fields: eitherOf.format(blocked) }) };
   // Measured as compact JSON, as the server does, so indentation doesn't count.
   if (JSON.stringify(value).length > maxLength) return { error: t("That's too much text: at most {max} characters of JSON.", { max: maxLength.toLocaleString(locale()) }) };
   return { patch: value as Record<string, unknown> };
@@ -43,9 +45,9 @@ export function parseCiPatch(text: string): { patch: Record<string, unknown> } |
   const parsed = parsePatch(text, { hasNote: true });
   if ("error" in parsed) return parsed;
   const keys = Object.keys(parsed.patch);
-  if (keys.length === 0) return { error: "Set at least one field." };
+  if (keys.length === 0) return { error: t("Set at least one field.") };
   const unknown = keys.filter((k) => !ciFields.includes(k));
-  return unknown.length > 0 ? { error: `A command can't set ${unknown.join(" or ")} on configuration items.` } : parsed;
+  return unknown.length > 0 ? { error: t("A command can't set {fields} on configuration items.", { fields: eitherOf.format(unknown) }) } : parsed;
 }
 
 /** Why applying failed, in words: the command's values are checked against this item like any edit. */

@@ -23,6 +23,24 @@ const icons: Readonly<Record<string, string>> = {
 
 export const iconNames: readonly string[] = Object.keys(icons);
 
+const iconLabels: Readonly<Record<string, string>> = {
+  laptop: t("Laptop|icon"),
+  phone: t("Phone|icon"),
+  monitor: t("Monitor|icon"),
+  printer: t("Printer|icon"),
+  package: t("Package|icon"),
+  key: t("Key|icon"),
+  mail: t("Mail|icon"),
+  building: t("Building|icon"),
+  network: t("Network|icon"),
+  person: t("Person|icon"),
+  calendar: t("Calendar|icon"),
+  tools: t("Tools|icon"),
+};
+
+/** An icon's name as people read it. */
+export const iconLabel = (name: string): string => iconLabels[name] ?? name;
+
 /** The icon to show; names this version doesn't know get the plain one. */
 export function iconFor(name: string | null | undefined): string {
   return (name && Object.hasOwn(icons, name) ? icons[name] : undefined) ?? "📋";

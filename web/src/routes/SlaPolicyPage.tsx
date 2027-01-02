@@ -9,10 +9,11 @@ import { PolicyForm } from "@/sla/PolicyForm";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { t } from "@/i18n/i18n";
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this policy. Reload it to see their changes, then save again.";
+  if (error.status === 412) return t("Someone else changed this policy. Reload it to see their changes, then save again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -35,21 +36,21 @@ function Editor({ existing }: { existing?: { policy: SlaPolicy; etag: string | u
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <PageTitle>{existing ? existing.policy.name : "New SLA policy"}</PageTitle>
+        <PageTitle>{existing ? existing.policy.name : t("New SLA policy")}</PageTitle>
         {existing && (
           <Button
             variant="destructive-outline"
             disabled={remove.isPending}
             onClick={async () => {
-              if (!(await confirmAction({ title: `Delete policy '${existing.policy.key}'?`, description: "Items it already applies to keep their timers.", action: "Delete policy" }))) return;
+              if (!(await confirmAction({ title: t("Delete policy '{key}'?", { key: existing.policy.key }), description: t("Items it already applies to keep their timers."), action: t("Delete policy") }))) return;
               remove.mutate({ key: existing.policy.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/sla" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">Changes apply to items created from now on; items already running keep the targets they started with.</p>
+      <p className="text-sm text-muted-foreground">{t("Changes apply to items created from now on; items already running keep the targets they started with.")}</p>
       {general && (
         <p role="alert" className="text-sm text-destructive">
           {general}
@@ -57,7 +58,7 @@ function Editor({ existing }: { existing?: { policy: SlaPolicy; etag: string | u
       )}
       {type.isError && (
         <p role="alert" className="text-sm text-destructive">
-          Type &apos;{typeKey}&apos;: {type.error.message}
+          {t("Type '{typeKey}': {message}", { typeKey, message: type.error.message })}
         </p>
       )}
       <Card>

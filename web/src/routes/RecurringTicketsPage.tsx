@@ -1,3 +1,4 @@
+import { refusal } from "@/i18n/refusals/refusals";
 import { Link } from "@tanstack/react-router";
 import { CalendarSync } from "lucide-react";
 import { useRecurringTickets, type RecurringTicket } from "@/api/queries";
@@ -8,12 +9,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { HelpLink } from "@/help/HelpLink";
 import { formatDateTime } from "@/lib/dates";
 import { describeRecurrence } from "@/recurring/recurringModel";
+import { t } from "@/i18n/i18n";
 
 function LastRun({ recurring: r }: { recurring: RecurringTicket }) {
-  if (!r.lastRunAt) return <>Not yet</>;
+  if (!r.lastRunAt) return <>{t("Not yet")}</>;
   return (
     <>
-      {r.lastProblem ? <span className="text-destructive">{r.lastProblem}</span> : !r.lastTicket && "Created"}
+      {r.lastProblem ? <span className="text-destructive">{refusal(r.lastProblem)}</span> : !r.lastTicket && t("Created")}
       {r.lastTicket && (
         <Link to="/work-items/$id" params={{ id: r.lastTicket.id }} className="block text-primary underline-offset-4 hover:underline">
           {r.lastTicket.number}
@@ -31,12 +33,12 @@ export function RecurringTicketsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <PageTitle>
-            Recurring tickets <HelpLink topic="recurringTickets" />
+            {t("Recurring tickets")} <HelpLink topic="recurringTickets" />
           </PageTitle>
-          <p className="text-sm text-muted-foreground">Tickets created again and again, such as monthly checks.</p>
+          <p className="text-sm text-muted-foreground">{t("Tickets created again and again, such as monthly checks.")}</p>
         </div>
         <Link to="/recurring-tickets/new" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          New recurring ticket
+          {t("New recurring ticket")}
         </Link>
       </div>
       {recurring.isPending ? (
@@ -44,16 +46,16 @@ export function RecurringTicketsPage() {
       ) : recurring.isError ? (
         <ErrorMessage onRetry={() => void recurring.refetch()}>{recurring.error.message}</ErrorMessage>
       ) : recurring.data.length === 0 ? (
-        <EmptyState icon={CalendarSync}>No recurring tickets yet.</EmptyState>
+        <EmptyState icon={CalendarSync}>{t("No recurring tickets yet.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Repeats</TableHead>
-              <TableHead>Team</TableHead>
-              <TableHead>Next</TableHead>
-              <TableHead>Last</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Repeats")}</TableHead>
+              <TableHead>{t("Team")}</TableHead>
+              <TableHead>{t("Next|run")}</TableHead>
+              <TableHead>{t("Last|run")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -69,7 +71,7 @@ export function RecurringTicketsPage() {
                   <span className="block text-xs text-muted-foreground">{r.recurrence.timeZone}</span>
                 </TableCell>
                 <TableCell>{r.assignmentGroup?.name ?? "—"}</TableCell>
-                <TableCell>{r.nextRunAt ? formatDateTime(r.nextRunAt) : <Badge>{r.isEnabled ? "Over" : "Off"}</Badge>}</TableCell>
+                <TableCell>{r.nextRunAt ? formatDateTime(r.nextRunAt) : <Badge>{r.isEnabled ? t("Over") : t("Off")}</Badge>}</TableCell>
                 <TableCell>
                   <LastRun recurring={r} />
                 </TableCell>
