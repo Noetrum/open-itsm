@@ -1,5 +1,6 @@
 import type { SaveValueList, ValueList } from "@/api/configuration";
 import { isValueKey, valueKeyFromLabel, valueKeyRule } from "./keys";
+import { t } from "@/i18n/i18n";
 
 export const listLimits = { name: 100, description: 1000, label: 100, values: 500 } as const;
 
@@ -56,20 +57,20 @@ export interface ListInput {
 /** The request, or messages by path (`name`, `items`, `items[2].label`), as the server names them. */
 export function buildList({ name, description, rows, isStatusList }: ListInput): { list: SaveValueList } | { errors: Record<string, string> } {
   const errors: Record<string, string> = {};
-  if (name.trim() === "") errors.name = "Enter a name.";
-  if (rows.length === 0) errors.items = "Add at least one value.";
+  if (name.trim() === "") errors.name = t("Enter a name.");
+  if (rows.length === 0) errors.items = t("Add at least one value.");
   const keys = new Set<string>();
   const labels = new Set<string>();
   rows.forEach((row, i) => {
     const key = rowKey(row);
     const label = row.label.trim();
-    if (label === "") errors[`items[${i}].label`] = "Enter a label.";
-    else if (labels.has(`${row.parentKey ?? ""}\n${label.toUpperCase()}`)) errors[`items[${i}].label`] = "Another value has this label.";
+    if (label === "") errors[`items[${i}].label`] = t("Enter a label.");
+    else if (labels.has(`${row.parentKey ?? ""}\n${label.toUpperCase()}`)) errors[`items[${i}].label`] = t("Another value has this label.");
     if (label !== "" || row.keyFixed) {
       if (!isValueKey(key)) errors[`items[${i}].key`] = valueKeyRule;
-      else if (keys.has(key)) errors[`items[${i}].key`] = "Another value has this key.";
+      else if (keys.has(key)) errors[`items[${i}].key`] = t("Another value has this key.");
     }
-    if (isStatusList && row.stateCategory === null) errors[`items[${i}].stateCategory`] = "Choose a state.";
+    if (isStatusList && row.stateCategory === null) errors[`items[${i}].stateCategory`] = t("Choose a state.");
     keys.add(key);
     labels.add(`${row.parentKey ?? ""}\n${label.toUpperCase()}`);
   });

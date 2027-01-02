@@ -10,6 +10,7 @@ import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { buttonVariants } from "@/components/ui/button";
+import { shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 const families: readonly TypeSummary["family"][] = ["WorkItem", "ConfigurationItem", "Record"];
@@ -22,15 +23,15 @@ export function TypesPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <PageTitle>
-            Types and fields <HelpLink topic="types" />
+            {t("Types and fields")} <HelpLink topic="types" />
           </PageTitle>
           <p className="text-sm text-muted-foreground">
-            What tickets and configuration items look like. A type has the fields of the type it&apos;s derived from, plus its own.
+            {t("What tickets and configuration items look like. A type has the fields of the type it's derived from, plus its own.")}
           </p>
         </div>
         {canManage && (
           <Link to="/types/new" className={linkButton}>
-            New type
+            {t("New type")}
           </Link>
         )}
       </div>
@@ -48,10 +49,10 @@ export function TypesPage() {
               <Table aria-label={familyLabels[family]}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Key</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Kind</TableHead>
+                    <TableHead>{t("Type")}</TableHead>
+                    <TableHead>{t("Key")}</TableHead>
+                    <TableHead>{t("Description")}</TableHead>
+                    <TableHead>{t("Kind")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -59,15 +60,15 @@ export function TypesPage() {
                     <TableRow key={type.key}>
                       <TableCell style={{ paddingLeft: `${0.75 + depth * 1.5}rem` }}>
                         <Link to="/types/$key" params={{ key: type.key }} className="font-medium underline-offset-4 hover:underline">
-                          {type.name}
+                          {shipped(type.name)}
                         </Link>
                       </TableCell>
                       <TableCell className="font-mono text-xs">{type.key}</TableCell>
-                      <TableCell>{type.description ?? "—"}</TableCell>
+                      <TableCell>{type.description ? shipped(type.description) : "—"}</TableCell>
                       <TableCell>
                         <span className="flex flex-wrap gap-1">
-                          <Badge tone={type.isCore ? "neutral" : "accent"}>{type.isCore ? "Built in" : "Yours"}</Badge>
-                          {type.isAbstract && <Badge>Groups others</Badge>}
+                          <Badge tone={type.isCore ? "neutral" : "accent"}>{type.isCore ? t("Built in") : t("Yours")}</Badge>
+                          {type.isAbstract && <Badge>{t("Groups others")}</Badge>}
                         </span>
                       </TableCell>
                     </TableRow>

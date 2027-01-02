@@ -11,6 +11,8 @@ import { PackagePicker } from "@/metadataPackages/PackagePicker";
 import { entriesOf, refusedEntries, selectFrom } from "@/metadataPackages/packageSelection";
 import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
+import { plural, t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 const everything = (pkg: ConfigurationPackage): ReadonlySet<string> => new Set(entriesOf(pkg).map((entry) => entry.id));
 
@@ -18,6 +20,14 @@ const outcomeStyles: Record<string, string> = {
   Conflict: "text-destructive",
   Invalid: "text-destructive",
   Unchanged: "text-muted-foreground",
+};
+
+const countLabels: Readonly<Record<MetadataImportResult["items"][number]["outcome"], (count: number) => string>> = {
+  Created: (count) => plural(count, "{count} will be added", "{count} will be added"),
+  Updated: (count) => plural(count, "{count} will be changed", "{count} will be changed"),
+  Unchanged: (count) => plural(count, "{count} already the same", "{count} already the same"),
+  Conflict: (count) => plural(count, "{count} differs here; not overwritten", "{count} differs here; not overwritten"),
+  Invalid: (count) => plural(count, "{count} invalid", "{count} invalid"),
 };
 
 function errorText(error: unknown): string | undefined {
@@ -38,8 +48,8 @@ function download(pkg: ConfigurationPackage) {
 
 function Summary({ result }: { result: MetadataImportResult }) {
   const counts = countOutcomes(result);
-  const parts = (["Created", "Updated", "Unchanged", "Conflict", "Invalid"] as const).filter((o) => counts[o] > 0).map((o) => `${counts[o]} ${outcomeLabels[o].toLowerCase()}`);
-  return <span className="text-sm text-muted-foreground">{parts.join(" · ") || "The package is empty."}</span>;
+  const parts = (["Created", "Updated", "Unchanged", "Conflict", "Invalid"] as const).filter((o) => counts[o] > 0).map((o) => countLabels[o](counts[o]));
+  return <span className="text-sm text-muted-foreground">{parts.join(" · ") || t("The package is empty.")}</span>;
 }
 
 /**
@@ -71,7 +81,7 @@ export function MetadataPackagePage() {
       setExported(all);
       setToExport(everything(all));
     } catch (error) {
-      setExportError(errorText(error) ?? "The export failed.");
+      setExportError(errorText(error) ?? t("The export failed."));
     } finally {
       setExporting(false);
     }
@@ -91,7 +101,7 @@ export function MetadataPackagePage() {
     check.reset();
     save.reset();
     if (file.size > maxPackageBytes) {
-      setProblem("The file is larger than 5 MB.");
+      setProblem(t("The file is larger than 5 MB."));
       return;
     }
     const parsed = parsePackage(await file.text());
@@ -121,34 +131,33 @@ export function MetadataPackagePage() {
   return (
     <section className="mx-auto grid max-w-5xl gap-4">
       <div>
-        <PageTitle>Configuration package <HelpLink topic="metadataPackage" /></PageTitle>
+        <PageTitle>{t("Configuration package")} <HelpLink topic="metadataPackage" /></PageTitle>
         <p className="text-sm text-muted-foreground">
-          Copy configuration from one environment to another, such as from test to production: value lists, types with their fields, rules and lifecycles, SLAs,
-          approval policies, catalog items, commands and automation rules.
+          {t("Copy configuration from one environment to another, such as from test to production: value lists, types with their fields, rules and lifecycles, SLAs, approval policies, catalog items, commands and automation rules.")}
         </p>
       </div>
 
       <Card className="grid gap-2">
-        <CardTitle>Export</CardTitle>
-        <p className="text-sm text-muted-foreground">Choose what to include and download it as a JSON file. It holds only what you can manage. Groups, people and webhooks are named by key, email address and name.</p>
+        <CardTitle>{t("Export")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t("Choose what to include and download it as a JSON file. It holds only what you can manage. Groups, people and webhooks are named by key, email address and name.")}</p>
         <div>
           <Button variant="outline" disabled={exporting} onClick={() => void runExport()}>
-            {exporting ? "Loading…" : exported ? "Load again" : "Choose what to export"}
+            {exporting ? t("Loading…") : exported ? t("Load again") : t("Choose what to export")}
           </Button>
         </div>
         {exported && (
           <>
-            <PackagePicker pkg={exported} chosen={toExport} onChange={setToExport} missingNote="These have to exist already where you import the package." />
+            <PackagePicker pkg={exported} chosen={toExport} onChange={setToExport} missingNote={t("These have to exist already where you import the package.")} />
             <div>
               <Button disabled={toExport.size === 0} onClick={() => download(selectFrom(exported, toExport))}>
-                Download package
+                {t("Download package")}
               </Button>
             </div>
           </>
         )}
         {leftOut.length > 0 && (
           <p role="status" className="text-sm">
-            Not listed: {leftOut.join(", ")}. You don&apos;t have permission to manage them.
+            {t("Not listed: {sections}. You don't have permission to manage them.", { sections: leftOut.join(", ") })}
           </p>
         )}
         {exportError && (
@@ -159,22 +168,20 @@ export function MetadataPackagePage() {
       </Card>
 
       <Card className="grid gap-2">
-        <CardTitle>Import</CardTitle>
+        <CardTitle>{t("Import")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          The package is checked first and nothing changes until you import it. Imports only add: new entries, and new values and labels on existing lists. If
-          anything else you select differs here, nothing is imported. Groups, people and webhooks the package names must already exist here.
+          {t("The package is checked first and nothing changes until you import it. Imports only add: new entries, and new values and labels on existing lists. If anything else you select differs here, nothing is imported. Groups, people and webhooks the package names must already exist here.")}
         </p>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={update} onChange={(e) => changeMode(e.target.checked)} />
           <span>
-            Update existing definitions
+            {t("Update existing definitions")}
             <span className="block text-xs text-muted-foreground">
-              Entries that differ here take the package&apos;s version, including whether they are active. Nothing is deleted, and types and fields still can&apos;t
-              change.
+              {t("Entries that differ here take the package's version, including whether they are active. Nothing is deleted, and types and fields still can't change.")}
             </span>
           </span>
         </label>
-        <Label htmlFor="package-file">Package file</Label>
+        <Label htmlFor="package-file">{t("Package file")}</Label>
         <input
           id="package-file"
           type="file"
@@ -201,7 +208,7 @@ export function MetadataPackagePage() {
       )}
       {pkg && !done && entriesOf(pkg).length > 0 && (
         <Card className="grid gap-2">
-          <CardTitle>What to import</CardTitle>
+          <CardTitle>{t("What to import")}</CardTitle>
           <PackagePicker
             pkg={pkg}
             chosen={toImport}
@@ -211,41 +218,41 @@ export function MetadataPackagePage() {
               setIsStale(true);
               save.reset();
             }}
-            missingNote="Unless these are already here, the check will refuse what uses them."
+            missingNote={t("Unless these are already here, the check will refuse what uses them.")}
           />
           <div className="flex flex-wrap gap-2">
             {isStale && (
               <Button disabled={toImport.size === 0} onClick={() => runCheck(pkg, toImport, update)}>
-                Check selection
+                {t("Check selection")}
               </Button>
             )}
             {canLeaveOut && !isStale && (
               <Button variant="outline" onClick={() => runCheck(pkg, new Set([...toImport].filter((id) => !refused.has(id))), update)}>
-                Leave out what can&apos;t be imported
+                {t("Leave out what can't be imported")}
               </Button>
             )}
           </div>
         </Card>
       )}
-      {check.isPending && <p className="text-sm text-muted-foreground">Checking…</p>}
+      {check.isPending && <p className="text-sm text-muted-foreground">{t("Checking…")}</p>}
 
       {report && !isStale && (
         <>
           {done ? (
             <p role="status" className="text-sm">
-              {done.applied ? "Imported." : "Nothing was imported: something changed since the check. Choose the file again."} <Summary result={done} />
+              {done.applied ? t("Imported.") : t("Nothing was imported: something changed since the check. Choose the file again.")} <Summary result={done} />
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
               {canApply(report) ? (
                 <Button disabled={save.isPending || !pkg} onClick={() => pkg && save.mutate({ pkg: selectFrom(pkg, toImport), dryRun: false, update })}>
-                  {save.isPending ? "Importing…" : "Import"}
+                  {save.isPending ? t("Importing…") : t("Import")}
                 </Button>
               ) : (
                 <p role="alert" className="text-sm">
                   {countOutcomes(report).Conflict + countOutcomes(report).Invalid > 0
-                    ? "This package can't be imported. Fix the entries marked below, or leave them out."
-                    : "Everything you selected is already here."}
+                    ? t("This package can't be imported. Fix the entries marked below, or leave them out.")
+                    : t("Everything you selected is already here.")}
                 </p>
               )}
               <Summary result={report} />
@@ -254,9 +261,9 @@ export function MetadataPackagePage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>What</TableHead>
-                <TableHead>Key</TableHead>
-                <TableHead>Result</TableHead>
+                <TableHead>{t("What")}</TableHead>
+                <TableHead>{t("Key")}</TableHead>
+                <TableHead>{t("Result")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -268,10 +275,10 @@ export function MetadataPackagePage() {
                     <code className="text-xs">{item.key}</code>
                   </TableCell>
                   <TableCell className={outcomeStyles[item.outcome]}>
-                    {done?.applied && item.outcome === "Created" ? "Added" : done?.applied && item.outcome === "Updated" ? "Changed" : outcomeLabels[item.outcome]}
+                    {done?.applied && item.outcome === "Created" ? t("Added") : done?.applied && item.outcome === "Updated" ? t("Changed") : outcomeLabels[item.outcome]}
                     {item.messages.map((m) => (
                       <span key={m} className="block text-xs">
-                        {m}
+                        {refusal(m)}
                       </span>
                     ))}
                   </TableCell>

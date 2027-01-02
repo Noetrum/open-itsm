@@ -10,9 +10,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FieldError } from "@/forms/FieldError";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
-import { stateCategories } from "@/routes/filters";
+import { stateCategories, stateName } from "@/routes/filters";
 import { isKey, keyRule } from "./keys";
 import { buildList, listLimits, move, newRow, rowKey, toRows, type StateCategory, type ValueRow } from "./listModel";
+import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
   existing?: ValueList;
@@ -51,15 +52,15 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
 
   return (
     <form className="grid gap-4" noValidate onSubmit={submit}>
-      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
-        <FormRow id={`${id}-name`} label="Name" required message={messages.name}>
+      <FormSection title={t("Basics")} icon={FileText} className="sm:grid-cols-2">
+        <FormRow id={`${id}-name`} label={t("Name")} required message={messages.name}>
           <Input id={`${id}-name`} value={name} maxLength={listLimits.name} {...invalidProps(`${id}-name`, messages.name)} onChange={(e) => setName(e.target.value)} />
         </FormRow>
-        <FormRow id={`${id}-key`} label="Key" required hint={existing ? undefined : "Fields refer to the list by this key."} message={keyMessage}>
+        <FormRow id={`${id}-key`} label={t("Key")} required hint={existing ? undefined : t("Fields refer to the list by this key.")} message={keyMessage}>
           <Input id={`${id}-key`} value={key} disabled={existing !== undefined} className="font-mono" {...invalidProps(`${id}-key`, keyMessage)} onChange={(e) => setTypedKey(e.target.value)} />
         </FormRow>
         <div className="sm:col-span-2">
-          <FormRow id={`${id}-description`} label="Description" message={messages.description}>
+          <FormRow id={`${id}-description`} label={t("Description")} message={messages.description}>
             <Textarea
               id={`${id}-description`}
               className="min-h-16"
@@ -74,24 +75,23 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={isStatusList} disabled={usedByLifecycle} onChange={(e) => setIsStatusList(e.target.checked)} />
-        These values are statuses, for use in a lifecycle
+        {t("These values are statuses, for use in a lifecycle")}
       </label>
 
-      <FormSection title="Values" icon={List}>
+      <FormSection title={t("Values")} icon={List}>
         <p className="text-xs text-muted-foreground">
-          Forms offer them in this order. A value&apos;s key is stored on records, so it&apos;s permanent once saved: rename a value by changing its label, and retire one you no longer want by
-          unticking Active.
+          {t("Forms offer them in this order. A value's key is stored on records, so it's permanent once saved: rename a value by changing its label, and retire one you no longer want by unticking Active.")}
         </p>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Label</TableHead>
-              <TableHead>Key</TableHead>
-              {parent && <TableHead>Belongs to</TableHead>}
-              {isStatusList && <TableHead>State</TableHead>}
-              <TableHead>Active</TableHead>
+              <TableHead>{t("Label")}</TableHead>
+              <TableHead>{t("Key")}</TableHead>
+              {parent && <TableHead>{t("Belongs to")}</TableHead>}
+              {isStatusList && <TableHead>{t("State")}</TableHead>}
+              <TableHead>{t("Active|value")}</TableHead>
               <TableHead>
-                <span className="sr-only">Order and removal</span>
+                <span className="sr-only">{t("Order and removal")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -107,7 +107,7 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
                 <TableRow key={row.id}>
                   <TableCell className="min-w-44 align-top">
                     <Input
-                      aria-label={`Value ${n} label`}
+                      aria-label={t("Value {n} label", { n })}
                       value={row.label}
                       maxLength={listLimits.label}
                       {...invalidProps(`${at}-label`, labelError)}
@@ -120,7 +120,7 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
                       <span className="inline-block py-2 font-mono text-xs">{row.key}</span>
                     ) : (
                       <Input
-                        aria-label={`Value ${n} key`}
+                        aria-label={t("Value {n} key", { n })}
                         className="font-mono"
                         value={rowKey(row)}
                         {...invalidProps(`${at}-key`, valueKeyError)}
@@ -132,16 +132,16 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
                   {parent && (
                     <TableCell className="min-w-40 align-top">
                       <Select
-                        aria-label={`Value ${n} belongs to`}
+                        aria-label={t("Value {n} belongs to", { n })}
                         value={row.parentKey ?? ""}
                         {...invalidProps(`${at}-parent`, parentError)}
                         onChange={(e) => update(row.id, { parentKey: e.target.value || null })}
                       >
-                        <option value="">Any</option>
-                        {row.parentKey && !parent.values.some((v) => v.key === row.parentKey) && <option value={row.parentKey}>{row.parentKey} (no longer exists)</option>}
+                        <option value="">{t("Any")}</option>
+                        {row.parentKey && !parent.values.some((v) => v.key === row.parentKey) && <option value={row.parentKey}>{t("{key} (no longer exists)", { key: row.parentKey })}</option>}
                         {parent.values.map((v) => (
                           <option key={v.key} value={v.key}>
-                            {v.isActive ? v.label : `${v.label} (retired)`}
+                            {v.isActive ? shipped(v.label) : t("{label} (retired)", { label: shipped(v.label) })}
                           </option>
                         ))}
                       </Select>
@@ -151,16 +151,16 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
                   {isStatusList && (
                     <TableCell className="min-w-32 align-top">
                       <Select
-                        aria-label={`Value ${n} state`}
+                        aria-label={t("Value {n} state", { n })}
                         value={row.stateCategory ?? ""}
                         disabled={usedByLifecycle && row.saved}
                         {...invalidProps(`${at}-state`, stateError)}
                         onChange={(e) => update(row.id, { stateCategory: (e.target.value || null) as StateCategory | null })}
                       >
-                        <option value="">Choose…</option>
+                        <option value="">{t("Choose…")}</option>
                         {stateCategories.map((c) => (
                           <option key={c} value={c}>
-                            {c}
+                            {stateName(c)}
                           </option>
                         ))}
                       </Select>
@@ -168,18 +168,18 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
                     </TableCell>
                   )}
                   <TableCell className="align-top">
-                    <input type="checkbox" className="mt-2.5" aria-label={`Value ${n} active`} checked={row.isActive} onChange={(e) => update(row.id, { isActive: e.target.checked })} />
+                    <input type="checkbox" className="mt-2.5" aria-label={t("Value {n} active", { n })} checked={row.isActive} onChange={(e) => update(row.id, { isActive: e.target.checked })} />
                   </TableCell>
                   <TableCell className="text-right align-top whitespace-nowrap">
-                    <Button size="sm" variant="ghost" disabled={i === 0} aria-label={`Move value ${n} up`} onClick={() => setRows(move(rows, i, -1))}>
+                    <Button size="sm" variant="ghost" disabled={i === 0} aria-label={t("Move value {n} up", { n })} onClick={() => setRows(move(rows, i, -1))}>
                       ↑
                     </Button>
-                    <Button size="sm" variant="ghost" disabled={i === rows.length - 1} aria-label={`Move value ${n} down`} onClick={() => setRows(move(rows, i, 1))}>
+                    <Button size="sm" variant="ghost" disabled={i === rows.length - 1} aria-label={t("Move value {n} down", { n })} onClick={() => setRows(move(rows, i, 1))}>
                       ↓
                     </Button>
                     {!row.saved && (
-                      <Button size="sm" variant="ghost" aria-label={`Remove value ${n}`} onClick={() => setRows(rows.filter((r) => r.id !== row.id))}>
-                        Remove
+                      <Button size="sm" variant="ghost" aria-label={t("Remove value {n}", { n })} onClick={() => setRows(rows.filter((r) => r.id !== row.id))}>
+                        {t("Remove")}
                       </Button>
                     )}
                   </TableCell>
@@ -189,7 +189,7 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
           </TableBody>
         </Table>
         {usedByLifecycle && isStatusList && (
-          <p className="text-xs text-muted-foreground">A lifecycle uses these statuses, so a saved status keeps its state. To change it, add a new status and retire the old one.</p>
+          <p className="text-xs text-muted-foreground">{t("A lifecycle uses these statuses, so a saved status keeps its state. To change it, add a new status and retire the old one.")}</p>
         )}
         {messages.items && (
           <p role="alert" className="text-sm text-destructive">
@@ -198,14 +198,14 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
         )}
         <div>
           <Button size="sm" variant="outline" disabled={rows.length >= listLimits.values} onClick={() => setRows([...rows, newRow(rows)])}>
-            Add value
+            {t("Add value")}
           </Button>
         </div>
       </FormSection>
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : existing ? "Save list" : "Create list"}
+          {submitting ? t("Saving…") : existing ? t("Save list") : t("Create list")}
         </Button>
       </FormActions>
     </form>

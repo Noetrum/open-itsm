@@ -9,6 +9,7 @@ import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { isKey, keyRule } from "./keys";
 import { saveError } from "./saveError";
+import { t } from "@/i18n/i18n";
 
 /** Changes a list's key. Fields and lifecycles that use it follow; records hold the values' keys, so they don't change. */
 export function RenameListForm({ list, etag, onClose }: { list: ValueList; etag: string | undefined; onClose: () => void }) {
@@ -31,11 +32,11 @@ export function RenameListForm({ list, etag, onClose }: { list: ValueList; etag:
           if (isKey(key)) rename.mutate({ key: list.key, newKey: key, etag }, { onSuccess: (renamed) => void navigate({ to: "/lists/$key", params: { key: renamed.key }, replace: true }) });
         }}
       >
-        <CardTitle>Change the key</CardTitle>
+        <CardTitle>{t("Change the key")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Fields and lifecycles that use this list move with it, and records don&apos;t change. Integrations and configuration packages that name the old key have to be updated. Save other changes to the list first.
+          {t("Fields and lifecycles that use this list move with it, and records don't change. Integrations and configuration packages that name the old key have to be updated. Save other changes to the list first.")}
         </p>
-        <FormRow id={`${id}-key`} label="New key" required message={message}>
+        <FormRow id={`${id}-key`} label={t("New key")} required message={message}>
           <Input id={`${id}-key`} className="font-mono" value={key} {...invalidProps(`${id}-key`, message)} onChange={(e) => setKey(e.target.value)} />
         </FormRow>
         {general && (
@@ -45,10 +46,10 @@ export function RenameListForm({ list, etag, onClose }: { list: ValueList; etag:
         )}
         <div className="flex gap-2">
           <Button type="submit" disabled={rename.isPending || key === list.key}>
-            {rename.isPending ? "Changing…" : "Change key"}
+            {rename.isPending ? t("Changing…") : t("Change key")}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </form>

@@ -27,9 +27,11 @@ The translation is being built in parts. So far it covers:
 - the dashboard, and the reports and dashboards people put together, with their export and import
 - the **Process** administration pages: automation, commands, automatic assignment, recurring tickets, service levels, approval policies,
   announcements and the service catalog
+- the **Data** administration pages and **Packages**: types with their fields, rules and lifecycles, value lists, list columns and
+  configuration packages
 - what the server says on these pages when it refuses something, such as why a ticket can't be resolved yet
 
-The other administration pages, under **Data** and **System**, are still in English, apart from parts they share with tickets. So are people, groups
+The other administration pages, under **System**, are still in English, apart from parts they share with tickets. So are people, groups
 and the CMDB's own administration: CSV import, identification rules and source precedence. Refusals met only there are in English too, as are
 the names of built-in roles,
 and so is what's wrong with a filter written by hand as JSON Logic. The API itself always answers in English: the web app translates what it
@@ -44,3 +46,6 @@ The Spanish, German and French texts haven't been checked by a fluent speaker ye
 Types, statuses, categories, ITIL fields and the fields of configuration items have names that you can change. The ones Noetrum ships with, such as "In progress", are
 shown translated on tickets, configuration items and their lists, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
 articles and announcements are also shown as written, so write them in the language most of your people read.
+
+The page where you edit a value list has its name and values in the boxes as they're stored, in English for the ones Noetrum ships with.
+Changing one there replaces it in every language.

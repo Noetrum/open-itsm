@@ -1,5 +1,6 @@
 import type { TypeSummary } from "@/api/configuration";
 import { familyLabels, typeTree } from "./typeModel";
+import { shipped } from "@/i18n/i18n";
 
 /** Every type as `<option>`s, grouped by family and indented under the type each is derived from. */
 export function TypeOptions({ types }: { types: readonly TypeSummary[] }) {
@@ -10,7 +11,7 @@ export function TypeOptions({ types }: { types: readonly TypeSummary[] }) {
         {rows.map(({ type, depth }) => (
           <option key={type.key} value={type.key}>
             {"\u00a0\u00a0".repeat(depth)}
-            {type.name}
+            {shipped(type.name)}
           </option>
         ))}
       </optgroup>

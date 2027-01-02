@@ -14,6 +14,7 @@ import { saveError } from "./saveError";
 import { TransitionsTable } from "./TransitionsTable";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { rich, shipped, t } from "@/i18n/i18n";
 
 const link = "underline underline-offset-4";
 
@@ -45,7 +46,7 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
         <CardTitle>
-          Lifecycle <HelpLink topic="lifecycles" />
+          {t("Lifecycle")} <HelpLink topic="lifecycles" />
         </CardTitle>
         {canManage && !editing && (
           <div className="flex gap-2">
@@ -55,12 +56,12 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
                 variant="destructive-outline"
                 disabled={remove.isPending}
                 onClick={async () => {
-                  if (await confirmAction({ title: `Remove ${type.name}'s own lifecycle?`, description: "It then follows the type it's derived from. Records in a status that lifecycle doesn't have can be moved to any of its statuses.", action: "Remove lifecycle" })) {
+                  if (await confirmAction({ title: t("Remove {name}'s own lifecycle?", { name: shipped(type.name) }), description: t("It then follows the type it's derived from. Records in a status that lifecycle doesn't have can be moved to any of its statuses."), action: t("Remove lifecycle") })) {
                     remove.mutate({ etag });
                   }
                 }}
               >
-                Remove
+                {t("Remove")}
               </Button>
             )}
             <Button
@@ -70,7 +71,7 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
                 setEditing(true);
               }}
             >
-              {isOwn ? "Edit lifecycle" : "Give it its own lifecycle"}
+              {isOwn ? t("Edit lifecycle") : t("Give it its own lifecycle")}
             </Button>
           </div>
         )}
@@ -82,17 +83,17 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
       )}
       <p className="text-sm text-muted-foreground">
         {isOwn ? (
-          "Types derived from this one follow it too, unless they have their own."
+          t("Types derived from this one follow it too, unless they have their own.")
         ) : current.isCore ? (
-          "Follows the lifecycle that comes with Noetrum."
+          t("Follows the lifecycle that comes with Noetrum.")
         ) : (
-          <>
-            Follows the lifecycle of{" "}
-            <Link to="/types/$key" params={{ key: current.declaredOn }} className={link}>
-              {typeName(current.declaredOn)}
-            </Link>
-            .
-          </>
+          rich("Follows the lifecycle of {type}.", {
+            type: (
+              <Link to="/types/$key" params={{ key: current.declaredOn }} className={link}>
+                {typeName(current.declaredOn)}
+              </Link>
+            ),
+          })
         )}
       </p>
       {editing ? (
@@ -111,11 +112,14 @@ export function LifecycleSection({ type }: { type: ResolvedType }) {
       ) : (
         <>
           <p className="text-sm">
-            Statuses from{" "}
-            <Link to="/lists/$key" params={{ key: current.statusListKey }} className={link}>
-              {lists.data?.find((l) => l.key === current.statusListKey)?.name ?? current.statusListKey}
-            </Link>
-            . New records start as <strong className="font-medium">{current.statuses.find((s) => s.key === current.initialStatus)?.label ?? current.initialStatus}</strong>.
+            {rich("Statuses from {list}. New records start as {status}.", {
+              list: (
+                <Link to="/lists/$key" params={{ key: current.statusListKey }} className={link}>
+                  {shipped(lists.data?.find((l) => l.key === current.statusListKey)?.name ?? current.statusListKey)}
+                </Link>
+              ),
+              status: <strong className="font-medium">{shipped(current.statuses.find((s) => s.key === current.initialStatus)?.label ?? current.initialStatus)}</strong>,
+            })}
           </p>
           <TransitionsTable statuses={current.statuses} transitions={current.transitions} />
         </>

@@ -18,6 +18,8 @@ import { EditTypeForm, TypeForm } from "@/configuration/TypeForm";
 import { useTypeName } from "@/workItems/useTypeNames";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { rich, shipped, t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 const link = "underline underline-offset-4";
 
@@ -28,7 +30,7 @@ export function NewTypePage({ parentKey }: { parentKey?: string }) {
   const general = saveError(create.error, "type");
   return (
     <section className="mx-auto grid max-w-3xl gap-4">
-      <PageTitle>New type</PageTitle>
+      <PageTitle>{t("New type")}</PageTitle>
       {general && (
         <p role="alert" className="text-sm text-destructive">
           {general}
@@ -58,10 +60,10 @@ function Warnings({ warnings }: { warnings: ResolvedType["warnings"] }) {
   if (warnings.length === 0) return null;
   return (
     <div className="grid gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-      <CardTitle>Worth checking</CardTitle>
+      <CardTitle>{t("Worth checking")}</CardTitle>
       <ul className="list-disc pl-5">
         {warnings.map((w, i) => (
-          <li key={i}>{w.message}</li>
+          <li key={i}>{refusal(w.message)}</li>
         ))}
       </ul>
     </div>
@@ -133,10 +135,10 @@ function Fields({ type }: { type: ResolvedType }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
-        <CardTitle>Fields</CardTitle>
+        <CardTitle>{t("Fields")}</CardTitle>
         {canManage && open === undefined && (
           <Button size="sm" onClick={() => setOpen(true)}>
-            Add field
+            {t("Add field")}
           </Button>
         )}
       </div>
@@ -186,28 +188,31 @@ export function TypePage({ typeKey }: { typeKey: string }) {
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-1">
           <PageTitle>
-            {current.name}
-            <Badge tone={current.isCore ? "neutral" : "accent"}>{current.isCore ? "Built in" : "Yours"}</Badge>
-            {current.isAbstract && <Badge>Groups others</Badge>}
+            {shipped(current.name)}
+            <Badge tone={current.isCore ? "neutral" : "accent"}>{current.isCore ? t("Built in") : t("Yours")}</Badge>
+            {current.isAbstract && <Badge>{t("Groups others")}</Badge>}
           </PageTitle>
           <p className="font-mono text-xs text-muted-foreground">{current.key}</p>
-          {current.description && <p className="text-sm">{current.description}</p>}
+          {current.description && <p className="text-sm">{shipped(current.description)}</p>}
           {current.parentKey && (
             <p className="text-sm text-muted-foreground">
-              Derived from{" "}
-              <Link to="/types/$key" params={{ key: current.parentKey }} className={link}>
-                {typeName(current.parentKey)}
-              </Link>
+              {rich("Derived from {type}", {
+                type: (
+                  <Link to="/types/$key" params={{ key: current.parentKey }} className={link}>
+                    {typeName(current.parentKey)}
+                  </Link>
+                ),
+              })}
             </p>
           )}
           {derived.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              Types derived from it:{" "}
+              {t("Types derived from it:")}{" "}
               {derived.map((t, i) => (
                 <span key={t.key}>
                   {i > 0 && ", "}
                   <Link to="/types/$key" params={{ key: t.key }} className={link}>
-                    {t.name}
+                    {shipped(t.name)}
                   </Link>
                 </span>
               ))}
@@ -218,11 +223,11 @@ export function TypePage({ typeKey }: { typeKey: string }) {
           <div className="flex shrink-0 gap-2">
             {!current.isCore && !editing && (
               <Button variant="outline" onClick={() => setEditing(true)}>
-                Edit
+                {t("Edit")}
               </Button>
             )}
             <Link to="/types/new" search={{ parent: current.key }} className={buttonVariants({ variant: "outline" })}>
-              Derive a type
+              {t("Derive a type")}
             </Link>
           </div>
         )}

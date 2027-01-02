@@ -7,6 +7,7 @@ import { ErrorMessage, Loading } from "@/components/ui/states";
 import { HelpLink } from "@/help/HelpLink";
 import { ColumnsPanel } from "@/listColumns/ColumnsMenu";
 import { ciColumns, shownColumns, workItemColumns, type ListColumnSet } from "@/listColumns/listColumns";
+import { t } from "@/i18n/i18n";
 
 /** Which columns each list shows people who haven't chosen their own. */
 export function ListColumnsPage() {
@@ -15,9 +16,9 @@ export function ListColumnsPage() {
     <section className="mx-auto grid max-w-3xl gap-4">
       <div>
         <PageTitle>
-          List columns <HelpLink topic="listColumns" />
+          {t("List columns")} <HelpLink topic="listColumns" />
         </PageTitle>
-        <p className="text-sm text-muted-foreground">What the lists show everyone who hasn&apos;t chosen their own columns. People can still change theirs with Columns above a list.</p>
+        <p className="text-sm text-muted-foreground">{t("What the lists show everyone who hasn't chosen their own columns. People can still change theirs with Columns above a list.")}</p>
       </div>
       {columns.isError ? (
         <ErrorMessage onRetry={() => void columns.refetch()}>{columns.error.message}</ErrorMessage>
@@ -25,8 +26,8 @@ export function ListColumnsPage() {
         <Loading />
       ) : (
         <>
-          <DefaultColumns title="Work items" list="WorkItems" family="WorkItem" set={workItemColumns} saved={columns.data.defaults.workItems} />
-          <DefaultColumns title="Configuration items" list="ConfigurationItems" family="ConfigurationItem" set={ciColumns} saved={columns.data.defaults.configurationItems} />
+          <DefaultColumns title={t("Work items")} list="WorkItems" family="WorkItem" set={workItemColumns} saved={columns.data.defaults.workItems} />
+          <DefaultColumns title={t("Configuration items")} list="ConfigurationItems" family="ConfigurationItem" set={ciColumns} saved={columns.data.defaults.configurationItems} />
         </>
       )}
     </section>
@@ -58,18 +59,18 @@ function DefaultColumns({ title, list, family, set, saved }: DefaultColumnsProps
         set={set}
         columns={columns}
         typeKeys={(types.data ?? []).filter((t) => t.family === family).map((t) => t.key)}
-        hint="Offers the fields of every type. A field that an item's type doesn't have shows as —."
-        resetLabel="Use the standard columns"
+        hint={t("Offers the fields of every type. A field that an item's type doesn't have shows as —.")}
+        resetLabel={t("Use the standard columns")}
         onChange={setDraft}
         error={save.error?.message}
       />
       <div className="flex gap-2">
         <Button disabled={!changed || save.isPending} onClick={() => save.mutate({ list, columns: chosen }, { onSuccess: () => setDraft(undefined) })}>
-          Save for everyone
+          {t("Save for everyone")}
         </Button>
         {changed && (
           <Button variant="ghost" onClick={() => setDraft(undefined)}>
-            Cancel
+            {t("Cancel")}
           </Button>
         )}
       </div>

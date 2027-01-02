@@ -140,6 +140,13 @@ describe("a refusal", () => {
     expect(refusal("The condition failed: our own words")).toBe("Die Bedingung ist fehlgeschlagen: our own words");
   });
 
+  it("names what uses a list, what differs in a package and a kind of rule in the same language", () => {
+    expect(refusal("Value list 'site' is in use by field incident.site, lifecycle of incident.")).toBe("Die Werteliste „site“ wird verwendet: Feld incident.site, Lebenszyklus von incident.");
+    expect(refusal("Changes: description, label of phone, new value fax.")).toBe("Änderungen: description, Bezeichnung von phone, neuer Wert fax.");
+    expect(refusal("kind: Rule 'vip' is inherited as a ReadOnly rule; an override must have the same kind.")).toBe("kind: Die Regel „vip“ wird mit der Art „Schreibgeschützt“ geerbt; eine Abweichung muss von derselben Art sein.");
+    expect(refusal("The lifecycle of 'incident' uses this list: The initial status 'new' is inactive.")).toBe("Der Lebenszyklus von „incident“ verwendet diese Liste: Der Anfangsstatus „Neu“ ist nicht aktiv.");
+  });
+
   it("stays as it is when it isn't the server's own", () => {
     for (const text of ["Ask the service desk before you choose this.", "constructor", "Our own words. Title is required.", ""]) expect(refusal(text)).toBe(text);
   });

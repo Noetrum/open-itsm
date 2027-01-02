@@ -1,4 +1,5 @@
 import type { SetLifecycle, ValueList } from "@/api/configuration";
+import { shipped, t } from "@/i18n/i18n";
 
 export type Status = Pick<ValueList["values"][number], "key" | "label" | "isActive" | "stateCategory">;
 /** Status key to the statuses it may move to. */
@@ -16,9 +17,9 @@ export function toggleTransition(transitions: Transitions, from: string, to: str
 
 /** What's wrong with a lifecycle, by the server's field names. */
 export function lifecycleErrors(listKey: string, statuses: readonly Status[], initialStatus: string): Record<string, string> {
-  if (listKey === "") return { statusListKey: "Choose a list." };
-  if (statuses.some((s) => !s.stateCategory)) return { statusListKey: "Every value of this list needs a state before it can be used as statuses." };
-  if (!startable(statuses).some((s) => s.key === initialStatus)) return { initialStatus: "Choose the status new records start in." };
+  if (listKey === "") return { statusListKey: t("Choose a list.") };
+  if (statuses.some((s) => !s.stateCategory)) return { statusListKey: t("Every value of this list needs a state before it can be used as statuses.") };
+  if (!startable(statuses).some((s) => s.key === initialStatus)) return { initialStatus: t("Choose the status new records start in.") };
   return {};
 }
 
@@ -29,8 +30,8 @@ export function lifecycleAdvice(statuses: readonly Status[], initialStatus: stri
   const reached = new Set([initialStatus]);
   // Appending to a set while iterating visits what was added.
   for (const from of reached) for (const to of transitions[from] ?? []) if (byKey.get(to)?.isActive) reached.add(to);
-  const advice = statuses.filter((s) => s.isActive && !reached.has(s.key)).map((s) => `Nothing leads to ${s.label}, so records can never get there.`);
-  if (![...reached].some((k) => finished(byKey.get(k)))) advice.push("No resolved or closed status can be reached, so records can never be finished.");
+  const advice = statuses.filter((s) => s.isActive && !reached.has(s.key)).map((s) => t("Nothing leads to {status}, so records can never get there.", { status: shipped(s.label) }));
+  if (![...reached].some((k) => finished(byKey.get(k)))) advice.push(t("No resolved or closed status can be reached, so records can never be finished."));
   return advice;
 }
 
