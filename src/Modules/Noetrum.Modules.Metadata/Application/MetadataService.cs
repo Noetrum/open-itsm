@@ -102,12 +102,13 @@ public sealed partial class MetadataService(
             return MetadataError.NotFound($"Type '{typeKey}' does not exist.");
         }
 
-        if (Invalid(
+        if (Invalid([
                 ValidateKey(request.Key, "key"),
                 ValidateText(request.Label, "label", 100, required: true),
                 ValidateText(request.Description, "description", 1000, required: false),
                 ValidateFieldShape(request, hierarchy),
-                ValidateCondition(request.RequiredWhen, "requiredWhen")) is { } invalid)
+                ValidateCondition(request.RequiredWhen, "requiredWhen"),
+                .. Translations.Check(request.Translations, request.Options)]) is { } invalid)
         {
             return invalid;
         }
@@ -134,6 +135,7 @@ public sealed partial class MetadataService(
             MaxLength = request.MaxLength,
             IsIndexed = request.IsIndexed,
             SortOrder = request.SortOrder,
+            Translations = Translations.ToStored(request.Translations),
         };
 
         return MetadataResult.Success(field);
@@ -245,11 +247,12 @@ public sealed partial class MetadataService(
         var whole = new AddFieldRequest(
             field.Key, request.Label, field.FieldType, request.Description, request.IsRequired, request.RequiredWhen, request.Options, field.ReferenceTypeKey,
             request.MaxLength, request.IsIndexed, request.SortOrder, field.ListKey);
-        if (Invalid(
+        if (Invalid([
                 ValidateText(request.Label, "label", 100, required: true),
                 ValidateText(request.Description, "description", 1000, required: false),
                 ValidateFieldShape(whole, hierarchy),
-                ValidateCondition(request.RequiredWhen, "requiredWhen")) is { } invalid)
+                ValidateCondition(request.RequiredWhen, "requiredWhen"),
+                .. Translations.Check(request.Translations, request.Options)]) is { } invalid)
         {
             return invalid;
         }
@@ -273,6 +276,11 @@ public sealed partial class MetadataService(
         field.MaxLength = request.MaxLength;
         field.IsIndexed = request.IsIndexed;
         field.SortOrder = request.SortOrder;
+        if (request.Translations is not null)
+        {
+            field.Translations = Translations.ToStored(request.Translations);
+        }
+
         return null;
     }
 

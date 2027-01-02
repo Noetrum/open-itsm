@@ -92,6 +92,10 @@ namespace Noetrum.Migrations.SqlServer.Metadata.Migrations
                         .HasColumnType("int")
                         .HasColumnName("sort_order");
 
+                    b.Property<string>("Translations")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("translations");
+
                     b.Property<string>("TypeKey")
                         .IsRequired()
                         .HasMaxLength(63)
@@ -482,6 +486,10 @@ namespace Noetrum.Migrations.SqlServer.Metadata.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)")
                         .HasColumnName("state_category");
+
+                    b.Property<string>("Translations")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("translations");
 
                     b.HasKey("Id")
                         .HasName("pk_value_list_items");

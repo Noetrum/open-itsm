@@ -48,5 +48,21 @@ Types, statuses, categories, ITIL fields and the fields of configuration items h
 shown translated on tickets, configuration items and their lists, in the portal and in notifications. Once you rename one, everyone sees the name as you wrote it. Names you add, catalog items, knowledge
 articles and announcements are also shown as written, so write them in the language most of your people read.
 
+Your own fields, and the values of your value lists, can have [translations](#translating-your-fields) instead.
+
 The page where you edit a value list has its name and values in the boxes as they're stored, in English for the ones Noetrum ships with.
 Changing one there replaces it in every language.
+
+## Translating your fields
+
+The form of a field you added to a type (**Admin → Types**) and the page of a value list (**Admin → Value lists**) have a **Translations** section. Choose a language
+and write what its speakers should see: the field's label, help text and options, or the label of each value. The number behind each language says how many texts are done. You need
+`metadata.manage`, as for the rest of the form.
+
+- Where a translation is empty, people see Noetrum's own translation if it has one, and otherwise the text as written. You can write your labels in any language and add the others, English included.
+- A translation you write replaces the one Noetrum ships with, for example for an incident category.
+- Changing a label leaves its translations as they are, so check them too.
+- Translations are used throughout the web app: forms, tickets, configuration items, lists and the history of changes. People see a changed one the next time they load the app, or within a few minutes.
+- They aren't used in emails and other notifications, report results and CSV files, messages about what's wrong with a value, or the API, which also returns the translations.
+- Statuses, service catalog categories and the built-in fields themselves can't be translated here.
+- [Packages](configuration.md#moving-configuration-between-environments) carry translations to another environment.

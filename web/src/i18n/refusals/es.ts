@@ -721,4 +721,6 @@ export const es = {
   "Setting '{key}' does not exist.": "El ajuste «{key}» no existe.",
   "Enter a whole number from {min} to {max}.": "Escriba un número entero de {min} a {max}.",
   "This request already succeeded. Its response held a secret, which is shown only once and isn't stored. If you didn't receive it, revoke or rotate it and use a new Idempotency-Key.": "Esta petición ya se completó. Su respuesta contenía un secreto, que solo se muestra una vez y no se guarda. Si no lo recibió, revóquelo o renuévelo y vuelva a intentarlo.",
+  "translations of {key}": "traducciones de {key}",
+  "'{option}' isn't one of the field's options.": "'{option}' no es una de las opciones del campo.",
 };

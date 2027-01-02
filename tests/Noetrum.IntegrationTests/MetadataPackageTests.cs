@@ -307,4 +307,42 @@ public sealed class MetadataPackageTests : IClassFixture<PostgresFixture>, IDisp
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.GetAsync("/api/v1/metadata/package")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Agent.PostAsync("/api/v1/metadata/package/import", new { formatVersion = 1 })).StatusCode);
     }
+
+    [Fact]
+    public async Task Translations_travel_with_a_package_and_one_without_them_leaves_them_alone()
+    {
+        _postgres.SkipIfUnavailable();
+        var (package, list, _, type) = await RekeyedPackageAsync();
+        var without = package.DeepClone().AsObject();
+        JsonObject Impact(JsonObject from) => from["types"]![0]!["fields"]!.AsArray().Single(f => (string?)f!["key"] == "impact")!.AsObject();
+        JsonObject Network(JsonObject from) => from["valueLists"]!.AsArray().Single(l => (string?)l!["key"] == list)!["items"]![0]!.AsObject();
+        Impact(package)["translations"] = JsonNode.Parse("""{"de": {"label": "Auswirkung", "options": {"low": "gering"}}}""");
+        Network(package)["translations"] = JsonNode.Parse("""{"de": "Netzwerk"}""");
+        Assert.True((await ImportAsync(package)).Result.Applied);
+
+        async Task AssertGermanAsync(string label, string option, string value)
+        {
+            var fields = (await ConfigAdmin.GetJsonAsync<ResolvedTypeDto>($"/api/v1/types/{type}")).Fields;
+            var impact = fields.Single(f => f.Key == "impact");
+            Assert.Equal(label, impact.Translations!["de"].Label);
+            Assert.Equal(option, impact.Choices.Single(c => c.Key == "low").Translations!["de"]);
+            Assert.Equal(value, fields.Single(f => f.Key == "area").Choices.Single(c => c.Key == "net").Translations!["de"]);
+        }
+
+        await AssertGermanAsync("Auswirkung", "gering", "Netzwerk");
+        Assert.All((await ImportAsync(package)).Result.Items, i => Assert.Equal(PackageOutcome.Unchanged, i.Outcome));
+        Assert.All((await ImportAsync(without, mode: "Update")).Result.Items, i => Assert.Equal(PackageOutcome.Unchanged, i.Outcome));
+        await AssertGermanAsync("Auswirkung", "gering", "Netzwerk");
+
+        // The next export has them, and a changed one is a difference like any other.
+        var exported = await ConfigAdmin.GetJsonAsync<JsonObject>("/api/v1/metadata/package");
+        var exportedType = exported["types"]!.AsArray().Single(t => (string?)t!["key"] == type)!;
+        Assert.Equal("Auswirkung", (string?)exportedType["fields"]!.AsArray().Single(f => (string?)f!["key"] == "impact")!["translations"]!["de"]!["label"]);
+        Impact(package)["translations"]!["de"]!["label"] = "Folgen";
+        Network(package)["translations"]!["de"] = "Netz";
+        var refused = (await ImportAsync(package)).Result;
+        Assert.Contains("translations", Assert.Single(refused.Items, i => i.Outcome == PackageOutcome.Conflict).Messages[0], StringComparison.Ordinal);
+        Assert.True((await ImportAsync(package, mode: "Update")).Result.Applied);
+        await AssertGermanAsync("Folgen", "gering", "Netz");
+    }
 }

@@ -137,6 +137,10 @@ public sealed partial class ValueListService(
                 existing.IsActive = item.IsActive;
                 existing.StateCategory = item.StateCategory;
                 existing.ParentKey = item.ParentKey;
+                if (item.Translations is not null)
+                {
+                    existing.Translations = Translations.ToStored(item.Translations);
+                }
             }
             else
             {
@@ -347,6 +351,7 @@ public sealed partial class ValueListService(
             checks.Add(ValidateText(item?.Label, $"items[{i}].label", MaxLabelLength, required: true));
             checks.Add(Disallowed(item?.StateCategory is { } category && !Enum.IsDefined(category), $"items[{i}].stateCategory", "Unknown state category."));
             checks.Add(item?.ParentKey is null ? null : ValidateValueKey(item.ParentKey, $"items[{i}].parentKey"));
+            checks.AddRange(Translations.Check(item?.Translations, $"items[{i}]"));
         }
 
         if (Invalid([.. checks]) is { } invalid)
@@ -414,6 +419,7 @@ public sealed partial class ValueListService(
             IsActive = item.IsActive,
             StateCategory = item.StateCategory,
             ParentKey = item.ParentKey,
+            Translations = Translations.ToStored(item.Translations),
         };
 
     private Guid NewId() => OrderedIds.Next(timeProvider.GetUtcNow());

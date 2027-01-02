@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FieldDefinition, TypeSummary } from "@/api/configuration";
 import { valueKeyFromLabel } from "./keys";
 import { buildList, move, newRow, toRows, type ValueRow } from "./listModel";
+import { noTexts } from "./translations";
 import { buildField, recordConditionFields, toFieldInput, typeTree, type FieldInputValues } from "./typeModel";
 
 const row = (id: number, change: Partial<ValueRow>): ValueRow => ({ ...newRow([]), id, ...change });
@@ -17,7 +18,7 @@ describe("valueKeyFromLabel", () => {
 });
 
 describe("buildList", () => {
-  const input = { name: "Sites", description: "", isStatusList: false };
+  const input = { name: "Sites", description: "", isStatusList: false, isTranslatable: true };
 
   it("sends values in order, with keys made from labels unless typed", () => {
     const rows = [row(0, { label: "Head office" }), row(1, { label: "Depot", key: "d-1", keyFixed: true, isActive: false })];
@@ -26,8 +27,8 @@ describe("buildList", () => {
         name: "Sites",
         description: null,
         items: [
-          { key: "head_office", label: "Head office", sortOrder: null, isActive: true, stateCategory: null, parentKey: null },
-          { key: "d-1", label: "Depot", sortOrder: null, isActive: false, stateCategory: null, parentKey: null },
+          { key: "head_office", label: "Head office", sortOrder: null, isActive: true, stateCategory: null, parentKey: null, translations: {} },
+          { key: "d-1", label: "Depot", sortOrder: null, isActive: false, stateCategory: null, parentKey: null, translations: {} },
         ],
       },
     });
@@ -81,7 +82,7 @@ describe("typeTree", () => {
 
 describe("buildField", () => {
   const input: FieldInputValues = {
-    key: "site", label: "Site", type: "Text", description: "", requirement: "never", requiredWhen: null, conditionValid: true, listKey: "", options: "", referenceTypeKey: "", maxLength: "", isIndexed: false, sortOrder: "0",
+    key: "site", label: "Site", type: "Text", description: "", requirement: "never", requiredWhen: null, conditionValid: true, listKey: "", options: "", referenceTypeKey: "", maxLength: "", isIndexed: false, sortOrder: "0", translations: noTexts,
   };
 
   it("sends only what suits the type of field", () => {

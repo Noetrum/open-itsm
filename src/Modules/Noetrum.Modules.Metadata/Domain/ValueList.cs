@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Noetrum.SharedKernel.Auditing;
 using Noetrum.SharedKernel.Domain;
 
@@ -54,6 +55,9 @@ public sealed class ValueListItem
     public string Key { get; private init; }
 
     public string Label { get; set; }
+
+    /// <summary>Language to the label in it, e.g. <c>{"de": "Hoch"}</c>; null without translations.</summary>
+    public JsonObject? Translations { get; set; }
 
     public int SortOrder { get; set; }
 

@@ -223,6 +223,10 @@ or lifecycles at it.
 A choice field takes its values from a list (`listKey`) or from inline `options`. A record can keep a
 deactivated value it already has, but can't choose one.
 
+Fields and values can have `translations`, by language (`en`, `es`, `de`, `fr`): `{"de": {"label": "Standort", "description": "...",
+"options": {"hq": "Zentrale"}}}` on a field, `{"de": "Zentrale"}` on a value. The web app shows them; the API's own texts stay as
+written. In an update, leaving `translations` out keeps the saved ones and `{}` removes them.
+
 `POST /api/v1/lists/{key}/rename` with `{"key": "new_key"}` (and the list's ETag in `If-Match`) changes
 an admin-defined list's key. Fields and lifecycles that use the list move with it; records store value
 keys, not list keys, so they don't change. Lists behind built-in fields keep their keys.

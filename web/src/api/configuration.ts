@@ -140,6 +140,7 @@ export function useUpdateField(typeKey: string) {
             maxLength: field.maxLength,
             isIndexed: field.isIndexed,
             sortOrder: field.sortOrder,
+            translations: field.translations,
           },
         }),
       ),

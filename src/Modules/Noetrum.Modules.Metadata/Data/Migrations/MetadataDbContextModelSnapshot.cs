@@ -88,6 +88,10 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
+                    b.Property<string>("Translations")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("translations");
+
                     b.Property<string>("TypeKey")
                         .IsRequired()
                         .HasMaxLength(63)
@@ -454,6 +458,10 @@ namespace Noetrum.Modules.Metadata.Data.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("state_category");
+
+                    b.Property<string>("Translations")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("translations");
 
                     b.HasKey("Id")
                         .HasName("pk_value_list_items");

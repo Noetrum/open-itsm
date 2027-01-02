@@ -3,6 +3,7 @@ import type { AddFieldRequest, FieldDefinition, FieldType, TypeSummary } from "@
 import { builderFields, type BuilderField } from "@/automation/conditionModel";
 import { ciFields } from "@/workItems/fieldCatalog";
 import { isKey, keyRule } from "./keys";
+import { toFieldTexts, toFieldTranslations, type FieldTexts } from "./translations";
 import { locale, shipped, t } from "@/i18n/i18n";
 
 export const typeLimits = { name: 100, description: 1000 } as const;
@@ -75,6 +76,7 @@ export interface FieldInputValues {
   maxLength: string;
   isIndexed: boolean;
   sortOrder: string;
+  translations: FieldTexts;
 }
 
 /** The longest text the server takes when a field has no limit of its own (RecordValidator). */
@@ -95,7 +97,12 @@ export const toFieldInput = (field: FieldDefinition): FieldInputValues => ({
   maxLength: field.maxLength ? String(field.maxLength) : "",
   isIndexed: field.isIndexed,
   sortOrder: String(field.sortOrder),
+  translations: toFieldTexts(field.translations),
 });
+
+/** The options typed in the form, one per line. */
+export const typedOptions = (input: Pick<FieldInputValues, "type" | "listKey" | "options">): string[] =>
+  isChoice(input.type) && input.listKey === "" ? input.options.split("\n").map((o) => o.trim()).filter(Boolean) : [];
 
 /**
  * The request, or messages by the server's field names. A saved field may only change in ways that keep the values
@@ -105,7 +112,7 @@ export function buildField(input: FieldInputValues, saved?: FieldDefinition): { 
   const errors: Record<string, string> = {};
   if (input.label.trim() === "") errors.label = t("Enter a label.");
   if (!isKey(input.key)) errors.key = keyRule;
-  const options = input.options.split("\n").map((o) => o.trim()).filter(Boolean);
+  const options = typedOptions(input);
   if (isChoice(input.type) && input.listKey === "") {
     if (options.length === 0) errors.options = t("Enter at least one option.");
     else if (options.length > fieldLimits.options) errors.options = t("Enter at most {max} options.", { max: fieldLimits.options });
@@ -130,12 +137,13 @@ export function buildField(input: FieldInputValues, saved?: FieldDefinition): { 
     else if (input.requiredWhen === null) errors.requiredWhen = t("Add a condition, or choose another option.");
   }
   if (Object.keys(errors).length > 0) return { errors };
+  const description = input.description.trim();
   return {
     request: {
       key: input.key,
       label: input.label.trim(),
       type: input.type,
-      description: input.description.trim() || null,
+      description: description || null,
       isRequired: input.requirement === "always",
       requiredWhen: input.requirement === "when" ? input.requiredWhen : null,
       options: isChoice(input.type) && input.listKey === "" ? options : null,
@@ -144,6 +152,8 @@ export function buildField(input: FieldInputValues, saved?: FieldDefinition): { 
       maxLength: isText(input.type) ? maxLength : null,
       isIndexed: input.isIndexed,
       sortOrder,
+      // Always sent, because leaving them out keeps the saved ones.
+      translations: toFieldTranslations(description ? input.translations : { ...input.translations, description: {} }, options),
     },
   };
 }

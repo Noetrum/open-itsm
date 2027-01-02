@@ -3998,6 +3998,9 @@ export interface components {
              */
             sortOrder: number;
             listKey?: null | string;
+            translations?: null | {
+                [key: string]: components["schemas"]["FieldTranslation"];
+            };
         };
         AddNoteRequest: {
             body: null | string;
@@ -4645,6 +4648,9 @@ export interface components {
             label: string;
             isActive: boolean;
             parentKey?: null | string;
+            translations?: null | {
+                [key: string]: string;
+            };
         };
         ChooseListColumnsRequest: {
             columns: null | string[];
@@ -5312,6 +5318,9 @@ export interface components {
             isIndexed: boolean;
             /** Format: int32 */
             sortOrder: number;
+            translations?: null | {
+                [key: string]: components["schemas"]["FieldTranslation"];
+            };
         };
         FieldDto: {
             key: string;
@@ -5328,6 +5337,9 @@ export interface components {
             isIndexed: boolean;
             listKey: null | string;
             choices: components["schemas"]["ChoiceDto"][];
+            translations?: null | {
+                [key: string]: components["schemas"]["FieldTranslation"];
+            };
         };
         FieldError: {
             path: string;
@@ -5339,6 +5351,13 @@ export interface components {
             /** Format: int32 */
             value: number;
             label: string;
+        };
+        FieldTranslation: {
+            label?: null | string;
+            description?: null | string;
+            options?: null | {
+                [key: string]: string;
+            };
         };
         /** @enum {unknown} */
         FieldType: "Text" | "LongText" | "WholeNumber" | "Number" | "Boolean" | "Date" | "DateTime" | "Choice" | "MultiChoice" | "Person" | "Group" | "Reference";
@@ -5620,6 +5639,9 @@ export interface components {
             isActive: boolean;
             stateCategory: null | components["schemas"]["StateCategory"];
             parentKey?: null | string;
+            translations?: null | {
+                [key: string]: string;
+            };
         };
         LogTimeRequest: {
             /** Format: int32 */
@@ -6880,6 +6902,9 @@ export interface components {
              * @default 0
              */
             sortOrder: number;
+            translations?: null | {
+                [key: string]: components["schemas"]["FieldTranslation"];
+            };
         };
         UpdateIntegrationClientRequest: {
             name: null | string;
@@ -7006,6 +7031,9 @@ export interface components {
             isActive: boolean;
             stateCategory?: null | components["schemas"]["StateCategory"];
             parentKey?: null | string;
+            translations?: null | {
+                [key: string]: string;
+            };
         };
         ValueListSummaryDto: {
             key: string;

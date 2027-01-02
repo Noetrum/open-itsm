@@ -61,6 +61,9 @@ text allowed can grow but not shrink. Making a field required doesn't touch exis
 next time someone saves it. Fields can't be removed, because records may hold values; hide them with a *show only when*
 rule instead.
 
+Under **Translations**, write the label, help text and options for people who use Noetrum in
+[another language](languages.md#translating-your-fields).
+
 Your types can be renamed and described with **Edit** too. What a type is derived from never changes.
 
 ## Value lists
@@ -74,6 +77,8 @@ the selected parent.
 Noetrum seeds lists for the built-in fields (incident and request categories and subcategories, channels,
 resolution codes, ...). Edit their values to match your organisation; the lists themselves can't be deleted while
 fields use them.
+
+Under **Translations**, write the values' labels for people who use Noetrum in [another language](languages.md#translating-your-fields).
 
 **Change key** on a list's page gives one of your lists another key, for example when an upgrade brings a built-in list with the same one.
 Fields and lifecycles that use the list move with it, and records don't change. Integrations and saved packages that name the old key have
@@ -207,6 +212,8 @@ Choose **Update existing definitions** when the target should match the package:
 the package's version, including whether they are active. Anything the package doesn't mention is never
 deleted. A difference in what a type is derived from or what a field holds still stops the import, because those can't
 change once created.
+
+Translations of fields and values go along. A package that has none for a field or value, such as one from an older version, leaves the ones already there.
 
 Packages name groups by key, people by email address and webhooks by name, because their ids differ between
 environments. Before importing:

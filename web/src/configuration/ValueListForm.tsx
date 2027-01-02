@@ -12,7 +12,8 @@ import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { stateCategories, stateName } from "@/routes/filters";
 import { isKey, keyRule } from "./keys";
-import { buildList, listLimits, move, newRow, rowKey, toRows, type StateCategory, type ValueRow } from "./listModel";
+import { buildList, listLimits, move, newRow, rowKey, toRows, translatesValues, type StateCategory, type ValueRow } from "./listModel";
+import { TranslationsSection } from "./TranslationsSection";
 import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
@@ -37,7 +38,8 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
 
   const usedByLifecycle = existing?.usedBy.some((u) => u.startsWith("lifecycle of ")) ?? false;
   const key = existing?.key ?? typedKey ?? keyFromLabel(name);
-  const built = buildList({ name, description, rows, isStatusList });
+  const isTranslatable = translatesValues(existing, isStatusList);
+  const built = buildList({ name, description, rows, isStatusList, isTranslatable });
   const keyError = isKey(key) ? undefined : keyRule;
   const messages: Readonly<Record<string, string>> = attempted && "errors" in built ? built.errors : serverErrors;
   const keyMessage = attempted && keyError ? keyError : serverErrors.key;
@@ -202,6 +204,15 @@ export function ValueListForm({ existing, parent, submitting, serverErrors, onSu
           </Button>
         </div>
       </FormSection>
+
+      {isTranslatable && (
+        <TranslationsSection
+          messages={messages}
+          texts={rows
+            .filter((row) => row.label.trim() !== "")
+            .map((row) => ({ id: row.id, label: row.label.trim(), maxLength: listLimits.label, texts: row.translations, onChange: (translations) => update(row.id, { translations }) }))}
+        />
+      )}
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
