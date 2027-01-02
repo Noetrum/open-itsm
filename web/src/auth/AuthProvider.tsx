@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { AuthContext, type AuthState } from "./authContext";
 import { safeReturnPath } from "./returnPath";
 import { hasSessionHint, setSessionHint } from "./sessionHint";
-import { callbackPath, getUserManager } from "./userManager";
+import { callbackPath, finishSignIn, getUserManager } from "./userManager";
 import { t } from "@/i18n/i18n";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -19,7 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function restore() {
       if (window.location.pathname === callbackPath) {
         try {
-          const user = await userManager.signinRedirectCallback();
+          const user = await finishSignIn();
           window.history.replaceState(null, "", safeReturnPath(user.state));
           setSessionHint(true);
           set({ status: "signedIn", user });
