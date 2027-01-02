@@ -79,6 +79,7 @@ export const RecurringTicketPage = page(() => import("./RecurringTicketPage"), "
 export const AnnouncementsPage = page(() => import("./AnnouncementsPage"), "AnnouncementsPage");
 export const AutomaticAssignmentPage = page(() => import("./AutomaticAssignmentPage"), "AutomaticAssignmentPage");
 export const ReportsPage = page(() => import("./ReportsPage"), "ReportsPage");
+export const ReportTransferPage = page(() => import("./ReportTransferPage"), "ReportTransferPage");
 export const NewReportPage = page(() => import("./ReportPage"), "NewReportPage");
 export const ReportPage = page(() => import("./ReportPage"), "ReportPage");
 export const NewDashboardPage = page(() => import("./SavedDashboardPage"), "NewDashboardPage");

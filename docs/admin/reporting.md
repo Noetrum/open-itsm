@@ -41,6 +41,26 @@ theirs with everyone who can see reports, or with some roles.
 - Private ones can be changed and deleted only by their owner; shared ones by anyone with `reports.share`. Everyone who sees a report can
   make a copy of it.
 
+### Moving reports between environments
+
+**Reports → Export and import** copies reports and dashboards, for example from a test environment to production, as a JSON file.
+
+**Export** asks how widely something has to be shared to be included: with everyone who can see reports, also with some roles, or everything you
+can see, with your own private ones. Other people's private ones are never included. A dashboard leaves out the reports that don't qualify, and
+the page says how many.
+
+The file has no figures, but **names, descriptions and conditions are in it as they are**. Conditions name teams by key. They name people by email address when
+you have `people.manage`, and otherwise by an id that means nothing in another environment.
+
+**Import** checks the file first and shows what would happen to each item. Untick what you don't want.
+
+- What you import is yours and private. With `reports.share` you can also choose **As in the file**. Roles that don't exist here are then left out, and
+  an item with none left becomes private.
+- Nothing that exists is changed. What you already have just the same is skipped, so importing a file twice is harmless. A changed report is
+  added next to the older one.
+- If anything you selected can't be added, such as a report about a team that doesn't exist here, nothing is imported.
+- Conditions that name people by email address can only be imported with `people.manage`.
+
 ## Reports in Excel and Power BI
 
 Noetrum has a read-only [OData](https://www.odata.org/) feed of work items, for your own reports in Excel, Power BI and other tools that

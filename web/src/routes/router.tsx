@@ -66,6 +66,7 @@ import {
   RecurringTicketsPage,
   ReportPage,
   ReportsPage,
+  ReportTransferPage,
   SavedDashboardPage,
   AutomaticAssignmentPage,
   NewSlaCalendarPage,
@@ -513,6 +514,8 @@ const automaticAssignmentRoute = createRoute({ getParentRoute: () => rootRoute, 
 
 const reportsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reports", component: ReportsPage });
 
+const reportTransferRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reports/transfer", component: ReportTransferPage });
+
 const newReportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reports/new", component: NewReportPage });
 
 const reportRoute = createRoute({
@@ -692,6 +695,7 @@ export const router = createRouter({
   newRecurringTicketRoute,
   reportsRoute,
   newReportRoute,
+  reportTransferRoute,
   reportRoute,
   newDashboardRoute,
   savedDashboardRoute,

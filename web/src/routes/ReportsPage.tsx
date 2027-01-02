@@ -43,6 +43,9 @@ export function ReportsPage() {
         description="Figures you choose yourself. Everyone sees them over only the tickets they can see."
         actions={
           <>
+            <Link to="/reports/transfer" className={buttonVariants({ variant: "outline" })}>
+              Export and import
+            </Link>
             <Link to="/dashboards/new" className={buttonVariants({ variant: "outline" })}>
               New dashboard
             </Link>

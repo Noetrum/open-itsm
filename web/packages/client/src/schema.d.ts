@@ -3929,6 +3929,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/saved-reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved reports and dashboards as one document without figures, to import elsewhere: those shared with everyone, with level=Roles also those shared with roles, and with level=All everything you can see. People in conditions are named by email address only for holders of people.manage. */
+        get: operations["ExportSavedReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-reports/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a document's reports and dashboards as your own: all of them or, if any is refused, none. Nothing is overwritten, and what you already have is skipped. They're private unless sharing=AsFile, which requires reports.share. With dryRun=true, only report what would happen. */
+        post: operations["ImportSavedReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6091,6 +6125,8 @@ export interface components {
         ReportEscalationFailureRequest: {
             problem: null | string;
         };
+        /** @enum {unknown} */
+        ReportExportLevel: "Everyone" | "Roles" | "All";
         ReportFigures: {
             /** Format: date */
             from: null | string;
@@ -6103,8 +6139,52 @@ export interface components {
             /** Format: int32 */
             leftOut: number;
         };
+        ReportFile: {
+            /** Format: int32 */
+            formatVersion: number;
+            reports: null | components["schemas"]["ReportFileReport"][];
+            dashboards: null | components["schemas"]["ReportFileDashboard"][];
+        };
+        ReportFileDashboard: {
+            key: string;
+            name: string;
+            description: null | string;
+            tiles: null | components["schemas"]["ReportFileTile"][];
+            sharing: null | components["schemas"]["ReportSharingDto"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            missingReports: number;
+        };
+        ReportFileReport: {
+            key: string;
+            name: string;
+            description: null | string;
+            definition: null | components["schemas"]["ReportDefinition"];
+            sharing: null | components["schemas"]["ReportSharingDto"];
+        };
+        ReportFileTile: {
+            report: string;
+            isWide: boolean;
+        };
         /** @enum {unknown} */
         ReportForm: "Bars" | "Lines" | "Number" | "Table" | "Columns" | "Pie";
+        ReportImportItem: {
+            kind: string;
+            key: string;
+            name: string;
+            outcome: components["schemas"]["PackageOutcome"];
+            sharing: components["schemas"]["ReportSharingDto"];
+            messages: string[];
+        };
+        ReportImportResult: {
+            applied: boolean;
+            dryRun: boolean;
+            items: components["schemas"]["ReportImportItem"][];
+        };
+        /** @enum {unknown} */
+        ReportImportSharing: "Private" | "AsFile";
         /** @enum {unknown} */
         ReportInterval: "Day" | "Week" | "Month";
         ReportIssueRequest: {
@@ -21040,6 +21120,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataImportResult"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportSavedReports: {
+        parameters: {
+            query?: {
+                level?: components["schemas"]["ReportExportLevel"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportFile"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportSavedReports: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+                sharing?: components["schemas"]["ReportImportSharing"];
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with `Idempotent-Replayed: true`; reusing a key for a different request returns 422. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportFile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportImportResult"];
                 };
             };
             /** @description An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...). */

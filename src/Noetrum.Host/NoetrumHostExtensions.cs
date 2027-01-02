@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Noetrum.Api.Conventions;
 using Noetrum.Api.Conventions.Idempotency;
 using Noetrum.Host.ConfigurationPackages;
+using Noetrum.Host.ReportFiles;
 using Noetrum.Modules.Access;
 using Noetrum.Modules.Audit;
 using Noetrum.Modules.Automation;
@@ -109,6 +110,7 @@ public static class NoetrumHostExtensions
         services.AddSettingsModule(configuration);
         services.AddSlaModule(configuration);
         services.AddConfigurationPackages();
+        services.AddReportFiles();
 
         return builder;
     }
@@ -168,6 +170,7 @@ public static class NoetrumHostExtensions
         api.MapSettingsEndpoints();
         api.MapSlaEndpoints();
         api.MapConfigurationPackageEndpoints();
+        api.MapReportFileEndpoints();
 
         return app;
     }

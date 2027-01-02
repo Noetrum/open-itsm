@@ -366,8 +366,8 @@ What people expect of a service desk from the first day, in the order planned.
 Each needs a design of its own before work starts, and the order isn't settled.
 
 - **Report and dashboard builder** (built): reports people put together, save and share, beyond the fixed dashboard. Anyone who
-  sees a dashboard can make it their home page. Next: export and import of reports, by how widely they're shared.
-- **Choosing what's in a configuration package**, on export and on import.
+  sees a dashboard can make it their home page. They can be exported and imported, by how widely they're shared.
+- **Choosing what's in a configuration package** (built), on export and on import.
 - **Visual workflow designer** for approvals, tasks and automation that don't fit a simple list of steps.
 - **CMDB impact map** (built): relationships drawn as a map, showing what an outage or a change affects.
 - **Release management** (built): releases that group changes, with their plan and state.

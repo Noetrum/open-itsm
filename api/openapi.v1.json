@@ -19118,6 +19118,146 @@
           }
         }
       }
+    },
+    "/api/v1/saved-reports/export": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Saved reports and dashboards as one document without figures, to import elsewhere: those shared with everyone, with level=Roles also those shared with roles, and with level=All everything you can see. People in conditions are named by email address only for holders of people.manage.",
+        "operationId": "ExportSavedReports",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "default": "Everyone",
+              "$ref": "#/components/schemas/ReportExportLevel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/saved-reports/import": {
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Add a document\u0027s reports and dashboards as your own: all of them or, if any is refused, none. Nothing is overwritten, and what you already have is skipped. They\u0027re private unless sharing=AsFile, which requires reports.share. With dryRun=true, only report what would happen.",
+        "operationId": "ImportSavedReports",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "sharing",
+            "in": "query",
+            "schema": {
+              "default": "Private",
+              "$ref": "#/components/schemas/ReportImportSharing"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry. Repeats with the same key and body within 24 hours return the original response with \u0060Idempotent-Replayed: true\u0060; reusing a key for a different request returns 422.",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportImportResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, described as RFC 9457 problem details (401, 403, 404, 409, 412, 428, ...).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -28013,6 +28153,13 @@
           }
         }
       },
+      "ReportExportLevel": {
+        "enum": [
+          "Everyone",
+          "Roles",
+          "All"
+        ]
+      },
       "ReportFigures": {
         "required": [
           "from",
@@ -28060,6 +28207,145 @@
           }
         }
       },
+      "ReportFile": {
+        "required": [
+          "formatVersion",
+          "reports",
+          "dashboards"
+        ],
+        "type": "object",
+        "properties": {
+          "formatVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reports": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReportFileReport"
+            }
+          },
+          "dashboards": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReportFileDashboard"
+            }
+          }
+        }
+      },
+      "ReportFileDashboard": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "tiles",
+          "sharing"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tiles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReportFileTile"
+            }
+          },
+          "sharing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportSharingDto"
+              }
+            ]
+          },
+          "missingReports": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "ReportFileReport": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "definition",
+          "sharing"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportDefinition"
+              }
+            ]
+          },
+          "sharing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportSharingDto"
+              }
+            ]
+          }
+        }
+      },
+      "ReportFileTile": {
+        "required": [
+          "report",
+          "isWide"
+        ],
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "string"
+          },
+          "isWide": {
+            "type": "boolean"
+          }
+        }
+      },
       "ReportForm": {
         "enum": [
           "Bars",
@@ -28068,6 +28354,68 @@
           "Table",
           "Columns",
           "Pie"
+        ]
+      },
+      "ReportImportItem": {
+        "required": [
+          "kind",
+          "key",
+          "name",
+          "outcome",
+          "sharing",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PackageOutcome"
+          },
+          "sharing": {
+            "$ref": "#/components/schemas/ReportSharingDto"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReportImportResult": {
+        "required": [
+          "applied",
+          "dryRun",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportImportItem"
+            }
+          }
+        }
+      },
+      "ReportImportSharing": {
+        "enum": [
+          "Private",
+          "AsFile"
         ]
       },
       "ReportInterval": {

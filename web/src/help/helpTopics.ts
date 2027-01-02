@@ -36,6 +36,7 @@ export const helpTopics = {
   settings: "installation.md#settings-changed-in-the-app",
   releases: "change-approval.md#releases",
   savedReports: "reporting.md#reports-and-dashboards-you-put-together",
+  reportTransfer: "reporting.md#moving-reports-between-environments",
   emailIntake: "email-and-alerts.md#intake-log",
 } as const;
 
