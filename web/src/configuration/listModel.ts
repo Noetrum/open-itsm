@@ -1,4 +1,5 @@
 import type { SaveValueList, ValueList } from "@/api/configuration";
+import { toTranslations, type Texts } from "./translations";
 import { isValueKey, valueKeyFromLabel, valueKeyRule } from "./keys";
 import { t } from "@/i18n/i18n";
 
@@ -19,6 +20,7 @@ export interface ValueRow {
   isActive: boolean;
   stateCategory: StateCategory | null;
   parentKey: string | null;
+  translations: Texts;
 }
 
 export const toRows = (list: ValueList | undefined): ValueRow[] =>
@@ -31,10 +33,11 @@ export const toRows = (list: ValueList | undefined): ValueRow[] =>
     isActive: v.isActive,
     stateCategory: v.stateCategory ?? null,
     parentKey: v.parentKey ?? null,
+    translations: v.translations ?? {},
   }));
 
 export function newRow(rows: readonly ValueRow[]): ValueRow {
-  return { id: Math.max(-1, ...rows.map((r) => r.id)) + 1, key: "", keyFixed: false, saved: false, label: "", isActive: true, stateCategory: null, parentKey: null };
+  return { id: Math.max(-1, ...rows.map((r) => r.id)) + 1, key: "", keyFixed: false, saved: false, label: "", isActive: true, stateCategory: null, parentKey: null, translations: {} };
 }
 
 export const rowKey = (row: ValueRow) => (row.keyFixed ? row.key : valueKeyFromLabel(row.label));
@@ -52,10 +55,15 @@ export interface ListInput {
   rows: readonly ValueRow[];
   /** The values are statuses, so each needs a state. */
   isStatusList: boolean;
+  /** Whether the form offers to translate the values. */
+  isTranslatable: boolean;
 }
 
+/** Statuses and catalog categories come from the server by name, so translations of them would have no effect. */
+export const translatesValues = (list: ValueList | undefined, isStatusList: boolean) => !isStatusList && list?.usedBy.includes("service catalog categories") !== true;
+
 /** The request, or messages by path (`name`, `items`, `items[2].label`), as the server names them. */
-export function buildList({ name, description, rows, isStatusList }: ListInput): { list: SaveValueList } | { errors: Record<string, string> } {
+export function buildList({ name, description, rows, isStatusList, isTranslatable }: ListInput): { list: SaveValueList } | { errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   if (name.trim() === "") errors.name = t("Enter a name.");
   if (rows.length === 0) errors.items = t("Add at least one value.");
@@ -87,6 +95,8 @@ export function buildList({ name, description, rows, isStatusList }: ListInput):
         isActive: row.isActive,
         stateCategory: isStatusList ? row.stateCategory : null,
         parentKey: row.parentKey,
+        // Left out, the server keeps what it has.
+        ...(isTranslatable && { translations: toTranslations(row.translations) }),
       })),
     },
   };

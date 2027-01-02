@@ -356,4 +356,75 @@ public sealed class ValueListAndLifecycleServiceTests : IAsyncDisposable
         Assert.Contains(create.Value!.Errors, e => e.Path == "ext.severity");
         Assert.True(keep.Value!.IsValid);
     }
+
+    private static Dictionary<string, string> Texts(string language, string text) => new() { [language] = text };
+
+    private async Task<VersionedField> ReadSizeAsync() => (await Metadata.GetFieldAsync(CoreTypes.Incident, "size", Ct))!;
+
+    [Fact]
+    public async Task Value_translations_are_kept_until_something_else_is_sent()
+    {
+        var created = await CreateListAsync("severities", Item("low", "Low") with { Translations = new Dictionary<string, string> { ["de"] = " Niedrig ", ["fr"] = " " } }, Item("high", "High"));
+        Assert.Equal(Texts("de", "Niedrig"), created.List.Values[0].Translations);
+        Assert.Null(created.List.Values[1].Translations);
+
+        var added = await Metadata.AddFieldAsync(CoreTypes.Incident, new AddFieldRequest("severity", "Severity", FieldType.Choice, ListKey: "severities"), Ct);
+        Assert.Equal(Texts("de", "Niedrig"), added.Value!.Fields.Single(f => f.Key == "severity").Choices[0].Translations);
+
+        var kept = await Lists.UpdateAsync("severities", new UpdateValueListRequest("Severities", null, [Item("low", "Lowest"), Item("high", "High")]), ETag(created.Version), Ct);
+        Assert.Equal(Texts("de", "Niedrig"), kept.Value!.List.Values[0].Translations);
+
+        var cleared = await Lists.UpdateAsync(
+            "severities", new UpdateValueListRequest("Severities", null, [Item("low", "Lowest") with { Translations = new Dictionary<string, string>() }, Item("high", "High")]), ETag(kept.Value.Version), Ct);
+        Assert.Null(cleared.Value!.List.Values[0].Translations);
+    }
+
+    [Fact]
+    public async Task Value_translations_need_a_language_the_app_has_and_text_that_fits()
+    {
+        var unknown = await Lists.CreateAsync(new CreateValueListRequest("a_list", "A", null, [Item("low") with { Translations = Texts("nl", "Laag") }]), Ct);
+        var tooLong = await Lists.CreateAsync(new CreateValueListRequest("a_list", "A", null, [Item("low") with { Translations = Texts("de", new string('x', 101)) }]), Ct);
+
+        Assert.Equal(["items[0].translations"], unknown.Error!.Errors.Keys);
+        Assert.Equal(["items[0].translations"], tooLong.Error!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Field_translations_are_kept_until_something_else_is_sent()
+    {
+        var german = new FieldTranslation(" Größe ", " ", new Dictionary<string, string> { ["s"] = "klein", ["m"] = "" });
+        var added = await Metadata.AddFieldAsync(
+            CoreTypes.Incident,
+            new AddFieldRequest("size", "Size", FieldType.Choice, Options: ["s", "m"], Translations: new Dictionary<string, FieldTranslation> { ["de"] = german, ["fr"] = new() }),
+            Ct);
+
+        var field = added.Value!.Fields.Single(f => f.Key == "size");
+        Assert.Equal(["de"], field.Translations!.Keys);
+        Assert.Equal(("Größe", null), (field.Translations["de"].Label, field.Translations["de"].Description));
+        Assert.Equal(Texts("s", "klein"), field.Translations["de"].Options);
+        Assert.Equal(Texts("de", "klein"), field.Choices[0].Translations);
+        Assert.Null(field.Choices[1].Translations);
+
+        var update = new UpdateFieldRequest("Size", Options: ["s", "m"]);
+        Assert.True((await Metadata.UpdateFieldAsync(CoreTypes.Incident, "size", update, ETag((await ReadSizeAsync()).Version), Ct)).IsSuccess);
+        Assert.Equal("Größe", (await ReadSizeAsync()).Field.Translations!["de"].Label);
+
+        var clear = update with { Translations = new Dictionary<string, FieldTranslation>() };
+        Assert.True((await Metadata.UpdateFieldAsync(CoreTypes.Incident, "size", clear, ETag((await ReadSizeAsync()).Version), Ct)).IsSuccess);
+        Assert.Null((await ReadSizeAsync()).Field.Translations);
+    }
+
+    [Fact]
+    public async Task Field_translations_are_checked_where_they_are_wrong()
+    {
+        async Task<IEnumerable<string>> ErrorsAsync(string language, FieldTranslation texts) => (await Metadata.AddFieldAsync(
+            CoreTypes.Incident,
+            new AddFieldRequest("size", "Size", FieldType.Choice, Options: ["s"], Translations: new Dictionary<string, FieldTranslation> { [language] = texts }),
+            Ct)).Error!.Errors.Keys;
+
+        Assert.Equal(["translations"], await ErrorsAsync("nl", new("Maat")));
+        Assert.Equal(["translations.de.label"], await ErrorsAsync("de", new(new string('x', 101))));
+        Assert.Equal(["translations.de.description"], await ErrorsAsync("de", new(Description: new string('x', 1001))));
+        Assert.Equal(["translations.de.options"], await ErrorsAsync("de", new(Options: Texts("xl", "sehr groß"))));
+    }
 }

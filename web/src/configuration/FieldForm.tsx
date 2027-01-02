@@ -11,8 +11,10 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { FieldError } from "@/forms/FieldError";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
+import { noTexts, textsOf, type FieldTexts } from "./translations";
+import { TranslationsSection, type TranslatableText } from "./TranslationsSection";
 import { TypeOptions } from "./TypeOptions";
-import { buildField, fieldLimits, fieldTypeLabels, isChoice, isText, recordConditionFields, toFieldInput, type FieldInputValues, type Requirement } from "./typeModel";
+import { buildField, fieldLimits, fieldTypeLabels, isChoice, isText, recordConditionFields, toFieldInput, typedOptions, type FieldInputValues, type Requirement } from "./typeModel";
 import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
@@ -46,7 +48,30 @@ const blank: Omit<FieldInputValues, "key"> = {
   maxLength: "",
   isIndexed: false,
   sortOrder: "0",
+  translations: noTexts,
 };
+
+/** The texts of a field there are to translate, in the order of the form. */
+function translatable(input: typeof blank, onChange: (texts: FieldTexts) => void): TranslatableText[] {
+  const { translations } = input;
+  const label = input.label.trim();
+  const description = input.description.trim();
+  return [
+    ...(label ? [{ id: "label", label: t("Translated label"), original: label, maxLength: fieldLimits.label, texts: translations.label, onChange: (texts) => onChange({ ...translations, label: texts }) } satisfies TranslatableText] : []),
+    ...(description
+      ? [{ id: "description", label: t("Translated help text"), original: description, maxLength: fieldLimits.description, multiline: true, texts: translations.description, onChange: (texts) => onChange({ ...translations, description: texts }) } satisfies TranslatableText]
+      : []),
+    ...[...new Set(typedOptions(input))].map(
+      (option): TranslatableText => ({
+        id: `option-${option}`,
+        label: t("Option: {option}", { option }),
+        maxLength: fieldLimits.option,
+        texts: textsOf(translations.options, option),
+        onChange: (texts) => onChange({ ...translations, options: { ...translations.options, [option]: texts } }),
+      }),
+    ),
+  ];
+}
 
 /** Adds a field to a type, or changes one of its own. */
 export function FieldForm({ type, existing, types, lists, submitting, serverErrors, onSubmit, onCancel }: Props) {
@@ -159,6 +184,8 @@ export function FieldForm({ type, existing, types, lists, submitting, serverErro
           {t("People often look records up by this field")}
         </label>
       </div>
+
+      <TranslationsSection texts={translatable(input, (translations) => set({ translations }))} messages={messages} />
 
       <FormActions>
         <Button type="submit" disabled={submitting}>

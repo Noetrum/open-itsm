@@ -103,6 +103,34 @@ describe("ValueListForm", () => {
   });
 });
 
+describe("translations of a list's values", () => {
+  it("are written one language at a time, and sent with the list", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const values = list().values.map((v) => (v.key === "hq" ? { ...v, translations: { de: "Zentrale", fr: "Siège" } } : v));
+    render(<ValueListForm existing={list({ values })} submitting={false} serverErrors={{}} onSubmit={onSubmit} />);
+    const language = screen.getByRole("combobox", { name: "Language" });
+    expect(within(language).getAllByRole("option").map((o) => o.textContent)).toEqual(["English (0 of 2)", "Español (0 of 2)", "Deutsch (1 of 2)", "Français (1 of 2)"]);
+    expect(language).toHaveValue("de");
+    expect(screen.getByRole("textbox", { name: "Head office" })).toHaveValue("Zentrale");
+    await user.type(screen.getByRole("textbox", { name: "Depot" }), "Lager");
+    await user.selectOptions(language, "fr");
+    expect(screen.getByRole("textbox", { name: "Depot" })).toHaveValue("");
+    await user.clear(screen.getByRole("textbox", { name: "Head office" }));
+    await user.click(screen.getByRole("button", { name: "Save list" }));
+    expect(onSubmit).toHaveBeenCalledWith("sites", expect.objectContaining({
+      items: [expect.objectContaining({ key: "hq", translations: { de: "Zentrale" } }), expect.objectContaining({ key: "depot", translations: { de: "Lager" } })],
+    }));
+  });
+
+  it("aren't offered for statuses, and the server's objections to them show", () => {
+    const { rerender } = render(<ValueListForm existing={list()} submitting={false} serverErrors={{ "items[0].translations": "Too long." }} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Too long.");
+    rerender(<ValueListForm key="statuses" existing={list({ values: list().values.map((v) => ({ ...v, stateCategory: "New" as const })) })} submitting={false} serverErrors={{}} onSubmit={vi.fn()} />);
+    expect(screen.queryByRole("group", { name: "Translations" })).not.toBeInTheDocument();
+  });
+});
+
 describe("TypeForm", () => {
   it("makes the key from the name and starts from the type it was opened for", async () => {
     const user = userEvent.setup();
@@ -155,6 +183,19 @@ describe("TypePage", () => {
     await user.type(options, "{enter}c{enter}a");
     await user.click(form.getByRole("button", { name: "Save field" }));
     expect(state.updateField).toHaveBeenCalledWith({ field: expect.objectContaining({ key: "users", options: ["b", "c", "a"], isRequired: true, sortOrder: 3 }) as unknown, etag: '"4"' }, expect.anything());
+  });
+
+  it("translates the type's own field and its options", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<TypePage typeKey="outage" />);
+    await user.click(await screen.findByRole("button", { name: "Edit Users affected" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "fr");
+    await user.type(screen.getByRole("textbox", { name: "Translated label" }), "Utilisateurs touchés");
+    await user.type(screen.getByRole("textbox", { name: "Option: b" }), "bé");
+    expect(screen.queryByRole("textbox", { name: "Translated help text" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save field" }));
+    const [{ field }] = state.updateField.mock.calls[0] as [{ field: { translations: unknown } }];
+    expect(field.translations).toEqual({ fr: { label: "Utilisateurs touchés", options: { b: "bé" } } });
   });
 
   it("renames the type", async () => {

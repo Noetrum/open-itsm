@@ -51,6 +51,7 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             field.Property(f => f.Description).HasMaxLength(1000);
             field.Property(f => f.FieldType).HasConversion<string>().HasMaxLength(32);
             field.Property(f => f.RequiredWhen!).HasJsonbConversion();
+            field.Property(f => f.Translations!).HasJsonbConversion();
             field.Property(f => f.ReferenceTypeKey).HasMaxLength(63);
             field.Property(f => f.ListKey).HasMaxLength(63);
             field.Property(f => f.Version).IsRowVersion();
@@ -97,6 +98,7 @@ public sealed class MetadataDbContext(DbContextOptions<MetadataDbContext> option
             item.Property(i => i.Id).ValueGeneratedNever();
             item.Property(i => i.Key).HasMaxLength(63);
             item.Property(i => i.Label).HasMaxLength(100);
+            item.Property(i => i.Translations!).HasJsonbConversion();
             item.Property(i => i.StateCategory).HasConversion<string>().HasMaxLength(16);
             item.Property(i => i.ParentKey).HasMaxLength(63);
             item.HasIndex(i => new { i.ListId, i.Key }).IsUnique();

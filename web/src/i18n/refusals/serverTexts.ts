@@ -59,6 +59,7 @@ export const notCovered: readonly string[] = [
 
 /** In covered files, but only another client than this app can cause them, or they aren't refusals. */
 export const clients: readonly string[] = [
+  "Translations can be in en, es, de or fr.",
   "Provide grants or a role to clone from.",
   "Grants are required.",
   "Set exactly one of personId and groupId.",
@@ -293,4 +294,4 @@ export const introductions: readonly string[] = ["Action {} failed: {}", "The co
 export const fromAspNet: readonly string[] = ["Forbidden", "Unauthorized", "Not Found", "Bad Request", "Conflict", "Too Many Requests", "An error occurred while processing your request.", "One or more validation errors occurred."];
 
 /** Words that are filled in as a `{state}`, such as an article's or a kind of rule, or as one of several `{changes}`. */
-export const words: readonly string[] = ["Draft", "InReview", "Published", "Retired", "approved", "rejected", "cancelled", "superseded", "expired", "Validation", "Default", "Calculated", "ReadOnly", "Visible", "AllowedOptions", "SetFields", "label of {key}", "new value {key}"];
+export const words: readonly string[] = ["Draft", "InReview", "Published", "Retired", "approved", "rejected", "cancelled", "superseded", "expired", "Validation", "Default", "Calculated", "ReadOnly", "Visible", "AllowedOptions", "SetFields", "label of {key}", "translations of {key}", "new value {key}"];

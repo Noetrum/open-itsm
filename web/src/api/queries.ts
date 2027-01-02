@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, 
 import { createBatchLoader } from "./batchLoader";
 import { canonicalId } from "./canonicalId";
 import { api, ApiError, unwrap, type Problem, type Schemas, type ResolvedType } from "./client";
+import { localizeList, localizeType } from "@/configuration/translations";
 import { t } from "@/i18n/i18n";
 import { refusal } from "@/i18n/refusals/refusals";
 
@@ -41,7 +42,7 @@ export function useWorkItemGroups(by: string, filter: string | undefined, q: str
 export function useType(key: string) {
   return useQuery({
     queryKey: queryKeys.type(key),
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
+    queryFn: async ({ signal }) => localizeType(unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal }))),
     enabled: key !== "",
     staleTime: 5 * 60_000,
   });
@@ -54,7 +55,7 @@ export function useTypesByKey(keys: readonly string[]) {
   return useQueries({
     queries: [...new Set(keys)].map((key) => ({
       queryKey: queryKeys.type(key),
-      queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal })),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => localizeType(unwrap(await api.GET("/api/v1/types/{key}", { params: { path: { key } }, signal }))),
       staleTime: 5 * 60_000,
     })),
     combine: loadedTypes,
@@ -1389,7 +1390,7 @@ export interface Choice {
 export function useKnowledgeCategories() {
   const list = useQuery({
     queryKey: ["lists", "knowledge_category"],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/api/v1/lists/{key}", { params: { path: { key: "knowledge_category" } }, signal })),
+    queryFn: async ({ signal }) => localizeList(unwrap(await api.GET("/api/v1/lists/{key}", { params: { path: { key: "knowledge_category" } }, signal }))),
     staleTime: 5 * 60_000,
   });
   const values = list.data?.values ?? [];

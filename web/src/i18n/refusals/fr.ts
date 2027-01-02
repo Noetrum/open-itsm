@@ -719,4 +719,6 @@ export const fr: Refusals = {
   "Setting '{key}' does not exist.": "Le paramètre « {key} » n’existe pas.",
   "Enter a whole number from {min} to {max}.": "Saisissez un nombre entier de {min} à {max}.",
   "This request already succeeded. Its response held a secret, which is shown only once and isn't stored. If you didn't receive it, revoke or rotate it and use a new Idempotency-Key.": "Cette requête a déjà abouti. Sa réponse contenait un secret, affiché une seule fois et non conservé. Si vous ne l’avez pas reçu, révoquez-le ou renouvelez-le, puis réessayez.",
+  "translations of {key}": "traductions de {key}",
+  "'{option}' isn't one of the field's options.": "'{option}' ne fait pas partie des options du champ.",
 };

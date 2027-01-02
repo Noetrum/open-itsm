@@ -2259,6 +2259,13 @@ export const de: Translation = {
     "Origin removed.": "Origin entfernt.",
     "Setting saved.": "Einstellung gespeichert.",
     "Setting reset to its default.": "Einstellung auf den Standardwert zurückgesetzt.",
+    Translations: "Übersetzungen",
+    "What people see who use Noetrum in another language. Where you leave a translation empty, they see Noetrum's own translation if it has one, and otherwise the text as written above.": "Was Personen sehen, die Noetrum in einer anderen Sprache verwenden. Wenn Sie eine Übersetzung leer lassen, sehen sie die von Noetrum, falls es eine gibt, und sonst den Text so, wie er oben steht.",
+    "{language} ({done} of {total})": "{language} ({done} von {total})",
+    "Enter a label first.": "Geben Sie zuerst eine Bezeichnung ein.",
+    "Translated label": "Übersetzte Bezeichnung",
+    "Translated help text": "Übersetzter Hilfetext",
+    "Option: {option}": "Option: {option}",
   },
   plurals: {
     "{count} bytes": { one: "{count} Byte", other: "{count} Byte" },

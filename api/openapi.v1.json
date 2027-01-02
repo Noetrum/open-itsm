@@ -19395,6 +19395,15 @@
               "null",
               "string"
             ]
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldTranslation"
+            }
           }
         }
       },
@@ -22020,6 +22029,15 @@
               "null",
               "string"
             ]
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -24851,6 +24869,15 @@
           "sortOrder": {
             "type": "integer",
             "format": "int32"
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldTranslation"
+            }
           }
         }
       },
@@ -24936,6 +24963,15 @@
             "items": {
               "$ref": "#/components/schemas/ChoiceDto"
             }
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldTranslation"
+            }
           }
         }
       },
@@ -24977,6 +25013,32 @@
           },
           "label": {
             "type": "string"
+          }
+        }
+      },
+      "FieldTranslation": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "options": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -26119,6 +26181,15 @@
               "null",
               "string"
             ]
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -31319,6 +31390,15 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldTranslation"
+            }
           }
         }
       },
@@ -31847,6 +31927,15 @@
               "null",
               "string"
             ]
+          },
+          "translations": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },

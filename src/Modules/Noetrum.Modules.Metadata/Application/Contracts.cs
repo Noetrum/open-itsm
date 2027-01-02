@@ -8,6 +8,7 @@ namespace Noetrum.Modules.Metadata.Application;
 
 public sealed record CreateTypeRequest(string Key, string Name, string ParentKey, string? Description = null, bool IsAbstract = false);
 
+/// <param name="Translations">The label, help text and own options in other languages, by language: <c>en</c>, <c>es</c>, <c>de</c> or <c>fr</c>.</param>
 public sealed record AddFieldRequest(
     string Key,
     string Label,
@@ -20,7 +21,8 @@ public sealed record AddFieldRequest(
     int? MaxLength = null,
     bool IsIndexed = false,
     int SortOrder = 0,
-    string? ListKey = null);
+    string? ListKey = null,
+    IReadOnlyDictionary<string, FieldTranslation>? Translations = null);
 
 /// <summary>Replaces what can change about a type. Its key and parent can't.</summary>
 /// <param name="IsAbstract">Can be turned off, but not on: records of the type may exist.</param>
@@ -32,6 +34,7 @@ public sealed record UpdateTypeRequest(string Name, string? Description = null, 
 /// </summary>
 /// <param name="Options">For a choice field with its own options: the current ones, in any order, and any new ones. None can be removed.</param>
 /// <param name="MaxLength">Can grow but not shrink, so every stored value still fits.</param>
+/// <param name="Translations">Replaces all translations. Leave it out to keep them, or send an empty object to remove them.</param>
 public sealed record UpdateFieldRequest(
     string Label,
     string? Description = null,
@@ -40,7 +43,8 @@ public sealed record UpdateFieldRequest(
     IReadOnlyList<string>? Options = null,
     int? MaxLength = null,
     bool IsIndexed = false,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    IReadOnlyDictionary<string, FieldTranslation>? Translations = null);
 
 /// <param name="Condition">JSON Logic. Required for validation and visibility rules; optional ("always") otherwise.</param>
 /// <param name="Message">Required for validation rules; not allowed on other kinds.</param>
@@ -115,6 +119,7 @@ public sealed record TypeDefinitionDto(string Key, string ParentKey, string Name
 public sealed record VersionedType(TypeDefinitionDto Type, ulong Version);
 
 /// <summary>A field as declared on one type.</summary>
+/// <param name="Translations">The texts in other languages, by language; <c>null</c> when there are none.</param>
 public sealed record FieldDefinitionDto(
     string Key,
     string TypeKey,
@@ -128,12 +133,14 @@ public sealed record FieldDefinitionDto(
     string? ReferenceTypeKey,
     int? MaxLength,
     bool IsIndexed,
-    int SortOrder);
+    int SortOrder,
+    IReadOnlyDictionary<string, FieldTranslation>? Translations = null);
 
 public sealed record VersionedField(FieldDefinitionDto Field, ulong Version);
 
 public sealed record TypeSummaryDto(string Key, string Name, string? Description, BaseFamily Family, string? ParentKey, bool IsAbstract, bool IsCore);
 
+/// <param name="Translations">The label and help text in other languages, by language; <c>null</c> when there are none.</param>
 public sealed record FieldDto(
     string Key,
     string Label,
@@ -147,11 +154,13 @@ public sealed record FieldDto(
     int? MaxLength,
     bool IsIndexed,
     string? ListKey,
-    IReadOnlyList<ChoiceDto> Choices);
+    IReadOnlyList<ChoiceDto> Choices,
+    IReadOnlyDictionary<string, FieldTranslation>? Translations = null);
 
 /// <summary>A value a choice field accepts. Inactive values are only kept by records that already have them.</summary>
 /// <param name="ParentKey">For dependent choices (subcategories): offer it only when the parent field has this value.</param>
-public sealed record ChoiceDto(string Key, string Label, bool IsActive, string? ParentKey = null);
+/// <param name="Translations">The label in other languages, by language; <c>null</c> when there are none.</param>
+public sealed record ChoiceDto(string Key, string Label, bool IsActive, string? ParentKey = null, IReadOnlyDictionary<string, string>? Translations = null);
 
 public sealed record RuleDto(
     string RuleKey,
@@ -202,7 +211,8 @@ public sealed record CoreFieldDto(
 /// <param name="SortOrder">Display order; when omitted, the value's position in the request.</param>
 /// <param name="StateCategory">Required for lists used as lifecycle statuses.</param>
 /// <param name="ParentKey">For dependent lists, such as subcategories: the key of the value (category) this one belongs under.</param>
-public sealed record ValueListItemRequest(string Key, string Label, int? SortOrder = null, bool IsActive = true, StateCategory? StateCategory = null, string? ParentKey = null);
+/// <param name="Translations">The label in other languages, by language. Leave it out to keep a value's translations, or send an empty object to remove them.</param>
+public sealed record ValueListItemRequest(string Key, string Label, int? SortOrder = null, bool IsActive = true, StateCategory? StateCategory = null, string? ParentKey = null, IReadOnlyDictionary<string, string>? Translations = null);
 
 public sealed record CreateValueListRequest(string Key, string Name, string? Description = null, IReadOnlyList<ValueListItemRequest>? Items = null);
 
@@ -225,7 +235,8 @@ public sealed record ValueListDto(
     IReadOnlyList<string> UsedBy,
     string? ParentListKey = null);
 
-public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory, string? ParentKey = null);
+/// <param name="Translations">The label in other languages, by language; <c>null</c> when there are none.</param>
+public sealed record ListValueDto(string Key, string Label, int SortOrder, bool IsActive, StateCategory? StateCategory, string? ParentKey = null, IReadOnlyDictionary<string, string>? Translations = null);
 
 /// <param name="Version">The ETag version; <c>null</c> for built-in lists, which can't be changed.</param>
 public sealed record VersionedValueList(ValueListDto List, ulong? Version);
@@ -301,15 +312,24 @@ internal static class Mapping
         resolved.Type.IsAbstract,
         resolved.Type.IsCore,
         resolved.Lineage,
-        [.. resolved.Fields.Select(f => new FieldDto(
-            f.Key, f.Label, f.Description, f.FieldType, f.TypeKey, f.IsRequired, f.RequiredWhen, f.Options, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed,
-            f.ListKey, f.FieldType is FieldType.Choice or FieldType.MultiChoice ? [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive))] : []))],
+        [.. resolved.Fields.Select(f => f.ToDto(resolved))],
         [.. resolved.Rules.Select(r => new RuleDto(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Priority, r.Value, r.Assignments, r.AllowedOptions))],
         TypeWarnings.For(resolved),
         resolved.Lifecycle?.ToDto(),
         [.. resolved.CoreFields.Select(f => new CoreFieldDto(
             f.Path, f.Label, f.Kind, f.ListKey, f.ParentPath, f.Levels ?? [], f.MaxLength, f.RequiredToResolve,
-            [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive, c.ParentKey))], f.NotBeforePath))]);
+            [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive, c.ParentKey, c.Translations))], f.NotBeforePath))]);
+
+    private static FieldDto ToDto(this FieldDefinition f, ResolvedType resolved)
+    {
+        var translations = Translations.OfField(f.Translations);
+        return new FieldDto(
+            f.Key, f.Label, f.Description, f.FieldType, f.TypeKey, f.IsRequired, f.RequiredWhen, f.Options, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.ListKey,
+            f.FieldType is FieldType.Choice or FieldType.MultiChoice
+                ? [.. resolved.ChoicesFor(f).Select(c => new ChoiceDto(c.Key, c.Label, c.IsActive, Translations: c.Translations ?? Translations.OfOption(translations, c.Key)))]
+                : [],
+            translations);
+    }
 
     public static LifecycleDto ToDto(this LifecycleSnapshot lifecycle) => new(
         lifecycle.DeclaredOn,
@@ -319,7 +339,7 @@ internal static class Mapping
         [.. lifecycle.Statuses.Values.Select(ToDto)],
         lifecycle.Transitions.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value, StringComparer.Ordinal));
 
-    public static ListValueDto ToDto(this ListValue value) => new(value.Key, value.Label, value.SortOrder, value.IsActive, value.StateCategory, value.ParentKey);
+    public static ListValueDto ToDto(this ListValue value) => new(value.Key, value.Label, value.SortOrder, value.IsActive, value.StateCategory, value.ParentKey, value.Translations);
 
     public static ValueListSummaryDto ToSummary(this ListSnapshot list) => new(list.Key, list.Name, list.Description, list.IsCore, list.Values.Count);
 
@@ -329,7 +349,7 @@ internal static class Mapping
     public static TypeDefinitionDto ToDto(this TypeDefinition t) => new(t.Key, t.ParentKey, t.Name, t.Description, t.IsAbstract);
 
     public static FieldDefinitionDto ToDto(this FieldDefinition f) =>
-        new(f.Key, f.TypeKey, f.Label, f.FieldType, f.Description, f.IsRequired, f.RequiredWhen, f.Options, f.ListKey, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.SortOrder);
+        new(f.Key, f.TypeKey, f.Label, f.FieldType, f.Description, f.IsRequired, f.RequiredWhen, f.Options, f.ListKey, f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.SortOrder, Translations.OfField(f.Translations));
 
     public static RuleDefinitionDto ToDto(this RuleDefinition r) =>
         new(r.RuleKey, r.TypeKey, r.Kind, r.Condition, r.Message, r.FieldKey, r.Value, r.Assignments, r.AllowedOptions, r.Priority, r.IsDisabled);

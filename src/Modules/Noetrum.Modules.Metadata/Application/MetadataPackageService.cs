@@ -267,6 +267,7 @@ public sealed partial class MetadataPackageService(
         var added = items.Where(i => i.Key is null || !byKey.ContainsKey(i.Key)).ToList();
         var packaged = items.Where(i => i.Key is not null && byKey.ContainsKey(i.Key)).ToDictionary(i => i.Key, StringComparer.Ordinal);
         var relabelled = packaged.Values.Where(i => !SameText(byKey[i.Key].Label, i.Label)).Select(i => $"label of {i.Key}").ToList();
+        relabelled.AddRange(packaged.Values.Where(i => ChangesTranslations(byKey[i.Key].Translations, i.Translations)).Select(i => $"translations of {i.Key}"));
         if (differences.Count == 0 && added.Count == 0 && relabelled.Count == 0)
         {
             return Result(Kind, key, PackageOutcome.Unchanged);
@@ -282,7 +283,7 @@ public sealed partial class MetadataPackageService(
                 .. existing.Items.OrderBy(i => i.SortOrder).Select(i => packaged.TryGetValue(i.Key, out var p)
                     ? update
                         ? p with { SortOrder = p.SortOrder ?? i.SortOrder }
-                        : new ValueListItemRequest(i.Key, p.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)
+                        : new ValueListItemRequest(i.Key, p.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey, p.Translations)
                     : new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey)),
                 .. added.Select((i, n) => i with { SortOrder = i.SortOrder ?? last + ((n + 1) * 10) }),
             ]);
@@ -356,6 +357,7 @@ public sealed partial class MetadataPackageService(
         if (state.Fields.FirstOrDefault(f => f.TypeKey == typeKey && f.Key == request.Key) is { } existing)
         {
             var differences = FieldDifferences(ToRequest(existing), request);
+            AddIf(differences, request.Translations is not null && !JsonNode.DeepEquals(existing.Translations, Translations.ToStored(request.Translations)), "translations");
             if (differences.Count == 0 || !update)
             {
                 return Compared(Kind, key, differences);
@@ -368,7 +370,8 @@ public sealed partial class MetadataPackageService(
             }
 
             var changed = new UpdateFieldRequest(
-                request.Label, request.Description, request.IsRequired, request.RequiredWhen, request.Options, request.MaxLength, request.IsIndexed, request.SortOrder);
+                request.Label, request.Description, request.IsRequired, request.RequiredWhen, request.Options, request.MaxLength, request.IsIndexed, request.SortOrder,
+                request.Translations);
             return metadata.ApplyFieldUpdate(existing, changed, state.Hierarchy()) is { } error
                 ? Failed(Kind, key, error)
                 : Changed(Kind, key, differences);
@@ -503,6 +506,10 @@ public sealed partial class MetadataPackageService(
         && current.StateCategory == packaged.StateCategory
         && current.ParentKey == packaged.ParentKey;
 
+    /// <summary>A package that says nothing about translations, such as one from before there were any, leaves them as they are.</summary>
+    private static bool ChangesTranslations(JsonObject? current, IReadOnlyDictionary<string, string>? packaged) =>
+        packaged is not null && !JsonNode.DeepEquals(current, Translations.ToStored(packaged));
+
     private static bool SameText(string? current, string? packaged) =>
         string.Equals(Blank(current), Blank(packaged), StringComparison.Ordinal);
 
@@ -535,11 +542,11 @@ public sealed partial class MetadataPackageService(
         list.Name,
         list.Description,
         [.. list.Items.OrderBy(i => i.SortOrder).ThenBy(i => i.Key, StringComparer.Ordinal)
-            .Select(i => new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey))]);
+            .Select(i => new ValueListItemRequest(i.Key, i.Label, i.SortOrder, i.IsActive, i.StateCategory, i.ParentKey, Translations.OfValue(i.Translations)))]);
 
     private static AddFieldRequest ToRequest(FieldDefinition f) => new(
         f.Key, f.Label, f.FieldType, f.Description, f.IsRequired, (JsonObject?)f.RequiredWhen?.DeepClone(),
-        f.Options.Count == 0 ? null : [.. f.Options], f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.SortOrder, f.ListKey);
+        f.Options.Count == 0 ? null : [.. f.Options], f.ReferenceTypeKey, f.MaxLength, f.IsIndexed, f.SortOrder, f.ListKey, Translations.OfField(f.Translations));
 
     private static AddRuleRequest ToRequest(RuleDefinition r) => new(
         r.RuleKey, (JsonObject?)r.Condition?.DeepClone(), r.Message, r.FieldKey, r.Priority, r.IsDisabled, r.Kind,

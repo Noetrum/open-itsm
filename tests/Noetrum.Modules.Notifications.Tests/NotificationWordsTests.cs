@@ -3,6 +3,7 @@ using Noetrum.Modules.Notifications.Application;
 using Noetrum.Modules.Notifications.Application.Words;
 using Noetrum.Modules.Notifications.Domain;
 using Noetrum.Modules.ServiceDesk.Contracts;
+using Noetrum.SharedKernel.Domain;
 using static Noetrum.Modules.Cmdb.Contracts.CmdbReminderEvents;
 
 namespace Noetrum.Modules.Notifications.Tests;
@@ -12,6 +13,10 @@ public sealed class NotificationWordsTests
     private static readonly ItemFacts Item = new(Guid.NewGuid(), "INC000042", "x", Guid.NewGuid(), null, null);
 
     public static TheoryData<string> Translations => new(NotificationWords.Languages.Where(l => l != "en"));
+
+    [Fact]
+    public void Notifications_come_in_the_languages_administrators_can_translate_into() =>
+        Assert.Equal(AppLanguages.All.Order(StringComparer.Ordinal), NotificationWords.Languages.Order(StringComparer.Ordinal));
 
     [Theory]
     [InlineData(null)]

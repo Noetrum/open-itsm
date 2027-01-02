@@ -26,6 +26,9 @@ public sealed class FieldDefinition
 
     public string? Description { get; set; }
 
+    /// <summary>Language to the label, help text and options in it, e.g. <c>{"de": {"label": "Kostenstelle"}}</c>; null without translations.</summary>
+    public JsonObject? Translations { get; set; }
+
     public FieldType FieldType { get; private init; }
 
     public bool IsRequired { get; set; }

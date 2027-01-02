@@ -377,7 +377,7 @@ Each needs a design of its own before work starts, and the order isn't settled.
   notifications and email, ticket lists, tickets, the CMDB, knowledge, releases, the change calendar, the dashboard, reports and the
   administration of processes (automation, SLAs, approval policies, the catalog and so on) and of data (types, value lists, list columns and
   configuration packages) and of the system (roles, people, groups, integrations, settings and the logs), with the server's explanations
-  when it refuses something there. The administration of the CMDB comes next, with the refusals only it shows.
+  when it refuses something there. Administrators can translate their own fields and the values of value lists. The administration of the CMDB comes next, with the refusals only it shows.
 - **Access log**: when each person signed in and from which IP address, for administrators and auditors. People sign in at the identity
   provider, so Noetrum records the first request of each sign-in, and attempts that fail there stay in the provider's own log. It needs
   a permission of its own, a limit on how long entries are kept, and the real address behind a reverse proxy.
