@@ -3,6 +3,7 @@ import type { Translation } from "./i18n";
 /** German, addressing people as "Sie". */
 export const de: Translation = {
   messages: {
+    "couldn't be added.": "konnte nicht hinzugefügt werden.",
     "Invalid.": "Ungültig.",
     "Request failed ({status}).": "Die Anforderung ist fehlgeschlagen ({status}).",
     Announcements: "Ankündigungen",

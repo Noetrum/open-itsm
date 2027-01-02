@@ -1,6 +1,7 @@
 /** Spanish, addressing people as "usted". Its keys decide which texts are translated: add one here and the other languages must have it too. */
 export const es = {
   messages: {
+    "couldn't be added.": "no se ha podido añadir.",
     "Invalid.": "No es válido.",
     "Request failed ({status}).": "La petición ha fallado ({status}).",
     Announcements: "Avisos",

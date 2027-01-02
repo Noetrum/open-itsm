@@ -65,6 +65,8 @@ dotnet test --project tests/<Project> --no-build --filter-class "*.<Class>"   # 
 - **Expressions or rules**: update the shared cases in `spec/`.
 - **Text in the web app that's already translated** (`web/src/i18n/`): write it as `t("English text")`, or `plural` and `rich`, and add it to `es.ts`,
   `de.ts` and `fr.ts`; the type check finds missing ones. Show names from the configuration with `shipped()`.
+- **A text the server refuses something with**: the web app recognises it by its English text. Add it to `es.ts`, `de.ts` and `fr.ts` in `web/src/i18n/refusals/`,
+  or to a list in `serverTexts.ts` there; `refusals.test.ts` finds missing ones.
 - **Anything people see**: update the page in `docs/admin/`, and `docs/ROADMAP.md` when it finishes an item.
 
 ## Rules that are easy to miss

@@ -4,6 +4,7 @@ import { CatalogAnswers } from "@/catalog/CatalogAnswers";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 const states: Record<FulfilmentStepStatus, { label: string; tone: BadgeTone }> = {
   Waiting: { label: t("Not started"), tone: "neutral" },
@@ -33,7 +34,7 @@ function Steps({ steps, currentId, portal }: { steps: Fulfilment["steps"]; curre
             )}
             {!portal && details && <span className="text-muted-foreground">{details}</span>}
             {!portal && step.problem && (
-              <p className="basis-full pl-7 text-destructive">{t("Its task couldn't be created: {problem} Correct that, then save the request to try again.", { problem: step.problem })}</p>
+              <p className="basis-full pl-7 text-destructive">{t("Its task couldn't be created: {problem} Correct that, then save the request to try again.", { problem: refusal(step.problem) })}</p>
             )}
           </li>
         );

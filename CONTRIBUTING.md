@@ -23,6 +23,7 @@ not open a pull request, open an issue with the text and your suggestion.
 
 - The web app's texts are in `web/src/i18n/es.ts`, `de.ts` and `fr.ts`, after their English text. Change only the translation, and keep
   placeholders such as `{count}`.
+- What the server says when it refuses something is in the files of the same names in `web/src/i18n/refusals/`.
 - Notifications and emails are in `src/Modules/Noetrum.Modules.Notifications/Application/Words/`.
 - Address people formally: *usted*, *Sie*, *vous*. French has a no-break space before `: ; ? ! »` and after `«`.
 - Use one word for one thing. A work item is a *ticket* in all three languages. A configuration item is an *elemento de configuración*,

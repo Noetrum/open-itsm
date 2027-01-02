@@ -25,10 +25,12 @@ The translation is being built in parts. So far it covers:
 - the CMDB: configuration items, impact maps, installed software, licences, contracts, orders and suppliers
 - knowledge, with the article editor, releases, the change calendar and the list of chats
 - the dashboard, and the reports and dashboards people put together, with their export and import
+- what the server says on these pages when it refuses something, such as why a ticket can't be resolved yet
 
 The administration pages are still in English, apart from parts they share with tickets. That includes the CMDB's
-own administration: CSV import, identification rules and source precedence. Also in English are the
-explanations the server gives when it refuses something. What's typed in a search box is the same in every language, such as
+own administration: CSV import, identification rules and source precedence. Refusals that only administrators meet are in English too,
+and so is what's wrong with a filter written by hand as JSON Logic. The API itself always answers in English: the web app translates what it
+says, so integrations and logs aren't affected. A rule's own message is shown as its author wrote it. What's typed in a search box is the same in every language, such as
 `type:incident` or `assignee:me`.
 
 The Spanish, German and French texts haven't been checked by a fluent speaker yet. Corrections are welcome: see

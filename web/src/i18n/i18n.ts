@@ -1,6 +1,7 @@
 import { createElement, Fragment, type ReactNode } from "react";
 import type { es } from "./es";
 import { localeFor, type Language } from "./languages";
+import type { Refusals } from "./refusals/refusals";
 
 /** English text that's translated. The Spanish file decides which there are; the other languages must have the same. */
 type Message = keyof typeof es.messages;
@@ -24,12 +25,13 @@ type Values<S extends string, V, Given extends string = never> = [Exclude<Names<
 
 let current: Language = "en";
 let translation: Translation | undefined;
+let refusals: Refusals | undefined;
 let rules = new Intl.PluralRules("en");
 
-const loaders: Record<Exclude<Language, "en">, () => Promise<Translation>> = {
-  es: () => import("./es").then((m) => m.es),
-  de: () => import("./de").then((m) => m.de),
-  fr: () => import("./fr").then((m) => m.fr),
+const loaders: Record<Exclude<Language, "en">, () => Promise<[Translation, Refusals]>> = {
+  es: () => Promise.all([import("./es").then((m) => m.es), import("./refusals/es").then((m) => m.es)]),
+  de: () => Promise.all([import("./de").then((m) => m.de), import("./refusals/de").then((m) => m.de)]),
+  fr: () => Promise.all([import("./fr").then((m) => m.fr), import("./refusals/fr").then((m) => m.fr)]),
 };
 
 /**
@@ -37,7 +39,7 @@ const loaders: Record<Exclude<Language, "en">, () => Promise<Translation>> = {
  * and formats made once, when a module loads, are in the right language too.
  */
 export async function loadLanguage(language: Language): Promise<void> {
-  translation = language === "en" ? undefined : await loaders[language]();
+  [translation, refusals] = language === "en" ? [] : await loaders[language]();
   current = language;
   rules = new Intl.PluralRules(language);
   document.documentElement.lang = language;
@@ -81,6 +83,15 @@ export const midSentence = (text: string) => (current === "de" ? text : text.toL
 
 /** A name from the configuration, such as a status: translated while it's the one the product ships with, and otherwise as the administrator wrote it. */
 export const shipped = (name: string) => find(translation?.shipped, name) ?? name;
+
+/** As {@link shipped}, for a name the server wrote in lower case inside a sentence. Undefined when the product doesn't ship with it. */
+export function shippedInside(name: string): string | undefined {
+  const key = Object.keys(translation?.shipped ?? {}).find((k) => k.toLowerCase() === name.toLowerCase());
+  return key === undefined ? undefined : midSentence(shipped(key));
+}
+
+/** What the server says when it refuses something, by its English text. Use `refusal` from refusals/refusals.ts. */
+export const refusalTexts = () => refusals;
 
 /** Text that reaches here as a plain string, such as what a mutation says when it worked. English when there's no translation. */
 export const known = (text: string) => find(translation?.messages, text) ?? text;

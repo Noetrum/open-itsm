@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import { getAccessToken } from "@/auth/userManager";
 import type { components, paths } from "./schema";
 import { t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 export type Schemas = components["schemas"];
 export type WorkItem = Schemas["WorkItemDto"];
@@ -17,10 +18,12 @@ export interface Problem {
 
 export class ApiError extends Error {
   readonly status: number;
+  /** As the server sent it, in English. */
   readonly problem: Problem;
 
   constructor(status: number, problem: Problem | undefined) {
-    super(problem?.detail ?? problem?.title ?? t("Request failed ({status}).", { status }));
+    const reason = problem?.detail ?? problem?.title;
+    super(reason === undefined ? t("Request failed ({status}).", { status }) : refusal(reason));
     this.name = "ApiError";
     this.status = status;
     this.problem = problem ?? {};
