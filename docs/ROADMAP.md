@@ -374,8 +374,8 @@ Each needs a design of its own before work starts, and the order isn't settled.
 - **Software licences** (built): entitlements compared with the software that discovery finds installed.
 - **Contracts and purchasing** (built): suppliers, contracts and orders, linked to configuration items.
 - **Translations** into Spanish, German and French. The portal and everything requesters and approvers see in the web app are built, and so are
-  notifications and email, ticket lists, tickets, the CMDB, knowledge, releases and the change calendar. The dashboard and reports come next, with the server's
-  explanations when it refuses something, then the administration pages.
+  notifications and email, ticket lists, tickets, the CMDB, knowledge, releases, the change calendar, the dashboard and reports. The server's
+  explanations when it refuses something come next, then the administration pages.
 - **Mobile app** for agents, approvers and requesters.
 - **Live chat** (built) between requesters and agents, kept on the ticket.
 

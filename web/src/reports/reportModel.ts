@@ -1,11 +1,20 @@
-import { stateCategories } from "@/routes/filters";
+import { locale, plural, shipped, t } from "@/i18n/i18n";
+import { stateCategories, stateName } from "@/routes/filters";
+
+const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const percentFormat = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
+
+export const oneDecimal = (value: number) => decimalFormat.format(value);
+
+/** A period, as a choice. */
+export const lastDays = (days: number) => plural(days, "Last {count} day", "Last {count} days");
 
 /** "45 min", "5.2 h" or "3.1 days", for a mean time to resolve. */
 export function formatHours(hours: number | null | undefined): string {
   if (hours === null || hours === undefined) return "—";
   if (hours < 1) return `${Math.round(hours * 60)} min`;
-  if (hours < 48) return `${hours.toFixed(1)} h`;
-  return `${(hours / 24).toFixed(1)} days`;
+  if (hours < 48) return `${oneDecimal(hours)} h`;
+  return t("{number} days", { number: oneDecimal(hours / 24) });
 }
 
 /** A round axis maximum at or above `value` (1, 2, 4, 5, 6, 8 × 10ⁿ), so the top gridline reads cleanly. */
@@ -17,14 +26,14 @@ export function niceMax(value: number): number {
 }
 
 const ageLabels: Record<string, string> = {
-  lt1d: "Under 1 day",
-  "1to3d": "1–3 days",
-  "3to7d": "3–7 days",
-  "7to30d": "7–30 days",
-  gt30d: "Over 30 days",
+  lt1d: t("Under 1 day"),
+  "1to3d": t("1–3 days"),
+  "3to7d": t("3–7 days"),
+  "7to30d": t("7–30 days"),
+  gt30d: t("Over 30 days"),
 };
 
-const timerLabels: Record<string, string> = { Response: "Response", Resolution: "Resolution" };
+const timerLabels: Record<string, string> = { Response: t("Response|SLA"), Resolution: t("Resolution|SLA") };
 
 /** "Response" or "Resolution"; unknown timer kinds are shown as they are. */
 export function timerLabel(timer: string): string {
@@ -33,17 +42,15 @@ export function timerLabel(timer: string): string {
 
 /** "66.7%", or "—" when nothing has been decided yet. */
 export function formatPercent(percent: number | null | undefined): string {
-  return percent === null || percent === undefined ? "—" : `${percent.toFixed(1).replace(/\.0$/, "")}%`;
+  return percent === null || percent === undefined ? "—" : percentFormat.format(percent / 100);
 }
-
-const stateLabels: Record<string, string> = { New: "New", Open: "In progress", Pending: "Pending" };
 
 /** Readable labels for report keys; unknown keys are shown as they are. */
 export function countLabel(dimension: "state" | "priority" | "type" | "age", key: string, typeNames: ReadonlyMap<string, string>): string {
-  if (dimension === "state") return stateLabels[key] ?? key;
+  if (dimension === "state") return stateName(key);
   if (dimension === "age") return ageLabels[key] ?? key;
   if (dimension === "priority") return `P${key}`;
-  return typeNames.get(key) ?? key;
+  return shipped(typeNames.get(key) ?? key);
 }
 
 export interface OpenFilter {

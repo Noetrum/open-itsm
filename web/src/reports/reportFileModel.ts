@@ -1,20 +1,21 @@
 import type { ReportExportLevel, ReportFile, ReportImportItem, ReportImportResult } from "@/api/queries";
+import { plural, t } from "@/i18n/i18n";
 
 /** As much as the server takes. */
 export const maxReportFileBytes = 1024 * 1024;
 
 export const exportLevels: readonly { key: ReportExportLevel; label: string }[] = [
-  { key: "Everyone", label: "Shared with everyone who can see reports" },
-  { key: "Roles", label: "Also those shared with some roles" },
-  { key: "All", label: "Everything I can see, including my private ones" },
+  { key: "Everyone", label: t("Shared with everyone who can see reports") },
+  { key: "Roles", label: t("Also those shared with some roles") },
+  { key: "All", label: t("Everything I can see, including my private ones") },
 ];
 
 export const outcomeLabels: Record<ReportImportItem["outcome"], string> = {
-  Created: "Will be added",
-  Updated: "Will be changed",
-  Unchanged: "You already have it",
-  Conflict: "Can't be added",
-  Invalid: "Can't be added",
+  Created: t("Will be added"),
+  Updated: t("Will be changed"),
+  Unchanged: t("You already have it"),
+  Conflict: t("Can't be added"),
+  Invalid: t("Can't be added"),
 };
 
 export interface FileEntry {
@@ -42,7 +43,7 @@ export function parseReportFile(text: string): { file: ReportFile } | { error: s
   try {
     value = JSON.parse(text);
   } catch {
-    return { error: "The file isn't valid JSON." };
+    return { error: t("The file isn't valid JSON.") };
   }
   const isReportFile =
     isRecord(value) &&
@@ -50,7 +51,7 @@ export function parseReportFile(text: string): { file: ReportFile } | { error: s
     ("reports" in value || "dashboards" in value) &&
     isList(value.reports, isNamed) &&
     isList(value.dashboards, (d) => isNamed(d) && isList(d.tiles, (tile) => typeof tile.report === "string"));
-  return isReportFile ? { file: value as unknown as ReportFile } : { error: "The file isn't an export of reports and dashboards." };
+  return isReportFile ? { file: value as unknown as ReportFile } : { error: t("The file isn't an export of reports and dashboards.") };
 }
 
 /** The file with only the chosen entries. Dashboards lose the reports that aren't chosen, and say how many. */
@@ -72,11 +73,13 @@ export const isRefused = (item: ReportImportItem) => item.outcome === "Conflict"
 /** Nothing was refused, and something would be added. */
 export const canImport = (result: ReportImportResult) => !result.items.some(isRefused) && result.items.some((item) => item.outcome === "Created");
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-
 /** "3 reports and 1 dashboard", without what there's none of. */
 export function describeCounts(items: readonly { kind: string }[]): string {
-  const reports = items.filter((item) => item.kind === "report").length;
-  const dashboards = items.length - reports;
-  return [reports > 0 && count(reports, "report"), dashboards > 0 && count(dashboards, "dashboard")].filter(Boolean).join(" and ") || "nothing";
+  const reportCount = items.filter((item) => item.kind === "report").length;
+  const dashboardCount = items.length - reportCount;
+  const reports = plural(reportCount, "{count} report", "{count} reports");
+  const dashboards = plural(dashboardCount, "{count} dashboard", "{count} dashboards");
+  if (items.length === 0) return t("nothing");
+  if (dashboardCount === 0) return reports;
+  return reportCount === 0 ? dashboards : t("{reports} and {dashboards}", { reports, dashboards });
 }

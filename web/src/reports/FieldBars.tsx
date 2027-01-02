@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n/i18n";
 import { CategoryName, Tooltip, type ReportChartProps } from "./ChartParts";
 import { categoryColors, formatFigure, partsOf, totalAt } from "./savedReportModel";
 
@@ -37,7 +38,7 @@ export function FieldColumns({ definition, figures }: Omit<ReportChartProps, "la
   const count = figures.categories.length;
   return (
     <div className="relative">
-      <div className="overflow-x-auto pb-1 contain-inline-size [scrollbar-width:thin]" tabIndex={0} role="group" aria-label="Vertical bars">
+      <div className="overflow-x-auto pb-1 contain-inline-size [scrollbar-width:thin]" tabIndex={0} role="group" aria-label={t("Vertical bars")}>
         <ul className="flex min-w-max">
           {figures.categories.map((c, i) => (
             <li key={c.isOther ? "other" : (c.key ?? "none")} className="flex w-20 min-w-0 flex-auto flex-col text-center text-sm" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>

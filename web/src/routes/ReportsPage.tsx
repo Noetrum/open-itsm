@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
+import { t } from "@/i18n/i18n";
 import { describeReport, describeSharing } from "@/reports/savedReportModel";
 
 interface Listed {
@@ -37,42 +38,42 @@ export function ReportsPage() {
       <PageHeader
         title={
           <>
-            Reports <HelpLink topic="savedReports" />
+            {t("Reports")} <HelpLink topic="savedReports" />
           </>
         }
-        description="Figures you choose yourself. Everyone sees them over only the tickets they can see."
+        description={t("Figures you choose yourself. Everyone sees them over only the tickets they can see.")}
         actions={
           <>
             <Link to="/reports/transfer" className={buttonVariants({ variant: "outline" })}>
-              Export and import
+              {t("Export and import")}
             </Link>
             <Link to="/dashboards/new" className={buttonVariants({ variant: "outline" })}>
-              New dashboard
+              {t("New dashboard")}
             </Link>
             <Link to="/reports/new" className={buttonVariants()}>
-              New report
+              {t("New report")}
             </Link>
           </>
         }
       />
       <section aria-labelledby="dashboards-title" className="grid gap-3">
         <h2 id="dashboards-title" className="text-lg font-semibold">
-          Dashboards
+          {t("Dashboards")}
         </h2>
         {dashboards.isPending ? (
           <Loading />
         ) : dashboards.isError ? (
           <ErrorMessage onRetry={() => void dashboards.refetch()}>{dashboards.error.message}</ErrorMessage>
         ) : dashboards.data.length === 0 ? (
-          <EmptyState icon={LayoutDashboard}>No dashboards yet. Put saved reports together on one page.</EmptyState>
+          <EmptyState icon={LayoutDashboard}>{t("No dashboards yet. Put saved reports together on one page.")}</EmptyState>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Reports</TableHead>
-                <TableHead>Made by</TableHead>
-                <TableHead>Shared with</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Reports")}</TableHead>
+                <TableHead>{t("Made by")}</TableHead>
+                <TableHead>{t("Shared with")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -84,13 +85,13 @@ export function ReportsPage() {
                     </Link>
                     {d.id === homeId && (
                       <Badge tone="neutral" className="ml-2">
-                        Home page
+                        {t("Home page")}
                       </Badge>
                     )}
                     {d.description && <span className="block text-xs text-muted-foreground">{d.description}</span>}
                   </TableCell>
                   <TableCell>{d.tiles.length}</TableCell>
-                  <TableCell>{d.isMine ? "You" : d.owner.displayName}</TableCell>
+                  <TableCell>{d.isMine ? t("You") : d.owner.displayName}</TableCell>
                   <TableCell>
                     <Sharing item={d} roleNames={roleNames} />
                   </TableCell>
@@ -102,22 +103,22 @@ export function ReportsPage() {
       </section>
       <section aria-labelledby="reports-title" className="grid gap-3">
         <h2 id="reports-title" className="text-lg font-semibold">
-          Saved reports
+          {t("Saved reports")}
         </h2>
         {reports.isPending ? (
           <Loading />
         ) : reports.isError ? (
           <ErrorMessage onRetry={() => void reports.refetch()}>{reports.error.message}</ErrorMessage>
         ) : reports.data.length === 0 ? (
-          <EmptyState icon={ChartColumn}>No saved reports yet.</EmptyState>
+          <EmptyState icon={ChartColumn}>{t("No saved reports yet.")}</EmptyState>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Shows</TableHead>
-                <TableHead>Made by</TableHead>
-                <TableHead>Shared with</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Shows")}</TableHead>
+                <TableHead>{t("Made by")}</TableHead>
+                <TableHead>{t("Shared with")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -130,7 +131,7 @@ export function ReportsPage() {
                     {r.description && <span className="block text-xs text-muted-foreground">{r.description}</span>}
                   </TableCell>
                   <TableCell>{describeReport(r.definition)}</TableCell>
-                  <TableCell>{r.isMine ? "You" : r.owner.displayName}</TableCell>
+                  <TableCell>{r.isMine ? t("You") : r.owner.displayName}</TableCell>
                   <TableCell>
                     <Sharing item={r} roleNames={roleNames} />
                   </TableCell>

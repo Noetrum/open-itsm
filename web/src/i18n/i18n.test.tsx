@@ -68,7 +68,7 @@ it("translates only names the product ships with", () => {
 });
 
 it("translates what agent pages say when a change worked, and the shipped types and fields of the CMDB", () => {
-  const toasts = [...readFileSync("src/api/queries.ts", "utf8").matchAll(/success: "((?:Configuration item|Source unlinked|Relationship|Licence|Contract|Supplier|Article|Draft|Revision|Release|Changes) ?[^"]*)"/g)].map((m) => m[1] ?? "");
+  const toasts = [...readFileSync("src/api/queries.ts", "utf8").matchAll(/success: "((?:Configuration item|Source unlinked|Relationship|Licence|Contract|Supplier|Article|Draft|Revision|Release|Changes|Report|Dashboard|Home page) ?[^"]*)"/g)].map((m) => m[1] ?? "");
   expect(toasts.length).toBeGreaterThan(9);
   expect(toasts.filter((text) => !Object.hasOwn(es.messages, text))).toEqual([]);
   const fields = readFileSync("../src/Modules/Noetrum.Modules.Metadata/Data/BuiltInCiFields.cs", "utf8");
@@ -194,11 +194,11 @@ describe("the choice of language", () => {
 });
 
 it("marks pages that are still in English", async () => {
-  expect(pageLanguage("/reports")).toBeUndefined();
+  expect(pageLanguage("/types")).toBeUndefined();
   await loadLanguage("de");
-  expect(pageLanguage("/reports")).toBe("en");
+  expect(pageLanguage("/types")).toBe("en");
   expect(["/cmdb/import", "/cmdb/identification", "/cmdb/precedence"].map(pageLanguage)).toEqual(["en", "en", "en"]);
-  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar"].map(pageLanguage).filter(Boolean)).toEqual([]);
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new"].map(pageLanguage).filter(Boolean)).toEqual([]);
 });
 
 it("translates text made when a module loads", async () => {
@@ -209,4 +209,22 @@ it("translates text made when a module loads", async () => {
   const { portalCatalog } = await import("@/portal/portalModel");
   const type = { key: "incident", name: "Incident", family: "WorkItem", isAbstract: false, parentKey: null } as Parameters<typeof portalCatalog>[0][number];
   expect(portalCatalog([type])[0]?.title).toBe("Problem melden");
+});
+
+it("words reports, and names what the server sends in English", async () => {
+  vi.resetModules();
+  await (await import("./i18n")).loadLanguage("de");
+  const { describeReport, formatFigure, newReport, withLabels } = await import("@/reports/savedReportModel");
+  expect(describeReport({ ...newReport, splitBy: "priority" })).toBe("Anzahl der Tickets nach Team und Priorität, letzte 30 Tage");
+  expect(describeReport({ ...newReport, groupBy: null, days: 45 })).toBe("Anzahl der Tickets, letzte 45 Tage");
+  expect(formatFigure("Rating", 4.25)).toMatch(/^4,[23]$/);
+  const labels = (groupBy: "assigneeId" | "assignmentGroupId" | "stateCategory" | "typeKey", key: string | null, label: string, isOther = false) =>
+    withLabels({ ...newReport, groupBy }, { from: null, to: "2027-01-01", total: 1, categories: [{ key, label, isOther, filter: null }], series: [{ key: null, label: "Tickets", isOther: false, values: [1] }], leftOut: 0 }).categories[0]?.label;
+  expect(labels("stateCategory", "Resolved", "Resolved")).toBe("Gelöst");
+  expect(labels("typeKey", "incident", "Incident")).toBe("Störung");
+  expect(labels("assigneeId", null, "Unassigned")).toBe("Nicht zugewiesen");
+  expect(labels("assignmentGroupId", null, "No group")).toBe("Keine Gruppe");
+  expect(labels("assignmentGroupId", null, "Other", true)).toBe("Sonstiges");
+  // A team that happens to have a shipped name keeps it.
+  expect(labels("assignmentGroupId", "g-1", "Incident")).toBe("Incident");
 });

@@ -4,7 +4,9 @@ import { useSurveyResults, type WorkItemReport } from "@/api/queries";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { ErrorMessage, Loading } from "@/components/ui/states";
+import { plural, t } from "@/i18n/i18n";
 import { formatDateTime } from "@/lib/dates";
+import { oneDecimal } from "@/reports/reportModel";
 import { scoreLabels, scoreText } from "./surveyModel";
 
 const shown = 5;
@@ -19,11 +21,11 @@ export function Satisfaction({ satisfaction, coreType, days }: { satisfaction: W
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="grid content-start gap-3">
         <div className="flex items-baseline justify-between gap-2">
-          <CardTitle>Satisfaction</CardTitle>
-          {satisfaction.average !== null && <span className="text-lg font-semibold tabular-nums">{satisfaction.average.toFixed(1)} of 5</span>}
+          <CardTitle>{t("Satisfaction")}</CardTitle>
+          {satisfaction.average !== null && <span className="text-lg font-semibold tabular-nums">{t("{score} of 5", { score: oneDecimal(satisfaction.average) })}</span>}
         </div>
         <p className="text-xs text-muted-foreground">
-          {satisfaction.answers === 1 ? "1 rating" : `${satisfaction.answers} ratings`} from requesters in the last {days} days.
+          {plural(satisfaction.answers, "{count} rating from requesters in the last {days} days.", "{count} ratings from requesters in the last {days} days.", { days })}
         </p>
         {satisfaction.answers > 0 && (
           <ul className="grid gap-2">
@@ -52,10 +54,10 @@ function LatestRatings({ coreType, days }: { coreType: string; days: number }) {
   return (
     <Card className="grid content-start gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>Latest ratings</CardTitle>
-        <Select aria-label="Which ratings" className="w-fit" value={onlyLow ? "low" : ""} onChange={(e) => setOnlyLow(e.target.value === "low")}>
-          <option value="">All ratings</option>
-          <option value="low">Only low ones (1 and 2)</option>
+        <CardTitle>{t("Latest ratings")}</CardTitle>
+        <Select aria-label={t("Which ratings")} className="w-fit" value={onlyLow ? "low" : ""} onChange={(e) => setOnlyLow(e.target.value === "low")}>
+          <option value="">{t("All ratings")}</option>
+          <option value="low">{t("Only low ones (1 and 2)")}</option>
         </Select>
       </div>
       {results.isPending ? (
@@ -63,7 +65,7 @@ function LatestRatings({ coreType, days }: { coreType: string; days: number }) {
       ) : results.isError ? (
         <ErrorMessage onRetry={() => void results.refetch()}>{results.error.message}</ErrorMessage>
       ) : results.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{onlyLow ? "No low ratings on tickets you can open." : "No ratings on tickets you can open."}</p>
+        <p className="text-sm text-muted-foreground">{onlyLow ? t("No low ratings on tickets you can open.") : t("No ratings on tickets you can open.")}</p>
       ) : (
         <ul className="grid gap-3">
           {results.data.slice(0, shown).map((r) => (

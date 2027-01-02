@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 import { cn } from "@/lib/utils";
 import { CategoryName, type ReportChartProps } from "./ChartParts";
 import { formatFigure, slicesOf } from "./savedReportModel";
@@ -38,10 +38,10 @@ export function PieChart({ label, definition, figures }: ReportChartProps) {
         </svg>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-content-center px-9 text-center">
           <span className={cn("font-semibold tabular-nums", definition.measure === "TimeSpent" ? "text-sm" : "text-xl")}>{formatFigure(definition.measure, on ? on.value : figures.total)}</span>
-          <span className="line-clamp-2 text-xs break-words text-muted-foreground">{on ? on.category.label : "Total"}</span>
+          <span className="line-clamp-2 text-xs break-words text-muted-foreground">{on ? on.category.label : t("Total")}</span>
         </div>
       </div>
-      <ul className="grid min-w-48 flex-1 gap-1 text-sm" aria-label="Legend">
+      <ul className="grid min-w-48 flex-1 gap-1 text-sm" aria-label={t("Legend")}>
         {slices.map((s, i) => (
           <li
             key={s.category.isOther ? "other" : (s.category.key ?? "none")}

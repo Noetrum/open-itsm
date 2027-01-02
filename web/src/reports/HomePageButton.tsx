@@ -1,6 +1,7 @@
 import { House } from "lucide-react";
 import { useHomePage, useSetHomePage, type HomePage } from "@/api/queries";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n/i18n";
 
 /** Makes the dashboard it's on the page Noetrum opens with, or goes back to the usual start page. */
 export function HomePageButton({ page, dashboardId }: HomePage) {
@@ -12,7 +13,7 @@ export function HomePageButton({ page, dashboardId }: HomePage) {
     <div className="grid gap-1">
       <Button variant="outline" disabled={change.isPending} onClick={() => change.mutate(isHome ? { page: "Default", dashboardId: null } : { page, dashboardId })}>
         <House aria-hidden="true" />
-        {isHome ? "Stop using as home page" : "Use as home page"}
+        {isHome ? t("Stop using as home page") : t("Use as home page")}
       </Button>
       {change.error && (
         <p role="alert" className="text-sm text-destructive">

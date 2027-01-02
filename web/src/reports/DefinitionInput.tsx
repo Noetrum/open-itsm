@@ -5,7 +5,9 @@ import { Select } from "@/components/ui/input";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { FormRow } from "@/forms/FormRow";
 import { FilterEditor } from "@/search/FilterEditor";
-import { fieldsFor, fits, formsFor, intervals, measures, periods, settle, type Interval, type Measure } from "./savedReportModel";
+import { lastDays } from "./reportModel";
+import { t } from "@/i18n/i18n";
+import { fieldsFor, fits, formsFor, intervalLabels, intervals, measures, periods, settle, type Interval, type Measure } from "./savedReportModel";
 
 interface DefinitionInputProps {
   value: ReportDefinition;
@@ -29,7 +31,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormRow id="report-measure" label="Show" message={errors.definition}>
+        <FormRow id="report-measure" label={t("Show")} message={errors.definition}>
           <Select id="report-measure" value={value.measure} onChange={(e) => {
               const measure = e.target.value as Measure;
               // The filter editor starts again from the last complete filter, so its problem goes too.
@@ -43,7 +45,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
             ))}
           </Select>
         </FormRow>
-        <FormRow id="report-by" label="By" message={errors["definition.groupBy"] ?? errors["definition.interval"]}>
+        <FormRow id="report-by" label={t("By|report")} message={errors["definition.groupBy"] ?? errors["definition.interval"]}>
           <Select
             id="report-by"
             value={shownBy}
@@ -52,27 +54,27 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
               change(by.startsWith(overTime) ? { interval: by.slice(overTime.length) as Interval, groupBy: null, form: value.interval ? value.form : "Lines" } : { interval: null, groupBy: by || null });
             }}
           >
-            <option value="">Nothing, just one number</option>
-            <optgroup label="Field">
+            <option value="">{t("Nothing, just one number")}</option>
+            <optgroup label={t("Field")}>
               {fields.map((f) => (
                 <option key={f.key} value={f.key}>
                   {f.label}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Over time">
+            <optgroup label={t("Over time")}>
               {intervals.map((i) => (
                 <option key={i} value={`${overTime}${i}`}>
-                  {i}
+                  {intervalLabels[i]}
                 </option>
               ))}
             </optgroup>
           </Select>
         </FormRow>
-        <FormRow id="report-days" label="Period" message={errors["definition.days"]}>
+        <FormRow id="report-days" label={t("Period")} message={errors["definition.days"]}>
           <Select id="report-days" value={days ?? ""} onChange={(e) => change({ days: e.target.value === "" ? null : Number(e.target.value) })}>
-            {!value.interval && <option value="">Any time</option>}
-            {days !== null && !periods.some((p) => p.days === days) && <option value={days}>Last {days} days</option>}
+            {!value.interval && <option value="">{t("Any time|period")}</option>}
+            {days !== null && !periods.some((p) => p.days === days) && <option value={days}>{lastDays(days)}</option>}
             {periods.map((p) => (
               <option key={p.days} value={p.days} disabled={value.interval !== null && !fits(p.days, value.interval)}>
                 {p.label}
@@ -81,17 +83,17 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
           </Select>
         </FormRow>
         {value.measure === "Tickets" && (
-          <FormRow id="report-on" label="Tickets that were">
+          <FormRow id="report-on" label={t("Tickets that were")}>
             <Select id="report-on" value={value.on} onChange={(e) => change({ on: e.target.value as ReportDefinition["on"] })}>
-              <option value="Created">Created in that period</option>
-              <option value="Resolved">Resolved in that period</option>
+              <option value="Created">{t("Created in that period")}</option>
+              <option value="Resolved">{t("Resolved in that period")}</option>
             </Select>
           </FormRow>
         )}
         {value.measure === "Tickets" && broken && (
-          <FormRow id="report-split" label="Split by" message={errors["definition.splitBy"]}>
+          <FormRow id="report-split" label={t("Split by")} message={errors["definition.splitBy"]}>
             <Select id="report-split" value={value.splitBy ?? ""} onChange={(e) => change({ splitBy: e.target.value || null })}>
-              <option value="">Nothing</option>
+              <option value="">{t("Nothing|split by")}</option>
               {fields
                 .filter((f) => f.key !== value.groupBy)
                 .map((f) => (
@@ -103,7 +105,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
           </FormRow>
         )}
         {broken && (
-          <FormRow id="report-form" label="As" message={errors["definition.form"]}>
+          <FormRow id="report-form" label={t("As|chart")} message={errors["definition.form"]}>
             <Select id="report-form" value={value.form} onChange={(e) => change({ form: e.target.value as ReportDefinition["form"] })}>
               {formsFor(value).map((f) => (
                 <option key={f.key} value={f.key}>
@@ -114,7 +116,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
           </FormRow>
         )}
       </div>
-      <FormSection title="Which tickets" icon={Filter}>
+      <FormSection title={t("Which tickets")} icon={Filter}>
         {types.isPending ? (
           <Loading />
         ) : types.isError ? (
@@ -125,7 +127,7 @@ export function DefinitionInput({ value, errors, onChange, onFilterProblem }: De
             key={String(value.measure === "Tickets")}
             initial={value.filter}
             types={types.data}
-            title="Tickets"
+            title={t("Tickets")}
             allows={(path) => value.measure === "Tickets" || path !== "assigneeId"}
             onChange={(result) => {
               if ("error" in result) onFilterProblem(result.error);
