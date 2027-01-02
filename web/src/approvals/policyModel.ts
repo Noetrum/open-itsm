@@ -1,4 +1,5 @@
 import type { ApprovalPolicyRequest, ApprovalPolicyStage, ApproverSource } from "@/api/queries";
+import { locale, t } from "@/i18n/i18n";
 
 // Matches the server: 2-63 lowercase letters, digits and underscores, starting with a letter.
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
@@ -14,11 +15,11 @@ export const descriptionMaxLength = 1000;
 export const defaultApproverGroupSuffix = "-approvers";
 
 export const sources: readonly { value: ApproverSource; label: string }[] = [
-  { value: "TeamApprovers", label: "The team's approvers group" },
-  { value: "AssignmentGroup", label: "Anyone in the assignment group" },
-  { value: "RequesterManager", label: "The requester's manager" },
-  { value: "Group", label: "A named group" },
-  { value: "Person", label: "One person" },
+  { value: "TeamApprovers", label: t("The team's approvers group") },
+  { value: "AssignmentGroup", label: t("Anyone in the assignment group") },
+  { value: "RequesterManager", label: t("The requester's manager") },
+  { value: "Group", label: t("A named group") },
+  { value: "Person", label: t("One person") },
 ];
 
 /** A stage as the form edits it: every source's input is kept, so switching source back and forth loses nothing. */
@@ -64,15 +65,16 @@ export function describeStage(
 ): string {
   switch (stage.source) {
     case "TeamApprovers":
-      return `Members of the assignment group's approvers group (its key + '${stage.approverGroupSuffix ?? ""}')`;
+      return t("Members of the assignment group's approvers group (its key + '{suffix}')", { suffix: stage.approverGroupSuffix ?? "" });
     case "AssignmentGroup":
-      return "Members of the item's assignment group";
+      return t("Members of the item's assignment group");
     case "RequesterManager":
-      return "The manager of the person it's for";
+      return t("The manager of the person it's for");
     case "Group":
-      return `Members of ${stage.groupKey ? (groupNames?.get(stage.groupKey) ?? `group '${stage.groupKey}'`) : "a group"}`;
+      if (!stage.groupKey) return t("Members of a group");
+      return t("Members of {name}", { name: groupNames?.get(stage.groupKey) ?? t("group '{key}'", { key: stage.groupKey }) });
     case "Person":
-      return "One named person";
+      return t("One named person");
     default:
       return String(stage.source);
   }
@@ -92,32 +94,31 @@ export interface PolicyInput {
 }
 
 function stageError(stage: StageRow, position: number): string | null {
-  const label = `Stage ${position}`;
-  if (!keyPattern.test(stage.key)) return `${label}: the key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.`;
-  if (stage.name.trim() === "") return `${label}: give it a name.`;
-  if (stage.name.trim().length > nameMaxLength) return `${label}: the name can be at most ${nameMaxLength} characters.`;
-  if (stage.source === "Group" && stage.groupKey.trim() === "") return `${label}: choose the approving group.`;
-  if (stage.source === "Person" && !uuidPattern.test(stage.personId.trim())) return `${label}: choose the approving person.`;
+  if (!keyPattern.test(stage.key)) return t("Stage {position}: the key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.", { position });
+  if (stage.name.trim() === "") return t("Stage {position}: give it a name.", { position });
+  if (stage.name.trim().length > nameMaxLength) return t("Stage {position}: the name can be at most {max} characters.", { position, max: nameMaxLength });
+  if (stage.source === "Group" && stage.groupKey.trim() === "") return t("Stage {position}: choose the approving group.", { position });
+  if (stage.source === "Person" && !uuidPattern.test(stage.personId.trim())) return t("Stage {position}: choose the approving person.", { position });
   if (stage.source === "TeamApprovers" && !suffixPattern.test(stage.approverGroupSuffix.trim()))
-    return `${label}: the approvers group suffix is a hyphen or underscore, then up to 29 lowercase letters, digits, hyphens and underscores, such as '${defaultApproverGroupSuffix}'.`;
+    return t("Stage {position}: the approvers group suffix is a hyphen or underscore, then up to 29 lowercase letters, digits, hyphens and underscores, such as '{suffix}'.", { position, suffix: defaultApproverGroupSuffix });
   return null;
 }
 
 /** The request to send, or the first problem to fix. Mirrors the server's checks; the server has the last word. */
 export function buildApprovalPolicyRequest(input: PolicyInput): { request: ApprovalPolicyRequest } | { error: string } {
-  if (!keyPattern.test(input.key)) return { error: "The key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter." };
-  if (input.name.trim() === "") return { error: "Give the policy a name." };
-  if (input.name.trim().length > nameMaxLength) return { error: `The name can be at most ${nameMaxLength} characters.` };
-  if (input.description.length > descriptionMaxLength) return { error: `The description can be at most ${descriptionMaxLength} characters.` };
-  if (input.coreTypeKey === "change" && input.changeType === "") return { error: "Choose the change type the policy covers." };
-  if (input.stages.length === 0) return { error: "Add at least one stage. What needs no approval needs no policy." };
-  if (input.stages.length > maxStages) return { error: `A policy can have at most ${maxStages} stages.` };
+  if (!keyPattern.test(input.key)) return { error: t("The key must be 2 to 63 lowercase letters, digits and underscores, starting with a letter.") };
+  if (input.name.trim() === "") return { error: t("Give the policy a name.") };
+  if (input.name.trim().length > nameMaxLength) return { error: t("The name can be at most {max} characters.", { max: nameMaxLength }) };
+  if (input.description.length > descriptionMaxLength) return { error: t("The description can be at most {max} characters.", { max: descriptionMaxLength.toLocaleString(locale()) }) };
+  if (input.coreTypeKey === "change" && input.changeType === "") return { error: t("Choose the change type the policy covers.") };
+  if (input.stages.length === 0) return { error: t("Add at least one stage. What needs no approval needs no policy.") };
+  if (input.stages.length > maxStages) return { error: t("A policy can have at most {max} stages.", { max: maxStages }) };
 
   for (const [i, stage] of input.stages.entries()) {
     const problem = stageError(stage, i + 1);
     if (problem) return { error: problem };
   }
-  if (new Set(input.stages.map((s) => s.key)).size !== input.stages.length) return { error: "Each stage needs its own key." };
+  if (new Set(input.stages.map((s) => s.key)).size !== input.stages.length) return { error: t("Each stage needs its own key.") };
 
   return {
     request: {

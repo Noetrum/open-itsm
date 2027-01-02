@@ -198,7 +198,18 @@ it("marks pages that are still in English", async () => {
   await loadLanguage("de");
   expect(pageLanguage("/types")).toBe("en");
   expect(["/cmdb/import", "/cmdb/identification", "/cmdb/precedence"].map(pageLanguage)).toEqual(["en", "en", "en"]);
-  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new"].map(pageLanguage).filter(Boolean)).toEqual([]);
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new", "/automation/new", "/commands", "/sla/policies/p1", "/approval-policies", "/catalog-items/new", "/recurring-tickets/1", "/announcements", "/automatic-assignment"].map(pageLanguage).filter(Boolean)).toEqual([]);
+});
+
+it("says how a ticket recurs, and what started an automation rule", async () => {
+  vi.resetModules();
+  await (await import("./i18n")).loadLanguage("de");
+  const { defaultRecurrence, describeRecurrence } = await import("@/recurring/recurringModel");
+  const weekly = defaultRecurrence("UTC");
+  expect(describeRecurrence({ ...weekly, every: 2, weekdays: ["Monday", "Friday"] })).toBe("Alle 2 Wochen am Montag und Freitag um 08:00");
+  expect(describeRecurrence({ ...weekly, unit: "Month", weekOfMonth: -1, weekdays: ["Tuesday"] })).toBe("Jeden Monat am letzten Dienstag um 08:00");
+  const { triggerName } = await import("@/automation/ruleModel");
+  expect(["workitem.created", "automation.scheduled", "something.new"].map(triggerName)).toEqual(["Erstellt", "Zeitplan", "something.new"]);
 });
 
 it("translates text made when a module loads", async () => {

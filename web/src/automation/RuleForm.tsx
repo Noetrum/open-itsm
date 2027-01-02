@@ -16,6 +16,7 @@ import { ActionsEditor } from "./ActionsEditor";
 import { ConditionBuilder, type Condition } from "./ConditionBuilder";
 import { builderFields } from "./conditionModel";
 import { buildRequest, exampleScheduleFilter, maxRepeatMinutes, maxScheduleMinutes, minScheduleMinutes, triggerOptions } from "./ruleModel";
+import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
   initial?: AutomationRule;
@@ -50,7 +51,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
   const [initialFilter] = useState(() => (initial?.schedule ? JSON.stringify(initial.schedule.filter) : exampleScheduleFilter));
   const [filter, setFilter] = useState<FilterResult>({ filter: initialFilter });
 
-  const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: s.label })), [type]);
+  const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: shipped(s.label) })), [type]);
   const fields = useMemo(() => builderFields(type?.fields ?? [], statuses, type?.coreFields), [type, statuses]);
 
   const schedule = scheduled ? { everyMinutes, repeatEveryMinutes, ...("filter" in filter ? filter : { filter: "", filterError: filter.error }) } : null;
@@ -69,17 +70,17 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
   return (
     <div className="grid gap-6">
       <form className="grid gap-4" onSubmit={submit} noValidate>
-        <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
+        <FormSection title={t("Basics")} icon={FileText} className="sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="rule-key">Key</Label>
+            <Label htmlFor="rule-key">{t("Key")}</Label>
             <Input id="rule-key" value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="escalate_p1" />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="rule-name">Name</Label>
+            <Label htmlFor="rule-name">{t("Name")}</Label>
             <Input id="rule-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="rule-type">Type</Label>
+            <Label htmlFor="rule-type">{t("Type")}</Label>
             <TypeSelect
               id="rule-type"
               includeAbstract
@@ -89,65 +90,64 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
                 onTypeKeyChange(next);
               }}
             />
-            <p className="text-xs text-muted-foreground">The rule also applies to types derived from this one.</p>
+            <p className="text-xs text-muted-foreground">{t("The rule also applies to types derived from this one.")}</p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="rule-order">Order</Label>
+            <Label htmlFor="rule-order">{t("Order|sequence")}</Label>
             <Input id="rule-order" type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
-            <p className="text-xs text-muted-foreground">Lower runs first. Later rules see earlier rules&apos; changes.</p>
+            <p className="text-xs text-muted-foreground">{t("Lower runs first. Later rules see earlier rules' changes.")}</p>
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="rule-description">Description</Label>
+            <Label htmlFor="rule-description">{t("Description")}</Label>
             <Textarea id="rule-description" className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
         </FormSection>
 
-        <FormSection title="Run" icon={Zap}>
+        <FormSection title={t("Run")} icon={Zap}>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 text-sm">
               <input type="radio" name="rule-mode" checked={!scheduled} onChange={() => setScheduled(false)} />
-              When an item changes
+              {t("When an item changes")}
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="radio" name="rule-mode" checked={scheduled} onChange={() => setScheduled(true)} />
-              On a schedule
+              {t("On a schedule")}
             </label>
           </div>
         </FormSection>
 
         {scheduled ? (
-          <FormSection title="Schedule" icon={CalendarClock}>
+          <FormSection title={t("Schedule")} icon={CalendarClock}>
             <div className="flex flex-wrap items-end gap-3">
               <div className="grid max-w-48 gap-1.5">
-                <Label htmlFor="rule-every">Every (minutes)</Label>
+                <Label htmlFor="rule-every">{t("Every (minutes)")}</Label>
                 <Input id="rule-every" type="number" min={minScheduleMinutes} max={maxScheduleMinutes} value={everyMinutes} onChange={(e) => setEveryMinutes(e.target.value)} />
               </div>
               <div className="grid max-w-64 gap-1.5">
-                <Label htmlFor="rule-repeat">Act again on unchanged items after (minutes)</Label>
+                <Label htmlFor="rule-repeat">{t("Act again on unchanged items after (minutes)")}</Label>
                 <Input
                   id="rule-repeat"
                   type="number"
                   min={minScheduleMinutes}
                   max={maxRepeatMinutes}
-                  placeholder="Once per change"
+                  placeholder={t("Once per change")}
                   value={repeatEveryMinutes}
                   onChange={(e) => setRepeatEveryMinutes(e.target.value)}
                 />
               </div>
             </div>
             <div className="grid gap-1.5">
-              <p className="text-sm font-medium">Items to act on</p>
+              <p className="text-sm font-medium">{t("Items to act on")}</p>
               {/* The editor starts from the last filter that worked, in case someone switches modes and back. */}
-              <FilterEditor initial={"filter" in filter ? filter.filter : initialFilter} types={[]} title="Items to act on" fixedType={typeKey} allows={scheduleAllows} onChange={setFilter} />
+              <FilterEditor initial={"filter" in filter ? filter.filter : initialFilter} types={[]} title={t("Items to act on")} fixedType={typeKey} allows={scheduleAllows} onChange={setFilter} />
               <p className="text-xs text-muted-foreground">
-                What tickets say and who raised them can&apos;t be used here, because schedules run without anyone&apos;s access to tickets. The rule acts on each matching item once, and again
-                after the item changes or, with a repeat interval, once that long has passed; at most 100 items per run.
+                {t("What tickets say and who raised them can't be used here, because schedules run without anyone's access to tickets. The rule acts on each matching item once, and again after the item changes or, with a repeat interval, once that long has passed; at most 100 items per run.")}
               </p>
             </div>
           </FormSection>
         ) : (
           <>
-            <FormSection title="Run when an item is" icon={Zap}>
+            <FormSection title={t("Run when an item is")} icon={Zap}>
               <div className="flex flex-wrap gap-4">
                 {triggerOptions.map((t) => (
                   <label key={t.key} className="flex items-center gap-2 text-sm">
@@ -158,7 +158,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
               </div>
             </FormSection>
 
-            <FormSection title="Only if" icon={Filter}>
+            <FormSection title={t("Only if")} icon={Filter}>
               {/* Remount when the type's fields arrive so choices and field kinds are right. */}
               <ConditionBuilder
                 key={type?.key ?? "none"}
@@ -173,13 +173,13 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
           </>
         )}
 
-        <FormSection title="Then" icon={Play}>
+        <FormSection title={t("Then")} icon={Play}>
           <ActionsEditor drafts={drafts} typeKey={typeKey} statuses={statuses} webhookTargets={webhookTargets} onChange={setDrafts} />
         </FormSection>
 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
-          Enabled
+          {t("Enabled")}
         </label>
 
         {(localError || serverMessages.length > 0) && (
@@ -196,7 +196,7 @@ export function RuleForm({ initial, type, onTypeKeyChange, submitting, serverErr
 
         <FormActions>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : initial ? "Save rule" : "Create rule"}
+            {submitting ? t("Saving…") : initial ? t("Save rule") : t("Create rule")}
           </Button>
         </FormActions>
       </form>

@@ -1,3 +1,5 @@
+import { refusal } from "@/i18n/refusals/refusals";
+import { actionKinds } from "./actionModel";
 import { useState } from "react";
 import type { Schemas } from "@/api/client";
 import type { AutomationRuleRequest } from "@/api/queries";
@@ -6,6 +8,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sampleRecord, scheduleTrigger, triggerOptions } from "./ruleModel";
+import { t } from "@/i18n/i18n";
 
 type TestRequest = Schemas["AutomationTestRequest"];
 type TestResponse = Schemas["AutomationTestResponse"];
@@ -39,7 +42,7 @@ export function RuleTester({ draft, initialStatus, testing, result, error, onTes
       parsed = undefined;
     }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      setRecordError("The sample record must be a JSON object.");
+      setRecordError(t("The sample record must be a JSON object."));
       return;
     }
     setRecordError(undefined);
@@ -58,14 +61,14 @@ export function RuleTester({ draft, initialStatus, testing, result, error, onTes
 
   return (
     <Card className="grid gap-4">
-      <CardTitle>Test with a sample</CardTitle>
+      <CardTitle>{t("Test with a sample")}</CardTitle>
       <div className="grid gap-1.5">
-        <Label htmlFor="test-record">Sample record</Label>
+        <Label htmlFor="test-record">{t("Sample record")}</Label>
         <Textarea id="test-record" className="min-h-40 font-mono text-xs" value={record} onChange={(e) => setRecord(e.target.value)} />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="grid gap-1.5">
-          <Label htmlFor="test-event">Event</Label>
+          <Label htmlFor="test-event">{t("Event")}</Label>
           <Select id="test-event" value={eventType} onChange={(e) => setEventType(e.target.value)}>
             {triggerOptions.map((t) => (
               <option key={t.key} value={t.key}>
@@ -75,19 +78,19 @@ export function RuleTester({ draft, initialStatus, testing, result, error, onTes
           </Select>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="test-changed">Changed fields</Label>
+          <Label htmlFor="test-changed">{t("Changed fields")}</Label>
           <Input id="test-changed" value={changedFields} onChange={(e) => setChangedFields(e.target.value)} placeholder="priority, status" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="test-to-status">New status</Label>
+          <Label htmlFor="test-to-status">{t("New status")}</Label>
           <Input id="test-to-status" value={toStatus} onChange={(e) => setToStatus(e.target.value)} />
         </div>
       </div>
       <div className="flex items-center gap-3">
         <Button variant="outline" onClick={run} disabled={testing || draft === undefined}>
-          {testing ? "Testing…" : "Test rule"}
+          {testing ? t("Testing…") : t("Test rule")}
         </Button>
-        {draft === undefined && <span className="text-xs text-muted-foreground">Complete the rule to test it.</span>}
+        {draft === undefined && <span className="text-xs text-muted-foreground">{t("Complete the rule to test it.")}</span>}
       </div>
       {(recordError ?? error) && (
         <p role="alert" className="text-sm text-destructive">
@@ -96,19 +99,19 @@ export function RuleTester({ draft, initialStatus, testing, result, error, onTes
       )}
       {result && (
         <div className="grid gap-2 text-sm" aria-live="polite">
-          <p className="font-medium">{result.matched ? "The rule matches." : "The rule doesn't match."}</p>
+          <p className="font-medium">{result.matched ? t("The rule matches.") : t("The rule doesn't match.")}</p>
           {result.actions.length > 0 && (
             <ol className="list-decimal pl-5">
               {result.actions.map((action, i) => (
                 <li key={i}>
-                  {action.kind}: <code className="text-xs">{JSON.stringify(action.effect)}</code>
+                  {actionKinds.find((k) => k.kind === action.kind)?.label ?? action.kind}: <code className="text-xs">{JSON.stringify(action.effect)}</code>
                 </li>
               ))}
             </ol>
           )}
           {result.errors.map((message, i) => (
             <p key={i} className="text-destructive">
-              {message}
+              {refusal(message)}
             </p>
           ))}
         </div>

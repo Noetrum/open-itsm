@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { t } from "@/i18n/i18n";
 
 export type AutomationAction = Schemas["AutomationActionDto"];
 export type ActionKind = Schemas["ActionKind"];
@@ -6,19 +7,19 @@ export type NotifyRecipient = Schemas["NotifyRecipient"];
 export type WebhookTarget = Schemas["WebhookTarget"];
 
 export const actionKinds: readonly { kind: ActionKind; label: string }[] = [
-  { kind: "SetFields", label: "Set fields" },
-  { kind: "Assign", label: "Assign" },
-  { kind: "SetStatus", label: "Set status" },
-  { kind: "CreateWorkItem", label: "Create work item" },
-  { kind: "AddNote", label: "Add note" },
-  { kind: "Notify", label: "Notify" },
-  { kind: "CallWebhook", label: "Call webhook" },
+  { kind: "SetFields", label: t("Set fields") },
+  { kind: "Assign", label: t("Assign") },
+  { kind: "SetStatus", label: t("Set status") },
+  { kind: "CreateWorkItem", label: t("Create work item") },
+  { kind: "AddNote", label: t("Add note") },
+  { kind: "Notify", label: t("Notify") },
+  { kind: "CallWebhook", label: t("Call webhook") },
 ];
 
 export const notifyRecipients: readonly { value: NotifyRecipient; label: string }[] = [
-  { value: "Requester", label: "Requester" },
-  { value: "Assignee", label: "Assignee" },
-  { value: "AssignmentGroup", label: "Assignment group members" },
+  { value: "Requester", label: t("Requester") },
+  { value: "Assignee", label: t("Assignee") },
+  { value: "AssignmentGroup", label: t("Assignment group members") },
 ];
 
 /** An action as the editor holds it: every input as text, so half-typed values survive re-renders. */
@@ -84,7 +85,7 @@ export function parseValueOrExpression(text: string): { value: unknown } | { err
     } catch {
       // Reported below.
     }
-    return { error: "Starts like JSON but isn't a valid expression or quoted text." };
+    return { error: t("Starts like JSON but isn't a valid expression or quoted text.") };
   }
   return { value: text };
 }
@@ -97,11 +98,11 @@ function parseObject(text: string, what: string): { value: Record<string, unknow
   } catch {
     // Reported below.
   }
-  return { error: `${what} must be a JSON object.` };
+  return { error: t("{what} must be a JSON object.", { what }) };
 }
 
 /** A "Set fields" action's assignments, from JSON text. */
-export const parseAssignments = (text: string) => parseObject(text, "Assignments");
+export const parseAssignments = (text: string) => parseObject(text, t("Assignments"));
 
 export function toDraft(action: AutomationAction): ActionDraft {
   return {
@@ -130,7 +131,7 @@ const orNull = (text: string) => (text.trim() === "" ? null : text.trim());
 export function fromDraft(draft: ActionDraft): { action: AutomationAction } | { error: string } {
   switch (draft.kind) {
     case "SetFields": {
-      if (draft.waiting !== "") return { error: `${draft.waiting} needs a value. Fill it in or remove the field.` };
+      if (draft.waiting !== "") return { error: t("{field} needs a value. Fill it in or remove the field.", { field: draft.waiting }) };
       const assignments = parseAssignments(draft.assignments);
       if ("error" in assignments) return assignments;
       return { action: { kind: "SetFields", assignments: assignments.value } };
@@ -141,28 +142,28 @@ export function fromDraft(draft: ActionDraft): { action: AutomationAction } | { 
       return { action: { kind: "SetStatus", status: orNull(draft.status) } };
     case "CreateWorkItem": {
       const title = parseValueOrExpression(draft.title);
-      if ("error" in title) return { error: `Title: ${title.error}` };
+      if ("error" in title) return { error: t("Title: {error}", { error: title.error }) };
       const description = parseValueOrExpression(draft.description);
-      if ("error" in description) return { error: `Description: ${description.error}` };
-      const ext = parseObject(draft.ext, "Extension fields");
+      if ("error" in description) return { error: t("Description: {error}", { error: description.error }) };
+      const ext = parseObject(draft.ext, t("Extension fields"));
       if ("error" in ext) return ext;
       const priority = draft.priority.trim() === "" ? null : Number(draft.priority);
-      if (priority !== null && !Number.isInteger(priority)) return { error: "Priority must be a whole number." };
+      if (priority !== null && !Number.isInteger(priority)) return { error: t("Priority must be a whole number.") };
       return { action: { kind: "CreateWorkItem", typeKey: orNull(draft.typeKey), title: title.value, description: description.value, priority, ext: ext.value } };
     }
     case "AddNote": {
       const body = parseValueOrExpression(draft.body);
-      if ("error" in body) return { error: `Note: ${body.error}` };
+      if ("error" in body) return { error: t("Note: {error}", { error: body.error }) };
       return { action: { kind: "AddNote", body: body.value, visibility: orNull(draft.visibility) } };
     }
     case "Notify": {
       const message = parseValueOrExpression(draft.message);
-      if ("error" in message) return { error: `Message: ${message.error}` };
+      if ("error" in message) return { error: t("Message: {error}", { error: message.error }) };
       return { action: { kind: "Notify", recipients: draft.recipients, message: message.value } };
     }
     case "CallWebhook":
       return { action: { kind: "CallWebhook", webhookId: orNull(draft.webhookId) } };
     default:
-      return { error: `Unknown action kind '${String(draft.kind)}'.` };
+      return { error: t("Unknown action kind '{kind}'.", { kind: String(draft.kind) }) };
   }
 }

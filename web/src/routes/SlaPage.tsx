@@ -9,6 +9,7 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { buttonVariants } from "@/components/ui/button";
 import { CalendarDays, Gauge } from "lucide-react";
+import { plural, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 
@@ -21,17 +22,17 @@ export function SlaPage() {
   return (
     <section className="grid gap-8">
       <div>
-        <PageTitle>Service levels <HelpLink topic="serviceLevels" /></PageTitle>
+        <PageTitle>{t("Service levels")} <HelpLink topic="serviceLevels" /></PageTitle>
         <p className="text-sm text-muted-foreground">
-          When a work item is created, the first enabled policy that applies starts its response and resolution timers, measured in business time.
+          {t("When a work item is created, the first enabled policy that applies starts its response and resolution timers, measured in business time.")}
         </p>
       </div>
 
       <div className="grid gap-3">
         <div className="flex items-end justify-between gap-4">
-          <CardTitle>Policies</CardTitle>
+          <CardTitle>{t("Policies")}</CardTitle>
           <Link to="/sla/policies/new" className={linkButton}>
-            New policy
+            {t("New policy")}
           </Link>
         </div>
         {policies.isPending ? (
@@ -39,18 +40,18 @@ export function SlaPage() {
         ) : policies.isError ? (
           <ErrorMessage onRetry={() => void policies.refetch()}>{policies.error.message}</ErrorMessage>
         ) : policies.data.length === 0 ? (
-          <EmptyState icon={Gauge}>No SLA policies yet.</EmptyState>
+          <EmptyState icon={Gauge}>{t("No SLA policies yet.")}</EmptyState>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Order</TableHead>
-                <TableHead>Policy</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Response</TableHead>
-                <TableHead>Resolution</TableHead>
-                <TableHead>Calendar</TableHead>
-                <TableHead>Enabled</TableHead>
+                <TableHead>{t("Order|sequence")}</TableHead>
+                <TableHead>{t("Policy")}</TableHead>
+                <TableHead>{t("Type")}</TableHead>
+                <TableHead>{t("Response|SLA")}</TableHead>
+                <TableHead>{t("Resolution|SLA")}</TableHead>
+                <TableHead>{t("Calendar")}</TableHead>
+                <TableHead>{t("Enabled")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -67,7 +68,7 @@ export function SlaPage() {
                   <TableCell>{policy.responseMinutes == null ? "—" : formatMinutes(policy.responseMinutes)}</TableCell>
                   <TableCell>{policy.resolutionMinutes == null ? "—" : formatMinutes(policy.resolutionMinutes)}</TableCell>
                   <TableCell>{calendarNames.get(policy.calendarKey) ?? policy.calendarKey}</TableCell>
-                  <TableCell>{policy.isEnabled ? "Yes" : "No"}</TableCell>
+                  <TableCell>{policy.isEnabled ? t("Yes") : t("No")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -77,9 +78,9 @@ export function SlaPage() {
 
       <div className="grid gap-3">
         <div className="flex items-end justify-between gap-4">
-          <CardTitle>Business-hours calendars</CardTitle>
+          <CardTitle>{t("Business-hours calendars")}</CardTitle>
           <Link to="/sla/calendars/new" className={linkButton}>
-            New calendar
+            {t("New calendar")}
           </Link>
         </div>
         {calendars.isPending ? (
@@ -87,15 +88,15 @@ export function SlaPage() {
         ) : calendars.isError ? (
           <ErrorMessage onRetry={() => void calendars.refetch()}>{calendars.error.message}</ErrorMessage>
         ) : calendars.data.length === 0 ? (
-          <EmptyState icon={CalendarDays}>No calendars yet. Create one before adding policies.</EmptyState>
+          <EmptyState icon={CalendarDays}>{t("No calendars yet. Create one before adding policies.")}</EmptyState>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Calendar</TableHead>
-                <TableHead>Time zone</TableHead>
-                <TableHead>Hours</TableHead>
-                <TableHead>Holidays</TableHead>
+                <TableHead>{t("Calendar")}</TableHead>
+                <TableHead>{t("Time zone")}</TableHead>
+                <TableHead>{t("Hours")}</TableHead>
+                <TableHead>{t("Holidays")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -108,7 +109,7 @@ export function SlaPage() {
                     <div className="font-mono text-xs text-muted-foreground">{calendar.key}</div>
                   </TableCell>
                   <TableCell>{calendar.alwaysOpen ? "—" : calendar.timeZone}</TableCell>
-                  <TableCell>{calendar.alwaysOpen ? "24x7" : `${calendar.hours.length} intervals a week`}</TableCell>
+                  <TableCell>{calendar.alwaysOpen ? t("24x7") : plural(calendar.hours.length, "{count} interval a week", "{count} intervals a week")}</TableCell>
                   <TableCell>{calendar.holidays.length}</TableCell>
                 </TableRow>
               ))}

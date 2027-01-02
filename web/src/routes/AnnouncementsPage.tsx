@@ -20,10 +20,11 @@ import { invalidProps } from "@/forms/invalidProps";
 import { fromLocalInput, toLocalInput } from "@/forms/localDateTime";
 import { HelpLink } from "@/help/HelpLink";
 import { formatDateTime } from "@/lib/dates";
+import { t } from "@/i18n/i18n";
 
 function problemOf(error: Error | null): string | undefined {
   if (error === null || Object.keys(fieldErrors(error)).length > 0) return undefined;
-  if (error instanceof ApiError && error.status === 412) return "Someone else changed this announcement. Close this form and open it again to see their change.";
+  if (error instanceof ApiError && error.status === 412) return t("Someone else changed this announcement. Close this form and open it again to see their change.");
   return error.message;
 }
 
@@ -59,10 +60,10 @@ function AnnouncementForm({ initial, onDone }: { initial?: ManagedAnnouncement; 
   };
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-4" aria-label={initial ? `Edit ${initial.title}` : "New announcement"}>
-      <FormSection title="Announcement" icon={Megaphone}>
+    <form noValidate onSubmit={submit} className="grid gap-4" aria-label={initial ? t("Edit {title}", { title: initial.title }) : t("New announcement")}>
+      <FormSection title={t("Announcement")} icon={Megaphone}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormRow id="announcement-kind" label="Kind" message={errors.kind}>
+          <FormRow id="announcement-kind" label={t("Kind")} message={errors.kind}>
             <Select id="announcement-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} {...invalidProps("announcement-kind", errors.kind)}>
               {kinds.map((k) => (
                 <option key={k.value} value={k.value}>
@@ -71,25 +72,25 @@ function AnnouncementForm({ initial, onDone }: { initial?: ManagedAnnouncement; 
               ))}
             </Select>
           </FormRow>
-          <FormRow id="announcement-audience" label="Who sees it" message={errors.audience}>
+          <FormRow id="announcement-audience" label={t("Who sees it")} message={errors.audience}>
             <Select id="announcement-audience" value={audience} onChange={(e) => setAudience(e.target.value as typeof audience)} {...invalidProps("announcement-audience", errors.audience)}>
-              <option value="Everyone">Everyone, also in the portal</option>
-              <option value="Staff">Staff only</option>
+              <option value="Everyone">{t("Everyone, also in the portal")}</option>
+              <option value="Staff">{t("Staff only")}</option>
             </Select>
           </FormRow>
         </div>
-        <FormRow id="announcement-title" label="Title" required message={errors.title}>
+        <FormRow id="announcement-title" label={t("Title")} required message={errors.title}>
           <Input id="announcement-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} {...invalidProps("announcement-title", errors.title)} />
         </FormRow>
-        <FormRow id="announcement-body" label="Text" hint="What's affected, and when people can expect news. Plain text." message={errors.body}>
+        <FormRow id="announcement-body" label={t("Text")} hint={t("What's affected, and when people can expect news. Plain text.")} message={errors.body}>
           <Textarea id="announcement-body" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} {...invalidProps("announcement-body", errors.body)} />
         </FormRow>
       </FormSection>
-      <FormSection title="When it shows" icon={CalendarClock} className="sm:grid-cols-2">
-        <FormRow id="announcement-from" label="Show from" hint="Empty is now." message={errors.showFrom}>
+      <FormSection title={t("When it shows")} icon={CalendarClock} className="sm:grid-cols-2">
+        <FormRow id="announcement-from" label={t("Show from")} hint={t("Empty is now.")} message={errors.showFrom}>
           <Input id="announcement-from" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} {...invalidProps("announcement-from", errors.showFrom)} />
         </FormRow>
-        <FormRow id="announcement-until" label="Show until" hint="Empty is until you end it." message={errors.showUntil}>
+        <FormRow id="announcement-until" label={t("Show until")} hint={t("Empty is until you end it.")} message={errors.showUntil}>
           <Input id="announcement-until" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} {...invalidProps("announcement-until", errors.showUntil)} />
         </FormRow>
       </FormSection>
@@ -100,15 +101,17 @@ function AnnouncementForm({ initial, onDone }: { initial?: ManagedAnnouncement; 
       )}
       <FormActions>
         <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? t("Saving…") : t("Save")}
         </Button>
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </FormActions>
     </form>
   );
 }
+
+const stateLabels = { "Shown now": t("Shown now"), Scheduled: t("Scheduled"), Over: t("Over") } satisfies Record<ReturnType<typeof announcementState>, string>;
 
 function AnnouncementRow({ announcement: a, now, disabled, onEdit }: { announcement: ManagedAnnouncement; now: number; disabled: boolean; onEdit: () => void }) {
   const save = useSaveAnnouncement();
@@ -124,7 +127,7 @@ function AnnouncementRow({ announcement: a, now, disabled, onEdit }: { announcem
       existing: { id: a.id, etag: a.etag },
     });
   const askToDelete = async () => {
-    if (await confirmAction({ title: `Delete “${a.title}”?`, description: "It disappears from everyone's pages and from this list.", action: "Delete announcement" })) {
+    if (await confirmAction({ title: t("Delete “{title}”?", { title: a.title }), description: t("It disappears from everyone's pages and from this list."), action: t("Delete announcement") })) {
       remove.mutate({ id: a.id, etag: a.etag });
     }
   };
@@ -142,25 +145,25 @@ function AnnouncementRow({ announcement: a, now, disabled, onEdit }: { announcem
       <TableCell>
         <Badge tone={kind.tone}>{kind.label}</Badge>
       </TableCell>
-      <TableCell>{a.audience === "Staff" ? "Staff" : "Everyone"}</TableCell>
+      <TableCell>{a.audience === "Staff" ? t("Staff") : t("Everyone")}</TableCell>
       <TableCell>
-        {state}
+        {stateLabels[state]}
         <span className="block text-xs text-muted-foreground">
-          {formatDateTime(a.showFrom)} – {a.showUntil ? formatDateTime(a.showUntil) : "until ended"}
+          {formatDateTime(a.showFrom)} – {a.showUntil ? formatDateTime(a.showUntil) : t("until ended")}
         </span>
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap justify-end gap-2">
           {state === "Shown now" && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={end} aria-label={`End ${a.title}`}>
-              End now
+            <Button size="sm" variant="outline" disabled={busy} onClick={end} aria-label={t("End {title}", { title: a.title })}>
+              {t("End now")}
             </Button>
           )}
-          <Button size="sm" variant="outline" disabled={busy} onClick={onEdit} aria-label={`Edit ${a.title}`}>
-            Edit
+          <Button size="sm" variant="outline" disabled={busy} onClick={onEdit} aria-label={t("Edit {title}", { title: a.title })}>
+            {t("Edit")}
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void askToDelete()} aria-label={`Delete ${a.title}`}>
-            Delete
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void askToDelete()} aria-label={t("Delete {title}", { title: a.title })}>
+            {t("Delete")}
           </Button>
         </div>
       </TableCell>
@@ -179,13 +182,13 @@ export function AnnouncementsPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <PageTitle>
-            Announcements <HelpLink topic="announcements" />
+            {t("Announcements")} <HelpLink topic="announcements" />
           </PageTitle>
-          <p className="text-sm text-muted-foreground">Outages, planned maintenance and other news, shown at the top of every page while they last.</p>
+          <p className="text-sm text-muted-foreground">{t("Outages, planned maintenance and other news, shown at the top of every page while they last.")}</p>
         </div>
         {editing === null && (
           <Button className="shrink-0" onClick={() => setEditing("new")}>
-            New announcement
+            {t("New announcement")}
           </Button>
         )}
       </div>
@@ -199,17 +202,17 @@ export function AnnouncementsPage() {
       ) : announcements.isError ? (
         <ErrorMessage onRetry={() => void announcements.refetch()}>{announcements.error.message}</ErrorMessage>
       ) : announcements.data.length === 0 ? (
-        <EmptyState icon={Megaphone}>No announcements yet.</EmptyState>
+        <EmptyState icon={Megaphone}>{t("No announcements yet.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Title</TableHead>
-              <TableHead>Kind</TableHead>
-              <TableHead>For</TableHead>
-              <TableHead>Shown</TableHead>
+              <TableHead>{t("Title")}</TableHead>
+              <TableHead>{t("Kind")}</TableHead>
+              <TableHead>{t("For|audience")}</TableHead>
+              <TableHead>{t("Shown|when")}</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("Actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>

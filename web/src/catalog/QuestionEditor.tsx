@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { hasOptions, itemLimits, knownAnswers, questionTypes, rowKey, type QuestionRow } from "./itemModel";
+import { t } from "@/i18n/i18n";
 
 export interface Choice {
   key: string;
@@ -32,20 +33,20 @@ function ShowWhenEditor({ row, above, onChange }: Pick<Props, "row" | "above" | 
   return (
     <div className="grid gap-2 sm:col-span-3 sm:grid-cols-3">
       <div className="grid gap-1.5">
-        <Label htmlFor={`${id}-on`}>Show it</Label>
+        <Label htmlFor={`${id}-on`}>{t("Show it")}</Label>
         <Select id={`${id}-on`} value={row.dependsOn ?? ""} onChange={(e) => onChange({ ...row, dependsOn: e.target.value === "" ? null : Number(e.target.value), anyOf: [] })}>
-          <option value="">Always</option>
-          {row.dependsOn !== null && !source && <option value={row.dependsOn}>A question that is no longer above</option>}
+          <option value="">{t("Always")}</option>
+          {row.dependsOn !== null && !source && <option value={row.dependsOn}>{t("A question that is no longer above")}</option>}
           {sources.map((s) => (
             <option key={s.id} value={s.id}>
-              Depending on: {s.label || rowKey(s)}
+              {t("Depending on: {question}", { question: s.label || rowKey(s) })}
             </option>
           ))}
         </Select>
       </div>
       {source && (
         <fieldset className="grid gap-1.5 sm:col-span-2">
-          <legend className="mb-1.5 text-sm font-semibold text-label">When the answer is any of</legend>
+          <legend className="mb-1.5 text-sm font-semibold text-label">{t("When the answer is any of")}</legend>
           {known ? (
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {known.map((k) => (
@@ -61,9 +62,9 @@ function ShowWhenEditor({ row, above, onChange }: Pick<Props, "row" | "above" | 
             </div>
           ) : (
             <Input
-              aria-label="Value keys, separated by commas"
+              aria-label={t("Value keys, separated by commas")}
               className="font-mono"
-              placeholder="Value keys, separated by commas"
+              placeholder={t("Value keys, separated by commas")}
               defaultValue={row.anyOf.join(", ")}
               onChange={(e) => onChange({ ...row, anyOf: e.target.value.split(",").map((v) => v.trim()).filter(Boolean) })}
             />
@@ -81,30 +82,30 @@ export function QuestionEditor({ row, index, count, above, lists, onChange, onMo
   return (
     <li className="grid gap-3 rounded-md border p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Question {position}</span>
+        <span className="text-sm font-medium">{t("Question {position}", { position })}</span>
         <div className="flex gap-1">
-          <Button type="button" size="sm" variant="ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move question ${position} up`}>
+          <Button type="button" size="sm" variant="ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label={t("Move question {position} up", { position })}>
             ↑
           </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Move question ${position} down`}>
+          <Button type="button" size="sm" variant="ghost" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={t("Move question {position} down", { position })}>
             ↓
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={onRemove} aria-label={`Remove question ${position}`}>
-            Remove
+          <Button type="button" size="sm" variant="ghost" onClick={onRemove} aria-label={t("Remove question {position}", { position })}>
+            {t("Remove")}
           </Button>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="grid gap-1.5 sm:col-span-2">
-          <Label htmlFor={`${id}-label`}>Question</Label>
-          <Input id={`${id}-label`} value={row.label} maxLength={itemLimits.label} placeholder="Which model?" onChange={(e) => onChange({ ...row, label: e.target.value })} />
+          <Label htmlFor={`${id}-label`}>{t("Question")}</Label>
+          <Input id={`${id}-label`} value={row.label} maxLength={itemLimits.label} placeholder={t("Which model?")} onChange={(e) => onChange({ ...row, label: e.target.value })} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-key`}>Key</Label>
+          <Label htmlFor={`${id}-key`}>{t("Key")}</Label>
           <Input id={`${id}-key`} value={rowKey(row)} className="font-mono" onChange={(e) => onChange({ ...row, key: e.target.value, keyFixed: true })} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-type`}>Answer</Label>
+          <Label htmlFor={`${id}-type`}>{t("Answer|noun")}</Label>
           <Select id={`${id}-type`} value={row.type} onChange={(e) => onChange({ ...row, type: e.target.value as CatalogQuestionType })}>
             {questionTypes.map((t) => (
               <option key={t.value} value={t.value}>
@@ -114,30 +115,30 @@ export function QuestionEditor({ row, index, count, above, lists, onChange, onMo
           </Select>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-help`}>Help text</Label>
+          <Label htmlFor={`${id}-help`}>{t("Help text")}</Label>
           <Input id={`${id}-help`} value={row.help} maxLength={itemLimits.help} onChange={(e) => onChange({ ...row, help: e.target.value })} />
         </div>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={row.required} onChange={(e) => onChange({ ...row, required: e.target.checked })} />
-          Required
+          {t("Required")}
         </label>
         {hasOptions(row.type) && (
           <>
             <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-list`}>Options from</Label>
+              <Label htmlFor={`${id}-list`}>{t("Options from")}</Label>
               <Select id={`${id}-list`} value={row.listKey} onChange={(e) => onChange({ ...row, listKey: e.target.value })}>
-                <option value="">Typed here</option>
+                <option value="">{t("Typed here")}</option>
                 {row.listKey !== "" && !lists.some((l) => l.key === row.listKey) && <option value={row.listKey}>{row.listKey}</option>}
                 {lists.map((l) => (
                   <option key={l.key} value={l.key}>
-                    List: {l.label}
+                    {t("List: {name}", { name: l.label })}
                   </option>
                 ))}
               </Select>
             </div>
             {row.listKey === "" && (
               <div className="grid gap-1.5 sm:col-span-2">
-                <Label htmlFor={`${id}-options`}>Options, one per line</Label>
+                <Label htmlFor={`${id}-options`}>{t("Options, one per line")}</Label>
                 <Textarea id={`${id}-options`} value={row.options} onChange={(e) => onChange({ ...row, options: e.target.value })} />
               </div>
             )}

@@ -1,4 +1,5 @@
 import { locale, refusalTexts, shipped, shippedInside } from "../i18n";
+import { weekdayName } from "@/lib/dates";
 import type { es } from "./es";
 
 export type Refusals = Readonly<Record<keyof typeof es, string>>;
@@ -12,7 +13,7 @@ interface Template {
 const placeholder = /\{(\w+)\}/;
 const numbers = new Set(["max", "min", "count"]);
 /** Names and lists of them, which don't run on into another sentence: then it's two explanations, not one. */
-const withinSentence = new Set(["label", "options", "fields", "statuses", "allowed", "roles"]);
+const withinSentence = new Set(["label", "options", "fields", "statuses", "allowed", "roles", "ticket"]);
 const byRule = "{message} (set by rule '{rule}')";
 
 /** A status or the like by its key, such as in_progress, which the server names in a list of what's possible. */
@@ -29,6 +30,9 @@ const values: Readonly<Record<string, (value: string, texts: Readonly<Record<str
   status: byKey,
   other: byKey,
   statuses: byKeys,
+  weekday: weekdayName,
+  // A whole explanation, such as why an action failed.
+  explanation: (value, texts) => explain(value, texts) ?? value,
   state: (value, texts) => (Object.hasOwn(texts, value) ? (texts[value] ?? value) : value),
 };
 

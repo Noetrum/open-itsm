@@ -2,12 +2,16 @@ import type { Schemas } from "@/api/client";
 import type { AutomationRuleRequest } from "@/api/queries";
 import { fromDraft, type ActionDraft, type AutomationAction } from "./actionModel";
 import type { Condition } from "./ConditionBuilder";
+import { t } from "@/i18n/i18n";
 
 export const triggerOptions = [
-  { key: "workitem.created", label: "Created" },
-  { key: "workitem.updated", label: "Updated" },
-  { key: "workitem.state_changed", label: "Status changed" },
+  { key: "workitem.created", label: t("Created") },
+  { key: "workitem.updated", label: t("Updated") },
+  { key: "workitem.state_changed", label: t("Status changed") },
 ] as const;
+
+/** What starts a rule or its run, as people read it. Ones added later are shown as they are. */
+export const triggerName = (key: string): string => (key === scheduleTrigger || key === "automation.scheduled" ? t("Schedule") : (triggerOptions.find((o) => o.key === key)?.label ?? key));
 
 /** The trigger of rules that run on a schedule instead of reacting to changes. */
 export const scheduleTrigger = "schedule";
@@ -43,22 +47,22 @@ export function buildRequest(state: {
   /** Set for scheduled rules. */
   schedule?: ScheduleInput | null;
 }): { request: AutomationRuleRequest } | { error: string } {
-  if (!keyPattern.test(state.key)) return { error: "Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter." };
-  if (state.name.trim() === "") return { error: "Name is required." };
-  if (state.typeKey.trim() === "") return { error: "Type is required." };
+  if (!keyPattern.test(state.key)) return { error: t("Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter.") };
+  if (state.name.trim() === "") return { error: t("Name is required.") };
+  if (state.typeKey.trim() === "") return { error: t("Type is required.") };
   const schedule = state.schedule ? parseSchedule(state.schedule) : undefined;
   if (schedule && "error" in schedule) return { error: schedule.error };
-  if (!schedule && state.triggers.length === 0) return { error: "Choose at least one trigger." };
-  if (!schedule && !state.conditionValid) return { error: "Fix the condition first." };
-  if (state.drafts.length === 0) return { error: "Add at least one action." };
+  if (!schedule && state.triggers.length === 0) return { error: t("Choose at least one trigger.") };
+  if (!schedule && !state.conditionValid) return { error: t("Fix the condition first.") };
+  if (state.drafts.length === 0) return { error: t("Add at least one action.") };
   const actions: AutomationAction[] = [];
   for (const [i, draft] of state.drafts.entries()) {
     const result = fromDraft(draft);
-    if ("error" in result) return { error: `Action ${i + 1}: ${result.error}` };
+    if ("error" in result) return { error: t("Action {n}: {error}", { n: i + 1, error: result.error }) };
     actions.push(result.action);
   }
   const order = state.order.trim() === "" ? 0 : Number(state.order);
-  if (!Number.isInteger(order)) return { error: "Order must be a whole number." };
+  if (!Number.isInteger(order)) return { error: t("Order must be a whole number.") };
   return {
     request: {
       key: state.key,
@@ -89,14 +93,14 @@ interface ScheduleInput {
 function parseSchedule(input: ScheduleInput): { schedule: Schemas["AutomationScheduleDto"] } | { error: string } {
   const everyMinutes = Number(input.everyMinutes);
   if (!Number.isInteger(everyMinutes) || everyMinutes < minScheduleMinutes || everyMinutes > maxScheduleMinutes) {
-    return { error: `Run every ${minScheduleMinutes} to ${maxScheduleMinutes} minutes.` };
+    return { error: t("Run every {min} to {max} minutes.", { min: minScheduleMinutes, max: maxScheduleMinutes }) };
   }
   const repeatText = input.repeatEveryMinutes?.trim() ?? "";
   const repeatEveryMinutes = repeatText === "" ? null : Number(repeatText);
   if (repeatEveryMinutes !== null && (!Number.isInteger(repeatEveryMinutes) || repeatEveryMinutes < everyMinutes || repeatEveryMinutes > maxRepeatMinutes)) {
-    return { error: `Repeat every ${everyMinutes} to ${maxRepeatMinutes} minutes (no more often than the rule runs), or leave it empty to act once per change.` };
+    return { error: t("Repeat every {min} to {max} minutes (no more often than the rule runs), or leave it empty to act once per change.", { min: everyMinutes, max: maxRepeatMinutes }) };
   }
-  if (input.filterError) return { error: `Items to act on: ${input.filterError}` };
+  if (input.filterError) return { error: t("Items to act on: {problem}", { problem: input.filterError }) };
   let filter: unknown;
   try {
     filter = JSON.parse(input.filter);
@@ -104,15 +108,15 @@ function parseSchedule(input: ScheduleInput): { schedule: Schemas["AutomationSch
     filter = undefined;
   }
   // Acting on every item there is would hardly ever be meant, and the server refuses it.
-  if (filter === true) return { error: "Items to act on: add at least one condition." };
-  if (typeof filter !== "object" || filter === null || Array.isArray(filter)) return { error: "The filter must be a JSON Logic object." };
+  if (filter === true) return { error: t("Items to act on: add at least one condition.") };
+  if (typeof filter !== "object" || filter === null || Array.isArray(filter)) return { error: t("The filter must be a JSON Logic object.") };
   return { schedule: { everyMinutes, filter: filter as Schemas["JsonObject"], repeatEveryMinutes } };
 }
 
 /** A sample work-item record for the tester, in the shape rule conditions see. */
 export function sampleRecord(typeKey: string, status: string | undefined): string {
   return JSON.stringify(
-    { typeKey, title: "Sample item", description: "", priority: 3, status: status ?? "new", stateCategory: "New", assignmentGroupId: null, assigneeId: null, ext: {} },
+    { typeKey, title: t("Sample item"), description: "", priority: 3, status: status ?? "new", stateCategory: "New", assignmentGroupId: null, assigneeId: null, ext: {} },
     null,
     2,
   );

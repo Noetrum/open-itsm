@@ -105,18 +105,18 @@ export const commandPatch: PatchDialect = {
   fromRows,
   jsonLabel: t("Fields to set (JSON merge patch)"),
   jsonHint:
-    "Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Use null to clear a field. Values are checked when someone runs the command, against that item.",
-  hint: "Values are checked when someone runs the command, against that item.",
-  emptyText: "No fields yet. A command can also just offer a note.",
+    t("Any work item field except title and description, such as status, priority, assignmentGroupId, category or ext. Use null to clear a field. Values are checked when someone runs the command, against that item."),
+  hint: t("Values are checked when someone runs the command, against that item."),
+  emptyText: t("No fields yet. A command can also just offer a note."),
 };
 
 /** The same for a command on configuration items. */
 export const ciCommandPatch: PatchDialect = {
   ...commandPatch,
   parse: (text) => (text.trim() === "{}" ? { patch: {} } : parseCiPatch(text)),
-  jsonHint: "status (Active, Inactive or Retired), ownerGroupId, and the type's own fields under ext. Use null to clear a field. The type's fields are checked when someone runs the command, against that item.",
-  hint: "The type's own fields are checked when someone runs the command, against that item.",
-  emptyText: "No fields yet. Add at least one.",
+  jsonHint: t("status (Active, Inactive or Retired), ownerGroupId, and the type's own fields under ext. Use null to clear a field. The type's fields are checked when someone runs the command, against that item."),
+  hint: t("The type's own fields are checked when someone runs the command, against that item."),
+  emptyText: t("No fields yet. Add at least one."),
 };
 
 /** A bulk update's fields: everything an edit can change, on work items and configuration items alike. */

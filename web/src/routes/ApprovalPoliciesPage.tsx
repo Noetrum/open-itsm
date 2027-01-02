@@ -13,6 +13,7 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
 import { Stamp } from "lucide-react";
+import { shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 
@@ -29,7 +30,7 @@ function useGroupChoices() {
 function useChangeTypes() {
   const type = useType("change");
   const field = type.data?.coreFields.find((f) => f.path === "changeType");
-  return { ...type, choices: (field?.choices ?? []).filter((c) => c.isActive).map((c) => ({ key: c.key, label: c.label })) };
+  return { ...type, choices: (field?.choices ?? []).filter((c) => c.isActive).map((c) => ({ key: c.key, label: shipped(c.label) })) };
 }
 
 export function ApprovalPoliciesPage() {
@@ -42,13 +43,13 @@ export function ApprovalPoliciesPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <PageTitle>Approval policies <HelpLink topic="approvalPolicies" /></PageTitle>
+          <PageTitle>{t("Approval policies")} <HelpLink topic="approvalPolicies" /></PageTitle>
           <p className="text-sm text-muted-foreground">
-            Which change types and catalog requests need approval before work starts, and who gives it. Change types without an active policy, such as standard changes, need none.
+            {t("Which change types and catalog requests need approval before work starts, and who gives it. Change types without an active policy, such as standard changes, need none.")}
           </p>
         </div>
         <Link to="/approval-policies/new" className={linkButton}>
-          New policy
+          {t("New policy")}
         </Link>
       </div>
       {policies.isPending ? (
@@ -56,15 +57,15 @@ export function ApprovalPoliciesPage() {
       ) : policies.isError ? (
         <ErrorMessage onRetry={() => void policies.refetch()}>{policies.error.message}</ErrorMessage>
       ) : policies.data.length === 0 ? (
-        <EmptyState icon={Stamp}>No approval policies. Every change and request can start without approval.</EmptyState>
+        <EmptyState icon={Stamp}>{t("No approval policies. Every change and request can start without approval.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Policy</TableHead>
-              <TableHead>Covers</TableHead>
-              <TableHead>Stages</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t("Policy")}</TableHead>
+              <TableHead>{t("Covers")}</TableHead>
+              <TableHead>{t("Stages")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,10 +78,10 @@ export function ApprovalPoliciesPage() {
                   <div className="font-mono text-xs text-muted-foreground">{policy.key}</div>
                 </TableCell>
                 <TableCell>
-                  {policy.coreTypeKey === "service_request" ? "Catalog items that name it" : policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}
+                  {policy.coreTypeKey === "service_request" ? t("Catalog items that name it") : policy.changeType ? (typeLabels.get(policy.changeType) ?? policy.changeType) : "—"}
                   {/* A policy for a value that isn't (or is no longer) active in the list can't match new changes. */}
                   {policy.coreTypeKey === "change" && policy.isActive && changeTypes.data && (!policy.changeType || !typeLabels.has(policy.changeType)) && (
-                    <p className="text-xs text-destructive">Not an active value of the change_type list, so new changes can't match this policy.</p>
+                    <p className="text-xs text-destructive">{t("Not an active value of the change_type list, so new changes can't match this policy.")}</p>
                   )}
                 </TableCell>
                 <TableCell>
@@ -94,7 +95,7 @@ export function ApprovalPoliciesPage() {
                   </ol>
                 </TableCell>
                 <TableCell>
-                  <Badge tone={policy.isActive ? "success" : "neutral"}>{policy.isActive ? "Active" : "Inactive"}</Badge>
+                  <Badge tone={policy.isActive ? "success" : "neutral"}>{policy.isActive ? t("Active") : t("Inactive")}</Badge>
                 </TableCell>
               </TableRow>
             ))}
@@ -107,7 +108,7 @@ export function ApprovalPoliciesPage() {
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this policy. Reload it to see their changes, then save again.";
+  if (error.status === 412) return t("Someone else changed this policy. Reload it to see their changes, then save again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -129,23 +130,22 @@ function Editor({ existing }: { existing?: { policy: ApprovalPolicy; etag: strin
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <PageTitle>{existing ? existing.policy.name : "New approval policy"}</PageTitle>
+        <PageTitle>{existing ? existing.policy.name : t("New approval policy")}</PageTitle>
         {existing && (
           <Button
             variant="destructive-outline"
             disabled={remove.isPending}
             onClick={async () => {
-              if (!(await confirmAction({ title: `Delete policy '${existing.policy.key}'?`, description: existing.policy.coreTypeKey === "change" ? "Changes of its type will no longer need approval." : undefined, action: "Delete policy" }))) return;
+              if (!(await confirmAction({ title: t("Delete policy '{key}'?", { key: existing.policy.key }), description: existing.policy.coreTypeKey === "change" ? t("Changes of its type will no longer need approval.") : undefined, action: t("Delete policy") }))) return;
               remove.mutate({ key: existing.policy.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/approval-policies" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Requests already made keep the stages they started with. Saving any edit means changes approved under the earlier version need approval again before work starts; approved
-        catalog requests stay approved.
+        {t("Requests already made keep the stages they started with. Saving any edit means changes approved under the earlier version need approval again before work starts; approved catalog requests stay approved.")}
       </p>
       {general && (
         <p role="alert" className="text-sm text-destructive">

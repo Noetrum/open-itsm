@@ -20,10 +20,11 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { t } from "@/i18n/i18n";
 
 function conflictMessage(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this rule. Reload it to see their changes, then save again.";
+  if (error.status === 412) return t("Someone else changed this rule. Reload it to see their changes, then save again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -42,17 +43,17 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
   return (
     <section className="mx-auto grid max-w-4xl gap-4">
       <div className="flex items-center justify-between gap-4">
-        <PageTitle>{existing ? existing.rule.name : "New automation rule"}</PageTitle>
+        <PageTitle>{existing ? existing.rule.name : t("New automation rule")}</PageTitle>
         {existing && (
           <Button
             variant="destructive-outline"
             disabled={remove.isPending}
             onClick={async () => {
-              if (!(await confirmAction({ title: `Delete rule '${existing.rule.key}'?`, description: "Its run log is kept.", action: "Delete rule" }))) return;
+              if (!(await confirmAction({ title: t("Delete rule '{key}'?", { key: existing.rule.key }), description: t("Its run log is kept."), action: t("Delete rule") }))) return;
               remove.mutate({ key: existing.rule.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/automation" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>
@@ -63,7 +64,7 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
       )}
       {type.isError && (
         <p role="alert" className="text-sm text-destructive">
-          Type &apos;{typeKey}&apos;: {type.error.message}
+          {t("Type '{typeKey}': {message}", { typeKey, message: type.error.message })}
         </p>
       )}
       <Card>
@@ -94,11 +95,11 @@ function Editor({ existing }: { existing?: { rule: AutomationRule; etag: string 
       </Card>
       {existing && (
         <div className="grid gap-3">
-          <CardTitle>Runs</CardTitle>
+          <CardTitle>{t("Runs")}</CardTitle>
           <RunsTable runs={runs.data?.pages.flatMap((p) => p.items) ?? []} showRule={false} />
           {runs.hasNextPage && (
             <Button variant="outline" onClick={() => void runs.fetchNextPage()} disabled={runs.isFetchingNextPage}>
-              Load more
+              {t("Load more")}
             </Button>
           )}
         </div>

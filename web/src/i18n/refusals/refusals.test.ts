@@ -9,7 +9,7 @@ import { de } from "./de";
 import { es } from "./es";
 import { fr } from "./fr";
 import { refusal } from "./refusals";
-import { administrators, clients, composed, covered, fromAspNet, notCovered, words } from "./serverTexts";
+import { administrators, clients, composed, covered, fromAspNet, introductions, notCovered, words } from "./serverTexts";
 
 const root = join(process.cwd(), "..");
 const keys = Object.keys(es);
@@ -64,7 +64,9 @@ describe("the texts of the server", () => {
   it("are all still there", () => {
     const all = new Set([...found.values()].flat());
     const examples = Object.entries(composed).flatMap(([text, written]) => (all.has(text) ? written : []));
-    const isUsed = (key: string) => all.has(holes(key)) || examples.some((e) => fits(key, e));
+    const code = new Set([...found.keys()].flatMap((f) => textsIn(readFileSync(join(root, f), "utf8")).map(({ text }) => holes(text))));
+    expect(introductions.filter((text) => !code.has(text))).toEqual([]);
+    const isUsed = (key: string) => all.has(holes(key)) || introductions.includes(holes(key)) || examples.some((e) => fits(key, e));
     expect(keys.filter((key) => !isUsed(key) && !fromAspNet.includes(key) && !words.includes(key))).toEqual([]);
     expect([...Object.keys(composed), ...left].filter((text) => !all.has(text)), "serverTexts.ts lists texts that are gone").toEqual([]);
   });
@@ -77,7 +79,7 @@ describe.each([
 ] as const)("in %s", (language, texts) => {
   beforeEach(() => loadLanguage(language));
 
-  const sample = (name: string, i: number) => (["max", "min", "count"].includes(name) ? String(i + 3) : ["label", "options", "fields", "statuses", "allowed", "roles"].includes(name) ? `Büro ${i} (1.5)` : `x${i} "q". z'`);
+  const sample = (name: string, i: number) => (["max", "min", "count"].includes(name) ? String(i + 3) : ["label", "options", "fields", "statuses", "allowed", "roles", "ticket"].includes(name) ? `Büro ${i} (1.5)` : `x${i} "q". z'`);
 
   it("fills in only what the server said", () => {
     const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
@@ -131,6 +133,11 @@ describe("a refusal", () => {
     expect(refusal("title: Title is required.")).toBe("title: Der Titel ist erforderlich.");
     expect(refusal("Title is required. (set by rule 'vip')")).toBe("Der Titel ist erforderlich. (gesetzt durch die Regel „vip“)");
     expect(refusal("Our own words. (set by rule 'vip')")).toBe("Our own words. (gesetzt durch die Regel „vip“)");
+  });
+
+  it("explains what an automation rule's run did, also when one action failed after another", () => {
+    expect(refusal("Action 1 created work item 42. Action 2 failed: Work item not found.")).toBe("Aktion 1 hat das Ticket 42 erstellt. Aktion 2 ist fehlgeschlagen: Das Ticket wurde nicht gefunden.");
+    expect(refusal("The condition failed: our own words")).toBe("Die Bedingung ist fehlgeschlagen: our own words");
   });
 
   it("stays as it is when it isn't the server's own", () => {

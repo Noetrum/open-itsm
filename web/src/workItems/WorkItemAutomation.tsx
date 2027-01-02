@@ -11,7 +11,7 @@ import { refusal } from "@/i18n/refusals/refusals";
 const statuses: Readonly<Record<string, { label: string; tone: BadgeTone }>> = {
   Succeeded: { label: t("Succeeded"), tone: "success" },
   Failed: { label: t("Failed"), tone: "danger" },
-  Skipped: { label: t("Skipped"), tone: "neutral" },
+  Skipped: { label: t("Skipped|run"), tone: "neutral" },
   Running: { label: t("Running"), tone: "info" },
 };
 

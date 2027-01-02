@@ -7,10 +7,11 @@ import type { CatalogItem, SaveCatalogItem } from "@/api/catalog";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { FormRow } from "@/forms/FormRow";
-import { iconFor, iconNames } from "./catalogModel";
+import { iconFor, iconLabel, iconNames } from "./catalogModel";
 import { buildItem, describePath, itemLimits, moveRow, newQuestion, newTask, removeQuestion, toInput, type ItemInput } from "./itemModel";
 import { QuestionEditor, type Choice } from "./QuestionEditor";
 import { TaskEditor } from "./TaskEditor";
+import { t } from "@/i18n/i18n";
 
 interface Props {
   initial?: CatalogItem;
@@ -32,7 +33,7 @@ interface Props {
 function Options({ choices, current }: { choices: readonly Choice[]; current: string }) {
   return (
     <>
-      {current !== "" && !choices.some((c) => c.key === current) && <option value={current}>{current} (inactive)</option>}
+      {current !== "" && !choices.some((c) => c.key === current) && <option value={current}>{t("{name} (inactive)", { name: current })}</option>}
       {choices.map((c) => (
         <option key={c.key} value={c.key}>
           {c.label}
@@ -60,65 +61,65 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
 
   return (
     <form className="grid gap-5" onSubmit={submit} noValidate>
-      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
-        <FormRow id={`${id}-name`} label="Name" required hint="Also the title of requests for it.">
-          <Input id={`${id}-name`} value={input.name} maxLength={itemLimits.name} placeholder="New laptop" onChange={(e) => set({ name: e.target.value })} />
+      <FormSection title={t("Basics")} icon={FileText} className="sm:grid-cols-2">
+        <FormRow id={`${id}-name`} label={t("Name")} required hint={t("Also the title of requests for it.")}>
+          <Input id={`${id}-name`} value={input.name} maxLength={itemLimits.name} placeholder={t("New laptop")} onChange={(e) => set({ name: e.target.value })} />
         </FormRow>
-        <FormRow id={`${id}-key`} label="Key" required hint="It can't change later.">
+        <FormRow id={`${id}-key`} label={t("Key")} required hint={t("It can't change later.")}>
           <Input id={`${id}-key`} value={input.key} disabled={initial !== undefined} placeholder="new_laptop" className="font-mono" onChange={(e) => set({ key: e.target.value })} />
         </FormRow>
         <div className="sm:col-span-2">
-          <FormRow id={`${id}-summary`} label="Summary" hint="One line on the catalog card.">
+          <FormRow id={`${id}-summary`} label={t("Summary")} hint={t("One line on the catalog card.")}>
             <Input id={`${id}-summary`} value={input.summary} maxLength={itemLimits.summary} onChange={(e) => set({ summary: e.target.value })} />
           </FormRow>
         </div>
         <div className="sm:col-span-2">
-          <FormRow id={`${id}-description`} label="Description" hint="Shown above the questions. Plain text.">
+          <FormRow id={`${id}-description`} label={t("Description")} hint={t("Shown above the questions. Plain text.")}>
             <Textarea id={`${id}-description`} value={input.description} maxLength={itemLimits.description} onChange={(e) => set({ description: e.target.value })} />
           </FormRow>
         </div>
-        <FormRow id={`${id}-category`} label="Category">
+        <FormRow id={`${id}-category`} label={t("Category")}>
           <Select id={`${id}-category`} value={input.category} onChange={(e) => set({ category: e.target.value })}>
-            <option value="">None</option>
+            <option value="">{t("None")}</option>
             <Options choices={categories} current={input.category} />
           </Select>
         </FormRow>
-        <FormRow id={`${id}-icon`} label="Icon">
+        <FormRow id={`${id}-icon`} label={t("Icon")}>
           <Select id={`${id}-icon`} value={input.icon} onChange={(e) => set({ icon: e.target.value })}>
-            <option value="">{iconFor(null)} Default</option>
+            <option value="">{iconFor(null)} {t("Default")}</option>
             {input.icon !== "" && !iconNames.includes(input.icon) && <option value={input.icon}>{input.icon}</option>}
             {iconNames.map((name) => (
               <option key={name} value={name}>
-                {iconFor(name)} {name}
+                {iconFor(name)} {iconLabel(name)}
               </option>
             ))}
           </Select>
         </FormRow>
       </FormSection>
 
-      <FormSection title="What happens when it's requested" icon={Workflow} className="sm:grid-cols-2">
+      <FormSection title={t("What happens when it's requested")} icon={Workflow} className="sm:grid-cols-2">
         <FormRow
           id={`${id}-policy`}
-          label="Approval"
-          hint={policyLocked ? "Changing this needs the approvals.manage permission." : "Asked for when it's requested; work can't start until it's given."}
+          label={t("Approval")}
+          hint={policyLocked ? t("Changing this needs the approvals.manage permission.") : t("Asked for when it's requested; work can't start until it's given.")}
         >
           <Select id={`${id}-policy`} value={input.approvalPolicyKey} disabled={policyLocked} onChange={(e) => set({ approvalPolicyKey: e.target.value })}>
-            <option value="">Not needed</option>
+            <option value="">{t("Not needed")}</option>
             <Options choices={policies} current={input.approvalPolicyKey} />
           </Select>
         </FormRow>
-        <FormRow id={`${id}-group`} label="Assignment group" hint="The team that handles requests for it.">
+        <FormRow id={`${id}-group`} label={t("Assignment group")} hint={t("The team that handles requests for it.")}>
           <Select id={`${id}-group`} value={input.assignmentGroupId} onChange={(e) => set({ assignmentGroupId: e.target.value })}>
-            <option value="">None</option>
+            <option value="">{t("None|group")}</option>
             <Options choices={groups} current={input.assignmentGroupId} />
           </Select>
         </FormRow>
-        <FormRow id={`${id}-type`} label="Created as">
+        <FormRow id={`${id}-type`} label={t("Created as")}>
           <Select id={`${id}-type`} value={input.typeKey} onChange={(e) => set({ typeKey: e.target.value })}>
             <Options choices={types} current={input.typeKey} />
           </Select>
         </FormRow>
-        <FormRow id={`${id}-priority`} label="Priority">
+        <FormRow id={`${id}-priority`} label={t("Priority")}>
           <Select id={`${id}-priority`} value={input.priority} onChange={(e) => set({ priority: Number(e.target.value) })}>
             {[1, 2, 3, 4, 5].map((p) => (
               <option key={p} value={p}>
@@ -129,12 +130,12 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
         </FormRow>
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input type="checkbox" checked={input.requiresJustification} onChange={(e) => set({ requiresJustification: e.target.checked })} />
-          The requester has to say why they need it
+          {t("The requester has to say why they need it")}
         </label>
       </FormSection>
 
-      <FormSection title="Questions" icon={CircleHelp}>
-        <p className="text-xs text-muted-foreground">Asked in this order. Requests already made keep the questions and answers they were submitted with.</p>
+      <FormSection title={t("Questions")} icon={CircleHelp}>
+        <p className="text-xs text-muted-foreground">{t("Asked in this order. Requests already made keep the questions and answers they were submitted with.")}</p>
         <ol className="grid gap-3 empty:hidden">
           {input.questions.map((row, index) => (
             <QuestionEditor
@@ -152,15 +153,14 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
         </ol>
         <div>
           <Button type="button" variant="outline" size="sm" disabled={input.questions.length >= itemLimits.questions} onClick={() => set({ questions: [...input.questions, newQuestion(input.questions)] })}>
-            Add question
+            {t("Add question")}
           </Button>
         </div>
       </FormSection>
 
-      <FormSection title="Tasks" icon={ListChecks}>
+      <FormSection title={t("Tasks")} icon={ListChecks}>
         <p className="text-xs text-muted-foreground">
-          The work each request takes, one task at a time: the first opens when the request is approved (or right away if it needs no approval), the next when the one before it is done. The requester can
-          read them.
+          {t("The work each request takes, one task at a time: the first opens when the request is approved (or right away if it needs no approval), the next when the one before it is done. The requester can read them.")}
         </p>
         <ol className="grid gap-3 empty:hidden">
           {input.tasks.map((row, index) => (
@@ -178,20 +178,20 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
         </ol>
         <div>
           <Button type="button" variant="outline" size="sm" disabled={input.tasks.length >= itemLimits.tasks} onClick={() => set({ tasks: [...input.tasks, newTask(input.tasks)] })}>
-            Add task
+            {t("Add task")}
           </Button>
         </div>
       </FormSection>
 
       <div className="flex flex-wrap items-end gap-6">
         <div className="w-32">
-          <FormRow id={`${id}-order`} label="Position">
+          <FormRow id={`${id}-order`} label={t("Position")}>
             <Input id={`${id}-order`} type="number" min={0} max={10000} value={input.order} onChange={(e) => set({ order: Number(e.target.value) })} />
           </FormRow>
         </div>
         <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" checked={input.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
-          Offered in the portal
+          {t("Offered in the portal")}
         </label>
       </div>
 
@@ -209,7 +209,7 @@ export function ItemForm({ initial, categories, types, groups, policies, lists, 
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : initial ? "Save item" : "Create item"}
+          {submitting ? t("Saving…") : initial ? t("Save item") : t("Create item")}
         </Button>
       </FormActions>
     </form>

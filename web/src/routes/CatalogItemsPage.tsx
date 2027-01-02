@@ -14,6 +14,7 @@ import { requestTypes } from "@/portal/portalModel";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 
@@ -29,12 +30,12 @@ export function CatalogItemsPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <PageTitle>
-            Service catalog <HelpLink topic="catalog" />
+            {t("Service catalog")} <HelpLink topic="catalog" />
           </PageTitle>
-          <p className="text-sm text-muted-foreground">What people can request from the portal, what they&apos;re asked, who approves it and which team handles it.</p>
+          <p className="text-sm text-muted-foreground">{t("What people can request from the portal, what they're asked, who approves it and which team handles it.")}</p>
         </div>
         <Link to="/catalog-items/new" className={linkButton}>
-          New item
+          {t("New item")}
         </Link>
       </div>
       {items.isPending ? (
@@ -42,16 +43,16 @@ export function CatalogItemsPage() {
       ) : items.isError ? (
         <ErrorMessage onRetry={() => void items.refetch()}>{items.error.message}</ErrorMessage>
       ) : items.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">The catalog is empty. People can still raise plain service requests.</p>
+        <p className="text-sm text-muted-foreground">{t("The catalog is empty. People can still raise plain service requests.")}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Item</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Approval</TableHead>
-              <TableHead>Handled by</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t("Item")}</TableHead>
+              <TableHead>{t("Category")}</TableHead>
+              <TableHead>{t("Approval")}</TableHead>
+              <TableHead>{t("Handled by")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -66,11 +67,11 @@ export function CatalogItemsPage() {
                   </Link>
                   <div className="font-mono text-xs text-muted-foreground">{item.key}</div>
                 </TableCell>
-                <TableCell>{item.category ? (categoryLabels.get(item.category) ?? item.category) : "—"}</TableCell>
-                <TableCell>{item.approvalPolicyKey ? (policyNames.get(item.approvalPolicyKey) ?? item.approvalPolicyKey) : "Not needed"}</TableCell>
+                <TableCell>{item.category ? shipped(categoryLabels.get(item.category) ?? item.category) : "—"}</TableCell>
+                <TableCell>{item.approvalPolicyKey ? (policyNames.get(item.approvalPolicyKey) ?? item.approvalPolicyKey) : t("Not needed")}</TableCell>
                 <TableCell>{item.assignmentGroup?.name ?? "—"}</TableCell>
                 <TableCell>
-                  <Badge tone={item.isActive ? "success" : "neutral"}>{item.isActive ? "Offered" : "Hidden"}</Badge>
+                  <Badge tone={item.isActive ? "success" : "neutral"}>{item.isActive ? t("Offered") : t("Hidden")}</Badge>
                 </TableCell>
               </TableRow>
             ))}
@@ -83,7 +84,7 @@ export function CatalogItemsPage() {
 
 function generalError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
-  if (error.status === 412) return "Someone else changed this item. Reload it to see their changes, then save again.";
+  if (error.status === 412) return t("Someone else changed this item. Reload it to see their changes, then save again.");
   return Object.keys(fieldErrors(error)).length === 0 ? error.message : undefined;
 }
 
@@ -120,20 +121,20 @@ function Editor({ existing }: { existing?: { item: CatalogItem; etag: string | u
       <div className="flex items-center justify-between gap-4">
         <div>
           <Link to="/catalog-items" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Service catalog
+            {t("← Service catalog")}
           </Link>
-          <PageTitle className="mt-1">{existing ? existing.item.name : "New catalog item"}</PageTitle>
+          <PageTitle className="mt-1">{existing ? existing.item.name : t("New catalog item")}</PageTitle>
         </div>
         {existing && (
           <Button
             variant="destructive-outline"
             disabled={remove.isPending}
             onClick={async () => {
-              if (!(await confirmAction({ title: `Delete '${existing.item.name}'?`, description: "Requests already made keep their answers and still need their approval.", action: "Delete item" }))) return;
+              if (!(await confirmAction({ title: t("Delete '{name}'?", { name: existing.item.name }), description: t("Requests already made keep their answers and still need their approval."), action: t("Delete item") }))) return;
               remove.mutate({ key: existing.item.key, etag: existing.etag }, { onSuccess: () => void navigate({ to: "/catalog-items" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>
@@ -145,11 +146,11 @@ function Editor({ existing }: { existing?: { item: CatalogItem; etag: string | u
       <Card>
         <ItemForm
           initial={existing?.item}
-          categories={categories.filter((c) => c.isActive).map((c) => ({ key: c.key, label: c.label }))}
-          types={requestTypes(types.data).map((t) => ({ key: t.key, label: t.name }))}
+          categories={categories.filter((c) => c.isActive).map((c) => ({ key: c.key, label: shipped(c.label) }))}
+          types={requestTypes(types.data).map((t) => ({ key: t.key, label: shipped(t.name) }))}
           groups={groupChoices}
           policies={policies.data.map((p) => ({ key: p.key, label: p.name }))}
-          lists={(lists.data ?? []).map((l) => ({ key: l.key, label: l.name }))}
+          lists={(lists.data ?? []).map((l) => ({ key: l.key, label: shipped(l.name) }))}
           canManageApprovals={has("approvals.manage")}
           submitting={save.isPending}
           serverErrors={fieldErrors(save.error)}

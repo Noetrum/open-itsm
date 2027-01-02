@@ -12,6 +12,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TypeSelect } from "@/workItems/TypeSelect";
 import { buildPolicyRequest } from "./slaModel";
+import { shipped, t } from "@/i18n/i18n";
 
 interface Props {
   initial?: SlaPolicy;
@@ -39,7 +40,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
   const [conditionValid, setConditionValid] = useState(true);
   const [attempted, setAttempted] = useState(false);
 
-  const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: s.label })), [type]);
+  const statuses = useMemo(() => (type?.lifecycle?.statuses ?? []).filter((s) => s.isActive).map((s) => ({ key: s.key, label: shipped(s.label) })), [type]);
   const fields = useMemo(() => builderFields(type?.fields ?? [], statuses, type?.coreFields), [type, statuses]);
 
   const built = buildPolicyRequest({ key, name, description, typeKey, calendarKey, responseMinutes, resolutionMinutes, order, isEnabled, condition, conditionValid });
@@ -54,17 +55,17 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
-      <FormSection title="Basics" icon={FileText} className="sm:grid-cols-2">
+      <FormSection title={t("Basics")} icon={FileText} className="sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-key`}>Key</Label>
+          <Label htmlFor={`${id}-key`}>{t("Key")}</Label>
           <Input id={`${id}-key`} value={key} disabled={initial !== undefined} onChange={(e) => setKey(e.target.value)} placeholder="p1_incidents" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Label htmlFor={`${id}-name`}>{t("Name")}</Label>
           <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-type`}>Type</Label>
+          <Label htmlFor={`${id}-type`}>{t("Type")}</Label>
           <TypeSelect
             id={`${id}-type`}
             includeAbstract
@@ -74,12 +75,12 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
               onTypeKeyChange(next);
             }}
           />
-          <p className="text-xs text-muted-foreground">The policy also applies to types derived from this one.</p>
+          <p className="text-xs text-muted-foreground">{t("The policy also applies to types derived from this one.")}</p>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-calendar`}>Calendar</Label>
+          <Label htmlFor={`${id}-calendar`}>{t("Calendar")}</Label>
           <Select id={`${id}-calendar`} value={calendarKey} onChange={(e) => setCalendarKey(e.target.value)}>
-            <option value="">Choose…</option>
+            <option value="">{t("Choose…")}</option>
             {calendars.map((c) => (
               <option key={c.key} value={c.key}>
                 {c.name}
@@ -88,26 +89,26 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
           </Select>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-response`}>Response target (business minutes)</Label>
-          <Input id={`${id}-response`} inputMode="numeric" value={responseMinutes} onChange={(e) => setResponseMinutes(e.target.value)} placeholder="None" />
+          <Label htmlFor={`${id}-response`}>{t("Response target (business minutes)")}</Label>
+          <Input id={`${id}-response`} inputMode="numeric" value={responseMinutes} onChange={(e) => setResponseMinutes(e.target.value)} placeholder={t("None|target")} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-resolution`}>Resolution target (business minutes)</Label>
-          <Input id={`${id}-resolution`} inputMode="numeric" value={resolutionMinutes} onChange={(e) => setResolutionMinutes(e.target.value)} placeholder="None" />
+          <Label htmlFor={`${id}-resolution`}>{t("Resolution target (business minutes)")}</Label>
+          <Input id={`${id}-resolution`} inputMode="numeric" value={resolutionMinutes} onChange={(e) => setResolutionMinutes(e.target.value)} placeholder={t("None|target")} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-order`}>Order</Label>
+          <Label htmlFor={`${id}-order`}>{t("Order|sequence")}</Label>
           <Input id={`${id}-order`} type="number" value={order} onChange={(e) => setOrder(e.target.value)} />
-          <p className="text-xs text-muted-foreground">Policies are tried lowest first; the first that applies wins.</p>
+          <p className="text-xs text-muted-foreground">{t("Policies are tried lowest first; the first that applies wins.")}</p>
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
-          <Label htmlFor={`${id}-description`}>Description</Label>
+          <Label htmlFor={`${id}-description`}>{t("Description")}</Label>
           <Textarea id={`${id}-description`} className="min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
       </FormSection>
 
-      <FormSection title="Only for items where" icon={Filter}>
-        <p className="text-xs text-muted-foreground">Checked once, when an item is created. Leave empty to apply to every item of the type.</p>
+      <FormSection title={t("Only for items where")} icon={Filter}>
+        <p className="text-xs text-muted-foreground">{t("Checked once, when an item is created. Leave empty to apply to every item of the type.")}</p>
         <ConditionBuilder
           key={type?.key ?? "none"}
           fields={fields}
@@ -121,7 +122,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} />
-        Enabled
+        {t("Enabled")}
       </label>
 
       {(localError || serverMessages.length > 0) && (
@@ -138,7 +139,7 @@ export function PolicyForm({ initial, calendars, type, onTypeKeyChange, submitti
 
       <FormActions>
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : initial ? "Save policy" : "Create policy"}
+          {submitting ? t("Saving…") : initial ? t("Save policy") : t("Create policy")}
         </Button>
       </FormActions>
     </form>

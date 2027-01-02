@@ -9,6 +9,14 @@ export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 export const formatDay = (day: string) => dateFormat.format(new Date(`${day}T00:00`));
 export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 
+const weekdayFormat = new Intl.DateTimeFormat(locale(), { weekday: "long", timeZone: "UTC" });
+const weekdayNames: Readonly<Record<string, string>> = Object.fromEntries(
+  // 2024-01-01 was a Monday.
+  ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day, i) => [day, weekdayFormat.format(Date.UTC(2024, 0, 1 + i))]),
+);
+/** A weekday by the API's English name for it, in the chosen language. */
+export const weekdayName = (day: string): string => weekdayNames[day] ?? day;
+
 const units = [
   ["day", 86_400],
   ["hour", 3600],

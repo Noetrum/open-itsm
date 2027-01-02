@@ -1,3 +1,4 @@
+import { triggerName } from "@/automation/ruleModel";
 import { CardTitle } from "@/components/ui/card";
 import { Link } from "@tanstack/react-router";
 import { useAutomationRules, useAutomationRuns } from "@/api/queries";
@@ -9,6 +10,7 @@ import { useTypeName } from "@/workItems/useTypeNames";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Workflow } from "lucide-react";
+import { t } from "@/i18n/i18n";
 
 export function AutomationRulesPage() {
   const rules = useAutomationRules();
@@ -19,11 +21,11 @@ export function AutomationRulesPage() {
     <section className="grid gap-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <PageTitle>Automation <HelpLink topic="automation" /></PageTitle>
-          <p className="text-sm text-muted-foreground">Rules run after a work item is saved and act as the rule, not as the person who saved it.</p>
+          <PageTitle>{t("Automation")} <HelpLink topic="automation" /></PageTitle>
+          <p className="text-sm text-muted-foreground">{t("Rules run after a work item is saved and act as the rule, not as the person who saved it.")}</p>
         </div>
         <Link to="/automation/new" className={buttonVariants()}>
-          New rule
+          {t("New rule")}
         </Link>
       </div>
 
@@ -32,16 +34,16 @@ export function AutomationRulesPage() {
       ) : rules.isError ? (
         <ErrorMessage onRetry={() => void rules.refetch()}>{rules.error.message}</ErrorMessage>
       ) : rules.data.length === 0 ? (
-        <EmptyState icon={Workflow}>No automation rules yet.</EmptyState>
+        <EmptyState icon={Workflow}>{t("No automation rules yet.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Order</TableHead>
-              <TableHead>Rule</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Triggers</TableHead>
-              <TableHead>Enabled</TableHead>
+              <TableHead>{t("Order|sequence")}</TableHead>
+              <TableHead>{t("Rule")}</TableHead>
+              <TableHead>{t("Type")}</TableHead>
+              <TableHead>{t("Triggers")}</TableHead>
+              <TableHead>{t("Enabled")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -55,8 +57,8 @@ export function AutomationRulesPage() {
                   <div className="font-mono text-xs text-muted-foreground">{rule.key}</div>
                 </TableCell>
                 <TableCell>{typeName(rule.typeKey)}</TableCell>
-                <TableCell>{rule.schedule ? `Every ${rule.schedule.everyMinutes} min` : rule.triggers.join(", ")}</TableCell>
-                <TableCell>{rule.isEnabled ? "Yes" : "No"}</TableCell>
+                <TableCell>{rule.schedule ? t("Every {minutes} min", { minutes: rule.schedule.everyMinutes }) : rule.triggers.map(triggerName).join(", ")}</TableCell>
+                <TableCell>{rule.isEnabled ? t("Yes") : t("No")}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -64,7 +66,7 @@ export function AutomationRulesPage() {
       )}
 
       <div className="grid gap-3">
-        <CardTitle>Recent runs</CardTitle>
+        <CardTitle>{t("Recent runs")}</CardTitle>
         {runs.isError ? (
           <ErrorMessage onRetry={() => void runs.refetch()}>{runs.error.message}</ErrorMessage>
         ) : (
@@ -72,7 +74,7 @@ export function AutomationRulesPage() {
             <RunsTable runs={runs.data?.pages.flatMap((p) => p.items) ?? []} />
             {runs.hasNextPage && (
               <Button variant="outline" onClick={() => void runs.fetchNextPage()} disabled={runs.isFetchingNextPage}>
-                {runs.isFetchingNextPage ? "Loading…" : "Load more"}
+                {runs.isFetchingNextPage ? t("Loading…") : t("Load more")}
               </Button>
             )}
           </>

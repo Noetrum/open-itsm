@@ -1,6 +1,7 @@
 import type { CoreField } from "@/workItems/itilModel";
 import type { Field } from "@/forms/formRules";
-import { stateCategories } from "@/routes/filters";
+import { stateCategories, stateName } from "@/routes/filters";
+import { shipped, t } from "@/i18n/i18n";
 
 /**
  * A flat condition the visual builder can edit: rows joined by AND or OR. It converts to and from
@@ -34,16 +35,16 @@ export interface BuilderField {
 }
 
 export const operatorLabels: Readonly<Record<ConditionOperator, string>> = {
-  "==": "is",
-  "!=": "is not",
-  ">": "greater than",
-  ">=": "at least",
-  "<": "less than",
-  "<=": "at most",
-  contains: "contains",
-  is_empty: "is empty",
-  is_not_empty: "is not empty",
-  changed: "changed",
+  "==": t("is|condition"),
+  "!=": t("is not|condition"),
+  ">": t("greater than|condition"),
+  ">=": t("at least|condition"),
+  "<": t("less than|condition"),
+  "<=": t("at most|condition"),
+  contains: t("contains|condition"),
+  is_empty: t("is empty|condition"),
+  is_not_empty: t("is not empty|condition"),
+  changed: t("changed|condition"),
 };
 
 const unary: ReadonlySet<ConditionOperator> = new Set(["is_empty", "is_not_empty", "changed"]);
@@ -69,36 +70,39 @@ const textTypes: ReadonlySet<Field["type"]> = new Set(["Text", "LongText", "Date
 const extKinds: Partial<Record<Field["type"], FieldKind>> = { WholeNumber: "number", Number: "number", Choice: "choice", Boolean: "boolean", Person: "person", Group: "group" };
 const coreKinds: Record<CoreField["kind"], FieldKind> = { Choice: "choice", Level: "number", Boolean: "boolean", LongText: "text", Person: "person", DateTime: "text" };
 
+/** Choices by the names people read. */
+const named = <T extends { label: string }>(choices: readonly T[]): T[] => choices.map((c) => ({ ...c, label: shipped(c.label) }));
+
 /** Fields a work-item automation condition can test: core fields, the type's extension fields, and the event. */
 export function builderFields(extFields: readonly Field[], statuses: readonly { key: string; label: string }[], coreFields: readonly CoreField[] = []): BuilderField[] {
   const fields: BuilderField[] = [
-    { path: "title", label: "Title", kind: "text", trackedChange: true },
-    { path: "description", label: "Description", kind: "text", trackedChange: true },
-    { path: "priority", label: "Priority", kind: "number", trackedChange: true },
-    { path: "status", label: "Status", kind: statuses.length > 0 ? "choice" : "text", choices: statuses, trackedChange: true },
+    { path: "title", label: t("Title"), kind: "text", trackedChange: true },
+    { path: "description", label: t("Description"), kind: "text", trackedChange: true },
+    { path: "priority", label: t("Priority"), kind: "number", trackedChange: true },
+    { path: "status", label: t("Status"), kind: statuses.length > 0 ? "choice" : "text", choices: statuses, trackedChange: true },
     {
       path: "stateCategory",
-      label: "State category",
+      label: t("State category"),
       kind: "choice",
-      choices: stateCategories.map((c) => ({ key: c, label: c })),
+      choices: stateCategories.map((c) => ({ key: c, label: stateName(c) })),
       trackedChange: true,
     },
-    { path: "assignmentGroupId", label: "Assignment group", kind: "group", trackedChange: true },
-    { path: "assigneeId", label: "Assignee", kind: "person", trackedChange: true },
+    { path: "assignmentGroupId", label: t("Assignment group"), kind: "group", trackedChange: true },
+    { path: "assigneeId", label: t("Assignee"), kind: "person", trackedChange: true },
   ];
   for (const field of coreFields) {
-    const choices = field.kind === "Level" ? field.levels.map((l) => ({ key: String(l.value), label: `${l.value} – ${l.label}` })) : field.choices.filter((c) => c.isActive);
-    fields.push({ path: field.path, label: field.label, kind: coreKinds[field.kind], choices: choices.length > 0 ? choices : undefined, trackedChange: true });
+    const choices = field.kind === "Level" ? field.levels.map((l) => ({ key: String(l.value), label: `${l.value} – ${shipped(l.label)}` })) : named(field.choices.filter((c) => c.isActive));
+    fields.push({ path: field.path, label: shipped(field.label), kind: coreKinds[field.kind], choices: choices.length > 0 ? choices : undefined, trackedChange: true });
   }
   for (const field of extFields) {
     const kind = extKinds[field.type] ?? (textTypes.has(field.type) ? "text" : undefined);
     // Multi-choice fields need operators the builder doesn't offer; conditions on them stay in JSON.
     if (kind === undefined) continue;
-    fields.push({ path: `ext.${field.key}`, label: field.label, kind, choices: kind === "choice" ? field.choices : undefined, trackedChange: false });
+    fields.push({ path: `ext.${field.key}`, label: shipped(field.label), kind, choices: kind === "choice" ? named(field.choices) : undefined, trackedChange: false });
   }
   fields.push(
-    { path: "event.fromStatus", label: "Event: previous status", kind: statuses.length > 0 ? "choice" : "text", choices: statuses, trackedChange: false },
-    { path: "event.toStatus", label: "Event: new status", kind: statuses.length > 0 ? "choice" : "text", choices: statuses, trackedChange: false },
+    { path: "event.fromStatus", label: t("Event: previous status"), kind: statuses.length > 0 ? "choice" : "text", choices: statuses, trackedChange: false },
+    { path: "event.toStatus", label: t("Event: new status"), kind: statuses.length > 0 ? "choice" : "text", choices: statuses, trackedChange: false },
   );
   return fields;
 }

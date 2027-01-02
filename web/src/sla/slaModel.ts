@@ -87,20 +87,20 @@ export function buildCalendarRequest(state: {
   hours: readonly HoursRow[];
   holidays: readonly HolidayRow[];
 }): { request: SlaCalendarRequest } | { error: string } {
-  if (!keyPattern.test(state.key)) return { error: "Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter." };
-  if (state.name.trim() === "") return { error: "Name is required." };
-  if (state.timeZone.trim() === "") return { error: "Time zone is required, e.g. Europe/London." };
+  if (!keyPattern.test(state.key)) return { error: t("Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter.") };
+  if (state.name.trim() === "") return { error: t("Name is required.") };
+  if (state.timeZone.trim() === "") return { error: t("Time zone is required, e.g. Europe/London.") };
   const base = { key: state.key, name: state.name.trim(), description: state.description.trim() === "" ? null : state.description.trim(), timeZone: state.timeZone.trim() };
   if (state.alwaysOpen) return { request: { ...base, alwaysOpen: true, hours: [], holidays: [] } };
 
-  if (state.hours.length === 0) return { error: "Add working hours, or make the calendar 24x7." };
+  if (state.hours.length === 0) return { error: t("Add working hours, or make the calendar 24x7.") };
   for (const [i, row] of state.hours.entries()) {
     const endOk = row.end === "24:00" || timePattern.test(row.end);
-    if (!timePattern.test(row.start) || !endOk) return { error: `Hours ${i + 1}: times are HH:mm, from 00:00 to 24:00.` };
-    if (row.end !== "24:00" && row.end <= row.start) return { error: `Hours ${i + 1}: the end must be after the start. Split overnight hours into two rows.` };
+    if (!timePattern.test(row.start) || !endOk) return { error: t("Hours {n}: times are HH:mm, from 00:00 to 24:00.", { n: i + 1 }) };
+    if (row.end !== "24:00" && row.end <= row.start) return { error: t("Hours {n}: the end must be after the start. Split overnight hours into two rows.", { n: i + 1 }) };
   }
   for (const [i, row] of state.holidays.entries()) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return { error: `Holiday ${i + 1}: choose a date.` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return { error: t("Holiday {n}: choose a date.", { n: i + 1 }) };
   }
   return {
     request: {
@@ -133,17 +133,17 @@ export function buildPolicyRequest(state: {
   condition: Condition;
   conditionValid: boolean;
 }): { request: SlaPolicyRequest } | { error: string } {
-  if (!keyPattern.test(state.key)) return { error: "Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter." };
-  if (state.name.trim() === "") return { error: "Name is required." };
-  if (state.typeKey.trim() === "") return { error: "Type is required." };
-  if (state.calendarKey === "") return { error: "Choose a calendar." };
+  if (!keyPattern.test(state.key)) return { error: t("Key must be 2-63 characters: lowercase letters, digits and underscores, starting with a letter.") };
+  if (state.name.trim() === "") return { error: t("Name is required.") };
+  if (state.typeKey.trim() === "") return { error: t("Type is required.") };
+  if (state.calendarKey === "") return { error: t("Choose a calendar.") };
   const responseMinutes = parseTarget(state.responseMinutes);
   const resolutionMinutes = parseTarget(state.resolutionMinutes);
-  if (responseMinutes === undefined || resolutionMinutes === undefined) return { error: "Targets are whole numbers of business minutes." };
-  if (responseMinutes === null && resolutionMinutes === null) return { error: "Set a response target, a resolution target or both." };
-  if (!state.conditionValid) return { error: "Fix the condition first." };
+  if (responseMinutes === undefined || resolutionMinutes === undefined) return { error: t("Targets are whole numbers of business minutes.") };
+  if (responseMinutes === null && resolutionMinutes === null) return { error: t("Set a response target, a resolution target or both.") };
+  if (!state.conditionValid) return { error: t("Fix the condition first.") };
   const order = state.order.trim() === "" ? 0 : Number(state.order);
-  if (!Number.isInteger(order)) return { error: "Order must be a whole number." };
+  if (!Number.isInteger(order)) return { error: t("Order must be a whole number.") };
   return {
     request: {
       key: state.key,
