@@ -17,6 +17,7 @@ import { t } from "@/i18n/i18n";
 import { saveBlob } from "@/lib/saveBlob";
 import { canImport, describeCounts, entriesOf, entryId, exportLevels, isRefused, maxReportFileBytes, outcomeLabels, parseReportFile, selectFrom } from "@/reports/reportFileModel";
 import { describeSharing } from "@/reports/savedReportModel";
+import { refusal } from "@/i18n/refusals/refusals";
 
 function errorText(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : undefined;
@@ -87,7 +88,7 @@ function Result({ item, done }: { item: ReportImportItem; done: boolean }) {
       <span className={isRefused(item) ? "text-destructive" : undefined}>{done && item.outcome === "Created" ? t("Added") : outcomeLabels[item.outcome]}</span>
       {item.messages.map((message) => (
         <span key={message} className="block text-xs text-muted-foreground">
-          {message}
+          {refusal(message)}
         </span>
       ))}
     </>

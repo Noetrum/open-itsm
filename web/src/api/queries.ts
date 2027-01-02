@@ -4,6 +4,8 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, 
 import { createBatchLoader } from "./batchLoader";
 import { canonicalId } from "./canonicalId";
 import { api, ApiError, unwrap, type Problem, type Schemas, type ResolvedType } from "./client";
+import { t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 export const queryKeys = {
   workItems: (filter: string | undefined, q: string | undefined, sort?: string) => ["work-items", { filter, q, sort }] as const,
@@ -716,7 +718,7 @@ export function useAddWorkItemAttachments(id: string) {
         if (!result.response.ok) {
           const problem = result.error as Problem | undefined;
           const reason = Object.values(problem?.errors ?? {})[0]?.[0] ?? problem?.detail ?? problem?.title;
-          throw new ApiError(result.response.status, { ...problem, detail: `${file.name}: ${reason ?? "couldn't be added."}` });
+          throw new ApiError(result.response.status, { ...problem, detail: `${file.name}: ${reason === undefined ? t("couldn't be added.") : refusal(reason)}` });
         }
       }
     },

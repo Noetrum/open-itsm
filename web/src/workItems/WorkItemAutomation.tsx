@@ -6,6 +6,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { t } from "@/i18n/i18n";
 import { formatDateTime } from "@/lib/dates";
+import { refusal } from "@/i18n/refusals/refusals";
 
 const statuses: Readonly<Record<string, { label: string; tone: BadgeTone }>> = {
   Succeeded: { label: t("Succeeded"), tone: "success" },
@@ -38,7 +39,7 @@ export function WorkItemAutomation({ workItemId }: { workItemId: string }) {
                 {/* More statuses may be added later; show them as they are. */}
                 <Badge tone={statuses[run.status]?.tone ?? "neutral"}>{statuses[run.status]?.label ?? run.status}</Badge>
               </div>
-              {run.detail && <p className="text-xs break-words">{run.detail}</p>}
+              {run.detail && <p className="text-xs break-words">{refusal(run.detail)}</p>}
               <p className="text-xs text-muted-foreground">{formatDateTime(run.startedAt)}</p>
             </li>
           ))}

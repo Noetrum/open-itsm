@@ -12,6 +12,7 @@ import { workItemCommandError } from "@/workItemCommands/workItemCommandModel";
 import type { SearchFamily } from "@/search/searchFields";
 import { useTypeName } from "@/workItems/useTypeNames";
 import { plural, rich, t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 export interface BulkCommand {
   key: string;
@@ -296,7 +297,7 @@ function ResultReasons({ label, items }: { label: string; items: BulkResult["ite
     <ul aria-label={label} className="grid max-h-60 gap-1 overflow-y-auto" tabIndex={0}>
       {items.map((i) => (
         <li key={i.id}>
-          {i.label}: {i.reason}
+          {i.label}: {i.reason && refusal(i.reason)}
         </li>
       ))}
     </ul>

@@ -1,5 +1,6 @@
 import { createDefaultEvaluator, deepEquals, JsonLogicError, type EvaluationContext, type JsonLogicEvaluator } from "@noetrum/expressions";
 import { shipped, t } from "@/i18n/i18n";
+import { refusal } from "@/i18n/refusals/refusals";
 
 /**
  * The TypeScript twin of the server's `RuleEngine` (src/Modules/Noetrum.Modules.Metadata/Rules).
@@ -174,7 +175,7 @@ export function prepareRecord(
   const setBy = new Map<string, string>();
 
   if (record.ext !== undefined && record.ext !== null && (typeof record.ext !== "object" || Array.isArray(record.ext))) {
-    return { record, errors: [{ path: "ext", code: "invalid_type", message: "Extension data must be an object.", ruleKey: null }], applied };
+    return { record, errors: [{ path: "ext", code: "invalid_type", message: refusal("Extension data must be an object."), ruleKey: null }], applied };
   }
   record.ext ??= {};
   // Read through record each time: clearing a field replaces the ext object.
@@ -186,7 +187,7 @@ export function prepareRecord(
     errors.push({
       path,
       code: "rule_error",
-      message: `Rule '${rule.ruleKey}' could not be evaluated, so the record can't be saved. Ask an administrator to fix the rule.`,
+      message: refusal(`Rule '${rule.ruleKey}' could not be evaluated, so the record can't be saved. Ask an administrator to fix the rule.`),
       ruleKey: rule.ruleKey,
     });
 
@@ -282,7 +283,7 @@ export function prepareRecord(
   for (const rule of ordered(rules, "Validation")) {
     const passes = rule.condition !== undefined && rule.condition !== null && holds(evaluator, rule, context, false);
     if (!passes) {
-      errors.push({ path: rule.fieldKey ? `ext.${rule.fieldKey}` : "", code: "rule", message: rule.message ?? `Rule '${rule.ruleKey}' failed.`, ruleKey: rule.ruleKey });
+      errors.push({ path: rule.fieldKey ? `ext.${rule.fieldKey}` : "", code: "rule", message: refusal(rule.message ?? `Rule '${rule.ruleKey}' failed.`), ruleKey: rule.ruleKey });
     }
   }
   for (const [key, options] of allowedOptions(evaluator, rules, context)) {
@@ -308,7 +309,7 @@ export function prepareRecord(
   const attributed = errors
     .map((e) => {
       const ruleKey = e.ruleKey === null ? setBy.get(e.path) : undefined;
-      return ruleKey === undefined ? e : { ...e, ruleKey, message: `${e.message} (set by rule '${ruleKey}')` };
+      return ruleKey === undefined ? e : { ...e, ruleKey, message: refusal(`${e.message} (set by rule '${ruleKey}')`) };
     })
     .filter((e) => {
       const id = `${e.path}\u0000${e.code}\u0000${e.ruleKey ?? ""}`;
