@@ -981,6 +981,30 @@ export function useReportRoles({ enabled }: { enabled: boolean }) {
   });
 }
 
+export type ReportFile = Schemas["ReportFile"];
+export type ReportExportLevel = Schemas["ReportExportLevel"];
+export type ReportImportSharing = Schemas["ReportImportSharing"];
+export type ReportImportItem = Schemas["ReportImportItem"];
+export type ReportImportResult = Schemas["ReportImportResult"];
+
+/** The reports and dashboards shared at least this widely, as a file to import elsewhere (needs reports.read). */
+export async function exportReports(level: ReportExportLevel): Promise<ReportFile> {
+  return unwrap(await api.GET("/api/v1/saved-reports/export", { params: { query: { level } } }));
+}
+
+/** Adds a file's reports and dashboards as your own, or with dryRun only reports what would happen. A refused file (422) resolves with its report. */
+export function useImportReports() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, dryRun, sharing }: { file: ReportFile; dryRun: boolean; sharing: ReportImportSharing }) => {
+      const result = await api.POST("/api/v1/saved-reports/import", { params: { query: { dryRun, sharing } }, body: file });
+      if (result.response.status === 422 && result.error) return result.error as ReportImportResult;
+      return unwrap(result);
+    },
+    onSuccess: (result) => (result.applied ? Promise.all(["saved-reports", "dashboards"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))) : undefined),
+  });
+}
+
 /** Your dashboards and those shared with you (needs reports.read). */
 export function useSavedDashboards() {
   return useQuery({

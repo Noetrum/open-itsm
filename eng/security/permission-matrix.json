@@ -238,6 +238,8 @@
   "PUT /api/v1/roles/{key}": "security_admin system_administrator",
   "GET /api/v1/saved-reports": "auditor service_desk_manager system_administrator team_lead",
   "POST /api/v1/saved-reports": "auditor service_desk_manager system_administrator team_lead",
+  "GET /api/v1/saved-reports/export": "auditor service_desk_manager system_administrator team_lead",
+  "POST /api/v1/saved-reports/import": "auditor service_desk_manager system_administrator team_lead",
   "POST /api/v1/saved-reports/preview": "auditor service_desk_manager system_administrator team_lead",
   "DELETE /api/v1/saved-reports/{id}": "auditor service_desk_manager system_administrator team_lead",
   "GET /api/v1/saved-reports/{id}": "auditor service_desk_manager system_administrator team_lead",
