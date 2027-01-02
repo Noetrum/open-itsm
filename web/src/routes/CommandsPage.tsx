@@ -43,7 +43,7 @@ function RolesField({ value, onChange }: { value: string[]; onChange: (roles: st
   const roles = useWorkItemCommandRoles();
   const known = roles.data ?? [];
   const missing = roles.data ? value.filter((key) => !known.some((r) => r.key === key)) : [];
-  const choices = [...known.map((r) => ({ key: r.key, label: r.name })), ...missing.map((key) => ({ key, label: t("{key} (no longer exists)", { key }) }))];
+  const choices = [...known.map((r) => ({ key: r.key, label: shipped(r.name) })), ...missing.map((key) => ({ key, label: t("{key} (no longer exists)", { key }) }))];
   return (
     <fieldset className="grid gap-1.5 text-sm">
       <legend className="mb-1.5 font-semibold text-label">{t("Roles")}</legend>
@@ -247,7 +247,7 @@ export function CommandsPage() {
   const types = useTypes().data ?? [];
   const typeNames = new Map(types.map((t) => [t.key, shipped(t.name)]));
   const roles = useWorkItemCommandRoles();
-  const roleNames = new Map(roles.data?.map((r) => [r.key, r.name]));
+  const roleNames = new Map(roles.data?.map((r) => [r.key, shipped(r.name)]));
   const [editing, setEditing] = useState<{ family: Family; key: string } | "new" | null>(null);
   const done = () => setEditing(null);
   const lists = [

@@ -1,14 +1,11 @@
 import type { PermissionInfo } from "@/api/integrations";
 import type { Grant } from "@/api/access";
+import { t } from "@/i18n/i18n";
 
 export const scopes = ["Own", "Assigned", "Group", "All"] as const;
 
-export const scopeLabels: Record<string, string> = {
-  Own: "Own (requester or creator)",
-  Assigned: "Assigned to them",
-  Group: "Their groups",
-  All: "All",
-};
+export const scopeNames: Readonly<Record<(typeof scopes)[number], string>> = { Own: t("Own|scope"), Assigned: t("Assigned|scope"), Group: t("Group|scope"), All: t("All|scope") };
+const scopeName = (scope: string) => (scopes as readonly string[]).includes(scope) ? scopeNames[scope as (typeof scopes)[number]] : scope;
 
 /** Grants by permission: a scoped permission can be granted at several scopes; an unscoped one has none. */
 export type GrantSet = ReadonlyMap<string, ReadonlySet<string>>;
@@ -51,13 +48,13 @@ export function toggle(set: GrantSet, permission: string, scope: string | null, 
 /** A readable summary of grants, e.g. "workitems.read (Group, Own), audit.read". */
 export function describeGrants(grants: readonly Grant[]): string {
   const set = toGrantSet(grants);
-  return [...set.entries()].map(([p, s]) => (s.size === 0 ? p : `${p} (${[...s].join(", ")})`)).join(", ");
+  return [...set.entries()].map(([p, s]) => (s.size === 0 ? p : `${p} (${[...s].map(scopeName).join(", ")})`)).join(", ");
 }
 
 const keyPattern = /^[a-z][a-z0-9_]{1,62}$/;
 
 export function roleKeyError(key: string): string | undefined {
-  return keyPattern.test(key) ? undefined : "Use 2 to 63 lowercase letters, digits and underscores, starting with a letter.";
+  return keyPattern.test(key) ? undefined : t("Use 2 to 63 lowercase letters, digits and underscores, starting with a letter.");
 }
 
 /** A datetime-local value as an instant, or undefined when empty or invalid. */

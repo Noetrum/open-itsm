@@ -9,9 +9,10 @@ import { Input, Select } from "@/components/ui/input";
 import { FormRow } from "@/forms/FormRow";
 import { invalidProps } from "@/forms/invalidProps";
 import { parseSetting } from "./settingModel";
+import { shipped, t } from "@/i18n/i18n";
 
 function generalError(error: unknown): string | undefined {
-  if (error instanceof ApiError && error.status === 412) return "Someone else changed this setting. Reload the page to see their change, then save again.";
+  if (error instanceof ApiError && error.status === 412) return t("Someone else changed this setting. Reload the page to see their change, then save again.");
   if (Object.keys(fieldErrors(error)).length > 0) return undefined;
   return error instanceof Error ? error.message : undefined;
 }
@@ -31,7 +32,7 @@ export function SettingForm({ setting }: { setting: SystemSetting }) {
     <Card>
       <form
         noValidate
-        aria-label={setting.name}
+        aria-label={shipped(setting.name)}
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -41,11 +42,11 @@ export function SettingForm({ setting }: { setting: SystemSetting }) {
           if ("value" in parsed) save.mutate({ key: setting.key, etag: setting.etag, value: parsed.value });
         }}
       >
-        <FormRow id={id} label={setting.name} message={message}>
+        <FormRow id={id} label={shipped(setting.name)} message={message}>
           {setting.isSwitch ? (
             <Select id={id} className="max-w-40" value={text} onChange={(event) => setText(event.target.value)} {...invalidProps(id, message, `${id}-hint`)}>
-              <option value="0">Off</option>
-              <option value="1">On</option>
+              <option value="0">{t("Off")}</option>
+              <option value="1">{t("On")}</option>
             </Select>
           ) : (
             <Input
@@ -59,10 +60,10 @@ export function SettingForm({ setting }: { setting: SystemSetting }) {
           )}
         </FormRow>
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {setting.description}{" "}
+          {shipped(setting.description)}{" "}
           {setting.isSwitch
-            ? `The default is ${setting.defaultValue === 0 ? "off" : "on"}.`
-            : `From ${setting.minimum} to ${setting.maximum}; the default is ${setting.defaultValue}.`}
+            ? setting.defaultValue === 0 ? t("The default is off.") : t("The default is on.")
+            : t("From {minimum} to {maximum}; the default is {defaultValue}.", { minimum: setting.minimum, maximum: setting.maximum, defaultValue: setting.defaultValue })}
         </p>
         {general && (
           <p role="alert" className="text-sm text-destructive">
@@ -71,7 +72,7 @@ export function SettingForm({ setting }: { setting: SystemSetting }) {
         )}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" size="sm" disabled={busy}>
-            Save
+            {t("Save")}
           </Button>
           {setting.isCustomized && (
             <Button
@@ -84,10 +85,10 @@ export function SettingForm({ setting }: { setting: SystemSetting }) {
                 reset.mutate({ key: setting.key, etag: setting.etag });
               }}
             >
-              Reset to default
+              {t("Reset to default")}
             </Button>
           )}
-          {setting.isCustomized && <Badge>Changed from default</Badge>}
+          {setting.isCustomized && <Badge>{t("Changed from default")}</Badge>}
         </div>
       </form>
     </Card>

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ErrorMessage, Loading } from "@/components/ui/states";
 import { formatDateTime } from "@/lib/dates";
+import { shipped, t } from "@/i18n/i18n";
 
 interface HeldRolesProps {
   /** Whose roles: a person's own and those of their groups, or a group's. */
@@ -25,9 +26,9 @@ function Roles({ personId, groupIds }: HeldRolesProps) {
   return (
     <Card className="grid gap-3">
       <div>
-        <CardTitle>Roles</CardTitle>
+        <CardTitle>{t("Roles")}</CardTitle>
         <p className="text-xs text-muted-foreground">
-          Roles that sign-in groups get from the server&apos;s configuration aren&apos;t listed.
+          {t("Roles that sign-in groups get from the server's configuration aren't listed.")}
         </p>
       </div>
       {assignments.isPending ? (
@@ -35,21 +36,21 @@ function Roles({ personId, groupIds }: HeldRolesProps) {
       ) : assignments.isError ? (
         <ErrorMessage onRetry={() => void assignments.refetch()}>{assignments.error.message}</ErrorMessage>
       ) : held.length === 0 ? (
-        <p className="text-sm">None assigned.</p>
+        <p className="text-sm">{t("None assigned.")}</p>
       ) : (
         <ul className="grid gap-2 text-sm">
           {held.map((a) => (
             <li key={a.id}>
               <Link to="/roles/$key" params={{ key: a.roleKey }} className="text-primary underline-offset-4 hover:underline">
-                {a.roleName}
+                {shipped(a.roleName)}
               </Link>
               {a.isPrivileged && (
                 <Badge tone="danger" className="ml-1">
-                  Privileged
+                  {t("Privileged")}
                 </Badge>
               )}
               <span className="block text-xs text-muted-foreground">
-                {[personId && a.group && `Through the group ${a.group.name}`, a.expiresAt ? `Until ${formatDateTime(a.expiresAt)}` : "Doesn't expire"].filter(Boolean).join(" · ")}
+                {[personId && a.group && t("Through the group {name}", { name: a.group.name }), a.expiresAt ? t("Until {time}", { time: formatDateTime(a.expiresAt) }) : t("Doesn't expire")].filter(Boolean).join(" · ")}
               </span>
             </li>
           ))}

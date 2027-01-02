@@ -1,4 +1,5 @@
 import type { ApiKey, IntegrationClient } from "@/api/integrations";
+import { t } from "@/i18n/i18n";
 
 export const maxKeyLifetimeDays = 365;
 export const defaultKeyLifetimeDays = 90;
@@ -26,7 +27,7 @@ export function keyExpiry(value: string, now: Date): string | undefined {
 export function parseRateLimit(value: string): { value: number | null } | { error: string } {
   const trimmed = value.trim();
   if (trimmed === "") return { value: null };
-  if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) return { error: "Give a whole number of requests per minute, or leave it empty for the default." };
+  if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) return { error: t("Give a whole number of requests per minute, or leave it empty for the default.") };
   return { value: Number(trimmed) };
 }
 
@@ -39,15 +40,15 @@ export function sortKeys(keys: readonly ApiKey[]): ApiKey[] {
 
 /** Events a webhook can subscribe to. Configuration item events also need the client to hold cmdb.read. */
 export const webhookEvents = [
-  { type: "workitem.created", label: "Work item created" },
-  { type: "workitem.updated", label: "Work item updated" },
-  { type: "workitem.state_changed", label: "Work item status changed" },
-  { type: "workitem.note_added", label: "Note added" },
-  { type: "workitem.approval_requested", label: "Approval requested" },
-  { type: "workitem.approval_decided", label: "Approval decided" },
-  { type: "workitem.approval_completed", label: "Approval completed" },
-  { type: "ci.created", label: "Configuration item created" },
-  { type: "ci.updated", label: "Configuration item updated" },
+  { type: "workitem.created", label: t("Work item created") },
+  { type: "workitem.updated", label: t("Work item updated") },
+  { type: "workitem.state_changed", label: t("Work item status changed") },
+  { type: "workitem.note_added", label: t("Note added") },
+  { type: "workitem.approval_requested", label: t("Approval requested") },
+  { type: "workitem.approval_decided", label: t("Approval decided") },
+  { type: "workitem.approval_completed", label: t("Approval completed") },
+  { type: "ci.created", label: t("Configuration item created") },
+  { type: "ci.updated", label: t("Configuration item updated") },
 ] as const;
 
 /** Parses an optional JSON Logic condition: empty means every event of the chosen types. */
@@ -55,10 +56,10 @@ export function parseCondition(text: string): { condition: Record<string, unknow
   if (text.trim() === "") return { condition: null };
   try {
     const value: unknown = JSON.parse(text);
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: "The condition must be a JSON Logic object." };
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return { error: t("The condition must be a JSON Logic object.") };
     return { condition: value as Record<string, unknown> };
   } catch {
-    return { error: "The condition isn't valid JSON." };
+    return { error: t("The condition isn't valid JSON.") };
   }
 }
 

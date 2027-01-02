@@ -3,7 +3,7 @@ import { useMe, useReportRoles, type ReportSharing } from "@/api/queries";
 import { Select } from "@/components/ui/input";
 import { Loading } from "@/components/ui/states";
 import { FormRow } from "@/forms/FormRow";
-import { t } from "@/i18n/i18n";
+import { shipped, t } from "@/i18n/i18n";
 
 interface SharingInputProps {
   value: ReportSharing;
@@ -18,7 +18,7 @@ export function SharingInput({ value, error, onChange }: SharingInputProps) {
   const roles = useReportRoles({ enabled: canShare });
   if (!canShare) return null;
   // Roles deleted since stay listed, so they can be unticked.
-  const choices = [...(roles.data ?? []), ...value.roles.filter((r) => roles.data && !roles.data.some((known) => known.key === r)).map((key) => ({ key, name: t("{name} (deleted)", { name: key }) }))];
+  const choices = [...(roles.data ?? []).map((r) => ({ key: r.key, name: shipped(r.name) })), ...value.roles.filter((r) => roles.data && !roles.data.some((known) => known.key === r)).map((key) => ({ key, name: t("{name} (deleted)", { name: key }) }))];
   return (
     <div className="grid gap-3">
       <FormRow id={id} label={t("Who sees it")} hint={t("Everyone gets figures over only the tickets they can see themselves.")} message={value.audience === "Roles" ? undefined : error}>

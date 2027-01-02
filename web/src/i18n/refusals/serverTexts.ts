@@ -18,6 +18,11 @@ export const covered: readonly string[] = [
   "Noetrum.Modules.People.Contracts/",
   "Noetrum.Modules.People/Application/ListColumnService.cs",
   "Noetrum.Modules.ServiceDesk/",
+  "Noetrum.Modules.Access/",
+  "Noetrum.Modules.EmailIntake/",
+  "Noetrum.Modules.Integrations/",
+  "Noetrum.Modules.People/Application/",
+  "Noetrum.Modules.Settings/",
   "Noetrum.Modules.Sla/",
 ];
 
@@ -29,12 +34,10 @@ export const notCovered: readonly string[] = [
   "Noetrum.Expressions/Queries/JsonLogicQueryTranslator.cs",
   "Noetrum.Host/",
   "Noetrum.Api.Conventions/",
-  "Noetrum.Modules.Access/",
-  "Noetrum.Modules.EmailIntake/",
-  "Noetrum.Modules.Integrations/",
+  // Only integrations call these.
+  "Noetrum.Modules.Integrations/Application/EventFeedService.cs",
+  "Noetrum.Modules.People/Application/DirectorySyncService.cs",
   "Noetrum.Modules.Notifications/Application/",
-  "Noetrum.Modules.People/Application/",
-  "Noetrum.Modules.Settings/",
   "Noetrum.Modules.Cmdb/Application/CmdbSettings.cs",
   "Noetrum.Modules.Cmdb/Application/CmdbService.Batch.cs",
   "Noetrum.Modules.Cmdb/Application/CmdbService.Identification.cs",
@@ -54,14 +57,33 @@ export const notCovered: readonly string[] = [
   "Noetrum.Modules.ServiceDesk/Application/WorkItemService.Types.cs",
 ];
 
-/** In covered files, but only administrators meet them, on pages that are still in English. */
-export const administrators: readonly string[] = [
-  "This request already succeeded. Its response held a secret, which is shown only once and isn't stored. If you didn't receive it, revoke or rotate it and use a new Idempotency-Key.",
-  "The highest score must be from {} to {}.",
-];
-
 /** In covered files, but only another client than this app can cause them, or they aren't refusals. */
 export const clients: readonly string[] = [
+  "Provide grants or a role to clone from.",
+  "Grants are required.",
+  "Set exactly one of personId and groupId.",
+  "Unknown permission '{}'.",
+  "Unknown scope '{}'. Use Own, Assigned, Group or All.",
+  "'{}' isn't scoped; omit the scope or use All.",
+  "Only integrations enrol devices: call with an enrolment key.",
+  "An enrolment key may hold only {}. Issue one that is limited to it.",
+  "Name is required: at most {} characters, without control characters.",
+  "This fleet has as many devices as it may have. An Integration Admin can release some.",
+  "Only an enrolled agent can renew its key, by calling with it.",
+  "This key was replaced or withdrawn in the meantime.",
+  "An integration can't change its own agents.",
+  "This device can't enrol: it already has, or it was blocked. An Integration Admin can release it.",
+  "An integration can't change its own network allow list.",
+  "'{}' is not a permission. See GET /api/v1/permissions.",
+  "An integration can't change its own client or API keys.",
+  "Limit must be 1-{}.",
+  "Choose one or more event types: {}.",
+  "An integration can't manage its own webhooks.",
+  "No person record for this caller.",
+  "Send between 1 and {} ids.",
+  "Integrations don't have managers.",
+  // For the server's log.
+  "Unknown IMAP security.",
   "Direction must be one of {}.",
   "Kind must be one of {}.",
   "Status must be one of {}.",

@@ -14,6 +14,7 @@ import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Blocks } from "lucide-react";
+import { t } from "@/i18n/i18n";
 
 function NewClientForm({ onClose }: { onClose: () => void }) {
   const create = useCreateIntegrationClient();
@@ -35,13 +36,13 @@ function NewClientForm({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="client-id">Client id</Label>
+          <Label htmlFor="client-id">{t("Client id")}</Label>
           <Input id="client-id" {...invalidProps("client-id", errors.clientId)} value={clientId} required onChange={(e) => setClientId(e.target.value)} />
-          <p className="text-xs text-muted-foreground">The OAuth client id it signs in with, or a name of your choice if it will only use API keys.</p>
+          <p className="text-xs text-muted-foreground">{t("The OAuth client id it signs in with, or a name of your choice if it will only use API keys.")}</p>
           <FieldError id="client-id" {...invalidProps("client-id", errors.clientId)} message={errors.clientId} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="client-name">Name</Label>
+          <Label htmlFor="client-name">{t("Name")}</Label>
           <Input id="client-name" {...invalidProps("client-name", errors.name)} value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
           <FieldError id="client-name" {...invalidProps("client-name", errors.name)} message={errors.name} />
         </div>
@@ -52,10 +53,10 @@ function NewClientForm({ onClose }: { onClose: () => void }) {
         )}
         <div className="flex gap-2 sm:col-span-2">
           <Button type="submit" disabled={create.isPending}>
-            {create.isPending ? "Registering…" : "Register"}
+            {create.isPending ? t("Registering…") : t("Register")}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </form>
@@ -75,16 +76,16 @@ function OriginsCard() {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>Allowed websites</CardTitle>
+      <CardTitle>{t("Allowed websites")}</CardTitle>
       <p className="text-sm text-muted-foreground">
-        Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.
+        {t("Other websites that may call the API from a browser. Callers still need a token and permissions; this web app never needs an entry.")}
       </p>
       {origins.isPending ? (
         <Loading />
       ) : origins.isError ? (
         <ErrorMessage onRetry={() => void origins.refetch()}>{origins.error.message}</ErrorMessage>
       ) : origins.data.length === 0 ? (
-        <p className="text-sm">None.</p>
+        <p className="text-sm">{t("None.")}</p>
       ) : (
         <ul className="grid gap-1">
           {origins.data.map((o) => (
@@ -92,7 +93,7 @@ function OriginsCard() {
               <code>{o.origin}</code>
               <span className="text-muted-foreground">{o.description}</span>
               <Button size="sm" variant="ghost" className="ml-auto" disabled={remove.isPending} onClick={() => remove.mutate(o.id)}>
-                Remove
+                {t("Remove")}
               </Button>
             </li>
           ))}
@@ -114,16 +115,16 @@ function OriginsCard() {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="origin">Origin</Label>
+          <Label htmlFor="origin">{t("Origin")}</Label>
           <Input id="origin" {...invalidProps("origin", errors.origin)} value={origin} required placeholder="https://portal.example.com" onChange={(e) => setOrigin(e.target.value)} />
           <FieldError id="origin" {...invalidProps("origin", errors.origin)} message={errors.origin} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="origin-description">Description</Label>
+          <Label htmlFor="origin-description">{t("Description")}</Label>
           <Input id="origin-description" value={description} required onChange={(e) => setDescription(e.target.value)} />
         </div>
         <Button type="submit" variant="outline" disabled={add.isPending}>
-          Allow
+          {t("Allow")}
         </Button>
       </form>
       {failure && (
@@ -144,16 +145,16 @@ export function IntegrationsPage() {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <PageTitle>Integrations <HelpLink topic="integrations" /></PageTitle>
+          <PageTitle>{t("Integrations")} <HelpLink topic="integrations" /></PageTitle>
           <p className="text-sm text-muted-foreground">
-            Systems that call the API. Each starts with no permissions and no allowed networks, so it can do nothing until you grant both.
+            {t("Systems that call the API. Each starts with no permissions and no allowed networks, so it can do nothing until you grant both.")}
           </p>
         </div>
         <div className="flex gap-2">
           <Link to="/integrations/webhooks" className={buttonVariants({ variant: "outline" })}>
-            Webhooks
+            {t("Webhooks")}
           </Link>
-          {!adding && <Button onClick={() => setAdding(true)}>Register a client</Button>}
+          {!adding && <Button onClick={() => setAdding(true)}>{t("Register a client")}</Button>}
         </div>
       </div>
 
@@ -164,15 +165,15 @@ export function IntegrationsPage() {
       ) : clients.isError ? (
         <ErrorMessage onRetry={() => void clients.refetch()}>{clients.error.message}</ErrorMessage>
       ) : clients.data.length === 0 ? (
-        <EmptyState icon={Blocks}>No clients are registered.</EmptyState>
+        <EmptyState icon={Blocks}>{t("No clients are registered.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Client</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Permissions</TableHead>
-              <TableHead>Active keys</TableHead>
+              <TableHead>{t("Client")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Permissions")}</TableHead>
+              <TableHead>{t("Active keys")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -184,8 +185,8 @@ export function IntegrationsPage() {
                   </Link>
                   <code className="block text-xs text-muted-foreground">{c.clientId}</code>
                 </TableCell>
-                <TableCell>{c.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}</TableCell>
-                <TableCell className="text-xs">{c.permissions.length === 0 ? <span className="text-muted-foreground">None</span> : c.permissions.join(", ")}</TableCell>
+                <TableCell>{c.isEnabled ? <Badge tone="success">{t("Enabled")}</Badge> : <Badge>{t("Disabled")}</Badge>}</TableCell>
+                <TableCell className="text-xs">{c.permissions.length === 0 ? <span className="text-muted-foreground">{t("None")}</span> : c.permissions.join(", ")}</TableCell>
                 <TableCell>{c.activeApiKeys}</TableCell>
               </TableRow>
             ))}

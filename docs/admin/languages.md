@@ -29,12 +29,13 @@ The translation is being built in parts. So far it covers:
   announcements and the service catalog
 - the **Data** administration pages and **Packages**: types with their fields, rules and lifecycles, value lists, list columns and
   configuration packages
+- the **System** administration pages: roles and who holds them, people, groups, integrations, webhooks, settings, the audit log and the
+  email intake log, with the names of the built-in roles and what each permission allows
 - what the server says on these pages when it refuses something, such as why a ticket can't be resolved yet
 
-The other administration pages, under **System**, are still in English, apart from parts they share with tickets. So are people, groups
-and the CMDB's own administration: CSV import, identification rules and source precedence. Refusals met only there are in English too, as are
-the names of built-in roles,
-and so is what's wrong with a filter written by hand as JSON Logic. The API itself always answers in English: the web app translates what it
+The CMDB's own administration is still in English: CSV import, identification rules and source precedence, with the refusals met only
+there. So is what's wrong with a filter written by hand as JSON Logic. Permissions keep their codes, such as `workitems.read`, and so do
+the record types and fields in the audit log. The API itself always answers in English: the web app translates what it
 says, so integrations and logs aren't affected. A rule's own message is shown as its author wrote it. What's typed in a search box is the same in every language, such as
 `type:incident` or `assignee:me`.
 

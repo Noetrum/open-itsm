@@ -32,7 +32,7 @@ import { dateInputValue, defaultKeyLifetimeDays, detailsKey, keyExpiry, maxKeyLi
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
-import { locale } from "@/i18n/i18n";
+import { locale, rich, shipped, t } from "@/i18n/i18n";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium" });
 
@@ -68,8 +68,8 @@ function DetailsCard({ client, etag }: { client: IntegrationClient; etag: string
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <CardTitle>Details</CardTitle>
-        {client.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}
+        <CardTitle>{t("Details")}</CardTitle>
+        {client.isEnabled ? <Badge tone="success">{t("Enabled")}</Badge> : <Badge>{t("Disabled")}</Badge>}
       </div>
       <form
         className="grid gap-3 sm:grid-cols-3"
@@ -79,23 +79,23 @@ function DetailsCard({ client, etag }: { client: IntegrationClient; etag: string
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="client-name">Name</Label>
+          <Label htmlFor="client-name">{t("Name")}</Label>
           <Input id="client-name" value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="client-description">Description</Label>
+          <Label htmlFor="client-description">{t("Description")}</Label>
           <Input id="client-description" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="client-rate">Requests per minute</Label>
-          <Input id="client-rate" value={rateLimit} inputMode="numeric" placeholder="Default" onChange={(e) => setRateLimit(e.target.value)} />
+          <Label htmlFor="client-rate">{t("Requests per minute")}</Label>
+          <Input id="client-rate" value={rateLimit} inputMode="numeric" placeholder={t("Default")} onChange={(e) => setRateLimit(e.target.value)} />
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-3">
           <Button type="submit" disabled={update.isPending}>
-            Save
+            {t("Save")}
           </Button>
           <Button type="button" variant="outline" disabled={update.isPending} onClick={() => save(!client.isEnabled)}>
-            {client.isEnabled ? "Disable" : "Enable"}
+            {client.isEnabled ? t("Disable") : t("Enable")}
           </Button>
           <Button
             type="button"
@@ -103,16 +103,16 @@ function DetailsCard({ client, etag }: { client: IntegrationClient; etag: string
             className="ml-auto text-destructive"
             disabled={remove.isPending}
             onClick={async () => {
-              if (await confirmAction({ title: `Delete ${client.name} with its API keys, webhooks and allowed networks?`, description: "Its audit history is kept.", action: "Delete client" })) {
+              if (await confirmAction({ title: t("Delete {name} with its API keys, webhooks and allowed networks?", { name: client.name }), description: t("Its audit history is kept."), action: t("Delete client") })) {
                 remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations" }) });
               }
             }}
           >
-            Delete client
+            {t("Delete client")}
           </Button>
         </div>
       </form>
-      <p className="text-xs text-muted-foreground">Disabling stops its tokens and keys at once.</p>
+      <p className="text-xs text-muted-foreground">{t("Disabling stops its tokens and keys at once.")}</p>
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
@@ -135,12 +135,12 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>Permissions</CardTitle>
-      <p className="text-sm text-muted-foreground">Held at scope All. Privileged permissions also need roles.assign_privileged to grant.</p>
+      <CardTitle>{t("Permissions")}</CardTitle>
+      <p className="text-sm text-muted-foreground">{t("Held at scope All. Privileged permissions also need roles.assign_privileged to grant.")}</p>
       {!canAssign ? (
         <p className="text-sm">
-          {client.permissions.length === 0 ? "None." : client.permissions.join(", ")}{" "}
-          <span className="text-muted-foreground">Changing them needs roles.assign.</span>
+          {client.permissions.length === 0 ? t("None.") : client.permissions.join(", ")}{" "}
+          <span className="text-muted-foreground">{t("Changing them needs roles.assign.")}</span>
         </p>
       ) : catalog.isPending || current.isPending ? (
         <Loading />
@@ -150,7 +150,7 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
       ) : (
         <>
           <fieldset className="grid gap-1 sm:grid-cols-2">
-            <legend className="sr-only">Permissions</legend>
+            <legend className="sr-only">{t("Permissions")}</legend>
             {(catalog.data ?? []).map((p) => (
               <label key={p.name} className="flex items-start gap-2 text-sm">
                 <input
@@ -168,10 +168,10 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
                   <code className="text-xs">{p.name}</code>
                   {p.isPrivileged && (
                     <Badge tone="danger" className="ml-1">
-                      Privileged
+                      {t("Privileged")}
                     </Badge>
                   )}
-                  <span className="block text-xs text-muted-foreground">{p.description}</span>
+                  <span className="block text-xs text-muted-foreground">{shipped(p.description)}</span>
                 </span>
               </label>
             ))}
@@ -181,7 +181,7 @@ function PermissionsCard({ client }: { client: IntegrationClient }) {
               disabled={chosen === null || set.isPending}
               onClick={() => chosen && set.mutate({ etag: current.data?.etag, permissions: chosen }, { onSuccess: () => setChosen(null) })}
             >
-              Save permissions
+              {t("Save permissions")}
             </Button>
           </div>
           <ErrorText error={set.error} />
@@ -200,14 +200,14 @@ function NetworksCard({ clientId }: { clientId: string }) {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>Allowed networks</CardTitle>
-      <p className="text-sm text-muted-foreground">Addresses the client may call from. A client with none is rejected.</p>
+      <CardTitle>{t("Allowed networks")}</CardTitle>
+      <p className="text-sm text-muted-foreground">{t("Addresses the client may call from. A client with none is rejected.")}</p>
       {networks.isPending ? (
         <Loading />
       ) : networks.isError ? (
         <ErrorText error={networks.error} />
       ) : networks.data.length === 0 ? (
-        <p className="text-sm">None yet.</p>
+        <p className="text-sm">{t("None yet.")}</p>
       ) : (
         <ul className="grid gap-1">
           {networks.data.map((n) => (
@@ -215,7 +215,7 @@ function NetworksCard({ clientId }: { clientId: string }) {
               <code>{n.network}</code>
               <span className="text-muted-foreground">{n.description}</span>
               <Button size="sm" variant="ghost" className="ml-auto" disabled={remove.isPending} onClick={() => remove.mutate(n.id)}>
-                Remove
+                {t("Remove")}
               </Button>
             </li>
           ))}
@@ -237,15 +237,15 @@ function NetworksCard({ clientId }: { clientId: string }) {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="network">Address or CIDR range</Label>
+          <Label htmlFor="network">{t("Address or CIDR range")}</Label>
           <Input id="network" value={network} required placeholder="203.0.113.0/24" onChange={(e) => setNetwork(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="network-description">Description</Label>
+          <Label htmlFor="network-description">{t("Description")}</Label>
           <Input id="network-description" value={description} required onChange={(e) => setDescription(e.target.value)} />
         </div>
         <Button type="submit" variant="outline" disabled={add.isPending}>
-          Add
+          {t("Add")}
         </Button>
       </form>
       <ErrorText error={add.error} />
@@ -258,7 +258,7 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
   const [copied, setCopied] = useState(false);
   return (
     <div role="status" className="grid gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950">
-      <p className="font-medium">Copy the key for {created.apiKey.name} now. It won&apos;t be shown again.</p>
+      <p className="font-medium">{t("Copy the key for {name} now. It won't be shown again.", { name: created.apiKey.name })}</p>
       <code className="break-all rounded bg-background p-2 text-xs">{created.key}</code>
       <div className="flex gap-2">
         <Button
@@ -271,15 +271,17 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
             )
           }
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("Copied") : t("Copy")}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone}>
-          I&apos;ve saved it
+          {t("I've saved it")}
         </Button>
       </div>
     </div>
   );
 }
+
+const keyStatus: Readonly<Record<string, string>> = { Expired: t("Expired"), Revoked: t("Revoked") };
 
 function ApiKeysCard({ client }: { client: IntegrationClient }) {
   const keys = useApiKeys(client.clientId);
@@ -294,9 +296,9 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>API keys</CardTitle>
+      <CardTitle>{t("API keys")}</CardTitle>
       <p className="text-sm text-muted-foreground">
-        For systems that can&apos;t use OAuth. Send as <code>Authorization: Bearer nk_…</code>. Keys expire within {maxKeyLifetimeDays} days.
+        {rich("For systems that can't use OAuth. Send as {header}. Keys expire within {days} days.", { header: <code>Authorization: Bearer nk_…</code>, days: maxKeyLifetimeDays })}
       </p>
       {created && (
         <NewKey
@@ -312,17 +314,17 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
       ) : keys.isError ? (
         <ErrorText error={keys.error} />
       ) : keys.data.length === 0 ? (
-        <p className="text-sm">No keys.</p>
+        <p className="text-sm">{t("No keys.")}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Key</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead>Permissions</TableHead>
-              <TableHead><span className="sr-only">Actions</span></TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Key")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Expires")}</TableHead>
+              <TableHead>{t("Permissions")}</TableHead>
+              <TableHead><span className="sr-only">{t("Actions")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -332,9 +334,9 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
                 <TableCell>
                   <code className="text-xs">{k.prefix}…</code>
                 </TableCell>
-                <TableCell>{k.status === "Active" ? <Badge tone="success">Active</Badge> : <Badge>{k.status}</Badge>}</TableCell>
+                <TableCell>{k.status === "Active" ? <Badge tone="success">{t("Active")}</Badge> : <Badge>{keyStatus[k.status] ?? k.status}</Badge>}</TableCell>
                 <TableCell className="text-xs">{dateFormat.format(new Date(k.expiresAt))}</TableCell>
-                <TableCell className="text-xs">{k.permissions.length === 0 ? "All of the client's" : k.permissions.join(", ")}</TableCell>
+                <TableCell className="text-xs">{k.permissions.length === 0 ? t("All of the client's") : k.permissions.join(", ")}</TableCell>
                 <TableCell>
                   {k.status === "Active" && (
                     <Button
@@ -343,10 +345,10 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
                       className="text-destructive"
                       disabled={revoke.isPending}
                       onClick={async () => {
-                        if (await confirmAction({ title: `Revoke ${k.name}?`, description: "Calls with it fail at once.", action: "Revoke key" })) revoke.mutate(k.id);
+                        if (await confirmAction({ title: t("Revoke {name}?", { name: k.name }), description: t("Calls with it fail at once."), action: t("Revoke key") })) revoke.mutate(k.id);
                       }}
                     >
-                      Revoke
+                      {t("Revoke")}
                     </Button>
                   )}
                 </TableCell>
@@ -363,7 +365,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
           e.preventDefault();
           const expiresAt = keyExpiry(expires, new Date());
           if (!expiresAt) {
-            setProblem(`Choose an expiry date after today and within ${maxKeyLifetimeDays} days.`);
+            setProblem(t("Choose an expiry date after today and within {days} days.", { days: maxKeyLifetimeDays }));
             return;
           }
           setProblem(null);
@@ -380,11 +382,11 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="key-name">Key name</Label>
+          <Label htmlFor="key-name">{t("Key name")}</Label>
           <Input id="key-name" value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="key-expires">Expires</Label>
+          <Label htmlFor="key-expires">{t("Expires")}</Label>
           <Input
             id="key-expires"
             type="date"
@@ -397,7 +399,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
         </div>
         {client.permissions.length > 0 && (
           <fieldset className="grid gap-1 sm:col-span-2">
-            <legend className="text-sm">Limit the key to (optional; otherwise it has all of the client&apos;s permissions)</legend>
+            <legend className="text-sm">{t("Limit the key to (optional; otherwise it has all of the client's permissions)")}</legend>
             {client.permissions.map((p) => (
               <label key={p} className="flex items-center gap-2 text-sm">
                 <input
@@ -412,7 +414,7 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
         )}
         <div className="sm:col-span-2">
           <Button type="submit" variant="outline" disabled={create.isPending}>
-            Issue key
+            {t("Issue key")}
           </Button>
         </div>
       </form>
@@ -427,10 +429,10 @@ function ApiKeysCard({ client }: { client: IntegrationClient }) {
 }
 
 const agentStatus: Record<EnrolledAgent["status"], { label: string; tone?: "success" | "danger" }> = {
-  Pending: { label: "Not reported yet" },
-  Active: { label: "Active", tone: "success" },
-  Expired: { label: "Expired" },
-  Blocked: { label: "Blocked", tone: "danger" },
+  Pending: { label: t("Not reported yet") },
+  Active: { label: t("Active"), tone: "success" },
+  Expired: { label: t("Expired") },
+  Blocked: { label: t("Blocked"), tone: "danger" },
 };
 
 function AgentsCard({ client }: { client: IntegrationClient }) {
@@ -447,9 +449,9 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
 
   return (
     <Card className="grid gap-3">
-      <CardTitle>Enrolled devices</CardTitle>
+      <CardTitle>{t("Enrolled devices")}</CardTitle>
       <p className="text-sm text-muted-foreground">
-        Devices whose agents enrolled with a key limited to <code>agents.enrol</code>. Each reports only itself, with a key of its own.
+        {rich("Devices whose agents enrolled with a key limited to {permission}. Each reports only itself, with a key of its own.", { permission: <code>agents.enrol</code> })}
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -459,29 +461,29 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="agent-search">Name or id</Label>
+          <Label htmlFor="agent-search">{t("Name or id")}</Label>
           <Input id="agent-search" type="search" value={draft} onChange={(e) => setDraft(e.target.value)} />
         </div>
         <Button type="submit" variant="outline">
-          Find devices
+          {t("Find devices")}
         </Button>
       </form>
       {agents.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">{t("Loading…")}</p>
       ) : agents.isError ? (
         <ErrorText error={agents.error} />
       ) : items.length === 0 ? (
-        <p className="text-sm">{search ? "No devices match." : "No devices yet."}</p>
+        <p className="text-sm">{search ? t("No devices match.") : t("No devices yet.")}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Id</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Enrolled</TableHead>
-              <TableHead>Key expires</TableHead>
-              <TableHead><span className="sr-only">Actions</span></TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Id")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Enrolled")}</TableHead>
+              <TableHead>{t("Key expires")}</TableHead>
+              <TableHead><span className="sr-only">{t("Actions")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -503,25 +505,25 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
                         size="sm"
                         variant="ghost"
                         className="text-destructive"
-                        aria-label={`Block ${a.name}`}
+                        aria-label={t("Block {name}", { name: a.name })}
                         disabled={busy}
                         onClick={async () => {
-                          if (await confirmAction({ title: `Block ${a.name}?`, description: "Its key stops at once, and it can't enrol again until you release it.", action: "Block device" })) block.mutate(a.id);
+                          if (await confirmAction({ title: t("Block {name}?", { name: a.name }), description: t("Its key stops at once, and it can't enrol again until you release it."), action: t("Block device") })) block.mutate(a.id);
                         }}
                       >
-                        Block
+                        {t("Block")}
                       </Button>
                     )}
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label={`Release ${a.name}`}
+                      aria-label={t("Release {name}", { name: a.name })}
                       disabled={busy}
                       onClick={async () => {
-                        if (await confirmAction({ title: `Release ${a.name}?`, description: "Its key stops at once, and it can enrol again. Its configuration item stays.", action: "Release device" })) release.mutate(a.id);
+                        if (await confirmAction({ title: t("Release {name}?", { name: a.name }), description: t("Its key stops at once, and it can enrol again. Its configuration item stays."), action: t("Release device") })) release.mutate(a.id);
                       }}
                     >
-                      Release
+                      {t("Release")}
                     </Button>
                   </div>
                 </TableCell>
@@ -533,7 +535,7 @@ function AgentsCard({ client }: { client: IntegrationClient }) {
       {agents.hasNextPage && (
         <div>
           <Button variant="outline" size="sm" disabled={agents.isFetchingNextPage} onClick={() => void agents.fetchNextPage()}>
-            {agents.isFetchingNextPage ? "Loading…" : "Load more"}
+            {agents.isFetchingNextPage ? t("Loading…") : t("Load more")}
           </Button>
         </div>
       )}
@@ -551,7 +553,7 @@ export function IntegrationClientPage({ clientId }: { clientId: string }) {
     <section className="mx-auto grid max-w-5xl gap-4">
       <div>
         <Link to="/integrations" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Integrations
+          {t("← Integrations")}
         </Link>
         <PageTitle className="mt-1">{client.data?.client.name ?? clientId}</PageTitle>
         <code className="text-xs text-muted-foreground">{clientId}</code>

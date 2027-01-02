@@ -12,9 +12,12 @@ import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { SearchX } from "lucide-react";
-import { locale } from "@/i18n/i18n";
+import { locale, t } from "@/i18n/i18n";
 
 const timeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "medium" });
+
+const actorKinds: Readonly<Record<string, string>> = { User: t("User"), Service: t("Integration"), System: t("System"), Rule: t("Automation rule") };
+const actions: Readonly<Record<string, string>> = { Created: t("Created|record"), Updated: t("Updated|record"), Deleted: t("Deleted|record") };
 
 function Entity({ entry }: { entry: AuditEntry }) {
   const route = entityRoute(entry);
@@ -34,14 +37,14 @@ function Entity({ entry }: { entry: AuditEntry }) {
 }
 
 function Changes({ entry }: { entry: AuditEntry }) {
-  if (entry.changes.length === 0) return <span className="text-muted-foreground">No field changes</span>;
+  if (entry.changes.length === 0) return <span className="text-muted-foreground">{t("No field changes")}</span>;
   return (
     <ul className="grid gap-0.5 text-xs">
       {entry.changes.map((c) => (
         <li key={c.path} className="break-all">
           <code>{c.path}</code>: {entry.action !== "Created" && <span className="text-muted-foreground line-through">{formatValue(c.old)}</span>}{" "}
           {entry.action !== "Deleted" && <span>{formatValue(c.new)}</span>}
-          {c.ruleKey && <span className="text-muted-foreground"> (rule {c.ruleKey})</span>}
+          {c.ruleKey && <span className="text-muted-foreground"> {t("(rule {rule})", { rule: c.ruleKey })}</span>}
         </li>
       ))}
     </ul>
@@ -58,17 +61,17 @@ function Results({ filter }: { filter: AuditFilter }) {
   }
 
   const entries = log.data.pages.flatMap((p) => p.items);
-  if (entries.length === 0) return <EmptyState icon={SearchX}>No entries match.</EmptyState>;
+  if (entries.length === 0) return <EmptyState icon={SearchX}>{t("No entries match.")}</EmptyState>;
   return (
     <>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>When</TableHead>
-            <TableHead>Who</TableHead>
-            <TableHead>What</TableHead>
-            <TableHead>Record</TableHead>
-            <TableHead>Changes</TableHead>
+            <TableHead>{t("When")}</TableHead>
+            <TableHead>{t("Who")}</TableHead>
+            <TableHead>{t("What")}</TableHead>
+            <TableHead>{t("Record")}</TableHead>
+            <TableHead>{t("Changes")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -76,12 +79,12 @@ function Results({ filter }: { filter: AuditFilter }) {
             <TableRow key={entry.id} className="align-top">
               <TableCell className="whitespace-nowrap text-xs">{timeFormat.format(new Date(entry.occurredAt))}</TableCell>
               <TableCell className="text-xs">
-                <span className="block text-muted-foreground">{entry.actorKind}</span>
+                <span className="block text-muted-foreground">{actorKinds[entry.actorKind] ?? entry.actorKind}</span>
                 <code>{entry.actorId}</code>
-                {entry.via && <span className="block text-muted-foreground">via {entry.via}</span>}
+                {entry.via && <span className="block text-muted-foreground">{t("via {client}", { client: entry.via })}</span>}
               </TableCell>
               <TableCell>
-                <Badge>{entry.action}</Badge>
+                <Badge>{actions[entry.action] ?? entry.action}</Badge>
               </TableCell>
               <TableCell>
                 <Entity entry={entry} />
@@ -96,7 +99,7 @@ function Results({ filter }: { filter: AuditFilter }) {
       {log.hasNextPage && (
         <div>
           <Button variant="outline" disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
-            {log.isFetchingNextPage ? "Loading…" : "Load older entries"}
+            {log.isFetchingNextPage ? t("Loading…") : t("Load older entries")}
           </Button>
         </div>
       )}
@@ -119,11 +122,11 @@ export function AuditLogPage() {
     <section className="grid gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <PageTitle>Audit log <HelpLink topic="auditLog" /></PageTitle>
-          <p className="text-sm text-muted-foreground">Every change to audited records, with who made it and how. Times are in your time zone.</p>
+          <PageTitle>{t("Audit log")} <HelpLink topic="auditLog" /></PageTitle>
+          <p className="text-sm text-muted-foreground">{t("Every change to audited records, with who made it and how. Times are in your time zone.")}</p>
         </div>
         <Link to="/email-intake" className="text-sm underline-offset-4 hover:underline">
-          Email intake log
+          {t("Email intake log")}
         </Link>
       </div>
 
@@ -142,32 +145,32 @@ export function AuditLogPage() {
           }}
         >
           <div className="grid gap-1.5">
-            <Label htmlFor="audit-entityType">Entity type</Label>
-            <Input {...field("entityType")} list="audit-entity-types" placeholder="Any" />
+            <Label htmlFor="audit-entityType">{t("Entity type")}</Label>
+            <Input {...field("entityType")} list="audit-entity-types" placeholder={t("Any")} />
             <datalist id="audit-entity-types">
-              {entityTypes.map((t) => (
-                <option key={t} value={t} />
+              {entityTypes.map((type) => (
+                <option key={type} value={type} />
               ))}
             </datalist>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="audit-entityId">Entity id</Label>
-            <Input {...field("entityId")} placeholder="Any" />
+            <Label htmlFor="audit-entityId">{t("Entity id")}</Label>
+            <Input {...field("entityId")} placeholder={t("Any")} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="audit-actorId">Actor id</Label>
-            <Input {...field("actorId")} placeholder="Anyone" />
+            <Label htmlFor="audit-actorId">{t("Actor id")}</Label>
+            <Input {...field("actorId")} placeholder={t("Anyone")} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="audit-from">From</Label>
+            <Label htmlFor="audit-from">{t("From")}</Label>
             <Input {...field("from")} type="datetime-local" />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="audit-to">Until</Label>
+            <Label htmlFor="audit-to">{t("Until")}</Label>
             <Input {...field("to")} type="datetime-local" />
           </div>
           <div className="flex items-end gap-2">
-            <Button type="submit">Search</Button>
+            <Button type="submit">{t("Search")}</Button>
             <Button
               type="button"
               variant="ghost"
@@ -177,7 +180,7 @@ export function AuditLogPage() {
                 setError(null);
               }}
             >
-              Clear
+              {t("Clear")}
             </Button>
           </div>
         </form>
