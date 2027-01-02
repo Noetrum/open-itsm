@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormRow } from "@/forms/FormRow";
 import { toLocalInput } from "@/forms/localDateTime";
 import { HelpLink } from "@/help/HelpLink";
-import { t } from "@/i18n/i18n";
+import { shipped, t } from "@/i18n/i18n";
 import { saveBlob } from "@/lib/saveBlob";
 import { canImport, describeCounts, entriesOf, entryId, exportLevels, isRefused, maxReportFileBytes, outcomeLabels, parseReportFile, selectFrom } from "@/reports/reportFileModel";
 import { describeSharing } from "@/reports/savedReportModel";
@@ -98,7 +98,7 @@ function Result({ item, done }: { item: ReportImportItem; done: boolean }) {
 function ImportCard() {
   const canShare = useMe().data?.permissions.some((p) => p.permission === "reports.share") ?? false;
   const roles = useReportRoles({ enabled: canShare });
-  const roleNames = new Map(roles.data?.map((r) => [r.key, r.name]));
+  const roleNames = new Map(roles.data?.map((r) => [r.key, shipped(r.name)]));
   const check = useImportReports();
   const save = useImportReports();
   const [fileName, setFileName] = useState<string | null>(null);

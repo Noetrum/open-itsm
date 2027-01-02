@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorMessage, Loading } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { HelpLink } from "@/help/HelpLink";
-import { t } from "@/i18n/i18n";
+import { shipped, t } from "@/i18n/i18n";
 import { describeReport, describeSharing } from "@/reports/savedReportModel";
 
 interface Listed {
@@ -31,7 +31,7 @@ export function ReportsPage() {
   const homeId = useHomePage().data?.dashboardId;
   const canShare = useMe().data?.permissions.some((p) => p.permission === "reports.share") ?? false;
   const roles = useReportRoles({ enabled: canShare });
-  const roleNames = new Map(roles.data?.map((r) => [r.key, r.name]));
+  const roleNames = new Map(roles.data?.map((r) => [r.key, shipped(r.name)]));
 
   return (
     <section className="grid gap-6">

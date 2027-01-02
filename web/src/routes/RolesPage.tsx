@@ -16,6 +16,7 @@ import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
+import { shipped, t } from "@/i18n/i18n";
 
 const linkButton = buttonVariants();
 const outlineLink = buttonVariants({ variant: "outline" });
@@ -38,8 +39,8 @@ function ErrorText({ error }: { error: Error | null }) {
 function RoleBadges({ role }: { role: Role }) {
   return (
     <>
-      {role.isBuiltIn ? <Badge>Built in</Badge> : <Badge tone="info">Custom</Badge>}
-      {role.isPrivileged && <Badge tone="danger">Privileged</Badge>}
+      {role.isBuiltIn ? <Badge>{t("Built in")}</Badge> : <Badge tone="info">{t("Custom")}</Badge>}
+      {role.isPrivileged && <Badge tone="danger">{t("Privileged")}</Badge>}
     </>
   );
 }
@@ -53,24 +54,24 @@ export function RolesPage() {
     <section className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <PageTitle>Roles <HelpLink topic="roles" /></PageTitle>
+          <PageTitle>{t("Roles")} <HelpLink topic="roles" /></PageTitle>
           <p className="text-sm text-muted-foreground">
-            What each role allows. Built-in roles can&apos;t change; copy one into a custom role to adjust it. Privileged roles are only assigned with an expiry.
+            {t("What each role allows. Built-in roles can't change; copy one into a custom role to adjust it. Privileged roles are only assigned with an expiry.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/role-assignments" className={outlineLink}>
-            Assignments
+            {t("Assignments")}
           </Link>
           <Link to="/groups" className={outlineLink}>
-            Groups
+            {t("Groups")}
           </Link>
           <Link to="/people" className={outlineLink}>
-            People
+            {t("People")}
           </Link>
           {canManage && (
             <Link to="/new-role" className={linkButton}>
-              New role
+              {t("New role")}
             </Link>
           )}
         </div>
@@ -83,9 +84,9 @@ export function RolesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Role</TableHead>
-              <TableHead>Kind</TableHead>
-              <TableHead>Grants</TableHead>
+              <TableHead>{t("Role")}</TableHead>
+              <TableHead>{t("Kind")}</TableHead>
+              <TableHead>{t("Grants")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -93,9 +94,9 @@ export function RolesPage() {
               <TableRow key={r.key} className="align-top">
                 <TableCell>
                   <Link to="/roles/$key" params={{ key: r.key }} className="font-medium text-primary underline-offset-4 hover:underline">
-                    {r.name}
+                    {shipped(r.name)}
                   </Link>
-                  <span className="block text-xs text-muted-foreground">{r.description}</span>
+                  <span className="block text-xs text-muted-foreground">{shipped(r.description)}</span>
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
@@ -128,9 +129,9 @@ export function NewRolePage() {
     <section className="mx-auto grid max-w-4xl gap-4">
       <div>
         <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Roles
+          {t("← Roles")}
         </Link>
-        <PageTitle className="mt-1">New role <HelpLink topic="customRoles" /></PageTitle>
+        <PageTitle className="mt-1">{t("New role")} <HelpLink topic="customRoles" /></PageTitle>
       </div>
       <Card>
         <form
@@ -153,28 +154,28 @@ export function NewRolePage() {
           }}
         >
           <div className="grid gap-1.5">
-            <Label htmlFor="role-key">Key</Label>
+            <Label htmlFor="role-key">{t("Key")}</Label>
             <Input id="role-key" value={key} required onChange={(e) => setKey(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="role-name">Name</Label>
+            <Label htmlFor="role-name">{t("Name")}</Label>
             <Input id="role-name" value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="role-description">Description</Label>
+            <Label htmlFor="role-description">{t("Description")}</Label>
             <Input id="role-description" value={description} required maxLength={500} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="role-clone">Start from</Label>
+            <Label htmlFor="role-clone">{t("Start from")}</Label>
             <Select id="role-clone" value={cloneFrom} onChange={(e) => setCloneFrom(e.target.value)}>
-              <option value="">Nothing: choose grants below</option>
+              <option value="">{t("Nothing: choose grants below")}</option>
               {(roles.data ?? []).map((r) => (
                 <option key={r.key} value={r.key}>
-                  A copy of {r.name}
+                  {t("A copy of {name}", { name: shipped(r.name) })}
                 </option>
               ))}
             </Select>
-            <p className="text-xs text-muted-foreground">A copy gets the role&apos;s grants; edit them after creating it.</p>
+            <p className="text-xs text-muted-foreground">{t("A copy gets the role's grants; edit them after creating it.")}</p>
           </div>
           {!cloneFrom && (
             <div className="sm:col-span-2">
@@ -191,7 +192,7 @@ export function NewRolePage() {
           </div>
           <div className="sm:col-span-2">
             <Button type="submit" disabled={create.isPending}>
-              Create role
+              {t("Create role")}
             </Button>
           </div>
         </form>
@@ -219,11 +220,11 @@ function EditRole({ role, etag }: { role: Role; etag: string | undefined }) {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="role-name">Name</Label>
+          <Label htmlFor="role-name">{t("Name")}</Label>
           <Input id="role-name" value={name} required maxLength={100} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="role-description">Description</Label>
+          <Label htmlFor="role-description">{t("Description")}</Label>
           <Input id="role-description" value={description} required maxLength={500} onChange={(e) => setDescription(e.target.value)} />
         </div>
         <div className="sm:col-span-2">
@@ -241,7 +242,7 @@ function EditRole({ role, etag }: { role: Role; etag: string | undefined }) {
         </div>
         <div className="flex gap-2 sm:col-span-2">
           <Button type="submit" disabled={update.isPending || catalog.isPending}>
-            Save
+            {t("Save")}
           </Button>
           <Button
             type="button"
@@ -249,10 +250,10 @@ function EditRole({ role, etag }: { role: Role; etag: string | undefined }) {
             className="ml-auto text-destructive"
             disabled={remove.isPending}
             onClick={async () => {
-              if (await confirmAction({ title: `Delete ${role.name}?`, description: "Only roles nobody holds can be deleted.", action: "Delete role" })) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/roles" }) });
+              if (await confirmAction({ title: t("Delete {name}?", { name: role.name }), description: t("Only roles nobody holds can be deleted."), action: t("Delete role") })) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/roles" }) });
             }}
           >
-            Delete role
+            {t("Delete role")}
           </Button>
         </div>
       </form>
@@ -268,10 +269,10 @@ export function RolePage({ roleKey }: { roleKey: string }) {
     <section className="mx-auto grid max-w-4xl gap-4">
       <div>
         <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Roles
+          {t("← Roles")}
         </Link>
         <PageTitle className="mt-1">
-          {role.data?.role.name ?? roleKey}
+          {role.data ? shipped(role.data.role.name) : roleKey}
           {role.data && <RoleBadges role={role.data.role} />}
         </PageTitle>
         <code className="text-xs text-muted-foreground">{roleKey}</code>
@@ -282,11 +283,11 @@ export function RolePage({ roleKey }: { roleKey: string }) {
         <ErrorText error={role.error} />
       ) : role.data.role.isBuiltIn || !canManage ? (
         <Card className="grid gap-2">
-          <p className="text-sm">{role.data.role.description}</p>
-          <p className="text-sm">{describeGrants(role.data.role.grants) || "No grants."}</p>
+          <p className="text-sm">{shipped(role.data.role.description)}</p>
+          <p className="text-sm">{describeGrants(role.data.role.grants) || t("No grants.")}</p>
           <div>
             <Link to="/role-assignments" search={{ role: roleKey }} className="text-sm text-primary underline-offset-4 hover:underline">
-              Who holds it
+              {t("Who holds it")}
             </Link>
           </div>
         </Card>

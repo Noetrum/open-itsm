@@ -1,3 +1,4 @@
+import { refusal } from "@/i18n/refusals/refusals";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { fieldErrors } from "@/api/problems";
@@ -26,7 +27,7 @@ import { PageTitle } from "@/components/ui/PageTitle";
 import { EmptyState, Loading } from "@/components/ui/states";
 import { confirmAction } from "@/components/ui/confirm";
 import { Send, Webhook as WebhookIcon } from "lucide-react";
-import { locale } from "@/i18n/i18n";
+import { locale, rich, t } from "@/i18n/i18n";
 
 const timeFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" });
 
@@ -43,14 +44,14 @@ function ErrorText({ error }: { error: Error | null }) {
 function Secret({ secret, onDone }: { secret: string; onDone: () => void }) {
   return (
     <div role="status" className="grid gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950">
-      <p className="font-medium">Copy the signing secret now. It won&apos;t be shown again.</p>
+      <p className="font-medium">{t("Copy the signing secret now. It won't be shown again.")}</p>
       <code className="break-all rounded bg-background p-2 text-xs">{secret}</code>
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(secret).catch(() => undefined)}>
-          Copy
+          {t("Copy")}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone}>
-          I&apos;ve saved it
+          {t("I've saved it")}
         </Button>
       </div>
     </div>
@@ -64,22 +65,22 @@ function WebhookFields({ draft, setDraft, idPrefix }: { draft: Draft; setDraft: 
   return (
     <>
       <div className="grid gap-1.5">
-        <Label htmlFor={`${idPrefix}-name`}>Name</Label>
+        <Label htmlFor={`${idPrefix}-name`}>{t("Name")}</Label>
         <Input id={`${idPrefix}-name`} value={draft.name} required maxLength={100} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor={`${idPrefix}-url`}>HTTPS URL</Label>
+        <Label htmlFor={`${idPrefix}-url`}>{t("HTTPS URL")}</Label>
         <Input id={`${idPrefix}-url`} type="url" value={draft.url} required placeholder="https://" onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
       </div>
       <fieldset className="grid gap-1 sm:col-span-2 sm:grid-cols-3">
-        <legend className="mb-1 text-sm">Events</legend>
+        <legend className="mb-1 text-sm">{t("Events")}</legend>
         {webhookEvents.map((e) => (
           <label key={e.type} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={draft.eventTypes.includes(e.type)}
               onChange={(ev) =>
-                setDraft({ ...draft, eventTypes: ev.target.checked ? [...draft.eventTypes, e.type] : draft.eventTypes.filter((t) => t !== e.type) })
+                setDraft({ ...draft, eventTypes: ev.target.checked ? [...draft.eventTypes, e.type] : draft.eventTypes.filter((type) => type !== e.type) })
               }
             />
             {e.label}
@@ -87,7 +88,7 @@ function WebhookFields({ draft, setDraft, idPrefix }: { draft: Draft; setDraft: 
         ))}
       </fieldset>
       <div className="grid gap-1.5 sm:col-span-2">
-        <Label htmlFor={`${idPrefix}-condition`}>Condition (optional JSON Logic over the event)</Label>
+        <Label htmlFor={`${idPrefix}-condition`}>{t("Condition (optional JSON Logic over the event)")}</Label>
         <Textarea
           id={`${idPrefix}-condition`}
           className="min-h-16 font-mono text-xs"
@@ -129,7 +130,7 @@ function NewWebhookForm({ onClose }: { onClose: () => void }) {
           e.preventDefault();
           const condition = parseCondition(draft.condition);
           if ("error" in condition) return setProblem(condition.error);
-          if (draft.eventTypes.length === 0) return setProblem("Choose at least one event.");
+          if (draft.eventTypes.length === 0) return setProblem(t("Choose at least one event."));
           setProblem(null);
           create.mutate(
             { clientId: chosen, name: draft.name.trim(), url: draft.url.trim(), eventTypes: draft.eventTypes, condition: condition.condition },
@@ -138,7 +139,7 @@ function NewWebhookForm({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="grid gap-1.5 sm:col-span-2">
-          <Label htmlFor="new-webhook-client">Client</Label>
+          <Label htmlFor="new-webhook-client">{t("Client")}</Label>
           <Select id="new-webhook-client" value={chosen} onChange={(e) => setClientId(e.target.value)}>
             {(clients.data ?? []).map((c) => (
               <option key={c.clientId} value={c.clientId}>
@@ -146,7 +147,7 @@ function NewWebhookForm({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </Select>
-          <p className="text-xs text-muted-foreground">Nothing is sent unless the client holds events.read.</p>
+          <p className="text-xs text-muted-foreground">{t("Nothing is sent unless the client holds events.read.")}</p>
         </div>
         <WebhookFields draft={draft} setDraft={setDraft} idPrefix="new-webhook" />
         {problem && (
@@ -159,10 +160,10 @@ function NewWebhookForm({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex gap-2 sm:col-span-2">
           <Button type="submit" disabled={create.isPending || !chosen}>
-            Create
+            {t("Create")}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </form>
@@ -180,12 +181,12 @@ export function WebhooksPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/integrations" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Integrations
+            {t("← Integrations")}
           </Link>
-          <PageTitle className="mt-1">Webhooks <HelpLink topic="webhooks" /></PageTitle>
-          <p className="text-sm text-muted-foreground">Each webhook sends one client&apos;s chosen events, signed with its own secret.</p>
+          <PageTitle className="mt-1">{t("Webhooks")} <HelpLink topic="webhooks" /></PageTitle>
+          <p className="text-sm text-muted-foreground">{t("Each webhook sends one client's chosen events, signed with its own secret.")}</p>
         </div>
-        {!adding && <Button onClick={() => setAdding(true)}>New webhook</Button>}
+        {!adding && <Button onClick={() => setAdding(true)}>{t("New webhook")}</Button>}
       </div>
       {adding && <NewWebhookForm onClose={() => setAdding(false)} />}
       {webhooks.isPending ? (
@@ -193,15 +194,15 @@ export function WebhooksPage() {
       ) : webhooks.isError ? (
         <ErrorText error={webhooks.error} />
       ) : webhooks.data.length === 0 ? (
-        <EmptyState icon={WebhookIcon}>No webhooks.</EmptyState>
+        <EmptyState icon={WebhookIcon}>{t("No webhooks.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Webhook</TableHead>
-              <TableHead>Client</TableHead>
-              <TableHead>Events</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t("Webhook")}</TableHead>
+              <TableHead>{t("Client")}</TableHead>
+              <TableHead>{t("Events")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -217,7 +218,7 @@ export function WebhooksPage() {
                   <code className="text-xs">{w.clientId}</code>
                 </TableCell>
                 <TableCell className="text-xs">{w.eventTypes.join(", ")}</TableCell>
-                <TableCell>{w.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}</TableCell>
+                <TableCell>{w.isEnabled ? <Badge tone="success">{t("Enabled")}</Badge> : <Badge>{t("Disabled")}</Badge>}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -243,7 +244,7 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
   const save = (isEnabled: boolean) => {
     const condition = parseCondition(draft.condition);
     if ("error" in condition) return setProblem(condition.error);
-    if (draft.eventTypes.length === 0) return setProblem("Choose at least one event.");
+    if (draft.eventTypes.length === 0) return setProblem(t("Choose at least one event."));
     setProblem(null);
     update.mutate({ etag, request: { name: draft.name.trim(), url: draft.url.trim(), eventTypes: draft.eventTypes, condition: condition.condition, isEnabled } });
   };
@@ -251,10 +252,10 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <CardTitle>Settings</CardTitle>
-        {webhook.isEnabled ? <Badge tone="success">Enabled</Badge> : <Badge>Disabled</Badge>}
+        <CardTitle>{t("Settings")}</CardTitle>
+        {webhook.isEnabled ? <Badge tone="success">{t("Enabled")}</Badge> : <Badge>{t("Disabled")}</Badge>}
         <span className="text-xs text-muted-foreground">
-          for <code>{webhook.clientId}</code>
+          {rich("for {client}", { client: <code>{webhook.clientId}</code> })}
         </span>
       </div>
       <form
@@ -267,20 +268,20 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
         <WebhookFields draft={draft} setDraft={setDraft} idPrefix="webhook" />
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button type="submit" disabled={update.isPending}>
-            Save
+            {t("Save")}
           </Button>
           <Button type="button" variant="outline" disabled={update.isPending} onClick={() => save(!webhook.isEnabled)}>
-            {webhook.isEnabled ? "Disable" : "Enable"}
+            {webhook.isEnabled ? t("Disable") : t("Enable")}
           </Button>
           <Button
             type="button"
             variant="outline"
             disabled={rotate.isPending}
             onClick={async () => {
-              if (await confirmAction({ title: "Replace the signing secret?", description: "The old one stops working at once.", action: "Rotate secret" })) rotate.mutate(etag, { onSuccess: (r) => onSecret(r.secret) });
+              if (await confirmAction({ title: t("Replace the signing secret?"), description: t("The old one stops working at once."), action: t("Rotate secret") })) rotate.mutate(etag, { onSuccess: (r) => onSecret(r.secret) });
             }}
           >
-            Rotate secret
+            {t("Rotate secret")}
           </Button>
           <Button
             type="button"
@@ -288,10 +289,10 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
             className="ml-auto text-destructive"
             disabled={remove.isPending}
             onClick={async () => {
-              if (await confirmAction({ title: `Delete ${webhook.name} and its delivery log?`, action: "Delete webhook" })) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations/webhooks" }) });
+              if (await confirmAction({ title: t("Delete {name} and its delivery log?", { name: webhook.name }), action: t("Delete webhook") })) remove.mutate(etag, { onSuccess: () => void navigate({ to: "/integrations/webhooks" }) });
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
         </div>
       </form>
@@ -307,6 +308,7 @@ function EditWebhook({ webhook, etag, onSecret }: { webhook: Webhook; etag: stri
   );
 }
 
+const deliveryStatus: Readonly<Record<string, string>> = { Succeeded: t("Succeeded"), Pending: t("Pending"), DeadLettered: t("Dead-lettered") };
 const deliveryTones = { Succeeded: "success", Pending: "info", DeadLettered: "danger" } as const;
 
 function Deliveries({ id }: { id: string }) {
@@ -317,14 +319,14 @@ function Deliveries({ id }: { id: string }) {
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <CardTitle>Recent deliveries</CardTitle>
+        <CardTitle>{t("Recent deliveries")}</CardTitle>
         <div className="ml-auto grid gap-1.5">
-          <Label htmlFor="delivery-status">Status</Label>
+          <Label htmlFor="delivery-status">{t("Status")}</Label>
           <Select id="delivery-status" value={status} onChange={(e) => setStatus(e.target.value as WebhookDelivery["status"] | "")}>
-            <option value="">Any</option>
-            <option value="Pending">Pending</option>
-            <option value="Succeeded">Succeeded</option>
-            <option value="DeadLettered">Dead-lettered</option>
+            <option value="">{t("Any")}</option>
+            <option value="Pending">{t("Pending")}</option>
+            <option value="Succeeded">{t("Succeeded")}</option>
+            <option value="DeadLettered">{t("Dead-lettered")}</option>
           </Select>
         </div>
       </div>
@@ -333,16 +335,16 @@ function Deliveries({ id }: { id: string }) {
       ) : deliveries.isError ? (
         <ErrorText error={deliveries.error} />
       ) : deliveries.data.length === 0 ? (
-        <EmptyState icon={Send}>No deliveries.</EmptyState>
+        <EmptyState icon={Send}>{t("No deliveries.")}</EmptyState>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Event</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Attempts</TableHead>
-              <TableHead>Last result</TableHead>
-              <TableHead><span className="sr-only">Actions</span></TableHead>
+              <TableHead>{t("Event")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Attempts")}</TableHead>
+              <TableHead>{t("Last result")}</TableHead>
+              <TableHead><span className="sr-only">{t("Actions")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -353,18 +355,18 @@ function Deliveries({ id }: { id: string }) {
                   <span className="block text-muted-foreground">{timeFormat.format(new Date(d.createdAt))}</span>
                 </TableCell>
                 <TableCell>
-                  <Badge tone={deliveryTones[d.status] ?? "neutral"}>{d.status === "DeadLettered" ? "Dead-lettered" : d.status}</Badge>
+                  <Badge tone={deliveryTones[d.status] ?? "neutral"}>{deliveryStatus[d.status] ?? d.status}</Badge>
                 </TableCell>
                 <TableCell>{d.attempts}</TableCell>
                 <TableCell className="text-xs">
                   {d.lastStatusCode !== null && <span>HTTP {d.lastStatusCode} </span>}
-                  {d.lastError && <span className="block break-all text-muted-foreground">{d.lastError}</span>}
-                  {d.nextAttemptAt && d.status === "Pending" && <span className="block text-muted-foreground">Next try {timeFormat.format(new Date(d.nextAttemptAt))}</span>}
+                  {d.lastError && <span className="block break-all text-muted-foreground">{refusal(d.lastError)}</span>}
+                  {d.nextAttemptAt && d.status === "Pending" && <span className="block text-muted-foreground">{t("Next try {time}", { time: timeFormat.format(new Date(d.nextAttemptAt)) })}</span>}
                 </TableCell>
                 <TableCell>
                   {d.status !== "Pending" && (
                     <Button size="sm" variant="ghost" disabled={redeliver.isPending} onClick={() => redeliver.mutate(d.id)}>
-                      Send again
+                      {t("Send again")}
                     </Button>
                   )}
                 </TableCell>
@@ -386,9 +388,9 @@ export function WebhookPage({ id }: { id: string }) {
     <section className="mx-auto grid max-w-5xl gap-4">
       <div>
         <Link to="/integrations/webhooks" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Webhooks
+          {t("← Webhooks")}
         </Link>
-        <PageTitle className="mt-1">{webhook.data?.webhook.name ?? "Webhook"}</PageTitle>
+        <PageTitle className="mt-1">{webhook.data?.webhook.name ?? t("Webhook")}</PageTitle>
       </div>
       {webhook.isPending ? (
         <Loading />

@@ -9,7 +9,7 @@ import { de } from "./de";
 import { es } from "./es";
 import { fr } from "./fr";
 import { refusal } from "./refusals";
-import { administrators, clients, composed, covered, fromAspNet, introductions, notCovered, words } from "./serverTexts";
+import { clients, composed, covered, fromAspNet, introductions, notCovered, words } from "./serverTexts";
 
 const root = join(process.cwd(), "..");
 const keys = Object.keys(es);
@@ -47,7 +47,7 @@ const fits = (key: string, text: string) => new RegExp(holes(key).split(hole).ma
 afterEach(() => loadLanguage("en"));
 
 describe("the texts of the server", () => {
-  const left = new Set([...administrators, ...clients].map(holes));
+  const left = new Set(clients.map(holes));
   const found = new Map(files.filter(isCovered).map((f) => [f, explanations(f)]));
 
   it("come from files that were looked at", () => {

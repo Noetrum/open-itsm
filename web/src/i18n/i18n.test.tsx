@@ -9,6 +9,7 @@ import { fr } from "./fr";
 import { known, loadLanguage, locale, midSentence, plural, rich, shipped, t } from "./i18n";
 import { LanguageSelect, NotificationLanguage } from "./LanguageSelect";
 import { languageStorageKey, localeFor, preferredLanguage, readLanguage, saveLanguage } from "./languages";
+import { textsIn } from "./refusals/csharpText";
 import { pageLanguage } from "./translatedPages";
 
 const server = vi.hoisted(() => ({ told: [] as string[], language: null as string | null, refuses: false }));
@@ -62,6 +63,7 @@ it("translates only texts the app has", () => {
 it("translates only names the product ships with", () => {
   const source = ["../src/Modules/Noetrum.Modules.Metadata", "../src/Modules/Noetrum.Modules.Metadata.Contracts"]
     .flatMap((folder) => files(folder, /\.cs$/))
+    .concat(...["CorePermissions.cs", "BuiltInRoles.cs"].map((f) => `../src/Noetrum.Authorization/${f}`), ...["Cmdb", "ServiceDesk"].map((m) => `../src/Modules/Noetrum.Modules.${m}/Application/${m}Settings.cs`))
     .map((f) => readFileSync(f, "utf8"))
     .join("\n");
   expect(Object.keys(es.shipped).filter((name) => !source.includes(`"${name}"`))).toEqual([]);
@@ -203,12 +205,29 @@ describe("the choice of language", () => {
   });
 });
 
+it("has the built-in roles, the permissions and the settings", () => {
+  const root = resolve("..", "src");
+  const named = (file: string, text: RegExp) =>
+    textsIn(readFileSync(join(root, file), "utf8"))
+      .map(({ text: found }) => found)
+      .filter((found) => text.test(found));
+  const sentences = /^[A-Z].*\.$/s;
+  const names = /^[A-Z]/;
+  const all = [
+    ...named("Noetrum.Authorization/CorePermissions.cs", sentences),
+    ...named("Noetrum.Authorization/BuiltInRoles.cs", names),
+    ...named("Modules/Noetrum.Modules.Cmdb/Application/CmdbSettings.cs", names),
+    ...named("Modules/Noetrum.Modules.ServiceDesk/Application/ServiceDeskSettings.cs", names),
+  ];
+  expect(all.length).toBeGreaterThan(100);
+  expect(all.filter((text) => !Object.hasOwn(es.shipped, text))).toEqual([]);
+});
+
 it("marks pages that are still in English", async () => {
-  expect(pageLanguage("/roles")).toBeUndefined();
+  expect(pageLanguage("/cmdb/import")).toBeUndefined();
   await loadLanguage("de");
-  expect(pageLanguage("/roles")).toBe("en");
   expect(["/cmdb/import", "/cmdb/identification", "/cmdb/precedence"].map(pageLanguage)).toEqual(["en", "en", "en"]);
-  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new", "/automation/new", "/commands", "/sla/policies/p1", "/approval-policies", "/catalog-items/new", "/recurring-tickets/1", "/announcements", "/automatic-assignment", "/types/incident", "/lists/new", "/list-columns", "/metadata-package"].map(pageLanguage).filter(Boolean)).toEqual([]);
+  expect(["/portal", "/portal/new", "/approvals", "/work-items", "/work-items/1", "/work-items/1/impact", "/cmdb", "/cmdb/1", "/cmdb/1/impact", "/cmdb/licences/new", "/knowledge", "/knowledge/new", "/releases/1", "/chats", "/change-calendar", "/dashboard", "/reports", "/reports/transfer", "/dashboards/new", "/automation/new", "/commands", "/sla/policies/p1", "/approval-policies", "/catalog-items/new", "/recurring-tickets/1", "/announcements", "/automatic-assignment", "/types/incident", "/lists/new", "/list-columns", "/metadata-package", "/roles/agent", "/new-role", "/role-assignments", "/groups/1", "/people/1", "/integrations/webhooks/1", "/settings", "/audit", "/email-intake"].map(pageLanguage).filter(Boolean)).toEqual([]);
 });
 
 it("says how a ticket recurs, and what started an automation rule", async () => {

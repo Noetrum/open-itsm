@@ -1,4 +1,5 @@
 import type { AuditEntry, AuditFilter } from "@/api/queries";
+import { t } from "@/i18n/i18n";
 
 /** Audited entity types, offered as suggestions; the filter accepts any. */
 export const entityTypes = [
@@ -77,17 +78,17 @@ export function toFilter(form: AuditForm): { filter: AuditFilter } | { error: st
   const actorId = form.actorId.trim();
   if (entityType) filter.entityType = entityType;
   if (entityId) {
-    if (!entityType) return { error: "Choose an entity type to filter by entity id." };
+    if (!entityType) return { error: t("Choose an entity type to filter by entity id.") };
     filter.entityId = entityId;
   }
   if (actorId) filter.actorId = actorId;
   for (const key of ["from", "to"] as const) {
     if (!form[key]) continue;
     const time = new Date(form[key]);
-    if (Number.isNaN(time.getTime())) return { error: `The ${key} time isn't valid.` };
+    if (Number.isNaN(time.getTime())) return { error: key === "from" ? t("The from time isn't valid.") : t("The to time isn't valid.") };
     filter[key] = time.toISOString();
   }
-  if (filter.from && filter.to && filter.from >= filter.to) return { error: "The end must be later than the start." };
+  if (filter.from && filter.to && filter.from >= filter.to) return { error: t("The end must be later than the start.") };
   return { filter };
 }
 
@@ -95,7 +96,7 @@ const maxValueLength = 200;
 
 /** A changed value as short text: strings as they are, anything else as JSON. */
 export function formatValue(value: unknown): string {
-  if (value === null || value === undefined) return "(none)";
+  if (value === null || value === undefined) return t("(none)");
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return text.length > maxValueLength ? `${text.slice(0, maxValueLength)}…` : text;
 }

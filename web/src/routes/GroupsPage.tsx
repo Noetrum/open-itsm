@@ -14,6 +14,7 @@ import { PersonPicker, type PickedPerson } from "@/workItems/PersonPicker";
 import { HelpLink } from "@/help/HelpLink";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Loading } from "@/components/ui/states";
+import { rich, t } from "@/i18n/i18n";
 
 function useCanManageGroups() {
   const me = useMe();
@@ -50,27 +51,27 @@ function NewGroupForm({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="group-key">Key</Label>
+          <Label htmlFor="group-key">{t("Key")}</Label>
           <Input id="group-key" value={key} required onChange={(e) => setKey(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="group-name">Name</Label>
+          <Label htmlFor="group-name">{t("Name")}</Label>
           <Input id="group-name" value={name} required onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="group-external">Sign-in group (optional)</Label>
+          <Label htmlFor="group-external">{t("Sign-in group (optional)")}</Label>
           <Input id="group-external" value={externalId} onChange={(e) => setExternalId(e.target.value)} />
-          <p className="text-xs text-muted-foreground">People whose sign-in carries this group join automatically.</p>
+          <p className="text-xs text-muted-foreground">{t("People whose sign-in carries this group join automatically.")}</p>
         </div>
         <div className="sm:col-span-3">
           <ErrorText error={create.error} />
         </div>
         <div className="flex gap-2 sm:col-span-3">
           <Button type="submit" disabled={create.isPending}>
-            Create group
+            {t("Create group")}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </form>
@@ -89,12 +90,12 @@ export function GroupsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/roles" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-            ← Roles
+            {t("← Roles")}
           </Link>
-          <PageTitle className="mt-1">Groups <HelpLink topic="groups" /></PageTitle>
-          <p className="text-sm text-muted-foreground">Teams that work items are assigned to. Group scopes in roles cover their members&apos; groups.</p>
+          <PageTitle className="mt-1">{t("Groups")} <HelpLink topic="groups" /></PageTitle>
+          <p className="text-sm text-muted-foreground">{t("Teams that work items are assigned to. Group scopes in roles cover their members' groups.")}</p>
         </div>
-        {canManage && !adding && <Button onClick={() => setAdding(true)}>New group</Button>}
+        {canManage && !adding && <Button onClick={() => setAdding(true)}>{t("New group")}</Button>}
       </div>
       {adding && <NewGroupForm onClose={() => setAdding(false)} />}
       {groups.isPending ? (
@@ -105,8 +106,8 @@ export function GroupsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Group</TableHead>
-              <TableHead>Sign-in group</TableHead>
+              <TableHead>{t("Group")}</TableHead>
+              <TableHead>{t("Sign-in group")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -118,7 +119,7 @@ export function GroupsPage() {
                   </Link>
                   <code className="block text-xs text-muted-foreground">{g.key}</code>
                 </TableCell>
-                <TableCell className="text-xs">{g.externalId ?? <span className="text-muted-foreground">None</span>}</TableCell>
+                <TableCell className="text-xs">{g.externalId ?? <span className="text-muted-foreground">{t("None")}</span>}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -138,12 +139,12 @@ export function GroupPage({ id }: { id: string }) {
     <section className="mx-auto grid max-w-4xl gap-4">
       <div>
         <Link to="/groups" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-          ← Groups
+          {t("← Groups")}
         </Link>
-        <PageTitle className="mt-1">{group.data?.name ?? "Group"}</PageTitle>
+        <PageTitle className="mt-1">{group.data?.name ?? t("Group")}</PageTitle>
         {group.data?.externalId && (
           <p className="text-xs text-muted-foreground">
-            Linked to identity provider group <code>{group.data.externalId}</code>
+            {rich("Linked to identity provider group {id}", { id: <code>{group.data.externalId}</code> })}
           </p>
         )}
       </div>
@@ -153,18 +154,18 @@ export function GroupPage({ id }: { id: string }) {
         <ErrorText error={group.error} />
       ) : (
         <Card className="grid gap-3">
-          <CardTitle>Members</CardTitle>
+          <CardTitle>{t("Members")}</CardTitle>
           {group.data.members.length === 0 ? (
-            <p className="text-sm">No members.</p>
+            <p className="text-sm">{t("No members.")}</p>
           ) : (
             <ul className="grid gap-1">
               {group.data.members.map((m) => (
                 <li key={m.personId} className="flex items-center gap-2 text-sm">
                   {m.displayName}
-                  {m.source === "IdentityProvider" && <Badge>From identity provider</Badge>}
+                  {m.source === "IdentityProvider" && <Badge>{t("From identity provider")}</Badge>}
                   {canManage && m.source === "Manual" && (
                     <Button size="sm" variant="ghost" className="ml-auto" disabled={change.isPending} onClick={() => change.mutate({ personId: m.personId, add: false })}>
-                      Remove
+                      {t("Remove")}
                     </Button>
                   )}
                 </li>
@@ -180,15 +181,15 @@ export function GroupPage({ id }: { id: string }) {
               }}
             >
               <div className="grid gap-1.5">
-                <Label htmlFor="member-person">Add a person</Label>
+                <Label htmlFor="member-person">{t("Add a person")}</Label>
                 <PersonPicker id="member-person" value={person} onChange={setPerson} />
               </div>
               <Button type="submit" variant="outline" disabled={!person || change.isPending}>
-                Add
+                {t("Add")}
               </Button>
             </form>
           )}
-          <p className="text-xs text-muted-foreground">Members from the identity provider are managed there.</p>
+          <p className="text-xs text-muted-foreground">{t("Members from the identity provider are managed there.")}</p>
           <ErrorText error={change.error} />
         </Card>
       )}
